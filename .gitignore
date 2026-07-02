@@ -1,0 +1,7 @@
+# Windows metadata
+*:Zone.Identifier
+Thumbs.db
+Desktop.ini
+
+# IDE
+.idea/

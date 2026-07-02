@@ -88,7 +88,7 @@ class ContentDemoSeeder extends Seeder
             'Welcome to the LAAC demo server',
             'welcome-to-the-laac-demo-server',
             'The public news listing is now backed by deterministic demo content.',
-            "The first demo news post is visible on the homepage and news archive.\nIt is plain text for now.",
+            $this->longNewsBody(1, 'The first demo news post is visible on the homepage and news archive.'),
             CarbonImmutable::parse('2026-07-01 12:00:00'),
         );
 
@@ -99,7 +99,7 @@ class ContentDemoSeeder extends Seeder
             'Client download preparation',
             'client-download-preparation',
             'A second visible demo news post for local pagination and archive checks.',
-            "This entry exists only for local development.\nIt does not represent production content.",
+            $this->longNewsBody(2, 'This entry exists only for local development and does not represent production content.'),
             CarbonImmutable::parse('2026-06-28 12:00:00'),
         );
 
@@ -110,9 +110,29 @@ class ContentDemoSeeder extends Seeder
             'Community preview weekend',
             'community-preview-weekend',
             'Another visible news post to make the public pages feel populated.',
-            "Demo content helps verify the read side before an admin panel exists.\nNo uploads or rich editor are enabled.",
+            $this->longNewsBody(3, 'Demo content helps verify the read side before an admin panel exists.'),
             CarbonImmutable::parse('2026-06-21 12:00:00'),
         );
+
+        foreach (range(4, 23) as $newsNumber) {
+            $body = $newsNumber <= 8
+                ? $this->longNewsBody($newsNumber, sprintf('This deterministic news item %02d is intentionally long for local layout testing.', $newsNumber))
+                : sprintf(
+                    "This deterministic news item %02d exists to make pagination and configured limits easy to test.\nIt is seeded only for local/testing environments.",
+                    $newsNumber,
+                );
+
+            $this->upsertPost(
+                PublicPostType::News,
+                $newsCategory,
+                ContentPost::STATUS_PUBLISHED,
+                sprintf('Demo news pagination item %02d', $newsNumber),
+                sprintf('demo-news-pagination-item-%02d', $newsNumber),
+                sprintf('Visible demo news item %02d for local pagination checks.', $newsNumber),
+                $body,
+                CarbonImmutable::parse('2026-06-21 12:00:00')->subDays($newsNumber - 3),
+            );
+        }
 
         $this->upsertPost(
             PublicPostType::News,
@@ -164,6 +184,22 @@ class ContentDemoSeeder extends Seeder
             CarbonImmutable::parse('2026-06-24 10:00:00'),
         );
 
+        foreach (range(3, 7) as $changelogNumber) {
+            $this->upsertPost(
+                PublicPostType::Changelog,
+                $changelogCategory,
+                ContentPost::STATUS_PUBLISHED,
+                sprintf('Demo changelog pagination item %02d', $changelogNumber),
+                sprintf('demo-changelog-pagination-item-%02d', $changelogNumber),
+                sprintf('Visible demo changelog item %02d for local pagination checks.', $changelogNumber),
+                sprintf(
+                    "This deterministic changelog item %02d exists to make configured limits easy to test.\nIt is seeded only for local/testing environments.",
+                    $changelogNumber,
+                ),
+                CarbonImmutable::parse(sprintf('2026-06-%02d 10:00:00', 24 - $changelogNumber)),
+            );
+        }
+
         $this->upsertPost(
             PublicPostType::Changelog,
             $changelogCategory,
@@ -185,6 +221,31 @@ class ContentDemoSeeder extends Seeder
             'Future demo changelog content verifies that published_at is respected.',
             CarbonImmutable::parse('2027-01-02 12:00:00'),
         );
+    }
+
+    /**
+     * Build long deterministic plain-text news content for local layout and preview testing.
+     */
+    private function longNewsBody(int $newsNumber, string $openingLine): string
+    {
+        $bodyLines = [
+            $openingLine,
+            sprintf('Demo article %02d uses a deliberately long body so homepage previews can be tested.', $newsNumber),
+            'The text remains plain and escaped because rich formatting is intentionally deferred.',
+            'Each following line represents a small note that would normally belong to a real announcement.',
+        ];
+
+        foreach (range(1, 36) as $lineNumber) {
+            $bodyLines[] = sprintf(
+                'Line %02d: local testers can verify spacing, wrapping, scroll position, and See More behaviour for news item %02d.',
+                $lineNumber,
+                $newsNumber,
+            );
+        }
+
+        $bodyLines[] = 'End of the demo body. Future milestones can replace this with real editorial content.';
+
+        return implode("\n", $bodyLines);
     }
 
     /**

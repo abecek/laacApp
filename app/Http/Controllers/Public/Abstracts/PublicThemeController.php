@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Public\Abstracts;
 use App\Application\Theme\ResolveThemeView;
 use App\Http\Controllers\Abstracts\Controller;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 
 abstract class PublicThemeController extends Controller
 {
@@ -28,5 +29,27 @@ abstract class PublicThemeController extends Controller
                 'footer' => $themeViews->partial('footer'),
             ],
         ]);
+    }
+
+    /**
+     * Resolve a safe local Back target while preserving list pagination and filters when possible.
+     */
+    protected function backUrl(Request $request, string $fallbackUrl): string
+    {
+        $referer = $request->headers->get('referer');
+
+        if ($referer === null || $referer === '') {
+            return $fallbackUrl;
+        }
+
+        $refererHost = parse_url($referer, PHP_URL_HOST);
+        $currentHost = $request->getHost();
+        $refererPath = parse_url($referer, PHP_URL_PATH);
+
+        if ($refererHost !== $currentHost || $refererPath === $request->getPathInfo()) {
+            return $fallbackUrl;
+        }
+
+        return $referer;
     }
 }

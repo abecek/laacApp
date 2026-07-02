@@ -82,6 +82,7 @@ final readonly class EloquentPublicPostReader implements PublicPostReaderInterfa
             title: $post->title,
             slug: $post->slug,
             excerpt: $post->excerpt,
+            body: $post->body,
             publishedAt: $publishedAt,
             category: $post->category instanceof ContentCategory ? $this->mapCategory($post->category) : null,
         );

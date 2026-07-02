@@ -49,6 +49,37 @@ class PublicContentPageTest extends TestCase
         $response->assertDontSee('<strong>Visible body</strong>', false);
     }
 
+    public function test_news_show_route_uses_generic_back_link_with_previous_local_url(): void
+    {
+        $this->withoutVite();
+
+        $this->createPublicPost(PublicPostType::News, 'Linked news', 'linked-news');
+
+        $backUrl = route('news.index', ['page' => 3]);
+        $response = $this->withHeader('referer', $backUrl)->get(route('news.show', 'linked-news'));
+
+        $response->assertOk();
+        $response->assertSee(sprintf('href="%s"', $backUrl), false);
+        $response->assertSee('>Back</a>', false);
+        $response->assertDontSee('Back to news');
+    }
+
+    public function test_news_show_route_falls_back_when_previous_url_is_missing_or_external(): void
+    {
+        $this->withoutVite();
+
+        $this->createPublicPost(PublicPostType::News, 'Fallback news', 'fallback-news');
+
+        $this->get(route('news.show', 'fallback-news'))
+            ->assertOk()
+            ->assertSee(sprintf('href="%s"', route('news.index')), false);
+
+        $this->withHeader('referer', 'https://example.com/news?page=5')
+            ->get(route('news.show', 'fallback-news'))
+            ->assertOk()
+            ->assertSee(sprintf('href="%s"', route('news.index')), false);
+    }
+
     public function test_news_show_route_returns_404_for_draft_future_missing_and_wrong_type_posts(): void
     {
         $this->withoutVite();
@@ -92,6 +123,32 @@ class PublicContentPageTest extends TestCase
         $response->assertSee('Visible changelog');
 
         $this->get(route('changelog.show', 'visible-news'))->assertNotFound();
+    }
+
+    public function test_changelog_show_route_uses_generic_back_link_with_previous_local_url(): void
+    {
+        $this->withoutVite();
+
+        $this->createPublicPost(PublicPostType::Changelog, 'Linked changelog', 'linked-changelog');
+
+        $backUrl = route('changelog.index', ['page' => 2]);
+        $response = $this->withHeader('referer', $backUrl)->get(route('changelog.show', 'linked-changelog'));
+
+        $response->assertOk();
+        $response->assertSee(sprintf('href="%s"', $backUrl), false);
+        $response->assertSee('>Back</a>', false);
+        $response->assertDontSee('Back to changelog');
+    }
+
+    public function test_changelog_show_route_falls_back_when_previous_url_is_missing(): void
+    {
+        $this->withoutVite();
+
+        $this->createPublicPost(PublicPostType::Changelog, 'Fallback changelog', 'fallback-changelog');
+
+        $this->get(route('changelog.show', 'fallback-changelog'))
+            ->assertOk()
+            ->assertSee(sprintf('href="%s"', route('changelog.index')), false);
     }
 
     public function test_left_sidebar_links_to_the_changelog_listing(): void

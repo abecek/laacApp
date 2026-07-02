@@ -14,6 +14,7 @@ class ContentPublicConfigurationTest extends TestCase
         $contentPublicConfiguration = $this->app->make(ContentPublicConfiguration::class);
 
         $this->assertSame(5, $contentPublicConfiguration->homepageNewsLimit());
+        $this->assertSame(600, $contentPublicConfiguration->homepageFeaturedBodyLimit());
         $this->assertSame(10, $contentPublicConfiguration->newsPerPage());
         $this->assertSame(10, $contentPublicConfiguration->changelogPerPage());
     }
@@ -22,6 +23,7 @@ class ContentPublicConfigurationTest extends TestCase
     {
         config([
             'content.public.homepage_news_limit' => 0,
+            'content.public.homepage_featured_body_limit' => 20,
             'content.public.news_per_page' => -5,
             'content.public.changelog_per_page' => 0,
         ]);
@@ -29,6 +31,7 @@ class ContentPublicConfigurationTest extends TestCase
         $contentPublicConfiguration = $this->app->make(ContentPublicConfiguration::class);
 
         $this->assertSame(1, $contentPublicConfiguration->homepageNewsLimit());
+        $this->assertSame(80, $contentPublicConfiguration->homepageFeaturedBodyLimit());
         $this->assertSame(1, $contentPublicConfiguration->newsPerPage());
         $this->assertSame(1, $contentPublicConfiguration->changelogPerPage());
     }
@@ -37,6 +40,7 @@ class ContentPublicConfigurationTest extends TestCase
     {
         config([
             'content.public.homepage_news_limit' => 100,
+            'content.public.homepage_featured_body_limit' => 10000,
             'content.public.news_per_page' => 100,
             'content.public.changelog_per_page' => 100,
         ]);
@@ -44,6 +48,7 @@ class ContentPublicConfigurationTest extends TestCase
         $contentPublicConfiguration = $this->app->make(ContentPublicConfiguration::class);
 
         $this->assertSame(25, $contentPublicConfiguration->homepageNewsLimit());
+        $this->assertSame(5000, $contentPublicConfiguration->homepageFeaturedBodyLimit());
         $this->assertSame(25, $contentPublicConfiguration->newsPerPage());
         $this->assertSame(25, $contentPublicConfiguration->changelogPerPage());
     }
@@ -52,6 +57,7 @@ class ContentPublicConfigurationTest extends TestCase
     {
         config([
             'content.public.homepage_news_limit' => 'invalid',
+            'content.public.homepage_featured_body_limit' => 'invalid',
             'content.public.news_per_page' => null,
             'content.public.changelog_per_page' => 'not-a-number',
         ]);
@@ -59,6 +65,7 @@ class ContentPublicConfigurationTest extends TestCase
         $contentPublicConfiguration = $this->app->make(ContentPublicConfiguration::class);
 
         $this->assertSame(5, $contentPublicConfiguration->homepageNewsLimit());
+        $this->assertSame(600, $contentPublicConfiguration->homepageFeaturedBodyLimit());
         $this->assertSame(10, $contentPublicConfiguration->newsPerPage());
         $this->assertSame(10, $contentPublicConfiguration->changelogPerPage());
     }

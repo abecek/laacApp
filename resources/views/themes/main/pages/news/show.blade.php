@@ -23,6 +23,6 @@
     @endif
 
     <p class="mt-8">
-        <a class="text-sm font-medium text-amber-300 hover:text-amber-200" href="{{ route('news.index') }}">Back to news</a>
+        <a class="text-sm font-medium text-amber-300 hover:text-amber-200" href="{{ $backUrl }}">Back</a>
     </p>
 </article>

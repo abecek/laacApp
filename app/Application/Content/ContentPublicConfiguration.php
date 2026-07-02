@@ -12,6 +12,10 @@ final readonly class ContentPublicConfiguration
 
     private const int MAX_PUBLIC_POSTS = 25;
 
+    private const int MIN_FEATURED_BODY_CHARACTERS = 80;
+
+    private const int MAX_FEATURED_BODY_CHARACTERS = 5000;
+
     public function __construct(
         private ConfigRepository $config,
     ) {}
@@ -21,7 +25,25 @@ final readonly class ContentPublicConfiguration
      */
     public function homepageNewsLimit(): int
     {
-        return $this->normalizedInteger('content.public.homepage_news_limit', 5);
+        return $this->normalizedInteger(
+            'content.public.homepage_news_limit',
+            5,
+            self::MIN_PUBLIC_POSTS,
+            self::MAX_PUBLIC_POSTS,
+        );
+    }
+
+    /**
+     * Return the maximum number of body characters shown for the featured homepage news preview.
+     */
+    public function homepageFeaturedBodyLimit(): int
+    {
+        return $this->normalizedInteger(
+            'content.public.homepage_featured_body_limit',
+            600,
+            self::MIN_FEATURED_BODY_CHARACTERS,
+            self::MAX_FEATURED_BODY_CHARACTERS,
+        );
     }
 
     /**
@@ -29,7 +51,7 @@ final readonly class ContentPublicConfiguration
      */
     public function newsPerPage(): int
     {
-        return $this->normalizedInteger('content.public.news_per_page', 10);
+        return $this->normalizedInteger('content.public.news_per_page', 10, self::MIN_PUBLIC_POSTS, self::MAX_PUBLIC_POSTS);
     }
 
     /**
@@ -37,13 +59,13 @@ final readonly class ContentPublicConfiguration
      */
     public function changelogPerPage(): int
     {
-        return $this->normalizedInteger('content.public.changelog_per_page', 10);
+        return $this->normalizedInteger('content.public.changelog_per_page', 10, self::MIN_PUBLIC_POSTS, self::MAX_PUBLIC_POSTS);
     }
 
     /**
      * Normalize public content limits so invalid config cannot leak into paginator queries.
      */
-    private function normalizedInteger(string $configKey, int $defaultValue): int
+    private function normalizedInteger(string $configKey, int $defaultValue, int $minimumValue, int $maximumValue): int
     {
         $configuredValue = $this->config->get($configKey);
 
@@ -53,6 +75,6 @@ final readonly class ContentPublicConfiguration
 
         $normalizedValue = (int) $configuredValue;
 
-        return min(max($normalizedValue, self::MIN_PUBLIC_POSTS), self::MAX_PUBLIC_POSTS);
+        return min(max($normalizedValue, $minimumValue), $maximumValue);
     }
 }

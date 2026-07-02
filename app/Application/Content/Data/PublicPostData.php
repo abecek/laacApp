@@ -15,6 +15,7 @@ final readonly class PublicPostData
         public string $title,
         public string $slug,
         public ?string $excerpt,
+        public ?string $body,
         public ?CarbonImmutable $publishedAt,
         public ?PublicPostCategoryData $category,
     ) {}

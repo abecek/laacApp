@@ -19,7 +19,7 @@ class ContentDemoSeederTest extends TestCase
         $this->seed(ContentDemoSeeder::class);
 
         $this->assertSame(2, ContentCategory::query()->count());
-        $this->assertSame(9, ContentPost::query()->count());
+        $this->assertSame(34, ContentPost::query()->count());
     }
 
     public function test_content_demo_seeder_is_idempotent(): void
@@ -28,7 +28,7 @@ class ContentDemoSeederTest extends TestCase
         $this->seed(ContentDemoSeeder::class);
 
         $this->assertSame(2, ContentCategory::query()->count());
-        $this->assertSame(9, ContentPost::query()->count());
+        $this->assertSame(34, ContentPost::query()->count());
     }
 
     public function test_seeded_news_listing_shows_published_demo_news_only(): void
@@ -72,5 +72,30 @@ class ContentDemoSeederTest extends TestCase
 
         $changelogResponse->assertOk();
         $changelogResponse->assertSee('Added public news and changelog pages.');
+    }
+
+    public function test_first_demo_news_posts_have_long_plain_text_bodies(): void
+    {
+        $this->seed(ContentDemoSeeder::class);
+
+        /** @var list<ContentPost> $newsPosts */
+        $newsPosts = ContentPost::query()
+            ->where('type', 'news')
+            ->where('status', ContentPost::STATUS_PUBLISHED)
+            ->where('published_at', '<=', now())
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->limit(8)
+            ->get()
+            ->all();
+
+        $this->assertCount(8, $newsPosts);
+
+        foreach ($newsPosts as $newsPost) {
+            $body = (string) $newsPost->body;
+            $lineCount = substr_count($body, "\n") + 1;
+
+            $this->assertGreaterThanOrEqual(40, $lineCount);
+        }
     }
 }

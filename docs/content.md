@@ -16,6 +16,8 @@ Implemented public read-side features:
 
 The public pages use the theme resolver and do not hardcode `themes.main` view paths in routes or controllers.
 
+Detail pages should use a generic `Back` label. When the user arrives from a local list page, the Back URL should preserve that previous URL, including pagination query parameters. If no safe local previous URL is available, detail pages should fall back to their default listing route, such as `/news` or `/changelog`.
+
 ## Public Configuration
 
 Milestone 4.4 adds configuration values for public content pagination:
@@ -44,8 +46,8 @@ The seeder creates:
 
 - one news category
 - one changelog category
-- several published news posts
-- several published changelog entries
+- 23 published news posts
+- 7 published changelog entries
 - one draft news post
 - one future news post
 - one draft changelog entry

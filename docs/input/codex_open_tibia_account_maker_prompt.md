@@ -1,6 +1,10 @@
 # Codex Master Prompt — Open Tibia Account Maker / Web Portal
 
-You are working on a new Laravel-based web application for an Open Tibia server. The project is an Account Maker and web portal inspired by the functionality of MyAAC (MyAAC code is present under myacc directory - do not copy the code), but it must **not** copy MyAAC architecture or code. Use MyAAC only as a functional reference, not as an implementation reference.
+You are working on a new Laravel-based web application for an Open Tibia server. 
+The project is an Account Maker and web portal inspired by the functionality of MyAAC
+(MyAAC code is present under `/home/mike/projects/laac/myaac` directory on wsl - do not copy the code),
+but it must **not** copy MyAAC architecture or code.
+Use MyAAC only as a functional reference, not as an implementation reference.
 
 The application must be written using modern Laravel best practices, clean architecture principles, SOLID, PSR standards, readable code, modular structure, and future extensibility in mind.
 
@@ -77,7 +81,8 @@ The target local environment is:
 - Windows host
 - WSL2 Ubuntu
 - Docker Desktop
-- Project stored in the WSL filesystem, for example `/home/mike/projects/ots-account-maker`
+- Project stored in the WSL filesystem, for example `/home/mike/projects/laac/laacApp`, 
+your base location is `/home/mike/projects/laac`
 - Docker Compose based setup
 - Nginx, not Apache
 

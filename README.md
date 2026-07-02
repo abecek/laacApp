@@ -30,4 +30,14 @@ docker compose exec php-fpm php artisan migrate
 docker compose exec php-fpm composer quality
 ```
 
+## Content Demo Data
+
+Public news and changelog pages can be populated locally with deterministic demo content:
+
+```bash
+docker compose exec php-fpm php artisan db:seed --class=ContentDemoSeeder
+```
+
+See [docs/content.md](docs/content.md) for the current read-only content system and local seeding notes.
+
 See the `docs/` directory for local development, database connection, deployment, and quality notes.

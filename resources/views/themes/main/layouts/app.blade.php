@@ -6,6 +6,7 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
         <title>{{ config('app.name', 'LAAC Account Maker') }}</title>
+        <link rel="icon" href="{{ asset('favicon.svg') }}?v=20260703" type="image/svg+xml">
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         @livewireStyles
@@ -16,17 +17,17 @@
             @include($partialViews['stickyTopbar'])
 
             <main class="mx-auto grid w-full max-w-7xl gap-5 px-4 py-6 lg:grid-cols-[17rem_minmax(0,1fr)_18rem]">
-                <aside class="space-y-4 lg:sticky lg:top-20 lg:self-start">
+                <aside class="order-1 space-y-4 lg:sticky lg:top-20 lg:self-start">
                     @include($partialViews['leftSidebar'])
                 </aside>
 
-                <section class="min-w-0 rounded border border-stone-700/70 bg-stone-900/90 p-5 shadow-xl shadow-black/20">
+                <section class="order-3 min-w-0 rounded border border-stone-700/70 bg-stone-900/90 p-5 shadow-xl shadow-black/20 lg:order-2">
                     @isset($pageView)
                         @include($pageView)
                     @endisset
                 </section>
 
-                <aside class="space-y-4 lg:sticky lg:top-20 lg:self-start">
+                <aside class="order-2 space-y-4 lg:order-3 lg:sticky lg:top-20 lg:self-start">
                     @include($partialViews['rightSidebar'])
                 </aside>
             </main>

@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace App\Models\Content;
 
 use App\Domain\Content\PublicPostType;
+use Database\Factories\Content\ContentPostFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ContentPost extends Model
 {
+    /** @use HasFactory<ContentPostFactory> */
+    use HasFactory;
+
     public const STATUS_DRAFT = 'draft';
 
     public const STATUS_PUBLISHED = 'published';

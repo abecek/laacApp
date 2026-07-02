@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Public\Abstracts;
 
 use App\Application\Theme\ResolveThemeView;
-use App\Http\Controllers\Controller;
+use App\Http\Controllers\Abstracts\Controller;
 use Illuminate\Contracts\View\View;
 
 abstract class PublicThemeController extends Controller

@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace App\Models\Content;
 
 use App\Domain\Content\PublicPostType;
+use Database\Factories\Content\ContentCategoryFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ContentCategory extends Model
 {
+    /** @use HasFactory<ContentCategoryFactory> */
+    use HasFactory;
+
     /**
      * Content categories are stored in the Laravel app database, never in the TFS/game database.
      */

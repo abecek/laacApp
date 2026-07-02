@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Database\Factories\Content;
+
+use App\Domain\Content\PublicPostType;
+use App\Models\Content\ContentCategory;
+use App\Models\Content\ContentPost;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
+
+/**
+ * @extends Factory<ContentPost>
+ */
+class ContentPostFactory extends Factory
+{
+    protected $model = ContentPost::class;
+
+    /**
+     * Define a valid published news post for tests and local demo data.
+     *
+     * @return array<string, mixed>
+     */
+    public function definition(): array
+    {
+        $title = fake()->unique()->sentence(4);
+
+        return [
+            'category_id' => null,
+            'type' => PublicPostType::News,
+            'status' => ContentPost::STATUS_PUBLISHED,
+            'title' => $title,
+            'slug' => Str::slug($title),
+            'excerpt' => fake()->sentence(12),
+            'body' => fake()->paragraphs(3, true),
+            'published_at' => now()->subDay(),
+        ];
+    }
+
+    /**
+     * Mark the post as a news entry.
+     */
+    public function news(): static
+    {
+        return $this->state(fn (): array => [
+            'type' => PublicPostType::News,
+        ]);
+    }
+
+    /**
+     * Mark the post as a changelog entry.
+     */
+    public function changelog(): static
+    {
+        return $this->state(fn (): array => [
+            'type' => PublicPostType::Changelog,
+        ]);
+    }
+
+    /**
+     * Make the post visible to public read-side queries.
+     */
+    public function published(): static
+    {
+        return $this->state(fn (): array => [
+            'status' => ContentPost::STATUS_PUBLISHED,
+            'published_at' => now()->subDay(),
+        ]);
+    }
+
+    /**
+     * Keep the post hidden from public read-side queries.
+     */
+    public function draft(): static
+    {
+        return $this->state(fn (): array => [
+            'status' => ContentPost::STATUS_DRAFT,
+            'published_at' => null,
+        ]);
+    }
+
+    /**
+     * Create a scheduled post that must remain hidden until its publish date.
+     */
+    public function futurePublished(): static
+    {
+        return $this->state(fn (): array => [
+            'status' => ContentPost::STATUS_PUBLISHED,
+            'published_at' => now()->addDay(),
+        ]);
+    }
+
+    /**
+     * Attach a category to the post while keeping the selected public content type aligned.
+     */
+    public function withCategory(?ContentCategory $category = null): static
+    {
+        return $this->state(function (array $attributes) use ($category): array {
+            $postType = $attributes['type'] instanceof PublicPostType
+                ? $attributes['type']
+                : $this->resolvePostType((string) ($attributes['type'] ?? PublicPostType::News->value));
+
+            $contentCategory = $category ?? ContentCategory::factory()
+                ->state(['type' => $postType])
+                ->create();
+
+            return [
+                'category_id' => $contentCategory->id,
+            ];
+        });
+    }
+
+    /**
+     * Convert factory state values into supported public content types.
+     */
+    private function resolvePostType(string $postType): PublicPostType
+    {
+        return match ($postType) {
+            PublicPostType::News->value => PublicPostType::News,
+            PublicPostType::Changelog->value => PublicPostType::Changelog,
+            default => PublicPostType::News,
+        };
+    }
+}

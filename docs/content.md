@@ -16,6 +16,20 @@ Implemented public read-side features:
 
 The public pages use the theme resolver and do not hardcode `themes.main` view paths in routes or controllers.
 
+## Public Configuration
+
+Milestone 4.4 adds configuration values for public content pagination:
+
+```dotenv
+CONTENT_HOMEPAGE_NEWS_LIMIT=5
+CONTENT_NEWS_PER_PAGE=10
+CONTENT_CHANGELOG_PER_PAGE=10
+```
+
+These values are read from `config/content.php` and normalized by `ContentPublicConfiguration`. Invalid values fall back to defaults, and valid numeric values are clamped to a safe range.
+
+This is not a database-backed settings system yet. Future admin-managed content settings should move through the Configuration context instead of reading environment variables directly from UI classes.
+
 ## Demo Content Seeder
 
 Milestone 4.3 adds deterministic local demo data so the public content pages can be tested without an admin panel.

@@ -18,9 +18,9 @@ use InvalidArgumentException;
 
 final readonly class EloquentPublicPostReader implements PublicPostReaderInterface
 {
-    private const MIN_PER_PAGE = 1;
+    private const int MIN_PER_PAGE = 1;
 
-    private const MAX_PER_PAGE = 25;
+    private const int MAX_PER_PAGE = 25;
 
     public function __construct(
         private ContentPost $contentPost,

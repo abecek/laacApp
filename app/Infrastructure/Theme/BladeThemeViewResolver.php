@@ -12,7 +12,7 @@ use RuntimeException;
 
 final readonly class BladeThemeViewResolver implements ThemeViewResolverInterface
 {
-    private const DEFAULT_THEME = 'main';
+    private const string DEFAULT_THEME = 'main';
 
     public function __construct(
         private ConfigRepository $config,

@@ -16,9 +16,9 @@ class ContentPost extends Model
     /** @use HasFactory<ContentPostFactory> */
     use HasFactory;
 
-    public const STATUS_DRAFT = 'draft';
+    public const string STATUS_DRAFT = 'draft';
 
-    public const STATUS_PUBLISHED = 'published';
+    public const string STATUS_PUBLISHED = 'published';
 
     /**
      * Public content is stored in the Laravel app database, never in the TFS/game database.

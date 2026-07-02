@@ -30,6 +30,13 @@ services:
       - redis
       - mailpit
 
+  node:
+    image: node:22-alpine
+    working_dir: /var/www/html
+    user: "${UID:-1000}:${GID:-1000}"
+    volumes:
+      - ./:/var/www/html
+
   app-db:
     image: mariadb:10.6
     ports:

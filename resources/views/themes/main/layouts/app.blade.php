@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="csrf-token" content="{{ csrf_token() }}">
+
+        <title>{{ config('app.name', 'LAAC Account Maker') }}</title>
+
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @livewireStyles
+    </head>
+    <body class="min-h-screen bg-stone-950 text-stone-100 antialiased">
+        <div class="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(120,113,108,0.25),_transparent_34rem)]">
+            @include($partialViews['header'])
+            @include($partialViews['stickyTopbar'])
+
+            <main class="mx-auto grid w-full max-w-7xl gap-5 px-4 py-6 lg:grid-cols-[17rem_minmax(0,1fr)_18rem]">
+                <aside class="space-y-4 lg:sticky lg:top-20 lg:self-start">
+                    @include($partialViews['leftSidebar'])
+                </aside>
+
+                <section class="min-w-0 rounded border border-stone-700/70 bg-stone-900/90 p-5 shadow-xl shadow-black/20">
+                    @isset($pageView)
+                        @include($pageView)
+                    @endisset
+                </section>
+
+                <aside class="space-y-4 lg:sticky lg:top-20 lg:self-start">
+                    @include($partialViews['rightSidebar'])
+                </aside>
+            </main>
+
+            @include($partialViews['footer'])
+        </div>
+
+        @livewireScripts
+    </body>
+</html>

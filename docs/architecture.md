@@ -56,9 +56,11 @@ Future logging work should add domain-specific logger abstractions and channels 
 
 Log entries must include process ID and correlation ID, mask secrets, and avoid passwords, hashes, tokens, API keys, database credentials, and session identifiers.
 
-## Future Theme System
+## Theme System
 
-The public theme system will be added later. The planned direction is a theme resolver with a default `main` theme and fallback support for future child themes. Theme resolving belongs in Infrastructure; active theme selection and non-secret theme settings belong in application configuration.
+The public theme system starts with the `main` theme and a Blade view resolver. Theme resolving belongs in Infrastructure behind a Domain contract, while routes and future UI entry points should use the Application service instead of hardcoding theme view names.
+
+The active public theme currently comes from configuration and defaults to `main`. Future child themes should fall back to `main` when they do not provide a requested page, layout, or partial. See `docs/theme-system.md` for the current structure and intentionally deferred work.
 
 ## Configuration
 

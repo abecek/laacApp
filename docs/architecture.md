@@ -1,0 +1,65 @@
+# Architecture
+
+This project is a Laravel modular monolith for an Open Tibia account maker and web portal. The codebase is organized by both layer and business context so that future modules can grow without moving business rules into UI classes or persistence models.
+
+## Layers
+
+`app/Domain` contains business rules, value objects, domain services, and domain contracts. Domain code should not depend on Livewire, Filament, controllers, Blade views, or concrete infrastructure adapters.
+
+`app/Application` contains use cases, actions, DTOs, and application services. Application code coordinates domain behavior and calls infrastructure through explicit contracts when needed.
+
+`app/Infrastructure` contains concrete adapters for databases, TFS/game DB integration, filesystem, mail, logging, theme resolving, and other external systems.
+
+`app/Support` contains shared utilities that are not tied to a specific business context and do not contain business workflows.
+
+## Contexts
+
+The initial contexts are Account, Character, Guild, House, News, Changelog, Server, Content, Theme, GameDatabase, Logging, and Configuration. Milestone 2 only creates the places for those contexts. It does not implement CRUD flows, Eloquent models, Livewire components, Filament resources, or business services.
+
+## UI And HTTP Rules
+
+Livewire is the public UI layer. Livewire components should validate UI input, call application use cases, and render state. They must not contain business workflows.
+
+Filament is the admin UI layer only. Filament resources, pages, and actions should delegate to application services. Application and domain code must not depend on Filament.
+
+Controllers are thin HTTP entry points. They may translate HTTP requests into application DTOs or call actions, but they should not contain business rules.
+
+Blade views are rendering templates only. Do not hide business decisions in views.
+
+Eloquent models are persistence models. They may contain relationships, casts, scopes, and simple accessors, but not complex account, character, guild, logging, or synchronization workflows.
+
+## PHPDoc Convention
+
+Native PHP parameter types and return types are required whenever possible. PHPDoc should complement those native types instead of repeating them.
+
+Every non-trivial public, protected, and private method should have a short PHPDoc summary explaining why the method exists or what rule it protects. Useful PHPDoc may describe intent, validation rules, side effects, assumptions, failure modes, or architectural boundaries.
+
+Simple getters and setters may omit PHPDoc when their purpose is completely obvious from the method name and signature. Middleware, services, actions, DTOs, value objects, adapters, and domain/application classes should generally include useful method summaries because those classes define the conventions future work will follow.
+
+## Database Connections
+
+The `app` connection is the default Laravel application database. Laravel migrations manage this database only.
+
+The `game` connection points to the TFS/Open Tibia database. Game database access must always use the configured `game` connection and must never hardcode credentials.
+
+Future game database checks and upgrades should use dedicated commands and patch directories such as `database/game/schema`, `database/game/patches`, and `database/game/seeds`. Normal Laravel migrations must not silently alter the game database.
+
+## Correlation ID Foundation
+
+Every HTTP request receives a `correlationId` through `AssignCorrelationId` middleware. If a valid `X-Correlation-Id` header is provided, it is reused. Otherwise, a new ULID is generated. The value is available during the request through `CorrelationContext` and returned in the `X-Correlation-Id` response header.
+
+This is only the foundation for later logging work. It is not the complete domain logging architecture.
+
+## Future Logging Architecture
+
+Future logging work should add domain-specific logger abstractions and channels such as accounts, players, guilds, game database, admin, mail, security, and scheduler logs. Domain and application code should depend on logger abstractions instead of scattering direct `Log` facade calls.
+
+Log entries must include process ID and correlation ID, mask secrets, and avoid passwords, hashes, tokens, API keys, database credentials, and session identifiers.
+
+## Future Theme System
+
+The public theme system will be added later. The planned direction is a theme resolver with a default `main` theme and fallback support for future child themes. Theme resolving belongs in Infrastructure; active theme selection and non-secret theme settings belong in application configuration.
+
+## Configuration
+
+The Configuration context will manage non-secret application settings in the `app` database in a later milestone. Credentials, SMTP passwords, database passwords, API keys, and other secrets must remain in environment variables and must not be moved into the database or admin UI.

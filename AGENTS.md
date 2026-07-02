@@ -11,6 +11,17 @@ This repository contains a Laravel + Livewire + Filament Open Tibia Account Make
 - Domain/application logic must live in dedicated actions, services, DTOs, value objects, policies, and infrastructure adapters.
 - Do not copy code or architecture from MyAAC. MyAAC may be used only as a functional reference.
 
+## Architecture rules
+
+- Use a modular monolith organized by business context under `app/Domain`, `app/Application`, and `app/Infrastructure`.
+- `app/Domain` contains business rules, value objects, domain services, and domain contracts.
+- `app/Application` contains use cases, actions, DTOs, and application services that coordinate domain behavior.
+- `app/Infrastructure` contains adapters for databases, TFS/game DB access, filesystem, mail, logging, theme resolving, and other external systems.
+- `app/Support` contains shared infrastructure-neutral utilities only.
+- Keep Eloquent models focused on persistence concerns such as relationships, casts, scopes, and simple accessors.
+- Store non-secret application configuration in the app database in future milestones; credentials and secrets must remain in `.env`.
+- Every HTTP request should have a `correlationId` available through the correlation context. Do not confuse it with the OS process ID.
+
 ## Technical defaults
 
 - Target PHP 8.4 if compatible with selected packages.
@@ -31,3 +42,8 @@ This repository contains a Laravel + Livewire + Filament Open Tibia Account Make
 - Do not use cryptic variable names.
 - Use clear camelCase variable and method names.
 - Code comments and technical documentation must be written in English.
+- Native PHP parameter types and return types are required whenever possible.
+- Add short, useful PHPDoc summaries to non-trivial public, protected, and private methods.
+- PHPDoc must explain intent, validation rules, side effects, assumptions, or why a method exists. It must not only repeat native parameter and return types.
+- Simple getters and setters may omit PHPDoc only when their intent is completely obvious.
+- Middleware, services, actions, DTOs, value objects, adapters, and domain/application classes should prefer useful method PHPDoc summaries.

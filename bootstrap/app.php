@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Application\Content\Exceptions\PublicPostNotFoundException;
 use App\Http\Middleware\AssignCorrelationId;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -20,6 +22,14 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->map(
+            PublicPostNotFoundException::class,
+            fn (PublicPostNotFoundException $exception): NotFoundHttpException => new NotFoundHttpException(
+                'Content was not found.',
+                $exception,
+            ),
+        );
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*'),
         );

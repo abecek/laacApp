@@ -11,6 +11,14 @@
         </div>
 
         <div>
+            <h3 class="font-semibold text-stone-100">Content</h3>
+            <ul class="mt-2 space-y-2">
+                <li><a class="hover:text-amber-300" href="{{ route('news.index') }}">News</a></li>
+                <li><a class="hover:text-amber-300" href="{{ route('changelog.index') }}">Changelog</a></li>
+            </ul>
+        </div>
+
+        <div>
             <h3 class="font-semibold text-stone-100">Library</h3>
             <ul class="mt-2 space-y-2">
                 <li><a class="hover:text-amber-300" href="#">Spells</a></li>

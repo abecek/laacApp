@@ -2,20 +2,15 @@
 
 declare(strict_types=1);
 
-use App\Application\Content\ListPublicPosts;
-use App\Application\Theme\ResolveThemeView;
+use App\Http\Controllers\Public\PublicChangelogIndexController;
+use App\Http\Controllers\Public\PublicChangelogShowController;
+use App\Http\Controllers\Public\PublicHomeController;
+use App\Http\Controllers\Public\PublicNewsIndexController;
+use App\Http\Controllers\Public\PublicNewsShowController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function (ResolveThemeView $themeViews, ListPublicPosts $listPublicPosts) {
-    return view($themeViews->layout(), [
-        'latestNewsPosts' => $listPublicPosts->publishedNews(),
-        'pageView' => $themeViews->page('home'),
-        'partialViews' => [
-            'header' => $themeViews->partial('header'),
-            'stickyTopbar' => $themeViews->partial('sticky-topbar'),
-            'leftSidebar' => $themeViews->partial('left-sidebar'),
-            'rightSidebar' => $themeViews->partial('right-sidebar'),
-            'footer' => $themeViews->partial('footer'),
-        ],
-    ]);
-})->name('home');
+Route::get('/', PublicHomeController::class)->name('home');
+Route::get('/news', PublicNewsIndexController::class)->name('news.index');
+Route::get('/news/{slug}', PublicNewsShowController::class)->name('news.show');
+Route::get('/changelog', PublicChangelogIndexController::class)->name('changelog.index');
+Route::get('/changelog/{slug}', PublicChangelogShowController::class)->name('changelog.show');

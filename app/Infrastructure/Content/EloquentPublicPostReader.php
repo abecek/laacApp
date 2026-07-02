@@ -6,6 +6,7 @@ namespace App\Infrastructure\Content;
 
 use App\Application\Content\Data\PublicPostCategoryData;
 use App\Application\Content\Data\PublicPostData;
+use App\Application\Content\Data\PublicPostDetailData;
 use App\Application\Content\PublicPostReaderInterface;
 use App\Domain\Content\PublicPostType;
 use App\Models\Content\ContentCategory;
@@ -48,6 +49,27 @@ final readonly class EloquentPublicPostReader implements PublicPostReaderInterfa
     }
 
     /**
+     * Read a single published post by slug while preserving type boundaries between news and changelog.
+     */
+    public function findPublishedBySlug(PublicPostType $postType, string $slug): ?PublicPostDetailData
+    {
+        /** @var ContentPost|null $post */
+        $post = $this->contentPost
+            ->newQuery()
+            ->with('category')
+            ->where('type', $postType->value)
+            ->where('slug', $slug)
+            ->published()
+            ->first();
+
+        if ($post === null) {
+            return null;
+        }
+
+        return $this->mapPostDetail($post);
+    }
+
+    /**
      * Convert a persistence model into the public read DTO consumed by Blade.
      */
     private function mapPost(ContentPost $post): PublicPostData
@@ -60,6 +82,25 @@ final readonly class EloquentPublicPostReader implements PublicPostReaderInterfa
             title: $post->title,
             slug: $post->slug,
             excerpt: $post->excerpt,
+            publishedAt: $publishedAt,
+            category: $post->category instanceof ContentCategory ? $this->mapCategory($post->category) : null,
+        );
+    }
+
+    /**
+     * Convert a persistence model into the detail DTO used by public show pages.
+     */
+    private function mapPostDetail(ContentPost $post): PublicPostDetailData
+    {
+        $publishedAt = $this->resolvePublishedAt($post);
+
+        return new PublicPostDetailData(
+            id: (int) $post->id,
+            type: $this->resolvePostType($post),
+            title: $post->title,
+            slug: $post->slug,
+            excerpt: $post->excerpt,
+            body: $post->body,
             publishedAt: $publishedAt,
             category: $post->category instanceof ContentCategory ? $this->mapCategory($post->category) : null,
         );

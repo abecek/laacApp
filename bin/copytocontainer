@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+APP_SERVICE="php-fpm"
+CONTAINER_ROOT="/var/www/html"
+
+cd "${PROJECT_ROOT}"
+
+if [ "$#" -eq 0 ]; then
+    docker compose cp . "${APP_SERVICE}:${CONTAINER_ROOT}"
+    exit 0
+fi
+
+for relative_path in "$@"; do
+    clean_path="${relative_path#./}"
+    if [ ! -e "${clean_path}" ]; then
+        echo "Path does not exist: ${relative_path}" >&2
+        exit 1
+    fi
+
+    docker compose cp "${clean_path}" "${APP_SERVICE}:${CONTAINER_ROOT}/${clean_path}"
+done

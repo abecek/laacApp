@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+APP_SERVICE="php-fpm"
+CONTAINER_ROOT="/var/www/html"
+
+cd "${PROJECT_ROOT}"
+
+if [ "$#" -eq 0 ]; then
+    docker compose cp "${APP_SERVICE}:${CONTAINER_ROOT}/." .
+    exit 0
+fi
+
+for relative_path in "$@"; do
+    clean_path="${relative_path#./}"
+    parent_dir="$(dirname "${clean_path}")"
+
+    mkdir -p "${parent_dir}"
+    docker compose cp "${APP_SERVICE}:${CONTAINER_ROOT}/${clean_path}" "${clean_path}"
+done

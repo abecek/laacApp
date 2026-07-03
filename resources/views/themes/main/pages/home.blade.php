@@ -1,10 +1,9 @@
 <article>
-    <p class="text-sm font-semibold uppercase tracking-wide text-amber-300">Homepage</p>
-    <h2 class="mt-3 text-2xl font-bold text-white">Public portal content area</h2>
-    <p class="mt-4 leading-7 text-stone-300">
-        This central region is connected to the public content read service while the full publishing workflow remains
-        intentionally deferred.
-    </p>
+    @include('themes.main.partials.content.section-header', [
+        'eyebrow' => 'Homepage',
+        'title' => 'Public portal content area',
+        'description' => 'This central region is connected to the public content read service while the full publishing workflow remains intentionally deferred.',
+    ])
 
     <div class="mt-6 space-y-4">
         <livewire:public.content.homepage-news-list />

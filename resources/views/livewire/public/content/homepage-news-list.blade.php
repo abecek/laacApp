@@ -1,9 +1,17 @@
-<section id="homepage-news-list" class="scroll-mt-24 rounded border border-stone-700 p-4">
-    <h3 class="font-semibold text-stone-100">Latest news placeholder</h3>
+@php
+    /** @var int $featuredBodyLimit */
+    /** @var bool $isNewsExpanded */
+    /** @var \Illuminate\Pagination\LengthAwarePaginator<int, \App\Application\Content\Data\PublicPostData> $latestNewsPosts */
+
+    $isFirstHomepagePage = $latestNewsPosts->currentPage() === 1;
+@endphp
+
+<section id="homepage-news-list" class="relative scroll-mt-24 rounded border border-stone-700 p-4">
+    <h3 class="font-semibold text-stone-100">Latest News</h3>
 
     @forelse ($latestNewsPosts as $newsPost)
         <article
-            @if ($loop->first && $newsPost->body !== null)
+            @if ($isFirstHomepagePage && $loop->first && $newsPost->body !== null)
                 x-data="{ expanded: @entangle('isNewsExpanded') }"
                 x-ref="featuredArticle"
             @endif
@@ -11,23 +19,15 @@
         >
             <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
                 <h4 class="font-semibold text-stone-100">
-                    <a class="hover:text-amber-300" href="{{ route('news.show', $newsPost->slug) }}">
+                    <a class="transition hover:text-amber-300" href="{{ route('news.show', $newsPost->slug) }}">
                         {{ $newsPost->title }}
                     </a>
                 </h4>
 
-                @if ($newsPost->publishedAt !== null)
-                    <time class="text-xs uppercase tracking-wide text-stone-500" datetime="{{ $newsPost->publishedAt->toDateString() }}">
-                        {{ $newsPost->publishedAt->toFormattedDateString() }}
-                    </time>
-                @endif
+                @include('themes.main.partials.content.meta', ['post' => $newsPost, 'attributes' => new Illuminate\View\ComponentAttributeBag(['class' => 'sm:justify-end'])])
             </div>
 
-            @if ($newsPost->category !== null)
-                <p class="mt-1 text-xs uppercase tracking-wide text-amber-300">{{ $newsPost->category->title }}</p>
-            @endif
-
-            @if ($loop->first && $newsPost->body !== null)
+            @if ($isFirstHomepagePage && $loop->first && $newsPost->body !== null)
                 @php
                     $isBodyLongerThanLimit = mb_strlen($newsPost->body) > $featuredBodyLimit;
                     $previewBody = $isBodyLongerThanLimit
@@ -77,10 +77,11 @@
             </p>
         </article>
     @empty
-        <p class="mt-2 text-sm leading-6 text-stone-400">
-            No published news is available yet. Future news posts will stack vertically across the full central
-            content width.
-        </p>
+        <div class="mt-4">
+            @include('themes.main.partials.content.empty-state', [
+                'message' => 'No published news is available yet. Future news posts will stack vertically across the full central content width.',
+            ])
+        </div>
     @endforelse
 
     @if ($latestNewsPosts->hasPages())
@@ -88,4 +89,6 @@
             {{ $latestNewsPosts->links('themes.main.pagination.livewire', ['scrollTo' => '#homepage-news-list']) }}
         </div>
     @endif
+
+    @include('themes.main.partials.content.list-loading')
 </section>

@@ -46,6 +46,13 @@ class PublicContentLivewirePaginationTest extends TestCase
             1,
             'Visible featured body opening. '.str_repeat('Preview text. ', 5).'Hidden ending after preview limit.',
         );
+        $this->createPublishedPost(
+            PublicPostType::News,
+            'Second Homepage News',
+            'second-homepage-news',
+            2,
+            'Second page body opening. '.str_repeat('Second preview text. ', 5).'Second hidden ending.',
+        );
 
         Livewire::test(HomepageNewsList::class)
             ->assertSee('Homepage Featured News')
@@ -54,7 +61,10 @@ class PublicContentLivewirePaginationTest extends TestCase
             ->call('toggleFeaturedNews')
             ->assertSet('isNewsExpanded', true)
             ->call('toggleFeaturedNews')
-            ->assertSet('isNewsExpanded', false);
+            ->assertSet('isNewsExpanded', false)
+            ->call('nextPage')
+            ->assertSee('Second Homepage News')
+            ->assertDontSee('See More');
     }
 
     public function test_news_archive_pagination_updates_inside_livewire_component(): void

@@ -1,3 +1,8 @@
+@php
+    /** @var array{header: string, stickyTopbar: string, leftSidebar: string, rightSidebar: string, footer: string} $partialViews */
+    /** @var string|null $pageView */
+@endphp
+
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>

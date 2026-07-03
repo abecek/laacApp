@@ -73,6 +73,28 @@ The body container uses `white-space: pre-line` styling through Tailwind's `whit
 
 Raw HTML rendering is intentionally not implemented.
 
+## Presentation Rules
+
+Milestone 4.5 keeps public content presentation inside reusable main-theme Blade partials under:
+
+```text
+resources/views/themes/main/partials/content
+```
+
+Public news and changelog pages should prefer these partials for repeated presentation concerns:
+
+- section headers
+- post metadata
+- listing cards
+- empty states
+- escaped plain-text body blocks
+- generic Back links
+- Livewire list loading overlays
+
+Livewire pagination should remain dynamic and use the main-theme pagination view. Pagination links may update the `page` query parameter, but they should update only the listing component and scroll back to the relevant content section, not the top of the full page.
+
+Homepage featured news may show an escaped plain-text body preview with `See More` / `Show Less`. The preview limit is configured through `CONTENT_HOMEPAGE_FEATURED_BODY_LIMIT`. The expanded body should animate smoothly and `Show Less` should return the user to the top of the current featured article.
+
 ## Not Implemented Yet
 
 This milestone does not include:

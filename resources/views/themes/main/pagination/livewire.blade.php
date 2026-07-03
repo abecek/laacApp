@@ -1,4 +1,8 @@
 @php
+    /** @var \Illuminate\Pagination\LengthAwarePaginator<int, mixed> $paginator */
+    /** @var array<int, string|array<int, string>> $elements */
+    /** @var string|false|null $scrollTo */
+
     if (! isset($scrollTo)) {
         $scrollTo = 'body';
     }

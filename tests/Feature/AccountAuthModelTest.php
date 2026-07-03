@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Domain\Auth\AdminUserStatus;
+use App\Domain\Auth\PublicUserStatus;
+use App\Models\AdminUser;
+use App\Models\Auth\AdminUserLoginEvent;
+use App\Models\Auth\UserLoginEvent;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class AccountAuthModelTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_public_user_account_columns_live_on_the_app_database(): void
+    {
+        $schema = Schema::connection('app');
+
+        $this->assertTrue($schema->hasColumns('users', [
+            'status',
+            'country_code',
+            'gender',
+            'phone_country_code',
+            'phone_number',
+            'tfs_account_id',
+            'two_factor_enabled_at',
+            'two_factor_confirmed_at',
+            'two_factor_secret',
+            'two_factor_recovery_codes',
+            'recovery_key_hash',
+            'recovery_key_generated_at',
+            'recovery_key_last_used_at',
+            'recovery_key_revoked_at',
+            'created_at',
+            'updated_at',
+        ]));
+    }
+
+    public function test_admin_users_are_stored_separately_from_public_users(): void
+    {
+        $schema = Schema::connection('app');
+
+        $this->assertTrue($schema->hasColumns('admin_users', [
+            'id',
+            'nickname',
+            'email',
+            'email_verified_at',
+            'password',
+            'status',
+            'remember_token',
+            'two_factor_enabled_at',
+            'two_factor_confirmed_at',
+            'two_factor_secret',
+            'two_factor_recovery_codes',
+            'created_at',
+            'updated_at',
+        ]));
+    }
+
+    public function test_login_event_tables_have_separate_public_and_admin_storage(): void
+    {
+        $schema = Schema::connection('app');
+
+        $this->assertTrue($schema->hasColumns('users_login_events', [
+            'id',
+            'user_id',
+            'ip_address',
+            'user_agent',
+            'logged_in_at',
+            'created_at',
+            'updated_at',
+        ]));
+
+        $this->assertTrue($schema->hasColumns('admin_users_login_events', [
+            'id',
+            'admin_user_id',
+            'ip_address',
+            'user_agent',
+            'logged_in_at',
+            'created_at',
+            'updated_at',
+        ]));
+    }
+
+    public function test_models_use_the_application_database_connection(): void
+    {
+        $this->assertSame('app', (new User)->getConnectionName());
+        $this->assertSame('app', (new AdminUser)->getConnectionName());
+        $this->assertSame('app', (new UserLoginEvent)->getConnectionName());
+        $this->assertSame('app', (new AdminUserLoginEvent)->getConnectionName());
+    }
+
+    public function test_factories_create_public_and_admin_users_with_typed_statuses(): void
+    {
+        $publicUser = User::factory()->create();
+        $adminUser = AdminUser::factory()->create();
+
+        $this->assertInstanceOf(PublicUserStatus::class, $publicUser->status);
+        $this->assertSame(PublicUserStatus::Active, $publicUser->status);
+        $this->assertInstanceOf(AdminUserStatus::class, $adminUser->status);
+        $this->assertSame(AdminUserStatus::Active, $adminUser->status);
+    }
+
+    public function test_login_event_models_relate_to_their_own_identity_tables(): void
+    {
+        $publicLoginEvent = UserLoginEvent::factory()->create();
+        $adminLoginEvent = AdminUserLoginEvent::factory()->create();
+
+        $this->assertInstanceOf(User::class, $publicLoginEvent->user);
+        $this->assertInstanceOf(AdminUser::class, $adminLoginEvent->adminUser);
+    }
+
+    public function test_status_enums_define_the_planned_account_states(): void
+    {
+        $this->assertSame([
+            'pending_email_verification',
+            'active',
+            'suspended',
+            'banned',
+            'deleted',
+        ], array_column(PublicUserStatus::cases(), 'value'));
+
+        $this->assertSame([
+            'active',
+            'disabled',
+            'deleted',
+        ], array_column(AdminUserStatus::cases(), 'value'));
+    }
+
+    public function test_auth_configuration_defines_the_future_admin_provider(): void
+    {
+        $this->assertSame(AdminUser::class, config('auth.providers.admin_users.model'));
+        $this->assertSame('admin_users', config('auth.guards.admin.provider'));
+    }
+}

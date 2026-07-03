@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Application\Auth\Validation\AdminUserCreationValidator;
+use App\Application\Auth\Validation\PublicUserRegistrationValidator;
+use App\Domain\Auth\AdminUserStatus;
+use App\Models\AdminUser;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+class AuthValidationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_public_user_registration_validator_accepts_required_registration_fields(): void
+    {
+        $validatedInput = $this->publicUserValidator()->validate([
+            'nickname' => 'Knight_2026',
+            'email' => 'knight@example.com',
+            'password' => 'CorrectHorseBatteryStaple123!',
+            'password_confirmation' => 'CorrectHorseBatteryStaple123!',
+            'country_code' => 'PL',
+            'gender' => 'male',
+            'phone_country_code' => '+48',
+            'phone_number' => '123 456 789',
+        ]);
+
+        $this->assertSame('Knight_2026', $validatedInput['nickname']);
+        $this->assertSame('knight@example.com', $validatedInput['email']);
+        $this->assertSame('CorrectHorseBatteryStaple123!', $validatedInput['password']);
+        $this->assertArrayNotHasKey('password_confirmation', $validatedInput);
+    }
+
+    public function test_public_user_registration_validator_rejects_duplicate_email_and_invalid_profile_fields(): void
+    {
+        User::factory()->create(['email' => 'taken@example.com']);
+
+        $this->expectException(ValidationException::class);
+
+        $this->publicUserValidator()->validate([
+            'nickname' => 'bad nickname',
+            'email' => 'taken@example.com',
+            'password' => 'short',
+            'password_confirmation' => 'different',
+            'country_code' => 'pol',
+            'gender' => 'unknown',
+        ]);
+    }
+
+    public function test_admin_user_creation_validator_accepts_active_or_disabled_status(): void
+    {
+        $validatedInput = $this->adminUserValidator()->validate([
+            'nickname' => 'Admin_One',
+            'email' => 'admin@example.com',
+            'password' => 'CorrectHorseBatteryStaple123!',
+            'password_confirmation' => 'CorrectHorseBatteryStaple123!',
+            'status' => AdminUserStatus::Disabled->value,
+        ]);
+
+        $this->assertSame('Admin_One', $validatedInput['nickname']);
+        $this->assertSame(AdminUserStatus::Disabled->value, $validatedInput['status']);
+        $this->assertArrayNotHasKey('password_confirmation', $validatedInput);
+    }
+
+    public function test_admin_user_creation_validator_rejects_duplicate_email_and_deleted_status(): void
+    {
+        AdminUser::factory()->create(['email' => 'admin@example.com']);
+
+        $this->expectException(ValidationException::class);
+
+        $this->adminUserValidator()->validate([
+            'nickname' => 'Admin_Two',
+            'email' => 'admin@example.com',
+            'password' => 'CorrectHorseBatteryStaple123!',
+            'password_confirmation' => 'CorrectHorseBatteryStaple123!',
+            'status' => AdminUserStatus::Deleted->value,
+        ]);
+    }
+
+    /**
+     * Resolve the public validator through Laravel's container so dependencies match production use.
+     */
+    private function publicUserValidator(): PublicUserRegistrationValidator
+    {
+        return $this->app->make(PublicUserRegistrationValidator::class);
+    }
+
+    /**
+     * Resolve the admin validator through Laravel's container so dependencies match production use.
+     */
+    private function adminUserValidator(): AdminUserCreationValidator
+    {
+        return $this->app->make(AdminUserCreationValidator::class);
+    }
+}

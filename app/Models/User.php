@@ -5,15 +5,26 @@ declare(strict_types=1);
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Domain\Auth\PublicUserStatus;
+use App\Models\Auth\UserLoginEvent;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
+/**
+ * Public application identity mapped separately from the TFS game account.
+ */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    /**
+     * Public users are stored in the Laravel app database, not the TFS/game database.
+     */
+    protected $connection = 'app';
 
     /**
      * The attributes that are mass assignable.
@@ -21,9 +32,23 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $fillable = [
-        'name',
+        'nickname',
         'email',
         'password',
+        'status',
+        'country_code',
+        'gender',
+        'phone_country_code',
+        'phone_number',
+        'tfs_account_id',
+        'two_factor_enabled_at',
+        'two_factor_confirmed_at',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
+        'recovery_key_hash',
+        'recovery_key_generated_at',
+        'recovery_key_last_used_at',
+        'recovery_key_revoked_at',
     ];
 
     /**
@@ -34,7 +59,20 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
+        'recovery_key_hash',
     ];
+
+    /**
+     * Link future public-login audit records to this application user.
+     *
+     * @return HasMany<UserLoginEvent, $this>
+     */
+    public function loginEvents(): HasMany
+    {
+        return $this->hasMany(UserLoginEvent::class);
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -46,6 +84,14 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'status' => PublicUserStatus::class,
+            'tfs_account_id' => 'integer',
+            'two_factor_enabled_at' => 'datetime',
+            'two_factor_confirmed_at' => 'datetime',
+            'two_factor_recovery_codes' => 'array',
+            'recovery_key_generated_at' => 'datetime',
+            'recovery_key_last_used_at' => 'datetime',
+            'recovery_key_revoked_at' => 'datetime',
         ];
     }
 }

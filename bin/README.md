@@ -71,6 +71,12 @@ bin/up
 Start all services in detached mode.
 
 ```bash
+bin/start
+```
+
+Start existing stopped project containers without recreating them.
+
+```bash
 bin/down
 ```
 

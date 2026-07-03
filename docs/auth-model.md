@@ -1,6 +1,6 @@
 # Account/Auth Model Foundation
 
-Milestone 5.0 defines the data model for future public and admin authentication. It intentionally does not implement registration, login, password reset, email delivery, CAPTCHA, 2FA flows, recovery-key flows, Filament resources, or TFS account synchronization.
+Milestone 5.0 defines the data model for future public and admin authentication. Milestone 5.1 adds the backend public registration action and the TFS provisioning boundary. These milestones intentionally do not implement public UI, login, password reset, email delivery, CAPTCHA, 2FA flows, recovery-key flows, Filament resources, or real TFS account synchronization.
 
 ## Identity Boundaries
 
@@ -25,9 +25,11 @@ Public users keep the base Laravel identity fields and add account-maker metadat
 - recovery-key preparation columns
 - `created_at` and `updated_at`
 
-Registration will require nickname, email, password confirmation, country, and gender in a future milestone. The current milestone only prepares storage and model casts.
+Registration requires nickname, email, password confirmation, country, and gender. Public nicknames and emails are unique. The backend registration action creates users as pending email verification records and leaves `email_verified_at` empty.
 
 Backend registration validation lives in `App\Application\Auth\Validation\PublicUserRegistrationValidator`. It uses Laravel's built-in validation tools (`ValidationFactory`, rule strings, and `Password`) instead of adding a third-party validation package. The validator checks input intent only; future account creation actions are responsible for hashing passwords and persisting records.
+
+Backend registration is coordinated by `App\Application\Account\RegisterPublicUser`. It validates input, hashes the password through Laravel's hasher contract, writes only to the `app` database, and dispatches `App\Application\Account\Events\PublicUserRegistered`. Future email verification listeners can subscribe to that event.
 
 Public statuses are represented by `App\Domain\Auth\PublicUserStatus`:
 
@@ -50,6 +52,14 @@ Admin statuses are represented by `App\Domain\Auth\AdminUserStatus`:
 The `admin` guard and `admin_users` provider are configured for future use, but no admin login UI or Filament panel is implemented in this milestone.
 
 Backend admin-user creation validation lives in `App\Application\Auth\Validation\AdminUserCreationValidator`. It intentionally allows only `active` and `disabled` during creation; `deleted` is a lifecycle state for future account removal flows, not a creation state.
+
+Admin nicknames and emails are unique. No admin registration flow is implemented.
+
+## TFS Provisioning Boundary
+
+Public registration depends on `App\Domain\GameAccount\GameAccountProvisionerInterface` instead of writing to the game database directly. The default implementation is `App\Infrastructure\GameAccount\NullGameAccountProvisioner`, which returns `null` and keeps `users.tfs_account_id` empty.
+
+This boundary reserves the place where future TFS account creation will live. Real provisioning is intentionally not implemented yet because it needs separate decisions for TFS account naming, compatible password hashing, conflict handling, rollback strategy, and synchronization with `users.tfs_account_id`.
 
 ## 2FA Preparation
 
@@ -88,9 +98,10 @@ Admin login history should always be recorded by future admin authentication. Ad
 
 ## Not Implemented Yet
 
-Milestone 5.0 does not include:
+The current auth foundation does not include:
 
-- public registration or login routes
+- public registration UI or routes
+- public login routes
 - email verification mailers
 - CAPTCHA integration
 - password reset flows
@@ -99,4 +110,4 @@ Milestone 5.0 does not include:
 - login event listeners
 - cleanup scheduler commands
 - Filament admin resources
-- TFS account creation or password synchronization
+- real TFS account creation or password synchronization

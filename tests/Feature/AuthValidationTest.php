@@ -36,14 +36,17 @@ class AuthValidationTest extends TestCase
         $this->assertArrayNotHasKey('password_confirmation', $validatedInput);
     }
 
-    public function test_public_user_registration_validator_rejects_duplicate_email_and_invalid_profile_fields(): void
+    public function test_public_user_registration_validator_rejects_duplicate_identity_and_invalid_profile_fields(): void
     {
-        User::factory()->create(['email' => 'taken@example.com']);
+        User::factory()->create([
+            'nickname' => 'TakenKnight',
+            'email' => 'taken@example.com',
+        ]);
 
         $this->expectException(ValidationException::class);
 
         $this->publicUserValidator()->validate([
-            'nickname' => 'bad nickname',
+            'nickname' => 'TakenKnight',
             'email' => 'taken@example.com',
             'password' => 'short',
             'password_confirmation' => 'different',
@@ -67,14 +70,17 @@ class AuthValidationTest extends TestCase
         $this->assertArrayNotHasKey('password_confirmation', $validatedInput);
     }
 
-    public function test_admin_user_creation_validator_rejects_duplicate_email_and_deleted_status(): void
+    public function test_admin_user_creation_validator_rejects_duplicate_identity_and_deleted_status(): void
     {
-        AdminUser::factory()->create(['email' => 'admin@example.com']);
+        AdminUser::factory()->create([
+            'nickname' => 'TakenAdmin',
+            'email' => 'admin@example.com',
+        ]);
 
         $this->expectException(ValidationException::class);
 
         $this->adminUserValidator()->validate([
-            'nickname' => 'Admin_Two',
+            'nickname' => 'TakenAdmin',
             'email' => 'admin@example.com',
             'password' => 'CorrectHorseBatteryStaple123!',
             'password_confirmation' => 'CorrectHorseBatteryStaple123!',

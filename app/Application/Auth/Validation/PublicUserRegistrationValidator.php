@@ -22,17 +22,36 @@ class PublicUserRegistrationValidator
      *
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>
+     *
      * @throws ValidationException
      */
     public function validate(array $input): array
     {
         $validatedInput = $this->validationFactory->make($input, [
-            'nickname' => ['required', 'string', 'min:3', 'max:32', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'nickname' => [
+                'required',
+                'string',
+                'min:3',
+                'max:32',
+                'regex:/^[A-Za-z0-9_-]+$/',
+                'unique:users,nickname',
+            ],
             'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
             'password' => ['required', 'confirmed', new Password(8)],
-            'country_code' => ['required', 'string', 'size:2', 'regex:/^[A-Z]{2}$/'],
+            'country_code' => [
+                'required',
+                'string',
+                'size:2',
+                'regex:/^[A-Z]{2}$/',
+            ],
             'gender' => ['required', 'string', $this->allowedGenderRule()],
-            'phone_country_code' => ['nullable', 'required_with:phone_number', 'string', 'max:8', 'regex:/^\+[1-9][0-9]{0,6}$/'],
+            'phone_country_code' => [
+                'nullable',
+                'required_with:phone_number',
+                'string',
+                'max:8',
+                'regex:/^\+[1-9][0-9]{0,6}$/',
+            ],
             'phone_number' => ['nullable', 'string', 'max:32', 'regex:/^[0-9 .()-]+$/'],
         ])->validate();
 

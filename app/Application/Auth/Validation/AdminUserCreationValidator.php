@@ -23,12 +23,13 @@ class AdminUserCreationValidator
      *
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>
+     *
      * @throws ValidationException
      */
     public function validate(array $input): array
     {
         $validatedInput = $this->validationFactory->make($input, [
-            'nickname' => ['required', 'string', 'min:3', 'max:32', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'nickname' => ['required', 'string', 'min:3', 'max:32', 'regex:/^[A-Za-z0-9_-]+$/', 'unique:admin_users,nickname'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:admin_users,email'],
             'password' => ['required', 'confirmed', new Password(8)],
             'status' => ['sometimes', 'string', $this->allowedStatusRule()],

@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Account;
+
+use App\Application\Account\Data\RegisterPublicUserData;
+use App\Application\Account\Events\PublicUserRegistered;
+use App\Application\Auth\Validation\PublicUserRegistrationValidator;
+use App\Domain\Auth\PublicUserStatus;
+use App\Domain\GameAccount\GameAccountProvisionerInterface;
+use App\Domain\GameAccount\GameAccountProvisioningRequest;
+use App\Models\User;
+use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Contracts\Hashing\Hasher;
+use Illuminate\Database\DatabaseManager;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+class RegisterPublicUser
+{
+    /**
+     * Coordinate app-user registration while keeping validation, hashing, and TFS provisioning separate.
+     */
+    public function __construct(
+        private readonly PublicUserRegistrationValidator $validator,
+        private readonly GameAccountProvisionerInterface $gameProvisioner,
+        private readonly Hasher $hasher,
+        private readonly DatabaseManager $databaseManager,
+        private readonly Dispatcher $events,
+    ) {}
+
+    /**
+     * Create a pending public user in the app database without writing directly to the game database.
+     *
+     * @param  array<string, mixed>  $input
+     *
+     * @throws ValidationException
+     * @throws Throwable
+     */
+    public function register(array $input): User
+    {
+        $registrationData = $this->registrationDataFromValidatedInput($this->validator->validate($input));
+        $tfsAccountId = $this->gameProvisioner->provision(new GameAccountProvisioningRequest(
+            $registrationData->nickname,
+            $registrationData->email,
+            $registrationData->plainPassword,
+        ));
+
+        /** @var User $user */
+        $user = $this->databaseManager->connection('app')->transaction(
+            fn (): User => User::query()->create([
+                'nickname' => $registrationData->nickname,
+                'email' => $registrationData->email,
+                'password' => $this->hasher->make($registrationData->plainPassword),
+                'status' => PublicUserStatus::PendingEmailVerification,
+                'country_code' => $registrationData->countryCode,
+                'gender' => $registrationData->gender,
+                'phone_country_code' => $registrationData->phoneCountryCode,
+                'phone_number' => $registrationData->phoneNumber,
+                'tfs_account_id' => $tfsAccountId,
+                'email_verified_at' => null,
+            ]),
+        );
+
+        $this->events->dispatch(new PublicUserRegistered($user));
+
+        return $user;
+    }
+
+    /**
+     * Normalize validator array keys into a typed DTO used by the registration workflow.
+     *
+     * @param  array<string, mixed>  $validatedInput
+     */
+    private function registrationDataFromValidatedInput(array $validatedInput): RegisterPublicUserData
+    {
+        return new RegisterPublicUserData(
+            (string) $validatedInput['nickname'],
+            (string) $validatedInput['email'],
+            (string) $validatedInput['password'],
+            (string) $validatedInput['country_code'],
+            (string) $validatedInput['gender'],
+            isset($validatedInput['phone_country_code']) ?
+                (string) $validatedInput['phone_country_code']
+                : null,
+            isset($validatedInput['phone_number']) ?
+                (string) $validatedInput['phone_number']
+                : null,
+        );
+    }
+}

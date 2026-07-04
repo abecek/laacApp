@@ -44,6 +44,17 @@ class PublicPasswordManagementTest extends TestCase
             ->assertSee(route('account.password.edit'), false);
     }
 
+    public function test_password_change_page_has_back_link_to_account_dashboard(): void
+    {
+        $this->withoutVite();
+        $this->actingAs($this->activeUser());
+
+        $this->get(route('account.password.edit'))
+            ->assertOk()
+            ->assertSee('>Back</a>', false)
+            ->assertSee(route('account.dashboard'), false);
+    }
+
     public function test_password_change_request_sends_confirmation_and_does_not_change_password_immediately(): void
     {
         Notification::fake();

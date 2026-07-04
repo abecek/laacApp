@@ -6,4 +6,6 @@
     ])
 
     <livewire:public.auth.password-change-form />
+
+    @include('themes.main.partials.content.back-link', ['url' => route('account.dashboard')])
 </section>

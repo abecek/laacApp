@@ -82,6 +82,23 @@ class PublicContentLivewirePaginationTest extends TestCase
             ->assertDontSee('News Livewire Page One');
     }
 
+    public function test_news_archive_out_of_range_page_shows_safe_pagination_summary(): void
+    {
+        config(['content.public.news_per_page' => 1]);
+
+        $this->createPublishedPost(PublicPostType::News, 'News Livewire Page One', 'news-livewire-page-one', 1);
+        $this->createPublishedPost(PublicPostType::News, 'News Livewire Page Two', 'news-livewire-page-two', 2);
+
+        Livewire::withQueryParams(['page' => 56])
+            ->test(NewsIndexList::class)
+            ->assertSee('No published news is available yet.')
+            ->assertSee('Showing')
+            ->assertSee('0')
+            ->assertSee('of')
+            ->assertSee('2')
+            ->assertDontSee('Showing to of');
+    }
+
     public function test_changelog_archive_pagination_updates_inside_livewire_component(): void
     {
         config(['content.public.changelog_per_page' => 1]);

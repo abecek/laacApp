@@ -9,6 +9,7 @@
 
     $previousLabel = 'Previous';
     $nextLabel = 'Next';
+    $visibleItemsCount = $paginator->count();
 
     $scrollIntoViewJsSnippet = ($scrollTo !== false)
         ? <<<JS
@@ -20,11 +21,17 @@
 @if ($paginator->hasPages())
     <nav role="navigation" aria-label="Pagination Navigation" class="flex flex-col gap-3 border-t border-stone-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
         <p class="text-xs uppercase tracking-wide text-stone-500">
-            Showing
-            <span class="font-semibold text-stone-300">{{ $paginator->firstItem() }}</span>
-            to
-            <span class="font-semibold text-stone-300">{{ $paginator->lastItem() }}</span>
-            of
+            @if ($visibleItemsCount > 0)
+                Showing
+                <span class="font-semibold text-stone-300">{{ $paginator->firstItem() }}</span>
+                to
+                <span class="font-semibold text-stone-300">{{ $paginator->lastItem() }}</span>
+                of
+            @else
+                Showing
+                <span class="font-semibold text-stone-300">0</span>
+                of
+            @endif
             <span class="font-semibold text-stone-300">{{ $paginator->total() }}</span>
         </p>
 

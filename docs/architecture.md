@@ -28,6 +28,20 @@ Blade views are rendering templates only. Do not hide business decisions in view
 
 Eloquent models are persistence models. They may contain relationships, casts, scopes, and simple accessors, but not complex account, character, guild, logging, or synchronization workflows.
 
+## Public Controller Structure
+
+Public controllers live under `app/Http/Controllers/Public` and should be grouped by feature area once a context has more than a trivial number of entry points. This keeps routing readable without changing public URLs or route names.
+
+The current public controller groups are:
+
+- `Public/Abstracts` for shared abstract controller base classes such as `PublicThemeController`.
+- `Public/Account` for authenticated account dashboard and account management entry points.
+- `Public/Auth` for login, logout, registration, email verification, and guest password flows.
+- `Public/Content` for homepage, news, and changelog entry points.
+- `Public/Server` for future public server pages such as highscores, characters, guilds, and server info.
+
+When moving or adding a controller, keep the file path, PHP namespace, and `routes/web.php` import aligned. Routes may remain thin and named exactly as before while pointing at the new namespaced class.
+
 ## PHPDoc Convention
 
 Native PHP parameter types and return types are required whenever possible. PHPDoc should complement those native types instead of repeating them.

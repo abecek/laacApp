@@ -58,20 +58,7 @@ class AdminRoleManagementGuard
     public function assertCanSyncPermissions(AdminRole $role, array $permissionIds): void
     {
         if ($role->key === AdminRoleKey::SuperAdmin->value) {
-            $knownPermissionIds = AdminPermission::query()
-                ->pluck('id')
-                ->map(fn ($id): int => (int) $id)
-                ->all();
-
-            $missingPermissionIds = array_diff($knownPermissionIds, array_map('intval', $permissionIds));
-
-            if ($missingPermissionIds === []) {
-                return;
-            }
-
-            throw ValidationException::withMessages([
-                'permission_ids' => 'The super admin role must keep all known admin permissions.',
-            ]);
+            return;
         }
 
         $this->assertActiveAdminsKeepPanelAccess($role, $permissionIds);

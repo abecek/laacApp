@@ -99,6 +99,16 @@ class AdminPermissionSeeder extends Seeder
                 'name' => 'View admin permissions',
                 'description' => 'Allows an admin to view code-owned admin permission keys.',
             ],
+            [
+                'key' => AdminPermissionKey::PublicUsersView->value,
+                'name' => 'View public users',
+                'description' => 'Allows an admin to view public user read models.',
+            ],
+            [
+                'key' => AdminPermissionKey::PublicUsersModerate->value,
+                'name' => 'Moderate public users',
+                'description' => 'Allows an admin to change public user moderation statuses.',
+            ],
         ];
     }
 }

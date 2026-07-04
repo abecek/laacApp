@@ -19,4 +19,6 @@ enum AdminPermissionKey: string
     case AdminRolesDelete = 'admin.roles.delete';
     case AdminRolesPermissionsUpdate = 'admin.roles.permissions.update';
     case AdminPermissionsView = 'admin.permissions.view';
+    case PublicUsersView = 'public.users.view';
+    case PublicUsersModerate = 'public.users.moderate';
 }

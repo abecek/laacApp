@@ -1,0 +1,277 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\PublicUsers;
+
+use App\Application\Admin\AdminPermissionChecker;
+use App\Domain\Auth\AdminPermissionKey;
+use App\Domain\Auth\PublicUserStatus;
+use App\Domain\Consent\AgreementRequirement;
+use App\Filament\Resources\PublicUsers\Pages\EditPublicUser;
+use App\Filament\Resources\PublicUsers\Pages\ListPublicUsers;
+use App\Filament\Resources\PublicUsers\Pages\ViewPublicUser;
+use App\Models\User;
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Resources\Pages\PageRegistration;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use UnitEnum;
+
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ * @SuppressWarnings("PHPMD.UnusedFormalParameter")
+ */
+class PublicUserResource extends Resource
+{
+    protected static ?string $model = User::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Users';
+
+    protected static ?string $navigationLabel = 'Public Users';
+
+    protected static ?int $navigationSort = 20;
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Select::make('status')
+                    ->options(self::statusOptions())
+                    ->required(),
+                Textarea::make('moderation_reason')
+                    ->label('Moderation Reason')
+                    ->maxLength(500)
+                    ->rows(3),
+            ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('nickname')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('email')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('status')
+                    ->badge()
+                    ->sortable(),
+                TextColumn::make('country_code')
+                    ->label('Country')
+                    ->sortable(),
+                TextColumn::make('email_verified_at')
+                    ->label('Email Verified')
+                    ->dateTime()
+                    ->sortable(),
+                TextColumn::make('latestLoginEvent.logged_in_at')
+                    ->label('Last Login At')
+                    ->dateTime(),
+                TextColumn::make('created_at')
+                    ->dateTime()
+                    ->sortable(),
+            ])
+            ->filters([
+                SelectFilter::make('status')
+                    ->options(self::statusOptions()),
+                SelectFilter::make('country_code')
+                    ->label('Country')
+                    ->options(self::countryOptions()),
+                TernaryFilter::make('email_verified_at')
+                    ->label('Email Verified')
+                    ->nullable(),
+                Filter::make('created_at')
+                    ->schema([
+                        DatePicker::make('created_from')
+                            ->label('Created From'),
+                        DatePicker::make('created_until')
+                            ->label('Created Until'),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => self::applyCreatedAtFilter($query, $data)),
+            ])
+            ->recordActions([
+                ViewAction::make(),
+                EditAction::make()
+                    ->visible(fn (): bool => self::canEditStatus()),
+            ]);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                TextEntry::make('nickname'),
+                TextEntry::make('email'),
+                TextEntry::make('status')
+                    ->badge(),
+                TextEntry::make('country_code')
+                    ->label('Country'),
+                TextEntry::make('gender'),
+                TextEntry::make('email_verified_at')
+                    ->dateTime(),
+                TextEntry::make('recovery_key_generated_at')
+                    ->label('Recovery Key Generated')
+                    ->state(fn (User $record): string => $record->getAttribute('recovery_key_generated_at') === null
+                        ? 'No'
+                        : 'Yes'),
+                TextEntry::make('latestLoginEvent.logged_in_at')
+                    ->label('Last Login At')
+                    ->state(fn (User $record) => $record
+                        ->loadMissing('latestLoginEvent')
+                        ->latestLoginEvent?->logged_in_at)
+                    ->dateTime(),
+                TextEntry::make('agreementAcceptances')
+                    ->label('Accepted Required Agreements')
+                    ->state(
+                        fn (User $record): string => self::agreementSummary($record, AgreementRequirement::Required),
+                    ),
+                TextEntry::make('agreementPreferences')
+                    ->label('Optional Agreement Preferences')
+                    ->state(
+                        fn (User $record): string => self::agreementSummary($record, AgreementRequirement::Optional),
+                    ),
+                TextEntry::make('created_at')
+                    ->dateTime(),
+                TextEntry::make('updated_at')
+                    ->dateTime(),
+            ]);
+    }
+
+    public static function canAccess(): bool
+    {
+        return self::permissionChecker()->currentCan(AdminPermissionKey::PublicUsersView);
+    }
+
+    public static function canViewAny(): bool
+    {
+        return self::canAccess();
+    }
+
+    public static function canView(Model $record): bool
+    {
+        return self::canAccess();
+    }
+
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return self::canEditStatus();
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return false;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function statusOptions(): array
+    {
+        return [
+            PublicUserStatus::PendingEmailVerification->value => 'Pending email verification',
+            PublicUserStatus::Active->value => 'Active',
+            PublicUserStatus::Suspended->value => 'Suspended',
+            PublicUserStatus::Banned->value => 'Banned',
+            PublicUserStatus::Deleted->value => 'Deleted',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function countryOptions(): array
+    {
+        $countries = config('countries', []);
+
+        return is_array($countries) ? $countries : [];
+    }
+
+    /**
+     * @return array<string, PageRegistration>
+     */
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListPublicUsers::route('/'),
+            'view' => ViewPublicUser::route('/{record}'),
+            'edit' => EditPublicUser::route('/{record}/edit'),
+        ];
+    }
+
+    public static function canEditStatus(): bool
+    {
+        return self::permissionChecker()->currentCan(AdminPermissionKey::PublicUsersModerate);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->with('latestLoginEvent');
+    }
+
+    /**
+     * Apply date-range table filtering without changing the public user read model.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private static function applyCreatedAtFilter(Builder $query, array $data): Builder
+    {
+        return $query
+            ->when($data['created_from'] ?? null, fn (Builder $query, string $date): Builder => $query
+                ->whereDate('created_at', '>=', $date))
+            ->when($data['created_until'] ?? null, fn (Builder $query, string $date): Builder => $query
+                ->whereDate('created_at', '<=', $date));
+    }
+
+    private static function permissionChecker(): AdminPermissionChecker
+    {
+        return app(AdminPermissionChecker::class);
+    }
+
+    /**
+     * Summarize agreement keys for compact admin detail views without exposing full agreement bodies.
+     */
+    private static function agreementSummary(User $record, AgreementRequirement $requirement): string
+    {
+        $relation = $requirement === AgreementRequirement::Required
+            ? $record->agreementAcceptances()
+            : $record->agreementPreferences();
+
+        $keys = $relation
+            ->whereHas(
+                'agreement',
+                fn (Builder $query): Builder => $query->where('requirement', $requirement->value),
+            )
+            ->with('agreement')
+            ->get()
+            ->pluck('agreement.key')
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        return $keys === [] ? 'None' : implode(', ', $keys);
+    }
+}

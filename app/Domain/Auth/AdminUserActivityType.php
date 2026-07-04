@@ -21,4 +21,8 @@ enum AdminUserActivityType: string
     case RoleDeleted = 'role.deleted';
     case RolePermissionsSynced = 'role.permissions_synced';
     case PermissionViewed = 'permission.viewed';
+    case PublicUserViewed = 'public_user.viewed';
+    case PublicUserEditViewed = 'public_user.edit_viewed';
+    case PublicUserStatusChanged = 'public_user.status_changed';
+    case PublicUserActivationResent = 'public_user.activation_resent';
 }

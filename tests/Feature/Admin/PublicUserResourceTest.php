@@ -1,0 +1,296 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Admin;
+
+use App\Application\Auth\Notifications\PublicUserEmailVerificationNotification;
+use App\Domain\Auth\AdminPermissionKey;
+use App\Domain\Auth\AdminRoleKey;
+use App\Domain\Auth\AdminUserActivityType;
+use App\Domain\Auth\PublicUserStatus;
+use App\Domain\Consent\AgreementKey;
+use App\Filament\Resources\PublicUsers\Pages\EditPublicUser;
+use App\Filament\Resources\PublicUsers\Pages\ListPublicUsers;
+use App\Filament\Resources\PublicUsers\Pages\ViewPublicUser;
+use App\Filament\Resources\PublicUsers\PublicUserResource;
+use App\Models\AdminUser;
+use App\Models\Auth\AdminPermission;
+use App\Models\Auth\AdminRole;
+use App\Models\Auth\UserEmailVerificationToken;
+use App\Models\Auth\UserLoginEvent;
+use App\Models\Consent\Agreement;
+use App\Models\User;
+use Database\Seeders\AdminRoleSeeder;
+use Database\Seeders\AgreementSeeder;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class PublicUserResourceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_public_user_list_page_requires_public_user_view_permission(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($this->superAdmin(), 'admin');
+
+        Livewire::test(ListPublicUsers::class)
+            ->assertOk();
+    }
+
+    public function test_public_user_list_page_does_not_record_activity_events(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($this->superAdmin(), 'admin');
+
+        Livewire::test(ListPublicUsers::class)
+            ->assertOk();
+
+        $this->assertDatabaseCount('admin_user_activity_events', 0);
+    }
+
+    public function test_viewing_public_user_records_activity_event_and_displays_read_model(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+        $this->seed(AgreementSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $publicUser = User::factory()->create([
+            'nickname' => 'KnightReader',
+            'email' => 'knight-reader@example.com',
+            'recovery_key_generated_at' => now(),
+        ]);
+
+        $this->acceptServerRules($publicUser);
+        UserLoginEvent::factory()->create([
+            'user_id' => $publicUser->getKey(),
+            'logged_in_at' => now()->setDate(2026, 7, 4)->setTime(17, 1, 23),
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewPublicUser::class, ['record' => $publicUser->getKey()])
+            ->assertOk()
+            ->assertSee('KnightReader')
+            ->assertSee('Yes')
+            ->assertSee(AgreementKey::SERVER_RULES)
+            ->assertSee('2026');
+
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::PublicUserViewed->value,
+            'target_type' => 'public_user',
+            'target_id' => $publicUser->getKey(),
+        ]);
+    }
+
+    public function test_public_user_status_can_be_moderated_with_activity_event(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $publicUser = User::factory()->create([
+            'status' => PublicUserStatus::Active,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(EditPublicUser::class, ['record' => $publicUser->getKey()])
+            ->fillForm([
+                'status' => PublicUserStatus::Suspended->value,
+                'moderation_reason' => 'Chargeback investigation',
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $publicUser->refresh();
+
+        $this->assertSame(PublicUserStatus::Suspended->value, $publicUser->getRawOriginal('status'));
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::PublicUserStatusChanged->value,
+            'target_type' => 'public_user',
+            'target_id' => $publicUser->getKey(),
+        ]);
+    }
+
+    public function test_setting_public_user_back_to_pending_clears_email_verification_timestamp(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $publicUser = User::factory()->create([
+            'email_verified_at' => now(),
+            'status' => PublicUserStatus::Active,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(EditPublicUser::class, ['record' => $publicUser->getKey()])
+            ->fillForm([
+                'status' => PublicUserStatus::PendingEmailVerification->value,
+                'moderation_reason' => 'Reset activation state',
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $publicUser->refresh();
+
+        $this->assertSame(PublicUserStatus::PendingEmailVerification->value, $publicUser->getRawOriginal('status'));
+        $this->assertNull($publicUser->email_verified_at);
+    }
+
+    public function test_opening_public_user_edit_form_records_activity_event(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $publicUser = User::factory()->create();
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(EditPublicUser::class, ['record' => $publicUser->getKey()])
+            ->assertOk();
+
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::PublicUserEditViewed->value,
+            'target_type' => 'public_user',
+            'target_id' => $publicUser->getKey(),
+        ]);
+    }
+
+    public function test_pending_public_user_activation_email_can_be_resent_from_detail_view(): void
+    {
+        Notification::fake();
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $publicUser = User::factory()->unverified()->create();
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewPublicUser::class, ['record' => $publicUser->getKey()])
+            ->callAction('resendActivation')
+            ->assertOk();
+
+        Notification::assertSentTo($publicUser, PublicUserEmailVerificationNotification::class);
+        $this->assertSame(1, UserEmailVerificationToken::query()->where('user_id', $publicUser->getKey())->count());
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::PublicUserActivationResent->value,
+            'target_type' => 'public_user',
+            'target_id' => $publicUser->getKey(),
+        ]);
+    }
+
+    public function test_pending_public_user_with_stale_verified_timestamp_can_receive_activation_email(): void
+    {
+        Notification::fake();
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $publicUser = User::factory()->create([
+            'email_verified_at' => now(),
+            'status' => PublicUserStatus::PendingEmailVerification,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewPublicUser::class, ['record' => $publicUser->getKey()])
+            ->assertActionVisible('resendActivation')
+            ->callAction('resendActivation')
+            ->assertOk();
+
+        $publicUser->refresh();
+
+        Notification::assertSentTo($publicUser, PublicUserEmailVerificationNotification::class);
+        $this->assertNull($publicUser->email_verified_at);
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::PublicUserActivationResent->value,
+            'target_type' => 'public_user',
+            'target_id' => $publicUser->getKey(),
+        ]);
+    }
+
+    public function test_public_user_without_moderation_permission_can_view_but_not_edit(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $role = AdminRole::query()->create([
+            'key' => 'public_user_reader',
+            'name' => 'Public user reader',
+        ]);
+        $permissionIds = $this->permissionIds([
+            AdminPermissionKey::AdminAccess,
+            AdminPermissionKey::PublicUsersView,
+        ]);
+        $role->permissions()->sync($permissionIds);
+
+        $adminUser = AdminUser::factory()->create();
+        $adminUser->roles()->attach($role);
+        $publicUser = User::factory()->create();
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        $this->assertTrue($adminUser->hasAdminPermission(AdminPermissionKey::PublicUsersView->value));
+        $this->assertFalse($adminUser->hasAdminPermission(AdminPermissionKey::PublicUsersModerate->value));
+        $this->assertTrue(PublicUserResource::canView($publicUser));
+        $this->assertFalse(PublicUserResource::canEdit($publicUser));
+    }
+
+    private function superAdmin(): AdminUser
+    {
+        $adminUser = AdminUser::factory()->create();
+        $superAdminRole = AdminRole::query()
+            ->where('key', AdminRoleKey::SuperAdmin->value)
+            ->firstOrFail();
+
+        $adminUser->roles()->attach($superAdminRole);
+
+        return $adminUser;
+    }
+
+    /**
+     * @param  list<AdminPermissionKey>  $permissions
+     * @return list<int>
+     */
+    private function permissionIds(array $permissions): array
+    {
+        return collect($permissions)
+            ->map(fn (AdminPermissionKey $permission): int => (int) AdminPermission::query()
+                ->where('key', $permission->value)
+                ->value('id'))
+            ->all();
+    }
+
+    private function acceptServerRules(User $publicUser): void
+    {
+        $agreement = Agreement::query()
+            ->where('key', AgreementKey::SERVER_RULES)
+            ->firstOrFail();
+        $version = $agreement->versions()->firstOrFail();
+
+        $publicUser->agreementAcceptances()->create([
+            'agreement_id' => $agreement->getKey(),
+            'agreement_version_id' => $version->getKey(),
+            'accepted_at' => now(),
+        ]);
+    }
+}

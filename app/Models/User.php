@@ -15,6 +15,7 @@ use App\Models\Consent\UserAgreementPreference;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -77,6 +78,17 @@ class User extends Authenticatable
     public function loginEvents(): HasMany
     {
         return $this->hasMany(UserLoginEvent::class);
+    }
+
+    /**
+     * Resolve the newest successful public login event for admin read-model views.
+     *
+     * @return HasOne<UserLoginEvent, $this>
+     */
+    public function latestLoginEvent(): HasOne
+    {
+        return $this->hasOne(UserLoginEvent::class)
+            ->latestOfMany('logged_in_at');
     }
 
     /**

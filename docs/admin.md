@@ -73,9 +73,12 @@ The initial stable permission keys are:
 - `admin.roles.delete`
 - `admin.roles.permissions.update`
 - `admin.permissions.view`
+- `public.users.view`
+- `public.users.moderate`
 
-`super_admin` bypasses granular permission checks in application helpers and receives all currently seeded
-permissions. Future milestones should keep permission names explicit, for example:
+`super_admin` bypasses granular permission checks in application helpers. It grants every current and future
+permission by role key, without requiring matching rows in `admin_permission_admin_role`. Future milestones should keep
+permission names explicit, for example:
 
 - `system.status.view`
 - `admin.users.view`
@@ -157,9 +160,8 @@ Admin roles are manageable when the acting admin has the matching role permissio
 - assign permissions to non-system roles,
 - delete non-system roles when doing so does not remove admin panel access from active admins.
 
-The `super_admin` role is system-owned. It cannot be deleted, its key is not editable, and its permission assignment is
-kept aligned with all seeded admin permissions. `super_admin` still bypasses granular permission checks in application
-helpers.
+The `super_admin` role is system-owned. It cannot be deleted, its key is not editable, and it grants every permission
+through application-level ACL bypass. Its permission assignments are not the source of truth for super-admin access.
 
 Admin permissions are code-owned. The permission resource is read-only and exists so admins can inspect seeded keys and
 their role assignments. New permission keys must be added in code, seeded through `AdminPermissionSeeder`, and
@@ -270,13 +272,38 @@ email values are hashed before being written to the admin log.
 Filament's login page includes backend rate limiting. Milestone 6.0 documents `ADMIN_LOGIN_MAX_ATTEMPTS` and
 `ADMIN_LOGIN_DECAY_SECONDS` for future configuration work, but it does not replace Filament's built-in login page.
 
+## Public Users
+
+The admin panel includes a public user read model backed only by the Laravel app database. It does not read from or
+write to the TFS/game database.
+
+Public user access is protected by custom admin ACL permissions:
+
+- `public.users.view` allows list and detail views.
+- `public.users.moderate` allows status moderation from the admin panel.
+
+The Public Users resource is intentionally constrained:
+
+- admins can list and view public users,
+- admins can filter by status, country, email verification state, and creation date,
+- admins can see latest public login time, recovery-key generated state, required agreement acceptances, and optional
+  agreement preferences,
+- admins can change only the public `status` field,
+- admins can resend activation emails for users still waiting for email verification,
+- admins cannot create public users, delete public users, change nicknames, change emails, change passwords, or change
+  the game account mapping from this resource.
+
+Public user detail views write `public_user.viewed` admin activity events. Opening the moderation form writes
+`public_user.edit_viewed`. Status moderation writes `public_user.status_changed` with sanitized status transition
+context. Resending a public activation email writes `public_user.activation_resent`. Public user list browsing is not
+logged as an activity event.
+
 ## Deferred Work
 
 Milestone 6.0 does not implement:
 
 - admin CRUD resources,
 - admin role management UI,
-- public user management,
 - support ticket administration,
 - game database or TFS administration,
 - settings UI,
@@ -285,6 +312,9 @@ Milestone 6.0 does not implement:
 - email template editing,
 - admin 2FA,
 - recovery-key management,
+- public user email, nickname, password, or game-account management,
+- admin-issued public user nickname strikes that force a nickname change through a controlled moderation flow,
+- public user moderation actions beyond status changes,
 - dedicated admin activity event browser UI,
 - advanced admin activity history filters,
 - database-backed `access.denied` activity events with throttling or deduplication,

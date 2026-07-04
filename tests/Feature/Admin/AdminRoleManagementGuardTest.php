@@ -30,13 +30,13 @@ class AdminRoleManagementGuardTest extends TestCase
         app(AdminRoleManagementGuard::class)->assertCanDeleteRole($superAdminRole);
     }
 
-    public function test_super_admin_role_must_keep_all_seeded_permissions(): void
+    public function test_super_admin_role_does_not_need_permission_assignments(): void
     {
+        $this->expectNotToPerformAssertions();
+
         $this->seed(AdminRoleSeeder::class);
 
         $superAdminRole = $this->role(AdminRoleKey::SuperAdmin->value);
-
-        $this->expectException(ValidationException::class);
 
         app(AdminRoleManagementGuard::class)->assertCanSyncPermissions($superAdminRole, []);
     }

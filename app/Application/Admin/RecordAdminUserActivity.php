@@ -7,6 +7,7 @@ namespace App\Application\Admin;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminUserActivityEvent;
+use App\Models\User;
 use Illuminate\Http\Request;
 
 class RecordAdminUserActivity
@@ -57,6 +58,20 @@ class RecordAdminUserActivity
         array $context = [],
     ): AdminUserActivityEvent {
         return $this->record($actor, $activityType, 'admin_user', $target->getKey(), $context);
+    }
+
+    /**
+     * Use a stable target type for audit rows that point at a public application identity.
+     *
+     * @param  array<string, mixed>  $context
+     */
+    public function recordForPublicUser(
+        ?AdminUser $actor,
+        AdminUserActivityType $activityType,
+        User $target,
+        array $context = [],
+    ): AdminUserActivityEvent {
+        return $this->record($actor, $activityType, 'public_user', $target->getKey(), $context);
     }
 
     /**

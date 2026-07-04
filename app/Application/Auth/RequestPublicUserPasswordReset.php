@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Auth;
 
+use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\Notifications\PublicUserPasswordResetNotification;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
@@ -19,6 +20,7 @@ class RequestPublicUserPasswordReset
      */
     public function __construct(
         private readonly CreatePasswordResetToken $createToken,
+        private readonly AccountActivityLogger $accountLogger,
     ) {}
 
     /**
@@ -31,12 +33,15 @@ class RequestPublicUserPasswordReset
         $user = $this->findEligibleUser($email);
 
         if ($user === null) {
+            $this->accountLogger->passwordResetRequested($email, null);
+
             return;
         }
 
         $createdToken = $this->createToken->create($user);
 
         $user->notify(new PublicUserPasswordResetNotification($createdToken->rawToken, $createdToken->expiresAt));
+        $this->accountLogger->passwordResetRequested($email, $user);
     }
 
     /**

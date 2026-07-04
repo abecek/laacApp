@@ -17,6 +17,9 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 class RegisterPublicUser
 {
     /**
@@ -28,6 +31,7 @@ class RegisterPublicUser
         private readonly Hasher $hasher,
         private readonly DatabaseManager $databaseManager,
         private readonly Dispatcher $events,
+        private readonly AccountActivityLogger $accountLogger,
     ) {}
 
     /**
@@ -59,10 +63,10 @@ class RegisterPublicUser
                 'phone_country_code' => $registrationData->phoneCountryCode,
                 'phone_number' => $registrationData->phoneNumber,
                 'tfs_account_id' => $tfsAccountId,
-                'email_verified_at' => null,
             ]),
         );
 
+        $this->accountLogger->publicUserRegistered($user);
         $this->events->dispatch(new PublicUserRegistered($user));
 
         return $user;

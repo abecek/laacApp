@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Auth;
 
+use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\Exceptions\PasswordTokenExpiredException;
 use App\Application\Auth\Exceptions\PasswordTokenInvalidException;
 use App\Models\Auth\UserPasswordChangeToken;
@@ -21,6 +22,7 @@ class ConfirmPublicUserPasswordChange
     public function __construct(
         private readonly CreatePasswordChangeToken $createToken,
         private readonly DatabaseManager $databaseManager,
+        private readonly AccountActivityLogger $accountLogger,
     ) {}
 
     /**
@@ -61,6 +63,8 @@ class ConfirmPublicUserPasswordChange
                 ->where('expires_at', '>', now())
                 ->update(['revoked_at' => now()]);
         });
+
+        $this->accountLogger->passwordChanged($user->refresh());
     }
 
     /**

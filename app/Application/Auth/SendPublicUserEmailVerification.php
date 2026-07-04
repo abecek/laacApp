@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Auth;
 
+use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\Notifications\PublicUserEmailVerificationNotification;
 use App\Models\User;
 use Throwable;
@@ -15,6 +16,7 @@ class SendPublicUserEmailVerification
      */
     public function __construct(
         private readonly CreateEmailVerificationToken $createToken,
+        private readonly AccountActivityLogger $accountLogger,
     ) {}
 
     /**
@@ -30,5 +32,7 @@ class SendPublicUserEmailVerification
             $createdToken->rawToken,
             $createdToken->expiresAt,
         ));
+
+        $this->accountLogger->emailVerificationSent($user);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Auth;
 
+use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\Exceptions\EmailAlreadyVerifiedException;
 use App\Application\Auth\Exceptions\EmailVerificationTokenExpiredException;
 use App\Application\Auth\Exceptions\EmailVerificationTokenInvalidException;
@@ -22,6 +23,7 @@ class VerifyPublicUserEmail
     public function __construct(
         private readonly CreateEmailVerificationToken $createToken,
         private readonly DatabaseManager $databaseManager,
+        private readonly AccountActivityLogger $accountLogger,
     ) {}
 
     /**
@@ -55,6 +57,8 @@ class VerifyPublicUserEmail
 
             return $user->refresh();
         });
+
+        $this->accountLogger->emailVerified($verifiedUser);
 
         return $verifiedUser;
     }

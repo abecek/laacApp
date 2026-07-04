@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Auth;
 
+use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\Exceptions\CurrentPasswordInvalidException;
 use App\Application\Auth\Notifications\PublicPasswordChangeConfirmNotification;
 use App\Models\User;
@@ -18,6 +19,7 @@ class RequestPublicUserPasswordChange
     public function __construct(
         private readonly CreatePasswordChangeToken $createToken,
         private readonly Hasher $hasher,
+        private readonly AccountActivityLogger $accountLogger,
     ) {}
 
     /**
@@ -38,5 +40,7 @@ class RequestPublicUserPasswordChange
             $createdToken->rawToken,
             $createdToken->expiresAt,
         ));
+
+        $this->accountLogger->passwordChangeRequested($user);
     }
 }

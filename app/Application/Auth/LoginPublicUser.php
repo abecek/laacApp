@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Auth;
 
+use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
 use App\Application\Auth\Exceptions\PublicLoginFailedException;
 use App\Application\Auth\Exceptions\PublicLoginPendingVerificationException;
@@ -14,6 +15,9 @@ use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Contracts\Hashing\Hasher;
 use LogicException;
 
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 class LoginPublicUser
 {
     /**
@@ -25,6 +29,7 @@ class LoginPublicUser
         private readonly PublicAuthConfiguration $authConfig,
         private readonly PublicAuthRateLimiter $rateLimiter,
         private readonly RecordPublicUserLoginEvent $loginEvents,
+        private readonly AccountActivityLogger $accountLogger,
     ) {}
 
     /**
@@ -41,22 +46,24 @@ class LoginPublicUser
         $user = $this->findUser($identifier);
 
         if ($user === null || ! $this->hasValidPassword($user, $password)) {
-            $this->rejectLogin($ipAddress, $identifier);
+            $this->rejectLogin($ipAddress, $identifier, 'invalid_credentials');
         }
 
         if ($this->isPendingEmailVerification($user)) {
             $this->rateLimiter->hitFailedLogin($ipAddress, $identifier);
+            $this->accountLogger->publicLoginRejected($identifier, 'pending_email_verification', $ipAddress);
 
             throw new PublicLoginPendingVerificationException;
         }
 
         if (! $this->canLogin($user)) {
-            $this->rejectLogin($ipAddress, $identifier);
+            $this->rejectLogin($ipAddress, $identifier, 'inactive_account');
         }
 
         $this->webGuard()->login($user);
         $this->rateLimiter->clearFailedLoginAttempts($ipAddress, $identifier);
         $this->loginEvents->record($user, $ipAddress, $userAgent);
+        $this->accountLogger->publicLoginSucceeded($user, $ipAddress);
 
         return $user;
     }
@@ -112,9 +119,10 @@ class LoginPublicUser
      *
      * @throws PublicLoginFailedException
      */
-    private function rejectLogin(?string $ipAddress, string $identifier): never
+    private function rejectLogin(?string $ipAddress, string $identifier, string $reason): never
     {
         $this->rateLimiter->hitFailedLogin($ipAddress, $identifier);
+        $this->accountLogger->publicLoginRejected($identifier, $reason, $ipAddress);
 
         throw new PublicLoginFailedException;
     }

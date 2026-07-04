@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Auth;
 
+use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\Auth\UserEmailVerificationToken;
@@ -22,6 +23,7 @@ class ResendPublicUserEmailVerification
     public function __construct(
         private readonly PublicAuthConfiguration $authConfig,
         private readonly SendPublicUserEmailVerification $sendVerification,
+        private readonly AccountActivityLogger $accountLogger,
     ) {}
 
     /**
@@ -35,11 +37,14 @@ class ResendPublicUserEmailVerification
         $user = $this->pendingUser($email);
 
         if ($user === null) {
+            $this->accountLogger->emailVerificationResendRequested($email, false);
+
             return self::NEUTRAL_MESSAGE;
         }
 
         $this->guardAgainstCooldown($user);
         $this->sendVerification->send($user);
+        $this->accountLogger->emailVerificationResendRequested($email, true);
 
         return self::NEUTRAL_MESSAGE;
     }

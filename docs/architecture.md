@@ -52,7 +52,7 @@ This is only the foundation for later logging work. It is not the complete domai
 
 ## Future Logging Architecture
 
-Future logging work should add domain-specific logger abstractions and channels such as accounts, players, guilds, game database, admin, mail, security, and scheduler logs. Domain and application code should depend on logger abstractions instead of scattering direct `Log` facade calls.
+Logging work should use domain-specific logger abstractions and channels such as accounts, players, guilds, game database, admin, mail, security, and scheduler logs. Domain and application code should depend on logger abstractions instead of scattering direct `Log` facade calls. Shared formatting concerns belong in the generic domain logger foundation so concrete loggers keep only domain event methods.
 
 Log entries must include process ID and correlation ID, mask secrets, and avoid passwords, hashes, tokens, API keys, database credentials, and session identifiers.
 

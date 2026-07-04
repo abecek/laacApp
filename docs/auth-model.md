@@ -238,6 +238,39 @@ task should keep only the configured number of newest events per user and run at
 Admin login history should always be recorded by future admin authentication. Admin cleanup is configurable and defaults
 to deleting entries older than 30 days.
 
+## Account Activity File Log
+
+Account lifecycle actions are also written to a dedicated Laravel log channel named `accounts`. The channel writes to
+`storage/logs/accounts.log` and is intended for operational auditing of public account activity.
+
+`AccountActivityLogger` uses the shared domain logger foundation, so each log message starts with the standardized
+identifier prefix:
+
+```text
+ACCOUNTS_LOGGER[pid: <process_id>, correlationId: <correlation_id>, userId: <user_id_if_available>, ...]: <event>
+```
+
+Identifier-like context values use camelCase keys such as `userId` and `gameAccountId` so they can be promoted into the
+prefix consistently. Remaining non-identifier context is logged as structured context.
+
+The account activity log records events such as:
+
+- public user registration
+- activation email delivery
+- activation resend attempts
+- email verification
+- login success and rejected login attempts
+- explicit logout
+- password change request
+- confirmed password change
+- forgot-password request
+- completed password reset
+
+Account activity logs must never include plaintext passwords, raw email/password tokens, token hashes, 2FA secrets, or
+recovery keys. Neutral public flows such as forgot-password and activation resend may log hashed lookup identifiers
+such as `emailHash` or `identifierHash` and whether an email was actually sent, but the public HTTP response must remain
+neutral.
+
 ## Not Implemented Yet
 
 The current auth foundation does not include:

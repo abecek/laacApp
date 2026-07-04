@@ -89,9 +89,9 @@ identifier.
 Successful login regenerates the session when a session store is available. Logout is handled through a POST route,
 invalidates the session, and regenerates the CSRF token.
 
-The public sidebar is auth-aware. Guests see `Login` and `Register account`; authenticated public users see
-`My Account`, `Edit Profile`, and a POST `Logout` action. `My Account` links to the authenticated public account
-dashboard.
+The public sidebar is auth-aware. Guests see a red `Guest` account badge plus `Login` and `Register account`.
+Authenticated public users see a green `Logged In` account badge plus `My Account` and a POST `Logout` action.
+`My Account` links to the authenticated public account dashboard, which then links to profile and password management.
 
 ## Public Account Dashboard
 

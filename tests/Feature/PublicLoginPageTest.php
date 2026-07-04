@@ -197,16 +197,22 @@ class PublicLoginPageTest extends TestCase
             ->assertOk()
             ->assertSee('Register account')
             ->assertSee('Login')
+            ->assertSee('Guest</span>', false)
+            ->assertSee('Account is not logged in')
             ->assertDontSee('My Account')
-            ->assertDontSee('Logout');
+            ->assertDontSee('Logout')
+            ->assertDontSee('Logged In</span>', false);
 
         $this->actingAs($this->activeUser(['email' => 'sidebar@example.com']));
 
         $this->get(route('home'))
             ->assertOk()
             ->assertSee('My Account')
+            ->assertSee('Logged In</span>', false)
+            ->assertSee('Account is logged in')
             ->assertSee('Logout')
-            ->assertDontSee('Register account');
+            ->assertDontSee('Register account')
+            ->assertDontSee('Guest</span>', false);
     }
 
     public function test_logout_invalidates_public_session(): void

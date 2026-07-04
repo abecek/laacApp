@@ -47,6 +47,22 @@ abstract class DomainActivityLogger
     }
 
     /**
+     * Write an error-level domain activity event with the same operational prefix as normal activity logs.
+     *
+     * @param  array<string, mixed>  $context
+     */
+    protected function error(string $eventName, array $context = []): void
+    {
+        $prefixIdentifiers = $this->prefixIdentifiers($context);
+        $structuredContext = $this->structuredContext($eventName, $context, $prefixIdentifiers);
+
+        $this->logs->channel($this->channelName())->error(
+            sprintf('%s[%s]: %s', $this->loggerName(), $this->formatPrefix($prefixIdentifiers), $eventName),
+            $structuredContext,
+        );
+    }
+
+    /**
      * Hash user-supplied identifiers before logging rejected or neutral account lookups.
      */
     protected function hashIdentifier(string $identifier): string

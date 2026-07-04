@@ -155,6 +155,49 @@ class PublicPasswordManagementTest extends TestCase
         Notification::assertSentTo($user, PublicPasswordChangedNotification::class);
     }
 
+    public function test_password_change_get_does_not_consume_confirmation_submit_limit(): void
+    {
+        Notification::fake();
+        Cache::flush();
+        config()->set('accounts.password_change.confirm_rate_limit_per_period', 1);
+
+        $user = $this->activeUser(['email' => 'change-get-limit@example.com']);
+        $createdToken = $this->app->make(CreatePasswordChangeToken::class)->create(
+            $user,
+            Hash::make('ChangedPassword123!'),
+        );
+
+        $this->get(route('account.password.confirm.show', [$user, $createdToken->rawToken]))
+            ->assertOk();
+        $this->get(route('account.password.confirm.show', [$user, $createdToken->rawToken]))
+            ->assertOk();
+
+        $this->post(route('account.password.confirm', [$user, $createdToken->rawToken]))
+            ->assertOk()
+            ->assertSee('Your password has been changed.');
+    }
+
+    public function test_password_change_confirmation_submit_is_rate_limited(): void
+    {
+        Notification::fake();
+        Cache::flush();
+        config()->set('accounts.password_change.confirm_rate_limit_per_period', 1);
+
+        $user = $this->activeUser(['email' => 'change-submit-limit@example.com']);
+        $createdToken = $this->app->make(CreatePasswordChangeToken::class)->create(
+            $user,
+            Hash::make('ChangedPassword123!'),
+        );
+
+        $this->post(route('account.password.confirm', [$user, $createdToken->rawToken]))
+            ->assertOk()
+            ->assertSee('Your password has been changed.');
+
+        $this->post(route('account.password.confirm', [$user, $createdToken->rawToken]))
+            ->assertOk()
+            ->assertSee('Too many attempts. Please try again later.');
+    }
+
     public function test_current_session_survives_confirmed_password_change_after_hash_refresh(): void
     {
         $user = $this->activeUser(['email' => 'current-session-change@example.com']);
@@ -235,6 +278,52 @@ class PublicPasswordManagementTest extends TestCase
         $this->assertTrue(Hash::check('ResetPassword123!', $user->refresh()->password));
         $this->assertNotNull($createdToken->token->refresh()->used_at);
         Notification::assertSentTo($user, PublicPasswordResetCompletedNotification::class);
+    }
+
+    public function test_reset_get_does_not_consume_reset_submit_limit(): void
+    {
+        Notification::fake();
+        Cache::flush();
+        config()->set('accounts.password_reset.submit_rate_limit_per_minute', 1);
+
+        $user = $this->activeUser(['email' => 'reset-get-limit@example.com']);
+        $createdToken = $this->app->make(CreatePasswordResetToken::class)->create($user);
+
+        $this->get(route('password.reset', [$user, $createdToken->rawToken]))
+            ->assertOk();
+        $this->get(route('password.reset', [$user, $createdToken->rawToken]))
+            ->assertOk();
+
+        $this->post(route('password.update', [$user, $createdToken->rawToken]), [
+            'password' => 'ResetPassword123!',
+            'password_confirmation' => 'ResetPassword123!',
+        ])
+            ->assertOk()
+            ->assertSee('Your password has been reset.');
+    }
+
+    public function test_reset_submit_is_rate_limited(): void
+    {
+        Notification::fake();
+        Cache::flush();
+        config()->set('accounts.password_reset.submit_rate_limit_per_minute', 1);
+
+        $user = $this->activeUser(['email' => 'reset-submit-limit@example.com']);
+        $createdToken = $this->app->make(CreatePasswordResetToken::class)->create($user);
+
+        $this->post(route('password.update', [$user, $createdToken->rawToken]), [
+            'password' => 'ResetPassword123!',
+            'password_confirmation' => 'ResetPassword123!',
+        ])
+            ->assertOk()
+            ->assertSee('Your password has been reset.');
+
+        $this->post(route('password.update', [$user, $createdToken->rawToken]), [
+            'password' => 'ResetPassword123!',
+            'password_confirmation' => 'ResetPassword123!',
+        ])
+            ->assertOk()
+            ->assertSee('Too many attempts. Please try again later.');
     }
 
     public function test_stale_sessions_are_logged_out_after_guest_password_reset(): void

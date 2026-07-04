@@ -6,6 +6,7 @@ namespace App\Application\Account;
 
 use App\Application\Logging\Abstracts\DomainActivityLogger;
 use App\Models\User;
+use Throwable;
 
 /**
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
@@ -114,6 +115,17 @@ class AccountActivityLogger extends DomainActivityLogger
     }
 
     /**
+     * Record unexpected password change confirmation failures without logging raw URL tokens.
+     */
+    public function passwordChangeConfirmationFailed(User $user, Throwable $exception): void
+    {
+        $this->error('public_user.password_change_confirmation_failed', [
+            ...$this->userContext($user),
+            ...$this->exceptionContext($exception),
+        ]);
+    }
+
+    /**
      * Record forgot-password requests without exposing whether the email exists publicly.
      */
     public function passwordResetRequested(string $email, ?User $eligibleUser): void
@@ -139,6 +151,17 @@ class AccountActivityLogger extends DomainActivityLogger
     public function passwordResetCompleted(User $user): void
     {
         $this->info('public_user.password_reset_completed', $this->userContext($user));
+    }
+
+    /**
+     * Record unexpected password reset page failures without exposing token material.
+     */
+    public function passwordResetPageFailed(User $user, Throwable $exception): void
+    {
+        $this->error('public_user.password_reset_page_failed', [
+            ...$this->userContext($user),
+            ...$this->exceptionContext($exception),
+        ]);
     }
 
     /**
@@ -173,5 +196,18 @@ class AccountActivityLogger extends DomainActivityLogger
         }
 
         return $context;
+    }
+
+    /**
+     * Keep exception details useful for operators without adding stack traces or request URLs with tokens.
+     *
+     * @return array<string, mixed>
+     */
+    private function exceptionContext(Throwable $exception): array
+    {
+        return [
+            'exceptionClass' => $exception::class,
+            'exceptionMessage' => $exception->getMessage(),
+        ];
     }
 }

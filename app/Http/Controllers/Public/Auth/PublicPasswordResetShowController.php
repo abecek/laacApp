@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Public\Auth;
 
+use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\Exceptions\PasswordTokenExpiredException;
 use App\Application\Auth\Exceptions\PasswordTokenInvalidException;
 use App\Application\Auth\ResetPublicUserPassword;
@@ -23,6 +24,7 @@ final class PublicPasswordResetShowController extends PublicThemeController
         string $token,
         ResolveThemeView $themeViews,
         ResetPublicUserPassword $resetPassword,
+        AccountActivityLogger $activityLogger,
     ): View {
         $errorMessage = null;
 
@@ -31,7 +33,8 @@ final class PublicPasswordResetShowController extends PublicThemeController
         } catch (PasswordTokenExpiredException|PasswordTokenInvalidException $exception) {
             $errorMessage = $exception->getMessage();
         } catch (Throwable $exception) {
-            // todo: empty - log entry should be added here
+            $activityLogger->passwordResetPageFailed($user, $exception);
+            $errorMessage = 'Unable to open the password reset form right now.';
         }
 
         return $this->renderThemePage($themeViews, 'auth.reset-password', [

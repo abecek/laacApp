@@ -23,6 +23,10 @@ final readonly class PublicAuthConfiguration
 
     private const int MAX_COOLDOWN_SECONDS = 3_600;
 
+    private const int MIN_RATE_LIMIT_DECAY_SECONDS = 60;
+
+    private const int MAX_RATE_LIMIT_DECAY_SECONDS = 86_400;
+
     private const int MIN_FAILED_LOGIN_LIMIT = 1;
 
     private const int MAX_FAILED_LOGIN_LIMIT = 50;
@@ -175,6 +179,45 @@ final readonly class PublicAuthConfiguration
     }
 
     /**
+     * Return how long authenticated password change requests remain counted.
+     */
+    public function passwordChangeRequestRateLimitDecaySeconds(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.password_change.request_rate_limit_decay_seconds',
+            60,
+            self::MIN_RATE_LIMIT_DECAY_SECONDS,
+            self::MAX_RATE_LIMIT_DECAY_SECONDS,
+        );
+    }
+
+    /**
+     * Return the confirmation submit limit for authenticated password change tokens.
+     */
+    public function passwordChangeConfirmRateLimitPerPeriod(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.password_change.confirm_rate_limit_per_period',
+            5,
+            self::MIN_RATE_LIMIT,
+            self::MAX_RATE_LIMIT,
+        );
+    }
+
+    /**
+     * Return how long authenticated password change confirmation attempts remain counted.
+     */
+    public function passwordChangeConfirmRateLimitDecaySeconds(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.password_change.confirm_rate_limit_decay_seconds',
+            300,
+            self::MIN_RATE_LIMIT_DECAY_SECONDS,
+            self::MAX_RATE_LIMIT_DECAY_SECONDS,
+        );
+    }
+
+    /**
      * Return the normalized lifetime for guest password reset tokens.
      */
     public function passwordResetTokenTtlMinutes(): int
@@ -201,6 +244,19 @@ final readonly class PublicAuthConfiguration
     }
 
     /**
+     * Return how long forgot-password requests remain counted.
+     */
+    public function passwordResetRequestRateLimitDecaySeconds(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.password_reset.request_rate_limit_decay_seconds',
+            60,
+            self::MIN_RATE_LIMIT_DECAY_SECONDS,
+            self::MAX_RATE_LIMIT_DECAY_SECONDS,
+        );
+    }
+
+    /**
      * Return the reset form submit limit by source IP, user, and token hash.
      */
     public function passwordResetSubmitRateLimitPerMinute(): int
@@ -210,6 +266,19 @@ final readonly class PublicAuthConfiguration
             5,
             self::MIN_RATE_LIMIT,
             self::MAX_RATE_LIMIT,
+        );
+    }
+
+    /**
+     * Return how long guest password reset form submissions remain counted.
+     */
+    public function passwordResetSubmitRateLimitDecaySeconds(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.password_reset.submit_rate_limit_decay_seconds',
+            300,
+            self::MIN_RATE_LIMIT_DECAY_SECONDS,
+            self::MAX_RATE_LIMIT_DECAY_SECONDS,
         );
     }
 

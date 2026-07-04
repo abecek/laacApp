@@ -89,8 +89,9 @@ identifier.
 Successful login regenerates the session when a session store is available. Logout is handled through a POST route,
 invalidates the session, and regenerates the CSRF token.
 
-The public sidebar is auth-aware. Guests see `Login` and `Register account`; authenticated public users see `My Account`,
-`Edit Profile`, and a POST `Logout` action. `My Account` links to the authenticated public account dashboard.
+The public sidebar is auth-aware. Guests see `Login` and `Register account`; authenticated public users see
+`My Account`, `Edit Profile`, and a POST `Logout` action. `My Account` links to the authenticated public account
+dashboard.
 
 ## Public Account Dashboard
 
@@ -152,6 +153,13 @@ Email links do not mutate credentials by GET:
 - `POST /account/password/confirm/{user}/{token}` applies the pending password change.
 - `GET /reset-password/{user}/{token}` shows the guest password reset form.
 - `POST /reset-password/{user}/{token}` applies the new password.
+
+Password management has separate backend rate limits for request and submit phases. Authenticated password change
+requests are limited by user ID and source IP. Password change confirmation submits are limited by source IP, user ID,
+and a SHA-256 hash of the raw URL token. Forgot-password requests are limited by source IP and normalized email hash.
+Guest password reset submits are limited by source IP, user ID, and a SHA-256 hash of the raw URL token. GET
+confirmation and reset pages do not consume submit limits because they only render pages and do not mutate stored
+credentials.
 
 Forgot-password requests return a neutral response for missing, pending, suspended, banned, deleted, and successful
 eligible-account cases. Only active users with a verified email address receive a reset email.

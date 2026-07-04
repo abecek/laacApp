@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Application\Account\AccountActivityLogger;
 use App\Application\Account\RegisterPublicUser;
 use App\Application\Auth\ConfirmPublicUserPasswordChange;
 use App\Application\Auth\CreatePasswordChangeToken;
@@ -16,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use RuntimeException;
 use Tests\TestCase;
 
 class AccountActivityLoggingTest extends TestCase
@@ -100,6 +102,22 @@ class AccountActivityLoggingTest extends TestCase
         $this->assertStringContainsString('public_user.password_reset_completed', $logContents);
         $this->assertStringNotContainsString($passwordChangeToken->rawToken, $logContents);
         $this->assertStringNotContainsString($passwordResetToken->rawToken, $logContents);
+    }
+
+    public function test_unexpected_password_flow_errors_write_account_activity_log_entries(): void
+    {
+        $user = $this->activeUser();
+        $logger = $this->app->make(AccountActivityLogger::class);
+
+        $logger->passwordChangeConfirmationFailed($user, new RuntimeException('Synthetic change failure'));
+        $logger->passwordResetPageFailed($user, new RuntimeException('Synthetic reset failure'));
+
+        $logContents = $this->accountLogContents();
+
+        $this->assertStringContainsString('public_user.password_change_confirmation_failed', $logContents);
+        $this->assertStringContainsString('public_user.password_reset_page_failed', $logContents);
+        $this->assertStringContainsString(RuntimeException::class, $logContents);
+        $this->assertStringContainsString('userId: '.$user->getKey(), $logContents);
     }
 
     /**

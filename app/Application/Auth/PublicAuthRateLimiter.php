@@ -9,8 +9,6 @@ use Illuminate\Cache\RateLimiter;
 
 class PublicAuthRateLimiter
 {
-    private const int DECAY_SECONDS = 60;
-
     /**
      * Apply backend rate limiting to public auth forms independently from frontend behavior.
      */
@@ -29,6 +27,7 @@ class PublicAuthRateLimiter
         $this->hit(
             $this->registrationKey($ipAddress),
             $this->authConfig->registrationRateLimitPerMinute(),
+            60,
         );
     }
 
@@ -42,6 +41,7 @@ class PublicAuthRateLimiter
         $this->hit(
             $this->resendKey($ipAddress, $email),
             $this->authConfig->resendRateLimitPerMinute(),
+            60,
         );
     }
 
@@ -91,6 +91,21 @@ class PublicAuthRateLimiter
         $this->hit(
             $this->passwordChangeKey($userId, $ipAddress),
             $this->authConfig->passwordChangeRateLimitPerMinute(),
+            $this->authConfig->passwordChangeRequestRateLimitDecaySeconds(),
+        );
+    }
+
+    /**
+     * Count password change confirmation submits for a source, user, and raw URL token.
+     *
+     * @throws PublicAuthRateLimitExceededException
+     */
+    public function hitPasswordChangeConfirm(?string $ipAddress, int $userId, string $rawToken): void
+    {
+        $this->hit(
+            $this->passwordChangeConfirmKey($ipAddress, $userId, $rawToken),
+            $this->authConfig->passwordChangeConfirmRateLimitPerPeriod(),
+            $this->authConfig->passwordChangeConfirmRateLimitDecaySeconds(),
         );
     }
 
@@ -104,6 +119,7 @@ class PublicAuthRateLimiter
         $this->hit(
             $this->passwordResetRequestKey($ipAddress, $email),
             $this->authConfig->passwordResetRequestRateLimitPerMinute(),
+            $this->authConfig->passwordResetRequestRateLimitDecaySeconds(),
         );
     }
 
@@ -117,6 +133,7 @@ class PublicAuthRateLimiter
         $this->hit(
             $this->passwordResetSubmitKey($ipAddress, $userId, $rawToken),
             $this->authConfig->passwordResetSubmitRateLimitPerMinute(),
+            $this->authConfig->passwordResetSubmitRateLimitDecaySeconds(),
         );
     }
 
@@ -125,7 +142,7 @@ class PublicAuthRateLimiter
      *
      * @throws PublicAuthRateLimitExceededException
      */
-    private function hit(string $rateLimitKey, int $maximumAttempts): void
+    private function hit(string $rateLimitKey, int $maximumAttempts, int $decaySeconds): void
     {
         if ($this->rateLimiter->tooManyAttempts($rateLimitKey, $maximumAttempts)) {
             throw new PublicAuthRateLimitExceededException(
@@ -133,7 +150,7 @@ class PublicAuthRateLimiter
             );
         }
 
-        $this->rateLimiter->hit($rateLimitKey, self::DECAY_SECONDS);
+        $this->rateLimiter->hit($rateLimitKey, $decaySeconds);
     }
 
     /**
@@ -174,6 +191,19 @@ class PublicAuthRateLimiter
     private function passwordChangeKey(int $userId, ?string $ipAddress): string
     {
         return sprintf('public-auth:password-change:%d:%s', $userId, $ipAddress ?: 'unknown');
+    }
+
+    /**
+     * Build a password change confirmation key without storing the raw token.
+     */
+    private function passwordChangeConfirmKey(?string $ipAddress, int $userId, string $rawToken): string
+    {
+        return sprintf(
+            'public-auth:password-change-confirm:%s:%d:%s',
+            $ipAddress ?: 'unknown',
+            $userId,
+            hash('sha256', $rawToken),
+        );
     }
 
     /**

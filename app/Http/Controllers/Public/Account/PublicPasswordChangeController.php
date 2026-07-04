@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Public\Account;
 
+use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\ConfirmPublicUserPasswordChange;
 use App\Application\Auth\Exceptions\PasswordTokenExpiredException;
 use App\Application\Auth\Exceptions\PasswordTokenInvalidException;
+use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
+use App\Application\Auth\PublicAuthRateLimiter;
 use App\Application\Theme\ResolveThemeView;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 use Throwable;
 
 final class PublicPasswordChangeController extends PublicThemeController
@@ -23,19 +27,26 @@ final class PublicPasswordChangeController extends PublicThemeController
     public function __invoke(
         User $user,
         string $token,
+        Request $request,
         ResolveThemeView $themeViews,
+        PublicAuthRateLimiter $rateLimiter,
         ConfirmPublicUserPasswordChange $passwordChange,
+        AccountActivityLogger $activityLogger,
     ): View {
         $errorMessage = null;
         $isConfirmed = false;
 
         try {
+            $rateLimiter->hitPasswordChangeConfirm($request->ip(), (int) $user->getKey(), $token);
             $passwordChange->confirm($user, $token);
             $isConfirmed = true;
-        } catch (PasswordTokenExpiredException|PasswordTokenInvalidException $exception) {
+        } catch (
+            PublicAuthRateLimitExceededException|PasswordTokenExpiredException|PasswordTokenInvalidException $exception
+        ) {
             $errorMessage = $exception->getMessage();
         } catch (Throwable $exception) {
-            // todo: empty - log entry should be added here
+            $activityLogger->passwordChangeConfirmationFailed($user, $exception);
+            $errorMessage = 'Unable to confirm the password change right now.';
         }
 
         return $this->renderThemePage($themeViews, 'account.password.confirm', [

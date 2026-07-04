@@ -68,12 +68,17 @@ return [
     'password_change' => [
         'token_ttl_minutes' => env('ACCOUNTS_PASSWORD_CHANGE_TOKEN_TTL_MINUTES', 60),
         'request_rate_limit_per_minute' => env('ACCOUNTS_PASSWORD_CHANGE_RATE_LIMIT_PER_MINUTE', 3),
+        'request_rate_limit_decay_seconds' => env('ACCOUNTS_PASSWORD_CHANGE_RATE_LIMIT_DECAY_SECONDS', 60),
+        'confirm_rate_limit_per_period' => env('ACCOUNTS_PASSWORD_CHANGE_CONFIRM_RATE_LIMIT_PER_PERIOD', 5),
+        'confirm_rate_limit_decay_seconds' => env('ACCOUNTS_PASSWORD_CHANGE_CONFIRM_RATE_LIMIT_DECAY_SECONDS', 300),
     ],
 
     'password_reset' => [
         'token_ttl_minutes' => env('ACCOUNTS_PASSWORD_RESET_TOKEN_TTL_MINUTES', 60),
         'request_rate_limit_per_minute' => env('ACCOUNTS_PASSWORD_RESET_RATE_LIMIT_PER_MINUTE', 3),
+        'request_rate_limit_decay_seconds' => env('ACCOUNTS_PASSWORD_RESET_RATE_LIMIT_DECAY_SECONDS', 60),
         'submit_rate_limit_per_minute' => env('ACCOUNTS_PASSWORD_RESET_SUBMIT_RATE_LIMIT_PER_MINUTE', 5),
+        'submit_rate_limit_decay_seconds' => env('ACCOUNTS_PASSWORD_RESET_SUBMIT_RATE_LIMIT_DECAY_SECONDS', 300),
     ],
 
     /*

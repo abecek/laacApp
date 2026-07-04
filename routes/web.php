@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Public\Account\PublicAccountDashboardController;
 use App\Http\Controllers\Public\Account\PublicAccountPasswordController;
+use App\Http\Controllers\Public\Account\PublicAccountProfileController;
 use App\Http\Controllers\Public\Account\PublicPasswordChangeController;
 use App\Http\Controllers\Public\Account\PublicPasswordChangeShowController;
 use App\Http\Controllers\Public\Auth\PublicEmailVerificationController;
@@ -35,6 +36,7 @@ Route::post('/reset-password/{user}/{token}', PublicPasswordResetController::cla
     ->middleware('guest')
     ->name('password.update');
 Route::get('/account', PublicAccountDashboardController::class)->middleware('auth')->name('account.dashboard');
+Route::get('/account/profile', PublicAccountProfileController::class)->middleware('auth')->name('account.profile.edit');
 Route::get('/account/password', PublicAccountPasswordController::class)->middleware('auth')->name('account.password.edit');
 Route::get('/account/password/confirm/{user}/{token}', PublicPasswordChangeShowController::class)
     ->name('account.password.confirm.show');

@@ -1,5 +1,8 @@
 @php
     /** @var \App\Models\User $user */
+
+    $hasActiveRecoveryKey = $user->getRawOriginal('recovery_key_hash') !== null
+        && $user->getRawOriginal('recovery_key_revoked_at') === null;
 @endphp
 
 <section class="space-y-6">
@@ -30,9 +33,9 @@
                     <dd class="text-right text-stone-100">{{ $user->country_code }}</dd>
                 </div>
                 <div class="flex justify-between gap-4">
-                    <dt class="text-stone-400">Email verification</dt>
+                    <dt class="text-stone-400">Recovery key</dt>
                     <dd class="text-right text-stone-100">
-                        {{ $user->email_verified_at === null ? 'Not verified' : 'Verified' }}
+                        {{ $hasActiveRecoveryKey ? 'Generated' : 'Not generated' }}
                     </dd>
                 </div>
             </dl>
@@ -43,9 +46,15 @@
             <div class="mt-4 space-y-3 text-sm text-stone-300">
                 <a
                     class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
+                    href="{{ route('account.profile.edit') }}"
+                >
+                    Edit Profile
+                </a>
+                <a
+                    class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
                     href="{{ route('account.password.edit') }}"
                 >
-                    Change password
+                    Change Password
                 </a>
                 <div class="rounded border border-stone-700 p-3">2FA setup placeholder</div>
                 <div class="rounded border border-stone-700 p-3">Recovery key placeholder</div>

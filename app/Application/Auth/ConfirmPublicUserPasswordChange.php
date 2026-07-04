@@ -7,6 +7,7 @@ namespace App\Application\Auth;
 use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\Exceptions\PasswordTokenExpiredException;
 use App\Application\Auth\Exceptions\PasswordTokenInvalidException;
+use App\Application\Auth\Notifications\PublicPasswordChangedNotification;
 use App\Models\Auth\UserPasswordChangeToken;
 use App\Models\Auth\UserPasswordResetToken;
 use App\Models\User;
@@ -65,6 +66,7 @@ class ConfirmPublicUserPasswordChange
         });
 
         $this->accountLogger->passwordChanged($user->refresh());
+        $user->notify(new PublicPasswordChangedNotification);
     }
 
     /**

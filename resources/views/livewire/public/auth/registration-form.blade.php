@@ -7,12 +7,13 @@
     /** @var string $selectedCountryCode */
     /** @var string $selectedCountryLabel */
     /** @var bool $isRegistered */
+    /** @var bool $acceptedServerRules */
     /** @var string|null $rateLimitMessage */
 @endphp
 
 <div>
     @if ($isRegistered)
-        <div class="rounded border border-emerald-700 bg-emerald-950/40 p-4 text-sm text-emerald-100">
+        <div class="mb-4 rounded border border-emerald-700 bg-emerald-950/40 p-4 text-sm text-emerald-100">
             <p class="font-semibold text-emerald-200">Account created.</p>
             <p class="mt-2">
                 Your account is waiting for email activation. Check your mailbox for the activation link.
@@ -29,7 +30,7 @@
     @endif
 
     @if ($rateLimitMessage !== null)
-        <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+        <div class="mb-4 rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
             {{ $rateLimitMessage }}
         </div>
     @endif
@@ -160,6 +161,24 @@
         <div class="rounded border border-stone-700 bg-stone-950/70 p-3 text-sm text-stone-400">
             CAPTCHA will be connected before public registration is enabled for production traffic.
         </div>
+
+        <label class="flex gap-3 rounded border border-stone-700 bg-stone-950/70 p-3 text-sm text-stone-300">
+            <input
+                class="mt-1 rounded border-stone-600 bg-stone-950 text-amber-400 focus:ring-amber-300"
+                type="checkbox"
+                wire:model="acceptedServerRules"
+            >
+            <span>
+                I agree to the
+                <a class="font-semibold text-amber-300 underline hover:text-amber-200" href="#server-rules">
+                    Server Rules
+                </a>.
+                Future versions may open these rules in a modal window.
+                @error('accepted_server_rules')
+                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                @enderror
+            </span>
+        </label>
 
         <div class="flex items-center gap-3">
             <button

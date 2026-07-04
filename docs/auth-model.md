@@ -37,6 +37,20 @@ Registration requires nickname, email, password confirmation, country, and gende
 unique. The backend registration action creates users as pending email verification records and leaves
 `email_verified_at` empty.
 
+Registration also requires explicit acceptance of the current Server Rules. The accepted flag is a validation
+requirement for creating the account; it is not persisted as a full consent history yet.
+
+Future consent management must support versioned agreements. A user should not be able to check an agreement box until
+they open the modal window for that agreement. The system may later define multiple agreements, each with its own
+version, title, content, mandatory/optional flag, and active state. Accepted agreements should be stored with the exact
+version accepted by the user.
+
+After login, the account flow should verify whether the user has accepted all currently required mandatory agreements in
+their latest active versions. Missing mandatory agreements should be shown in modal windows before normal account access
+continues. If the user refuses a required agreement, they must not be allowed to continue logging in; a future milestone
+may decide whether this uses a dedicated restriction table, account status, or a separate post-login gate state.
+Optional agreements may be declined without blocking login.
+
 Backend registration validation lives in `App\Application\Auth\Validation\PublicUserRegistrationValidator`. It uses
 Laravel's built-in validation tools (`ValidationFactory`, rule strings, and `Password`) instead of adding a third-party
 validation package. The validator checks input intent only; future account creation actions are responsible for hashing
@@ -48,7 +62,8 @@ password through Laravel's hasher contract, writes only to the `app` database, a
 
 The public registration page is available at `/register` and renders through the theme resolver. The Livewire form calls
 the application registration action and shows a success message after account creation. The registration event sends an
-activation email through a notification listener.
+activation email through a notification listener. Registration and profile editing share the same country source and
+gender validation rules so profile updates cannot drift from registration requirements.
 
 Public registration and email verification resend are rate limited by backend code. These limits are configured under
 `accounts.registration` and `accounts.email_verification`.
@@ -74,8 +89,8 @@ identifier.
 Successful login regenerates the session when a session store is available. Logout is handled through a POST route,
 invalidates the session, and regenerates the CSRF token.
 
-The public sidebar is auth-aware. Guests see `Login` and `Register account`; authenticated public users see `My Account`
-and a POST `Logout` action. `My Account` links to the authenticated public account dashboard.
+The public sidebar is auth-aware. Guests see `Login` and `Register account`; authenticated public users see `My Account`,
+`Edit Profile`, and a POST `Logout` action. `My Account` links to the authenticated public account dashboard.
 
 ## Public Account Dashboard
 
@@ -90,10 +105,32 @@ and shows only application-side account information:
 - TFS account placeholder
 - 2FA placeholder
 - recovery-key placeholder
+- profile management link
 - password management link
 
-Profile editing, email changes, TFS account creation, 2FA setup, and recovery-key flows are intentionally not
-implemented yet.
+The dashboard links to profile editing and password management. Email changes, TFS account creation, 2FA setup, and
+recovery-key flows are intentionally not implemented yet.
+
+## Public Account Profile
+
+The public account profile page is available at `/account/profile` and requires the `web` guard. Profile updates are
+limited to public profile metadata:
+
+- `country_code`
+- `gender`
+- optional `phone_country_code`
+- optional `phone_number`
+
+Profile update requests must not accept or mutate `nickname`, `email`, password fields, or TFS/game database mapping
+fields. The profile DTO intentionally contains only mutable profile fields so identity and authentication values cannot
+be accidentally persisted through this use case.
+
+Public users cannot change their own nickname. Nickname changes are reserved for a future admin-enforced strike flow,
+for example when a nickname violates server rules. That future flow should use a dedicated tokenized email link and must
+not be part of normal profile editing.
+
+Profile updates are logged to `accounts.log` with changed field names only. Logs must not contain phone number values or
+other submitted profile values.
 
 ## Password Management
 
@@ -122,14 +159,32 @@ eligible-account cases. Only active users with a verified email address receive 
 Successful authenticated password changes revoke pending password reset tokens for the same user. Successful guest
 password resets revoke pending authenticated password change tokens for the same user.
 
+Successful authenticated password changes and successful guest password resets send security notification emails only
+after the POST request mutates stored credentials. GET confirmation and reset pages never send completed-change
+notifications and never mutate passwords.
+
+Future password-change and password-reset security notifications should include a link to a Support page with a
+dedicated ticket form for reporting unauthorized account access. If a user reports that someone else changed their
+password, the system should create a security support ticket and automatically block normal web and game login for that
+account for a configurable number of days while the case is reviewed. The changed password remains stored; the account
+is temporarily restricted from being used.
+
+The login flow must explain clearly why the account cannot be used while that security restriction is active. Future
+game integration should also decide whether online characters from the restricted account are kicked from the game
+server. That behavior must be configurable and protected by abuse limits so players cannot misuse the report flow to
+harm other users or repeatedly disrupt gameplay.
+
+When planning the future Support page, revisit this security-ticket flow first. The Support page should be designed with
+the unauthorized password-change report and temporary account restriction use case in mind, instead of starting as a
+generic contact form only.
+
 Public web sessions use Laravel's session authentication middleware. The middleware stores the current password hash in
 the session and compares it with the user's latest password hash on later authenticated requests. After a password
 change or reset, stale sessions with the old password hash are logged out on their next request. The session that
 confirms an authenticated password change is refreshed by the middleware response cycle and remains usable.
 
-Milestone 5.5.1 should add security notifications after successful password changes or resets. Future milestones should
-define how web password changes synchronize with TFS account password representation after real game account
-provisioning exists.
+Future milestones should define how web password changes synchronize with TFS account password representation after real
+game account provisioning exists.
 
 ## Email Verification
 
@@ -265,6 +320,7 @@ The account activity log records events such as:
 - confirmed password change
 - forgot-password request
 - completed password reset
+- profile updates
 
 Account activity logs must never include plaintext passwords, raw email/password tokens, token hashes, 2FA secrets, or
 recovery keys. Neutral public flows such as forgot-password and activation resend may log hashed lookup identifiers
@@ -280,5 +336,8 @@ The current auth foundation does not include:
 - recovery-key generation or recovery flows
 - login event listeners
 - cleanup scheduler commands
+- support ticket flow for unauthorized password-change reports
+- automatic temporary account restrictions after security reports
+- game-server kick integration for restricted accounts
 - Filament admin resources
 - real TFS account creation or password synchronization

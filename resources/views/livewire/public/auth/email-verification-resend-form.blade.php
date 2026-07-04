@@ -5,13 +5,13 @@
 
 <div>
     @if ($statusMessage !== null)
-        <div class="rounded border border-emerald-700 bg-emerald-950/40 p-4 text-sm text-emerald-100">
+        <div class="mb-4 rounded border border-emerald-700 bg-emerald-950/40 p-4 text-sm text-emerald-100">
             {{ $statusMessage }}
         </div>
     @endif
 
     @if ($rateLimitMessage !== null)
-        <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+        <div class="mb-4 rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
             {{ $rateLimitMessage }}
         </div>
     @endif

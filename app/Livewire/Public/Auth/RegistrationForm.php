@@ -7,6 +7,7 @@ namespace App\Livewire\Public\Auth;
 use App\Application\Account\RegisterPublicUser;
 use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
 use App\Application\Auth\PublicAuthRateLimiter;
+use App\Application\Auth\Validation\PublicAccountFieldRules;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
@@ -30,9 +31,21 @@ final class RegistrationForm extends Component
 
     public ?string $phoneNumber = null;
 
+    public bool $acceptedServerRules = false;
+
     public bool $isRegistered = false;
 
     public ?string $rateLimitMessage = null;
+
+    private PublicAccountFieldRules $fieldRules;
+
+    /**
+     * Resolve shared public account field options without serializing services into Livewire state.
+     */
+    public function boot(PublicAccountFieldRules $fieldRules): void
+    {
+        $this->fieldRules = $fieldRules;
+    }
 
     /**
      * Show the default country as the initial visible value in the searchable input.
@@ -110,6 +123,7 @@ final class RegistrationForm extends Component
             'gender' => $this->gender,
             'phone_country_code' => $this->phoneCountryCode,
             'phone_number' => $this->phoneNumber,
+            'accepted_server_rules' => $this->acceptedServerRules,
         ]);
 
         $this->resetForm();
@@ -130,6 +144,7 @@ final class RegistrationForm extends Component
         $this->gender = '';
         $this->phoneCountryCode = null;
         $this->phoneNumber = null;
+        $this->acceptedServerRules = false;
     }
 
     /**
@@ -139,14 +154,7 @@ final class RegistrationForm extends Component
      */
     private function countryOptions(): array
     {
-        $configuredCountries = config('countries', []);
-
-        if (! is_array($configuredCountries)) {
-            return [];
-        }
-
-        /** @var array<string, string> $configuredCountries */
-        return $configuredCountries;
+        return $this->fieldRules->countryOptions();
     }
 
     /**
@@ -198,10 +206,7 @@ final class RegistrationForm extends Component
      */
     private function genderOptions(): array
     {
-        return [
-            'female' => 'Female',
-            'male' => 'Male',
-        ];
+        return $this->fieldRules->genderOptions();
     }
 
     /**
@@ -211,10 +216,6 @@ final class RegistrationForm extends Component
      */
     private function phoneCountryCodeOptions(): array
     {
-        return [
-            '+44' => 'United Kingdom +44',
-            '+48' => 'Poland +48',
-            '+55' => 'Brazil +55',
-        ];
+        return $this->fieldRules->phoneCountryCodeOptions();
     }
 }

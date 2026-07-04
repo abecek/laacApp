@@ -5,7 +5,7 @@
 
 <div>
     @if ($statusMessage !== null)
-        <div class="rounded border border-emerald-700 bg-emerald-950/40 p-4 text-sm text-emerald-100">
+        <div class="mb-4 rounded border border-emerald-700 bg-emerald-950/40 p-4 text-sm text-emerald-100">
             <p class="font-semibold text-emerald-200">Confirmation email sent.</p>
             <p class="mt-2">
                 We sent a confirmation link to your email address.
@@ -17,7 +17,7 @@
     @endif
 
     @if ($errorMessage !== null)
-        <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+        <div class="mb-4 rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
             {{ $errorMessage }}
         </div>
     @endif

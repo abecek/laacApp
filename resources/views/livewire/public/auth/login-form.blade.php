@@ -6,7 +6,7 @@
 
 <div>
     @if ($errorMessage !== null)
-        <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+        <div class="mb-4 rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
             <p>{{ $errorMessage }}</p>
 
             @if ($needsActivation)

@@ -195,6 +195,7 @@ class PublicEmailVerificationTest extends TestCase
             ->set('passwordConfirmation', 'CorrectHorseBatteryStaple123!')
             ->set('countryCode', 'PL')
             ->set('gender', 'male')
+            ->set('acceptedServerRules', true)
             ->call('register')
             ->assertSee('Account created.');
 
@@ -205,6 +206,7 @@ class PublicEmailVerificationTest extends TestCase
             ->set('passwordConfirmation', 'CorrectHorseBatteryStaple123!')
             ->set('countryCode', 'PL')
             ->set('gender', 'male')
+            ->set('acceptedServerRules', true)
             ->call('register')
             ->assertSee('Too many attempts. Please try again later.');
 
@@ -252,6 +254,7 @@ class PublicEmailVerificationTest extends TestCase
             'gender' => 'male',
             'phone_country_code' => '+48',
             'phone_number' => '123456789',
+            'accepted_server_rules' => true,
         ], $overrides);
     }
 }

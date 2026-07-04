@@ -142,6 +142,19 @@ class AccountActivityLogger extends DomainActivityLogger
     }
 
     /**
+     * Record profile metadata changes without logging phone numbers or other submitted values.
+     *
+     * @param  list<string>  $changedFields
+     */
+    public function profileUpdated(User $user, array $changedFields): void
+    {
+        $this->info('public_user.profile_updated', [
+            ...$this->userContext($user),
+            'changedFields' => $changedFields,
+        ]);
+    }
+
+    /**
      * Keep user context useful for operators without including secrets or token material.
      *
      * @return array<string, mixed>

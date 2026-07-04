@@ -7,6 +7,7 @@ namespace App\Application\Auth;
 use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\Exceptions\PasswordTokenExpiredException;
 use App\Application\Auth\Exceptions\PasswordTokenInvalidException;
+use App\Application\Auth\Notifications\PublicPasswordResetCompletedNotification;
 use App\Models\Auth\UserPasswordChangeToken;
 use App\Models\Auth\UserPasswordResetToken;
 use App\Models\User;
@@ -15,6 +16,9 @@ use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Database\DatabaseManager;
 use Throwable;
 
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 class ResetPublicUserPassword
 {
     /**
@@ -67,6 +71,7 @@ class ResetPublicUserPassword
         });
 
         $this->accountLogger->passwordResetCompleted($user->refresh());
+        $user->notify(new PublicPasswordResetCompletedNotification);
     }
 
     /**

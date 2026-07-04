@@ -28,6 +28,7 @@ class AuthValidationTest extends TestCase
             'gender' => 'male',
             'phone_country_code' => '+48',
             'phone_number' => '123 456 789',
+            'accepted_server_rules' => true,
         ]);
 
         $this->assertSame('Knight_2026', $validatedInput['nickname']);
@@ -52,6 +53,7 @@ class AuthValidationTest extends TestCase
             'password_confirmation' => 'different',
             'country_code' => 'pol',
             'gender' => 'unknown',
+            'accepted_server_rules' => true,
         ]);
     }
 
@@ -66,6 +68,7 @@ class AuthValidationTest extends TestCase
             'password_confirmation' => 'CorrectHorseBatteryStaple123!',
             'country_code' => 'ZZ',
             'gender' => 'male',
+            'accepted_server_rules' => true,
         ]);
     }
 

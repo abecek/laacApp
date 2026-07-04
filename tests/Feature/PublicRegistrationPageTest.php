@@ -26,6 +26,9 @@ class PublicRegistrationPageTest extends TestCase
         $response->assertSee('Create Account');
         $response->assertSee('Nickname');
         $response->assertSee('CAPTCHA will be connected');
+        $response->assertSee('I agree to the');
+        $response->assertSee('Server Rules');
+        $response->assertSee('#server-rules', false);
         $response->assertSee('did not receive the confirmation email');
         $response->assertSee(route('verification.resend.show'), false);
         $response->assertSee('Already have an active account');
@@ -68,6 +71,7 @@ class PublicRegistrationPageTest extends TestCase
             ->set('gender', 'male')
             ->set('phoneCountryCode', '+48')
             ->set('phoneNumber', '123456789')
+            ->set('acceptedServerRules', true)
             ->call('register')
             ->assertSee('Account created.');
 
@@ -94,6 +98,7 @@ class PublicRegistrationPageTest extends TestCase
             ->assertSee('United States')
             ->call('selectCountry', 'US')
             ->set('gender', 'male')
+            ->set('acceptedServerRules', true)
             ->call('register')
             ->assertSee('Account created.');
 
@@ -117,6 +122,7 @@ class PublicRegistrationPageTest extends TestCase
             ->set('passwordConfirmation', 'CorrectHorseBatteryStaple123!')
             ->set('countryCode', 'PL')
             ->set('gender', 'male')
+            ->set('acceptedServerRules', true)
             ->call('register')
             ->assertHasErrors([
                 'nickname',
@@ -133,11 +139,30 @@ class PublicRegistrationPageTest extends TestCase
             ->set('passwordConfirmation', 'DifferentHorseBatteryStaple123!')
             ->set('countryCode', 'PL')
             ->set('gender', 'male')
+            ->set('acceptedServerRules', true)
             ->call('register')
             ->assertHasErrors(['password']);
 
         $this->assertDatabaseMissing('users', [
             'email' => 'mismatch@example.com',
+        ]);
+    }
+
+    public function test_registration_requires_server_rules_acceptance(): void
+    {
+        Livewire::test(RegistrationForm::class)
+            ->set('nickname', 'RulesKnight')
+            ->set('email', 'rules@example.com')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->set('passwordConfirmation', 'CorrectHorseBatteryStaple123!')
+            ->set('countryCode', 'PL')
+            ->set('gender', 'male')
+            ->set('acceptedServerRules', false)
+            ->call('register')
+            ->assertHasErrors(['accepted_server_rules']);
+
+        $this->assertDatabaseMissing('users', [
+            'email' => 'rules@example.com',
         ]);
     }
 }

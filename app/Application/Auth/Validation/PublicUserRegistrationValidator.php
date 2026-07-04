@@ -15,6 +15,7 @@ class PublicUserRegistrationValidator
      */
     public function __construct(
         private readonly ValidationFactory $validationFactory,
+        private readonly PublicAccountFieldRules $fieldRules,
     ) {}
 
     /**
@@ -38,69 +39,16 @@ class PublicUserRegistrationValidator
             ],
             'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
             'password' => ['required', 'confirmed', new Password(8)],
-            'country_code' => [
-                'required',
-                'string',
-                'size:2',
-                'regex:/^[A-Z]{2}$/',
-                $this->allowedCountryRule(),
-            ],
-            'gender' => ['required', 'string', $this->allowedGenderRule()],
-            'phone_country_code' => [
-                'nullable',
-                'required_with:phone_number',
-                'string',
-                'max:8',
-                'regex:/^\+[1-9][0-9]{0,6}$/',
-            ],
-            'phone_number' => ['nullable', 'string', 'max:32', 'regex:/^[0-9 .()-]+$/'],
+            'country_code' => $this->fieldRules->countryRules(),
+            'gender' => $this->fieldRules->genderRules(),
+            'phone_country_code' => $this->fieldRules->phoneCountryCodeRules(),
+            'phone_number' => $this->fieldRules->phoneNumberRules(),
+            'accepted_server_rules' => ['accepted'],
         ])->validate();
 
         unset($validatedInput['password_confirmation']);
+        unset($validatedInput['accepted_server_rules']);
 
         return $validatedInput;
-    }
-
-    /**
-     * Read selectable country codes from config so UI and backend validation share one catalog.
-     *
-     * @return list<string>
-     */
-    private function allowedCountryValues(): array
-    {
-        $configuredCountries = config('countries', []);
-
-        if (! is_array($configuredCountries)) {
-            return [];
-        }
-
-        /** @var array<string, string> $configuredCountries */
-        return array_keys($configuredCountries);
-    }
-
-    /**
-     * Build a Laravel in-rule from configured country identifiers without adding validation dependencies.
-     */
-    private function allowedCountryRule(): string
-    {
-        return 'in:'.implode(',', $this->allowedCountryValues());
-    }
-
-    /**
-     * Limit stored gender values to stable identifiers until a richer profile model exists.
-     *
-     * @return list<string>
-     */
-    private function allowedGenderValues(): array
-    {
-        return ['female', 'male'];
-    }
-
-    /**
-     * Build a Laravel in-rule from stable profile identifiers without static rule helpers.
-     */
-    private function allowedGenderRule(): string
-    {
-        return 'in:'.implode(',', $this->allowedGenderValues());
     }
 }

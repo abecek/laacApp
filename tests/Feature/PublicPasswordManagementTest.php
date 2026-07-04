@@ -7,6 +7,8 @@ namespace Tests\Feature;
 use App\Application\Auth\CreatePasswordChangeToken;
 use App\Application\Auth\CreatePasswordResetToken;
 use App\Application\Auth\Notifications\PublicPasswordChangeConfirmNotification;
+use App\Application\Auth\Notifications\PublicPasswordChangedNotification;
+use App\Application\Auth\Notifications\PublicPasswordResetCompletedNotification;
 use App\Application\Auth\Notifications\PublicUserPasswordResetNotification;
 use App\Application\Auth\RequestPublicUserPasswordReset;
 use App\Domain\Auth\PublicUserStatus;
@@ -42,6 +44,34 @@ class PublicPasswordManagementTest extends TestCase
             ->assertSee('DashboardKnight')
             ->assertSee('dashboard@example.com')
             ->assertSee(route('account.password.edit'), false);
+    }
+
+    public function test_account_dashboard_renders_recovery_key_status(): void
+    {
+        $this->withoutVite();
+
+        $this->actingAs($this->activeUser([
+            'email' => 'recovery-missing@example.com',
+            'recovery_key_hash' => null,
+            'recovery_key_revoked_at' => null,
+        ]));
+
+        $this->get(route('account.dashboard'))
+            ->assertOk()
+            ->assertSee('Recovery key')
+            ->assertSee('Not generated');
+
+        $this->flushSession();
+        $this->actingAs($this->activeUser([
+            'email' => 'recovery-generated@example.com',
+            'recovery_key_hash' => 'hashed-recovery-key',
+            'recovery_key_revoked_at' => null,
+        ]));
+
+        $this->get(route('account.dashboard'))
+            ->assertOk()
+            ->assertSee('Recovery key')
+            ->assertSee('Generated');
     }
 
     public function test_password_change_page_has_back_link_to_account_dashboard(): void
@@ -101,6 +131,8 @@ class PublicPasswordManagementTest extends TestCase
 
     public function test_password_change_get_does_not_change_password_and_post_confirms_it(): void
     {
+        Notification::fake();
+
         $user = $this->activeUser(['email' => 'confirm-change@example.com']);
         $createdToken = $this->app->make(CreatePasswordChangeToken::class)->create(
             $user,
@@ -112,6 +144,7 @@ class PublicPasswordManagementTest extends TestCase
             ->assertSee('Confirm Password Change');
 
         $this->assertTrue(Hash::check('CurrentPassword123!', $user->refresh()->password));
+        Notification::assertNotSentTo($user, PublicPasswordChangedNotification::class);
 
         $this->post(route('account.password.confirm', [$user, $createdToken->rawToken]))
             ->assertOk()
@@ -119,6 +152,7 @@ class PublicPasswordManagementTest extends TestCase
 
         $this->assertTrue(Hash::check('ChangedPassword123!', $user->refresh()->password));
         $this->assertNotNull($createdToken->token->refresh()->used_at);
+        Notification::assertSentTo($user, PublicPasswordChangedNotification::class);
     }
 
     public function test_current_session_survives_confirmed_password_change_after_hash_refresh(): void
@@ -179,6 +213,8 @@ class PublicPasswordManagementTest extends TestCase
 
     public function test_reset_get_does_not_change_password_and_post_resets_it(): void
     {
+        Notification::fake();
+
         $user = $this->activeUser(['email' => 'reset-post@example.com']);
         $createdToken = $this->app->make(CreatePasswordResetToken::class)->create($user);
 
@@ -187,6 +223,7 @@ class PublicPasswordManagementTest extends TestCase
             ->assertSee('Reset Password');
 
         $this->assertTrue(Hash::check('CurrentPassword123!', $user->refresh()->password));
+        Notification::assertNotSentTo($user, PublicPasswordResetCompletedNotification::class);
 
         $this->post(route('password.update', [$user, $createdToken->rawToken]), [
             'password' => 'ResetPassword123!',
@@ -197,6 +234,7 @@ class PublicPasswordManagementTest extends TestCase
 
         $this->assertTrue(Hash::check('ResetPassword123!', $user->refresh()->password));
         $this->assertNotNull($createdToken->token->refresh()->used_at);
+        Notification::assertSentTo($user, PublicPasswordResetCompletedNotification::class);
     }
 
     public function test_stale_sessions_are_logged_out_after_guest_password_reset(): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Admin;
 
+use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminRole;
@@ -25,7 +26,7 @@ class AdminSeederTest extends TestCase
         $this->seed(AdminUserSeeder::class);
 
         $this->assertDatabaseCount('admin_roles', 1);
-        $this->assertDatabaseCount('admin_permissions', 2);
+        $this->assertDatabaseCount('admin_permissions', count(AdminPermissionKey::cases()));
         $this->assertDatabaseCount('admin_users', 0);
     }
 

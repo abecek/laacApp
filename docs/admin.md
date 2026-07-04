@@ -62,15 +62,76 @@ The initial stable permission keys are:
 
 - `admin.access`
 - `admin.dashboard.view`
+- `system.status.view`
+- `admin.users.view`
+- `admin.users.create`
+- `admin.users.update`
+- `admin.users.roles.update`
 
 `super_admin` bypasses granular permission checks in application helpers and receives all currently seeded
 permissions. Future milestones should keep permission names explicit, for example:
 
 - `system.status.view`
 - `admin.users.view`
+- `admin.users.create`
+- `admin.users.update`
+- `admin.users.roles.update`
 - `content.posts.view`
 
-There is no role or permission management UI yet.
+There is no role or permission management UI yet. Permissions are checked through
+`App\Application\Admin\AdminPermissionChecker`, which requires an active `admin_users` identity and never falls back to
+the public guard.
+
+## Admin User Management
+
+Milestone 6.1 adds the first protected Filament resource:
+
+- `/admin/admin-users`
+- `/admin/admin-users/create`
+- `/admin/admin-users/{record}`
+- `/admin/admin-users/{record}/edit`
+
+The resource manages admin identities only. It does not manage public users, game accounts, content, support tickets,
+settings, or game database records.
+
+Available operations:
+
+- list admin users,
+- view admin user metadata,
+- create admin users through the same application action used by `bin/admin-user-create`,
+- update admin status,
+- update admin role assignments when the acting admin has `admin.users.roles.update`.
+
+The resource does not implement deletion or password resets. Nickname and email are visible in the admin user resource
+but are not editable there. Sensitive fields such as password hashes, remember tokens, and 2FA secrets are not exposed
+through editable form state.
+
+`App\Application\Admin\AdminUserManagementGuard` prevents changes that would disable, delete, or de-role the last active
+`super_admin`. This keeps at least one active full-access admin identity available.
+
+Admin user management events are written to `storage/logs/admin.log` with actor and target context. The logger stores
+admin IDs, nicknames, statuses, role keys, and email hashes; it does not log raw email addresses, passwords, tokens, or
+2FA material.
+
+## System Status Page
+
+Milestone 6.1 adds `/admin/system-status` as the first non-dashboard protected admin page. It is guarded by
+`system.status.view` and currently shows basic application/runtime status only.
+
+## Admin Panel Theme
+
+The admin panel has its own Filament theme entrypoint at `resources/css/filament/admin/theme.css`. The file imports
+Filament's default panel theme first and then adds LAAC admin-specific sources and tokens. This keeps the admin panel
+theme separate from the public theme while still inheriting Filament's existing layout, components, and defaults.
+
+The theme is registered in `App\Providers\Filament\AdminPanelProvider` with:
+
+```php
+->viteTheme('resources/css/filament/admin/theme.css')
+```
+
+Use `resources/views/filament/theme/admin` for future custom admin theme partials or small Blade additions. Do not
+publish or copy large Filament vendor layouts unless a specific customization requires it.
 
 ## First Admin Seeder
 

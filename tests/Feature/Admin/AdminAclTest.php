@@ -37,9 +37,27 @@ class AdminAclTest extends TestCase
         $this->assertDatabaseHas('admin_permissions', [
             'key' => AdminPermissionKey::AdminDashboardView->value,
         ]);
+        $this->assertDatabaseHas('admin_permissions', [
+            'key' => AdminPermissionKey::SystemStatusView->value,
+        ]);
+        $this->assertDatabaseHas('admin_permissions', [
+            'key' => AdminPermissionKey::AdminUsersView->value,
+        ]);
+        $this->assertDatabaseHas('admin_permissions', [
+            'key' => AdminPermissionKey::AdminUsersCreate->value,
+        ]);
+        $this->assertDatabaseHas('admin_permissions', [
+            'key' => AdminPermissionKey::AdminUsersUpdate->value,
+        ]);
+        $this->assertDatabaseHas('admin_permissions', [
+            'key' => AdminPermissionKey::AdminUsersRolesUpdate->value,
+        ]);
         $this->assertTrue($superAdminRole->permissions()->where('key', AdminPermissionKey::AdminAccess->value)->exists());
         $this->assertTrue(
             $superAdminRole->permissions()->where('key', AdminPermissionKey::AdminDashboardView->value)->exists(),
+        );
+        $this->assertTrue(
+            $superAdminRole->permissions()->where('key', AdminPermissionKey::AdminUsersRolesUpdate->value)->exists(),
         );
     }
 

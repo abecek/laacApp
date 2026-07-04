@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Admin;
 
+use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\AdminUserStatus;
 use App\Models\AdminUser;
+use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
 use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
@@ -44,6 +46,45 @@ class AdminPanelAccessTest extends TestCase
         $this->actingAs($adminUser, 'admin')
             ->get('/admin/dashboard')
             ->assertOk();
+    }
+
+    public function test_active_super_admin_can_access_foundation_admin_pages(): void
+    {
+        $adminUser = $this->superAdmin();
+
+        $this->actingAs($adminUser, 'admin')
+            ->get('/admin/system-status')
+            ->assertOk();
+
+        $this->actingAs($adminUser, 'admin')
+            ->get('/admin/admin-users')
+            ->assertOk();
+    }
+
+    public function test_active_admin_without_page_permissions_is_forbidden_from_foundation_admin_pages(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = AdminUser::factory()->create();
+        $role = AdminRole::query()->create([
+            'key' => 'panel_access_only',
+            'name' => 'Panel access only',
+            'description' => 'Test role with only the panel-entry permission.',
+        ]);
+        $role->permissions()->attach(
+            AdminPermission::query()
+                ->where('key', AdminPermissionKey::AdminAccess->value)
+                ->valueOrFail('id'),
+        );
+        $adminUser->roles()->attach($role);
+
+        $this->actingAs($adminUser, 'admin')
+            ->get('/admin/system-status')
+            ->assertForbidden();
+
+        $this->actingAs($adminUser, 'admin')
+            ->get('/admin/admin-users')
+            ->assertForbidden();
     }
 
     public function test_authenticated_panel_root_uses_filament_redirect_to_dashboard(): void

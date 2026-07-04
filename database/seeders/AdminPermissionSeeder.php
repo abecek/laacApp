@@ -44,6 +44,31 @@ class AdminPermissionSeeder extends Seeder
                 'name' => 'View admin dashboard',
                 'description' => 'Allows an admin to view the base Filament dashboard.',
             ],
+            [
+                'key' => AdminPermissionKey::SystemStatusView->value,
+                'name' => 'View system status',
+                'description' => 'Allows an admin to view the technical system status page.',
+            ],
+            [
+                'key' => AdminPermissionKey::AdminUsersView->value,
+                'name' => 'View admin users',
+                'description' => 'Allows an admin to view admin identities and their roles.',
+            ],
+            [
+                'key' => AdminPermissionKey::AdminUsersCreate->value,
+                'name' => 'Create admin users',
+                'description' => 'Allows an admin to create separate admin identities.',
+            ],
+            [
+                'key' => AdminPermissionKey::AdminUsersUpdate->value,
+                'name' => 'Update admin users',
+                'description' => 'Allows an admin to update safe admin identity fields.',
+            ],
+            [
+                'key' => AdminPermissionKey::AdminUsersRolesUpdate->value,
+                'name' => 'Update admin user roles',
+                'description' => 'Allows an admin to change admin identity role assignments.',
+            ],
         ];
     }
 }

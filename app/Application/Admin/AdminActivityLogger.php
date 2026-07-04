@@ -57,6 +57,45 @@ class AdminActivityLogger extends DomainActivityLogger
     }
 
     /**
+     * Record admin identity creation without storing credentials or raw email addresses.
+     */
+    public function adminUserCreated(AdminUser $actor, AdminUser $target): void
+    {
+        $this->info('admin_user.created', [
+            'actor' => $this->adminUserContext($actor),
+            'target' => $this->adminUserContext($target),
+        ]);
+    }
+
+    /**
+     * Record safe admin identity updates.
+     *
+     * @param  array<string>  $changedFields
+     */
+    public function adminUserUpdated(AdminUser $actor, AdminUser $target, array $changedFields): void
+    {
+        $this->info('admin_user.updated', [
+            'actor' => $this->adminUserContext($actor),
+            'target' => $this->adminUserContext($target),
+            'changedFields' => $changedFields,
+        ]);
+    }
+
+    /**
+     * Record admin role assignment changes by role key.
+     *
+     * @param  array<string>  $roleKeys
+     */
+    public function adminUserRolesUpdated(AdminUser $actor, AdminUser $target, array $roleKeys): void
+    {
+        $this->info('admin_user.roles_updated', [
+            'actor' => $this->adminUserContext($actor),
+            'target' => $this->adminUserContext($target),
+            'roleKeys' => $roleKeys,
+        ]);
+    }
+
+    /**
      * Keep admin context useful without including password, token, or 2FA material.
      *
      * @return array<string, mixed>

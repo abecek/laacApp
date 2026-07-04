@@ -1,0 +1,96 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Admin;
+
+use App\Domain\Auth\AdminRoleKey;
+use App\Domain\Auth\AdminUserStatus;
+use App\Models\AdminUser;
+use App\Models\Auth\AdminRole;
+use App\Models\User;
+use Database\Seeders\AdminRoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AdminPanelAccessTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_default_admin_login_and_dashboard_urls_are_registered(): void
+    {
+        $this->withoutVite();
+
+        $this->get('/admin/login')
+            ->assertOk();
+
+        $this->get('/admin/dashboard')
+            ->assertRedirect('/admin/login');
+    }
+
+    public function test_public_user_session_cannot_access_admin_dashboard(): void
+    {
+        $publicUser = User::factory()->create();
+
+        $this->actingAs($publicUser)
+            ->get('/admin/dashboard')
+            ->assertRedirect('/admin/login');
+    }
+
+    public function test_active_super_admin_can_access_admin_dashboard(): void
+    {
+        $adminUser = $this->superAdmin();
+
+        $this->actingAs($adminUser, 'admin')
+            ->get('/admin/dashboard')
+            ->assertOk();
+    }
+
+    public function test_authenticated_panel_root_uses_filament_redirect_to_dashboard(): void
+    {
+        $adminUser = $this->superAdmin();
+
+        $this->actingAs($adminUser, 'admin')
+            ->get('/admin')
+            ->assertRedirect('/admin/dashboard');
+    }
+
+    public function test_active_admin_without_admin_access_permission_is_denied(): void
+    {
+        $adminUser = AdminUser::factory()->create();
+
+        $this->actingAs($adminUser, 'admin')
+            ->get('/admin/dashboard')
+            ->assertForbidden();
+    }
+
+    public function test_inactive_admin_is_denied_even_with_super_admin_role(): void
+    {
+        $adminUser = $this->superAdmin([
+            'status' => AdminUserStatus::Disabled,
+        ]);
+
+        $this->actingAs($adminUser, 'admin')
+            ->get('/admin/dashboard')
+            ->assertForbidden();
+    }
+
+    /**
+     * Create an admin with the initial super-admin role attached.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function superAdmin(array $attributes = []): AdminUser
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = AdminUser::factory()->create($attributes);
+        $superAdminRole = AdminRole::query()
+            ->where('key', AdminRoleKey::SuperAdmin->value)
+            ->firstOrFail();
+
+        $adminUser->roles()->attach($superAdminRole);
+
+        return $adminUser;
+    }
+}

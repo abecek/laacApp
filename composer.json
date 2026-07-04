@@ -3,10 +3,15 @@
     "name": "laac/account-maker",
     "type": "project",
     "description": "Laravel Open Tibia account maker and web portal.",
-    "keywords": ["laravel", "open-tibia", "account-maker"],
+    "keywords": [
+        "laravel",
+        "open-tibia",
+        "account-maker"
+    ],
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "filament/filament": "^5.0",
         "laravel/framework": "^12.0",
         "laravel/tinker": "^3.0",
         "livewire/livewire": "^4.3"
@@ -63,7 +68,8 @@
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
-            "@php artisan package:discover --ansi"
+            "@php artisan package:discover --ansi",
+            "@php artisan filament:upgrade"
         ],
         "post-update-cmd": [
             "@php artisan vendor:publish --tag=laravel-assets --ansi --force"

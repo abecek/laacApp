@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Application\Content\Exceptions\PublicPostNotFoundException;
+use App\Console\Commands\Admin\CreateAdminUserCommand;
 use App\Http\Middleware\AssignCorrelationId;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -17,6 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withCommands([
+        CreateAdminUserCommand::class,
+    ])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectUsersTo(fn (Request $request): string => route('home'));
         $middleware->redirectGuestsTo(fn (Request $request): string => route('login.show'));

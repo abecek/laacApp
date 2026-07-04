@@ -258,6 +258,17 @@ removal flows, not a creation state.
 
 Admin nicknames and emails are unique. No admin registration flow is implemented.
 
+Milestone 6.0 adds the Filament admin panel foundation on top of the existing `admin` guard. The panel uses
+`admin_users`, not public `users`, and resolves its base path from `ADMIN_PANEL_PATH`. The default admin login and
+dashboard URLs are `/admin/login` and `/admin/dashboard`; with `ADMIN_PANEL_PATH=secretAdmin`, they become
+`/secretAdmin/login` and `/secretAdmin/dashboard`.
+
+Admin access requires an active `AdminUser` plus custom ACL access. The initial ACL tables are `admin_roles`,
+`admin_permissions`, `admin_role_admin_user`, and `admin_permission_admin_role`. The initial `super_admin` role grants
+all current and future permission checks, while the first explicit permissions are `admin.access` and
+`admin.dashboard.view`. There is no admin CRUD, role-management UI, public-user management, or game database access in
+this milestone.
+
 ## TFS Provisioning Boundary
 
 Public registration depends on `App\Domain\GameAccount\GameAccountProvisionerInterface` instead of writing to the game

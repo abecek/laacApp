@@ -28,6 +28,16 @@ Blade views are rendering templates only. Do not hide business decisions in view
 
 Eloquent models are persistence models. They may contain relationships, casts, scopes, and simple accessors, but not complex account, character, guild, logging, or synchronization workflows.
 
+## Admin UI Foundation
+
+Filament is the admin UI layer only. The Milestone 6.0 panel uses the separate `admin` guard and `admin_users`
+provider, with the path resolved from `ADMIN_PANEL_PATH`. The admin dashboard lives at
+`/{ADMIN_PANEL_PATH}/dashboard`; the panel root is left to Filament's native redirect behavior.
+
+Admin ACL is custom app-database state under `admin_roles`, `admin_permissions`, and their pivot tables. Business CRUD
+resources are intentionally deferred so admin resources can later delegate to application services instead of holding
+domain workflows in Filament classes. See `docs/admin.md` for the current foundation.
+
 ## Public Controller Structure
 
 Public controllers live under `app/Http/Controllers/Public` and should be grouped by feature area once a context has more than a trivial number of entry points. This keeps routing readable without changing public URLs or route names.

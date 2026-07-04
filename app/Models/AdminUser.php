@@ -4,10 +4,18 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Application\Admin\AdminActivityLogger;
+use App\Domain\Auth\AdminPermissionKey;
+use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\AdminUserStatus;
+use App\Models\Auth\AdminRole;
 use App\Models\Auth\AdminUserLoginEvent;
 use Database\Factories\AdminUserFactory;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Models\Contracts\HasName;
+use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -15,7 +23,7 @@ use Illuminate\Notifications\Notifiable;
 /**
  * Admin identity for future back-office authentication, separate from public users.
  */
-class AdminUser extends Authenticatable
+class AdminUser extends Authenticatable implements FilamentUser, HasName
 {
     /** @use HasFactory<AdminUserFactory> */
     use HasFactory, Notifiable;
@@ -51,6 +59,80 @@ class AdminUser extends Authenticatable
     ];
 
     /**
+     * Allow only active admin identities with admin access ACL into the Filament admin panel.
+     */
+    public function canAccessPanel(Panel $panel): bool
+    {
+        if ($panel->getId() !== 'admin') {
+            return $this->denyPanelAccess('wrong_panel', $panel);
+        }
+
+        if ($this->getRawOriginal('status') !== AdminUserStatus::Active->value) {
+            return $this->denyPanelAccess('inactive_status', $panel);
+        }
+
+        if (! $this->hasAdminPermission(AdminPermissionKey::AdminAccess->value)) {
+            return $this->denyPanelAccess('missing_admin_access_permission', $panel);
+        }
+
+        return true;
+    }
+
+    /**
+     * Determine whether this admin has a role by its stable technical key.
+     */
+    public function hasAdminRole(string $roleKey): bool
+    {
+        return $this->roles()
+            ->where('key', $roleKey)
+            ->exists();
+    }
+
+    /**
+     * Determine whether this admin has a permission through any assigned role.
+     */
+    public function hasAdminPermission(string $permissionKey): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        return $this->roles()
+            ->whereHas(
+                'permissions',
+                fn ($permissionsQuery) => $permissionsQuery->where('key', $permissionKey),
+            )
+            ->exists();
+    }
+
+    /**
+     * Super admins bypass granular permission checks but still need an active admin identity.
+     */
+    public function isSuperAdmin(): bool
+    {
+        return $this->hasAdminRole(AdminRoleKey::SuperAdmin->value);
+    }
+
+    /**
+     * Let Filament display admin nicknames without requiring a public-style name column.
+     */
+    public function getFilamentName(): string
+    {
+        return $this->nickname;
+    }
+
+    /**
+     * Roles assigned to this admin identity.
+     *
+     * @return BelongsToMany<AdminRole, $this>
+     */
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(AdminRole::class, 'admin_role_admin_user')
+            ->withTimestamps();
+    }
+
+    /**
      * Link future mandatory admin-login audit records to this admin identity.
      *
      * @return HasMany<AdminUserLoginEvent, $this>
@@ -75,5 +157,15 @@ class AdminUser extends Authenticatable
             'two_factor_confirmed_at' => 'datetime',
             'two_factor_recovery_codes' => 'array',
         ];
+    }
+
+    /**
+     * Log panel access denials at the admin-security boundary while returning a Filament-friendly boolean.
+     */
+    private function denyPanelAccess(string $reason, Panel $panel): bool
+    {
+        app(AdminActivityLogger::class)->adminAccessDenied($this, $reason, $panel->getId());
+
+        return false;
     }
 }

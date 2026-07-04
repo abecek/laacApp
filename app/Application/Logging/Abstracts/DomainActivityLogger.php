@@ -71,6 +71,26 @@ abstract class DomainActivityLogger
     }
 
     /**
+     * Resolve the current authenticated user ID without coupling domain loggers to HTTP classes.
+     */
+    protected function authenticatedUserIdForPrefix(): int|string|null
+    {
+        $user = $this->authFactory->guard()->user();
+
+        if ($user === null) {
+            return null;
+        }
+
+        $userId = $user->getAuthIdentifier();
+
+        if (! is_scalar($userId)) {
+            return null;
+        }
+
+        return $userId;
+    }
+
+    /**
      * Build required prefix identifiers and add scalar domain identifiers when present.
      *
      * @param  array<string, mixed>  $context
@@ -85,7 +105,7 @@ abstract class DomainActivityLogger
             'correlationId' => $this->correlationContext->correlationId() ?? (string) Str::ulid(),
         ];
 
-        $userId = $this->currentUserId() ?? $this->scalarContextValue($context, 'userId');
+        $userId = $this->authenticatedUserIdForPrefix() ?? $this->scalarContextValue($context, 'userId');
 
         if ($userId !== null) {
             $identifiers['userId'] = $userId;
@@ -135,26 +155,6 @@ abstract class DomainActivityLogger
         }
 
         return implode(', ', $formattedPairs);
-    }
-
-    /**
-     * Resolve the current authenticated user ID without coupling domain loggers to HTTP classes.
-     */
-    private function currentUserId(): int|string|null
-    {
-        $user = $this->authFactory->guard()->user();
-
-        if ($user === null) {
-            return null;
-        }
-
-        $userId = $user->getAuthIdentifier();
-
-        if (! is_scalar($userId)) {
-            return null;
-        }
-
-        return $userId;
     }
 
     /**

@@ -91,7 +91,10 @@
     <div class="mt-4 space-y-3 text-sm text-stone-300">
         <div class="rounded border border-stone-700 p-3">Download box placeholder</div>
         <div class="rounded border border-stone-700 p-3">Server status placeholder</div>
-        <a class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300" href="#">
+        <a
+            class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
+            href="{{ route('server.rules') }}"
+        >
             Server Rules
         </a>
     </div>

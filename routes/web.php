@@ -21,14 +21,20 @@ use App\Http\Controllers\Public\Content\PublicChangelogShowController;
 use App\Http\Controllers\Public\Content\PublicHomeController;
 use App\Http\Controllers\Public\Content\PublicNewsIndexController;
 use App\Http\Controllers\Public\Content\PublicNewsShowController;
+use App\Http\Controllers\Public\Server\PublicServerRulesController;
+use App\Http\Controllers\Public\Support\PublicSupportController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', PublicHomeController::class)->name('home');
+Route::get('/support', PublicSupportController::class)->name('support.index');
+Route::get('/server-rules', PublicServerRulesController::class)->name('server.rules');
 Route::get('/login', PublicLoginController::class)->middleware('guest')->name('login.show');
 Route::post('/logout', PublicLogoutController::class)->middleware('auth')->name('logout');
 Route::get('/register', PublicRegisterController::class)->middleware('guest')->name('register.show');
 Route::get('/forgot-password', PublicPasswordForgotController::class)->middleware('guest')->name('password.request');
-Route::post('/forgot-password', PublicPasswordForgotSubmitController::class)->middleware('guest')->name('password.email');
+Route::post('/forgot-password', PublicPasswordForgotSubmitController::class)
+    ->middleware('guest')
+    ->name('password.email');
 Route::get('/reset-password/{user}/{token}', PublicPasswordResetShowController::class)
     ->middleware('guest')
     ->name('password.reset');
@@ -37,7 +43,9 @@ Route::post('/reset-password/{user}/{token}', PublicPasswordResetController::cla
     ->name('password.update');
 Route::get('/account', PublicAccountDashboardController::class)->middleware('auth')->name('account.dashboard');
 Route::get('/account/profile', PublicAccountProfileController::class)->middleware('auth')->name('account.profile.edit');
-Route::get('/account/password', PublicAccountPasswordController::class)->middleware('auth')->name('account.password.edit');
+Route::get('/account/password', PublicAccountPasswordController::class)
+    ->middleware('auth')
+    ->name('account.password.edit');
 Route::get('/account/password/confirm/{user}/{token}', PublicPasswordChangeShowController::class)
     ->name('account.password.confirm.show');
 Route::post('/account/password/confirm/{user}/{token}', PublicPasswordChangeController::class)

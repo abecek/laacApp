@@ -170,7 +170,10 @@
             >
             <span>
                 I agree to the
-                <a class="font-semibold text-amber-300 underline hover:text-amber-200" href="#server-rules">
+                <a
+                    class="font-semibold text-amber-300 underline hover:text-amber-200"
+                    href="{{ route('server.rules') }}"
+                >
                     Server Rules
                 </a>.
                 Future versions may open these rules in a modal window.

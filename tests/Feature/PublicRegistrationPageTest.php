@@ -28,7 +28,7 @@ class PublicRegistrationPageTest extends TestCase
         $response->assertSee('CAPTCHA will be connected');
         $response->assertSee('I agree to the');
         $response->assertSee('Server Rules');
-        $response->assertSee('#server-rules', false);
+        $response->assertSee(route('server.rules'), false);
         $response->assertSee('did not receive the confirmation email');
         $response->assertSee(route('verification.resend.show'), false);
         $response->assertSee('Already have an active account');

@@ -38,7 +38,8 @@ The current public controller groups are:
 - `Public/Account` for authenticated account dashboard and account management entry points.
 - `Public/Auth` for login, logout, registration, email verification, and guest password flows.
 - `Public/Content` for homepage, news, and changelog entry points.
-- `Public/Server` for future public server pages such as highscores, characters, guilds, and server info.
+- `Public/Server` for public server pages such as server rules, future highscores, characters, guilds, and server info.
+- `Public/Support` for public support pages and future ticket entry points.
 
 When moving or adding a controller, keep the file path, PHP namespace, and `routes/web.php` import aligned. Routes may remain thin and named exactly as before while pointing at the new namespaced class.
 

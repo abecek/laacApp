@@ -110,6 +110,38 @@ class PublicPasswordManagementTest extends TestCase
         $this->assertNotNull($createdToken->token->refresh()->used_at);
     }
 
+    public function test_current_session_survives_confirmed_password_change_after_hash_refresh(): void
+    {
+        $user = $this->activeUser(['email' => 'current-session-change@example.com']);
+        $oldPasswordHash = (string) $user->password;
+        $createdToken = $this->app->make(CreatePasswordChangeToken::class)->create(
+            $user,
+            Hash::make('ChangedPassword123!'),
+        );
+
+        $this->withSession(['password_hash_web' => $oldPasswordHash])
+            ->actingAs($user)
+            ->post(route('account.password.confirm', [$user, $createdToken->rawToken]))
+            ->assertOk();
+
+        $this->get(route('account.dashboard'))
+            ->assertOk()
+            ->assertSee('current-session-change@example.com');
+    }
+
+    public function test_stale_sessions_are_logged_out_after_password_change(): void
+    {
+        $user = $this->activeUser(['email' => 'stale-session-change@example.com']);
+        $oldPasswordHash = (string) $user->password;
+
+        $user->forceFill(['password' => Hash::make('ChangedPassword123!')])->save();
+
+        $this->withSession(['password_hash_web' => $oldPasswordHash])
+            ->actingAs($user)
+            ->get(route('account.dashboard'))
+            ->assertRedirect(route('login.show'));
+    }
+
     public function test_forgot_password_response_is_neutral_and_only_active_verified_users_receive_mail(): void
     {
         Notification::fake();
@@ -154,6 +186,25 @@ class PublicPasswordManagementTest extends TestCase
 
         $this->assertTrue(Hash::check('ResetPassword123!', $user->refresh()->password));
         $this->assertNotNull($createdToken->token->refresh()->used_at);
+    }
+
+    public function test_stale_sessions_are_logged_out_after_guest_password_reset(): void
+    {
+        $user = $this->activeUser(['email' => 'stale-session-reset@example.com']);
+        $oldPasswordHash = (string) $user->password;
+        $createdToken = $this->app->make(CreatePasswordResetToken::class)->create($user);
+
+        $this->post(route('password.update', [$user, $createdToken->rawToken]), [
+            'password' => 'ResetPassword123!',
+            'password_confirmation' => 'ResetPassword123!',
+        ])->assertOk();
+
+        $user->refresh();
+
+        $this->withSession(['password_hash_web' => $oldPasswordHash])
+            ->actingAs($user)
+            ->get(route('account.dashboard'))
+            ->assertRedirect(route('login.show'));
     }
 
     public function test_successful_reset_revokes_pending_change_tokens(): void

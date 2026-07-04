@@ -122,9 +122,14 @@ eligible-account cases. Only active users with a verified email address receive 
 Successful authenticated password changes revoke pending password reset tokens for the same user. Successful guest
 password resets revoke pending authenticated password change tokens for the same user.
 
+Public web sessions use Laravel's session authentication middleware. The middleware stores the current password hash in
+the session and compares it with the user's latest password hash on later authenticated requests. After a password
+change or reset, stale sessions with the old password hash are logged out on their next request. The session that
+confirms an authenticated password change is refreshed by the middleware response cycle and remains usable.
+
 Milestone 5.5.1 should add security notifications after successful password changes or resets. Future milestones should
-also invalidate other sessions when the session storage strategy supports it and define how web password changes
-synchronize with TFS account password representation after real game account provisioning exists.
+define how web password changes synchronize with TFS account password representation after real game account
+provisioning exists.
 
 ## Email Verification
 

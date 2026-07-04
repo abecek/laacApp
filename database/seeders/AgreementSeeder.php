@@ -12,6 +12,8 @@ use Illuminate\Database\Seeder;
 
 class AgreementSeeder extends Seeder
 {
+    private const string SERVER_RULES_V1_PUBLISHED_AT = '2026-01-01 00:00:00';
+
     /**
      * Seed the initial versioned public agreements required by registration and account access.
      */
@@ -33,7 +35,7 @@ class AgreementSeeder extends Seeder
                 'title' => 'Server Rules',
                 'body' => $this->serverRulesBody(),
                 'status' => AgreementStatus::Active,
-                'published_at' => now(),
+                'published_at' => self::SERVER_RULES_V1_PUBLISHED_AT,
             ],
         );
     }

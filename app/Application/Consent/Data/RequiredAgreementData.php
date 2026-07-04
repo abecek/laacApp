@@ -13,6 +13,6 @@ final readonly class RequiredAgreementData
         public string $title,
         public string $version,
         public string $body,
+        public string $requirement,
     ) {}
-
 }

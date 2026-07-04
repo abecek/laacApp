@@ -7,8 +7,8 @@
 
     <a class="inline-flex rounded border border-amber-400 px-4 py-2 text-sm font-semibold text-amber-300
         transition hover:bg-amber-400 hover:text-stone-950"
-        href="{{ route('home') }}"
+        href="{{ route('login.show') }}"
     >
-        Back to Home
+        Go to Login
     </a>
 </div>

@@ -22,12 +22,17 @@ class RequiredAgreementResolver
      */
     public function currentRequiredVersions(): array
     {
-        return array_map(
-            fn (AgreementVersion $agreementVersion): RequiredAgreementData => (
-                $this->agreementData($agreementVersion)
-            ),
-            $this->currentRequiredVersionModels(),
-        );
+        return $this->agreementDataList($this->currentRequiredVersionModels());
+    }
+
+    /**
+     * Resolve all currently optional agreement versions that may be accepted without blocking account access.
+     *
+     * @return list<RequiredAgreementData>
+     */
+    public function currentOptionalVersions(): array
+    {
+        return $this->agreementDataList($this->currentOptionalVersionModels());
     }
 
     /**
@@ -48,7 +53,7 @@ class RequiredAgreementResolver
      */
     public function currentVersionForKey(string $agreementKey): ?RequiredAgreementData
     {
-        foreach ($this->currentRequiredVersionModels() as $agreementVersion) {
+        foreach ($this->currentVersionModels() as $agreementVersion) {
             if ($agreementVersion->agreement->key === $agreementKey) {
                 return $this->agreementData($agreementVersion);
             }
@@ -64,12 +69,17 @@ class RequiredAgreementResolver
      */
     public function missingForUser(User $user): array
     {
-        return array_map(
-            fn (AgreementVersion $agreementVersion): RequiredAgreementData => (
-                $this->agreementData($agreementVersion)
-            ),
-            $this->missingRequiredVersionModelsForUser($user),
-        );
+        return $this->agreementDataList($this->missingRequiredVersionModelsForUser($user));
+    }
+
+    /**
+     * Resolve optional agreement versions the user has not accepted yet.
+     *
+     * @return list<RequiredAgreementData>
+     */
+    public function missingOptionalForUser(User $user): array
+    {
+        return $this->agreementDataList($this->missingOptionalVersionModelsForUser($user));
     }
 
     /**
@@ -107,8 +117,51 @@ class RequiredAgreementResolver
      */
     public function currentRequiredVersionModels(): array
     {
+        return $this->currentVersionModelsForRequirement(AgreementRequirement::Required);
+    }
+
+    /**
+     * Expose current optional models for optional acceptance flows.
+     *
+     * @return list<AgreementVersion>
+     */
+    public function currentOptionalVersionModels(): array
+    {
+        return $this->currentVersionModelsForRequirement(AgreementRequirement::Optional);
+    }
+
+    /**
+     * Resolve optional versions whose exact version ID is absent from the user's acceptance log.
+     *
+     * @return list<AgreementVersion>
+     */
+    public function missingOptionalVersionModelsForUser(User $user): array
+    {
+        return $this->missingVersionModelsForUser($user, $this->currentOptionalVersionModels());
+    }
+
+    /**
+     * Resolve all current versions regardless of requirement for display and known-key lookups.
+     *
+     * @return list<AgreementVersion>
+     */
+    private function currentVersionModels(): array
+    {
+        return [
+            ...$this->currentRequiredVersionModels(),
+            ...$this->currentOptionalVersionModels(),
+        ];
+    }
+
+    /**
+     * Resolve current active versions for agreements matching the given requirement.
+     *
+     * @return list<AgreementVersion>
+     */
+    private function currentVersionModelsForRequirement(AgreementRequirement $requirement): array
+    {
         $agreements = Agreement::query()
-            ->where('requirement', AgreementRequirement::Required->value)
+            ->where('requirement', $requirement->value)
             ->where('status', AgreementStatus::Active->value)
             ->with([
                 'versions' => function (Relation $versionsQuery): void {
@@ -141,6 +194,43 @@ class RequiredAgreementResolver
     }
 
     /**
+     * Return current versions whose exact version ID is absent from the user's acceptance log.
+     *
+     * @param  list<AgreementVersion>  $currentVersions
+     * @return list<AgreementVersion>
+     */
+    private function missingVersionModelsForUser(User $user, array $currentVersions): array
+    {
+        $acceptedVersionIds = $user->agreementAcceptances()
+            ->pluck('agreement_version_id')
+            ->map(static fn (mixed $agreementVersionId): int => (int) $agreementVersionId)
+            ->all();
+
+        return array_values(array_filter(
+            $currentVersions,
+            static fn (AgreementVersion $agreementVersion): bool => (
+                ! in_array((int) $agreementVersion->id, $acceptedVersionIds, true)
+            ),
+        ));
+    }
+
+    /**
+     * Convert agreement version models into read-only payloads safe for Blade views.
+     *
+     * @param  list<AgreementVersion>  $agreementVersions
+     * @return list<RequiredAgreementData>
+     */
+    private function agreementDataList(array $agreementVersions): array
+    {
+        return array_map(
+            fn (AgreementVersion $agreementVersion): RequiredAgreementData => (
+                $this->agreementData($agreementVersion)
+            ),
+            $agreementVersions,
+        );
+    }
+
+    /**
      * Convert the current agreement version model into a read-only payload safe for Blade views.
      */
     private function agreementData(AgreementVersion $agreementVersion): RequiredAgreementData
@@ -155,6 +245,7 @@ class RequiredAgreementResolver
             (string) $agreementVersion->title,
             (string) $agreementVersion->version,
             (string) $agreementVersion->body,
+            (string) $agreement->getRawOriginal('requirement'),
         );
     }
 }

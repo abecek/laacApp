@@ -28,12 +28,15 @@ class AuthValidationTest extends TestCase
             'gender' => 'male',
             'phone_country_code' => '+48',
             'phone_number' => '123 456 789',
-            'accepted_server_rules' => true,
+            'viewed_agreement_versions' => [1],
+            'accepted_agreement_versions' => [1],
         ]);
 
         $this->assertSame('Knight_2026', $validatedInput['nickname']);
         $this->assertSame('knight@example.com', $validatedInput['email']);
         $this->assertSame('CorrectHorseBatteryStaple123!', $validatedInput['password']);
+        $this->assertSame([1], $validatedInput['viewed_agreement_versions']);
+        $this->assertSame([1], $validatedInput['accepted_agreement_versions']);
         $this->assertArrayNotHasKey('password_confirmation', $validatedInput);
     }
 
@@ -53,7 +56,8 @@ class AuthValidationTest extends TestCase
             'password_confirmation' => 'different',
             'country_code' => 'pol',
             'gender' => 'unknown',
-            'accepted_server_rules' => true,
+            'viewed_agreement_versions' => [1],
+            'accepted_agreement_versions' => [1],
         ]);
     }
 
@@ -68,7 +72,8 @@ class AuthValidationTest extends TestCase
             'password_confirmation' => 'CorrectHorseBatteryStaple123!',
             'country_code' => 'ZZ',
             'gender' => 'male',
-            'accepted_server_rules' => true,
+            'viewed_agreement_versions' => [1],
+            'accepted_agreement_versions' => [1],
         ]);
     }
 

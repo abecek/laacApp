@@ -8,13 +8,20 @@ use App\Application\Account\RegisterPublicUser;
 use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
 use App\Application\Auth\PublicAuthRateLimiter;
 use App\Application\Auth\Validation\PublicAccountFieldRules;
+use App\Application\Consent\Data\RequiredAgreementData;
 use App\Application\Consent\RequiredAgreementResolver;
 use App\Domain\Consent\AgreementKey;
+use App\Livewire\Public\Concerns\HandlesSearchableCountries;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
+/**
+ * @SuppressWarnings("PHPMD.TooManyFields")
+ */
 final class RegistrationForm extends Component
 {
+    use HandlesSearchableCountries;
+
     public string $nickname = '';
 
     public string $email = '';
@@ -33,7 +40,17 @@ final class RegistrationForm extends Component
 
     public ?string $phoneNumber = null;
 
-    public bool $acceptedServerRules = false;
+    /**
+     * @var list<int>
+     */
+    public array $viewedAgreementIds = [];
+
+    /**
+     * @var list<int>
+     */
+    public array $acceptedAgreementIds = [];
+
+    public ?int $openAgreementId = null;
 
     public bool $isRegistered = false;
 
@@ -73,36 +90,30 @@ final class RegistrationForm extends Component
             'selectedCountryCode' => $this->countryCode,
             'selectedCountryLabel' => $this->countryOptionLabel($this->countryCode),
             'serverRulesAgreement' => $this->agreementResolver->currentVersionForKey(AgreementKey::SERVER_RULES),
+            'requiredAgreements' => $this->agreementResolver->currentRequiredVersions(),
+            'optionalAgreements' => $this->agreementResolver->currentOptionalVersions(),
+            'openAgreement' => $this->openAgreement(),
         ]);
     }
 
     /**
-     * Select a country from the searchable list while keeping the input available for a new search.
+     * Mark an agreement version as viewed and open its modal content.
      */
-    public function selectCountry(string $countryCode): void
+    public function openAgreementModal(int $agreementVersionId): void
     {
-        if (! isset($this->countryOptions()[$countryCode])) {
-            return;
+        if (! in_array($agreementVersionId, $this->viewedAgreementIds, true)) {
+            $this->viewedAgreementIds[] = $agreementVersionId;
         }
 
-        $this->countryCode = $countryCode;
-        $this->restoreCountrySearch();
+        $this->openAgreementId = $agreementVersionId;
     }
 
     /**
-     * Turn the selected country into a placeholder so the input is ready for a new search.
+     * Close the currently opened agreement modal.
      */
-    public function prepareCountrySearch(): void
+    public function closeAgreementModal(): void
     {
-        $this->countrySearch = '';
-    }
-
-    /**
-     * Restore the selected country label when the user leaves the field without choosing a new value.
-     */
-    public function restoreCountrySearch(): void
-    {
-        $this->countrySearch = $this->countryOptionLabel($this->countryCode);
+        $this->openAgreementId = null;
     }
 
     /**
@@ -129,11 +140,13 @@ final class RegistrationForm extends Component
             'gender' => $this->gender,
             'phone_country_code' => $this->phoneCountryCode,
             'phone_number' => $this->phoneNumber,
-            'accepted_server_rules' => $this->acceptedServerRules,
+            'viewed_agreement_versions' => $this->viewedAgreementIds,
+            'accepted_agreement_versions' => $this->acceptedAgreementIds,
         ]);
 
         $this->resetForm();
         $this->isRegistered = true;
+        $this->dispatch('public-registration-created');
     }
 
     /**
@@ -150,7 +163,32 @@ final class RegistrationForm extends Component
         $this->gender = '';
         $this->phoneCountryCode = null;
         $this->phoneNumber = null;
-        $this->acceptedServerRules = false;
+        $this->viewedAgreementIds = [];
+        $this->acceptedAgreementIds = [];
+        $this->openAgreementId = null;
+    }
+
+    /**
+     * Resolve the currently opened agreement from server-side current agreement data.
+     */
+    private function openAgreement(): ?RequiredAgreementData
+    {
+        if ($this->openAgreementId === null) {
+            return null;
+        }
+
+        $currentAgreements = [
+            ...$this->agreementResolver->currentRequiredVersions(),
+            ...$this->agreementResolver->currentOptionalVersions(),
+        ];
+
+        foreach ($currentAgreements as $agreement) {
+            if ($agreement->agreementVersionId === $this->openAgreementId) {
+                return $agreement;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -161,48 +199,6 @@ final class RegistrationForm extends Component
     private function countryOptions(): array
     {
         return $this->fieldRules->countryOptions();
-    }
-
-    /**
-     * Build the searchable country label while keeping the persisted value as an ISO code.
-     */
-    private function countryOptionLabel(string $countryCode): string
-    {
-        $countryOptions = $this->countryOptions();
-
-        if (! isset($countryOptions[$countryCode])) {
-            return '';
-        }
-
-        return sprintf('%s (%s)', $countryOptions[$countryCode], $countryCode);
-    }
-
-    /**
-     * Filter countries by name or code while showing all countries when no search has been typed.
-     *
-     * @return array<string, string>
-     */
-    private function filteredCountryOptions(): array
-    {
-        $normalizedSearch = strtolower(trim($this->countrySearch));
-        $countryOptions = $this->countryOptions();
-
-        if ($normalizedSearch === '' || $this->countrySearch === $this->countryOptionLabel($this->countryCode)) {
-            return $countryOptions;
-        }
-
-        $filteredCountries = [];
-
-        foreach ($countryOptions as $countryCode => $countryName) {
-            if (
-                str_contains(strtolower($countryCode), $normalizedSearch)
-                || str_contains(strtolower($countryName), $normalizedSearch)
-            ) {
-                $filteredCountries[$countryCode] = $countryName;
-            }
-        }
-
-        return $filteredCountries;
     }
 
     /**

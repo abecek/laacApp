@@ -6,8 +6,10 @@ namespace App\Application\Auth;
 
 use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
+use App\Application\Auth\Exceptions\PublicLoginAgreementRequiredException;
 use App\Application\Auth\Exceptions\PublicLoginFailedException;
 use App\Application\Auth\Exceptions\PublicLoginPendingVerificationException;
+use App\Application\Consent\RequiredAgreementResolver;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
@@ -30,6 +32,7 @@ class LoginPublicUser
         private readonly PublicAuthRateLimiter $rateLimiter,
         private readonly RecordPublicUserLoginEvent $loginEvents,
         private readonly AccountActivityLogger $accountLogger,
+        private readonly RequiredAgreementResolver $agreementResolver,
     ) {}
 
     /**
@@ -37,6 +40,7 @@ class LoginPublicUser
      *
      * @throws PublicAuthRateLimitExceededException
      * @throws PublicLoginFailedException
+     * @throws PublicLoginAgreementRequiredException
      * @throws PublicLoginPendingVerificationException
      */
     public function login(string $identifier, string $password, ?string $ipAddress, ?string $userAgent): User
@@ -58,6 +62,12 @@ class LoginPublicUser
 
         if (! $this->canLogin($user)) {
             $this->rejectLogin($ipAddress, $identifier, 'inactive_account');
+        }
+
+        if ($this->agreementResolver->hasMissingForUser($user)) {
+            $this->accountLogger->publicLoginRejected($identifier, 'missing_required_agreements', $ipAddress);
+
+            throw new PublicLoginAgreementRequiredException($user);
         }
 
         $this->webGuard()->login($user);

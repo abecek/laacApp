@@ -7,12 +7,26 @@
     /** @var string $selectedCountryCode */
     /** @var string $selectedCountryLabel */
     /** @var bool $isRegistered */
-    /** @var bool $acceptedServerRules */
+    /** @var list<int> $viewedAgreementIds */
+    /** @var list<int> $acceptedAgreementIds */
     /** @var string|null $rateLimitMessage */
     /** @var \App\Application\Consent\Data\RequiredAgreementData|null $serverRulesAgreement */
+    /** @var list<\App\Application\Consent\Data\RequiredAgreementData> $requiredAgreements */
+    /** @var list<\App\Application\Consent\Data\RequiredAgreementData> $optionalAgreements */
+    /** @var \App\Application\Consent\Data\RequiredAgreementData|null $openAgreement */
 @endphp
 
-<div>
+<div
+    id="registration-form"
+    class="scroll-mt-24"
+    x-data
+    x-on:public-registration-created.window="
+        $nextTick(() => $el.scrollIntoView({
+            behavior: 'smooth',
+            block: 'start',
+        }))
+    "
+>
     @if ($isRegistered)
         <div class="mb-4 rounded border border-emerald-700 bg-emerald-950/40 p-4 text-sm text-emerald-100">
             <p class="font-semibold text-emerald-200">Account created.</p>
@@ -163,29 +177,107 @@
             CAPTCHA will be connected before public registration is enabled for production traffic.
         </div>
 
-        <label class="flex gap-3 rounded border border-stone-700 bg-stone-950/70 p-3 text-sm text-stone-300">
-            <input
-                class="mt-1 rounded border-stone-600 bg-stone-950 text-amber-400 focus:ring-amber-300"
-                type="checkbox"
-                wire:model="acceptedServerRules"
-            >
-            <span>
-                I agree to the
-                <a
-                    class="font-semibold text-amber-300 underline hover:text-amber-200"
-                    href="{{ route('server.rules') }}"
-                >
-                    Server Rules
-                </a>.
-                @if ($serverRulesAgreement !== null)
-                    <span class="text-stone-500">Version {{ $serverRulesAgreement->version }}.</span>
-                @endif
-                Future versions may open these rules in a modal window.
-                @error('accepted_server_rules')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+        @if ($requiredAgreements !== [])
+            <section class="space-y-3">
+                <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">
+                    Required agreements
+                </h2>
+
+                @error('accepted_agreement_versions')
+                    <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+                        {{ $message }}
+                    </div>
                 @enderror
-            </span>
-        </label>
+
+                @foreach ($requiredAgreements as $agreement)
+                    @php
+                        $hasViewedAgreement = in_array(
+                            $agreement->agreementVersionId,
+                            $viewedAgreementIds,
+                            true,
+                        );
+                    @endphp
+
+                    <article class="rounded border border-stone-700 bg-stone-950/70 p-4">
+                        <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                            <div>
+                                <h3 class="font-semibold text-stone-100">{{ $agreement->title }}</h3>
+                                <p class="mt-1 text-xs uppercase tracking-wide text-stone-500">
+                                    Required · Version {{ $agreement->version }}
+                                </p>
+                            </div>
+
+                            <button
+                                class="rounded border border-amber-500/70 px-3 py-1 text-sm font-semibold text-amber-200
+                                    transition hover:border-amber-300 hover:text-amber-100"
+                                type="button"
+                                wire:click="openAgreementModal({{ $agreement->agreementVersionId }})"
+                            >
+                                Read {{ $agreement->title }}
+                            </button>
+                        </div>
+
+                        <label class="mt-4 flex gap-3 text-sm text-stone-300">
+                            <input
+                                class="mt-1 rounded border-stone-600 bg-stone-950 text-amber-400
+                                    focus:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
+                                type="checkbox"
+                                value="{{ $agreement->agreementVersionId }}"
+                                wire:model="acceptedAgreementIds"
+                                @disabled(! $hasViewedAgreement)
+                            >
+                            <span>
+                                I accept {{ $agreement->title }} version {{ $agreement->version }}.
+                                <span class="mt-1 block text-xs text-stone-500">
+                                    You must open and review this agreement before accepting it.
+                                </span>
+                            </span>
+                        </label>
+                    </article>
+                @endforeach
+            </section>
+        @endif
+
+        @if ($optionalAgreements !== [])
+            <section class="space-y-3">
+                <h2 class="text-sm font-semibold uppercase tracking-wide text-stone-400">
+                    Optional agreements
+                </h2>
+
+                @foreach ($optionalAgreements as $agreement)
+                    <article class="rounded border border-stone-700 bg-stone-950/50 p-4">
+                        <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                            <div>
+                                <h3 class="font-semibold text-stone-100">{{ $agreement->title }}</h3>
+                                <p class="mt-1 text-xs uppercase tracking-wide text-stone-500">
+                                    Optional · Version {{ $agreement->version }}
+                                </p>
+                            </div>
+
+                            <button
+                                class="rounded border border-stone-600 px-3 py-1 text-sm font-semibold text-stone-200
+                                    transition hover:border-amber-300 hover:text-amber-100"
+                                type="button"
+                                wire:click="openAgreementModal({{ $agreement->agreementVersionId }})"
+                            >
+                                Read {{ $agreement->title }}
+                            </button>
+                        </div>
+
+                        <label class="mt-4 flex gap-3 text-sm text-stone-300">
+                            <input
+                                class="mt-1 rounded border-stone-600 bg-stone-950 text-amber-400
+                                    focus:ring-amber-300"
+                                type="checkbox"
+                                value="{{ $agreement->agreementVersionId }}"
+                                wire:model="acceptedAgreementIds"
+                            >
+                            <span>I accept {{ $agreement->title }} version {{ $agreement->version }}.</span>
+                        </label>
+                    </article>
+                @endforeach
+            </section>
+        @endif
 
         <div class="flex items-center gap-3">
             <button
@@ -203,4 +295,43 @@
             </span>
         </div>
     </form>
+
+    @if ($openAgreement !== null)
+        <div
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="registration-agreement-title"
+        >
+            <div
+                class="max-h-[85vh] w-full max-w-2xl overflow-hidden rounded border border-stone-700 bg-stone-950
+                    shadow-xl"
+            >
+                <div class="flex items-start justify-between gap-4 border-b border-stone-800 p-4">
+                    <div>
+                        <h2 id="registration-agreement-title" class="text-lg font-semibold text-amber-200">
+                            {{ $openAgreement->title }}
+                        </h2>
+                        <p class="mt-1 text-xs uppercase tracking-wide text-stone-500">
+                            Version {{ $openAgreement->version }}
+                        </p>
+                    </div>
+
+                    <button
+                        class="text-sm font-semibold text-stone-400 transition hover:text-amber-200"
+                        type="button"
+                        wire:click="closeAgreementModal"
+                    >
+                        Close
+                    </button>
+                </div>
+
+                <div class="max-h-[60vh] overflow-y-auto p-4">
+                    <div class="whitespace-pre-line text-sm leading-6 text-stone-300">
+                        {{ $openAgreement->body }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>

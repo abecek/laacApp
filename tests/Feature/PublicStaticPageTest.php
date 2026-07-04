@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use Database\Seeders\AgreementSeeder;
+use Database\Seeders\AgreementVersionDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -11,15 +13,31 @@ class PublicStaticPageTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_server_rules_page_renders_public_placeholder(): void
+    public function test_server_rules_page_renders_current_agreement_version(): void
     {
         $this->withoutVite();
+        $this->seed(AgreementSeeder::class);
 
         $this->get(route('server.rules'))
             ->assertOk()
             ->assertSee('Server Rules')
-            ->assertSee('Future Consent Flow')
-            ->assertSee('No database-backed rules');
+            ->assertSee('Version 1.0')
+            ->assertSee('Respect other players and staff members.')
+            ->assertDontSee('Future Consent Flow');
+    }
+
+    public function test_server_rules_page_keeps_newer_demo_version_after_base_seeder_is_rerun(): void
+    {
+        $this->withoutVite();
+        $this->seed(AgreementSeeder::class);
+        $this->seed(AgreementVersionDemoSeeder::class);
+        $this->seed(AgreementSeeder::class);
+
+        $this->get(route('server.rules'))
+            ->assertOk()
+            ->assertSee('Version 2.0')
+            ->assertSee('Version 2.0 adds a local test note')
+            ->assertDontSee('This placeholder text is versioned');
     }
 
     public function test_support_page_renders_public_placeholder(): void

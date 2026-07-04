@@ -46,7 +46,13 @@ class RegisterPublicUser
      */
     public function register(array $input): User
     {
-        $registrationData = $this->registrationDataFromValidatedInput($this->validator->validate($input));
+        $validatedInput = $this->validator->validate($input);
+        $this->agreementAccepter->assertCurrentRequiredViewedAndAccepted(
+            $this->agreementVersionIdsFromInput($validatedInput, 'viewed_agreement_versions'),
+            $this->agreementVersionIdsFromInput($validatedInput, 'accepted_agreement_versions'),
+        );
+
+        $registrationData = $this->registrationDataFromValidatedInput($validatedInput);
         $tfsAccountId = $this->gameProvisioner->provision(new GameAccountProvisioningRequest(
             $registrationData->nickname,
             $registrationData->email,
@@ -69,7 +75,13 @@ class RegisterPublicUser
         );
 
         $this->accountLogger->publicUserRegistered($user);
-        $this->agreementAccepter->acceptCurrentRequiredForRegistration($user, null, null);
+        $this->agreementAccepter->acceptCurrentForRegistration(
+            $user,
+            $this->agreementVersionIdsFromInput($validatedInput, 'viewed_agreement_versions'),
+            $this->agreementVersionIdsFromInput($validatedInput, 'accepted_agreement_versions'),
+            null,
+            null,
+        );
         $this->events->dispatch(new PublicUserRegistered($user));
 
         return $user;
@@ -94,6 +106,26 @@ class RegisterPublicUser
             isset($validatedInput['phone_number']) ?
                 (string) $validatedInput['phone_number']
                 : null,
+        );
+    }
+
+    /**
+     * Read agreement version IDs from validated input without trusting them as persistence targets.
+     *
+     * @param  array<string, mixed>  $validatedInput
+     * @return list<int>
+     */
+    private function agreementVersionIdsFromInput(array $validatedInput, string $inputKey): array
+    {
+        $agreementVersionIds = $validatedInput[$inputKey] ?? [];
+
+        if (! is_array($agreementVersionIds)) {
+            return [];
+        }
+
+        return array_map(
+            static fn (mixed $agreementVersionId): int => (int) $agreementVersionId,
+            $agreementVersionIds,
         );
     }
 }

@@ -20,6 +20,13 @@ bin/artisan about
 Run Laravel Artisan commands inside `php-fpm`.
 
 ```bash
+bin/seed AgreementSeeder
+bin/seed AgreementSeeder,OptionalAgreementDemoSeeder
+```
+
+Run one or more selected Laravel seeders inside `php-fpm`. Multiple seeder class names can be separated by commas.
+
+```bash
 bin/composer install
 bin/composer dump-autoload
 ```

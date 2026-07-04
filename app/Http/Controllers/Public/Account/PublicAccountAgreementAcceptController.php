@@ -22,19 +22,25 @@ final class PublicAccountAgreementAcceptController extends Controller
         AcceptRequiredAgreements $agreementAccepter,
     ): RedirectResponse {
         $validatedInput = $validationFactory->make($request->all(), [
-            'agreement_versions' => ['required', 'array'],
-            'agreement_versions.*' => ['integer'],
+            'viewed_agreement_versions' => ['array'],
+            'viewed_agreement_versions.*' => ['integer'],
+            'accepted_agreement_versions' => ['array'],
+            'accepted_agreement_versions.*' => ['integer'],
         ])->validate();
 
         /** @var User $user */
         $user = $request->user();
 
-        /** @var array<int, mixed> $agreementVersionIds */
-        $agreementVersionIds = $validatedInput['agreement_versions'];
+        /** @var array<int, mixed> $viewedVersionIds */
+        $viewedVersionIds = $validatedInput['viewed_agreement_versions'] ?? [];
 
-        $agreementAccepter->accept(
+        /** @var array<int, mixed> $acceptedVersionIds */
+        $acceptedVersionIds = $validatedInput['accepted_agreement_versions'] ?? [];
+
+        $agreementAccepter->acceptMissingForUser(
             $user,
-            $agreementVersionIds,
+            $viewedVersionIds,
+            $acceptedVersionIds,
             $request->ip(),
             $request->userAgent(),
         );

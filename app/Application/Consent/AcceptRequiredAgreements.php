@@ -22,38 +22,127 @@ class AcceptRequiredAgreements
     ) {}
 
     /**
-     * Store acceptances for all currently required versions after validating the submitted version IDs.
+     * Store acceptances for currently required registration versions and any accepted current optional versions.
      *
-     * @param  array<int, mixed>  $submittedVersionIds
+     * @param  array<int, mixed>  $viewedVersionIds
+     * @param  array<int, mixed>  $acceptedVersionIds
+     *
+     * @throws ValidationException
+     */
+    public function acceptCurrentForRegistration(
+        User $user,
+        array $viewedVersionIds,
+        array $acceptedVersionIds,
+        ?string $ipAddress,
+        ?string $userAgent,
+    ): void {
+        $requiredVersions = $this->agreementResolver->currentRequiredVersionModels();
+        $optionalVersions = $this->acceptedOptionalVersionModels($acceptedVersionIds);
+
+        $this->assertVersionsViewedAndAccepted($requiredVersions, $viewedVersionIds, $acceptedVersionIds);
+        $this->storeAcceptedVersions($user, [...$requiredVersions, ...$optionalVersions], $ipAddress, $userAgent);
+    }
+
+    /**
+     * Store missing required versions for an authenticated user and any accepted current optional versions.
+     *
+     * @param  array<int, mixed>  $viewedVersionIds
+     * @param  array<int, mixed>  $acceptedVersionIds
+     *
+     * @throws ValidationException
+     */
+    public function acceptMissingForUser(
+        User $user,
+        array $viewedVersionIds,
+        array $acceptedVersionIds,
+        ?string $ipAddress,
+        ?string $userAgent,
+    ): void {
+        $missingVersions = $this->agreementResolver->missingRequiredVersionModelsForUser($user);
+        $optionalVersions = $this->acceptedOptionalVersionModels($acceptedVersionIds);
+
+        $this->assertVersionsViewedAndAccepted($missingVersions, $viewedVersionIds, $acceptedVersionIds);
+        $this->storeAcceptedVersions($user, [...$missingVersions, ...$optionalVersions], $ipAddress, $userAgent);
+    }
+
+    /**
+     * Validate registration agreement interaction before provisioning or creating the public user.
+     *
+     * @param  array<int, mixed>  $viewedVersionIds
+     * @param  array<int, mixed>  $acceptedVersionIds
+     *
+     * @throws ValidationException
+     */
+    public function assertCurrentRequiredViewedAndAccepted(array $viewedVersionIds, array $acceptedVersionIds): void
+    {
+        $this->assertVersionsViewedAndAccepted(
+            $this->agreementResolver->currentRequiredVersionModels(),
+            $viewedVersionIds,
+            $acceptedVersionIds,
+        );
+    }
+
+    /**
+     * Ensure every server-selected required version has been both opened and accepted by the user.
+     *
+     * @param  list<AgreementVersion>  $requiredVersions
+     * @param  array<int, mixed>  $viewedVersionIds
+     * @param  array<int, mixed>  $acceptedVersionIds
      *
      * @throws ValidationException
      *
      * @SuppressWarnings("PHPMD.StaticAccess")
      */
-    public function accept(
-        User $user,
-        array $submittedVersionIds,
-        ?string $ipAddress,
-        ?string $userAgent,
+    public function assertVersionsViewedAndAccepted(
+        array $requiredVersions,
+        array $viewedVersionIds,
+        array $acceptedVersionIds,
     ): void {
-        $acceptedIds = $this->normalizeSubmittedVersionIds($submittedVersionIds);
-        $missingVersions = $this->agreementResolver->missingRequiredVersionModelsForUser($user);
+        $viewedIds = $this->normalizeSubmittedVersionIds($viewedVersionIds);
+        $acceptedIds = $this->normalizeSubmittedVersionIds($acceptedVersionIds);
 
-        foreach ($missingVersions as $agreementVersion) {
-            if (! in_array((int) $agreementVersion->id, $acceptedIds, true)) {
+        foreach ($requiredVersions as $agreementVersion) {
+            if (
+                ! in_array((int) $agreementVersion->id, $viewedIds, true)
+                || ! in_array((int) $agreementVersion->id, $acceptedIds, true)
+            ) {
                 throw ValidationException::withMessages([
-                    'agreement_versions' => 'Please accept all required agreements.',
+                    'accepted_agreement_versions' => 'Please read and accept all required agreements.',
                 ]);
             }
         }
+    }
 
+    /**
+     * Store every current required agreement as accepted for registration flows with one global checkbox.
+     *
+     * @deprecated Use acceptCurrentForRegistration() with viewed and accepted version IDs.
+     */
+    public function acceptCurrentRequiredForRegistration(User $user, ?string $ipAddress, ?string $userAgent): void
+    {
+        $currentVersionIds = $this->agreementResolver->currentRequiredVersionIds();
+
+        $this->acceptCurrentForRegistration($user, $currentVersionIds, $currentVersionIds, $ipAddress, $userAgent);
+    }
+
+    /**
+     * Store only server-selected agreement versions so tampered request IDs cannot create acceptances.
+     *
+     * @param  list<AgreementVersion>  $agreementVersions
+     */
+    private function storeAcceptedVersions(
+        User $user,
+        array $agreementVersions,
+        ?string $ipAddress,
+        ?string $userAgent,
+    ): void {
         $this->databaseManager->connection('app')->transaction(function () use (
             $user,
             $ipAddress,
             $userAgent,
-            $missingVersions,
+            $agreementVersions,
         ): void {
-            foreach ($missingVersions as $agreementVersion) {
+            foreach ($agreementVersions as $agreementVersion) {
                 $user->agreementAcceptances()->updateOrCreate(
                     [
                         'agreement_version_id' => (int) $agreementVersion->id,
@@ -68,23 +157,33 @@ class AcceptRequiredAgreements
             }
         });
 
-        if ($missingVersions !== []) {
+        if ($agreementVersions !== []) {
             $this->accountLogger->requiredAgreementsAccepted(
                 $user,
                 array_map(
                     static fn (AgreementVersion $agreementVersion): int => (int) $agreementVersion->id,
-                    $missingVersions,
+                    $agreementVersions,
                 ),
             );
         }
     }
 
     /**
-     * Store every current required agreement as accepted for registration flows with one global checkbox.
+     * Resolve accepted optional versions by intersecting checkbox intent with server-selected current optional versions.
+     *
+     * @param  array<int, mixed>  $acceptedVersionIds
+     * @return list<AgreementVersion>
      */
-    public function acceptCurrentRequiredForRegistration(User $user, ?string $ipAddress, ?string $userAgent): void
+    private function acceptedOptionalVersionModels(array $acceptedVersionIds): array
     {
-        $this->accept($user, $this->agreementResolver->currentRequiredVersionIds(), $ipAddress, $userAgent);
+        $acceptedIds = $this->normalizeSubmittedVersionIds($acceptedVersionIds);
+
+        return array_values(array_filter(
+            $this->agreementResolver->currentOptionalVersionModels(),
+            static fn (AgreementVersion $agreementVersion): bool => (
+                in_array((int) $agreementVersion->id, $acceptedIds, true)
+            ),
+        ));
     }
 
     /**

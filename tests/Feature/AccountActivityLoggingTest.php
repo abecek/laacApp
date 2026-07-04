@@ -61,7 +61,6 @@ class AccountActivityLoggingTest extends TestCase
             'password_confirmation' => 'CorrectHorseBatteryStaple123!',
             'country_code' => 'PL',
             'gender' => 'male',
-            'accepted_server_rules' => true,
         ]);
 
         $logContents = $this->accountLogContents();

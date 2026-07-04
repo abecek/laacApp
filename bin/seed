@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+if [[ "${1:-}" == "" ]]; then
+    echo "Usage: bin/seed SeederClass[,AnotherSeederClass]"
+    echo "Example: bin/seed AgreementSeeder,OptionalAgreementDemoSeeder"
+    exit 1
+fi
+
+cd "${PROJECT_ROOT}"
+
+IFS=',' read -ra SEEDER_CLASSES <<< "$1"
+
+for SEEDER_CLASS in "${SEEDER_CLASSES[@]}"; do
+    SEEDER_CLASS="$(echo "${SEEDER_CLASS}" | xargs)"
+
+    if [[ "${SEEDER_CLASS}" == "" ]]; then
+        continue
+    fi
+
+    docker compose exec php-fpm php artisan db:seed --class="${SEEDER_CLASS}"
+done

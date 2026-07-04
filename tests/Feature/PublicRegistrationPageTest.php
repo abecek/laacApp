@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Domain\Auth\PublicUserStatus;
+use App\Domain\Consent\AgreementKey;
 use App\Livewire\Public\Auth\RegistrationForm;
+use App\Models\Consent\Agreement;
+use App\Models\Consent\AgreementVersion;
 use App\Models\User;
+use Database\Seeders\AgreementSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
@@ -19,6 +23,7 @@ class PublicRegistrationPageTest extends TestCase
     public function test_register_page_renders_public_theme_registration_form(): void
     {
         $this->withoutVite();
+        $this->seed(AgreementSeeder::class);
 
         $response = $this->get(route('register.show'));
 
@@ -26,9 +31,9 @@ class PublicRegistrationPageTest extends TestCase
         $response->assertSee('Create Account');
         $response->assertSee('Nickname');
         $response->assertSee('CAPTCHA will be connected');
-        $response->assertSee('I agree to the');
+        $response->assertSee('I accept Server Rules');
         $response->assertSee('Server Rules');
-        $response->assertSee(route('server.rules'), false);
+        $response->assertSee('Read Server Rules');
         $response->assertSee('did not receive the confirmation email');
         $response->assertSee(route('verification.resend.show'), false);
         $response->assertSee('Already have an active account');
@@ -62,6 +67,9 @@ class PublicRegistrationPageTest extends TestCase
 
     public function test_registration_form_creates_pending_public_user(): void
     {
+        $this->seed(AgreementSeeder::class);
+        $serverRulesVersion = $this->serverRulesVersion();
+
         Livewire::test(RegistrationForm::class)
             ->set('nickname', 'LivewireKnight')
             ->set('email', 'livewire-knight@example.com')
@@ -71,9 +79,11 @@ class PublicRegistrationPageTest extends TestCase
             ->set('gender', 'male')
             ->set('phoneCountryCode', '+48')
             ->set('phoneNumber', '123456789')
-            ->set('acceptedServerRules', true)
+            ->set('viewedAgreementIds', [$serverRulesVersion->id])
+            ->set('acceptedAgreementIds', [$serverRulesVersion->id])
             ->call('register')
-            ->assertSee('Account created.');
+            ->assertSee('Account created.')
+            ->assertDispatched('public-registration-created');
 
         /** @var User $user */
         $user = User::query()->where('email', 'livewire-knight@example.com')->firstOrFail();
@@ -89,6 +99,9 @@ class PublicRegistrationPageTest extends TestCase
 
     public function test_registration_form_accepts_searchable_country_selection(): void
     {
+        $this->seed(AgreementSeeder::class);
+        $serverRulesVersion = $this->serverRulesVersion();
+
         Livewire::test(RegistrationForm::class)
             ->set('nickname', 'SearchCountryKnight')
             ->set('email', 'search-country-knight@example.com')
@@ -98,7 +111,8 @@ class PublicRegistrationPageTest extends TestCase
             ->assertSee('United States')
             ->call('selectCountry', 'US')
             ->set('gender', 'male')
-            ->set('acceptedServerRules', true)
+            ->set('viewedAgreementIds', [$serverRulesVersion->id])
+            ->set('acceptedAgreementIds', [$serverRulesVersion->id])
             ->call('register')
             ->assertSee('Account created.');
 
@@ -122,7 +136,6 @@ class PublicRegistrationPageTest extends TestCase
             ->set('passwordConfirmation', 'CorrectHorseBatteryStaple123!')
             ->set('countryCode', 'PL')
             ->set('gender', 'male')
-            ->set('acceptedServerRules', true)
             ->call('register')
             ->assertHasErrors([
                 'nickname',
@@ -139,7 +152,6 @@ class PublicRegistrationPageTest extends TestCase
             ->set('passwordConfirmation', 'DifferentHorseBatteryStaple123!')
             ->set('countryCode', 'PL')
             ->set('gender', 'male')
-            ->set('acceptedServerRules', true)
             ->call('register')
             ->assertHasErrors(['password']);
 
@@ -150,6 +162,9 @@ class PublicRegistrationPageTest extends TestCase
 
     public function test_registration_requires_server_rules_acceptance(): void
     {
+        $this->seed(AgreementSeeder::class);
+        $serverRulesVersion = $this->serverRulesVersion();
+
         Livewire::test(RegistrationForm::class)
             ->set('nickname', 'RulesKnight')
             ->set('email', 'rules@example.com')
@@ -157,12 +172,47 @@ class PublicRegistrationPageTest extends TestCase
             ->set('passwordConfirmation', 'CorrectHorseBatteryStaple123!')
             ->set('countryCode', 'PL')
             ->set('gender', 'male')
-            ->set('acceptedServerRules', false)
+            ->set('viewedAgreementIds', [$serverRulesVersion->id])
             ->call('register')
-            ->assertHasErrors(['accepted_server_rules']);
+            ->assertHasErrors(['accepted_agreement_versions']);
 
         $this->assertDatabaseMissing('users', [
             'email' => 'rules@example.com',
         ]);
+    }
+
+    public function test_registration_requires_server_rules_modal_to_be_opened_before_acceptance(): void
+    {
+        $this->seed(AgreementSeeder::class);
+        $serverRulesVersion = $this->serverRulesVersion();
+
+        Livewire::test(RegistrationForm::class)
+            ->set('nickname', 'UnreadRulesKnight')
+            ->set('email', 'unread-rules@example.com')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->set('passwordConfirmation', 'CorrectHorseBatteryStaple123!')
+            ->set('countryCode', 'PL')
+            ->set('gender', 'male')
+            ->set('acceptedAgreementIds', [$serverRulesVersion->id])
+            ->call('register')
+            ->assertHasErrors(['accepted_agreement_versions']);
+
+        $this->assertDatabaseMissing('users', [
+            'email' => 'unread-rules@example.com',
+        ]);
+    }
+
+    /**
+     * Resolve the seeded Server Rules version accepted by registration tests.
+     */
+    private function serverRulesVersion(): AgreementVersion
+    {
+        /** @var Agreement $serverRules */
+        $serverRules = Agreement::query()->where('key', AgreementKey::SERVER_RULES)->firstOrFail();
+
+        /** @var AgreementVersion $serverRulesVersion */
+        $serverRulesVersion = $serverRules->versions()->where('version', '1.0')->firstOrFail();
+
+        return $serverRulesVersion;
     }
 }

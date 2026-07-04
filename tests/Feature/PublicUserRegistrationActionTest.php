@@ -102,7 +102,6 @@ class PublicUserRegistrationActionTest extends TestCase
             'gender' => 'male',
             'phone_country_code' => '+48',
             'phone_number' => '123456789',
-            'accepted_server_rules' => true,
         ], $overrides);
     }
 }

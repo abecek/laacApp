@@ -43,11 +43,16 @@ class PublicUserRegistrationValidator
             'gender' => $this->fieldRules->genderRules(),
             'phone_country_code' => $this->fieldRules->phoneCountryCodeRules(),
             'phone_number' => $this->fieldRules->phoneNumberRules(),
-            'accepted_server_rules' => ['accepted'],
+            'viewed_agreement_versions' => ['array'],
+            'viewed_agreement_versions.*' => ['integer'],
+            'accepted_agreement_versions' => ['array'],
+            'accepted_agreement_versions.*' => ['integer'],
         ])->validate();
 
         unset($validatedInput['password_confirmation']);
-        unset($validatedInput['accepted_server_rules']);
+
+        $validatedInput['viewed_agreement_versions'] ??= [];
+        $validatedInput['accepted_agreement_versions'] ??= [];
 
         return $validatedInput;
     }

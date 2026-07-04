@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Domain\Auth\PublicUserStatus;
+use App\Domain\Consent\AgreementKey;
 use App\Livewire\Public\Auth\LoginForm;
 use App\Models\Auth\UserLoginEvent;
+use App\Models\Consent\Agreement;
 use App\Models\User;
+use Database\Seeders\AgreementSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -48,12 +51,71 @@ class PublicLoginPageTest extends TestCase
             ->set('identifier', 'login@example.com')
             ->set('password', 'CorrectHorseBatteryStaple123!')
             ->call('login')
-            ->assertRedirect(route('home'));
+            ->assertRedirect(route('account.dashboard'));
 
         $this->assertAuthenticatedAs($user);
         $this->assertDatabaseHas('users_login_events', [
             'user_id' => $user->getKey(),
         ]);
+    }
+
+    public function test_user_with_outdated_required_agreements_cannot_create_login_session(): void
+    {
+        $this->seed(AgreementSeeder::class);
+        $oldServerRulesVersion = Agreement::query()
+            ->where('key', AgreementKey::SERVER_RULES)
+            ->firstOrFail()
+            ->versions()
+            ->firstOrFail();
+        $user = $this->activeUser([
+            'email' => 'outdated-agreement-login@example.com',
+        ]);
+
+        $user->agreementAcceptances()->create([
+            'agreement_id' => $oldServerRulesVersion->agreement_id,
+            'agreement_version_id' => $oldServerRulesVersion->id,
+            'accepted_at' => now(),
+        ]);
+
+        $newServerRulesVersion = $oldServerRulesVersion->agreement->versions()->create([
+            'version' => '2.0',
+            'title' => 'Server Rules',
+            'body' => 'Updated required rules.',
+            'status' => 'active',
+            'published_at' => now(),
+        ]);
+
+        $loginComponent = Livewire::test(LoginForm::class)
+            ->set('identifier', 'outdated-agreement-login@example.com')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->call('login')
+            ->assertSee('Your account must accept updated required agreements before login.')
+            ->assertSee('Updated Required Agreements')
+            ->assertSee('Version 2.0')
+            ->assertSee('Updated required rules.');
+
+        $this->assertGuest();
+        $this->assertDatabaseMissing('users_login_events', [
+            'user_id' => $user->getKey(),
+        ]);
+
+        $loginComponent
+            ->set('acceptedAgreementIds', [$newServerRulesVersion->id])
+            ->call('acceptAgreements')
+            ->assertSee('Required agreements accepted. Please log in again.');
+
+        $this->assertDatabaseHas('user_agreement_acceptances', [
+            'user_id' => $user->getKey(),
+            'agreement_version_id' => $newServerRulesVersion->id,
+        ]);
+
+        Livewire::test(LoginForm::class)
+            ->set('identifier', 'outdated-agreement-login@example.com')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->call('login')
+            ->assertRedirect(route('account.dashboard'));
+
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_login_identifier_can_be_configured_to_nickname(): void
@@ -69,7 +131,7 @@ class PublicLoginPageTest extends TestCase
             ->set('identifier', 'NicknameKnight')
             ->set('password', 'CorrectHorseBatteryStaple123!')
             ->call('login')
-            ->assertRedirect(route('home'));
+            ->assertRedirect(route('account.dashboard'));
 
         $this->assertAuthenticatedAs($user);
     }
@@ -87,7 +149,7 @@ class PublicLoginPageTest extends TestCase
             ->set('identifier', 'BothKnight')
             ->set('password', 'CorrectHorseBatteryStaple123!')
             ->call('login')
-            ->assertRedirect(route('home'));
+            ->assertRedirect(route('account.dashboard'));
 
         $this->assertAuthenticatedAs($user);
     }
@@ -169,7 +231,7 @@ class PublicLoginPageTest extends TestCase
             ->set('identifier', 'limited-login@example.com')
             ->set('password', 'CorrectHorseBatteryStaple123!')
             ->call('login')
-            ->assertRedirect(route('home'));
+            ->assertRedirect(route('account.dashboard'));
 
         $this->assertAuthenticated();
     }
@@ -184,7 +246,7 @@ class PublicLoginPageTest extends TestCase
             ->set('identifier', 'no-event-login@example.com')
             ->set('password', 'CorrectHorseBatteryStaple123!')
             ->call('login')
-            ->assertRedirect(route('home'));
+            ->assertRedirect(route('account.dashboard'));
 
         $this->assertSame(0, UserLoginEvent::query()->count());
     }

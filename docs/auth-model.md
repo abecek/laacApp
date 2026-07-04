@@ -6,9 +6,10 @@ registration form. Milestone 5.3 adds email verification, neutral resend, and pu
 adds the public login/logout foundation, configurable login identifiers, failed-login rate limiting, and optional public
 login event recording. Milestone 5.5 adds the public account dashboard foundation, authenticated password change with
 email confirmation, and guest password reset. Milestone 5.7/5.8 adds public `Server Rules` and `Support` placeholders.
-Milestone 5.9/5.10 adds versioned required agreement storage and the post-login agreement gate. These milestones
-intentionally do not implement active CAPTCHA protection, 2FA flows, recovery-key flows, Filament resources, support
-ticket handling, agreement modal enforcement, or real TFS account synchronization.
+Milestone 5.9/5.10 adds versioned required agreement storage and the post-login agreement gate. Milestone 5.8 extends
+that foundation with modal review enforcement and required/optional agreement grouping. These milestones intentionally
+do not implement active CAPTCHA protection, 2FA flows, recovery-key flows, Filament resources, support ticket handling,
+or real TFS account synchronization.
 
 ## Identity Boundaries
 
@@ -39,21 +40,22 @@ Registration requires nickname, email, password confirmation, country, and gende
 unique. The backend registration action creates users as pending email verification records and leaves
 `email_verified_at` empty.
 
-Registration also requires explicit acceptance of the current Server Rules. The accepted flag is a validation
-requirement for creating the account. When a current Server Rules version exists in the app database, registration stores
-an acceptance record for that exact version in `user_agreement_acceptances`. The `server.rules` route gives the
-registration form and public navigation a stable page for the current placeholder rules.
+Registration also requires explicit acceptance of all current required agreement versions. Required checkboxes are
+disabled until the user opens the matching modal. When current required agreement versions exist in the app database,
+registration stores acceptance records for those exact server-selected versions in `user_agreement_acceptances`.
+The `server.rules` route gives the registration form and public navigation a stable page for the current placeholder
+rules.
 
 Consent management supports the initial versioned storage model through `agreements`, `agreement_versions`, and
-`user_agreement_acceptances`. A user should not be able to check an agreement box until they open the modal window for
-that agreement, but modal enforcement is intentionally future work. The system may later define multiple agreements,
-each with its own version, title, content, mandatory/optional flag, and active state.
+`user_agreement_acceptances`. A user cannot check an agreement box until they open the modal window for that agreement.
+The system may define multiple agreements, each with its own version, title, content, mandatory/optional flag, and active
+state.
 
-After login, the account flow verifies whether the user has accepted all currently required agreements in their latest
-active versions. Missing required agreements redirect the user to `/account/agreements` before normal account access
-continues. Future UI should show these agreements in modal windows. If the user refuses a required agreement, they must
-not be allowed to continue account usage; a future milestone may decide whether this uses a dedicated restriction table,
-account status, or a separate post-login gate state. Optional agreements may be declined without blocking login.
+During login, the account flow verifies whether the user has accepted all currently required agreements in their latest
+active versions before creating a session. Missing required agreements block login instead of creating an authenticated
+session with restricted account access. After credentials are verified, the login form stores only a temporary pending
+agreement user ID in the session and opens an inline modal on `/login`, where the user can review and accept the
+missing required versions before attempting login again. Optional agreements may be declined without blocking login.
 
 Backend registration validation lives in `App\Application\Auth\Validation\PublicUserRegistrationValidator`. It uses
 Laravel's built-in validation tools (`ValidationFactory`, rule strings, and `Password`) instead of adding a third-party

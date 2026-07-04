@@ -24,8 +24,10 @@ production auth system because CAPTCHA, 2FA, recovery keys, and real TFS provisi
 - `/login` provides the public login form for active and email-verified accounts.
 - `/register` links to `/login` for users who already have active accounts.
 - `/account` provides an authenticated dashboard foundation.
-- Registration stores acceptance of the current Server Rules version when a versioned agreement exists.
-- Authenticated account pages redirect to `/account/agreements` when required agreement versions are missing.
+- Registration stores acceptance of current required agreement versions after modal review and checkbox acceptance.
+- Login is blocked when required agreement versions are missing, so a session is not created for outdated acceptances.
+- The login form opens an inline modal for credential-verified users with missing required agreement versions.
+- Authenticated account pages still defensively redirect to `/account/agreements` when required versions are missing.
 - `/forgot-password` provides a neutral guest password reset request form.
 - `/reset-password/{user}/{token}` shows a reset form and only changes the password on POST.
 
@@ -46,11 +48,14 @@ CAPTCHA is shown as a placeholder message only. It is not active yet.
 
 ## Agreement Acceptance
 
-Registration requires the `Server Rules` checkbox. The current implementation stores the latest active required
-agreement version for Server Rules when it exists in the application database.
+Registration renders current agreements grouped into required and optional sections. A required agreement checkbox is
+disabled until the user opens the matching modal. The registration submit requires each current required version to be
+both viewed and accepted.
 
-The future modal flow must require users to open each agreement before the matching checkbox can be selected. Agreement
-acceptances are versioned so future required rules changes can be detected after login.
+The frontend sends viewed and accepted agreement version IDs as interaction evidence only. The backend uses
+`RequiredAgreementResolver` to choose the current required versions and stores only those server-selected versions.
+Optional agreements do not block registration and can be accepted without opening the modal first; if a current optional
+version is accepted, it may be stored as an acceptance.
 
 ## Email Verification Tokens
 

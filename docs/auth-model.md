@@ -2,9 +2,10 @@
 
 Milestone 5.0 defines the data model for future public and admin authentication. Milestone 5.1 adds the backend public
 registration action and the TFS provisioning boundary. Milestone 5.2 connects that action to a public Livewire
-registration form. Milestone 5.3 adds email verification, neutral resend, and public auth rate limiting. These
-milestones intentionally do not implement login, password reset, active CAPTCHA protection, 2FA flows, recovery-key flows,
-Filament resources, or real TFS account synchronization.
+registration form. Milestone 5.3 adds email verification, neutral resend, and public auth rate limiting. Milestone 5.4
+adds the public login/logout foundation, configurable login identifiers, failed-login rate limiting, and optional public
+login event recording. These milestones intentionally do not implement password reset, active CAPTCHA protection, 2FA
+flows, recovery-key flows, Filament resources, or real TFS account synchronization.
 
 ## Identity Boundaries
 
@@ -50,6 +51,30 @@ activation email through a notification listener.
 
 Public registration and email verification resend are rate limited by backend code. These limits are configured under
 `accounts.registration` and `accounts.email_verification`.
+
+## Public Login
+
+Public login is available at `/login` and authenticates against the `users` table through the default `web` guard.
+
+The accepted login identifier is configurable through `accounts.login.identifier`:
+
+- `email`
+- `nickname`
+- `email_or_nickname`
+
+Only users with `active` status and a non-empty `email_verified_at` value can log in. Pending users receive an
+activation message with a resend link after valid credentials are submitted. Suspended, banned, deleted, missing, and
+invalid password cases use the same safe generic failure message.
+
+Failed login attempts are rate limited by backend code using the source IP and a hashed identifier. The configured limit
+and decay window live under `accounts.login`. Successful login clears failed attempts for the same source and
+identifier.
+
+Successful login regenerates the session when a session store is available. Logout is handled through a POST route,
+invalidates the session, and regenerates the CSRF token.
+
+The public sidebar is auth-aware. Guests see `Login` and `Register account`; authenticated public users see `My Account`
+and a POST `Logout` action. The current `My Account` link is a placeholder until the public account dashboard milestone.
 
 ## Email Verification
 
@@ -152,8 +177,8 @@ Login audit storage is split by identity type:
 
 Both tables store the related identity ID, IP address, user agent, `logged_in_at`, and normal timestamps.
 
-Public login history recording will be configurable. The future cleanup task should keep only the configured number of
-newest events per user and run at most once per day.
+Public login history recording is configurable and currently runs during successful public login. The future cleanup
+task should keep only the configured number of newest events per user and run at most once per day.
 
 Admin login history should always be recorded by future admin authentication. Admin cleanup is configurable and defaults
 to deleting entries older than 30 days.
@@ -162,7 +187,6 @@ to deleting entries older than 30 days.
 
 The current auth foundation does not include:
 
-- public login routes
 - active CAPTCHA integration
 - password reset flows
 - 2FA enrollment or challenge screens

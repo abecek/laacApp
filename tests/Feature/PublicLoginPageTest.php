@@ -1,0 +1,242 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Domain\Auth\PublicUserStatus;
+use App\Livewire\Public\Auth\LoginForm;
+use App\Models\Auth\UserLoginEvent;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class PublicLoginPageTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_login_page_renders_public_theme_login_form(): void
+    {
+        $this->withoutVite();
+
+        $response = $this->get(route('login.show'));
+
+        $response->assertOk();
+        $response->assertSee('Login');
+        $response->assertSee('Password');
+    }
+
+    public function test_authenticated_user_is_redirected_away_from_login_page(): void
+    {
+        $this->actingAs($this->activeUser(['email' => 'already-logged-in@example.com']));
+
+        $this->get(route('login.show'))
+            ->assertRedirect(route('home'));
+    }
+
+    public function test_active_verified_user_can_login_with_email(): void
+    {
+        $user = $this->activeUser([
+            'email' => 'login@example.com',
+            'nickname' => 'LoginKnight',
+        ]);
+
+        Livewire::test(LoginForm::class)
+            ->set('identifier', 'login@example.com')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->call('login')
+            ->assertRedirect(route('home'));
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertDatabaseHas('users_login_events', [
+            'user_id' => $user->getKey(),
+        ]);
+    }
+
+    public function test_login_identifier_can_be_configured_to_nickname(): void
+    {
+        config()->set('accounts.login.identifier', 'nickname');
+
+        $user = $this->activeUser([
+            'email' => 'nickname-login@example.com',
+            'nickname' => 'NicknameKnight',
+        ]);
+
+        Livewire::test(LoginForm::class)
+            ->set('identifier', 'NicknameKnight')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->call('login')
+            ->assertRedirect(route('home'));
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_login_identifier_can_accept_email_or_nickname(): void
+    {
+        config()->set('accounts.login.identifier', 'email_or_nickname');
+
+        $user = $this->activeUser([
+            'email' => 'both-login@example.com',
+            'nickname' => 'BothKnight',
+        ]);
+
+        Livewire::test(LoginForm::class)
+            ->set('identifier', 'BothKnight')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->call('login')
+            ->assertRedirect(route('home'));
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_pending_user_sees_activation_message_and_resend_link(): void
+    {
+        User::factory()->unverified()->create([
+            'email' => 'pending-login@example.com',
+            'password' => Hash::make('CorrectHorseBatteryStaple123!'),
+        ]);
+
+        Livewire::test(LoginForm::class)
+            ->set('identifier', 'pending-login@example.com')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->call('login')
+            ->assertSee('Your account is waiting for email activation.')
+            ->assertSee(route('verification.resend.show'), false);
+
+        $this->assertGuest();
+    }
+
+    public function test_inactive_users_and_wrong_passwords_cannot_login(): void
+    {
+        foreach ([PublicUserStatus::Suspended, PublicUserStatus::Banned, PublicUserStatus::Deleted] as $status) {
+            $user = $this->activeUser([
+                'email' => $status->value.'@example.com',
+                'status' => $status,
+            ]);
+
+            Livewire::test(LoginForm::class)
+                ->set('identifier', (string) $user->email)
+                ->set('password', 'CorrectHorseBatteryStaple123!')
+                ->call('login')
+                ->assertSee('These credentials do not match an active account.');
+
+            $this->assertGuest();
+        }
+
+        $this->activeUser(['email' => 'wrong-password@example.com']);
+
+        Livewire::test(LoginForm::class)
+            ->set('identifier', 'wrong-password@example.com')
+            ->set('password', 'wrong-password')
+            ->call('login')
+            ->assertSee('These credentials do not match an active account.');
+
+        $this->assertGuest();
+    }
+
+    public function test_failed_login_limiter_blocks_and_successful_login_clears_attempts(): void
+    {
+        Cache::flush();
+        config()->set('accounts.login.failed_attempts_limit', 2);
+        config()->set('accounts.login.failed_attempts_decay_seconds', 900);
+
+        $this->activeUser(['email' => 'limited-login@example.com']);
+
+        Livewire::test(LoginForm::class)
+            ->set('identifier', 'limited-login@example.com')
+            ->set('password', 'wrong-password')
+            ->call('login')
+            ->assertSee('These credentials do not match an active account.');
+
+        Livewire::test(LoginForm::class)
+            ->set('identifier', 'limited-login@example.com')
+            ->set('password', 'wrong-password')
+            ->call('login')
+            ->assertSee('These credentials do not match an active account.');
+
+        Livewire::test(LoginForm::class)
+            ->set('identifier', 'limited-login@example.com')
+            ->set('password', 'wrong-password')
+            ->call('login')
+            ->assertSee('Too many attempts. Please try again later.');
+
+        Cache::flush();
+
+        Livewire::test(LoginForm::class)
+            ->set('identifier', 'limited-login@example.com')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->call('login')
+            ->assertRedirect(route('home'));
+
+        $this->assertAuthenticated();
+    }
+
+    public function test_login_events_can_be_disabled(): void
+    {
+        config()->set('accounts.public_login_history.enabled', false);
+
+        $this->activeUser(['email' => 'no-event-login@example.com']);
+
+        Livewire::test(LoginForm::class)
+            ->set('identifier', 'no-event-login@example.com')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->call('login')
+            ->assertRedirect(route('home'));
+
+        $this->assertSame(0, UserLoginEvent::query()->count());
+    }
+
+    public function test_sidebar_changes_between_guest_and_authenticated_user(): void
+    {
+        $this->withoutVite();
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Register account')
+            ->assertSee('Login')
+            ->assertDontSee('My Account')
+            ->assertDontSee('Logout');
+
+        $this->actingAs($this->activeUser(['email' => 'sidebar@example.com']));
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('My Account')
+            ->assertSee('Logout')
+            ->assertDontSee('Register account');
+    }
+
+    public function test_logout_invalidates_public_session(): void
+    {
+        $this->actingAs($this->activeUser(['email' => 'logout@example.com']));
+
+        $this->post(route('logout'))
+            ->assertRedirect(route('home'));
+
+        $this->assertGuest();
+    }
+
+    public function test_guest_cannot_submit_logout(): void
+    {
+        $this->post(route('logout'))
+            ->assertRedirect(route('login.show'));
+    }
+
+    /**
+     * Create a public user that can authenticate with the known test password.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    private function activeUser(array $overrides = []): User
+    {
+        return User::factory()->create([
+            'email_verified_at' => now(),
+            'password' => Hash::make('CorrectHorseBatteryStaple123!'),
+            'status' => PublicUserStatus::Active,
+            ...$overrides,
+        ]);
+    }
+}

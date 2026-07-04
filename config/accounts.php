@@ -40,6 +40,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Public Login
+    |--------------------------------------------------------------------------
+    |
+    | Public login can identify accounts by email, nickname, or either value.
+    | Failed attempts are rate limited at the backend boundary.
+    |
+    */
+
+    'login' => [
+        'identifier' => env('ACCOUNTS_LOGIN_IDENTIFIER', 'email'),
+        'failed_attempts_limit' => env('ACCOUNTS_LOGIN_FAILED_ATTEMPTS_LIMIT', 5),
+        'failed_attempts_decay_seconds' => env('ACCOUNTS_LOGIN_FAILED_ATTEMPTS_DECAY_SECONDS', 900),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Public Account Login History
     |--------------------------------------------------------------------------
     |

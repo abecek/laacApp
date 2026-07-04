@@ -28,8 +28,22 @@ class PublicRegistrationPageTest extends TestCase
         $response->assertSee('CAPTCHA will be connected');
         $response->assertSee('did not receive the confirmation email');
         $response->assertSee(route('verification.resend.show'), false);
+        $response->assertSee('Already have an active account');
+        $response->assertSee(route('login.show'), false);
         $response->assertSee('United States');
         $response->assertSee('Japan');
+    }
+
+    public function test_authenticated_user_is_redirected_away_from_register_page(): void
+    {
+        $user = User::factory()->create([
+            'email_verified_at' => now(),
+            'status' => PublicUserStatus::Active,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('register.show'))
+            ->assertRedirect(route('home'));
     }
 
     public function test_right_sidebar_links_to_public_registration_page(): void

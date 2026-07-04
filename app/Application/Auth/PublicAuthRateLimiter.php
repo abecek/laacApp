@@ -46,6 +46,42 @@ class PublicAuthRateLimiter
     }
 
     /**
+     * Stop login attempts after too many failed credentials for the same source and identifier.
+     *
+     * @throws PublicAuthRateLimitExceededException
+     */
+    public function ensureLoginIsAllowed(?string $ipAddress, string $identifier): void
+    {
+        $rateLimitKey = $this->loginKey($ipAddress, $identifier);
+        $maximumAttempts = $this->authConfig->loginFailedAttemptsLimit();
+
+        if ($this->rateLimiter->tooManyAttempts($rateLimitKey, $maximumAttempts)) {
+            throw new PublicAuthRateLimitExceededException(
+                $this->rateLimiter->availableIn($rateLimitKey),
+            );
+        }
+    }
+
+    /**
+     * Count a failed public login attempt after credentials or account state were rejected.
+     */
+    public function hitFailedLogin(?string $ipAddress, string $identifier): void
+    {
+        $this->rateLimiter->hit(
+            $this->loginKey($ipAddress, $identifier),
+            $this->authConfig->loginFailedAttemptsDecaySeconds(),
+        );
+    }
+
+    /**
+     * Clear failed login attempts after a successful authentication for the same source and identifier.
+     */
+    public function clearFailedLoginAttempts(?string $ipAddress, string $identifier): void
+    {
+        $this->rateLimiter->clear($this->loginKey($ipAddress, $identifier));
+    }
+
+    /**
      * Apply a fixed-window limiter and hide implementation keys from callers.
      *
      * @throws PublicAuthRateLimitExceededException
@@ -78,6 +114,18 @@ class PublicAuthRateLimiter
             'public-auth:verification-resend:%s:%s',
             $ipAddress ?: 'unknown',
             hash('sha256', strtolower(trim($email))),
+        );
+    }
+
+    /**
+     * Build a login limiter key without storing raw emails or nicknames in cache keys.
+     */
+    private function loginKey(?string $ipAddress, string $identifier): string
+    {
+        return sprintf(
+            'public-auth:login:%s:%s',
+            $ipAddress ?: 'unknown',
+            hash('sha256', strtolower(trim($identifier))),
         );
     }
 }

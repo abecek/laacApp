@@ -152,6 +152,18 @@ class PublicEmailVerificationTest extends TestCase
         );
     }
 
+    public function test_authenticated_user_is_redirected_away_from_resend_verification_page(): void
+    {
+        $user = User::factory()->create([
+            'email_verified_at' => now(),
+            'status' => PublicUserStatus::Active,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('verification.resend.show'))
+            ->assertRedirect(route('home'));
+    }
+
     public function test_resend_cooldown_returns_retry_limit_error_without_sending_new_token(): void
     {
         Notification::fake();

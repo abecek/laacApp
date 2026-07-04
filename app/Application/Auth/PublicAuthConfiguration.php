@@ -20,6 +20,23 @@ final readonly class PublicAuthConfiguration
 
     private const int MAX_COOLDOWN_SECONDS = 3_600;
 
+    private const int MIN_FAILED_LOGIN_LIMIT = 1;
+
+    private const int MAX_FAILED_LOGIN_LIMIT = 50;
+
+    private const int MIN_FAILED_LOGIN_DECAY_SECONDS = 60;
+
+    private const int MAX_FAILED_LOGIN_DECAY_SECONDS = 86_400;
+
+    /**
+     * @var list<string>
+     */
+    private const array LOGIN_IDENTIFIERS = [
+        'email',
+        'nickname',
+        'email_or_nickname',
+    ];
+
     public function __construct(
         private ConfigRepository $config,
     ) {}
@@ -74,6 +91,58 @@ final readonly class PublicAuthConfiguration
             self::MIN_COOLDOWN_SECONDS,
             self::MAX_COOLDOWN_SECONDS,
         );
+    }
+
+    /**
+     * Return which public identity field can be used on the login form.
+     */
+    public function loginIdentifier(): string
+    {
+        $configuredIdentifier = $this->config->get('accounts.login.identifier');
+
+        if (! is_string($configuredIdentifier)) {
+            return 'email';
+        }
+
+        if (! in_array($configuredIdentifier, self::LOGIN_IDENTIFIERS, true)) {
+            return 'email';
+        }
+
+        return $configuredIdentifier;
+    }
+
+    /**
+     * Return how many failed login attempts are allowed before temporary blocking.
+     */
+    public function loginFailedAttemptsLimit(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.login.failed_attempts_limit',
+            5,
+            self::MIN_FAILED_LOGIN_LIMIT,
+            self::MAX_FAILED_LOGIN_LIMIT,
+        );
+    }
+
+    /**
+     * Return how long failed login attempts remain counted for a source and identifier.
+     */
+    public function loginFailedAttemptsDecaySeconds(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.login.failed_attempts_decay_seconds',
+            900,
+            self::MIN_FAILED_LOGIN_DECAY_SECONDS,
+            self::MAX_FAILED_LOGIN_DECAY_SECONDS,
+        );
+    }
+
+    /**
+     * Decide whether successful public logins should create audit events.
+     */
+    public function publicLoginHistoryEnabled(): bool
+    {
+        return (bool) $this->config->get('accounts.public_login_history.enabled', true);
     }
 
     /**

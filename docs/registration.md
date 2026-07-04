@@ -20,6 +20,8 @@ auth system because login, CAPTCHA, password reset, and real TFS provisioning ar
 - Activation links verify pending accounts and transition them to `active`.
 - `/verify-email/resend` provides a neutral activation-link resend form.
 - Resend submits are rate limited by backend code.
+- `/login` provides the public login form for active and email-verified accounts.
+- `/register` links to `/login` for users who already have active accounts.
 
 ## Form Fields
 

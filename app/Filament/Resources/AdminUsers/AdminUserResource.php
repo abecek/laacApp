@@ -50,12 +50,14 @@ class AdminUserResource extends Resource
                 TextInput::make('nickname')
                     ->required()
                     ->maxLength(32)
+                    ->unique(AdminUser::class, 'nickname')
                     ->disabledOn(['edit', 'view'])
                     ->dehydrated(fn (string $operation): bool => $operation === 'create'),
                 TextInput::make('email')
                     ->email()
                     ->required()
                     ->maxLength(255)
+                    ->unique(AdminUser::class, 'email')
                     ->disabledOn(['edit', 'view'])
                     ->dehydrated(fn (string $operation): bool => $operation === 'create'),
                 TextInput::make('password')

@@ -10,6 +10,7 @@ use App\Models\AdminUser;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
+use Throwable;
 
 class CreateAdminUser extends CreateRecord
 {
@@ -19,6 +20,7 @@ class CreateAdminUser extends CreateRecord
      * Create pending admin identities and email one-time activation links.
      *
      * @param  array<string, mixed>  $data
+     * @throws Throwable
      */
     protected function handleRecordCreation(array $data): Model
     {

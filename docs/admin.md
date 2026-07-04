@@ -313,10 +313,13 @@ Milestone 6.0 does not implement:
 - admin 2FA,
 - recovery-key management,
 - public user email, nickname, password, or game-account management,
-- admin-issued public user nickname strikes that force a nickname change through a controlled moderation flow,
+- admin-issued public user nickname strikes that force a nickname change through a controlled moderation flow, including
+  required reasons, user notification, login/account gating, resolution tracking, and audit events,
 - public user moderation actions beyond status changes,
-- dedicated admin activity event browser UI,
-- advanced admin activity history filters,
+- public user moderation hardening such as explicit status transition rules, required moderation reasons for sensitive
+  statuses, and richer audit context,
+- dedicated read-only admin activity event browser UI,
+- advanced admin activity history filters and links from admin/public user detail pages to related activity,
 - database-backed `access.denied` activity events with throttling or deduplication,
 - database-backed `login.failed` activity events with throttling or deduplication,
 - business dashboard widgets.

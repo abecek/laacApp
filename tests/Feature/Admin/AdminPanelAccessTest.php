@@ -59,6 +59,24 @@ class AdminPanelAccessTest extends TestCase
         $this->actingAs($adminUser, 'admin')
             ->get('/admin/admin-users')
             ->assertOk();
+
+        $this->actingAs($adminUser, 'admin')
+            ->get('/admin/admin-roles')
+            ->assertOk();
+
+        $this->actingAs($adminUser, 'admin')
+            ->get('/admin/admin-permissions')
+            ->assertOk();
+    }
+
+    public function test_admin_user_detail_displays_assigned_roles(): void
+    {
+        $adminUser = $this->superAdmin();
+
+        $this->actingAs($adminUser, 'admin')
+            ->get("/admin/admin-users/{$adminUser->getKey()}")
+            ->assertOk()
+            ->assertSee(AdminRoleKey::SuperAdmin->value);
     }
 
     public function test_active_admin_without_page_permissions_is_forbidden_from_foundation_admin_pages(): void
@@ -84,6 +102,14 @@ class AdminPanelAccessTest extends TestCase
 
         $this->actingAs($adminUser, 'admin')
             ->get('/admin/admin-users')
+            ->assertForbidden();
+
+        $this->actingAs($adminUser, 'admin')
+            ->get('/admin/admin-roles')
+            ->assertForbidden();
+
+        $this->actingAs($adminUser, 'admin')
+            ->get('/admin/admin-permissions')
             ->assertForbidden();
     }
 

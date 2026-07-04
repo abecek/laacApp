@@ -18,6 +18,7 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\PageRegistration;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -113,6 +114,26 @@ class AdminUserResource extends Resource
                 ViewAction::make(),
                 EditAction::make()
                     ->visible(fn (AdminUser $record): bool => self::canEdit($record)),
+            ]);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                TextEntry::make('nickname'),
+                TextEntry::make('email'),
+                TextEntry::make('status')
+                    ->badge(),
+                TextEntry::make('roles.key')
+                    ->label('Roles')
+                    ->badge(),
+                TextEntry::make('email_verified_at')
+                    ->dateTime(),
+                TextEntry::make('created_at')
+                    ->dateTime(),
+                TextEntry::make('updated_at')
+                    ->dateTime(),
             ]);
     }
 

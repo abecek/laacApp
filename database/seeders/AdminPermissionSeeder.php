@@ -69,6 +69,36 @@ class AdminPermissionSeeder extends Seeder
                 'name' => 'Update admin user roles',
                 'description' => 'Allows an admin to change admin identity role assignments.',
             ],
+            [
+                'key' => AdminPermissionKey::AdminRolesView->value,
+                'name' => 'View admin roles',
+                'description' => 'Allows an admin to view admin ACL roles.',
+            ],
+            [
+                'key' => AdminPermissionKey::AdminRolesCreate->value,
+                'name' => 'Create admin roles',
+                'description' => 'Allows an admin to create admin ACL roles.',
+            ],
+            [
+                'key' => AdminPermissionKey::AdminRolesUpdate->value,
+                'name' => 'Update admin roles',
+                'description' => 'Allows an admin to update safe admin ACL role metadata.',
+            ],
+            [
+                'key' => AdminPermissionKey::AdminRolesDelete->value,
+                'name' => 'Delete admin roles',
+                'description' => 'Allows an admin to delete non-system admin ACL roles.',
+            ],
+            [
+                'key' => AdminPermissionKey::AdminRolesPermissionsUpdate->value,
+                'name' => 'Update admin role permissions',
+                'description' => 'Allows an admin to change permission assignments for admin ACL roles.',
+            ],
+            [
+                'key' => AdminPermissionKey::AdminPermissionsView->value,
+                'name' => 'View admin permissions',
+                'description' => 'Allows an admin to view code-owned admin permission keys.',
+            ],
         ];
     }
 }

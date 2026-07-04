@@ -67,6 +67,12 @@ The initial stable permission keys are:
 - `admin.users.create`
 - `admin.users.update`
 - `admin.users.roles.update`
+- `admin.roles.view`
+- `admin.roles.create`
+- `admin.roles.update`
+- `admin.roles.delete`
+- `admin.roles.permissions.update`
+- `admin.permissions.view`
 
 `super_admin` bypasses granular permission checks in application helpers and receives all currently seeded
 permissions. Future milestones should keep permission names explicit, for example:
@@ -76,11 +82,14 @@ permissions. Future milestones should keep permission names explicit, for exampl
 - `admin.users.create`
 - `admin.users.update`
 - `admin.users.roles.update`
+- `admin.roles.view`
+- `admin.roles.create`
+- `admin.roles.update`
+- `admin.roles.permissions.update`
 - `content.posts.view`
 
-There is no role or permission management UI yet. Permissions are checked through
-`App\Application\Admin\AdminPermissionChecker`, which requires an active `admin_users` identity and never falls back to
-the public guard.
+Permissions are checked through `App\Application\Admin\AdminPermissionChecker`, which requires an active `admin_users`
+identity and never falls back to the public guard.
 
 ## Admin User Management
 
@@ -112,6 +121,42 @@ through editable form state.
 Admin user management events are written to `storage/logs/admin.log` with actor and target context. The logger stores
 admin IDs, nicknames, statuses, role keys, and email hashes; it does not log raw email addresses, passwords, tokens, or
 2FA material.
+
+## Admin Role And Permission Management
+
+Milestone 6.2 adds protected Filament resources for the admin ACL itself:
+
+- `/admin/admin-roles`
+- `/admin/admin-roles/create`
+- `/admin/admin-roles/{record}`
+- `/admin/admin-roles/{record}/edit`
+- `/admin/admin-permissions`
+- `/admin/admin-permissions/{record}`
+
+Admin roles are manageable when the acting admin has the matching role permissions. Available role operations:
+
+- list roles,
+- view role metadata and assigned permissions,
+- create non-system roles,
+- update role name and description,
+- assign permissions to non-system roles,
+- delete non-system roles when doing so does not remove admin panel access from active admins.
+
+The `super_admin` role is system-owned. It cannot be deleted, its key is not editable, and its permission assignment is
+kept aligned with all seeded admin permissions. `super_admin` still bypasses granular permission checks in application
+helpers.
+
+Admin permissions are code-owned. The permission resource is read-only and exists so admins can inspect seeded keys and
+their role assignments. New permission keys must be added in code, seeded through `AdminPermissionSeeder`, and
+documented here before they are used by pages or resources.
+
+`App\Application\Admin\AdminRoleManagementGuard` prevents dangerous ACL changes, including deleting `super_admin`,
+removing seeded permissions from `super_admin`, or removing `admin.access` from the only role that gives an active admin
+panel access.
+
+Admin role management events are written to `storage/logs/admin.log` with actor and role context. Logs include role IDs,
+role keys, role names, changed field names, and permission keys. They do not include public-user data, passwords,
+tokens, raw email addresses, or game database data.
 
 ## System Status Page
 

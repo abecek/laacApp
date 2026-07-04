@@ -6,6 +6,7 @@ namespace App\Application\Admin;
 
 use App\Application\Logging\Abstracts\DomainActivityLogger;
 use App\Models\AdminUser;
+use App\Models\Auth\AdminRole;
 
 class AdminActivityLogger extends DomainActivityLogger
 {
@@ -96,6 +97,56 @@ class AdminActivityLogger extends DomainActivityLogger
     }
 
     /**
+     * Record admin ACL role creation.
+     */
+    public function adminRoleCreated(AdminUser $actor, AdminRole $role): void
+    {
+        $this->info('admin_role.created', [
+            'actor' => $this->adminUserContext($actor),
+            'role' => $this->adminRoleContext($role),
+        ]);
+    }
+
+    /**
+     * Record safe admin ACL role metadata updates.
+     *
+     * @param  array<string>  $changedFields
+     */
+    public function adminRoleUpdated(AdminUser $actor, AdminRole $role, array $changedFields): void
+    {
+        $this->info('admin_role.updated', [
+            'actor' => $this->adminUserContext($actor),
+            'role' => $this->adminRoleContext($role),
+            'changedFields' => $changedFields,
+        ]);
+    }
+
+    /**
+     * Record admin ACL role permission changes by permission key.
+     *
+     * @param  array<string>  $permissionKeys
+     */
+    public function adminRolePermissionsUpdated(AdminUser $actor, AdminRole $role, array $permissionKeys): void
+    {
+        $this->info('admin_role.permissions_updated', [
+            'actor' => $this->adminUserContext($actor),
+            'role' => $this->adminRoleContext($role),
+            'permissionKeys' => $permissionKeys,
+        ]);
+    }
+
+    /**
+     * Record admin ACL role deletion.
+     */
+    public function adminRoleDeleted(AdminUser $actor, AdminRole $role): void
+    {
+        $this->info('admin_role.deleted', [
+            'actor' => $this->adminUserContext($actor),
+            'role' => $this->adminRoleContext($role),
+        ]);
+    }
+
+    /**
      * Keep admin context useful without including password, token, or 2FA material.
      *
      * @return array<string, mixed>
@@ -107,6 +158,20 @@ class AdminActivityLogger extends DomainActivityLogger
             'emailHash' => $this->hashIdentifier($adminUser->email),
             'nickname' => $adminUser->nickname,
             'status' => $adminUser->getRawOriginal('status'),
+        ];
+    }
+
+    /**
+     * Keep admin role context stable and free from unrelated model payloads.
+     *
+     * @return array<string, mixed>
+     */
+    private function adminRoleContext(AdminRole $role): array
+    {
+        return [
+            'adminRoleId' => $role->getKey(),
+            'key' => $role->key,
+            'name' => $role->name,
         ];
     }
 }

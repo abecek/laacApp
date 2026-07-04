@@ -13,4 +13,10 @@ enum AdminPermissionKey: string
     case AdminUsersCreate = 'admin.users.create';
     case AdminUsersUpdate = 'admin.users.update';
     case AdminUsersRolesUpdate = 'admin.users.roles.update';
+    case AdminRolesView = 'admin.roles.view';
+    case AdminRolesCreate = 'admin.roles.create';
+    case AdminRolesUpdate = 'admin.roles.update';
+    case AdminRolesDelete = 'admin.roles.delete';
+    case AdminRolesPermissionsUpdate = 'admin.roles.permissions.update';
+    case AdminPermissionsView = 'admin.permissions.view';
 }

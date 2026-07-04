@@ -81,20 +81,7 @@ class AdminPanelAccessTest extends TestCase
 
     public function test_active_admin_without_page_permissions_is_forbidden_from_foundation_admin_pages(): void
     {
-        $this->seed(AdminRoleSeeder::class);
-
-        $adminUser = AdminUser::factory()->create();
-        $role = AdminRole::query()->create([
-            'key' => 'panel_access_only',
-            'name' => 'Panel access only',
-            'description' => 'Test role with only the panel-entry permission.',
-        ]);
-        $role->permissions()->attach(
-            AdminPermission::query()
-                ->where('key', AdminPermissionKey::AdminAccess->value)
-                ->valueOrFail('id'),
-        );
-        $adminUser->roles()->attach($role);
+        $adminUser = $this->panelAccessOnlyAdmin();
 
         $this->actingAs($adminUser, 'admin')
             ->get('/admin/system-status')
@@ -111,6 +98,21 @@ class AdminPanelAccessTest extends TestCase
         $this->actingAs($adminUser, 'admin')
             ->get('/admin/admin-permissions')
             ->assertForbidden();
+    }
+
+    public function test_active_admin_without_page_permissions_uses_access_denied_as_panel_root(): void
+    {
+        $adminUser = $this->panelAccessOnlyAdmin();
+
+        $this->actingAs($adminUser, 'admin')
+            ->get('/admin')
+            ->assertRedirect('/admin/access-denied');
+
+        $this->actingAs($adminUser, 'admin')
+            ->get('/admin/access-denied')
+            ->assertOk()
+            ->assertSee('No admin pages available')
+            ->assertSee('Sign out');
     }
 
     public function test_authenticated_panel_root_uses_filament_redirect_to_dashboard(): void
@@ -142,6 +144,17 @@ class AdminPanelAccessTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_pending_activation_admin_is_denied_even_with_super_admin_role(): void
+    {
+        $adminUser = $this->superAdmin([
+            'status' => AdminUserStatus::PendingActivation,
+        ]);
+
+        $this->actingAs($adminUser, 'admin')
+            ->get('/admin/dashboard')
+            ->assertForbidden();
+    }
+
     /**
      * Create an admin with the initial super-admin role attached.
      *
@@ -157,6 +170,26 @@ class AdminPanelAccessTest extends TestCase
             ->firstOrFail();
 
         $adminUser->roles()->attach($superAdminRole);
+
+        return $adminUser;
+    }
+
+    private function panelAccessOnlyAdmin(): AdminUser
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = AdminUser::factory()->create();
+        $role = AdminRole::query()->create([
+            'key' => 'panel_access_only',
+            'name' => 'Panel access only',
+            'description' => 'Test role with only the panel-entry permission.',
+        ]);
+        $role->permissions()->attach(
+            AdminPermission::query()
+                ->where('key', AdminPermissionKey::AdminAccess->value)
+                ->valueOrFail('id'),
+        );
+        $adminUser->roles()->attach($role);
 
         return $adminUser;
     }

@@ -1,0 +1,356 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Auth;
+
+use App\Application\Admin\AdminActivityLogger;
+use App\Domain\Auth\AdminUserStatus;
+use App\Models\AdminUser;
+use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
+use Filament\Auth\Http\Responses\Contracts\LoginResponse;
+use Filament\Auth\MultiFactor\Contracts\HasBeforeChallengeHook;
+use Filament\Auth\Pages\Login;
+use Filament\Facades\Filament;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
+use Filament\Schemas\Components\View;
+use Filament\Schemas\Schema;
+use Illuminate\Auth\SessionGuard;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Timebox;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
+class AdminLogin extends Login
+{
+    /**
+     * @var array{status: 'danger'|'success', message: string}|null
+     */
+    public ?array $activationFeedback = null;
+
+    public function mount(): void
+    {
+        $authGuard = $this->authGuard();
+        $session = request()->hasSession() ? request()->session() : null;
+
+        if ($authGuard->check()) {
+            $user = $authGuard->user();
+
+            if ($user instanceof FilamentUser && $user->canAccessPanel($this->currentPanel())) {
+                redirect()->to($this->postLoginUrl());
+
+                return;
+            }
+
+            $authGuard->logout();
+            $this->clearSession($session);
+        }
+
+        $this->form->fill();
+        $this->pullActivationFeedbackFromSession($session);
+        $this->pullStatusFeedbackFromSession($session);
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                View::make('filament.theme.admin.auth.login-feedback')
+                    ->viewData([
+                        'activationFeedback' => $this->activationFeedback,
+                    ])
+                    ->visible(fn (): bool => $this->activationFeedback !== null),
+                ...parent::content($schema)->getComponents(),
+            ]);
+    }
+
+    /**
+     * Authenticate admins while surfacing a specific message for pending activation identities.
+     *
+     * @throws Throwable
+     */
+    public function authenticate(): ?LoginResponse
+    {
+        try {
+            $this->rateLimit(5);
+        } catch (TooManyRequestsException $exception) {
+            $this->getRateLimitedNotification($exception)?->send();
+
+            return null;
+        }
+
+        $data = $this->form->getState();
+        $credentials = $this->getCredentialsFromFormData($data);
+        $remember = $data['remember'] ?? false;
+        $timeboxDuration = (int) config('auth.timebox_duration', 200_000);
+        $authGuard = $this->authGuard();
+        $user = $this->resolveAuthenticatedUser($authGuard, $credentials, $remember, $timeboxDuration);
+
+        $this->rejectPendingActivationUser($user, $authGuard, $credentials);
+
+        $multiFactorRequired = $this->beginMultiFactorChallengeIfNeeded($user, $timeboxDuration);
+
+        if ($multiFactorRequired) {
+            return null;
+        }
+
+        $this->attemptPanelLogin($authGuard, $credentials, $remember, $user);
+
+        session()->regenerate();
+
+        return app(AdminLoginResponse::class);
+    }
+
+    /**
+     * Show a dedicated message when the credentials are correct but the admin must activate via email first.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    protected function throwPendingActivationValidationException(): never
+    {
+        throw ValidationException::withMessages([
+            'data.email' => 'This admin account is not activated yet. Please check your email.',
+        ]);
+    }
+
+    /**
+     * Resolve a real admin identity by credentials before panel-level authorization checks run.
+     *
+     * @param  array<string, mixed>  $credentials
+     *
+     * @throws Throwable
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function resolveAuthenticatedUser(
+        SessionGuard $authGuard,
+        array $credentials,
+        bool $remember,
+        int $timeboxDuration,
+    ): Authenticatable {
+        $authProvider = $authGuard->getProvider();
+
+        return app(Timebox::class)->call(function (Timebox $timebox) use (
+            $authProvider,
+            $authGuard,
+            $credentials,
+            $remember,
+        ): Authenticatable {
+            $this->fireAttemptingEvent($authGuard, $credentials, $remember);
+
+            $user = $authProvider->retrieveByCredentials($credentials);
+
+            if ((! $user) || (! $authProvider->validateCredentials($user, $credentials))) {
+                $this->userUndertakingMultiFactorAuthentication = null;
+
+                $this->fireFailedEvent($authGuard, $user, $credentials);
+                $this->throwFailureValidationException();
+            }
+
+            $timebox->returnEarly();
+
+            return $user;
+        }, $timeboxDuration);
+    }
+
+    /**
+     * Stop invited admins before generic Filament login failure hides the activation requirement.
+     *
+     * @param  array<string, mixed>  $credentials
+     */
+    private function rejectPendingActivationUser(
+        Authenticatable $user,
+        SessionGuard $authGuard,
+        array $credentials,
+    ): void {
+        if (! $this->isPendingActivationUser($user)) {
+            return;
+        }
+
+        assert($user instanceof AdminUser);
+
+        $this->userUndertakingMultiFactorAuthentication = null;
+        $this->fireFailedEvent($authGuard, $user, $credentials);
+        app(AdminActivityLogger::class)->adminAccessDenied($user, 'pending_activation_login', $this->panelId());
+        $this->throwPendingActivationValidationException();
+    }
+
+    /**
+     * Run Filament's multi-factor bootstrap while keeping the admin-specific login message override.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function beginMultiFactorChallengeIfNeeded(Authenticatable $user, int $timeboxDuration): bool
+    {
+        return app(Timebox::class)->call(function () use ($user): bool {
+            if (
+                filled($this->userUndertakingMultiFactorAuthentication) &&
+                (decrypt($this->userUndertakingMultiFactorAuthentication) === $user->getAuthIdentifier())
+            ) {
+                if ($this->isMultiFactorChallengeRateLimited($user)) {
+                    return true;
+                }
+
+                $this->multiFactorChallengeForm->validate();
+
+                return false;
+            }
+
+            foreach (Filament::getMultiFactorAuthenticationProviders() as $multiFactorAuthenticationProvider) {
+                if (! $multiFactorAuthenticationProvider->isEnabled($user)) {
+                    continue;
+                }
+
+                $this->userUndertakingMultiFactorAuthentication = encrypt($user->getAuthIdentifier());
+
+                if ($multiFactorAuthenticationProvider instanceof HasBeforeChallengeHook) {
+                    $multiFactorAuthenticationProvider->beforeChallenge($user);
+                }
+
+                break;
+            }
+
+            if (filled($this->userUndertakingMultiFactorAuthentication)) {
+                $this->multiFactorChallengeForm->fill();
+
+                return true;
+            }
+
+            return false;
+        }, $timeboxDuration);
+    }
+
+    /**
+     * Let Filament finish the guarded login only for admins who can access the current panel.
+     *
+     * @param  array<string, mixed>  $credentials
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function attemptPanelLogin(
+        SessionGuard $authGuard,
+        array $credentials,
+        bool $remember,
+        Authenticatable $user,
+    ): void {
+        if (! $authGuard->attemptWhen($credentials, function (Authenticatable $candidate): bool {
+            if (! ($candidate instanceof FilamentUser)) {
+                return true;
+            }
+
+            return $candidate->canAccessPanel($this->currentPanel());
+        }, $remember)) {
+            $this->fireFailedEvent($authGuard, $user, $credentials);
+            $this->throwFailureValidationException();
+        }
+    }
+
+    /**
+     * Detect the invited admin state before Filament falls back to its generic credential failure.
+     */
+    private function isPendingActivationUser(Authenticatable $user): bool
+    {
+        return $user instanceof AdminUser
+            && $user->getRawOriginal('status') === AdminUserStatus::PendingActivation->value;
+    }
+
+    /**
+     * Keep admin access-denied logs aligned with the configured panel identifier.
+     */
+    private function panelId(): ?string
+    {
+        return $this->currentPanel()?->getId();
+    }
+
+    /**
+     * Surface activation-link feedback on first paint because redirected Filament login pages do not replay field errors.
+     */
+    private function pullActivationFeedbackFromSession(?object $session): void
+    {
+        if ($session === null) {
+            return;
+        }
+
+        $message = $session->pull('adminActivationError');
+
+        if (! is_string($message) || $message === '') {
+            return;
+        }
+
+        $this->activationFeedback = [
+            'status' => 'danger',
+            'message' => $message,
+        ];
+    }
+
+    /**
+     * Surface redirect-based success states in the same dedicated box as activation failures.
+     */
+    private function pullStatusFeedbackFromSession(?object $session): void
+    {
+        if ($session === null || $this->activationFeedback !== null) {
+            return;
+        }
+
+        $message = $session->pull('status');
+
+        if (! is_string($message) || $message === '') {
+            return;
+        }
+
+        $this->activationFeedback = [
+            'status' => 'success',
+            'message' => $message,
+        ];
+    }
+
+    /**
+     * Reset the session after removing an authenticated admin who still cannot use the panel.
+     */
+    private function clearSession(?object $session): void
+    {
+        if ($session === null) {
+            return;
+        }
+
+        $session->invalidate();
+        $session->regenerateToken();
+    }
+
+    /**
+     * Resolve the active admin panel without scattering facade access through the main flow.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function currentPanel(): ?Panel
+    {
+        return Filament::getCurrentOrDefaultPanel();
+    }
+
+    /**
+     * Resolve the configured admin guard once per login attempt.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function authGuard(): SessionGuard
+    {
+        /** @var SessionGuard $authGuard */
+        $authGuard = Filament::auth();
+
+        return $authGuard;
+    }
+
+    /**
+     * Resolve the first reachable post-login destination for this admin panel.
+     */
+    private function postLoginUrl(): string
+    {
+        return $this->currentPanel()?->getRedirectUrl()
+            ?? $this->currentPanel()?->getUrl()
+            ?? url('/');
+    }
+}

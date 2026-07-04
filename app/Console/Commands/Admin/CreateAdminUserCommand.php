@@ -22,7 +22,7 @@ class CreateAdminUserCommand extends Command
     protected $description = 'Create an admin identity on the app database.';
 
     /**
-     * Create an admin identity through the application action used by future admin UI.
+     * Create an immediately usable or disabled admin identity for bootstrap and local maintenance.
      */
     public function handle(CreateAdminUser $createAdminUser): int
     {
@@ -87,19 +87,37 @@ class CreateAdminUserCommand extends Command
 
     /**
      * Resolve the requested creation status while keeping prompts limited to safe creation states.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
      */
     private function statusOption(): string
     {
         $status = $this->stringOption('status');
 
         if ($status !== null) {
+            if (! in_array($status, $this->directCreationStatuses(), true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'The CLI admin status must be active or disabled.',
+                ]);
+            }
+
             return $status;
         }
 
-        return (string) $this->choice('Status', [
+        return (string) $this->choice('Status', $this->directCreationStatuses(), AdminUserStatus::Active->value);
+    }
+
+    /**
+     * Return statuses that make sense for direct CLI-created admin identities.
+     *
+     * @return list<string>
+     */
+    private function directCreationStatuses(): array
+    {
+        return [
             AdminUserStatus::Active->value,
             AdminUserStatus::Disabled->value,
-        ], AdminUserStatus::Active->value);
+        ];
     }
 
     /**

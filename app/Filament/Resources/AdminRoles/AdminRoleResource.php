@@ -52,7 +52,8 @@ class AdminRoleResource extends Resource
                 TextInput::make('key')
                     ->required()
                     ->maxLength(128)
-                    ->rules(['regex:/^[A-Za-z0-9_.-]+$/', 'unique:admin_roles,key'])
+                    ->regex('/^[A-Za-z0-9_.-]+$/')
+                    ->unique(table: AdminRole::class, column: 'key', ignoreRecord: true)
                     ->disabledOn(['edit', 'view'])
                     ->dehydrated(fn (string $operation): bool => $operation === 'create'),
                 TextInput::make('name')

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers\Filament;
 
 use App\Application\Admin\AdminPanelPath;
+use App\Filament\Auth\AdminLogin;
 use App\Filament\Pages\AdminDashboard;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -37,7 +38,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path(app(AdminPanelPath::class)->path())
             ->authGuard('admin')
-            ->login()
+            ->login(AdminLogin::class)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->colors([
                 'primary' => Color::Amber,

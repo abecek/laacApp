@@ -55,6 +55,7 @@ class AdminUserCreationValidator
     private function allowedStatusValues(): array
     {
         return [
+            AdminUserStatus::PendingActivation->value,
             AdminUserStatus::Active->value,
             AdminUserStatus::Disabled->value,
         ];

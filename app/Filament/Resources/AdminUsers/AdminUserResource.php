@@ -73,10 +73,10 @@ class AdminUserResource extends Resource
                     ->options(self::statusOptions())
                     ->required()
                     ->default(AdminUserStatus::Active->value)
-                    ->visibleOn(['create', 'edit']),
+                    ->visibleOn('edit'),
                 Select::make('role_key')
                     ->label('Role')
-                    ->options(self::roleKeyOptions())
+                    ->options(self::activationRoleKeyOptions())
                     ->default(AdminRoleKey::SuperAdmin->value)
                     ->required()
                     ->visibleOn('create'),
@@ -173,6 +173,7 @@ class AdminUserResource extends Resource
     public static function statusOptions(): array
     {
         return [
+            AdminUserStatus::PendingActivation->value => 'Pending activation',
             AdminUserStatus::Active->value => 'Active',
             AdminUserStatus::Disabled->value => 'Disabled',
             AdminUserStatus::Deleted->value => 'Deleted',
@@ -196,6 +197,28 @@ class AdminUserResource extends Resource
     public static function roleKeyOptions(): array
     {
         return AdminRole::query()
+            ->orderBy('name')
+            ->pluck('name', 'key')
+            ->all();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function activationRoleKeyOptions(): array
+    {
+        return AdminRole::query()
+            ->where(function ($query): void {
+                $query
+                    ->where('key', AdminRoleKey::SuperAdmin->value)
+                    ->orWhereHas(
+                        'permissions',
+                        fn ($permissionsQuery) => $permissionsQuery->where(
+                            'key',
+                            AdminPermissionKey::AdminAccess->value,
+                        ),
+                    );
+            })
             ->orderBy('name')
             ->pluck('name', 'key')
             ->all();

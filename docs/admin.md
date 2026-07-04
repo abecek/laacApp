@@ -107,20 +107,35 @@ Available operations:
 
 - list admin users,
 - view admin user metadata,
-- create admin users through the same application action used by `bin/admin-user-create`,
+- invite admin users through a pending activation flow,
 - update admin status,
 - update admin role assignments when the acting admin has `admin.users.roles.update`.
 
-The resource does not implement deletion or password resets. Nickname and email are visible in the admin user resource
-but are not editable there. Sensitive fields such as password hashes, remember tokens, and 2FA secrets are not exposed
-through editable form state.
+New admin users created through the admin panel are stored with `status = pending_activation`, no assigned roles, and a
+one-time activation token. The activation email contains a link under the configured admin panel path, for example
+`/admin/activate/{adminUser}/{token}` or `/secretAdmin/activate/{adminUser}/{token}`. After a successful activation the
+planned role is assigned, the admin status becomes `active`, and the token is marked as used.
+
+The activation link TTL is configurable:
+
+```dotenv
+ADMIN_ACTIVATION_TOKEN_TTL_HOURS=24
+```
+
+The configured value is clamped between 1 and 168 hours. Expired, used, or revoked activation links cannot activate the
+admin identity. Admins with `admin.users.create` can resend an activation email for pending admin identities; resending
+revokes the previous unused active token and keeps the same planned role.
+
+The resource does not implement deletion or password resets. Nickname and email are visible in the admin user resource,
+but are not editable there. Sensitive fields such as password hashes, remember tokens, activation token hashes, and 2FA
+secrets are not exposed through editable form state.
 
 `App\Application\Admin\AdminUserManagementGuard` prevents changes that would disable, delete, or de-role the last active
 `super_admin`. This keeps at least one active full-access admin identity available.
 
 Admin user management events are written to `storage/logs/admin.log` with actor and target context. The logger stores
-admin IDs, nicknames, statuses, role keys, and email hashes; it does not log raw email addresses, passwords, tokens, or
-2FA material.
+admin IDs, nicknames, statuses, role keys, and email hashes; it does not log raw email addresses, passwords, activation
+tokens, or 2FA material.
 
 ## Admin Role And Permission Management
 

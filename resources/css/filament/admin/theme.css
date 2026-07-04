@@ -13,3 +13,51 @@
 html {
     color-scheme: light dark;
 }
+
+.laac-admin-login-feedback {
+    border: 1px solid;
+    border-radius: 0.5rem;
+    padding: 0.75rem 1rem;
+}
+
+.laac-admin-login-feedback-danger {
+    background-color: color-mix(in srgb, var(--danger-50) 70%, transparent);
+    border-color: var(--danger-200);
+}
+
+.laac-admin-login-feedback-success {
+    background-color: color-mix(in srgb, var(--success-50) 70%, transparent);
+    border-color: var(--success-200);
+}
+
+.laac-admin-login-feedback-message {
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+}
+
+.laac-admin-login-feedback-danger .laac-admin-login-feedback-message {
+    color: var(--danger-600);
+}
+
+.laac-admin-login-feedback-success .laac-admin-login-feedback-message {
+    color: var(--success-700);
+}
+
+.dark .laac-admin-login-feedback-danger {
+    background-color: color-mix(in srgb, var(--danger-500) 10%, transparent);
+    border-color: color-mix(in srgb, var(--danger-500) 20%, transparent);
+}
+
+.dark .laac-admin-login-feedback-success {
+    background-color: color-mix(in srgb, var(--success-500) 10%, transparent);
+    border-color: color-mix(in srgb, var(--success-500) 20%, transparent);
+}
+
+.dark .laac-admin-login-feedback-danger .laac-admin-login-feedback-message {
+    color: var(--danger-400);
+}
+
+.dark .laac-admin-login-feedback-success .laac-admin-login-feedback-message {
+    color: var(--success-400);
+}

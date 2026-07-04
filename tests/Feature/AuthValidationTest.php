@@ -77,18 +77,18 @@ class AuthValidationTest extends TestCase
         ]);
     }
 
-    public function test_admin_user_creation_validator_accepts_active_or_disabled_status(): void
+    public function test_admin_user_creation_validator_accepts_safe_creation_statuses(): void
     {
         $validatedInput = $this->adminUserValidator()->validate([
             'nickname' => 'Admin_One',
             'email' => 'admin@example.com',
             'password' => 'CorrectHorseBatteryStaple123!',
             'password_confirmation' => 'CorrectHorseBatteryStaple123!',
-            'status' => AdminUserStatus::Disabled->value,
+            'status' => AdminUserStatus::PendingActivation->value,
         ]);
 
         $this->assertSame('Admin_One', $validatedInput['nickname']);
-        $this->assertSame(AdminUserStatus::Disabled->value, $validatedInput['status']);
+        $this->assertSame(AdminUserStatus::PendingActivation->value, $validatedInput['status']);
         $this->assertArrayNotHasKey('password_confirmation', $validatedInput);
     }
 

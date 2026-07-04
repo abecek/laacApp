@@ -8,6 +8,9 @@ use App\Application\Logging\Abstracts\DomainActivityLogger;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminRole;
 
+/**
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ */
 class AdminActivityLogger extends DomainActivityLogger
 {
     /**
@@ -93,6 +96,51 @@ class AdminActivityLogger extends DomainActivityLogger
             'actor' => $this->adminUserContext($actor),
             'target' => $this->adminUserContext($target),
             'roleKeys' => $roleKeys,
+        ]);
+    }
+
+    /**
+     * Record admin activation email delivery for a newly invited admin.
+     */
+    public function adminActivationEmailSent(AdminUser $actor, AdminUser $target, AdminRole $role): void
+    {
+        $this->info('admin_user.activation_email_sent', [
+            'actor' => $this->adminUserContext($actor),
+            'target' => $this->adminUserContext($target),
+            'role' => $this->adminRoleContext($role),
+        ]);
+    }
+
+    /**
+     * Record admin activation email resend requests.
+     */
+    public function adminActivationEmailResent(AdminUser $actor, AdminUser $target, AdminRole $role): void
+    {
+        $this->info('admin_user.activation_email_resent', [
+            'actor' => $this->adminUserContext($actor),
+            'target' => $this->adminUserContext($target),
+            'role' => $this->adminRoleContext($role),
+        ]);
+    }
+
+    /**
+     * Record a successful admin invitation activation.
+     */
+    public function adminActivated(AdminUser $adminUser): void
+    {
+        $this->info('admin_user.activated', [
+            ...$this->adminUserContext($adminUser),
+        ]);
+    }
+
+    /**
+     * Record failed admin activation attempts without logging raw token material.
+     */
+    public function adminActivationFailed(AdminUser $adminUser, string $reason): void
+    {
+        $this->info('admin_user.activation_failed', [
+            ...$this->adminUserContext($adminUser),
+            'reason' => $reason,
         ]);
     }
 

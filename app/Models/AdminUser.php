@@ -9,6 +9,7 @@ use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\AdminUserStatus;
 use App\Models\Auth\AdminRole;
+use App\Models\Auth\AdminUserActivationToken;
 use App\Models\Auth\AdminUserLoginEvent;
 use Database\Factories\AdminUserFactory;
 use Filament\Models\Contracts\FilamentUser;
@@ -140,6 +141,16 @@ class AdminUser extends Authenticatable implements FilamentUser, HasName
     public function loginEvents(): HasMany
     {
         return $this->hasMany(AdminUserLoginEvent::class);
+    }
+
+    /**
+     * One-time activation tokens issued for this admin identity.
+     *
+     * @return HasMany<AdminUserActivationToken, $this>
+     */
+    public function activationTokens(): HasMany
+    {
+        return $this->hasMany(AdminUserActivationToken::class);
     }
 
     /**

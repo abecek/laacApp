@@ -127,6 +127,7 @@ class AccountAuthModelTest extends TestCase
         ], array_column(PublicUserStatus::cases(), 'value'));
 
         $this->assertSame([
+            'pending_activation',
             'active',
             'disabled',
             'deleted',

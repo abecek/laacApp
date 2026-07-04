@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Admin\AdminActivationController;
 use App\Http\Controllers\Public\Account\PublicAccountAgreementAcceptController;
 use App\Http\Controllers\Public\Account\PublicAccountAgreementController;
 use App\Http\Controllers\Public\Account\PublicAccountDashboardController;
@@ -72,6 +73,8 @@ Route::get('/verify-email/resend', PublicEmailVerificationResendController::clas
     ->name('verification.resend.show');
 Route::get('/verify-email/{user}/{token}', PublicEmailVerificationController::class)
     ->name('verification.verify');
+Route::get('/{adminPanelPath}/activate/{adminUser}/{token}', AdminActivationController::class)
+    ->name('admin.activation.activate');
 Route::get('/news', PublicNewsIndexController::class)->name('news.index');
 Route::get('/news/{slug}', PublicNewsShowController::class)->name('news.show');
 Route::get('/changelog', PublicChangelogIndexController::class)->name('changelog.index');

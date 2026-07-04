@@ -5,6 +5,41 @@ declare(strict_types=1);
 return [
     /*
     |--------------------------------------------------------------------------
+    | Public Registration
+    |--------------------------------------------------------------------------
+    |
+    | Public registration is rate limited at the backend boundary. CAPTCHA is
+    | still planned separately, but the rate limiter must protect the action
+    | regardless of frontend behavior.
+    |
+    */
+
+    'registration' => [
+        'rate_limit_per_minute' => env('ACCOUNTS_REGISTRATION_RATE_LIMIT_PER_MINUTE', 5),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Email Verification
+    |--------------------------------------------------------------------------
+    |
+    | Verification tokens are stored as deterministic hashes. Notifications are
+    | sent synchronously for now. Future production deployments may choose to
+    | queue email notifications or route them through async infrastructure.
+    |
+    */
+
+    'email_verification' => [
+        'token_ttl_minutes' => env('ACCOUNTS_EMAIL_VERIFICATION_TOKEN_TTL_MINUTES', 1440),
+        'resend_cooldown_seconds' => env('ACCOUNTS_EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS', 60),
+        'resend_rate_limit_per_minute' => env(
+            'ACCOUNTS_EMAIL_VERIFICATION_RESEND_RATE_LIMIT_PER_MINUTE',
+            3,
+        ),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Public Account Login History
     |--------------------------------------------------------------------------
     |

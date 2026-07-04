@@ -2,8 +2,9 @@
 
 Milestone 5.0 defines the data model for future public and admin authentication. Milestone 5.1 adds the backend public
 registration action and the TFS provisioning boundary. Milestone 5.2 connects that action to a public Livewire
-registration form. These milestones intentionally do not implement login, password reset, email delivery, active CAPTCHA
-protection, 2FA flows, recovery-key flows, Filament resources, or real TFS account synchronization.
+registration form. Milestone 5.3 adds email verification, neutral resend, and public auth rate limiting. These
+milestones intentionally do not implement login, password reset, active CAPTCHA protection, 2FA flows, recovery-key flows,
+Filament resources, or real TFS account synchronization.
 
 ## Identity Boundaries
 
@@ -44,8 +45,41 @@ password through Laravel's hasher contract, writes only to the `app` database, a
 `App\Application\Account\Events\PublicUserRegistered`. Future email verification listeners can subscribe to that event.
 
 The public registration page is available at `/register` and renders through the theme resolver. The Livewire form calls
-the application registration action and shows a success message after account creation. It does not send activation email
-yet.
+the application registration action and shows a success message after account creation. The registration event sends an
+activation email through a notification listener.
+
+Public registration and email verification resend are rate limited by backend code. These limits are configured under
+`accounts.registration` and `accounts.email_verification`.
+
+## Email Verification
+
+Email verification uses `user_email_verification_tokens`.
+
+The table stores:
+
+- `user_id`
+- `token_hash`
+- `expires_at`
+- `used_at`
+- `revoked_at`
+- normal timestamps
+
+Raw verification tokens are high-entropy values and may only appear in activation URLs sent by email. The database
+stores only `hash('sha256', $rawToken)`. Raw tokens must never be logged.
+
+`used_at` means the token successfully activated an account. `revoked_at` means the token was invalidated, usually
+because a newer token was generated. A token is active only when it is unused, unrevoked, and not expired.
+
+Resend responses are intentionally neutral for missing, already active, banned, deleted, and successful pending-account
+outcomes. Backend rate limits and the pending-account resend cooldown return a generic retry-limit error.
+
+Email notifications are synchronous for now. Future production deployments may queue email notifications or make email
+delivery mode configurable for async workers, cron, or message brokers.
+
+Public email content must be prepared for localization. Hardcoded English-only notification text is acceptable only as a
+temporary technical placeholder during early milestones. Future production mail delivery should use translated templates
+per supported language, admin-editable mail templates, or a hybrid approach with code-defined defaults and admin
+overrides. Mail rendering must select the user's language when available and fall back to the default public language.
 
 Public statuses are represented by `App\Domain\Auth\PublicUserStatus`:
 
@@ -57,8 +91,8 @@ Public statuses are represented by `App\Domain\Auth\PublicUserStatus`:
 
 ## Admin Users
 
-Admin users are stored in a separate `admin_users` table and are represented by `App\Models\AdminUser`. This keeps public
-identities separate from future Filament/admin authentication.
+Admin users are stored in a separate `admin_users` table and are represented by `App\Models\AdminUser`. This keeps
+public identities separate from future Filament/admin authentication.
 
 Admin statuses are represented by `App\Domain\Auth\AdminUserStatus`:
 
@@ -94,8 +128,8 @@ Both public users and admin users include:
 - `two_factor_secret`
 - `two_factor_recovery_codes`
 
-No 2FA package is selected yet. Future implementation may use a dedicated package, but it must keep secrets protected and
-avoid exposing recovery codes in serialized output.
+No 2FA package is selected yet. Future implementation may use a dedicated package, but it must keep secrets protected
+and avoid exposing recovery codes in serialized output.
 
 ## Recovery Key Preparation
 
@@ -129,7 +163,6 @@ to deleting entries older than 30 days.
 The current auth foundation does not include:
 
 - public login routes
-- email verification mailers
 - active CAPTCHA integration
 - password reset flows
 - 2FA enrollment or challenge screens

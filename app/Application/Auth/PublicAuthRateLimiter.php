@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Auth;
+
+use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
+use Illuminate\Cache\RateLimiter;
+
+class PublicAuthRateLimiter
+{
+    private const int DECAY_SECONDS = 60;
+
+    /**
+     * Apply backend rate limiting to public auth forms independently from frontend behavior.
+     */
+    public function __construct(
+        private readonly PublicAuthConfiguration $authConfig,
+        private readonly RateLimiter $rateLimiter,
+    ) {}
+
+    /**
+     * Count and enforce registration attempts for a source IP.
+     *
+     * @throws PublicAuthRateLimitExceededException
+     */
+    public function hitRegistration(?string $ipAddress): void
+    {
+        $this->hit(
+            $this->registrationKey($ipAddress),
+            $this->authConfig->registrationRateLimitPerMinute(),
+        );
+    }
+
+    /**
+     * Count and enforce verification resend attempts for a source IP and email hash.
+     *
+     * @throws PublicAuthRateLimitExceededException
+     */
+    public function hitVerificationResend(?string $ipAddress, string $email): void
+    {
+        $this->hit(
+            $this->resendKey($ipAddress, $email),
+            $this->authConfig->resendRateLimitPerMinute(),
+        );
+    }
+
+    /**
+     * Apply a fixed-window limiter and hide implementation keys from callers.
+     *
+     * @throws PublicAuthRateLimitExceededException
+     */
+    private function hit(string $rateLimitKey, int $maximumAttempts): void
+    {
+        if ($this->rateLimiter->tooManyAttempts($rateLimitKey, $maximumAttempts)) {
+            throw new PublicAuthRateLimitExceededException(
+                $this->rateLimiter->availableIn($rateLimitKey),
+            );
+        }
+
+        $this->rateLimiter->hit($rateLimitKey, self::DECAY_SECONDS);
+    }
+
+    /**
+     * Build a stable registration limiter key for the current network source.
+     */
+    private function registrationKey(?string $ipAddress): string
+    {
+        return 'public-auth:register:'.($ipAddress ?: 'unknown');
+    }
+
+    /**
+     * Build a resend limiter key that avoids storing raw email addresses in cache keys.
+     */
+    private function resendKey(?string $ipAddress, string $email): string
+    {
+        return sprintf(
+            'public-auth:verification-resend:%s:%s',
+            $ipAddress ?: 'unknown',
+            hash('sha256', strtolower(trim($email))),
+        );
+    }
+}

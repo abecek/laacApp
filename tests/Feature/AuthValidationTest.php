@@ -36,7 +36,7 @@ class AuthValidationTest extends TestCase
         $this->assertArrayNotHasKey('password_confirmation', $validatedInput);
     }
 
-    public function test_public_user_registration_validator_rejects_duplicate_identity_and_invalid_profile_fields(): void
+    public function test_public_user_registration_validator_rejects_duplicate_identity_and_invalid_profile(): void
     {
         User::factory()->create([
             'nickname' => 'TakenKnight',
@@ -52,6 +52,20 @@ class AuthValidationTest extends TestCase
             'password_confirmation' => 'different',
             'country_code' => 'pol',
             'gender' => 'unknown',
+        ]);
+    }
+
+    public function test_public_user_registration_validator_rejects_unknown_country_code(): void
+    {
+        $this->expectException(ValidationException::class);
+
+        $this->publicUserValidator()->validate([
+            'nickname' => 'UnknownCountryKnight',
+            'email' => 'unknown-country@example.com',
+            'password' => 'CorrectHorseBatteryStaple123!',
+            'password_confirmation' => 'CorrectHorseBatteryStaple123!',
+            'country_code' => 'ZZ',
+            'gender' => 'male',
         ]);
     }
 

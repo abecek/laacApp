@@ -1,8 +1,13 @@
 @php
     /** @var array<string, string> $countryOptions */
+    /** @var array<string, string> $filteredCountryOptions */
     /** @var array<string, string> $genderOptions */
     /** @var array<string, string> $phoneCountryCodeOptions */
+    /** @var string $countrySearch */
+    /** @var string $selectedCountryCode */
+    /** @var string $selectedCountryLabel */
     /** @var bool $isRegistered */
+    /** @var string|null $rateLimitMessage */
 @endphp
 
 <div>
@@ -10,8 +15,22 @@
         <div class="rounded border border-emerald-700 bg-emerald-950/40 p-4 text-sm text-emerald-100">
             <p class="font-semibold text-emerald-200">Account created.</p>
             <p class="mt-2">
-                Your account is waiting for email activation. The activation email will be wired in a later milestone.
+                Your account is waiting for email activation. Check your mailbox for the activation link.
             </p>
+            <p class="mt-2">
+                <a
+                    class="text-emerald-200 underline hover:text-emerald-100"
+                    href="{{ route('verification.resend.show') }}"
+                >
+                    Request a new activation link
+                </a>
+            </p>
+        </div>
+    @endif
+
+    @if ($rateLimitMessage !== null)
+        <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+            {{ $rateLimitMessage }}
         </div>
     @endif
 
@@ -74,21 +93,18 @@
         </div>
 
         <div class="grid gap-4 md:grid-cols-2">
-            <label class="block text-sm">
-                <span class="font-semibold text-stone-200">Country</span>
-                <select
-                    class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                        outline-none transition focus:border-amber-300"
-                    wire:model="countryCode"
-                >
-                    @foreach ($countryOptions as $countryCode => $countryLabel)
-                        <option value="{{ $countryCode }}">{{ $countryLabel }}</option>
-                    @endforeach
-                </select>
-                @error('country_code')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
-                @enderror
-            </label>
+            <x-forms.searchable-option-picker
+                label="Country"
+                :selected-label="$selectedCountryLabel"
+                search-model="countrySearch"
+                :options="$filteredCountryOptions"
+                :selected-value="$selectedCountryCode"
+                select-action="selectCountry"
+                focus-action="prepareCountrySearch"
+                blur-action="restoreCountrySearch"
+                placeholder="Search country name or code"
+                error-name="country_code"
+            />
 
             <label class="block text-sm">
                 <span class="font-semibold text-stone-200">Gender</span>

@@ -6,6 +6,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Domain\Auth\PublicUserStatus;
+use App\Models\Auth\UserEmailVerificationToken;
 use App\Models\Auth\UserLoginEvent;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -72,6 +73,16 @@ class User extends Authenticatable
     public function loginEvents(): HasMany
     {
         return $this->hasMany(UserLoginEvent::class);
+    }
+
+    /**
+     * Link one-time email verification tokens issued for this public user.
+     *
+     * @return HasMany<UserEmailVerificationToken, $this>
+     */
+    public function emailVerificationTokens(): HasMany
+    {
+        return $this->hasMany(UserEmailVerificationToken::class);
     }
 
     /**

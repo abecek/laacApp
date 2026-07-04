@@ -43,6 +43,7 @@ class PublicUserRegistrationValidator
                 'string',
                 'size:2',
                 'regex:/^[A-Z]{2}$/',
+                $this->allowedCountryRule(),
             ],
             'gender' => ['required', 'string', $this->allowedGenderRule()],
             'phone_country_code' => [
@@ -58,6 +59,31 @@ class PublicUserRegistrationValidator
         unset($validatedInput['password_confirmation']);
 
         return $validatedInput;
+    }
+
+    /**
+     * Read selectable country codes from config so UI and backend validation share one catalog.
+     *
+     * @return list<string>
+     */
+    private function allowedCountryValues(): array
+    {
+        $configuredCountries = config('countries', []);
+
+        if (! is_array($configuredCountries)) {
+            return [];
+        }
+
+        /** @var array<string, string> $configuredCountries */
+        return array_keys($configuredCountries);
+    }
+
+    /**
+     * Build a Laravel in-rule from configured country identifiers without adding validation dependencies.
+     */
+    private function allowedCountryRule(): string
+    {
+        return 'in:'.implode(',', $this->allowedCountryValues());
     }
 
     /**

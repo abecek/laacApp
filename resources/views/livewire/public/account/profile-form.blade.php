@@ -17,14 +17,16 @@
         </div>
     @endif
 
-    <div class="grid gap-4 md:grid-cols-3">
-        <div class="rounded border border-stone-700 bg-stone-900/80 p-4">
+    <div class="grid gap-4 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+        <div class="min-w-0 rounded border border-stone-700 bg-stone-900/80 p-4">
             <p class="text-xs font-semibold uppercase tracking-wide text-stone-500">Nickname</p>
-            <p class="mt-2 text-sm font-semibold text-stone-100">{{ $user->nickname }}</p>
+            <p class="mt-2 break-words text-sm font-semibold text-stone-100">{{ $user->nickname }}</p>
         </div>
-        <div class="rounded border border-stone-700 bg-stone-900/80 p-4">
+        <div class="min-w-0 rounded border border-stone-700 bg-stone-900/80 p-4">
             <p class="text-xs font-semibold uppercase tracking-wide text-stone-500">Email</p>
-            <p class="mt-2 text-sm font-semibold text-stone-100">{{ $user->email }}</p>
+            <p class="mt-2 break-words text-sm font-semibold text-stone-100 [overflow-wrap:anywhere]">
+                {{ $user->email }}
+            </p>
         </div>
     </div>
 
@@ -98,20 +100,29 @@
             </label>
         </div>
 
-        <div class="flex items-center gap-3">
-            <button
-                class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
-                    transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
-                type="submit"
-                wire:loading.attr="disabled"
-                wire:target="save"
+        <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <a
+                class="text-sm font-medium text-amber-300 transition hover:text-amber-200"
+                href="{{ route('account.dashboard') }}"
             >
-                Save Profile
-            </button>
+                Back
+            </a>
 
-            <span class="text-sm text-stone-400" wire:loading wire:target="save">
-                Saving profile...
-            </span>
+            <div class="flex items-center gap-3 sm:justify-end">
+                <button
+                    class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
+                        transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+                    type="submit"
+                    wire:loading.attr="disabled"
+                    wire:target="save"
+                >
+                    Save Profile
+                </button>
+
+                <span class="text-sm text-stone-400" wire:loading wire:target="save">
+                    Saving profile...
+                </span>
+            </div>
         </div>
     </form>
 </div>

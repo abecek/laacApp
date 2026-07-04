@@ -1,0 +1,18 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Consent\Data;
+
+final readonly class RequiredAgreementData
+{
+    public function __construct(
+        public int $agreementId,
+        public int $agreementVersionId,
+        public string $key,
+        public string $title,
+        public string $version,
+        public string $body,
+    ) {}
+
+}

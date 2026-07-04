@@ -7,6 +7,7 @@ namespace App\Application\Account;
 use App\Application\Account\Data\RegisterPublicUserData;
 use App\Application\Account\Events\PublicUserRegistered;
 use App\Application\Auth\Validation\PublicUserRegistrationValidator;
+use App\Application\Consent\AcceptRequiredAgreements;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameAccount\GameAccountProvisionerInterface;
 use App\Domain\GameAccount\GameAccountProvisioningRequest;
@@ -32,6 +33,7 @@ class RegisterPublicUser
         private readonly DatabaseManager $databaseManager,
         private readonly Dispatcher $events,
         private readonly AccountActivityLogger $accountLogger,
+        private readonly AcceptRequiredAgreements $agreementAccepter,
     ) {}
 
     /**
@@ -67,6 +69,7 @@ class RegisterPublicUser
         );
 
         $this->accountLogger->publicUserRegistered($user);
+        $this->agreementAccepter->acceptCurrentRequiredForRegistration($user, null, null);
         $this->events->dispatch(new PublicUserRegistered($user));
 
         return $user;

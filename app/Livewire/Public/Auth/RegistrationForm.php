@@ -8,6 +8,8 @@ use App\Application\Account\RegisterPublicUser;
 use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
 use App\Application\Auth\PublicAuthRateLimiter;
 use App\Application\Auth\Validation\PublicAccountFieldRules;
+use App\Application\Consent\RequiredAgreementResolver;
+use App\Domain\Consent\AgreementKey;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
@@ -39,12 +41,15 @@ final class RegistrationForm extends Component
 
     private PublicAccountFieldRules $fieldRules;
 
+    private RequiredAgreementResolver $agreementResolver;
+
     /**
      * Resolve shared public account field options without serializing services into Livewire state.
      */
-    public function boot(PublicAccountFieldRules $fieldRules): void
+    public function boot(PublicAccountFieldRules $fieldRules, RequiredAgreementResolver $agreementResolver): void
     {
         $this->fieldRules = $fieldRules;
+        $this->agreementResolver = $agreementResolver;
     }
 
     /**
@@ -67,6 +72,7 @@ final class RegistrationForm extends Component
             'phoneCountryCodeOptions' => $this->phoneCountryCodeOptions(),
             'selectedCountryCode' => $this->countryCode,
             'selectedCountryLabel' => $this->countryOptionLabel($this->countryCode),
+            'serverRulesAgreement' => $this->agreementResolver->currentVersionForKey(AgreementKey::SERVER_RULES),
         ]);
     }
 

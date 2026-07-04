@@ -9,6 +9,7 @@
     /** @var bool $isRegistered */
     /** @var bool $acceptedServerRules */
     /** @var string|null $rateLimitMessage */
+    /** @var \App\Application\Consent\Data\RequiredAgreementData|null $serverRulesAgreement */
 @endphp
 
 <div>
@@ -176,6 +177,9 @@
                 >
                     Server Rules
                 </a>.
+                @if ($serverRulesAgreement !== null)
+                    <span class="text-stone-500">Version {{ $serverRulesAgreement->version }}.</span>
+                @endif
                 Future versions may open these rules in a modal window.
                 @error('accepted_server_rules')
                     <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>

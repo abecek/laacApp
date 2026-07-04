@@ -71,20 +71,29 @@
             Your password will change only after you confirm the link sent to your email address.
         </div>
 
-        <div class="flex items-center gap-3">
-            <button
-                class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
-                    transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
-                type="submit"
-                wire:loading.attr="disabled"
-                wire:target="requestPasswordChange"
+        <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <a
+                class="text-sm font-medium text-amber-300 transition hover:text-amber-200"
+                href="{{ route('account.dashboard') }}"
             >
-                Send Confirmation Email
-            </button>
+                Back
+            </a>
 
-            <span class="text-sm text-stone-400" wire:loading wire:target="requestPasswordChange">
-                Sending confirmation...
-            </span>
+            <div class="flex items-center gap-3 sm:justify-end">
+                <button
+                    class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
+                        transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+                    type="submit"
+                    wire:loading.attr="disabled"
+                    wire:target="requestPasswordChange"
+                >
+                    Send Confirmation Email
+                </button>
+
+                <span class="text-sm text-stone-400" wire:loading wire:target="requestPasswordChange">
+                    Sending confirmation...
+                </span>
+            </div>
         </div>
     </form>
 </div>

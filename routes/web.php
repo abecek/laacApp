@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Public\Account\PublicAccountAgreementAcceptController;
+use App\Http\Controllers\Public\Account\PublicAccountAgreementController;
 use App\Http\Controllers\Public\Account\PublicAccountDashboardController;
 use App\Http\Controllers\Public\Account\PublicAccountPasswordController;
 use App\Http\Controllers\Public\Account\PublicAccountProfileController;
@@ -23,6 +25,7 @@ use App\Http\Controllers\Public\Content\PublicNewsIndexController;
 use App\Http\Controllers\Public\Content\PublicNewsShowController;
 use App\Http\Controllers\Public\Server\PublicServerRulesController;
 use App\Http\Controllers\Public\Support\PublicSupportController;
+use App\Http\Middleware\EnsureRequiredAgreementsAccepted;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', PublicHomeController::class)->name('home');
@@ -41,11 +44,21 @@ Route::get('/reset-password/{user}/{token}', PublicPasswordResetShowController::
 Route::post('/reset-password/{user}/{token}', PublicPasswordResetController::class)
     ->middleware('guest')
     ->name('password.update');
-Route::get('/account', PublicAccountDashboardController::class)->middleware('auth')->name('account.dashboard');
-Route::get('/account/profile', PublicAccountProfileController::class)->middleware('auth')->name('account.profile.edit');
+Route::get('/account', PublicAccountDashboardController::class)
+    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+    ->name('account.dashboard');
+Route::get('/account/profile', PublicAccountProfileController::class)
+    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+    ->name('account.profile.edit');
 Route::get('/account/password', PublicAccountPasswordController::class)
-    ->middleware('auth')
+    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
     ->name('account.password.edit');
+Route::get('/account/agreements', PublicAccountAgreementController::class)
+    ->middleware('auth')
+    ->name('account.agreements.index');
+Route::post('/account/agreements', PublicAccountAgreementAcceptController::class)
+    ->middleware('auth')
+    ->name('account.agreements.accept');
 Route::get('/account/password/confirm/{user}/{token}', PublicPasswordChangeShowController::class)
     ->name('account.password.confirm.show');
 Route::post('/account/password/confirm/{user}/{token}', PublicPasswordChangeController::class)

@@ -24,6 +24,8 @@ production auth system because CAPTCHA, 2FA, recovery keys, and real TFS provisi
 - `/login` provides the public login form for active and email-verified accounts.
 - `/register` links to `/login` for users who already have active accounts.
 - `/account` provides an authenticated dashboard foundation.
+- Registration stores acceptance of the current Server Rules version when a versioned agreement exists.
+- Authenticated account pages redirect to `/account/agreements` when required agreement versions are missing.
 - `/forgot-password` provides a neutral guest password reset request form.
 - `/reset-password/{user}/{token}` shows a reset form and only changes the password on POST.
 
@@ -41,6 +43,14 @@ The current form collects:
 - optional phone number
 
 CAPTCHA is shown as a placeholder message only. It is not active yet.
+
+## Agreement Acceptance
+
+Registration requires the `Server Rules` checkbox. The current implementation stores the latest active required
+agreement version for Server Rules when it exists in the application database.
+
+The future modal flow must require users to open each agreement before the matching checkbox can be selected. Agreement
+acceptances are versioned so future required rules changes can be detected after login.
 
 ## Email Verification Tokens
 

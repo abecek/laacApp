@@ -61,7 +61,8 @@ class PublicAccountProfileTest extends TestCase
             ->assertSee('ProfileKnight')
             ->assertSee('profile@example.com')
             ->assertSee('Account Profile')
-            ->assertSee('>Back</a>', false);
+            ->assertSee('Back')
+            ->assertSee(route('account.dashboard'), false);
     }
 
     public function test_profile_form_updates_only_allowed_profile_fields(): void

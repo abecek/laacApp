@@ -6,6 +6,4 @@
     ])
 
     <livewire:public.account.profile-form />
-
-    @include('themes.main.partials.content.back-link', ['url' => route('account.dashboard')])
 </section>

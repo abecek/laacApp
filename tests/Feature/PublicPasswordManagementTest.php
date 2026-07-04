@@ -81,7 +81,7 @@ class PublicPasswordManagementTest extends TestCase
 
         $this->get(route('account.password.edit'))
             ->assertOk()
-            ->assertSee('>Back</a>', false)
+            ->assertSee('Back')
             ->assertSee(route('account.dashboard'), false);
     }
 

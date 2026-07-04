@@ -10,6 +10,7 @@ use App\Models\Auth\UserEmailVerificationToken;
 use App\Models\Auth\UserLoginEvent;
 use App\Models\Auth\UserPasswordChangeToken;
 use App\Models\Auth\UserPasswordResetToken;
+use App\Models\Consent\UserAgreementAcceptance;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -105,6 +106,16 @@ class User extends Authenticatable
     public function passwordResetTokens(): HasMany
     {
         return $this->hasMany(UserPasswordResetToken::class);
+    }
+
+    /**
+     * Link versioned agreement acceptances required for registration and post-login gates.
+     *
+     * @return HasMany<UserAgreementAcceptance, $this>
+     */
+    public function agreementAcceptances(): HasMany
+    {
+        return $this->hasMany(UserAgreementAcceptance::class);
     }
 
     /**

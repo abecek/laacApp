@@ -178,6 +178,19 @@ class AccountActivityLogger extends DomainActivityLogger
     }
 
     /**
+     * Record required agreement acceptances without storing agreement body text in the activity log.
+     *
+     * @param  list<int>  $agreementVersionIds
+     */
+    public function requiredAgreementsAccepted(User $user, array $agreementVersionIds): void
+    {
+        $this->info('public_user.required_agreements_accepted', [
+            ...$this->userContext($user),
+            'agreementVersionIds' => $agreementVersionIds,
+        ]);
+    }
+
+    /**
      * Keep user context useful for operators without including secrets or token material.
      *
      * @return array<string, mixed>

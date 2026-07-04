@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Public;
+namespace App\Http\Controllers\Public\Account;
 
 use App\Application\Theme\ResolveThemeView;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
 use Illuminate\Contracts\View\View;
 
-final class PublicEmailVerificationResendController extends PublicThemeController
+final class PublicAccountPasswordController extends PublicThemeController
 {
     /**
-     * Render the neutral resend verification page.
+     * Render the authenticated password change request form.
      */
     public function __invoke(ResolveThemeView $themeViews): View
     {
-        return $this->renderThemePage($themeViews, 'auth.resend-verification');
+        return $this->renderThemePage($themeViews, 'account.password.edit');
     }
 }

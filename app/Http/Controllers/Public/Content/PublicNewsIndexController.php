@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Public;
+namespace App\Http\Controllers\Public\Content;
 
 use App\Application\Theme\ResolveThemeView;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
 use Illuminate\Contracts\View\View;
 
-final class PublicHomeController extends PublicThemeController
+final class PublicNewsIndexController extends PublicThemeController
 {
     /**
-     * Render the public homepage shell while Livewire owns the dynamic latest news listing.
+     * Render the public news archive shell while Livewire owns pagination inside the listing.
      */
     public function __invoke(ResolveThemeView $themeViews): View
     {
-        return $this->renderThemePage($themeViews, 'home');
+        return $this->renderThemePage($themeViews, 'news.index');
     }
 }

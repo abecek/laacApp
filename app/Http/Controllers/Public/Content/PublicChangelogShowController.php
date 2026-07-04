@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Public;
+namespace App\Http\Controllers\Public\Content;
 
 use App\Application\Content\ShowPublicPost;
 use App\Application\Theme\ResolveThemeView;

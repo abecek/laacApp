@@ -2,24 +2,24 @@
 
 declare(strict_types=1);
 
-use App\Http\Controllers\Public\PublicAccountDashboardController;
-use App\Http\Controllers\Public\PublicAccountPasswordController;
-use App\Http\Controllers\Public\PublicChangelogIndexController;
-use App\Http\Controllers\Public\PublicChangelogShowController;
-use App\Http\Controllers\Public\PublicEmailVerificationController;
-use App\Http\Controllers\Public\PublicEmailVerificationResendController;
-use App\Http\Controllers\Public\PublicHomeController;
-use App\Http\Controllers\Public\PublicLoginController;
-use App\Http\Controllers\Public\PublicLogoutController;
-use App\Http\Controllers\Public\PublicNewsIndexController;
-use App\Http\Controllers\Public\PublicNewsShowController;
-use App\Http\Controllers\Public\PublicPasswordChangeController;
-use App\Http\Controllers\Public\PublicPasswordChangeShowController;
-use App\Http\Controllers\Public\PublicPasswordForgotController;
-use App\Http\Controllers\Public\PublicPasswordForgotSubmitController;
-use App\Http\Controllers\Public\PublicPasswordResetController;
-use App\Http\Controllers\Public\PublicPasswordResetShowController;
-use App\Http\Controllers\Public\PublicRegisterController;
+use App\Http\Controllers\Public\Account\PublicAccountDashboardController;
+use App\Http\Controllers\Public\Account\PublicAccountPasswordController;
+use App\Http\Controllers\Public\Account\PublicPasswordChangeController;
+use App\Http\Controllers\Public\Account\PublicPasswordChangeShowController;
+use App\Http\Controllers\Public\Auth\PublicEmailVerificationController;
+use App\Http\Controllers\Public\Auth\PublicEmailVerificationResendController;
+use App\Http\Controllers\Public\Auth\PublicLoginController;
+use App\Http\Controllers\Public\Auth\PublicLogoutController;
+use App\Http\Controllers\Public\Auth\PublicPasswordForgotController;
+use App\Http\Controllers\Public\Auth\PublicPasswordForgotSubmitController;
+use App\Http\Controllers\Public\Auth\PublicPasswordResetController;
+use App\Http\Controllers\Public\Auth\PublicPasswordResetShowController;
+use App\Http\Controllers\Public\Auth\PublicRegisterController;
+use App\Http\Controllers\Public\Content\PublicChangelogIndexController;
+use App\Http\Controllers\Public\Content\PublicChangelogShowController;
+use App\Http\Controllers\Public\Content\PublicHomeController;
+use App\Http\Controllers\Public\Content\PublicNewsIndexController;
+use App\Http\Controllers\Public\Content\PublicNewsShowController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', PublicHomeController::class)->name('home');

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Public;
+namespace App\Http\Controllers\Public\Account;
 
 use App\Application\Auth\ConfirmPublicUserPasswordChange;
 use App\Application\Auth\Exceptions\PasswordTokenExpiredException;

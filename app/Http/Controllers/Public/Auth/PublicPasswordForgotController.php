@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Public;
+namespace App\Http\Controllers\Public\Auth;
 
 use App\Application\Theme\ResolveThemeView;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
 use Illuminate\Contracts\View\View;
 
-final class PublicNewsIndexController extends PublicThemeController
+final class PublicPasswordForgotController extends PublicThemeController
 {
     /**
-     * Render the public news archive shell while Livewire owns pagination inside the listing.
+     * Render the guest forgot-password request form.
      */
     public function __invoke(ResolveThemeView $themeViews): View
     {
-        return $this->renderThemePage($themeViews, 'news.index');
+        return $this->renderThemePage($themeViews, 'auth.forgot-password');
     }
 }

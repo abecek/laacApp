@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Public;
+namespace App\Http\Controllers\Public\Auth;
 
 use App\Application\Account\AccountActivityLogger;
 use App\Http\Controllers\Abstracts\Controller;

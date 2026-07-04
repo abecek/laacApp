@@ -9,6 +9,9 @@ use App\Http\Controllers\Abstracts\Controller;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
+/**
+ * @SuppressWarnings("PHPMD.NumberOfChildren")
+ */
 abstract class PublicThemeController extends Controller
 {
     /**

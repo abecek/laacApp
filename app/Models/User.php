@@ -8,6 +8,8 @@ namespace App\Models;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\Auth\UserEmailVerificationToken;
 use App\Models\Auth\UserLoginEvent;
+use App\Models\Auth\UserPasswordChangeToken;
+use App\Models\Auth\UserPasswordResetToken;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -83,6 +85,26 @@ class User extends Authenticatable
     public function emailVerificationTokens(): HasMany
     {
         return $this->hasMany(UserEmailVerificationToken::class);
+    }
+
+    /**
+     * Link one-time confirmation tokens for authenticated password changes.
+     *
+     * @return HasMany<UserPasswordChangeToken, $this>
+     */
+    public function passwordChangeTokens(): HasMany
+    {
+        return $this->hasMany(UserPasswordChangeToken::class);
+    }
+
+    /**
+     * Link one-time password reset tokens issued through the guest reset flow.
+     *
+     * @return HasMany<UserPasswordResetToken, $this>
+     */
+    public function passwordResetTokens(): HasMany
+    {
+        return $this->hasMany(UserPasswordResetToken::class);
     }
 
     /**

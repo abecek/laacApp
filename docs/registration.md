@@ -1,8 +1,9 @@
 # Public Registration
 
 Milestone 5.2 connects the public registration backend foundation to the public theme through a Livewire form.
-Milestone 5.3 adds email verification, neutral resend, and backend rate limiting. It is still not a complete production
-auth system because login, CAPTCHA, password reset, and real TFS provisioning are not implemented yet.
+Milestone 5.3 adds email verification, neutral resend, and backend rate limiting. Milestone 5.4 adds login/logout.
+Milestone 5.5 adds the public account dashboard and password management foundation. It is still not a complete
+production auth system because CAPTCHA, 2FA, recovery keys, and real TFS provisioning are not implemented yet.
 
 ## Implemented
 
@@ -22,6 +23,9 @@ auth system because login, CAPTCHA, password reset, and real TFS provisioning ar
 - Resend submits are rate limited by backend code.
 - `/login` provides the public login form for active and email-verified accounts.
 - `/register` links to `/login` for users who already have active accounts.
+- `/account` provides an authenticated dashboard foundation.
+- `/forgot-password` provides a neutral guest password reset request form.
+- `/reset-password/{user}/{token}` shows a reset form and only changes the password on POST.
 
 ## Form Fields
 
@@ -92,10 +96,7 @@ is not touched.
 
 ## Not Implemented Yet
 
-- login/logout
 - CAPTCHA integration
 - real TFS account provisioning
-- password reset
 - 2FA enrollment
 - recovery key generation
-- public account dashboard

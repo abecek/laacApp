@@ -51,6 +51,13 @@
             @enderror
         </label>
 
+        <p class="text-sm text-stone-400">
+            Forgot your password?
+            <a class="text-amber-300 underline hover:text-amber-200" href="{{ route('password.request') }}">
+                Reset it here.
+            </a>
+        </p>
+
         <div class="flex items-center gap-3">
             <button
                 class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950

@@ -101,8 +101,8 @@ class AccountAuthModelTest extends TestCase
         $publicUser = User::factory()->create();
         $adminUser = AdminUser::factory()->create();
 
-        $this->assertInstanceOf(PublicUserStatus::class, $publicUser->status);
-        $this->assertSame(PublicUserStatus::Active, $publicUser->status);
+        $this->assertInstanceOf(PublicUserStatus::class, $publicUser->getAttribute('status'));
+        $this->assertSame(PublicUserStatus::Active, $publicUser->getAttribute('status'));
         $this->assertInstanceOf(AdminUserStatus::class, $adminUser->status);
         $this->assertSame(AdminUserStatus::Active, $adminUser->status);
     }

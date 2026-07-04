@@ -82,6 +82,45 @@ class PublicAuthRateLimiter
     }
 
     /**
+     * Count authenticated password change requests for the current user and source IP.
+     *
+     * @throws PublicAuthRateLimitExceededException
+     */
+    public function hitPasswordChangeRequest(int $userId, ?string $ipAddress): void
+    {
+        $this->hit(
+            $this->passwordChangeKey($userId, $ipAddress),
+            $this->authConfig->passwordChangeRateLimitPerMinute(),
+        );
+    }
+
+    /**
+     * Count forgot-password requests without storing raw email addresses in limiter keys.
+     *
+     * @throws PublicAuthRateLimitExceededException
+     */
+    public function hitPasswordResetRequest(?string $ipAddress, string $email): void
+    {
+        $this->hit(
+            $this->passwordResetRequestKey($ipAddress, $email),
+            $this->authConfig->passwordResetRequestRateLimitPerMinute(),
+        );
+    }
+
+    /**
+     * Count reset form submissions for a source, user, and raw URL token.
+     *
+     * @throws PublicAuthRateLimitExceededException
+     */
+    public function hitPasswordResetSubmit(?string $ipAddress, int $userId, string $rawToken): void
+    {
+        $this->hit(
+            $this->passwordResetSubmitKey($ipAddress, $userId, $rawToken),
+            $this->authConfig->passwordResetSubmitRateLimitPerMinute(),
+        );
+    }
+
+    /**
      * Apply a fixed-window limiter and hide implementation keys from callers.
      *
      * @throws PublicAuthRateLimitExceededException
@@ -126,6 +165,39 @@ class PublicAuthRateLimiter
             'public-auth:login:%s:%s',
             $ipAddress ?: 'unknown',
             hash('sha256', strtolower(trim($identifier))),
+        );
+    }
+
+    /**
+     * Build a password change limiter key from the authenticated user and current network source.
+     */
+    private function passwordChangeKey(int $userId, ?string $ipAddress): string
+    {
+        return sprintf('public-auth:password-change:%d:%s', $userId, $ipAddress ?: 'unknown');
+    }
+
+    /**
+     * Build a forgot-password limiter key without exposing the raw email.
+     */
+    private function passwordResetRequestKey(?string $ipAddress, string $email): string
+    {
+        return sprintf(
+            'public-auth:password-reset-request:%s:%s',
+            $ipAddress ?: 'unknown',
+            hash('sha256', strtolower(trim($email))),
+        );
+    }
+
+    /**
+     * Build a reset submit limiter key without storing the raw token.
+     */
+    private function passwordResetSubmitKey(?string $ipAddress, int $userId, string $rawToken): string
+    {
+        return sprintf(
+            'public-auth:password-reset-submit:%s:%d:%s',
+            $ipAddress ?: 'unknown',
+            $userId,
+            hash('sha256', $rawToken),
         );
     }
 }

@@ -30,13 +30,13 @@ class PublicUserRegistrationActionTest extends TestCase
         $this->assertSame('app', $user->getConnectionName());
         $this->assertSame('Knight_2026', $user->nickname);
         $this->assertSame('knight@example.com', $user->email);
-        $this->assertSame(PublicUserStatus::PendingEmailVerification, $user->status);
+        $this->assertSame(PublicUserStatus::PendingEmailVerification, $user->getAttribute('status'));
         $this->assertNull($user->email_verified_at);
-        $this->assertSame('PL', $user->country_code);
-        $this->assertSame('male', $user->gender);
-        $this->assertSame('+48', $user->phone_country_code);
-        $this->assertSame('123456789', $user->phone_number);
-        $this->assertNull($user->tfs_account_id);
+        $this->assertSame('PL', $user->getAttribute('country_code'));
+        $this->assertSame('male', $user->getAttribute('gender'));
+        $this->assertSame('+48', $user->getAttribute('phone_country_code'));
+        $this->assertSame('123456789', $user->getAttribute('phone_number'));
+        $this->assertNull($user->getAttribute('tfs_account_id'));
         $this->assertTrue(Hash::check('CorrectHorseBatteryStaple123!', $user->password));
 
         Event::assertDispatched(PublicUserRegistered::class);
@@ -56,7 +56,7 @@ class PublicUserRegistrationActionTest extends TestCase
             'email' => 'nogamewrite@example.com',
         ]));
 
-        $this->assertNull($user->tfs_account_id);
+        $this->assertNull($user->getAttribute('tfs_account_id'));
     }
 
     public function test_it_uses_the_game_account_provisioning_port_without_direct_game_database_access(): void
@@ -69,7 +69,7 @@ class PublicUserRegistrationActionTest extends TestCase
             'email' => 'provisioned@example.com',
         ]));
 
-        $this->assertSame(123, $user->tfs_account_id);
+        $this->assertSame(123, $user->getAttribute('tfs_account_id'));
         $this->assertTrue($fakeProvisioner->wasCalled);
         $this->assertInstanceOf(GameAccountProvisioningRequest::class, $fakeProvisioner->receivedRequest);
         $this->assertSame('ProvisionedKnight', $fakeProvisioner->receivedRequest->nickname);

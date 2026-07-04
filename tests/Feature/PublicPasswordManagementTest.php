@@ -1,0 +1,217 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Application\Auth\CreatePasswordChangeToken;
+use App\Application\Auth\CreatePasswordResetToken;
+use App\Application\Auth\Notifications\PublicPasswordChangeConfirmNotification;
+use App\Application\Auth\Notifications\PublicUserPasswordResetNotification;
+use App\Application\Auth\RequestPublicUserPasswordReset;
+use App\Domain\Auth\PublicUserStatus;
+use App\Livewire\Public\Auth\PasswordChangeForm;
+use App\Models\Auth\UserPasswordChangeToken;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class PublicPasswordManagementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_account_dashboard_requires_login_and_renders_public_user_summary(): void
+    {
+        $this->withoutVite();
+
+        $this->get(route('account.dashboard'))
+            ->assertRedirect(route('login.show'));
+
+        $this->actingAs($this->activeUser([
+            'email' => 'dashboard@example.com',
+            'nickname' => 'DashboardKnight',
+            'country_code' => 'PL',
+        ]));
+
+        $this->get(route('account.dashboard'))
+            ->assertOk()
+            ->assertSee('DashboardKnight')
+            ->assertSee('dashboard@example.com')
+            ->assertSee(route('account.password.edit'), false);
+    }
+
+    public function test_password_change_request_sends_confirmation_and_does_not_change_password_immediately(): void
+    {
+        Notification::fake();
+
+        $user = $this->activeUser(['email' => 'change@example.com']);
+        $this->actingAs($user);
+
+        Livewire::test(PasswordChangeForm::class)
+            ->set('currentPassword', 'CurrentPassword123!')
+            ->set('password', 'NewPassword123!')
+            ->set('passwordConfirmation', 'NewPassword123!')
+            ->call('requestPasswordChange')
+            ->assertSee('Confirmation email sent.')
+            ->assertSee('Your password will change only after you confirm that link.');
+
+        $user->refresh();
+
+        $this->assertTrue(Hash::check('CurrentPassword123!', $user->password));
+        $this->assertDatabaseHas('user_password_change_tokens', [
+            'user_id' => $user->getKey(),
+        ]);
+        $this->assertSame(1, UserPasswordChangeToken::query()->where('user_id', $user->getKey())->count());
+
+        Notification::assertSentTo($user, PublicPasswordChangeConfirmNotification::class);
+    }
+
+    public function test_password_change_rejects_invalid_current_password(): void
+    {
+        Notification::fake();
+
+        $user = $this->activeUser(['email' => 'wrong-current@example.com']);
+        $this->actingAs($user);
+
+        Livewire::test(PasswordChangeForm::class)
+            ->set('currentPassword', 'WrongPassword123!')
+            ->set('password', 'NewPassword123!')
+            ->set('passwordConfirmation', 'NewPassword123!')
+            ->call('requestPasswordChange')
+            ->assertSee('The current password is invalid.');
+
+        $this->assertSame(0, UserPasswordChangeToken::query()->where('user_id', $user->getKey())->count());
+        Notification::assertNothingSent();
+    }
+
+    public function test_password_change_get_does_not_change_password_and_post_confirms_it(): void
+    {
+        $user = $this->activeUser(['email' => 'confirm-change@example.com']);
+        $createdToken = $this->app->make(CreatePasswordChangeToken::class)->create(
+            $user,
+            Hash::make('ChangedPassword123!'),
+        );
+
+        $this->get(route('account.password.confirm.show', [$user, $createdToken->rawToken]))
+            ->assertOk()
+            ->assertSee('Confirm Password Change');
+
+        $this->assertTrue(Hash::check('CurrentPassword123!', $user->refresh()->password));
+
+        $this->post(route('account.password.confirm', [$user, $createdToken->rawToken]))
+            ->assertOk()
+            ->assertSee('Your password has been changed.');
+
+        $this->assertTrue(Hash::check('ChangedPassword123!', $user->refresh()->password));
+        $this->assertNotNull($createdToken->token->refresh()->used_at);
+    }
+
+    public function test_forgot_password_response_is_neutral_and_only_active_verified_users_receive_mail(): void
+    {
+        Notification::fake();
+
+        $activeUser = $this->activeUser(['email' => 'reset-active@example.com']);
+        $pendingUser = User::factory()->unverified()->create(['email' => 'reset-pending@example.com']);
+        $bannedUser = $this->activeUser([
+            'email' => 'reset-banned@example.com',
+            'status' => PublicUserStatus::Banned,
+        ]);
+
+        foreach (['missing@example.com', 'reset-pending@example.com', 'reset-banned@example.com'] as $email) {
+            $this->post(route('password.email'), ['email' => $email])
+                ->assertSessionHas('status', RequestPublicUserPasswordReset::NEUTRAL_MESSAGE);
+        }
+
+        $this->post(route('password.email'), ['email' => 'reset-active@example.com'])
+            ->assertSessionHas('status', RequestPublicUserPasswordReset::NEUTRAL_MESSAGE);
+
+        Notification::assertSentTo($activeUser, PublicUserPasswordResetNotification::class);
+        Notification::assertNotSentTo($pendingUser, PublicUserPasswordResetNotification::class);
+        Notification::assertNotSentTo($bannedUser, PublicUserPasswordResetNotification::class);
+    }
+
+    public function test_reset_get_does_not_change_password_and_post_resets_it(): void
+    {
+        $user = $this->activeUser(['email' => 'reset-post@example.com']);
+        $createdToken = $this->app->make(CreatePasswordResetToken::class)->create($user);
+
+        $this->get(route('password.reset', [$user, $createdToken->rawToken]))
+            ->assertOk()
+            ->assertSee('Reset Password');
+
+        $this->assertTrue(Hash::check('CurrentPassword123!', $user->refresh()->password));
+
+        $this->post(route('password.update', [$user, $createdToken->rawToken]), [
+            'password' => 'ResetPassword123!',
+            'password_confirmation' => 'ResetPassword123!',
+        ])
+            ->assertOk()
+            ->assertSee('Your password has been reset.');
+
+        $this->assertTrue(Hash::check('ResetPassword123!', $user->refresh()->password));
+        $this->assertNotNull($createdToken->token->refresh()->used_at);
+    }
+
+    public function test_successful_reset_revokes_pending_change_tokens(): void
+    {
+        $user = $this->activeUser(['email' => 'cross-reset@example.com']);
+        $changeToken = $this->app->make(CreatePasswordChangeToken::class)->create(
+            $user,
+            Hash::make('UnusedPassword123!'),
+        );
+        $resetToken = $this->app->make(CreatePasswordResetToken::class)->create($user);
+
+        $this->post(route('password.update', [$user, $resetToken->rawToken]), [
+            'password' => 'ResetPassword123!',
+            'password_confirmation' => 'ResetPassword123!',
+        ])->assertOk();
+
+        $this->assertNotNull($changeToken->token->refresh()->revoked_at);
+    }
+
+    public function test_successful_change_revokes_pending_reset_tokens(): void
+    {
+        $user = $this->activeUser(['email' => 'cross-change@example.com']);
+        $resetToken = $this->app->make(CreatePasswordResetToken::class)->create($user);
+        $changeToken = $this->app->make(CreatePasswordChangeToken::class)->create(
+            $user,
+            Hash::make('ChangedPassword123!'),
+        );
+
+        $this->post(route('account.password.confirm', [$user, $changeToken->rawToken]))
+            ->assertOk();
+
+        $this->assertNotNull($resetToken->token->refresh()->revoked_at);
+    }
+
+    public function test_password_management_rate_limits_are_enforced(): void
+    {
+        Cache::flush();
+        config()->set('accounts.password_reset.request_rate_limit_per_minute', 1);
+
+        $this->post(route('password.email'), ['email' => 'limited@example.com'])
+            ->assertSessionHas('status', RequestPublicUserPasswordReset::NEUTRAL_MESSAGE);
+
+        $this->post(route('password.email'), ['email' => 'limited@example.com'])
+            ->assertSessionHasErrors(['email']);
+    }
+
+    /**
+     * Create a verified active user with a known password for auth/password tests.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    private function activeUser(array $overrides = []): User
+    {
+        return User::factory()->create([
+            'email_verified_at' => now(),
+            'password' => Hash::make('CurrentPassword123!'),
+            'status' => PublicUserStatus::Active,
+            ...$overrides,
+        ]);
+    }
+}

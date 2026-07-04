@@ -56,6 +56,28 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Public Password Management
+    |--------------------------------------------------------------------------
+    |
+    | Authenticated password changes and guest password resets use hashed,
+    | one-time tokens. GET confirmation links only show forms or confirmation
+    | screens; POST requests perform the actual password update.
+    |
+    */
+
+    'password_change' => [
+        'token_ttl_minutes' => env('ACCOUNTS_PASSWORD_CHANGE_TOKEN_TTL_MINUTES', 60),
+        'request_rate_limit_per_minute' => env('ACCOUNTS_PASSWORD_CHANGE_RATE_LIMIT_PER_MINUTE', 3),
+    ],
+
+    'password_reset' => [
+        'token_ttl_minutes' => env('ACCOUNTS_PASSWORD_RESET_TOKEN_TTL_MINUTES', 60),
+        'request_rate_limit_per_minute' => env('ACCOUNTS_PASSWORD_RESET_RATE_LIMIT_PER_MINUTE', 3),
+        'submit_rate_limit_per_minute' => env('ACCOUNTS_PASSWORD_RESET_SUBMIT_RATE_LIMIT_PER_MINUTE', 5),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Public Account Login History
     |--------------------------------------------------------------------------
     |

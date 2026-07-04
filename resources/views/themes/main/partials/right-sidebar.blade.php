@@ -19,7 +19,7 @@
         @auth
             <a
                 class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
-                href="#"
+                href="{{ route('account.dashboard') }}"
             >
                 My Account
             </a>

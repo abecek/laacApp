@@ -4,8 +4,9 @@ Milestone 5.0 defines the data model for future public and admin authentication.
 registration action and the TFS provisioning boundary. Milestone 5.2 connects that action to a public Livewire
 registration form. Milestone 5.3 adds email verification, neutral resend, and public auth rate limiting. Milestone 5.4
 adds the public login/logout foundation, configurable login identifiers, failed-login rate limiting, and optional public
-login event recording. These milestones intentionally do not implement password reset, active CAPTCHA protection, 2FA
-flows, recovery-key flows, Filament resources, or real TFS account synchronization.
+login event recording. Milestone 5.5 adds the public account dashboard foundation, authenticated password change with
+email confirmation, and guest password reset. These milestones intentionally do not implement active CAPTCHA
+protection, 2FA flows, recovery-key flows, Filament resources, or real TFS account synchronization.
 
 ## Identity Boundaries
 
@@ -74,7 +75,56 @@ Successful login regenerates the session when a session store is available. Logo
 invalidates the session, and regenerates the CSRF token.
 
 The public sidebar is auth-aware. Guests see `Login` and `Register account`; authenticated public users see `My Account`
-and a POST `Logout` action. The current `My Account` link is a placeholder until the public account dashboard milestone.
+and a POST `Logout` action. `My Account` links to the authenticated public account dashboard.
+
+## Public Account Dashboard
+
+The public account dashboard is available at `/account` and requires the `web` guard. It is intentionally lightweight
+and shows only application-side account information:
+
+- nickname
+- email
+- status
+- country code
+- email verification state
+- TFS account placeholder
+- 2FA placeholder
+- recovery-key placeholder
+- password management link
+
+Profile editing, email changes, TFS account creation, 2FA setup, and recovery-key flows are intentionally not
+implemented yet.
+
+## Password Management
+
+Authenticated password changes and guest password resets are handled with one-time token tables in the `app` database:
+
+- `user_password_change_tokens`
+- `user_password_reset_tokens`
+
+Both token types store only deterministic token hashes. Raw tokens may only appear in email URLs and must never be
+stored or logged.
+
+Authenticated password changes store the future password as `new_password_hash` on the change token. That value is
+hidden on the model and must never be logged. The user's current password remains unchanged until the confirmation
+form is submitted.
+
+Email links do not mutate credentials by GET:
+
+- `GET /account/password/confirm/{user}/{token}` shows a password change confirmation page.
+- `POST /account/password/confirm/{user}/{token}` applies the pending password change.
+- `GET /reset-password/{user}/{token}` shows the guest password reset form.
+- `POST /reset-password/{user}/{token}` applies the new password.
+
+Forgot-password requests return a neutral response for missing, pending, suspended, banned, deleted, and successful
+eligible-account cases. Only active users with a verified email address receive a reset email.
+
+Successful authenticated password changes revoke pending password reset tokens for the same user. Successful guest
+password resets revoke pending authenticated password change tokens for the same user.
+
+Milestone 5.5.1 should add security notifications after successful password changes or resets. Future milestones should
+also invalidate other sessions when the session storage strategy supports it and define how web password changes
+synchronize with TFS account password representation after real game account provisioning exists.
 
 ## Email Verification
 
@@ -188,7 +238,6 @@ to deleting entries older than 30 days.
 The current auth foundation does not include:
 
 - active CAPTCHA integration
-- password reset flows
 - 2FA enrollment or challenge screens
 - recovery-key generation or recovery flows
 - login event listeners

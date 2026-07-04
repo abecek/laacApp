@@ -6,6 +6,9 @@ namespace App\Application\Auth;
 
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 
+/**
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ */
 final readonly class PublicAuthConfiguration
 {
     private const int MIN_TOKEN_TTL_MINUTES = 5;
@@ -143,6 +146,71 @@ final readonly class PublicAuthConfiguration
     public function publicLoginHistoryEnabled(): bool
     {
         return (bool) $this->config->get('accounts.public_login_history.enabled', true);
+    }
+
+    /**
+     * Return the normalized lifetime for authenticated password change confirmation tokens.
+     */
+    public function passwordChangeTokenTtlMinutes(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.password_change.token_ttl_minutes',
+            60,
+            self::MIN_TOKEN_TTL_MINUTES,
+            self::MAX_TOKEN_TTL_MINUTES,
+        );
+    }
+
+    /**
+     * Return the submit limit for authenticated password change requests by user and source IP.
+     */
+    public function passwordChangeRateLimitPerMinute(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.password_change.request_rate_limit_per_minute',
+            3,
+            self::MIN_RATE_LIMIT,
+            self::MAX_RATE_LIMIT,
+        );
+    }
+
+    /**
+     * Return the normalized lifetime for guest password reset tokens.
+     */
+    public function passwordResetTokenTtlMinutes(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.password_reset.token_ttl_minutes',
+            60,
+            self::MIN_TOKEN_TTL_MINUTES,
+            self::MAX_TOKEN_TTL_MINUTES,
+        );
+    }
+
+    /**
+     * Return the forgot-password submit limit by source IP and normalized email hash.
+     */
+    public function passwordResetRequestRateLimitPerMinute(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.password_reset.request_rate_limit_per_minute',
+            3,
+            self::MIN_RATE_LIMIT,
+            self::MAX_RATE_LIMIT,
+        );
+    }
+
+    /**
+     * Return the reset form submit limit by source IP, user, and token hash.
+     */
+    public function passwordResetSubmitRateLimitPerMinute(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.password_reset.submit_rate_limit_per_minute',
+            5,
+            self::MIN_RATE_LIMIT,
+            self::MAX_RATE_LIMIT,
+        );
     }
 
     /**

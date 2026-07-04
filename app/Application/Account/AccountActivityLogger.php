@@ -191,6 +191,25 @@ class AccountActivityLogger extends DomainActivityLogger
     }
 
     /**
+     * Record optional agreement preference changes without storing agreement body text.
+     */
+    public function optionalAgreementPreferenceUpdated(
+        User $user,
+        string $agreementKey,
+        int $agreementId,
+        int $agreementVersionId,
+        bool $isAccepted,
+    ): void {
+        $this->info('public_user.optional_agreement_preference_updated', [
+            ...$this->userContext($user),
+            'agreementKey' => $agreementKey,
+            'agreementId' => $agreementId,
+            'agreementVersionId' => $agreementVersionId,
+            'isAccepted' => $isAccepted,
+        ]);
+    }
+
+    /**
      * Keep user context useful for operators without including secrets or token material.
      *
      * @return array<string, mixed>

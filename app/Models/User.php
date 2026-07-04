@@ -11,6 +11,7 @@ use App\Models\Auth\UserLoginEvent;
 use App\Models\Auth\UserPasswordChangeToken;
 use App\Models\Auth\UserPasswordResetToken;
 use App\Models\Consent\UserAgreementAcceptance;
+use App\Models\Consent\UserAgreementPreference;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -116,6 +117,16 @@ class User extends Authenticatable
     public function agreementAcceptances(): HasMany
     {
         return $this->hasMany(UserAgreementAcceptance::class);
+    }
+
+    /**
+     * Link current optional agreement choices without deleting historical acceptance audit rows.
+     *
+     * @return HasMany<UserAgreementPreference, $this>
+     */
+    public function agreementPreferences(): HasMany
+    {
+        return $this->hasMany(UserAgreementPreference::class);
     }
 
     /**

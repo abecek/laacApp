@@ -56,6 +56,12 @@
                 >
                     Change Password
                 </a>
+                <a
+                    class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
+                    href="{{ route('account.agreement-preferences') }}"
+                >
+                    Agreement Preferences
+                </a>
                 <div class="rounded border border-stone-700 p-3">2FA setup placeholder</div>
                 <div class="rounded border border-stone-700 p-3">Recovery key placeholder</div>
             </div>

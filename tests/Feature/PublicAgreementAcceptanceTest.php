@@ -118,6 +118,11 @@ class PublicAgreementAcceptanceTest extends TestCase
             'user_id' => $user->id,
             'agreement_version_id' => $optionalVersion->id,
         ]);
+        $this->assertDatabaseHas('user_agreement_preferences', [
+            'user_id' => $user->id,
+            'agreement_version_id' => $optionalVersion->id,
+            'is_accepted' => true,
+        ]);
     }
 
     public function test_account_pages_redirect_to_required_agreement_gate_when_acceptance_is_missing(): void

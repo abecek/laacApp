@@ -7,6 +7,7 @@ use App\Http\Controllers\Public\Account\PublicAccountAgreementController;
 use App\Http\Controllers\Public\Account\PublicAccountDashboardController;
 use App\Http\Controllers\Public\Account\PublicAccountPasswordController;
 use App\Http\Controllers\Public\Account\PublicAccountProfileController;
+use App\Http\Controllers\Public\Account\PublicAgreementPreferenceController;
 use App\Http\Controllers\Public\Account\PublicPasswordChangeController;
 use App\Http\Controllers\Public\Account\PublicPasswordChangeShowController;
 use App\Http\Controllers\Public\Auth\PublicEmailVerificationController;
@@ -59,6 +60,9 @@ Route::get('/account/agreements', PublicAccountAgreementController::class)
 Route::post('/account/agreements', PublicAccountAgreementAcceptController::class)
     ->middleware('auth')
     ->name('account.agreements.accept');
+Route::get('/account/agreement-preferences', PublicAgreementPreferenceController::class)
+    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+    ->name('account.agreement-preferences');
 Route::get('/account/password/confirm/{user}/{token}', PublicPasswordChangeShowController::class)
     ->name('account.password.confirm.show');
 Route::post('/account/password/confirm/{user}/{token}', PublicPasswordChangeController::class)

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Consent;
 
 use App\Application\Account\AccountActivityLogger;
+use App\Domain\Consent\AgreementRequirement;
 use App\Models\Consent\AgreementVersion;
 use App\Models\User;
 use Illuminate\Database\DatabaseManager;
@@ -154,22 +155,54 @@ class AcceptRequiredAgreements
                         'user_agent' => $userAgent,
                     ],
                 );
+
+                if ($this->isOptionalVersion($agreementVersion)) {
+                    $user->agreementPreferences()->updateOrCreate(
+                        [
+                            'agreement_version_id' => (int) $agreementVersion->id,
+                        ],
+                        [
+                            'agreement_id' => (int) $agreementVersion->agreement_id,
+                            'is_accepted' => true,
+                            'changed_at' => now(),
+                        ],
+                    );
+                }
             }
         });
 
-        if ($agreementVersions !== []) {
+        $requiredVersions = array_values(array_filter(
+            $agreementVersions,
+            fn (AgreementVersion $agreementVersion): bool => ! $this->isOptionalVersion($agreementVersion),
+        ));
+        $optionalVersions = array_values(array_filter(
+            $agreementVersions,
+            fn (AgreementVersion $agreementVersion): bool => $this->isOptionalVersion($agreementVersion),
+        ));
+
+        if ($requiredVersions !== []) {
             $this->accountLogger->requiredAgreementsAccepted(
                 $user,
                 array_map(
                     static fn (AgreementVersion $agreementVersion): int => (int) $agreementVersion->id,
-                    $agreementVersions,
+                    $requiredVersions,
                 ),
+            );
+        }
+
+        foreach ($optionalVersions as $agreementVersion) {
+            $this->accountLogger->optionalAgreementPreferenceUpdated(
+                $user,
+                (string) $agreementVersion->agreement->key,
+                (int) $agreementVersion->agreement_id,
+                (int) $agreementVersion->id,
+                true,
             );
         }
     }
 
     /**
-     * Resolve accepted optional versions by intersecting checkbox intent with server-selected current optional versions.
+     * Resolve accepted optional versions by intersecting checkbox intent with server-selected optional versions.
      *
      * @param  array<int, mixed>  $acceptedVersionIds
      * @return list<AgreementVersion>
@@ -205,5 +238,13 @@ class AcceptRequiredAgreements
         }
 
         return array_values(array_unique($normalizedIds));
+    }
+
+    /**
+     * Detect optional agreement versions so their current preference can be stored separately from audit history.
+     */
+    private function isOptionalVersion(AgreementVersion $agreementVersion): bool
+    {
+        return $agreementVersion->agreement->getRawOriginal('requirement') === AgreementRequirement::Optional->value;
     }
 }

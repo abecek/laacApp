@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\Application\Auth\Listeners;
 
 use App\Application\Admin\AdminActivityLogger;
+use App\Application\Admin\RecordAdminUserActivity;
+use App\Domain\Auth\AdminUserActivityType;
 use App\Models\AdminUser;
-use App\Models\Auth\AdminUserLoginEvent;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Http\Request;
 
@@ -18,6 +19,7 @@ class RecordAdminUserLoginEvent
     public function __construct(
         private readonly Request $request,
         private readonly AdminActivityLogger $activityLogger,
+        private readonly RecordAdminUserActivity $adminUserActivity,
     ) {}
 
     /**
@@ -31,12 +33,11 @@ class RecordAdminUserLoginEvent
 
         $ipAddress = $this->request->ip() ?? '0.0.0.0';
 
-        AdminUserLoginEvent::query()->create([
-            'admin_user_id' => $event->user->getKey(),
-            'ip_address' => $ipAddress,
-            'user_agent' => $this->request->userAgent(),
-            'logged_in_at' => now(),
-        ]);
+        $this->adminUserActivity->recordForAdminUser(
+            $event->user,
+            AdminUserActivityType::LoginSucceeded,
+            $event->user,
+        );
 
         $this->activityLogger->adminLoginSucceeded($event->user, $ipAddress);
     }

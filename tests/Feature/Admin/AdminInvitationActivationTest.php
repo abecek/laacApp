@@ -10,10 +10,12 @@ use App\Application\Admin\InviteAdminUser;
 use App\Application\Admin\Notifications\AdminUserActivationNotification;
 use App\Application\Admin\ResendAdminActivation;
 use App\Domain\Auth\AdminRoleKey;
+use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Auth\AdminUserStatus;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminRole;
 use App\Models\Auth\AdminUserActivationToken;
+use App\Models\Auth\AdminUserActivityEvent;
 use Database\Seeders\AdminRoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -50,6 +52,12 @@ class AdminInvitationActivationTest extends TestCase
         ]);
 
         Notification::assertSentTo($adminUser, AdminUserActivationNotification::class);
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $actor->getKey(),
+            'activity_type' => AdminUserActivityType::AdminUserCreated->value,
+            'target_type' => 'admin_user',
+            'target_id' => $adminUser->getKey(),
+        ]);
     }
 
     public function test_activation_assigns_planned_role_and_consumes_token_once(): void
@@ -62,6 +70,12 @@ class AdminInvitationActivationTest extends TestCase
         $this->assertSame(AdminUserStatus::Active->value, $activatedAdminUser->getRawOriginal('status'));
         $this->assertTrue($activatedAdminUser->roles()->whereKey($this->superAdminRole()->getKey())->exists());
         $this->assertNotNull(AdminUserActivationToken::query()->firstOrFail()->used_at);
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => null,
+            'activity_type' => AdminUserActivityType::ActivationSucceeded->value,
+            'target_type' => 'admin_user',
+            'target_id' => $activatedAdminUser->getKey(),
+        ]);
 
         $this->expectException(ValidationException::class);
 
@@ -88,6 +102,12 @@ class AdminInvitationActivationTest extends TestCase
 
         $this->assertSame(AdminUserStatus::PendingActivation->value, $adminUser->getRawOriginal('status'));
         $this->assertFalse($adminUser->roles()->exists());
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => null,
+            'activity_type' => AdminUserActivityType::ActivationFailed->value,
+            'target_type' => 'admin_user',
+            'target_id' => $adminUser->getKey(),
+        ]);
     }
 
     public function test_expired_activation_route_redirects_to_login_with_visible_message(): void
@@ -118,6 +138,19 @@ class AdminInvitationActivationTest extends TestCase
         $this->assertDatabaseCount('admin_user_activation_tokens', 2);
         $this->assertNotNull($oldToken->token->refresh()->revoked_at);
         Notification::assertSentTo($adminUser, AdminUserActivationNotification::class);
+
+        $event = AdminUserActivityEvent::query()
+            ->where('activity_type', AdminUserActivityType::AdminUserActivationResent->value)
+            ->firstOrFail();
+
+        $this->assertSame($actor->getKey(), $event->actor_admin_user_id);
+        $this->assertSame('admin_user', $event->target_type);
+        $this->assertSame($adminUser->getKey(), $event->target_id);
+
+        $context = json_decode((string) $event->getRawOriginal('context'), true);
+
+        $this->assertIsArray($context);
+        $this->assertSame([AdminRoleKey::SuperAdmin->value], $context['role_keys']);
     }
 
     public function test_replaced_activation_link_redirects_to_login_with_visible_message(): void

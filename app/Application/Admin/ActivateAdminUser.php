@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Admin;
 
+use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Auth\AdminUserStatus;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminUserActivationToken;
@@ -20,6 +21,7 @@ class ActivateAdminUser
         private readonly CreateAdminActivationToken $activationTokens,
         private readonly DatabaseManager $databaseManager,
         private readonly AdminActivityLogger $adminLogger,
+        private readonly RecordAdminUserActivity $adminUserActivity,
     ) {}
 
     /**
@@ -41,7 +43,7 @@ class ActivateAdminUser
         $token = $this->findToken($adminUser, $rawToken);
 
         if (now()->greaterThanOrEqualTo($token->expires_at)) {
-            $this->adminLogger->adminActivationFailed($adminUser, 'expired_token');
+            $this->recordActivationFailed($adminUser, 'expired_token');
 
             throw ValidationException::withMessages([
                 'token' => 'This admin activation link has expired.',
@@ -66,6 +68,11 @@ class ActivateAdminUser
         );
 
         $this->adminLogger->adminActivated($activatedAdmin);
+        $this->adminUserActivity->recordForAdminUser(
+            null,
+            AdminUserActivityType::ActivationSucceeded,
+            $activatedAdmin,
+        );
 
         return $activatedAdmin;
     }
@@ -86,7 +93,7 @@ class ActivateAdminUser
             ->first();
 
         if ($token === null) {
-            $this->adminLogger->adminActivationFailed($adminUser, 'invalid_token');
+            $this->recordActivationFailed($adminUser, 'invalid_token');
 
             throw ValidationException::withMessages([
                 'token' => 'This admin activation link is invalid.',
@@ -94,7 +101,7 @@ class ActivateAdminUser
         }
 
         if ($token->revoked_at !== null) {
-            $this->adminLogger->adminActivationFailed($adminUser, 'revoked_token');
+            $this->recordActivationFailed($adminUser, 'revoked_token');
 
             throw ValidationException::withMessages([
                 'token' => 'This admin activation link has been replaced. Please use the latest activation email.',
@@ -102,7 +109,7 @@ class ActivateAdminUser
         }
 
         if ($token->used_at !== null) {
-            $this->adminLogger->adminActivationFailed($adminUser, 'used_token');
+            $this->recordActivationFailed($adminUser, 'used_token');
 
             throw ValidationException::withMessages([
                 'token' => 'This admin activation link has already been used.',
@@ -123,5 +130,19 @@ class ActivateAdminUser
             ->whereNull('used_at')
             ->whereNull('revoked_at')
             ->update(['revoked_at' => now()]);
+    }
+
+    /**
+     * Record failed activation attempts without raw token material and without requiring an actor.
+     */
+    private function recordActivationFailed(AdminUser $adminUser, string $reason): void
+    {
+        $this->adminLogger->adminActivationFailed($adminUser, $reason);
+        $this->adminUserActivity->recordForAdminUser(
+            null,
+            AdminUserActivityType::ActivationFailed,
+            $adminUser,
+            ['reason' => $reason],
+        );
     }
 }

@@ -7,6 +7,7 @@ namespace App\Application\Admin;
 use App\Application\Admin\Notifications\AdminUserActivationNotification;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
+use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Auth\AdminUserStatus;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminRole;
@@ -14,6 +15,9 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 class InviteAdminUser
 {
     /**
@@ -24,6 +28,7 @@ class InviteAdminUser
         private readonly CreateAdminActivationToken $activationTokens,
         private readonly DatabaseManager $databaseManager,
         private readonly AdminActivityLogger $adminLogger,
+        private readonly RecordAdminUserActivity $adminUserActivity,
     ) {}
 
     /**
@@ -50,6 +55,15 @@ class InviteAdminUser
         if ($actor instanceof AdminUser) {
             $this->adminLogger->adminUserCreated($actor, $adminUser);
             $this->adminLogger->adminActivationEmailSent($actor, $adminUser, $role);
+            $this->adminUserActivity->recordForAdminUser(
+                $actor,
+                AdminUserActivityType::AdminUserCreated,
+                $adminUser,
+                [
+                    'role_key' => $role->key,
+                    'role_keys' => [$role->key],
+                ],
+            );
         }
 
         return $adminUser;

@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Auth;
+
+enum AdminUserActivityType: string
+{
+    case LoginSucceeded = 'login.succeeded';
+    case ActivationSucceeded = 'activation.succeeded';
+    case ActivationFailed = 'activation.failed';
+    case AdminUserViewed = 'admin_user.viewed';
+    case AdminUserCreated = 'admin_user.created';
+    case AdminUserUpdated = 'admin_user.updated';
+    case AdminUserStatusChanged = 'admin_user.status_changed';
+    case AdminUserRolesSynced = 'admin_user.roles_synced';
+    case AdminUserActivationResent = 'admin_user.activation_resent';
+    case RoleViewed = 'role.viewed';
+    case RoleCreated = 'role.created';
+    case RoleUpdated = 'role.updated';
+    case RoleDeleted = 'role.deleted';
+    case RolePermissionsSynced = 'role.permissions_synced';
+    case PermissionViewed = 'permission.viewed';
+}

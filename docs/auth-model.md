@@ -48,8 +48,8 @@ rules.
 
 Consent management supports the initial versioned storage model through `agreements`, `agreement_versions`, and
 `user_agreement_acceptances`. A user cannot check an agreement box until they open the modal window for that agreement.
-The system may define multiple agreements, each with its own version, title, content, mandatory/optional flag, and active
-state.
+The system may define multiple agreements, each with its own version, title, content, mandatory/optional flag, and
+active state.
 
 During login, the account flow verifies whether the user has accepted all currently required agreements in their latest
 active versions before creating a session. Missing required agreements block login instead of creating an authenticated
@@ -308,9 +308,11 @@ store only a hash, and enforce the configured usage cooldown.
 Login audit storage is split by identity type:
 
 - `users_login_events`
-- `admin_users_login_events`
+- `admin_user_activity_events`
 
-Both tables store the related identity ID, IP address, user agent, `logged_in_at`, and normal timestamps.
+Public login events store the related public identity ID, IP address, user agent, `logged_in_at`, and normal
+timestamps. Admin login history is represented as `login.succeeded` rows in `admin_user_activity_events`, where
+`created_at` is the login timestamp and request identifiers are stored only as hashes.
 
 Public login history recording is configurable and currently runs during successful public login. The future cleanup
 task should keep only the configured number of newest events per user and run at most once per day.

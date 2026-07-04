@@ -6,6 +6,8 @@ namespace App\Filament\Resources\AdminRoles\Pages;
 
 use App\Application\Admin\AdminActivityLogger;
 use App\Application\Admin\AdminRoleManagementGuard;
+use App\Application\Admin\RecordAdminUserActivity;
+use App\Domain\Auth\AdminUserActivityType;
 use App\Filament\Resources\AdminRoles\AdminRoleResource;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminPermission;
@@ -103,6 +105,13 @@ class EditAdminRole extends EditRecord
         }
 
         app(AdminActivityLogger::class)->adminRoleUpdated($actor, $role, $changedFields);
+        app(RecordAdminUserActivity::class)->record(
+            $actor,
+            AdminUserActivityType::RoleUpdated,
+            'admin_role',
+            $role->getKey(),
+            ['changed_fields' => $changedFields],
+        );
     }
 
     /**
@@ -125,6 +134,16 @@ class EditAdminRole extends EditRecord
             ->all();
 
         app(AdminActivityLogger::class)->adminRolePermissionsUpdated($actor, $role, $permissionKeys);
+        app(RecordAdminUserActivity::class)->record(
+            $actor,
+            AdminUserActivityType::RolePermissionsSynced,
+            'admin_role',
+            $role->getKey(),
+            [
+                'permission_ids' => array_map('intval', $permissionIds),
+                'permission_keys' => $permissionKeys,
+            ],
+        );
     }
 
     /**
@@ -139,5 +158,12 @@ class EditAdminRole extends EditRecord
         }
 
         app(AdminActivityLogger::class)->adminRoleDeleted($actor, $role);
+        app(RecordAdminUserActivity::class)->record(
+            $actor,
+            AdminUserActivityType::RoleDeleted,
+            'admin_role',
+            $role->getKey(),
+            ['role_key' => $role->key],
+        );
     }
 }

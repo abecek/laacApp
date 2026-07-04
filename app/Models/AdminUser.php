@@ -7,10 +7,11 @@ namespace App\Models;
 use App\Application\Admin\AdminActivityLogger;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
+use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Auth\AdminUserStatus;
 use App\Models\Auth\AdminRole;
 use App\Models\Auth\AdminUserActivationToken;
-use App\Models\Auth\AdminUserLoginEvent;
+use App\Models\Auth\AdminUserActivityEvent;
 use Database\Factories\AdminUserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasName;
@@ -18,6 +19,7 @@ use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -134,13 +136,25 @@ class AdminUser extends Authenticatable implements FilamentUser, HasName
     }
 
     /**
-     * Link future mandatory admin-login audit records to this admin identity.
+     * Link audit records where this admin identity performed the action.
      *
-     * @return HasMany<AdminUserLoginEvent, $this>
+     * @return HasMany<AdminUserActivityEvent, $this>
      */
-    public function loginEvents(): HasMany
+    public function activityEvents(): HasMany
     {
-        return $this->hasMany(AdminUserLoginEvent::class);
+        return $this->hasMany(AdminUserActivityEvent::class, 'actor_admin_user_id');
+    }
+
+    /**
+     * Resolve the newest successful admin login event for table and detail views.
+     *
+     * @return HasOne<AdminUserActivityEvent, $this>
+     */
+    public function latestLoginActivityEvent(): HasOne
+    {
+        return $this->hasOne(AdminUserActivityEvent::class, 'actor_admin_user_id')
+            ->where('activity_type', AdminUserActivityType::LoginSucceeded->value)
+            ->latestOfMany();
     }
 
     /**

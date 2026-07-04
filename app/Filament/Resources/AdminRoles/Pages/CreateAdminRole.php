@@ -6,6 +6,8 @@ namespace App\Filament\Resources\AdminRoles\Pages;
 
 use App\Application\Admin\AdminActivityLogger;
 use App\Application\Admin\AdminRoleManagementGuard;
+use App\Application\Admin\RecordAdminUserActivity;
+use App\Domain\Auth\AdminUserActivityType;
 use App\Filament\Resources\AdminRoles\AdminRoleResource;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminPermission;
@@ -55,6 +57,13 @@ class CreateAdminRole extends CreateRecord
         }
 
         app(AdminActivityLogger::class)->adminRoleCreated($actor, $role);
+        app(RecordAdminUserActivity::class)->record(
+            $actor,
+            AdminUserActivityType::RoleCreated,
+            'admin_role',
+            $role->getKey(),
+            ['role_key' => $role->key],
+        );
     }
 
     /**
@@ -77,5 +86,15 @@ class CreateAdminRole extends CreateRecord
             ->all();
 
         app(AdminActivityLogger::class)->adminRolePermissionsUpdated($actor, $role, $permissionKeys);
+        app(RecordAdminUserActivity::class)->record(
+            $actor,
+            AdminUserActivityType::RolePermissionsSynced,
+            'admin_role',
+            $role->getKey(),
+            [
+                'permission_ids' => array_map('intval', $permissionIds),
+                'permission_keys' => $permissionKeys,
+            ],
+        );
     }
 }

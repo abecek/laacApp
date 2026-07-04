@@ -14,20 +14,28 @@ return new class extends Migration
     protected $connection = 'app';
 
     /**
-     * Create the admin-user login history table for mandatory future audit logging.
+     * Create immutable admin-user activity audit events for panel actions.
      */
     public function up(): void
     {
-        Schema::create('admin_users_login_events', function (Blueprint $table): void {
+        Schema::create('admin_user_activity_events', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('admin_user_id')->constrained('admin_users')->cascadeOnDelete();
-            $table->string('ip_address', 45);
-            $table->string('user_agent', 1024)->nullable();
-            $table->timestamp('logged_in_at');
-            $table->timestamps();
+            $table->foreignId('actor_admin_user_id')->nullable()->constrained('admin_users')->nullOnDelete();
+            $table->string('activity_type', 128);
+            $table->string('target_type', 128)->nullable();
+            $table->unsignedBigInteger('target_id')->nullable();
+            $table->json('context')->nullable();
+            $table->string('ip_address_hash', 64)->nullable();
+            $table->string('user_agent_hash', 64)->nullable();
+            $table->timestamp('created_at')->nullable();
 
-            $table->index(['admin_user_id', 'logged_in_at']);
-            $table->index('logged_in_at');
+            $table->index(
+                ['actor_admin_user_id', 'activity_type', 'created_at'],
+                'admin_activity_actor_type_created_idx',
+            );
+            $table->index(['activity_type', 'created_at'], 'admin_activity_type_created_idx');
+            $table->index(['target_type', 'target_id', 'created_at'], 'admin_activity_target_created_idx');
+            $table->index('created_at', 'admin_activity_created_idx');
         });
     }
 
@@ -36,6 +44,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('admin_users_login_events');
+        Schema::dropIfExists('admin_user_activity_events');
     }
 };

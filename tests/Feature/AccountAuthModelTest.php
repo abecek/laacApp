@@ -7,7 +7,7 @@ namespace Tests\Feature;
 use App\Domain\Auth\AdminUserStatus;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\AdminUser;
-use App\Models\Auth\AdminUserLoginEvent;
+use App\Models\Auth\AdminUserActivityEvent;
 use App\Models\Auth\UserLoginEvent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -77,15 +77,20 @@ class AccountAuthModelTest extends TestCase
             'updated_at',
         ]));
 
-        $this->assertTrue($schema->hasColumns('admin_users_login_events', [
+        $this->assertTrue($schema->hasColumns('admin_user_activity_events', [
             'id',
-            'admin_user_id',
-            'ip_address',
-            'user_agent',
-            'logged_in_at',
+            'actor_admin_user_id',
+            'activity_type',
+            'target_type',
+            'target_id',
+            'context',
+            'ip_address_hash',
+            'user_agent_hash',
             'created_at',
-            'updated_at',
         ]));
+
+        $this->assertFalse($schema->hasColumn('admin_user_activity_events', 'logged_in_at'));
+        $this->assertFalse($schema->hasColumn('admin_user_activity_events', 'updated_at'));
     }
 
     public function test_models_use_the_application_database_connection(): void
@@ -93,7 +98,7 @@ class AccountAuthModelTest extends TestCase
         $this->assertSame('app', (new User)->getConnectionName());
         $this->assertSame('app', (new AdminUser)->getConnectionName());
         $this->assertSame('app', (new UserLoginEvent)->getConnectionName());
-        $this->assertSame('app', (new AdminUserLoginEvent)->getConnectionName());
+        $this->assertSame('app', (new AdminUserActivityEvent)->getConnectionName());
     }
 
     public function test_factories_create_public_and_admin_users_with_typed_statuses(): void
@@ -110,10 +115,10 @@ class AccountAuthModelTest extends TestCase
     public function test_login_event_models_relate_to_their_own_identity_tables(): void
     {
         $publicLoginEvent = UserLoginEvent::factory()->create();
-        $adminLoginEvent = AdminUserLoginEvent::factory()->create();
+        $adminActivityEvent = AdminUserActivityEvent::factory()->create();
 
         $this->assertInstanceOf(User::class, $publicLoginEvent->user);
-        $this->assertInstanceOf(AdminUser::class, $adminLoginEvent->adminUser);
+        $this->assertInstanceOf(AdminUser::class, $adminActivityEvent->actorAdminUser);
     }
 
     public function test_status_enums_define_the_planned_account_states(): void

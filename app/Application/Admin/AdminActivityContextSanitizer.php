@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Admin;
+
+class AdminActivityContextSanitizer
+{
+    /**
+     * @var list<string>
+     */
+    private const ALLOWED_KEYS = [
+        'changed_fields',
+        'from_status',
+        'permission_ids',
+        'permission_keys',
+        'reason',
+        'role_ids',
+        'role_key',
+        'role_keys',
+        'target_admin_user_id',
+        'to_status',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    private const FORBIDDEN_KEY_PARTS = [
+        'email',
+        'password',
+        'remember_token',
+        'secret',
+        'token',
+        'two_factor',
+    ];
+
+    /**
+     * Keep audit context intentionally small and free from credentials, tokens, or full model payloads.
+     *
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>
+     */
+    public function sanitize(array $context): array
+    {
+        $sanitized = [];
+
+        foreach ($context as $key => $value) {
+            if (! $this->isAllowedKey((string) $key)) {
+                continue;
+            }
+
+            if (! $this->isSafeValue($value)) {
+                continue;
+            }
+
+            $sanitized[(string) $key] = $value;
+        }
+
+        return $sanitized;
+    }
+
+    /**
+     * Require explicit keys and reject sensitive names even if a future allowlist entry is too broad.
+     */
+    private function isAllowedKey(string $key): bool
+    {
+        $normalizedKey = strtolower($key);
+
+        foreach (self::FORBIDDEN_KEY_PARTS as $forbiddenPart) {
+            if (str_contains($normalizedKey, $forbiddenPart)) {
+                return false;
+            }
+        }
+
+        return in_array($key, self::ALLOWED_KEYS, true);
+    }
+
+    /**
+     * Allow scalar values and flat scalar lists only; full arrays or models belong outside audit context.
+     */
+    private function isSafeValue(mixed $value): bool
+    {
+        if ($value === null || is_scalar($value)) {
+            return true;
+        }
+
+        if (! is_array($value)) {
+            return false;
+        }
+
+        foreach ($value as $item) {
+            if (! is_scalar($item) && $item !== null) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}

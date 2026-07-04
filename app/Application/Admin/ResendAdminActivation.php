@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Admin;
 
 use App\Application\Admin\Notifications\AdminUserActivationNotification;
+use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Auth\AdminUserStatus;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminRole;
@@ -20,6 +21,7 @@ class ResendAdminActivation
     public function __construct(
         private readonly CreateAdminActivationToken $activationTokens,
         private readonly AdminActivityLogger $adminLogger,
+        private readonly RecordAdminUserActivity $adminUserActivity,
     ) {}
 
     /**
@@ -43,6 +45,15 @@ class ResendAdminActivation
 
         $adminUser->notify(new AdminUserActivationNotification($createdToken->rawToken, $createdToken->expiresAt));
         $this->adminLogger->adminActivationEmailResent($actor, $adminUser, $role);
+        $this->adminUserActivity->recordForAdminUser(
+            $actor,
+            AdminUserActivityType::AdminUserActivationResent,
+            $adminUser,
+            [
+                'role_key' => $role->key,
+                'role_keys' => [$role->key],
+            ],
+        );
     }
 
     /**

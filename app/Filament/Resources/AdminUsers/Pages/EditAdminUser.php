@@ -6,6 +6,8 @@ namespace App\Filament\Resources\AdminUsers\Pages;
 
 use App\Application\Admin\AdminActivityLogger;
 use App\Application\Admin\AdminUserManagementGuard;
+use App\Application\Admin\RecordAdminUserActivity;
+use App\Domain\Auth\AdminUserActivityType;
 use App\Filament\Resources\AdminUsers\AdminUserResource;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminRole;
@@ -58,6 +60,8 @@ class EditAdminUser extends EditRecord
         $roleIds = $data['role_ids'] ?? null;
         unset($data['role_ids']);
 
+        $fromStatus = $record->getRawOriginal('status');
+
         app(AdminUserManagementGuard::class)->assertCanChangeStatus($record, (string) $data['status']);
 
         $record->update([
@@ -69,6 +73,15 @@ class EditAdminUser extends EditRecord
 
         if ($actor instanceof AdminUser && $changedFields !== []) {
             app(AdminActivityLogger::class)->adminUserUpdated($actor, $record, $changedFields);
+            app(RecordAdminUserActivity::class)->recordForAdminUser(
+                $actor,
+                AdminUserActivityType::AdminUserStatusChanged,
+                $record,
+                [
+                    'from_status' => $fromStatus,
+                    'to_status' => $record->getRawOriginal('status'),
+                ],
+            );
         }
 
         if (is_array($roleIds) && AdminUserResource::canUpdateRoles()) {
@@ -85,6 +98,15 @@ class EditAdminUser extends EditRecord
                     ->all();
 
                 app(AdminActivityLogger::class)->adminUserRolesUpdated($actor, $record, $roleKeys);
+                app(RecordAdminUserActivity::class)->recordForAdminUser(
+                    $actor,
+                    AdminUserActivityType::AdminUserRolesSynced,
+                    $record,
+                    [
+                        'role_ids' => array_map('intval', $roleIds),
+                        'role_keys' => $roleKeys,
+                    ],
+                );
             }
         }
 

@@ -20,6 +20,7 @@ class CreateAdminUser extends CreateRecord
      * Create pending admin identities and email one-time activation links.
      *
      * @param  array<string, mixed>  $data
+     *
      * @throws Throwable
      */
     protected function handleRecordCreation(array $data): Model

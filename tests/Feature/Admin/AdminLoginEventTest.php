@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Admin;
 
 use App\Application\Auth\Listeners\RecordAdminUserLoginEvent;
+use App\Domain\Auth\AdminUserActivityType;
 use App\Models\AdminUser;
 use App\Models\User;
 use Illuminate\Auth\Events\Login;
@@ -50,8 +51,11 @@ class AdminLoginEventTest extends TestCase
 
         $this->app->make(RecordAdminUserLoginEvent::class)->handle(new Login('admin', $adminUser, false));
 
-        $this->assertDatabaseHas('admin_users_login_events', [
-            'admin_user_id' => $adminUser->getKey(),
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::LoginSucceeded->value,
+            'target_type' => 'admin_user',
+            'target_id' => $adminUser->getKey(),
         ]);
 
         $logContents = (string) file_get_contents($this->adminLogPath);
@@ -70,7 +74,7 @@ class AdminLoginEventTest extends TestCase
 
         $this->app->make(RecordAdminUserLoginEvent::class)->handle(new Login('web', $publicUser, false));
 
-        $this->assertDatabaseCount('admin_users_login_events', 0);
+        $this->assertDatabaseCount('admin_user_activity_events', 0);
         $this->assertFileDoesNotExist($this->adminLogPath);
     }
 }

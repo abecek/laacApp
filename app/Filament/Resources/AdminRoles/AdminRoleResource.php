@@ -7,8 +7,10 @@ namespace App\Filament\Resources\AdminRoles;
 use App\Application\Admin\AdminActivityLogger;
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Admin\AdminRoleManagementGuard;
+use App\Application\Admin\RecordAdminUserActivity;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
+use App\Domain\Auth\AdminUserActivityType;
 use App\Filament\Resources\AdminRoles\Pages\CreateAdminRole;
 use App\Filament\Resources\AdminRoles\Pages\EditAdminRole;
 use App\Filament\Resources\AdminRoles\Pages\ListAdminRoles;
@@ -98,7 +100,9 @@ class AdminRoleResource extends Resource
                     ->visible(fn (AdminRole $record): bool => self::canEdit($record)),
                 DeleteAction::make()
                     ->visible(fn (AdminRole $record): bool => self::canDelete($record))
-                    ->before(fn (AdminRole $record) => app(AdminRoleManagementGuard::class)->assertCanDeleteRole($record))
+                    ->before(
+                        fn (AdminRole $record) => app(AdminRoleManagementGuard::class)->assertCanDeleteRole($record),
+                    )
                     ->after(fn (AdminRole $record) => self::logRoleDeleted($record)),
             ]);
     }
@@ -186,5 +190,12 @@ class AdminRoleResource extends Resource
         }
 
         app(AdminActivityLogger::class)->adminRoleDeleted($actor, $role);
+        app(RecordAdminUserActivity::class)->record(
+            $actor,
+            AdminUserActivityType::RoleDeleted,
+            'admin_role',
+            $role->getKey(),
+            ['role_key' => $role->key],
+        );
     }
 }

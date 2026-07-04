@@ -243,10 +243,25 @@ The command creates only `admin_users` records in the app database. It validates
 admin validator, seeds the ACL foundation before assigning the role, rejects missing explicit roles, and does not touch
 public users or the game database.
 
-## Login Events And Logs
+## Admin Activity Events And Logs
 
-Successful admin logins are stored in `admin_users_login_events`. Public login events remain in
-`users_login_events`.
+Admin panel activity is stored in `admin_user_activity_events`. Public login events remain in `users_login_events`.
+
+Admin activity events use explicit actor and target fields:
+
+- `actor_admin_user_id` stores the authenticated admin who performed the action, when known.
+- `target_type` and `target_id` store the audited object affected by the action.
+- `activity_type` stores a semantic event key such as `login.succeeded`, `admin_user.viewed`, or
+  `role.permissions_synced`.
+- `context` stores only sanitized allowlisted metadata such as IDs, keys, changed field names, state transitions, or
+  reason codes.
+- `created_at` is the audit timestamp. Admin login time is represented by a `login.succeeded` activity event and does
+  not use a separate `logged_in_at` column.
+
+Admin activity events must be written through `App\Application\Admin\RecordAdminUserActivity`. UI code, controllers,
+listeners, and application services must not write raw `context` payloads directly. Context must not include raw email
+addresses, passwords, tokens, remember tokens, two-factor secrets, recovery codes, full request payloads, full model
+payloads, or full URLs with query strings. Request IP addresses and user agents are stored only as hashes.
 
 Admin security activity is logged to `storage/logs/admin.log` through the `admin` logging channel. The logger records
 admin login success and admin access denials. It does not log passwords, tokens, 2FA secrets, or raw email addresses;
@@ -270,4 +285,8 @@ Milestone 6.0 does not implement:
 - email template editing,
 - admin 2FA,
 - recovery-key management,
+- dedicated admin activity event browser UI,
+- advanced admin activity history filters,
+- database-backed `access.denied` activity events with throttling or deduplication,
+- database-backed `login.failed` activity events with throttling or deduplication,
 - business dashboard widgets.

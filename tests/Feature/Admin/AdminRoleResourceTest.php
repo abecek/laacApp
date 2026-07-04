@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Tests\Feature\Admin;
 
 use App\Domain\Auth\AdminRoleKey;
+use App\Domain\Auth\AdminUserActivityType;
 use App\Filament\Resources\AdminRoles\Pages\EditAdminRole;
+use App\Filament\Resources\AdminRoles\Pages\ViewAdminRole;
 use App\Models\AdminUser;
+use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
 use Database\Seeders\AdminRoleSeeder;
 use Filament\Facades\Filament;
@@ -38,6 +41,11 @@ class AdminRoleResourceTest extends TestCase
                 'key' => $role->key,
                 'name' => 'Updated Content Admin',
                 'description' => 'Updated content management role.',
+                'permission_ids' => [
+                    AdminPermission::query()
+                        ->where('key', 'admin.access')
+                        ->valueOrFail('id'),
+                ],
             ])
             ->call('save')
             ->assertHasNoFormErrors();
@@ -47,6 +55,41 @@ class AdminRoleResourceTest extends TestCase
             'key' => 'content_admin',
             'name' => 'Updated Content Admin',
             'description' => 'Updated content management role.',
+        ]);
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::RoleUpdated->value,
+            'target_type' => 'admin_role',
+            'target_id' => $role->getKey(),
+        ]);
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::RolePermissionsSynced->value,
+            'target_type' => 'admin_role',
+            'target_id' => $role->getKey(),
+        ]);
+    }
+
+    public function test_viewing_admin_role_records_activity_event(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $role = AdminRole::query()
+            ->where('key', AdminRoleKey::SuperAdmin->value)
+            ->firstOrFail();
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewAdminRole::class, ['record' => $role->getKey()])
+            ->assertOk();
+
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::RoleViewed->value,
+            'target_type' => 'admin_role',
+            'target_id' => $role->getKey(),
         ]);
     }
 

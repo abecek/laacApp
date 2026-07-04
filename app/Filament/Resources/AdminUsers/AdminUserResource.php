@@ -24,6 +24,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
@@ -108,6 +109,9 @@ class AdminUserResource extends Resource
                 TextColumn::make('roles.key')
                     ->label('Roles')
                     ->badge(),
+                TextColumn::make('latestLoginActivityEvent.created_at')
+                    ->label('Last Login At')
+                    ->dateTime(),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable(),
@@ -130,6 +134,11 @@ class AdminUserResource extends Resource
                 TextEntry::make('roles.key')
                     ->label('Roles')
                     ->badge(),
+                TextEntry::make('latestLoginActivityEvent.created_at')
+                    ->label('Last Login At')
+                    ->state(fn (AdminUser $record) => $record->loadMissing('latestLoginActivityEvent')
+                        ->latestLoginActivityEvent?->created_at)
+                    ->dateTime(),
                 TextEntry::make('email_verified_at')
                     ->dateTime(),
                 TextEntry::make('created_at')
@@ -242,6 +251,12 @@ class AdminUserResource extends Resource
     public static function canUpdateRoles(): bool
     {
         return self::permissionChecker()->currentCan(AdminPermissionKey::AdminUsersRolesUpdate);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->with('latestLoginActivityEvent');
     }
 
     private static function permissionChecker(): AdminPermissionChecker

@@ -21,4 +21,6 @@ enum AdminPermissionKey: string
     case AdminPermissionsView = 'admin.permissions.view';
     case PublicUsersView = 'public.users.view';
     case PublicUsersModerate = 'public.users.moderate';
+    case SupportTicketsView = 'support.tickets.view';
+    case SupportTicketsUpdate = 'support.tickets.update';
 }

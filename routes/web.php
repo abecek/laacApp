@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Admin\AdminActivationController;
+use App\Http\Controllers\Admin\Support\AdminSupportTicketAttachmentPreviewController;
 use App\Http\Controllers\Public\Account\PublicAccountAgreementAcceptController;
 use App\Http\Controllers\Public\Account\PublicAccountAgreementController;
 use App\Http\Controllers\Public\Account\PublicAccountDashboardController;
@@ -27,8 +28,11 @@ use App\Http\Controllers\Public\Content\PublicNewsIndexController;
 use App\Http\Controllers\Public\Content\PublicNewsShowController;
 use App\Http\Controllers\Public\Server\PublicServerRulesController;
 use App\Http\Controllers\Public\Support\PublicSupportController;
+use App\Application\Admin\AdminPanelPath;
 use App\Http\Middleware\EnsureRequiredAgreementsAccepted;
 use Illuminate\Support\Facades\Route;
+
+$adminPanelPath = app(AdminPanelPath::class)->path();
 
 Route::get('/', PublicHomeController::class)->name('home');
 Route::get('/support', PublicSupportController::class)->name('support.index');
@@ -75,6 +79,9 @@ Route::get('/verify-email/{user}/{token}', PublicEmailVerificationController::cl
     ->name('verification.verify');
 Route::get('/{adminPanelPath}/activate/{adminUser}/{token}', AdminActivationController::class)
     ->name('admin.activation.activate');
+Route::get('/'.$adminPanelPath.'/support-attachments/{attachment}/preview', AdminSupportTicketAttachmentPreviewController::class)
+    ->middleware('auth:admin')
+    ->name('admin.support-attachments.preview');
 Route::get('/news', PublicNewsIndexController::class)->name('news.index');
 Route::get('/news/{slug}', PublicNewsShowController::class)->name('news.show');
 Route::get('/changelog', PublicChangelogIndexController::class)->name('changelog.index');

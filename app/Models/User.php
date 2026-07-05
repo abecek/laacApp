@@ -12,6 +12,9 @@ use App\Models\Auth\UserPasswordChangeToken;
 use App\Models\Auth\UserPasswordResetToken;
 use App\Models\Consent\UserAgreementAcceptance;
 use App\Models\Consent\UserAgreementPreference;
+use App\Models\Support\SupportTicket;
+use App\Models\Support\SupportTicketAttachment;
+use App\Models\Support\SupportTicketMessage;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -139,6 +142,36 @@ class User extends Authenticatable
     public function agreementPreferences(): HasMany
     {
         return $this->hasMany(UserAgreementPreference::class);
+    }
+
+    /**
+     * Link support tickets created by this authenticated public user.
+     *
+     * @return HasMany<SupportTicket, $this>
+     */
+    public function supportTickets(): HasMany
+    {
+        return $this->hasMany(SupportTicket::class, 'public_user_id');
+    }
+
+    /**
+     * Link support messages authored by this authenticated public user.
+     *
+     * @return HasMany<SupportTicketMessage, $this>
+     */
+    public function supportTicketMessages(): HasMany
+    {
+        return $this->hasMany(SupportTicketMessage::class, 'author_public_user_id');
+    }
+
+    /**
+     * Link support attachment metadata uploaded by this authenticated public user.
+     *
+     * @return HasMany<SupportTicketAttachment, $this>
+     */
+    public function supportTicketAttachments(): HasMany
+    {
+        return $this->hasMany(SupportTicketAttachment::class, 'uploaded_by_public_user_id');
     }
 
     /**

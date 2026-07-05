@@ -178,19 +178,22 @@ after the POST request mutates stored credentials. GET confirmation and reset pa
 notifications and never mutate passwords.
 
 Future password-change and password-reset security notifications should include a link to a Support page with a
-dedicated ticket form for reporting unauthorized account access. If a user reports that someone else changed their
-password, the system should create a security support ticket and automatically block normal web and game login for that
-account for a configurable number of days while the case is reviewed. The changed password remains stored; the account
-is temporarily restricted from being used.
+dedicated ticket form for reporting unauthorized account access. Milestone 7.0 introduces the generic public support
+ticket foundation, but it intentionally does not expose the password-security flow from the general `/support` form.
+That later flow must start from a dedicated security link in email, not from arbitrary guest input.
+
+When that dedicated flow is implemented, the system should create a security support ticket and may automatically block
+normal web and game login for that account for a configurable number of days while the case is reviewed. The changed
+password remains stored; the account is temporarily restricted from being used.
 
 The login flow must explain clearly why the account cannot be used while that security restriction is active. Future
 game integration should also decide whether online characters from the restricted account are kicked from the game
 server. That behavior must be configurable and protected by abuse limits so players cannot misuse the report flow to
 harm other users or repeatedly disrupt gameplay.
 
-When planning the future Support page, revisit this security-ticket flow first. The Support page should be designed with
-the unauthorized password-change report and temporary account restriction use case in mind, instead of starting as a
-generic contact form only.
+When planning the future dedicated security flow, revisit this security-ticket use case first. The generic Support
+page should remain abuse-safe, rate limited, and neutral for guest input, while security-sensitive account restriction
+logic should require a stronger identity signal such as an authenticated user context or a dedicated email token.
 
 Public web sessions use Laravel's session authentication middleware. The middleware stores the current password hash in
 the session and compares it with the user's latest password hash on later authenticated requests. After a password

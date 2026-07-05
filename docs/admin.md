@@ -1,8 +1,8 @@
 # Admin Foundation
 
 Milestone 6.0 adds the first Filament admin panel foundation. It intentionally does not add business CRUD resources,
-role-management screens, public-user management, support ticket administration, settings UI, uploads, rich editors,
-admin 2FA, recovery-key administration, or any game database access.
+role-management screens, support ticket administration, settings UI, uploads, rich editors, admin 2FA,
+recovery-key administration, or any game database access.
 
 ## Panel Path
 
@@ -75,6 +75,8 @@ The initial stable permission keys are:
 - `admin.permissions.view`
 - `public.users.view`
 - `public.users.moderate`
+- `support.tickets.view`
+- `support.tickets.update`
 
 `super_admin` bypasses granular permission checks in application helpers. It grants every current and future
 permission by role key, without requiring matching rows in `admin_permission_admin_role`. Future milestones should keep
@@ -166,6 +168,42 @@ through application-level ACL bypass. Its permission assignments are not the sou
 Admin permissions are code-owned. The permission resource is read-only and exists so admins can inspect seeded keys and
 their role assignments. New permission keys must be added in code, seeded through `AdminPermissionSeeder`, and
 documented here before they are used by pages or resources.
+
+## Support Ticket Administration
+
+Milestone 7.0 adds the first support admin resource:
+
+- `/admin/support-tickets`
+- `/admin/support-tickets/{record}`
+- `/admin/support-tickets/{record}/edit`
+
+The resource manages application-database support tickets only. It does not read from the TFS/game database, moderate
+characters, attach files to game data, or apply the future password-security auto-suspension flow from the generic
+support form.
+
+Available Milestone 7.0 operations:
+
+- list support tickets,
+- view support ticket metadata,
+- inspect the first public message,
+- inspect attachment metadata,
+- change ticket status,
+- no delete action,
+- no admin reply or internal note yet.
+
+The first support-specific permission keys are:
+
+- `support.tickets.view`
+- `support.tickets.update`
+
+The first support-specific admin activity events are:
+
+- `support_ticket.viewed`
+- `support_ticket.status_changed`
+
+Support admin activity context must remain minimal. It may include safe identifiers such as support ticket ID, category,
+status transition, and target public user ID. It must not include raw contact emails, message bodies, request payloads,
+or attachment contents.
 
 `App\Application\Admin\AdminRoleManagementGuard` prevents dangerous ACL changes, including deleting `super_admin`,
 removing seeded permissions from `super_admin`, or removing `admin.access` from the only role that gives an active admin

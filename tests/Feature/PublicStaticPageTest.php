@@ -40,15 +40,16 @@ class PublicStaticPageTest extends TestCase
             ->assertDontSee('This placeholder text is versioned');
     }
 
-    public function test_support_page_renders_public_placeholder(): void
+    public function test_support_page_renders_public_ticket_form(): void
     {
         $this->withoutVite();
 
         $this->get(route('support.index'))
             ->assertOk()
             ->assertSee('Support')
-            ->assertSee('Future Security Ticket Flow')
-            ->assertSee('No ticket form');
+            ->assertSee('Create Ticket')
+            ->assertSee('CAPTCHA Placeholder')
+            ->assertSee('Optional Game Position');
     }
 
     public function test_public_navigation_links_to_server_rules_and_support(): void

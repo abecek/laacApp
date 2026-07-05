@@ -25,4 +25,6 @@ enum AdminUserActivityType: string
     case PublicUserEditViewed = 'public_user.edit_viewed';
     case PublicUserStatusChanged = 'public_user.status_changed';
     case PublicUserActivationResent = 'public_user.activation_resent';
+    case SupportTicketViewed = 'support_ticket.viewed';
+    case SupportTicketStatusChanged = 'support_ticket.status_changed';
 }

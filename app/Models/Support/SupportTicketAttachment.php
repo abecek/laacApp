@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models\Support;
+
+use App\Models\User;
+use Database\Factories\Support\SupportTicketAttachmentFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Support attachment metadata points at private storage files and never stores binary content in the database.
+ */
+class SupportTicketAttachment extends Model
+{
+    /** @use HasFactory<SupportTicketAttachmentFactory> */
+    use HasFactory;
+
+    protected $connection = 'app';
+
+    /**
+     * @var list<string>
+     */
+    protected $fillable = [
+        'support_ticket_id',
+        'support_ticket_message_id',
+        'uploaded_by_public_user_id',
+        'path',
+        'original_name',
+        'mime_type',
+        'size_bytes',
+    ];
+
+    /**
+     * Link attachment metadata to its ticket.
+     *
+     * @return BelongsTo<SupportTicket, $this>
+     */
+    public function ticket(): BelongsTo
+    {
+        return $this->belongsTo(SupportTicket::class, 'support_ticket_id');
+    }
+
+    /**
+     * Link attachment metadata to the exact message where it was uploaded.
+     *
+     * @return BelongsTo<SupportTicketMessage, $this>
+     */
+    public function message(): BelongsTo
+    {
+        return $this->belongsTo(SupportTicketMessage::class, 'support_ticket_message_id');
+    }
+
+    /**
+     * Track which authenticated public user uploaded the file when available.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function uploadedByPublicUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'uploaded_by_public_user_id');
+    }
+
+    /**
+     * Keep attachment size typed for admin read models.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'size_bytes' => 'integer',
+        ];
+    }
+}

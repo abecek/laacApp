@@ -9,7 +9,7 @@ class AdminActivityContextSanitizer
     /**
      * @var list<string>
      */
-    private const ALLOWED_KEYS = [
+    private const array ALLOWED_KEYS = [
         'changed_fields',
         'from_status',
         'permission_ids',
@@ -18,15 +18,17 @@ class AdminActivityContextSanitizer
         'role_ids',
         'role_key',
         'role_keys',
+        'support_ticket_id',
         'target_admin_user_id',
         'target_public_user_id',
         'to_status',
+        'category',
     ];
 
     /**
      * @var list<string>
      */
-    private const FORBIDDEN_KEY_PARTS = [
+    private const array FORBIDDEN_KEY_PARTS = [
         'email',
         'password',
         'remember_token',

@@ -109,6 +109,16 @@ class AdminPermissionSeeder extends Seeder
                 'name' => 'Moderate public users',
                 'description' => 'Allows an admin to change public user moderation statuses.',
             ],
+            [
+                'key' => AdminPermissionKey::SupportTicketsView->value,
+                'name' => 'View support tickets',
+                'description' => 'Allows an admin to list and inspect public support tickets.',
+            ],
+            [
+                'key' => AdminPermissionKey::SupportTicketsUpdate->value,
+                'name' => 'Update support tickets',
+                'description' => 'Allows an admin to change support ticket status metadata.',
+            ],
         ];
     }
 }

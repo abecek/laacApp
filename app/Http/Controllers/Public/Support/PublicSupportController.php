@@ -11,7 +11,7 @@ use Illuminate\Contracts\View\View;
 final class PublicSupportController extends PublicThemeController
 {
     /**
-     * Render the public Support placeholder without creating ticket or moderation workflows yet.
+     * Render the public support page entry point while delegating ticket workflows to Livewire and application actions.
      */
     public function __invoke(ResolveThemeView $themeViews): View
     {

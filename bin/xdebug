@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ENV_FILE="${PROJECT_ROOT}/.env"
+
+usage() {
+    cat <<'EOF'
+Usage:
+  bin/xdebug on
+  bin/xdebug off
+  bin/xdebug status
+
+This command only changes XDEBUG_MODE in .env and recreates the php-fpm container.
+It does not touch XDEBUG_CLIENT_HOST, XDEBUG_CLIENT_PORT, or PHP_IDE_CONFIG.
+EOF
+}
+
+require_env_file() {
+    if [[ ! -f "${ENV_FILE}" ]]; then
+        echo "Missing ${ENV_FILE}. Create it first, for example with: cp .env.example .env" >&2
+        exit 1
+    fi
+}
+
+current_mode() {
+    local current
+    current="$(grep -E '^XDEBUG_MODE=' "${ENV_FILE}" | tail -n 1 | cut -d '=' -f 2- || true)"
+
+    if [[ -z "${current}" ]]; then
+        echo "unset"
+        return
+    fi
+
+    echo "${current}"
+}
+
+set_mode() {
+    local mode="$1"
+
+    awk -v mode="${mode}" '
+        BEGIN { replaced = 0 }
+        /^XDEBUG_MODE=/ {
+            if (replaced == 0) {
+                print "XDEBUG_MODE=" mode
+                replaced = 1
+            }
+            next
+        }
+        { print }
+        END {
+            if (replaced == 0) {
+                print "XDEBUG_MODE=" mode
+            }
+        }
+    ' "${ENV_FILE}" > "${ENV_FILE}.tmp"
+
+    mv "${ENV_FILE}.tmp" "${ENV_FILE}"
+}
+
+recreate_php_fpm() {
+    cd "${PROJECT_ROOT}"
+    docker compose up -d --force-recreate php-fpm
+}
+
+require_env_file
+
+case "${1:-}" in
+    on)
+        set_mode "debug,develop"
+        recreate_php_fpm
+        echo "Xdebug enabled. Current mode: $(current_mode)"
+        ;;
+    off)
+        set_mode "off"
+        recreate_php_fpm
+        echo "Xdebug disabled. Current mode: $(current_mode)"
+        ;;
+    status)
+        echo "Current XDEBUG_MODE: $(current_mode)"
+        ;;
+    *)
+        usage
+        exit 1
+        ;;
+esac

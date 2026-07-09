@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Support;
 
+use App\Application\Support\Data\ReplyToSupportTicketData;
+use App\Application\Support\ReplyToSupportTicket;
 use App\Domain\Support\SupportTicketStatus;
 use App\Livewire\Public\Support\AccountSupportTicketList;
 use App\Livewire\Public\Support\AccountSupportTicketThread;
@@ -235,5 +237,161 @@ class AccountSupportTicketTest extends TestCase
             ->assertSet('errorMessage', 'Please wait before sending another support reply.');
 
         $this->assertDatabaseCount('support_ticket_messages', 1);
+    }
+
+    public function test_admin_reply_resets_public_reply_rate_limit(): void
+    {
+        config()->set('support.tickets.rate_limit_max_attempts', 1);
+        config()->set('support.tickets.rate_limit_decay_seconds', 900);
+
+        $user = User::factory()->create();
+        $admin = AdminUser::factory()->create();
+        $ticket = SupportTicket::factory()->create([
+            'public_user_id' => $user->getKey(),
+            'status' => SupportTicketStatus::WaitingUser,
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test(AccountSupportTicketThread::class, ['ticketId' => $ticket->getKey()])
+            ->set('replyBody', 'First reply should succeed.')
+            ->call('reply')
+            ->assertHasNoErrors();
+
+        app(ReplyToSupportTicket::class)->reply(
+            new ReplyToSupportTicketData(
+                ticket: $ticket->refresh()->load('publicUser'),
+                body: 'Admin replied and should reset the public reply limiter.',
+                adminUser: $admin,
+            ),
+        );
+
+        Livewire::test(AccountSupportTicketThread::class, ['ticketId' => $ticket->getKey()])
+            ->set('replyBody', 'Reply after admin message should be allowed again.')
+            ->call('reply')
+            ->assertHasNoErrors()
+            ->assertSet('statusMessage', 'Reply added.');
+    }
+
+    public function test_authenticated_user_cannot_send_more_than_configured_consecutive_replies_without_admin_reply(): void
+    {
+        config()->set('support.public_thread.max_consecutive_public_replies', 3);
+
+        $user = User::factory()->create();
+        $admin = AdminUser::factory()->create([
+            'nickname' => 'SupportReset',
+        ]);
+        $ticket = SupportTicket::factory()->create([
+            'public_user_id' => $user->getKey(),
+            'status' => SupportTicketStatus::WaitingUser,
+        ]);
+
+        SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'admin_user',
+            'author_public_user_id' => null,
+            'author_admin_user_id' => $admin->getKey(),
+            'body' => 'Please provide more details.',
+            'is_internal_note' => false,
+        ]);
+
+        SupportTicketMessage::factory()->count(3)->sequence(
+            ['body' => 'First follow-up'],
+            ['body' => 'Second follow-up'],
+            ['body' => 'Third follow-up'],
+        )->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'public_user',
+            'author_public_user_id' => $user->getKey(),
+            'author_admin_user_id' => null,
+            'is_internal_note' => false,
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test(AccountSupportTicketThread::class, ['ticketId' => $ticket->getKey()])
+            ->set('replyBody', 'Fourth follow-up should be blocked.')
+            ->call('reply')
+            ->assertHasErrors(['reply'])
+            ->assertSee('Please wait for a support reply before sending more messages. The limit is 3 consecutive replies.');
+
+        $this->assertDatabaseMissing('support_ticket_messages', [
+            'support_ticket_id' => $ticket->getKey(),
+            'body' => 'Fourth follow-up should be blocked.',
+        ]);
+
+        SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'admin_user',
+            'author_public_user_id' => null,
+            'author_admin_user_id' => $admin->getKey(),
+            'body' => 'Admin replied in between.',
+            'is_internal_note' => false,
+        ]);
+
+        Livewire::test(AccountSupportTicketThread::class, ['ticketId' => $ticket->getKey()])
+            ->set('replyBody', 'Now a new reply should be allowed.')
+            ->call('reply')
+            ->assertHasNoErrors()
+            ->assertSet('statusMessage', 'Reply added.');
+
+        $this->assertDatabaseHas('support_ticket_messages', [
+            'support_ticket_id' => $ticket->getKey(),
+            'body' => 'Now a new reply should be allowed.',
+            'author_type' => 'public_user',
+        ]);
+    }
+
+    public function test_authenticated_user_can_reply_when_last_non_internal_message_is_from_admin(): void
+    {
+        config()->set('support.tickets.rate_limit_max_attempts', 5);
+        config()->set('support.tickets.rate_limit_decay_seconds', 900);
+        config()->set('support.public_thread.max_consecutive_public_replies', 3);
+
+        $user = User::factory()->create();
+        $admin = AdminUser::factory()->create();
+        $ticket = SupportTicket::factory()->create([
+            'public_user_id' => $user->getKey(),
+            'status' => SupportTicketStatus::WaitingUser,
+        ]);
+
+        SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'public_user',
+            'author_public_user_id' => $user->getKey(),
+            'author_admin_user_id' => null,
+            'body' => 'First public message.',
+            'is_internal_note' => false,
+        ]);
+        SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'public_user',
+            'author_public_user_id' => $user->getKey(),
+            'author_admin_user_id' => null,
+            'body' => 'Second public message.',
+            'is_internal_note' => false,
+        ]);
+        SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'admin_user',
+            'author_public_user_id' => null,
+            'author_admin_user_id' => $admin->getKey(),
+            'body' => 'Admin reset message.',
+            'is_internal_note' => false,
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test(AccountSupportTicketThread::class, ['ticketId' => $ticket->getKey()])
+            ->set('replyBody', 'Reply after last admin message should be allowed.')
+            ->call('reply')
+            ->assertHasNoErrors()
+            ->assertSet('statusMessage', 'Reply added.');
+
+        $this->assertDatabaseHas('support_ticket_messages', [
+            'support_ticket_id' => $ticket->getKey(),
+            'body' => 'Reply after last admin message should be allowed.',
+            'author_type' => 'public_user',
+        ]);
     }
 }

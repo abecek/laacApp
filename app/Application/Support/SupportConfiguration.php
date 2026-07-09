@@ -27,6 +27,10 @@ final readonly class SupportConfiguration
 
     private const int MAX_ATTACHMENT_SIZE_KB = 20_480;
 
+    private const int MIN_CONSECUTIVE_PUBLIC_REPLIES = 0;
+
+    private const int MAX_CONSECUTIVE_PUBLIC_REPLIES = 20;
+
     public function __construct(
         private ConfigRepository $config,
     ) {}
@@ -133,6 +137,19 @@ final readonly class SupportConfiguration
     public function publicThreadShowsAdminNickname(): bool
     {
         return (bool) $this->config->get('support.public_thread.show_admin_nickname', true);
+    }
+
+    /**
+     * Limit how many public-user replies may be sent in a row before an admin must answer.
+     */
+    public function publicThreadMaxConsecutivePublicReplies(): int
+    {
+        return $this->normalizedInteger(
+            'support.public_thread.max_consecutive_public_replies',
+            3,
+            self::MIN_CONSECUTIVE_PUBLIC_REPLIES,
+            self::MAX_CONSECUTIVE_PUBLIC_REPLIES,
+        );
     }
 
     /**

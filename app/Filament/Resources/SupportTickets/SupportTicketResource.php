@@ -35,6 +35,7 @@ use UnitEnum;
 /**
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ * @SuppressWarnings("PHPMD.TooManyMethods")
  * @SuppressWarnings("PHPMD.StaticAccess")
  * @SuppressWarnings("PHPMD.UnusedFormalParameter")
  */
@@ -67,106 +68,8 @@ class SupportTicketResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->columns([
-                TextColumn::make('id')
-                    ->label('Ticket')
-                    ->sortable(),
-                TextColumn::make('subject')
-                    ->searchable()
-                    ->sortable()
-                    ->limit(60),
-                TextColumn::make('category')
-                    ->badge()
-                    ->sortable(),
-                TextColumn::make('status')
-                    ->badge()
-                    ->sortable(),
-                TextColumn::make('priority')
-                    ->badge()
-                    ->placeholder('None')
-                    ->sortable(),
-                TextColumn::make('publicUser.nickname')
-                    ->label('Public User')
-                    ->searchable(),
-                TextColumn::make('assignedAdminUser.nickname')
-                    ->label('Assigned Admin')
-                    ->placeholder('Unassigned')
-                    ->searchable(),
-                TextColumn::make('contact_email')
-                    ->label('Contact Email')
-                    ->searchable(),
-                TextColumn::make('last_activity_at')
-                    ->label('Last Activity')
-                    ->since()
-                    ->sortable(),
-                TextColumn::make('created_at')
-                    ->dateTime()
-                    ->sortable(),
-            ])
-            ->filters([
-                SelectFilter::make('status')
-                    ->options(self::statusOptions()),
-                SelectFilter::make('category')
-                    ->options(self::categoryOptions()),
-                SelectFilter::make('priority')
-                    ->options(self::priorityFilterOptions())
-                    ->query(function (Builder $query, array $data): Builder {
-                        $value = $data['value'] ?? null;
-
-                        return match ($value) {
-                            '__none' => $query->whereNull('priority'),
-                            null, '' => $query,
-                            default => $query->where('priority', $value),
-                        };
-                    }),
-                SelectFilter::make('assigned_admin_user_id')
-                    ->label('Assigned Admin')
-                    ->options(self::assignedAdminFilterOptions())
-                    ->searchable()
-                    ->query(function (Builder $query, array $data): Builder {
-                        $value = $data['value'] ?? null;
-
-                        return match ($value) {
-                            '__none' => $query->whereNull('assigned_admin_user_id'),
-                            null, '' => $query,
-                            default => $query->where('assigned_admin_user_id', $value),
-                        };
-                    }),
-                Filter::make('public_user')
-                    ->label('Public User')
-                    ->form([
-                        TextInput::make('value')
-                            ->label('Public User')
-                            ->placeholder('Type at least 3 characters'),
-                    ])
-                    ->query(function (Builder $query, array $data): Builder {
-                        $value = self::normalizedFilterSearchValue($data['value'] ?? null);
-
-                        if ($value === null) {
-                            return $query;
-                        }
-
-                        return $query->whereHas('publicUser', function (Builder $publicUserQuery) use ($value): void {
-                            $publicUserQuery->where('nickname', 'like', '%'.$value.'%');
-                        });
-                    }),
-                Filter::make('contact_email')
-                    ->label('Contact Email')
-                    ->form([
-                        TextInput::make('value')
-                            ->label('Contact Email')
-                            ->placeholder('Type at least 3 characters'),
-                    ])
-                    ->query(function (Builder $query, array $data): Builder {
-                        $value = self::normalizedFilterSearchValue($data['value'] ?? null);
-
-                        if ($value === null) {
-                            return $query;
-                        }
-
-                        return $query->where('contact_email', 'like', '%'.$value.'%');
-                    }),
-            ])
+            ->columns(self::tableColumns())
+            ->filters(self::tableFilters())
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make()
@@ -349,6 +252,86 @@ class SupportTicketResource extends Resource
     }
 
     /**
+     * @return array<int, TextColumn>
+     */
+    private static function tableColumns(): array
+    {
+        return [
+            TextColumn::make('id')
+                ->label('Ticket')
+                ->sortable(),
+            TextColumn::make('subject')
+                ->searchable()
+                ->sortable()
+                ->limit(60),
+            TextColumn::make('category')
+                ->badge()
+                ->sortable(),
+            TextColumn::make('status')
+                ->badge()
+                ->sortable(),
+            TextColumn::make('priority')
+                ->badge()
+                ->placeholder('None')
+                ->sortable(),
+            TextColumn::make('publicUser.nickname')
+                ->label('Public User')
+                ->searchable(),
+            TextColumn::make('assignedAdminUser.nickname')
+                ->label('Assigned Admin')
+                ->placeholder('Unassigned')
+                ->searchable(),
+            TextColumn::make('contact_email')
+                ->label('Contact Email')
+                ->searchable(),
+            TextColumn::make('last_activity_at')
+                ->label('Last Activity')
+                ->since()
+                ->sortable(),
+            TextColumn::make('created_at')
+                ->dateTime()
+                ->sortable(),
+        ];
+    }
+
+    /**
+     * @return array<int, Filter|SelectFilter>
+     */
+    private static function tableFilters(): array
+    {
+        return [
+            SelectFilter::make('status')
+                ->options(self::statusOptions()),
+            SelectFilter::make('category')
+                ->options(self::categoryOptions()),
+            SelectFilter::make('priority')
+                ->options(self::priorityFilterOptions())
+                ->query(fn (Builder $query, array $data): Builder => self::applyPriorityFilter($query, $data)),
+            SelectFilter::make('assigned_admin_user_id')
+                ->label('Assigned Admin')
+                ->options(self::assignedAdminFilterOptions())
+                ->searchable()
+                ->query(fn (Builder $query, array $data): Builder => self::applyAssignedAdminFilter($query, $data)),
+            Filter::make('public_user')
+                ->label('Public User')
+                ->form([
+                    TextInput::make('value')
+                        ->label('Public User')
+                        ->placeholder('Type at least 3 characters'),
+                ])
+                ->query(fn (Builder $query, array $data): Builder => self::applyPublicUserFilter($query, $data)),
+            Filter::make('contact_email')
+                ->label('Contact Email')
+                ->form([
+                    TextInput::make('value')
+                        ->label('Contact Email')
+                        ->placeholder('Type at least 3 characters'),
+                ])
+                ->query(fn (Builder $query, array $data): Builder => self::applyContactEmailFilter($query, $data)),
+        ];
+    }
+
+    /**
      * @return array<string, string>
      */
     private static function assignedAdminFilterOptions(): array
@@ -368,6 +351,64 @@ class SupportTicketResource extends Resource
         $normalizedValue = trim($value);
 
         return mb_strlen($normalizedValue) >= 3 ? $normalizedValue : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private static function applyPriorityFilter(Builder $query, array $data): Builder
+    {
+        $value = $data['value'] ?? null;
+
+        return match ($value) {
+            '__none' => $query->whereNull('priority'),
+            null, '' => $query,
+            default => $query->where('priority', $value),
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private static function applyAssignedAdminFilter(Builder $query, array $data): Builder
+    {
+        $value = $data['value'] ?? null;
+
+        return match ($value) {
+            '__none' => $query->whereNull('assigned_admin_user_id'),
+            null, '' => $query,
+            default => $query->where('assigned_admin_user_id', $value),
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private static function applyPublicUserFilter(Builder $query, array $data): Builder
+    {
+        $value = self::normalizedFilterSearchValue($data['value'] ?? null);
+
+        if ($value === null) {
+            return $query;
+        }
+
+        return $query->whereHas('publicUser', function (Builder $publicUserQuery) use ($value): void {
+            $publicUserQuery->where('nickname', 'like', '%'.$value.'%');
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private static function applyContactEmailFilter(Builder $query, array $data): Builder
+    {
+        $value = self::normalizedFilterSearchValue($data['value'] ?? null);
+
+        if ($value === null) {
+            return $query;
+        }
+
+        return $query->where('contact_email', 'like', '%'.$value.'%');
     }
 
     private static function gamePositionSummary(SupportTicket $record): string

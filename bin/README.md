@@ -102,6 +102,14 @@ bin/restart
 Restart all project containers.
 
 ```bash
+bin/xdebug status
+bin/xdebug on
+bin/xdebug off
+```
+
+Toggle `XDEBUG_MODE` inside the local `.env` and recreate `php-fpm` so Xdebug environment changes actually apply.
+
+```bash
 bin/logs
 bin/logs php-fpm
 bin/logs -f nginx

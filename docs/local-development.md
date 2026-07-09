@@ -15,11 +15,10 @@ The local environment is designed for Windows with WSL2, Docker Desktop, and the
 
 ```bash
 cp .env.example .env
-docker compose build php-fpm
-docker compose up -d
-docker compose exec php-fpm composer install
-docker compose exec php-fpm php artisan key:generate
-docker compose exec php-fpm php artisan migrate
+bin/up --build
+bin/composer install
+bin/artisan key:generate
+bin/artisan migrate
 ```
 
 Open http://localhost:8080 after the containers are running.
@@ -31,19 +30,70 @@ Xdebug is installed but disabled by default through `XDEBUG_MODE=off`.
 To enable step debugging for a single command:
 
 ```bash
-docker compose run --rm -e XDEBUG_MODE=debug php-fpm php artisan about
+XDEBUG_MODE=debug bin/artisan about
 ```
 
 To enable it for the running PHP-FPM container, set this in `.env` and recreate the container:
 
 ```dotenv
-XDEBUG_MODE=debug
+XDEBUG_MODE=debug,develop
 XDEBUG_CLIENT_HOST=host.docker.internal
 XDEBUG_CLIENT_PORT=9003
-PHP_IDE_CONFIG=serverName=laac.local
+PHP_IDE_CONFIG=serverName=localhost
 ```
 
-In PhpStorm, configure a PHP server named `laac.local` with path mapping from the project root to `/var/www/html`.
+In PhpStorm, configure a PHP server named `localhost` with path mapping from the project root to `/var/www/html`.
+
+For convenience, the project also ships a small wrapper:
+
+```bash
+bin/xdebug on
+bin/xdebug off
+bin/xdebug status
+```
+
+Unlike `bin/restart`, the wrapper recreates `php-fpm`, which is required for Docker environment changes such as `XDEBUG_MODE`.
+
+### Minimal PhpStorm Configuration
+
+1. In `.env`, keep the Xdebug block minimal and consistent with Docker:
+
+```dotenv
+XDEBUG_CLIENT_HOST=host.docker.internal
+XDEBUG_CLIENT_PORT=9003
+XDEBUG_MODE=off
+PHP_IDE_CONFIG=serverName=localhost
+```
+
+2. Enable Xdebug only when needed:
+
+```bash
+bin/xdebug on
+```
+
+3. In PhpStorm, configure `Settings` -> `PHP`:
+- add a Docker Compose CLI interpreter using the `php-fpm` service
+
+4. In `Settings` -> `PHP` -> `Servers`, add one server:
+- `Name`: `localhost`
+- `Host`: `localhost`
+- `Port`: `8080`
+- `Debugger`: `Xdebug`
+- enable `Use path mappings`
+- map the project root to `/var/www/html`
+
+5. Start listening in PhpStorm:
+- `Run` -> `Start Listening for PHP Debug Connections`
+
+6. Put a breakpoint in application code and open the page in the browser with the JetBrains Xdebug browser extension enabled.
+- in the browser extension settings, use IDE key `PHPSTORM`
+- if you intentionally use a different IDE key in PhpStorm/Xdebug, set the same value in the extension
+
+7. After debugging, turn Xdebug back off:
+
+```bash
+bin/xdebug off
+```
 
 ## Mailpit
 

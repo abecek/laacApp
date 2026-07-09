@@ -12,6 +12,7 @@ use App\Domain\Support\SupportMessageAuthorType;
 use App\Domain\Support\SupportTicketStatus;
 use App\Models\Support\SupportTicketAttachment;
 use App\Models\Support\SupportTicketMessage;
+use App\Models\User;
 use Illuminate\Contracts\Validation\Factory as ValidationFactory;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Validation\ValidationException;
@@ -113,7 +114,9 @@ class ReplyToSupportTicket
             ]);
         }
 
-        $this->rateLimiter->ensurePublicReplyIsAllowed($publicUser, $data->ipAddress);
+        $this->ensureConsecutivePublicReplyLimitIsNotExceeded($ticket);
+
+        $this->rateLimiter->ensurePublicReplyIsAllowed($publicUser);
 
         $storedFiles = [];
 
@@ -148,9 +151,53 @@ class ReplyToSupportTicket
             throw $exception;
         }
 
-        $this->rateLimiter->hitPublicReply($publicUser, $data->ipAddress);
+        $this->rateLimiter->hitPublicReply($publicUser);
 
         return $message;
+    }
+
+    /**
+     * @throws ValidationException
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function ensureConsecutivePublicReplyLimitIsNotExceeded($ticket): void
+    {
+        $replyLimit = $this->supportConfig->publicThreadMaxConsecutivePublicReplies();
+
+        if ($replyLimit === 0) {
+            return;
+        }
+
+        $replyCount = 0;
+        $recentMessages = $ticket->messages()
+            ->where('is_internal_note', false)
+            ->reorder()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get(['author_type']);
+
+        foreach ($recentMessages as $recentMessage) {
+            if ($recentMessage->getRawOriginal('author_type') === SupportMessageAuthorType::AdminUser->value) {
+                break;
+            }
+
+            if ($recentMessage->getRawOriginal('author_type') !== SupportMessageAuthorType::PublicUser->value) {
+                continue;
+            }
+
+            $replyCount++;
+
+            if ($replyCount >= $replyLimit) {
+                throw ValidationException::withMessages([
+                    'reply' => sprintf(
+                        'Please wait for a support reply before sending more messages. '.
+                        'The limit is %d consecutive replies.',
+                        $replyLimit,
+                    ),
+                ]);
+            }
+        }
     }
 
     private function replyAsAdmin(ReplyToSupportTicketData $data): SupportTicketMessage
@@ -185,6 +232,10 @@ class ReplyToSupportTicket
                 'target_public_user_id' => $ticket->public_user_id,
             ],
         );
+
+        if ($ticket->publicUser instanceof User) {
+            $this->rateLimiter->clearPublicReply($ticket->publicUser);
+        }
 
         return $message;
     }

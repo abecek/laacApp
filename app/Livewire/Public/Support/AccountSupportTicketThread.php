@@ -67,14 +67,17 @@ final class AccountSupportTicketThread extends Component
         } catch (ValidationException $exception) {
             $this->setErrorBag($exception->validator->errors());
             $this->errorMessage = $exception->getMessage();
+            $this->dispatch('account-support-thread-feedback');
 
             return;
         } catch (SupportTicketRateLimitExceededException $exception) {
             $this->errorMessage = $exception->getMessage();
+            $this->dispatch('account-support-thread-feedback');
 
             return;
         } catch (Throwable) {
             $this->errorMessage = 'We could not add your support reply right now. Please try again later.';
+            $this->dispatch('account-support-thread-feedback');
 
             return;
         }
@@ -82,6 +85,7 @@ final class AccountSupportTicketThread extends Component
         $this->replyBody = '';
         $this->attachmentFiles = [];
         $this->statusMessage = 'Reply added.';
+        $this->dispatch('account-support-thread-feedback');
     }
 
     /**

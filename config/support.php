@@ -34,5 +34,6 @@ return [
 
     'public_thread' => [
         'show_admin_nickname' => env('SUPPORT_TICKET_PUBLIC_THREAD_SHOW_ADMIN_NICKNAME', true),
+        'max_consecutive_public_replies' => env('SUPPORT_TICKET_PUBLIC_THREAD_MAX_CONSECUTIVE_PUBLIC_REPLIES', 3),
     ],
 ];

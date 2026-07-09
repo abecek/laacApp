@@ -7,7 +7,13 @@
     /** @var bool $showAdminNickname */
 @endphp
 
-<div class="space-y-6">
+<div
+    class="space-y-6"
+    x-data
+    x-on:account-support-thread-feedback.window="$nextTick(() => { const target = $refs.supportThreadFeedbackAnchor; if (target) { const top = target.getBoundingClientRect().top + window.scrollY - 96; window.scrollTo({ top: Math.max(top, 0), behavior: 'smooth' }); } })"
+>
+    <div x-ref="supportThreadFeedbackAnchor"></div>
+
     @if ($statusMessage !== null)
         <div class="rounded border border-emerald-800 bg-emerald-950/30 p-4 text-sm text-emerald-100">
             {{ $statusMessage }}

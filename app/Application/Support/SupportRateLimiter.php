@@ -58,11 +58,11 @@ class SupportRateLimiter
      *
      * @SuppressWarnings("PHPMD.StaticAccess")
      */
-    public function ensurePublicReplyIsAllowed(User $publicUser, ?string $ipAddress): void
+    public function ensurePublicReplyIsAllowed(User $publicUser): void
     {
         $maximumAttempts = $this->supportConfig->ticketRateLimitMaxAttempts();
 
-        foreach ($this->publicReplyKeysFor($publicUser, $ipAddress) as $key) {
+        foreach ($this->publicReplyKeysFor($publicUser) as $key) {
             if (RateLimiter::tooManyAttempts($key, $maximumAttempts)) {
                 throw new SupportTicketRateLimitExceededException('Please wait before sending another support reply.');
             }
@@ -74,12 +74,24 @@ class SupportRateLimiter
      *
      * @SuppressWarnings("PHPMD.StaticAccess")
      */
-    public function hitPublicReply(User $publicUser, ?string $ipAddress): void
+    public function hitPublicReply(User $publicUser): void
     {
         $decaySeconds = $this->supportConfig->ticketRateLimitDecaySeconds();
 
-        foreach ($this->publicReplyKeysFor($publicUser, $ipAddress) as $key) {
+        foreach ($this->publicReplyKeysFor($publicUser) as $key) {
             RateLimiter::hit($key, $decaySeconds);
+        }
+    }
+
+    /**
+     * Reset authenticated public-user reply throttling after an admin replies in the thread.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    public function clearPublicReply(User $publicUser): void
+    {
+        foreach ($this->publicReplyKeysFor($publicUser) as $key) {
+            RateLimiter::clear($key);
         }
     }
 
@@ -123,15 +135,11 @@ class SupportRateLimiter
     /**
      * @return list<string>
      */
-    private function publicReplyKeysFor(User $publicUser, ?string $ipAddress): array
+    private function publicReplyKeysFor(User $publicUser): array
     {
         $keys = [
             'support:replies:user:'.$publicUser->getKey(),
         ];
-
-        if ($ipAddress !== null && $ipAddress !== '') {
-            $keys[] = 'support:replies:ip:'.hash('sha256', $ipAddress);
-        }
 
         return array_values(array_unique($keys));
     }

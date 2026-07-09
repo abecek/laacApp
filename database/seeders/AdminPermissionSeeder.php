@@ -119,6 +119,26 @@ class AdminPermissionSeeder extends Seeder
                 'name' => 'Update support tickets',
                 'description' => 'Allows an admin to change support ticket status metadata.',
             ],
+            [
+                'key' => AdminPermissionKey::SupportTicketsReply->value,
+                'name' => 'Reply to support tickets',
+                'description' => 'Allows an admin to add public replies to support tickets.',
+            ],
+            [
+                'key' => AdminPermissionKey::SupportTicketsAssign->value,
+                'name' => 'Assign support tickets',
+                'description' => 'Allows an admin to assign support tickets to an admin owner.',
+            ],
+            [
+                'key' => AdminPermissionKey::SupportTicketsStatusUpdate->value,
+                'name' => 'Update support ticket workflow status',
+                'description' => 'Allows an admin to change operational support ticket statuses.',
+            ],
+            [
+                'key' => AdminPermissionKey::SupportTicketsNotesCreate->value,
+                'name' => 'Create support ticket internal notes',
+                'description' => 'Allows an admin to add internal notes to support tickets.',
+            ],
         ];
     }
 }

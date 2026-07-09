@@ -6,6 +6,9 @@ namespace App\Application\Support;
 
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 
+/**
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ */
 final readonly class SupportConfiguration
 {
     private const int MIN_RATE_LIMIT_ATTEMPTS = 1;
@@ -122,6 +125,14 @@ final readonly class SupportConfiguration
     public function captchaEnabled(): bool
     {
         return (bool) $this->config->get('support.captcha.enabled', false);
+    }
+
+    /**
+     * Decide whether authenticated public users should see the replying admin nickname in support threads.
+     */
+    public function publicThreadShowsAdminNickname(): bool
+    {
+        return (bool) $this->config->get('support.public_thread.show_admin_nickname', true);
     }
 
     /**

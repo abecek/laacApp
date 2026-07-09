@@ -7,7 +7,8 @@ namespace App\Domain\Support;
 enum SupportTicketStatus: string
 {
     case Open = 'open';
-    case InReview = 'in_review';
+    case WaitingAdmin = 'waiting_admin';
+    case WaitingUser = 'waiting_user';
     case Resolved = 'resolved';
     case Closed = 'closed';
 }

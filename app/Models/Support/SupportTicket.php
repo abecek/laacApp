@@ -7,6 +7,7 @@ namespace App\Models\Support;
 use App\Domain\Support\SupportTicketCategoryKey;
 use App\Domain\Support\SupportTicketPriority;
 use App\Domain\Support\SupportTicketStatus;
+use App\Models\AdminUser;
 use App\Models\User;
 use Database\Factories\Support\SupportTicketFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -30,6 +31,7 @@ class SupportTicket extends Model
      */
     protected $fillable = [
         'public_user_id',
+        'assigned_admin_user_id',
         'category',
         'status',
         'priority',
@@ -40,6 +42,9 @@ class SupportTicket extends Model
         'game_position_y',
         'game_position_z',
         'closed_at',
+        'last_public_reply_at',
+        'last_admin_reply_at',
+        'last_activity_at',
     ];
 
     /**
@@ -60,6 +65,16 @@ class SupportTicket extends Model
     public function publicUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'public_user_id');
+    }
+
+    /**
+     * Link a ticket to the currently assigned admin owner when assignment is used.
+     *
+     * @return BelongsTo<AdminUser, $this>
+     */
+    public function assignedAdminUser(): BelongsTo
+    {
+        return $this->belongsTo(AdminUser::class, 'assigned_admin_user_id');
     }
 
     /**
@@ -117,6 +132,9 @@ class SupportTicket extends Model
             'game_position_y' => 'integer',
             'game_position_z' => 'integer',
             'closed_at' => 'datetime',
+            'last_public_reply_at' => 'datetime',
+            'last_admin_reply_at' => 'datetime',
+            'last_activity_at' => 'datetime',
         ];
     }
 }

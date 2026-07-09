@@ -6,6 +6,7 @@ namespace App\Application\Support;
 
 use App\Application\Support\Data\CreateSupportTicketData;
 use App\Application\Support\Exceptions\SupportTicketRateLimitExceededException;
+use App\Models\User;
 use Illuminate\Support\Facades\RateLimiter;
 
 class SupportRateLimiter
@@ -18,6 +19,8 @@ class SupportRateLimiter
      * Ensure the current guest or authenticated public user can create another support ticket.
      *
      * @throws SupportTicketRateLimitExceededException
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
      */
     public function ensureTicketCreationIsAllowed(CreateSupportTicketData $data): void
     {
@@ -36,12 +39,46 @@ class SupportRateLimiter
 
     /**
      * Count a successful ticket creation against the current support rate-limit identities.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
      */
     public function hitTicketCreation(CreateSupportTicketData $data): void
     {
         $decaySeconds = $this->supportConfig->ticketRateLimitDecaySeconds();
 
         foreach ($this->keysFor($data) as $key) {
+            RateLimiter::hit($key, $decaySeconds);
+        }
+    }
+
+    /**
+     * Ensure the authenticated public user can send another support reply.
+     *
+     * @throws SupportTicketRateLimitExceededException
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    public function ensurePublicReplyIsAllowed(User $publicUser, ?string $ipAddress): void
+    {
+        $maximumAttempts = $this->supportConfig->ticketRateLimitMaxAttempts();
+
+        foreach ($this->publicReplyKeysFor($publicUser, $ipAddress) as $key) {
+            if (RateLimiter::tooManyAttempts($key, $maximumAttempts)) {
+                throw new SupportTicketRateLimitExceededException('Please wait before sending another support reply.');
+            }
+        }
+    }
+
+    /**
+     * Count a successful public reply against the support rate-limit identities.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    public function hitPublicReply(User $publicUser, ?string $ipAddress): void
+    {
+        $decaySeconds = $this->supportConfig->ticketRateLimitDecaySeconds();
+
+        foreach ($this->publicReplyKeysFor($publicUser, $ipAddress) as $key) {
             RateLimiter::hit($key, $decaySeconds);
         }
     }
@@ -63,10 +100,10 @@ class SupportRateLimiter
             $keys[] = 'support:tickets:ip:'.hash('sha256', $data->ipAddress);
         }
 
-        $normalizedContactEmail = $this->normalizedContactEmail($data->contactEmail);
+        $email = $this->normalizedContactEmail($data->contactEmail);
 
-        if ($normalizedContactEmail !== null) {
-            $keys[] = 'support:tickets:email:'.hash('sha256', $normalizedContactEmail);
+        if ($email !== null) {
+            $keys[] = 'support:tickets:email:'.hash('sha256', $email);
         }
 
         return array_values(array_unique($keys));
@@ -81,5 +118,21 @@ class SupportRateLimiter
         $normalized = strtolower(trim($contactEmail));
 
         return $normalized === '' ? null : $normalized;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function publicReplyKeysFor(User $publicUser, ?string $ipAddress): array
+    {
+        $keys = [
+            'support:replies:user:'.$publicUser->getKey(),
+        ];
+
+        if ($ipAddress !== null && $ipAddress !== '') {
+            $keys[] = 'support:replies:ip:'.hash('sha256', $ipAddress);
+        }
+
+        return array_values(array_unique($keys));
     }
 }

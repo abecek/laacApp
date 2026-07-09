@@ -11,9 +11,11 @@ use App\Models\AdminUser;
 use App\Models\Support\SupportTicketAttachment;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
-use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * @SuppressWarnings("PHPMD.LongClassName")
+ */
 final class AdminSupportTicketAttachmentPreviewController
 {
     public function __construct(
@@ -26,7 +28,7 @@ final class AdminSupportTicketAttachmentPreviewController
     /**
      * Stream one support attachment inline only for authorized admins and only when the stored file is previewable.
      */
-    public function __invoke(SupportTicketAttachment $attachment): StreamedResponse|Response
+    public function __invoke(SupportTicketAttachment $attachment): StreamedResponse
     {
         $adminUser = $this->authFactory->guard('admin')->user();
 

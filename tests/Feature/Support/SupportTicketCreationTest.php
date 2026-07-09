@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Support;
 
+use App\Domain\Support\SupportTicketStatus;
 use App\Livewire\Public\Support\SupportTicketForm;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketAttachment;
-use App\Models\Support\SupportTicketMessage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -41,6 +41,10 @@ class SupportTicketCreationTest extends TestCase
         $this->assertSame(100, $ticket->game_position_x);
         $this->assertSame(200, $ticket->game_position_y);
         $this->assertSame(7, $ticket->game_position_z);
+        $this->assertSame(SupportTicketStatus::WaitingAdmin, $ticket->status);
+        $this->assertNull($ticket->priority);
+        $this->assertNotNull($ticket->last_public_reply_at);
+        $this->assertNotNull($ticket->last_activity_at);
 
         $this->assertDatabaseHas('support_ticket_messages', [
             'support_ticket_id' => $ticket->getKey(),
@@ -74,6 +78,8 @@ class SupportTicketCreationTest extends TestCase
 
         $this->assertSame($user->getKey(), $ticket->public_user_id);
         $this->assertSame('auth-support@example.com', $ticket->contact_email);
+        $this->assertSame(SupportTicketStatus::WaitingAdmin, $ticket->status);
+        $this->assertNull($ticket->priority);
         $this->assertDatabaseCount('support_ticket_attachments', 2);
 
         SupportTicketAttachment::query()->each(function (SupportTicketAttachment $attachment): void {

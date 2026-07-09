@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Database\Seeders\AgreementSeeder;
 use Database\Seeders\AgreementVersionDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -50,6 +51,19 @@ class PublicStaticPageTest extends TestCase
             ->assertSee('Create Ticket')
             ->assertSee('CAPTCHA Placeholder')
             ->assertSee('Optional Game Position');
+    }
+
+    public function test_authenticated_user_on_support_page_sees_link_to_account_support_tickets(): void
+    {
+        $this->withoutVite();
+
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('support.index'))
+            ->assertOk()
+            ->assertSee(route('account.support.index'), false)
+            ->assertSee('View my support tickets');
     }
 
     public function test_public_navigation_links_to_server_rules_and_support(): void

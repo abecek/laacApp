@@ -26,7 +26,9 @@ class EditSupportTicket extends EditRecord
     protected function mutateFormDataBeforeFill(array $data): array
     {
         return [
+            'category' => $data['category'],
             'status' => $data['status'],
+            'priority' => $data['priority'],
         ];
     }
 
@@ -50,6 +52,8 @@ class EditSupportTicket extends EditRecord
             $actor,
             $record,
             (string) $data['status'],
+            (string) $data['category'],
+            isset($data['priority']) && $data['priority'] !== '' ? (string) $data['priority'] : null,
         );
     }
 }

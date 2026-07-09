@@ -7,6 +7,7 @@ namespace Tests\Feature\Admin;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\AdminUserActivityType;
+use App\Domain\Support\SupportTicketStatus;
 use App\Filament\Resources\SupportTickets\Pages\EditSupportTicket;
 use App\Filament\Resources\SupportTickets\Pages\ListSupportTickets;
 use App\Filament\Resources\SupportTickets\Pages\ViewSupportTicket;
@@ -92,7 +93,9 @@ class SupportTicketResourceTest extends TestCase
 
         Livewire::test(EditSupportTicket::class, ['record' => $ticket->getKey()])
             ->fillForm([
+                'category' => 'email_verification',
                 'status' => 'closed',
+                'priority' => 'high',
             ])
             ->call('save')
             ->assertHasNoFormErrors();
@@ -100,6 +103,8 @@ class SupportTicketResourceTest extends TestCase
         $ticket->refresh();
 
         $this->assertSame('closed', $ticket->getRawOriginal('status'));
+        $this->assertSame('email_verification', $ticket->getRawOriginal('category'));
+        $this->assertSame('high', $ticket->getRawOriginal('priority'));
 
         /** @var AdminUserActivityEvent $event */
         $event = AdminUserActivityEvent::query()
@@ -107,14 +112,46 @@ class SupportTicketResourceTest extends TestCase
             ->latest('id')
             ->firstOrFail();
 
-        $context = $event->context ?? [];
+        /** @var array<string, mixed> $context */
+        $context = (array) ($event->context ?? []);
 
-        $this->assertSame($ticket->getKey(), $context['support_ticket_id'] ?? null);
-        $this->assertSame('open', $context['from_status'] ?? null);
-        $this->assertSame('closed', $context['to_status'] ?? null);
-        $this->assertSame($ticket->getRawOriginal('category'), $context['category'] ?? null);
+        $this->assertSame($ticket->getKey(), $context['support_ticket_id']);
+        $this->assertSame('open', $context['from_status']);
+        $this->assertSame('closed', $context['to_status']);
+        $this->assertSame('general', $context['from_category']);
+        $this->assertSame('email_verification', $context['to_category']);
+        $this->assertSame('high', $context['to_priority']);
+        $this->assertSame($ticket->getRawOriginal('category'), $context['category']);
         $this->assertArrayNotHasKey('contact_email', $context);
         $this->assertArrayNotHasKey('body', $context);
+    }
+
+    public function test_support_ticket_list_can_be_filtered_by_priority(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $highPriorityTicket = $this->ticketWithMessage([
+            'subject' => 'High priority ticket',
+            'priority' => 'high',
+        ]);
+        $noPriorityTicket = $this->ticketWithMessage([
+            'subject' => 'No priority ticket',
+            'priority' => null,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ListSupportTickets::class)
+            ->filterTable('priority', 'high')
+            ->assertCanSeeTableRecords([$highPriorityTicket])
+            ->assertCanNotSeeTableRecords([$noPriorityTicket]);
+
+        Livewire::test(ListSupportTickets::class)
+            ->filterTable('priority', '__none')
+            ->assertCanSeeTableRecords([$noPriorityTicket])
+            ->assertCanNotSeeTableRecords([$highPriorityTicket]);
     }
 
     public function test_support_attachment_preview_is_available_only_to_authorized_admins(): void
@@ -147,6 +184,140 @@ class SupportTicketResourceTest extends TestCase
 
         $this->get(route('admin.support-attachments.preview', ['attachment' => $attachment->getKey()]))
             ->assertRedirect();
+    }
+
+    public function test_admin_can_reply_assign_and_add_internal_note_from_support_ticket_view(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $supportAgentRole = AdminRole::query()->create([
+            'key' => 'assignable_support_agent',
+            'name' => 'Assignable support agent',
+        ]);
+        $supportAgentRole->permissions()->sync($this->permissionIds([
+            AdminPermissionKey::AdminAccess,
+            AdminPermissionKey::SupportTicketsView,
+        ]));
+
+        $assignedAdmin = AdminUser::factory()->create([
+            'nickname' => 'AssignedSupport',
+        ]);
+        $assignedAdmin->roles()->attach($supportAgentRole);
+        $ticket = $this->ticketWithMessage([
+            'status' => SupportTicketStatus::WaitingAdmin->value,
+            'assigned_admin_user_id' => null,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
+            ->assertActionVisible('reply')
+            ->callAction('reply', ['body' => 'Please confirm which character name was used.'])
+            ->assertActionVisible('addNote')
+            ->callAction('addNote', ['body' => 'Internal escalation note.'])
+            ->assertActionVisible('assign')
+            ->callAction('assign', ['assigned_admin_user_id' => $assignedAdmin->getKey()])
+            ->assertOk();
+
+        $ticket->refresh();
+
+        $this->assertSame(SupportTicketStatus::WaitingUser, $ticket->status);
+        $this->assertSame($assignedAdmin->getKey(), $ticket->assigned_admin_user_id);
+        $this->assertNotNull($ticket->last_admin_reply_at);
+        $this->assertNotNull($ticket->last_activity_at);
+
+        $this->assertDatabaseHas('support_ticket_messages', [
+            'support_ticket_id' => $ticket->getKey(),
+            'author_admin_user_id' => $adminUser->getKey(),
+            'body' => 'Please confirm which character name was used.',
+            'is_internal_note' => false,
+        ]);
+        $this->assertDatabaseHas('support_ticket_messages', [
+            'support_ticket_id' => $ticket->getKey(),
+            'author_admin_user_id' => $adminUser->getKey(),
+            'body' => 'Internal escalation note.',
+            'is_internal_note' => true,
+        ]);
+
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::SupportTicketAdminReplied->value,
+            'target_type' => 'support_ticket',
+            'target_id' => $ticket->getKey(),
+        ]);
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::SupportTicketInternalNoteCreated->value,
+            'target_type' => 'support_ticket',
+            'target_id' => $ticket->getKey(),
+        ]);
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::SupportTicketAssigned->value,
+            'target_type' => 'support_ticket',
+            'target_id' => $ticket->getKey(),
+        ]);
+    }
+
+    public function test_assign_action_lists_only_admins_with_support_ticket_view_permission(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $ticket = $this->ticketWithMessage();
+
+        $supportAgentRole = AdminRole::query()->create([
+            'key' => 'support_agent',
+            'name' => 'Support agent',
+        ]);
+        $supportAgentRole->permissions()->sync($this->permissionIds([
+            AdminPermissionKey::AdminAccess,
+            AdminPermissionKey::SupportTicketsView,
+        ]));
+
+        $eligibleAdmin = AdminUser::factory()->create([
+            'nickname' => 'EligibleAdmin',
+        ]);
+        $eligibleAdmin->roles()->attach($supportAgentRole);
+
+        $ineligibleRole = AdminRole::query()->create([
+            'key' => 'admin_without_support',
+            'name' => 'Admin without support',
+        ]);
+        $ineligibleRole->permissions()->sync($this->permissionIds([
+            AdminPermissionKey::AdminAccess,
+        ]));
+
+        $ineligibleAdmin = AdminUser::factory()->create([
+            'nickname' => 'IneligibleAdmin',
+        ]);
+        $ineligibleAdmin->roles()->attach($ineligibleRole);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
+            ->callAction('assign', [
+                'assigned_admin_user_id' => $eligibleAdmin->getKey(),
+            ])
+            ->assertHasNoFormErrors();
+
+        $ticket->refresh();
+
+        $this->assertSame($eligibleAdmin->getKey(), $ticket->assigned_admin_user_id);
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
+            ->assertActionVisible('assign')
+            ->callAction('assign', [
+                'assigned_admin_user_id' => $ineligibleAdmin->getKey(),
+            ])
+            ->assertHasFormErrors(['assigned_admin_user_id']);
+
+        $ticket->refresh();
+
+        $this->assertSame($eligibleAdmin->getKey(), $ticket->assigned_admin_user_id);
     }
 
     private function superAdmin(): AdminUser

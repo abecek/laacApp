@@ -6,7 +6,6 @@ namespace App\Application\Support;
 
 use App\Application\Support\Data\CreateSupportTicketData;
 use App\Domain\Support\SupportMessageAuthorType;
-use App\Domain\Support\SupportTicketPriority;
 use App\Domain\Support\SupportTicketStatus;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketAttachment;
@@ -14,6 +13,9 @@ use App\Models\Support\SupportTicketMessage;
 use Illuminate\Database\DatabaseManager;
 use Throwable;
 
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 class CreateSupportTicket
 {
     public function __construct(
@@ -42,15 +44,19 @@ class CreateSupportTicket
             $ticket = $this->database->connection('app')->transaction(function () use ($data, &$storedFiles): SupportTicket {
                 $ticket = SupportTicket::query()->create([
                     'public_user_id' => $data->publicUser?->getKey(),
+                    'assigned_admin_user_id' => null,
                     'category' => $data->category,
-                    'status' => SupportTicketStatus::Open,
-                    'priority' => SupportTicketPriority::Normal,
+                    'status' => SupportTicketStatus::WaitingAdmin,
+                    'priority' => null,
                     'subject' => trim($data->subject),
                     'contact_email' => $this->normalizedContactEmail($data->contactEmail),
                     'contact_email_hash' => $this->contactEmailHash($data->contactEmail),
                     'game_position_x' => $data->gamePositionX,
                     'game_position_y' => $data->gamePositionY,
                     'game_position_z' => $data->gamePositionZ,
+                    'last_public_reply_at' => now(),
+                    'last_admin_reply_at' => null,
+                    'last_activity_at' => now(),
                 ]);
 
                 $message = SupportTicketMessage::query()->create([
@@ -61,6 +67,7 @@ class CreateSupportTicket
                     'author_public_user_id' => $data->publicUser?->getKey(),
                     'author_admin_user_id' => null,
                     'body' => trim($data->messageBody),
+                    'is_internal_note' => false,
                 ]);
 
                 $storedFiles = $this->attachmentStore->storeForTicket((int) $ticket->getKey(), $data->attachmentFiles);
@@ -103,8 +110,8 @@ class CreateSupportTicket
 
     private function contactEmailHash(?string $contactEmail): ?string
     {
-        $normalizedContactEmail = $this->normalizedContactEmail($contactEmail);
+        $email = $this->normalizedContactEmail($contactEmail);
 
-        return $normalizedContactEmail === null ? null : hash('sha256', $normalizedContactEmail);
+        return $email === null ? null : hash('sha256', $email);
     }
 }

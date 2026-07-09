@@ -23,4 +23,8 @@ enum AdminPermissionKey: string
     case PublicUsersModerate = 'public.users.moderate';
     case SupportTicketsView = 'support.tickets.view';
     case SupportTicketsUpdate = 'support.tickets.update';
+    case SupportTicketsReply = 'support.tickets.reply';
+    case SupportTicketsAssign = 'support.tickets.assign';
+    case SupportTicketsStatusUpdate = 'support.tickets.status.update';
+    case SupportTicketsNotesCreate = 'support.tickets.notes.create';
 }

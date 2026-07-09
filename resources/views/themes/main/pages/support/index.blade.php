@@ -15,6 +15,17 @@
             Password-security reports from dedicated email links will be added in a later milestone and are not exposed
             from this generic support form yet.
         </p>
+
+        @auth
+            <div class="pt-2">
+                <a
+                    class="inline-flex items-center rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-amber-300"
+                    href="{{ route('account.support.index') }}"
+                >
+                    View my support tickets
+                </a>
+            </div>
+        @endauth
     </div>
 
     <livewire:public.support.support-ticket-form />

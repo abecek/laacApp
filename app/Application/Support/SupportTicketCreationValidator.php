@@ -21,6 +21,8 @@ class SupportTicketCreationValidator
      * Validate support ticket input away from Livewire so the public component stays thin.
      *
      * @throws ValidationException
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
      */
     public function validate(CreateSupportTicketData $data): void
     {

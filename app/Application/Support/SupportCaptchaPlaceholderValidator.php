@@ -17,6 +17,8 @@ class SupportCaptchaPlaceholderValidator
      * Keep a clean boundary for a future CAPTCHA provider without coupling Milestone 7.0 to one implementation.
      *
      * @throws ValidationException
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
      */
     public function validate(CreateSupportTicketData $data): void
     {

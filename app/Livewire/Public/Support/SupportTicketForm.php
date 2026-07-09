@@ -12,7 +12,6 @@ use App\Domain\Support\SupportTicketCategoryKey;
 use App\Models\Support\SupportTicket;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\WithFileUploads;
@@ -56,7 +55,7 @@ final class SupportTicketForm extends Component
     {
         $user = auth()->user();
 
-        if ($user !== null && is_string($user->email)) {
+        if ($user !== null) {
             $this->contactEmail = $user->email;
         }
     }
@@ -118,10 +117,6 @@ final class SupportTicketForm extends Component
         $seenAttachmentKeys = [];
 
         foreach ($this->attachmentFiles as $attachmentFile) {
-            if (! $attachmentFile instanceof UploadedFile) {
-                continue;
-            }
-
             $attachmentKey = $this->attachmentIdentity($attachmentFile);
 
             if (isset($seenAttachmentKeys[$attachmentKey])) {
@@ -145,7 +140,7 @@ final class SupportTicketForm extends Component
         }
 
         unset($this->attachmentFiles[$attachmentIndex]);
-        $this->attachmentFiles = array_values(Arr::wrap($this->attachmentFiles));
+        $this->attachmentFiles = array_values($this->attachmentFiles);
     }
 
     /**
@@ -227,8 +222,8 @@ final class SupportTicketForm extends Component
     {
         return implode('|', [
             $attachmentFile->getClientOriginalName(),
-            (string) ($attachmentFile->getSize() ?? 0),
-            $attachmentFile->getClientMimeType() ?? '',
+            (string) $attachmentFile->getSize(),
+            $attachmentFile->getClientMimeType(),
         ]);
     }
 }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Application\Admin\AdminPanelPath;
 use App\Http\Controllers\Admin\AdminActivationController;
 use App\Http\Controllers\Admin\Support\AdminSupportTicketAttachmentPreviewController;
 use App\Http\Controllers\Public\Account\PublicAccountAgreementAcceptController;
@@ -9,6 +10,9 @@ use App\Http\Controllers\Public\Account\PublicAccountAgreementController;
 use App\Http\Controllers\Public\Account\PublicAccountDashboardController;
 use App\Http\Controllers\Public\Account\PublicAccountPasswordController;
 use App\Http\Controllers\Public\Account\PublicAccountProfileController;
+use App\Http\Controllers\Public\Account\PublicAccountSupportAttachmentPreviewController;
+use App\Http\Controllers\Public\Account\PublicAccountSupportIndexController;
+use App\Http\Controllers\Public\Account\PublicAccountSupportShowController;
 use App\Http\Controllers\Public\Account\PublicAgreementPreferenceController;
 use App\Http\Controllers\Public\Account\PublicPasswordChangeController;
 use App\Http\Controllers\Public\Account\PublicPasswordChangeShowController;
@@ -28,7 +32,6 @@ use App\Http\Controllers\Public\Content\PublicNewsIndexController;
 use App\Http\Controllers\Public\Content\PublicNewsShowController;
 use App\Http\Controllers\Public\Server\PublicServerRulesController;
 use App\Http\Controllers\Public\Support\PublicSupportController;
-use App\Application\Admin\AdminPanelPath;
 use App\Http\Middleware\EnsureRequiredAgreementsAccepted;
 use Illuminate\Support\Facades\Route;
 
@@ -59,6 +62,15 @@ Route::get('/account/profile', PublicAccountProfileController::class)
 Route::get('/account/password', PublicAccountPasswordController::class)
     ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
     ->name('account.password.edit');
+Route::get('/account/support', PublicAccountSupportIndexController::class)
+    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+    ->name('account.support.index');
+Route::get('/account/support/attachments/{attachment}/preview', PublicAccountSupportAttachmentPreviewController::class)
+    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+    ->name('account.support.attachments.preview');
+Route::get('/account/support/{ticket}', PublicAccountSupportShowController::class)
+    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+    ->name('account.support.show');
 Route::get('/account/agreements', PublicAccountAgreementController::class)
     ->middleware('auth')
     ->name('account.agreements.index');

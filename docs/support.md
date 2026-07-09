@@ -25,12 +25,21 @@ Milestone 7.0 intentionally does not include:
 - automatic account restriction from the generic public support form,
 - any game database writes, character kicks, or game-login synchronization.
 
+Milestone 7.1 additionally includes:
+
+- authenticated public `/account/support` ticket list and thread pages,
+- authenticated public replies on the user's own tickets,
+- admin replies from the support ticket detail view,
+- admin-only internal notes stored in the same message stream,
+- optional assignment of one admin owner to a ticket,
+- workflow timestamps for public reply, admin reply, and last activity.
+
 The unauthorized password-change flow remains deferred until a later milestone adds dedicated security links to
 password-change emails. The generic `/support` form must not become a way to automatically restrict arbitrary accounts.
 
 ## Data Model
 
-Milestone 7.0 stores support data in three application-database tables:
+Milestone 7.x stores support data in three application-database tables:
 
 - `support_tickets`
 - `support_ticket_messages`
@@ -48,7 +57,11 @@ Milestone 7.0 stores support data in three application-database tables:
 - nullable `game_position_x`,
 - nullable `game_position_y`,
 - nullable `game_position_z`,
+- nullable `assigned_admin_user_id`,
 - nullable `closed_at`,
+- nullable `last_public_reply_at`,
+- nullable `last_admin_reply_at`,
+- nullable `last_activity_at`,
 - normal timestamps.
 
 `support_ticket_messages` stores immutable message bodies:
@@ -58,10 +71,11 @@ Milestone 7.0 stores support data in three application-database tables:
 - nullable `author_public_user_id`,
 - nullable `author_admin_user_id`,
 - `body`,
+- `is_internal_note`,
 - normal timestamps.
 
-Milestone 7.0 creates exactly one public message during ticket creation. Full public/admin reply workflow is deferred to
-Milestone 7.1.
+Milestone 7.0 creates exactly one public message during ticket creation. Milestone 7.1 extends this to a threaded
+append-only conversation with optional internal notes.
 
 `support_ticket_attachments` stores authenticated-user image metadata only:
 
@@ -78,7 +92,7 @@ The database stores only attachment metadata and paths. File contents remain in 
 
 ## Domain Rules
 
-Milestone 7.0 uses code-owned enums for:
+Milestone 7.x uses code-owned enums for:
 
 - `SupportTicketCategoryKey`
 - `SupportTicketStatus`
@@ -94,13 +108,17 @@ Public category options exposed on `/support` are:
 The future `password_security` category exists in code for later milestones, but the public form does not expose it in
 Milestone 7.0.
 
-Ticket creation rules:
+Ticket creation and reply rules:
 
 - guests must provide a contact email,
 - authenticated users are linked through `public_user_id`,
 - authenticated users may upload image attachments,
 - guests may not upload attachments,
 - `x`, `y`, and `z` are optional integer fields,
+- authenticated users may view and reply only to their own tickets,
+- internal notes are never rendered in authenticated public ticket threads,
+- admin replies move tickets to `waiting_user`,
+- authenticated public replies move tickets to `waiting_admin`,
 - attachment metadata must not leak raw contact emails into logs or admin activity context.
 
 ## Public Flow
@@ -174,33 +192,64 @@ Milestone 7.0 adds `SupportTicketResource` in Filament with:
 - change ticket status,
 - no delete action.
 
+Milestone 7.1 expands the same resource to:
+
+- render the full conversation timeline,
+- show internal notes inline with clear admin-only labeling,
+- reply from the detail page,
+- add internal notes from the detail page,
+- assign or clear the assigned admin owner,
+- expose workflow-oriented statuses `waiting_admin` and `waiting_user`.
+
 The initial admin permission keys are:
 
 - `support.tickets.view`
 - `support.tickets.update`
+
+Milestone 7.1 adds:
+
+- `support.tickets.reply`
+- `support.tickets.assign`
+- `support.tickets.status.update`
+- `support.tickets.notes.create`
 
 The initial admin activity types are:
 
 - `support_ticket.viewed`
 - `support_ticket.status_changed`
 
+Milestone 7.1 adds:
+
+- `support_ticket.admin_replied`
+- `support_ticket.internal_note_created`
+- `support_ticket.assigned`
+
 ## Future Milestones
-
-Milestone 7.1 should add:
-
-- admin replies,
-- internal notes,
-- assignment,
-- richer ticket filtering,
-- authenticated public ticket thread views.
 
 Milestone 7.2 should add:
 
 - tokenized password-security links from notification emails,
+- guest support thread access through tokenized email links,
+- email notifications for admin replies for both authenticated users and guests,
+- email notifications when a ticket status changes to `resolved` or `closed`,
+- configurable, time-limited editing of the last newly created support message by its own author,
 - abuse-safe security-report flow,
 - explicit account auto-suspension rules for that dedicated flow,
 - notifications for replies and state changes,
 - stronger attachment and delivery hardening if needed.
+
+For the future support message editing window, keep the implementation safe by enforcing all of the following:
+
+- configuration in seconds, where `0` disables editing completely,
+- only the last message from the same author in a ticket may be edited,
+- editing must be blocked as soon as any newer message exists in the thread,
+- authors may edit only their own messages,
+- authenticated public users may edit only their own public messages,
+- admins may edit only their own admin replies,
+- internal notes should either be excluded or handled through an explicit separate rule,
+- the feature should store `edited_at` and ideally preserve an audit trail of the previous body,
+- guest message editing should only be enabled together with a secure tokenized guest thread access flow,
+- attachment replacement or deletion during message edit should require explicit separate rules instead of being implied by body editing.
 
 ## Future Operations Follow-Up
 

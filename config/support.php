@@ -31,4 +31,8 @@ return [
     'captcha' => [
         'enabled' => env('SUPPORT_TICKET_CAPTCHA_ENABLED', false),
     ],
+
+    'public_thread' => [
+        'show_admin_nickname' => env('SUPPORT_TICKET_PUBLIC_THREAD_SHOW_ADMIN_NICKNAME', true),
+    ],
 ];

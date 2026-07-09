@@ -32,6 +32,7 @@ class SupportTicketMessage extends Model
         'author_public_user_id',
         'author_admin_user_id',
         'body',
+        'is_internal_note',
     ];
 
     /**
@@ -83,6 +84,7 @@ class SupportTicketMessage extends Model
     {
         return [
             'author_type' => SupportMessageAuthorType::class,
+            'is_internal_note' => 'boolean',
         ];
     }
 }

@@ -6,12 +6,15 @@ namespace App\Filament\Resources\SupportTickets;
 
 use App\Application\Admin\AdminPermissionChecker;
 use App\Domain\Auth\AdminPermissionKey;
+use App\Domain\Support\SupportMessageAuthorType;
+use App\Domain\Support\SupportTicketPriority;
 use App\Domain\Support\SupportTicketStatus;
-use App\Models\Support\SupportTicketAttachment;
 use App\Filament\Resources\SupportTickets\Pages\EditSupportTicket;
 use App\Filament\Resources\SupportTickets\Pages\ListSupportTickets;
 use App\Filament\Resources\SupportTickets\Pages\ViewSupportTicket;
 use App\Models\Support\SupportTicket;
+use App\Models\Support\SupportTicketAttachment;
+use App\Models\Support\SupportTicketMessage;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
@@ -29,6 +32,8 @@ use UnitEnum;
 /**
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ * @SuppressWarnings("PHPMD.UnusedFormalParameter")
  */
 class SupportTicketResource extends Resource
 {
@@ -44,9 +49,15 @@ class SupportTicketResource extends Resource
     {
         return $schema
             ->components([
+                Select::make('category')
+                    ->options(self::categoryOptions())
+                    ->required(),
                 Select::make('status')
                     ->options(self::statusOptions())
                     ->required(),
+                Select::make('priority')
+                    ->options(self::priorityOptions())
+                    ->placeholder('No priority'),
             ]);
     }
 
@@ -69,13 +80,22 @@ class SupportTicketResource extends Resource
                     ->sortable(),
                 TextColumn::make('priority')
                     ->badge()
+                    ->placeholder('None')
                     ->sortable(),
                 TextColumn::make('publicUser.nickname')
                     ->label('Public User')
                     ->searchable(),
+                TextColumn::make('assignedAdminUser.nickname')
+                    ->label('Assigned Admin')
+                    ->placeholder('Unassigned')
+                    ->searchable(),
                 TextColumn::make('contact_email')
                     ->label('Contact Email')
                     ->searchable(),
+                TextColumn::make('last_activity_at')
+                    ->label('Last Activity')
+                    ->since()
+                    ->sortable(),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable(),
@@ -85,6 +105,17 @@ class SupportTicketResource extends Resource
                     ->options(self::statusOptions()),
                 SelectFilter::make('category')
                     ->options(self::categoryOptions()),
+                SelectFilter::make('priority')
+                    ->options(self::priorityFilterOptions())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $value = $data['value'] ?? null;
+
+                        return match ($value) {
+                            '__none' => $query->whereNull('priority'),
+                            null, '' => $query,
+                            default => $query->where('priority', $value),
+                        };
+                    }),
             ])
             ->recordActions([
                 ViewAction::make(),
@@ -105,18 +136,24 @@ class SupportTicketResource extends Resource
                 TextEntry::make('status')
                     ->badge(),
                 TextEntry::make('priority')
-                    ->badge(),
+                    ->badge()
+                    ->placeholder('None'),
                 TextEntry::make('publicUser.nickname')
                     ->label('Public User')
                     ->placeholder('Guest'),
+                TextEntry::make('assignedAdminUser.nickname')
+                    ->label('Assigned Admin')
+                    ->placeholder('Unassigned'),
                 TextEntry::make('contact_email')
                     ->label('Contact Email')
                     ->placeholder('None'),
                 TextEntry::make('gamePosition')
                     ->label('Game Position')
                     ->state(fn (SupportTicket $record): string => self::gamePositionSummary($record)),
-                TextEntry::make('firstMessage.body')
-                    ->label('First Message')
+                TextEntry::make('messageTimeline')
+                    ->label('Conversation')
+                    ->state(fn (SupportTicket $record): string => self::messageTimelineHtml($record))
+                    ->html()
                     ->columnSpanFull(),
                 TextEntry::make('attachmentsSummary')
                     ->label('Attachments')
@@ -178,7 +215,14 @@ class SupportTicketResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
-            ->with(['publicUser', 'firstMessage.attachments', 'attachments']);
+            ->with([
+                'publicUser',
+                'assignedAdminUser',
+                'messages.authorPublicUser',
+                'messages.authorAdminUser',
+                'messages.attachments',
+                'attachments',
+            ]);
     }
 
     /**
@@ -188,7 +232,8 @@ class SupportTicketResource extends Resource
     {
         return [
             SupportTicketStatus::Open->value => 'Open',
-            SupportTicketStatus::InReview->value => 'In review',
+            SupportTicketStatus::WaitingAdmin->value => 'Waiting admin',
+            SupportTicketStatus::WaitingUser->value => 'Waiting user',
             SupportTicketStatus::Resolved->value => 'Resolved',
             SupportTicketStatus::Closed->value => 'Closed',
         ];
@@ -207,9 +252,45 @@ class SupportTicketResource extends Resource
         ];
     }
 
+    /**
+     * @return array<string, string>
+     */
+    public static function priorityOptions(): array
+    {
+        return [
+            SupportTicketPriority::Low->value => 'Low',
+            SupportTicketPriority::Normal->value => 'Normal',
+            SupportTicketPriority::High->value => 'High',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function priorityFilterOptions(): array
+    {
+        return ['__none' => 'No priority'] + self::priorityOptions();
+    }
+
     public static function canUpdateStatus(): bool
     {
-        return self::permissionChecker()->currentCan(AdminPermissionKey::SupportTicketsUpdate);
+        return self::permissionChecker()->currentCan(AdminPermissionKey::SupportTicketsStatusUpdate)
+            || self::permissionChecker()->currentCan(AdminPermissionKey::SupportTicketsUpdate);
+    }
+
+    public static function canReply(): bool
+    {
+        return self::permissionChecker()->currentCan(AdminPermissionKey::SupportTicketsReply);
+    }
+
+    public static function canAssign(): bool
+    {
+        return self::permissionChecker()->currentCan(AdminPermissionKey::SupportTicketsAssign);
+    }
+
+    public static function canCreateNotes(): bool
+    {
+        return self::permissionChecker()->currentCan(AdminPermissionKey::SupportTicketsNotesCreate);
     }
 
     private static function permissionChecker(): AdminPermissionChecker
@@ -244,11 +325,77 @@ class SupportTicketResource extends Resource
             ->implode('');
     }
 
+    private static function messageTimelineHtml(SupportTicket $record): string
+    {
+        if ($record->messages->isEmpty()) {
+            return '<div class="text-sm text-stone-400">No messages yet.</div>';
+        }
+
+        return $record->messages
+            ->map(static fn (SupportTicketMessage $message): string => self::messageHtml($message))
+            ->implode('');
+    }
+
+    private static function messageHtml(SupportTicketMessage $message): string
+    {
+        $label = self::messageAuthorLabel($message);
+        $createdAt = e($message->created_at?->format('Y-m-d H:i:s') ?? 'Unknown time');
+        $body = nl2br(e($message->body));
+        $authorToneClasses = self::messageToneClasses($message);
+        $noteBadge = $message->is_internal_note
+            ? '<span class="rounded border border-sky-700 bg-sky-950/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-200">Internal note</span>'
+            : '';
+        $attachmentHtml = $message->attachments->isEmpty()
+            ? ''
+            : '<div class="mt-4">'.$message->attachments
+                ->map(static fn (SupportTicketAttachment $attachment): string => self::attachmentPreviewHtml($attachment))
+                ->implode('').'</div>';
+
+        return <<<HTML
+<article class="mb-4 rounded-lg border p-4 {$authorToneClasses}">
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-wrap items-center gap-2 text-sm font-semibold text-stone-100">
+            <span>{$label}</span>
+            {$noteBadge}
+        </div>
+        <div class="text-xs text-stone-500">{$createdAt}</div>
+    </div>
+    <div class="mt-3 whitespace-pre-line text-sm leading-6 text-stone-300">{$body}</div>
+    {$attachmentHtml}
+</article>
+HTML;
+    }
+
+    private static function messageToneClasses(SupportTicketMessage $message): string
+    {
+        if ($message->is_internal_note) {
+            return 'border-sky-800 bg-sky-950/30';
+        }
+
+        return match ($message->getRawOriginal('author_type')) {
+            SupportMessageAuthorType::AdminUser->value => 'border-amber-900/70 bg-amber-950/20',
+            SupportMessageAuthorType::PublicUser->value,
+            SupportMessageAuthorType::Guest->value => 'border-stone-700 bg-stone-900/60',
+            default => 'border-stone-700 bg-stone-900/60',
+        };
+    }
+
+    private static function messageAuthorLabel(SupportTicketMessage $message): string
+    {
+        return match ($message->getRawOriginal('author_type')) {
+            SupportMessageAuthorType::AdminUser->value => e($message->authorAdminUser->nickname ?? 'Admin'),
+            SupportMessageAuthorType::PublicUser->value => e($message->authorPublicUser->nickname ?? 'Public user'),
+            SupportMessageAuthorType::Guest->value => 'Guest',
+            SupportMessageAuthorType::System->value => 'System',
+            default => 'Unknown',
+        };
+    }
+
     private static function attachmentPreviewHtml(SupportTicketAttachment $attachment): string
     {
         $previewUrl = route('admin.support-attachments.preview', ['attachment' => $attachment->getKey()]);
         $safeName = e($attachment->original_name);
-        $safeMimeType = e($attachment->mime_type);
+        $safeMimeType = e($attachment->mime_type ?: 'unknown');
         $safeSize = number_format($attachment->size_bytes);
 
         return <<<HTML

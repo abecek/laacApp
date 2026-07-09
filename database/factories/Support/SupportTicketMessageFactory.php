@@ -28,6 +28,7 @@ class SupportTicketMessageFactory extends Factory
             'author_public_user_id' => User::factory(),
             'author_admin_user_id' => null,
             'body' => fake()->paragraph(),
+            'is_internal_note' => false,
         ];
     }
 }

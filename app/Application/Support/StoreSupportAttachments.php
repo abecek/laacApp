@@ -21,6 +21,8 @@ class StoreSupportAttachments
      *
      * @param  list<UploadedFile>  $attachmentFiles
      * @return list<StoredSupportAttachmentData>
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
      */
     public function storeForTicket(int $ticketId, array $attachmentFiles): array
     {
@@ -39,8 +41,8 @@ class StoreSupportAttachments
             $storedFiles[] = new StoredSupportAttachmentData(
                 path: $path,
                 originalName: $attachmentFile->getClientOriginalName(),
-                mimeType: $attachmentFile->getMimeType() ?: $attachmentFile->getClientMimeType() ?: 'application/octet-stream',
-                sizeBytes: $attachmentFile->getSize() ?? 0,
+                mimeType: $attachmentFile->getMimeType() ?: $attachmentFile->getClientMimeType(),
+                sizeBytes: $attachmentFile->getSize(),
             );
         }
 

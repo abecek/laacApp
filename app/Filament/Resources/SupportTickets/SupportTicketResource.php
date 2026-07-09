@@ -12,17 +12,20 @@ use App\Domain\Support\SupportTicketStatus;
 use App\Filament\Resources\SupportTickets\Pages\EditSupportTicket;
 use App\Filament\Resources\SupportTickets\Pages\ListSupportTickets;
 use App\Filament\Resources\SupportTickets\Pages\ViewSupportTicket;
+use App\Models\AdminUser;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketAttachment;
 use App\Models\Support\SupportTicketMessage;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\PageRegistration;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -115,6 +118,53 @@ class SupportTicketResource extends Resource
                             null, '' => $query,
                             default => $query->where('priority', $value),
                         };
+                    }),
+                SelectFilter::make('assigned_admin_user_id')
+                    ->label('Assigned Admin')
+                    ->options(self::assignedAdminFilterOptions())
+                    ->searchable()
+                    ->query(function (Builder $query, array $data): Builder {
+                        $value = $data['value'] ?? null;
+
+                        return match ($value) {
+                            '__none' => $query->whereNull('assigned_admin_user_id'),
+                            null, '' => $query,
+                            default => $query->where('assigned_admin_user_id', $value),
+                        };
+                    }),
+                Filter::make('public_user')
+                    ->label('Public User')
+                    ->form([
+                        TextInput::make('value')
+                            ->label('Public User')
+                            ->placeholder('Type at least 3 characters'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $value = self::normalizedFilterSearchValue($data['value'] ?? null);
+
+                        if ($value === null) {
+                            return $query;
+                        }
+
+                        return $query->whereHas('publicUser', function (Builder $publicUserQuery) use ($value): void {
+                            $publicUserQuery->where('nickname', 'like', '%'.$value.'%');
+                        });
+                    }),
+                Filter::make('contact_email')
+                    ->label('Contact Email')
+                    ->form([
+                        TextInput::make('value')
+                            ->label('Contact Email')
+                            ->placeholder('Type at least 3 characters'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $value = self::normalizedFilterSearchValue($data['value'] ?? null);
+
+                        if ($value === null) {
+                            return $query;
+                        }
+
+                        return $query->where('contact_email', 'like', '%'.$value.'%');
                     }),
             ])
             ->recordActions([
@@ -296,6 +346,28 @@ class SupportTicketResource extends Resource
     private static function permissionChecker(): AdminPermissionChecker
     {
         return app(AdminPermissionChecker::class);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function assignedAdminFilterOptions(): array
+    {
+        return ['__none' => 'Unassigned'] + AdminUser::query()
+            ->orderBy('nickname')
+            ->pluck('nickname', 'id')
+            ->all();
+    }
+
+    private static function normalizedFilterSearchValue(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $normalizedValue = trim($value);
+
+        return mb_strlen($normalizedValue) >= 3 ? $normalizedValue : null;
     }
 
     private static function gamePositionSummary(SupportTicket $record): string

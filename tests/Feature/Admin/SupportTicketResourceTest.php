@@ -154,6 +154,76 @@ class SupportTicketResourceTest extends TestCase
             ->assertCanNotSeeTableRecords([$highPriorityTicket]);
     }
 
+    public function test_support_ticket_list_can_be_filtered_by_public_user_and_contact_email_search(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $matchingUser = User::factory()->create([
+            'nickname' => 'QuestHunterAlpha',
+        ]);
+        $otherUser = User::factory()->create([
+            'nickname' => 'OtherNickname',
+        ]);
+
+        $matchingTicket = $this->ticketWithMessage([
+            'public_user_id' => $matchingUser->getKey(),
+            'contact_email' => 'alpha.support@example.com',
+            'contact_email_hash' => hash('sha256', 'alpha.support@example.com'),
+            'subject' => 'Matching ticket',
+        ]);
+        $otherTicket = $this->ticketWithMessage([
+            'public_user_id' => $otherUser->getKey(),
+            'contact_email' => 'beta.support@example.com',
+            'contact_email_hash' => hash('sha256', 'beta.support@example.com'),
+            'subject' => 'Other ticket',
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ListSupportTickets::class)
+            ->filterTable('public_user', ['value' => 'Quest'])
+            ->assertCanSeeTableRecords([$matchingTicket])
+            ->assertCanNotSeeTableRecords([$otherTicket]);
+
+        Livewire::test(ListSupportTickets::class)
+            ->filterTable('contact_email', ['value' => 'alpha'])
+            ->assertCanSeeTableRecords([$matchingTicket])
+            ->assertCanNotSeeTableRecords([$otherTicket]);
+    }
+
+    public function test_support_ticket_list_can_be_filtered_by_assigned_admin(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $assignedAdmin = AdminUser::factory()->create([
+            'nickname' => 'AssignedFilterAdmin',
+        ]);
+        $matchingTicket = $this->ticketWithMessage([
+            'subject' => 'Assigned ticket',
+            'assigned_admin_user_id' => $assignedAdmin->getKey(),
+        ]);
+        $unassignedTicket = $this->ticketWithMessage([
+            'subject' => 'Unassigned ticket',
+            'assigned_admin_user_id' => null,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ListSupportTickets::class)
+            ->filterTable('assigned_admin_user_id', (string) $assignedAdmin->getKey())
+            ->assertCanSeeTableRecords([$matchingTicket])
+            ->assertCanNotSeeTableRecords([$unassignedTicket]);
+
+        Livewire::test(ListSupportTickets::class)
+            ->filterTable('assigned_admin_user_id', '__none')
+            ->assertCanSeeTableRecords([$unassignedTicket])
+            ->assertCanNotSeeTableRecords([$matchingTicket]);
+    }
+
     public function test_support_attachment_preview_is_available_only_to_authorized_admins(): void
     {
         Storage::fake('local');

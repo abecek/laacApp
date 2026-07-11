@@ -39,6 +39,10 @@ class ViewSupportTicket extends ViewRecord
 {
     protected static string $resource = SupportTicketResource::class;
 
+    public ?int $editReplyMsgId = null;
+
+    public string $editReplyBody = '';
+
     /**
      * @return array<int, Action|EditAction>
      *
@@ -67,21 +71,6 @@ class ViewSupportTicket extends ViewRecord
                 ])
                 ->action(function (array $data): void {
                     $this->reply($data);
-                }),
-            Action::make('editLastReply')
-                ->label('Edit my last reply')
-                ->visible(fn (): bool => $this->editableAdminMessage() !== null)
-                ->schema([
-                    Textarea::make('body')
-                        ->label('Reply')
-                        ->required()
-                        ->minLength(2)
-                        ->maxLength(5000)
-                        ->rows(8),
-                ])
-                ->fillForm(fn (): array => ['body' => $this->editableAdminMessage()?->body ?: ''])
-                ->action(function (array $data): void {
-                    $this->editLastReply($data);
                 }),
             Action::make('addNote')
                 ->label('Add internal note')
@@ -126,6 +115,63 @@ class ViewSupportTicket extends ViewRecord
         parent::mount($record);
 
         $this->recordViewed();
+    }
+
+    /**
+     * Expose the currently editable admin reply for the inline conversation CTA.
+     */
+    public function editableAdminMessageId(): ?int
+    {
+        return $this->editableAdminMessage()?->getKey();
+    }
+
+    /**
+     * Start inline editing from the concrete message card in the conversation timeline.
+     *
+     * @throws ValidationException
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    public function startEditingAdminReply(int $messageId): void
+    {
+        $message = $this->editableAdminMessage();
+
+        if ($message === null || (int) $message->getKey() !== $messageId) {
+            throw ValidationException::withMessages([
+                'editReplyBody' => 'There is no editable admin reply in this thread right now.',
+            ]);
+        }
+
+        $this->editReplyMsgId = (int) $message->getKey();
+        $this->editReplyBody = $message->body;
+    }
+
+    /**
+     * Clear the inline edit state without changing the underlying support message.
+     */
+    public function cancelEditingAdminReply(): void
+    {
+        $this->editReplyMsgId = null;
+        $this->editReplyBody = '';
+    }
+
+    /**
+     * Save the inline admin reply edit while keeping all editability rules in the application action.
+     *
+     * @throws ValidationException
+     */
+    public function saveEditingAdminReply(): void
+    {
+        if ($this->editReplyMsgId === null) {
+            return;
+        }
+
+        $this->editLastReply([
+            'body' => $this->editReplyBody,
+        ]);
+
+        $this->editReplyMsgId = null;
+        $this->editReplyBody = '';
     }
 
     /**

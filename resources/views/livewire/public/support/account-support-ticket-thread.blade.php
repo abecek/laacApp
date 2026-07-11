@@ -91,7 +91,7 @@
                             type="button"
                             wire:click="startEditingLastMessage({{ $message->getKey() }})"
                         >
-                            Edit last message
+                            Edit my last reply
                         </button>
                     </div>
                 @endif

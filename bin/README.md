@@ -20,6 +20,12 @@ bin/artisan about
 Run Laravel Artisan commands inside `php-fpm`.
 
 ```bash
+bin/clear
+```
+
+Clear Laravel and package bootstrap caches through `php artisan optimize:clear`.
+
+```bash
 bin/seed AgreementSeeder
 bin/seed AgreementSeeder,OptionalAgreementDemoSeeder
 ```

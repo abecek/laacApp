@@ -261,8 +261,9 @@ final class AccountSupportTicketThread extends Component
             return null;
         }
 
-        if ($latestMessage->created_at === null ||
-            now()->diffInSeconds($latestMessage->created_at) > $supportConfig->publicMessageEditWindowSeconds()
+        if (
+            $latestMessage->created_at === null ||
+            $latestMessage->created_at->lt(now()->subSeconds($supportConfig->publicMessageEditWindowSeconds()))
         ) {
             return null;
         }

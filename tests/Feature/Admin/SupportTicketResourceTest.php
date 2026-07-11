@@ -365,6 +365,25 @@ class SupportTicketResourceTest extends TestCase
         ]);
     }
 
+    public function test_admin_conversation_footer_exposes_reply_and_internal_note_actions(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $ticket = $this->ticketWithMessage([
+            'status' => SupportTicketStatus::WaitingAdmin->value,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
+            ->assertSeeHtml('class="laac-support-footer-actions"')
+            ->assertSeeHtml('wire:click="mountAction(\'reply\')"')
+            ->assertSeeHtml('wire:click="mountAction(\'addNote\')"')
+            ->assertSee('Add Internal Note');
+    }
+
     public function test_admin_reply_can_move_ticket_to_rejected_status(): void
     {
         Notification::fake();
@@ -474,9 +493,11 @@ class SupportTicketResourceTest extends TestCase
         $this->actingAs($adminUser, 'admin');
 
         Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
-            ->assertActionVisible('editLastReply')
-            ->callAction('editLastReply', ['body' => 'Edited admin reply'])
-            ->assertHasNoFormErrors();
+            ->assertSee('Edit my last reply')
+            ->call('startEditingAdminReply', $reply->getKey())
+            ->set('editReplyBody', 'Edited admin reply')
+            ->call('saveEditingAdminReply')
+            ->assertHasNoErrors();
 
         $this->assertDatabaseHas('support_ticket_messages', [
             'id' => $reply->getKey(),
@@ -489,6 +510,31 @@ class SupportTicketResourceTest extends TestCase
             'target_type' => 'support_ticket',
             'target_id' => $ticket->getKey(),
         ]);
+    }
+
+    public function test_admin_cannot_edit_own_last_reply_after_configured_window_expires(): void
+    {
+        config()->set('support.public_thread.admin_message_edit_window_seconds', 300);
+
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $ticket = $this->ticketWithMessage();
+        SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'admin_user',
+            'author_public_user_id' => null,
+            'author_admin_user_id' => $adminUser->getKey(),
+            'body' => 'Expired admin reply',
+            'is_internal_note' => false,
+            'created_at' => now()->subSeconds(301),
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
+            ->assertDontSee('Edit my last reply');
     }
 
     public function test_admin_can_edit_own_latest_reply_even_after_public_user_reply(): void
@@ -524,9 +570,11 @@ class SupportTicketResourceTest extends TestCase
         $this->actingAs($adminUser, 'admin');
 
         Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
-            ->assertActionVisible('editLastReply')
-            ->callAction('editLastReply', ['body' => 'Edited admin reply after public follow-up'])
-            ->assertHasNoFormErrors();
+            ->assertSee('Edit my last reply')
+            ->call('startEditingAdminReply', $reply->getKey())
+            ->set('editReplyBody', 'Edited admin reply after public follow-up')
+            ->call('saveEditingAdminReply')
+            ->assertHasNoErrors();
 
         $this->assertDatabaseHas('support_ticket_messages', [
             'id' => $reply->getKey(),

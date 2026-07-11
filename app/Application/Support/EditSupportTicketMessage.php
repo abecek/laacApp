@@ -127,6 +127,12 @@ class EditSupportTicketMessage
             ]);
         }
 
+        if ($message->created_at === null || $message->created_at->lt(now()->subSeconds($editWindowSeconds))) {
+            throw ValidationException::withMessages([
+                'body' => 'The support message edit window has expired.',
+            ]);
+        }
+
         if ($authorType === SupportMessageAuthorType::AdminUser) {
             return;
         }
@@ -141,12 +147,6 @@ class EditSupportTicketMessage
         if ((int) $latestMessageId !== (int) $message->getKey()) {
             throw ValidationException::withMessages([
                 'body' => 'Only the latest support message in the thread can be edited.',
-            ]);
-        }
-
-        if ($message->created_at === null || now()->diffInSeconds($message->created_at) > $editWindowSeconds) {
-            throw ValidationException::withMessages([
-                'body' => 'The support message edit window has expired.',
             ]);
         }
     }

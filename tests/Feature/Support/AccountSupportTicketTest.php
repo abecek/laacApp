@@ -153,6 +153,7 @@ class AccountSupportTicketTest extends TestCase
         $this->actingAs($user);
 
         Livewire::test(AccountSupportTicketThread::class, ['ticketId' => $ticket->getKey()])
+            ->assertSee('Edit my last reply')
             ->call('startEditingLastMessage', $message->getKey())
             ->set('editingBody', 'Edited body')
             ->call('saveEdit')
@@ -163,6 +164,30 @@ class AccountSupportTicketTest extends TestCase
             'body' => 'Edited body',
         ]);
         $this->assertNotNull($message->refresh()->edited_at);
+    }
+
+    public function test_authenticated_user_cannot_edit_last_message_after_configured_window_expires(): void
+    {
+        config()->set('support.public_thread.public_message_edit_window_seconds', 180);
+
+        $user = User::factory()->create();
+        $ticket = SupportTicket::factory()->create([
+            'public_user_id' => $user->getKey(),
+            'status' => SupportTicketStatus::WaitingAdmin,
+        ]);
+        SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'public_user',
+            'author_public_user_id' => $user->getKey(),
+            'body' => 'Expired public body',
+            'is_internal_note' => false,
+            'created_at' => now()->subSeconds(181),
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test(AccountSupportTicketThread::class, ['ticketId' => $ticket->getKey()])
+            ->assertDontSee('Edit my last reply');
     }
 
     public function test_guest_thread_token_grants_access_and_guest_can_reply(): void
@@ -187,7 +212,8 @@ class AccountSupportTicketTest extends TestCase
 
         $this->get(route('support.thread.show', ['ticket' => $ticket, 'token' => $guestLink->rawToken]))
             ->assertOk()
-            ->assertSee($ticket->subject);
+            ->assertSee($ticket->subject)
+            ->assertDontSee('Edit my last reply');
         $this->get(route('support.thread.show', ['ticket' => $ticket, 'token' => $guestLink->rawToken]))
             ->assertOk()
             ->assertSee($ticket->subject);

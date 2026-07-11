@@ -6,8 +6,6 @@ namespace App\Filament\Resources\SupportTickets;
 
 use App\Application\Admin\AdminPermissionChecker;
 use App\Domain\Auth\AdminPermissionKey;
-use App\Domain\Support\SupportMessageAuthorType;
-use App\Domain\Support\SupportTicketEmailDeliveryStatus;
 use App\Domain\Support\SupportTicketPriority;
 use App\Domain\Support\SupportTicketStatus;
 use App\Filament\Resources\SupportTickets\Pages\EditSupportTicket;
@@ -16,12 +14,12 @@ use App\Filament\Resources\SupportTickets\Pages\ViewSupportTicket;
 use App\Models\AdminUser;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketAttachment;
-use App\Models\Support\SupportTicketMessage;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Resources\Pages\PageRegistration;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -105,10 +103,10 @@ class SupportTicketResource extends Resource
                 TextEntry::make('gamePosition')
                     ->label('Game Position')
                     ->state(fn (SupportTicket $record): string => self::gamePositionSummary($record)),
-                TextEntry::make('messageTimeline')
+                ViewEntry::make('conversation')
                     ->label('Conversation')
-                    ->state(fn (SupportTicket $record): string => self::messageTimelineHtml($record))
-                    ->html()
+                    ->view('filament.support-tickets.conversation')
+                    ->viewData(fn ($livewire): array => ['livewire' => $livewire])
                     ->columnSpanFull(),
                 TextEntry::make('attachmentsSummary')
                     ->label('Attachments')
@@ -445,120 +443,6 @@ class SupportTicketResource extends Resource
         return $attachments
             ->map(static fn (SupportTicketAttachment $attachment): string => self::attachmentPreviewHtml($attachment))
             ->implode('');
-    }
-
-    private static function messageTimelineHtml(SupportTicket $record): string
-    {
-        if ($record->messages->isEmpty()) {
-            return '<div class="text-sm text-stone-400">No messages yet.</div>';
-        }
-
-        return $record->messages
-            ->map(static fn (SupportTicketMessage $message): string => self::messageHtml($message))
-            ->implode('');
-    }
-
-    private static function messageHtml(SupportTicketMessage $message): string
-    {
-        $label = self::messageAuthorLabel($message);
-        $createdAt = e($message->created_at?->format('Y-m-d H:i:s') ?? 'Unknown time');
-        $body = nl2br(e($message->body));
-        $authorToneClasses = self::messageToneClasses($message);
-        $noteBadge = $message->is_internal_note
-            ? self::messageBadgeHtml(
-                'Internal note',
-                'border-sky-700 bg-sky-950/60 text-sky-200',
-            )
-            : '';
-        $emailBadge = self::messageEmailBadgeHtml($message);
-        $attachmentHtml = $message->attachments->isEmpty()
-            ? ''
-            : '<div class="mt-4">'.$message->attachments
-                ->map(
-                    static fn (SupportTicketAttachment $attachment): string => self::attachmentPreviewHtml($attachment)
-                )
-                ->implode('').'</div>';
-
-        return <<<HTML
-<article class="mb-4 rounded-lg border p-4 {$authorToneClasses}">
-    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex flex-wrap items-center gap-2 text-sm font-semibold text-stone-100">
-            <span>{$label}</span>
-            {$noteBadge}
-        </div>
-        <div class="flex flex-wrap items-center gap-2 text-xs text-stone-500">
-            {$emailBadge}
-            <span>{$createdAt}</span>
-        </div>
-    </div>
-    <div class="mt-3 whitespace-pre-line text-sm leading-6 text-stone-300">{$body}</div>
-    {$attachmentHtml}
-</article>
-HTML;
-    }
-
-    private static function messageToneClasses(SupportTicketMessage $message): string
-    {
-        if ($message->is_internal_note) {
-            return 'border-sky-800 bg-sky-950/30';
-        }
-
-        return match ($message->getRawOriginal('author_type')) {
-            SupportMessageAuthorType::AdminUser->value => 'border-amber-900/70 bg-amber-950/20',
-            SupportMessageAuthorType::PublicUser->value,
-            SupportMessageAuthorType::Guest->value => 'border-stone-700 bg-stone-900/60',
-            default => 'border-stone-700 bg-stone-900/60',
-        };
-    }
-
-    private static function messageAuthorLabel(SupportTicketMessage $message): string
-    {
-        return match ($message->getRawOriginal('author_type')) {
-            SupportMessageAuthorType::AdminUser->value => e($message->authorAdminUser->nickname ?? 'Admin'),
-            SupportMessageAuthorType::PublicUser->value => e($message->authorPublicUser->nickname ?? 'Public user'),
-            SupportMessageAuthorType::Guest->value => 'Guest',
-            SupportMessageAuthorType::System->value => 'System',
-            default => 'Unknown',
-        };
-    }
-
-    private static function messageEmailBadgeHtml(SupportTicketMessage $message): string
-    {
-        if (
-            $message->is_internal_note ||
-            $message->getRawOriginal('author_type') !== SupportMessageAuthorType::AdminUser->value
-        ) {
-            return '';
-        }
-
-        return match ($message->email_delivery_status) {
-            SupportTicketEmailDeliveryStatus::Sent => self::messageBadgeHtml(
-                'Email Sent',
-                'border-emerald-700 bg-emerald-950/60 text-emerald-200',
-            ),
-            SupportTicketEmailDeliveryStatus::SendingFailed => self::messageBadgeHtml(
-                'Email Sending Failed',
-                'border-red-700 bg-red-950/60 text-red-200',
-            ),
-            SupportTicketEmailDeliveryStatus::EmailSkipped => self::messageBadgeHtml(
-                'Email Skipped',
-                'border-amber-700 bg-amber-950/60 text-amber-200',
-            ),
-            SupportTicketEmailDeliveryStatus::NotSent => self::messageBadgeHtml(
-                'Email Not Sent',
-                'border-stone-600 bg-stone-900 text-stone-300',
-            ),
-            default => '',
-        };
-    }
-
-    private static function messageBadgeHtml(string $label, string $classes): string
-    {
-        return sprintf(
-            '<span class="rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide %s">%s</span>',
-            $classes,
-            e($label),
-        );
     }
 
     private static function attachmentPreviewHtml(SupportTicketAttachment $attachment): string

@@ -148,7 +148,8 @@ final class SupportTicketForm extends Component
      */
     private function finishSuccessfulSubmission(SupportTicket $ticket): void
     {
-        $this->statusMessage = 'We received your support request.';
+        $this->statusMessage = 'We received your support request. '.
+            'You will receive an email once our Support will take an action.';
         $this->ticketReference = $ticket->reference();
         $this->subject = '';
         $this->messageBody = '';

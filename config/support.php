@@ -35,5 +35,8 @@ return [
     'public_thread' => [
         'show_admin_nickname' => env('SUPPORT_TICKET_PUBLIC_THREAD_SHOW_ADMIN_NICKNAME', true),
         'max_consecutive_public_replies' => env('SUPPORT_TICKET_PUBLIC_THREAD_MAX_CONSECUTIVE_PUBLIC_REPLIES', 3),
+        'guest_access_token_ttl_minutes' => env('SUPPORT_TICKET_GUEST_THREAD_TOKEN_TTL_MINUTES', 4320),
+        'public_message_edit_window_seconds' => env('SUPPORT_TICKET_PUBLIC_MESSAGE_EDIT_WINDOW_SECONDS', 0),
+        'admin_message_edit_window_seconds' => env('SUPPORT_TICKET_ADMIN_MESSAGE_EDIT_WINDOW_SECONDS', 0),
     ],
 ];

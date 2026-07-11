@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models\Support;
 
 use App\Domain\Support\SupportMessageAuthorType;
+use App\Domain\Support\SupportTicketEmailDeliveryStatus;
 use App\Models\AdminUser;
 use App\Models\User;
 use Database\Factories\Support\SupportTicketMessageFactory;
@@ -12,9 +13,22 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Support message rows are append-only communication records linked to one support ticket.
+ *
+ * @property int $id
+ * @property int $support_ticket_id
+ * @property SupportMessageAuthorType $author_type
+ * @property int|null $author_public_user_id
+ * @property int|null $author_admin_user_id
+ * @property string $body
+ * @property bool $is_internal_note
+ * @property SupportTicketEmailDeliveryStatus|null $email_delivery_status
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property Carbon|null $edited_at
  */
 class SupportTicketMessage extends Model
 {
@@ -33,6 +47,8 @@ class SupportTicketMessage extends Model
         'author_admin_user_id',
         'body',
         'is_internal_note',
+        'email_delivery_status',
+        'edited_at',
     ];
 
     /**
@@ -85,6 +101,8 @@ class SupportTicketMessage extends Model
         return [
             'author_type' => SupportMessageAuthorType::class,
             'is_internal_note' => 'boolean',
+            'email_delivery_status' => SupportTicketEmailDeliveryStatus::class,
+            'edited_at' => 'datetime',
         ];
     }
 }

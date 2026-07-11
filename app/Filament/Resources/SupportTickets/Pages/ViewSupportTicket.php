@@ -11,15 +11,21 @@ use App\Application\Support\AssignSupportTicket;
 use App\Application\Support\Data\AddSupportTicketInternalNoteData;
 use App\Application\Support\Data\AssignSupportTicketData;
 use App\Application\Support\Data\ReplyToSupportTicketData;
+use App\Application\Support\EditSupportTicketMessage;
 use App\Application\Support\ReplyToSupportTicket;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminUserActivityType;
+use App\Domain\Support\SupportReplyNotificationMode;
+use App\Domain\Support\SupportTicketStatus;
 use App\Filament\Resources\SupportTickets\SupportTicketResource;
 use App\Models\AdminUser;
 use App\Models\Support\SupportTicket;
+use App\Models\Support\SupportTicketMessage;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
@@ -51,9 +57,31 @@ class ViewSupportTicket extends ViewRecord
                         ->minLength(2)
                         ->maxLength(5000)
                         ->rows(8),
+                    Checkbox::make('send_notification_email')
+                        ->label('Send email notification to the user')
+                        ->default(true),
+                    Radio::make('move_ticket_to_status')
+                        ->label('Move ticket to Status:')
+                        ->options($this->replyStatusOptions())
+                        ->default(SupportTicketStatus::WaitingUser->value),
                 ])
                 ->action(function (array $data): void {
                     $this->reply($data);
+                }),
+            Action::make('editLastReply')
+                ->label('Edit my last reply')
+                ->visible(fn (): bool => $this->editableAdminMessage() !== null)
+                ->schema([
+                    Textarea::make('body')
+                        ->label('Reply')
+                        ->required()
+                        ->minLength(2)
+                        ->maxLength(5000)
+                        ->rows(8),
+                ])
+                ->fillForm(fn (): array => ['body' => $this->editableAdminMessage()?->body ?: ''])
+                ->action(function (array $data): void {
+                    $this->editLastReply($data);
                 }),
             Action::make('addNote')
                 ->label('Add internal note')
@@ -110,7 +138,7 @@ class ViewSupportTicket extends ViewRecord
         $actor = Filament::auth()->user();
         $record = $this->getRecord();
 
-        if (! $actor instanceof AdminUser || ! $record instanceof SupportTicket) {
+        if (! ($actor instanceof AdminUser && $record instanceof SupportTicket)) {
             return;
         }
 
@@ -145,6 +173,10 @@ class ViewSupportTicket extends ViewRecord
         app(ReplyToSupportTicket::class)->reply(new ReplyToSupportTicketData(
             ticket: $record,
             body: (string) ($data['body'] ?? ''),
+            notificationMode: SupportReplyNotificationMode::fromSendEmailFlag(
+                (bool) ($data['send_notification_email'] ?? true),
+            ),
+            moveTicketToStatus: $this->replyStatusValue($data['move_ticket_to_status'] ?? null),
             adminUser: $actor,
         ));
 
@@ -224,6 +256,40 @@ class ViewSupportTicket extends ViewRecord
     }
 
     /**
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function editLastReply(array $data): void
+    {
+        $actor = Filament::auth()->user();
+        $message = $this->editableAdminMessage();
+
+        assert($actor instanceof AdminUser);
+
+        if ($message === null) {
+            throw ValidationException::withMessages([
+                'body' => 'There is no editable admin reply in this thread right now.',
+            ]);
+        }
+
+        app(EditSupportTicketMessage::class)->editByAdmin(
+            $message,
+            $actor,
+            (string) ($data['body'] ?? ''),
+        );
+
+        $this->record = $this->getRecord()->refresh();
+
+        Notification::make()
+            ->success()
+            ->title('Support reply updated')
+            ->send();
+    }
+
+    /**
      * @return array<int, string>
      */
     private function assignableAdminOptions(): array
@@ -235,6 +301,29 @@ class ViewSupportTicket extends ViewRecord
             ->pluck('nickname', 'id')
             ->mapWithKeys(static fn (string $nickname, int|string $id): array => [(int) $id => $nickname])
             ->all();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function replyStatusOptions(): array
+    {
+        return [
+            '__keep' => 'Don\'t change the status',
+            SupportTicketStatus::WaitingUser->value => 'Waiting User',
+            SupportTicketStatus::Resolved->value => 'Resolved',
+            SupportTicketStatus::Rejected->value => 'Rejected',
+            SupportTicketStatus::Duplicated->value => 'Duplicated',
+        ];
+    }
+
+    private function replyStatusValue(mixed $value): ?string
+    {
+        if (! is_string($value) || $value === '__keep' || $value === '') {
+            return null;
+        }
+
+        return $value;
     }
 
     /**
@@ -255,5 +344,36 @@ class ViewSupportTicket extends ViewRecord
     {
         return app(AdminPermissionChecker::class)
             ->can($adminUser, AdminPermissionKey::SupportTicketsView);
+    }
+
+    private function editableAdminMessage(): ?SupportTicketMessage
+    {
+        $actor = Filament::auth()->user();
+        $record = $this->getRecord();
+
+        if (! $actor instanceof AdminUser || ! $record instanceof SupportTicket) {
+            return null;
+        }
+
+        $message = $record->messages()
+            ->where('author_type', 'admin_user')
+            ->where('author_admin_user_id', $actor->getKey())
+            ->where('is_internal_note', false)
+            ->reorder()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->first();
+
+        if (! $message instanceof SupportTicketMessage) {
+            return null;
+        }
+
+        try {
+            app(EditSupportTicketMessage::class)->ensureEditableByAdmin($message, $actor);
+
+            return $message;
+        } catch (ValidationException) {
+            return null;
+        }
     }
 }

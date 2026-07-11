@@ -7,6 +7,7 @@ namespace Tests\Feature\Admin;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\AdminUserActivityType;
+use App\Domain\Support\SupportTicketEmailDeliveryStatus;
 use App\Domain\Support\SupportTicketStatus;
 use App\Filament\Resources\SupportTickets\Pages\EditSupportTicket;
 use App\Filament\Resources\SupportTickets\Pages\ListSupportTickets;
@@ -22,6 +23,7 @@ use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -154,6 +156,33 @@ class SupportTicketResourceTest extends TestCase
             ->assertCanNotSeeTableRecords([$highPriorityTicket]);
     }
 
+    public function test_support_ticket_list_can_be_filtered_by_multiple_statuses(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $waitingAdminTicket = $this->ticketWithMessage([
+            'subject' => 'Waiting admin ticket',
+            'status' => SupportTicketStatus::WaitingAdmin->value,
+        ]);
+        $resolvedTicket = $this->ticketWithMessage([
+            'subject' => 'Resolved ticket',
+            'status' => SupportTicketStatus::Resolved->value,
+        ]);
+        $closedTicket = $this->ticketWithMessage([
+            'subject' => 'Closed ticket',
+            'status' => SupportTicketStatus::Closed->value,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ListSupportTickets::class)
+            ->filterTable('status', [SupportTicketStatus::WaitingAdmin->value, SupportTicketStatus::Resolved->value])
+            ->assertCanSeeTableRecords([$waitingAdminTicket, $resolvedTicket])
+            ->assertCanNotSeeTableRecords([$closedTicket]);
+    }
+
     public function test_support_ticket_list_can_be_filtered_by_public_user_and_contact_email_search(): void
     {
         $this->seed(AdminRoleSeeder::class);
@@ -258,6 +287,8 @@ class SupportTicketResourceTest extends TestCase
 
     public function test_admin_can_reply_assign_and_add_internal_note_from_support_ticket_view(): void
     {
+        Notification::fake();
+
         $this->seed(AdminRoleSeeder::class);
 
         $adminUser = $this->superAdmin();
@@ -284,7 +315,10 @@ class SupportTicketResourceTest extends TestCase
 
         Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
             ->assertActionVisible('reply')
-            ->callAction('reply', ['body' => 'Please confirm which character name was used.'])
+            ->callAction('reply', [
+                'body' => 'Please confirm which character name was used.',
+                'move_ticket_to_status' => SupportTicketStatus::WaitingUser->value,
+            ])
             ->assertActionVisible('addNote')
             ->callAction('addNote', ['body' => 'Internal escalation note.'])
             ->assertActionVisible('assign')
@@ -328,6 +362,175 @@ class SupportTicketResourceTest extends TestCase
             'activity_type' => AdminUserActivityType::SupportTicketAssigned->value,
             'target_type' => 'support_ticket',
             'target_id' => $ticket->getKey(),
+        ]);
+    }
+
+    public function test_admin_reply_can_move_ticket_to_rejected_status(): void
+    {
+        Notification::fake();
+
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $ticket = $this->ticketWithMessage([
+            'status' => SupportTicketStatus::WaitingAdmin->value,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
+            ->callAction('reply', [
+                'body' => 'Rejected because the report duplicates an existing case.',
+                'send_notification_email' => false,
+                'move_ticket_to_status' => SupportTicketStatus::Rejected->value,
+            ])
+            ->assertHasNoFormErrors();
+
+        $ticket->refresh();
+
+        $this->assertSame(SupportTicketStatus::Rejected, $ticket->status);
+        $this->assertNotNull($ticket->closed_at);
+        $this->assertDatabaseHas('support_ticket_messages', [
+            'support_ticket_id' => $ticket->getKey(),
+            'author_admin_user_id' => $adminUser->getKey(),
+            'body' => 'Rejected because the report duplicates an existing case.',
+        ]);
+    }
+
+    public function test_admin_reply_can_keep_existing_ticket_status(): void
+    {
+        Notification::fake();
+
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $ticket = $this->ticketWithMessage([
+            'status' => SupportTicketStatus::WaitingAdmin->value,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
+            ->callAction('reply', [
+                'body' => 'Reply while keeping the current workflow status.',
+                'send_notification_email' => false,
+                'move_ticket_to_status' => '__keep',
+            ])
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(SupportTicketStatus::WaitingAdmin, $ticket->refresh()->status);
+    }
+
+    public function test_admin_can_skip_reply_email_notification_from_support_ticket_view(): void
+    {
+        Notification::fake();
+
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $ticket = $this->ticketWithMessage([
+            'status' => SupportTicketStatus::WaitingAdmin->value,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
+            ->callAction('reply', [
+                'body' => 'Reply without email notification.',
+                'send_notification_email' => false,
+                'move_ticket_to_status' => SupportTicketStatus::WaitingUser->value,
+            ])
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('support_ticket_messages', [
+            'support_ticket_id' => $ticket->getKey(),
+            'author_admin_user_id' => $adminUser->getKey(),
+            'body' => 'Reply without email notification.',
+            'email_delivery_status' => SupportTicketEmailDeliveryStatus::EmailSkipped->value,
+        ]);
+    }
+
+    public function test_admin_can_edit_own_last_reply_within_configured_window(): void
+    {
+        config()->set('support.public_thread.admin_message_edit_window_seconds', 600);
+
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $ticket = $this->ticketWithMessage();
+        $reply = SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'admin_user',
+            'author_public_user_id' => null,
+            'author_admin_user_id' => $adminUser->getKey(),
+            'body' => 'Original admin reply',
+            'is_internal_note' => false,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
+            ->assertActionVisible('editLastReply')
+            ->callAction('editLastReply', ['body' => 'Edited admin reply'])
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('support_ticket_messages', [
+            'id' => $reply->getKey(),
+            'body' => 'Edited admin reply',
+        ]);
+        $this->assertNotNull($reply->refresh()->edited_at);
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::SupportTicketAdminReplyEdited->value,
+            'target_type' => 'support_ticket',
+            'target_id' => $ticket->getKey(),
+        ]);
+    }
+
+    public function test_admin_can_edit_own_latest_reply_even_after_public_user_reply(): void
+    {
+        config()->set('support.public_thread.admin_message_edit_window_seconds', 600);
+
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $publicUser = User::factory()->create();
+        $ticket = $this->ticketWithMessage([
+            'public_user_id' => $publicUser->getKey(),
+            'status' => SupportTicketStatus::WaitingAdmin->value,
+        ]);
+        $reply = SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'admin_user',
+            'author_public_user_id' => null,
+            'author_admin_user_id' => $adminUser->getKey(),
+            'body' => 'Admin reply before public follow-up',
+            'is_internal_note' => false,
+        ]);
+        SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'public_user',
+            'author_public_user_id' => $publicUser->getKey(),
+            'author_admin_user_id' => null,
+            'body' => 'Public user follow-up after admin reply',
+            'is_internal_note' => false,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
+            ->assertActionVisible('editLastReply')
+            ->callAction('editLastReply', ['body' => 'Edited admin reply after public follow-up'])
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('support_ticket_messages', [
+            'id' => $reply->getKey(),
+            'body' => 'Edited admin reply after public follow-up',
         ]);
     }
 

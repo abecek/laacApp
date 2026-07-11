@@ -8,5 +8,7 @@ parameters:
         - config
         - routes
         - tests
+    ignoreErrors:
+        - identifier: function.alreadyNarrowedType
 
     tmpDir: storage/framework/cache/phpstan

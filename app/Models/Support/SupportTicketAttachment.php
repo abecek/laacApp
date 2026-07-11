@@ -9,9 +9,21 @@ use Database\Factories\Support\SupportTicketAttachmentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Support attachment metadata points at private storage files and never stores binary content in the database.
+ *
+ * @property int $id
+ * @property int $support_ticket_id
+ * @property int $support_ticket_message_id
+ * @property int|null $uploaded_by_public_user_id
+ * @property string $path
+ * @property string $original_name
+ * @property string $mime_type
+ * @property int $size_bytes
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 class SupportTicketAttachment extends Model
 {

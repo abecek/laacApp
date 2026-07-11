@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Public\Support;
 
 use App\Application\Support\Data\ReplyToSupportTicketData;
+use App\Application\Support\EditSupportTicketMessage;
 use App\Application\Support\Exceptions\SupportTicketRateLimitExceededException;
 use App\Application\Support\ReplyToSupportTicket;
 use App\Application\Support\SupportConfiguration;
@@ -35,6 +36,10 @@ final class AccountSupportTicketThread extends Component
     public ?string $statusMessage = null;
 
     public ?string $errorMessage = null;
+
+    public ?int $editingMessageId = null;
+
+    public string $editingBody = '';
 
     /**
      * Make the ticket identifier explicit so the page stays route-driven instead of serializing whole models.
@@ -85,6 +90,66 @@ final class AccountSupportTicketThread extends Component
         $this->replyBody = '';
         $this->attachmentFiles = [];
         $this->statusMessage = 'Reply added.';
+        $this->dispatch('account-support-thread-feedback');
+    }
+
+    /**
+     * Start editing the authenticated user's own last support message when still allowed.
+     */
+    public function startEditingLastMessage(int $messageId, EditSupportTicketMessage $editor): void
+    {
+        $this->resetErrorBag();
+        $this->errorMessage = null;
+        $this->statusMessage = null;
+
+        /** @var User $user */
+        $user = auth()->user();
+
+        $message = $this->ticket()->messages()->whereKey($messageId)->firstOrFail();
+        $editor->ensureEditableByPublicUser($message, $user);
+
+        $this->editingMessageId = (int) $message->getKey();
+        $this->editingBody = $message->body;
+    }
+
+    public function cancelEditing(): void
+    {
+        $this->editingMessageId = null;
+        $this->editingBody = '';
+    }
+
+    public function saveEdit(EditSupportTicketMessage $editor): void
+    {
+        $this->resetErrorBag();
+        $this->errorMessage = null;
+        $this->statusMessage = null;
+
+        if ($this->editingMessageId === null) {
+            return;
+        }
+
+        /** @var User $user */
+        $user = auth()->user();
+
+        try {
+            $message = $this->ticket()->messages()->whereKey($this->editingMessageId)->firstOrFail();
+            $editor->editByPublicUser($message, $user, $this->editingBody);
+        } catch (ValidationException $exception) {
+            $this->setErrorBag($exception->validator->errors());
+            $this->errorMessage = $exception->getMessage();
+            $this->dispatch('account-support-thread-feedback');
+
+            return;
+        } catch (Throwable) {
+            $this->errorMessage = 'We could not update your support message right now. Please try again later.';
+            $this->dispatch('account-support-thread-feedback');
+
+            return;
+        }
+
+        $this->editingMessageId = null;
+        $this->editingBody = '';
+        $this->statusMessage = 'Support message updated.';
         $this->dispatch('account-support-thread-feedback');
     }
 
@@ -142,7 +207,9 @@ final class AccountSupportTicketThread extends Component
             'attachmentMaxFiles' => $supportConfig->attachmentMaxFiles(),
             'attachmentMaxFileSizeKilobytes' => $supportConfig->attachmentMaxFileSizeKilobytes(),
             'captchaEnabled' => $supportConfig->captchaEnabled(),
+            'canReply' => ! $ticket->status->blocksReplies(),
             'showAdminNickname' => $supportConfig->publicThreadShowsAdminNickname(),
+            'editableMessageId' => $this->editableMessageId($ticket, $supportConfig),
         ]);
     }
 
@@ -170,5 +237,36 @@ final class AccountSupportTicketThread extends Component
             (string) $attachmentFile->getSize(),
             $attachmentFile->getClientMimeType(),
         ]);
+    }
+
+    private function editableMessageId(SupportTicket $ticket, SupportConfiguration $supportConfig): ?int
+    {
+        if ($supportConfig->publicMessageEditWindowSeconds() === 0) {
+            return null;
+        }
+
+        /** @var User $user */
+        $user = auth()->user();
+        $latestMessage = $ticket->messages->last();
+
+        if ($latestMessage === null) {
+            return null;
+        }
+
+        if ($latestMessage->is_internal_note || $latestMessage->getRawOriginal('author_type') !== 'public_user') {
+            return null;
+        }
+
+        if ((int) $latestMessage->author_public_user_id !== (int) $user->getKey()) {
+            return null;
+        }
+
+        if ($latestMessage->created_at === null ||
+            now()->diffInSeconds($latestMessage->created_at) > $supportConfig->publicMessageEditWindowSeconds()
+        ) {
+            return null;
+        }
+
+        return (int) $latestMessage->getKey();
     }
 }

@@ -15,9 +15,29 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 
 /**
  * Immutable support ticket header stored only in the Laravel application database.
+ *
+ * @property int $id
+ * @property int|null $public_user_id
+ * @property int|null $assigned_admin_user_id
+ * @property SupportTicketCategoryKey $category
+ * @property SupportTicketStatus $status
+ * @property SupportTicketPriority|null $priority
+ * @property string $subject
+ * @property string $contact_email
+ * @property string $contact_email_hash
+ * @property int|null $game_position_x
+ * @property int|null $game_position_y
+ * @property int|null $game_position_z
+ * @property Carbon|null $closed_at
+ * @property Carbon|null $last_public_reply_at
+ * @property Carbon|null $last_admin_reply_at
+ * @property Carbon|null $last_activity_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 class SupportTicket extends Model
 {
@@ -107,6 +127,16 @@ class SupportTicket extends Model
     public function attachments(): HasMany
     {
         return $this->hasMany(SupportTicketAttachment::class);
+    }
+
+    /**
+     * Load guest thread-access tokens used for email-based support follow-ups.
+     *
+     * @return HasMany<SupportTicketGuestAccessToken, $this>
+     */
+    public function guestAccessTokens(): HasMany
+    {
+        return $this->hasMany(SupportTicketGuestAccessToken::class);
     }
 
     /**

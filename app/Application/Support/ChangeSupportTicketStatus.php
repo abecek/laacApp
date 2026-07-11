@@ -20,6 +20,7 @@ class ChangeSupportTicketStatus
     public function __construct(
         private readonly ValidationFactory $validationFactory,
         private readonly RecordAdminUserActivity $activityRecorder,
+        private readonly SupportTicketNotificationSender $notificationSender,
     ) {}
 
     /**
@@ -77,13 +78,13 @@ class ChangeSupportTicketStatus
         $toCategory = (string) $validated['category'];
         $toPriority = $validated['priority'] !== null ? (string) $validated['priority'] : null;
 
+        $targetStatus = SupportTicketStatus::from($toStatus);
+
         $ticket->forceFill([
             'status' => $toStatus,
             'category' => $toCategory,
             'priority' => $toPriority,
-            'closed_at' => in_array($toStatus, [SupportTicketStatus::Resolved->value, SupportTicketStatus::Closed->value], true)
-                ? now()
-                : null,
+            'closed_at' => $targetStatus->closesThread() ? now() : null,
             'last_activity_at' => now(),
         ]);
         $ticket->save();
@@ -105,6 +106,10 @@ class ChangeSupportTicketStatus
                 'target_public_user_id' => $ticket->public_user_id,
             ],
         );
+
+        if ($targetStatus->sendsStatusChangedNotification()) {
+            $this->notificationSender->sendStatusChangedNotification($ticket->refresh()->load('publicUser'));
+        }
 
         return $ticket->refresh();
     }

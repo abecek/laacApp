@@ -9,12 +9,15 @@ use App\Application\Support\Data\ReplyToSupportTicketData;
 use App\Application\Support\Data\StoredSupportAttachmentData;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Support\SupportMessageAuthorType;
+use App\Domain\Support\SupportTicketEmailDeliveryStatus;
 use App\Domain\Support\SupportTicketStatus;
+use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketAttachment;
 use App\Models\Support\SupportTicketMessage;
 use App\Models\User;
 use Illuminate\Contracts\Validation\Factory as ValidationFactory;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -29,6 +32,7 @@ class ReplyToSupportTicket
         private readonly SupportConfiguration $supportConfig,
         private readonly SupportRateLimiter $rateLimiter,
         private readonly StoreSupportAttachments $attachmentStore,
+        private readonly SupportTicketNotificationSender $notificationSender,
         private readonly DatabaseManager $database,
     ) {}
 
@@ -36,6 +40,7 @@ class ReplyToSupportTicket
      * Append a reply from either an authenticated public user or an admin and update workflow timestamps.
      *
      * @throws ValidationException
+     * @throws Throwable
      *
      * @SuppressWarnings("PHPMD.StaticAccess")
      */
@@ -48,9 +53,7 @@ class ReplyToSupportTicket
         }
 
         if ($data->adminUser === null) {
-            throw ValidationException::withMessages([
-                'reply' => 'A support reply requires a public user or admin actor.',
-            ]);
+            return $this->replyAsGuest($data);
         }
 
         return $this->replyAsAdmin($data);
@@ -66,9 +69,20 @@ class ReplyToSupportTicket
         $validator = $this->validationFactory->make([
             'body' => $data->body,
             'attachmentFiles' => $data->attachmentFiles,
+            'moveTicketToStatus' => $data->moveTicketToStatus,
         ], [
             'body' => ['required', 'string', 'min:2', 'max:5000'],
             'attachmentFiles' => ['array', 'max:'.$this->supportConfig->attachmentMaxFiles()],
+            'moveTicketToStatus' => [
+                'nullable',
+                'string',
+                Rule::in([
+                    SupportTicketStatus::WaitingUser->value,
+                    SupportTicketStatus::Resolved->value,
+                    SupportTicketStatus::Rejected->value,
+                    SupportTicketStatus::Duplicated->value,
+                ]),
+            ],
             'attachmentFiles.*' => [
                 'image',
                 'mimes:jpg,jpeg,png,webp,gif',
@@ -78,11 +92,16 @@ class ReplyToSupportTicket
         ]);
 
         $validator->after(function ($validator) use ($data): void {
-            if ($data->publicUser !== null && ! $this->supportConfig->attachmentsEnabled() && $data->attachmentFiles !== []) {
+            if ($data->publicUser !== null &&
+                ! $this->supportConfig->attachmentsEnabled() &&
+                $data->attachmentFiles !== []
+            ) {
                 $validator->errors()->add('attachmentFiles', 'Support attachments are currently disabled.');
             }
 
-            if ($data->publicUser === null && $data->attachmentFiles !== []) {
+            if ($data->publicUser === null &&
+                $data->attachmentFiles !== []
+            ) {
                 $validator->errors()->add('attachmentFiles', 'Attachments are only supported for public-user replies.');
             }
         });
@@ -94,6 +113,7 @@ class ReplyToSupportTicket
 
     /**
      * @throws ValidationException
+     * @throws Throwable
      *
      * @SuppressWarnings("PHPMD.StaticAccess")
      */
@@ -108,13 +128,15 @@ class ReplyToSupportTicket
             ]);
         }
 
-        if ($ticket->getRawOriginal('status') === SupportTicketStatus::Closed->value) {
+        $ticketStatus = SupportTicketStatus::from((string) $ticket->getRawOriginal('status'));
+
+        if ($ticketStatus->blocksReplies()) {
             throw ValidationException::withMessages([
-                'reply' => 'Closed tickets cannot receive new replies.',
+                'reply' => 'This support ticket cannot receive new replies in its current status.',
             ]);
         }
 
-        $this->ensureConsecutivePublicReplyLimitIsNotExceeded($ticket);
+        $this->ensureConsecutivePublicReplyLimitIsNotExceeded($ticket, SupportMessageAuthorType::PublicUser);
 
         $this->rateLimiter->ensurePublicReplyIsAllowed($publicUser);
 
@@ -122,29 +144,41 @@ class ReplyToSupportTicket
 
         try {
             /** @var SupportTicketMessage $message */
-            $message = $this->database->connection('app')->transaction(function () use ($data, $ticket, $publicUser, &$storedFiles): SupportTicketMessage {
-                $message = SupportTicketMessage::query()->create([
-                    'support_ticket_id' => $ticket->getKey(),
-                    'author_type' => SupportMessageAuthorType::PublicUser,
-                    'author_public_user_id' => $publicUser->getKey(),
-                    'author_admin_user_id' => null,
-                    'body' => trim($data->body),
-                    'is_internal_note' => false,
-                ]);
+            $message = $this->database->connection('app')->transaction(
+                function () use ($data, $ticket, $publicUser, &$storedFiles): SupportTicketMessage {
+                    $message = SupportTicketMessage::query()->create([
+                        'support_ticket_id' => $ticket->getKey(),
+                        'author_type' => SupportMessageAuthorType::PublicUser,
+                        'author_public_user_id' => $publicUser->getKey(),
+                        'author_admin_user_id' => null,
+                        'body' => trim($data->body),
+                        'is_internal_note' => false,
+                    ]);
 
-                $storedFiles = $this->attachmentStore->storeForTicket((int) $ticket->getKey(), $data->attachmentFiles);
+                    $storedFiles = $this->attachmentStore->storeForTicket(
+                        (int) $ticket->getKey(),
+                        $data->attachmentFiles
+                    );
 
-                $this->createAttachmentRows($ticket->getKey(), $message->getKey(), $publicUser->getKey(), $storedFiles);
+                    $this->createAttachmentRows(
+                        $ticket->getKey(),
+                        $message->getKey(),
+                        $publicUser->getKey(),
+                        $storedFiles
+                    );
 
-                $ticket->forceFill([
-                    'status' => SupportTicketStatus::WaitingAdmin,
-                    'last_public_reply_at' => now(),
-                    'last_activity_at' => now(),
-                    'closed_at' => null,
-                ])->save();
+                    $ticket->forceFill(
+                        [
+                            'status' => SupportTicketStatus::WaitingAdmin,
+                            'last_public_reply_at' => now(),
+                            'last_activity_at' => now(),
+                            'closed_at' => null,
+                        ],
+                    )->save();
 
-                return $message;
-            });
+                    return $message;
+                }
+            );
         } catch (Throwable $exception) {
             $this->attachmentStore->deleteStoredFiles($storedFiles);
 
@@ -161,8 +195,10 @@ class ReplyToSupportTicket
      *
      * @SuppressWarnings("PHPMD.StaticAccess")
      */
-    private function ensureConsecutivePublicReplyLimitIsNotExceeded($ticket): void
-    {
+    private function ensureConsecutivePublicReplyLimitIsNotExceeded(
+        SupportTicket $ticket,
+        SupportMessageAuthorType $authorType,
+    ): void {
         $replyLimit = $this->supportConfig->publicThreadMaxConsecutivePublicReplies();
 
         if ($replyLimit === 0) {
@@ -182,7 +218,7 @@ class ReplyToSupportTicket
                 break;
             }
 
-            if ($recentMessage->getRawOriginal('author_type') !== SupportMessageAuthorType::PublicUser->value) {
+            if ($recentMessage->getRawOriginal('author_type') !== $authorType->value) {
                 continue;
             }
 
@@ -211,14 +247,27 @@ class ReplyToSupportTicket
             'author_admin_user_id' => $data->adminUser->getKey(),
             'body' => trim($data->body),
             'is_internal_note' => false,
+            'email_delivery_status' => SupportTicketEmailDeliveryStatus::NotSent,
         ]);
 
-        $ticket->forceFill([
-            'status' => SupportTicketStatus::WaitingUser,
-            'last_admin_reply_at' => now(),
-            'last_activity_at' => now(),
-            'closed_at' => null,
-        ])->save();
+        $targetStatus = $this->adminReplyStatus($data);
+
+        $ticket->forceFill(
+            [
+                'status' => $targetStatus,
+                'last_admin_reply_at' => now(),
+                'last_activity_at' => now(),
+                'closed_at' => $targetStatus->closesThread() ? now() : null,
+            ],
+        )->save();
+
+        if ($ticket->publicUser instanceof User) {
+            $this->rateLimiter->clearPublicReply($ticket->publicUser);
+        }
+
+        if ($ticket->public_user_id === null) {
+            $this->rateLimiter->clearGuestReply($ticket);
+        }
 
         $this->activityRecorder->record(
             $data->adminUser,
@@ -228,16 +277,103 @@ class ReplyToSupportTicket
             [
                 'support_ticket_id' => $ticket->getKey(),
                 'category' => $ticket->getRawOriginal('category'),
-                'to_status' => SupportTicketStatus::WaitingUser->value,
+                'to_status' => $targetStatus->value,
                 'target_public_user_id' => $ticket->public_user_id,
             ],
         );
 
-        if ($ticket->publicUser instanceof User) {
-            $this->rateLimiter->clearPublicReply($ticket->publicUser);
+        if (! $data->notificationMode->shouldSendEmail()) {
+            $message->forceFill([
+                'email_delivery_status' => SupportTicketEmailDeliveryStatus::EmailSkipped,
+            ])->save();
+
+            return $message;
         }
 
+        if ($ticket->publicUser instanceof User) {
+            $message->forceFill([
+                'email_delivery_status' => $this->notificationSender
+                    ->sendAdminReplyNotification($ticket->refresh()->load('publicUser')),
+            ])->save();
+
+            return $message;
+        }
+
+        $message->forceFill([
+            'email_delivery_status' => $this->notificationSender
+                ->sendAdminReplyNotification($ticket->refresh()->load('publicUser')),
+        ])->save();
+
         return $message;
+    }
+
+    /**
+     * @throws ValidationException
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function replyAsGuest(ReplyToSupportTicketData $data): SupportTicketMessage
+    {
+        $ticket = $data->ticket;
+
+        if ($ticket->public_user_id !== null) {
+            throw ValidationException::withMessages([
+                'reply' => 'Guest replies are only available for guest support tickets.',
+            ]);
+        }
+
+        $ticketStatus = SupportTicketStatus::from((string) $ticket->getRawOriginal('status'));
+
+        if ($ticketStatus->blocksReplies()) {
+            throw ValidationException::withMessages([
+                'reply' => 'This support ticket cannot receive new replies in its current status.',
+            ]);
+        }
+
+        if ($data->attachmentFiles !== []) {
+            throw ValidationException::withMessages([
+                'attachmentFiles' => 'Guests cannot upload support attachments.',
+            ]);
+        }
+
+        $this->ensureConsecutivePublicReplyLimitIsNotExceeded($ticket, SupportMessageAuthorType::Guest);
+        $this->rateLimiter->ensureGuestReplyIsAllowed($ticket);
+
+        $message = SupportTicketMessage::query()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => SupportMessageAuthorType::Guest,
+            'author_public_user_id' => null,
+            'author_admin_user_id' => null,
+            'body' => trim($data->body),
+            'is_internal_note' => false,
+        ]);
+
+        $ticket->forceFill(
+            [
+                'status' => SupportTicketStatus::WaitingAdmin,
+                'last_public_reply_at' => now(),
+                'last_activity_at' => now(),
+                'closed_at' => null,
+            ],
+        )->save();
+
+        $this->rateLimiter->hitGuestReply($ticket);
+
+        return $message;
+    }
+
+    /**
+     * Resolve the post-reply status from validated input while trusting the ticket enum cast for the fallback value.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function adminReplyStatus(ReplyToSupportTicketData $data): SupportTicketStatus
+    {
+        if ($data->moveTicketToStatus === null) {
+            return $data->ticket->status;
+        }
+
+        return SupportTicketStatus::from($data->moveTicketToStatus);
     }
 
     /**

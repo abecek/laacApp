@@ -31,19 +31,52 @@ use App\Http\Controllers\Public\Content\PublicHomeController;
 use App\Http\Controllers\Public\Content\PublicNewsIndexController;
 use App\Http\Controllers\Public\Content\PublicNewsShowController;
 use App\Http\Controllers\Public\Server\PublicServerRulesController;
+use App\Http\Controllers\Public\Support\PublicGuestSupportAttachmentPreviewController;
+use App\Http\Controllers\Public\Support\PublicGuestSupportShowController;
 use App\Http\Controllers\Public\Support\PublicSupportController;
 use App\Http\Middleware\EnsureRequiredAgreementsAccepted;
 use Illuminate\Support\Facades\Route;
 
 $adminPanelPath = app(AdminPanelPath::class)->path();
 
-Route::get('/', PublicHomeController::class)->name('home');
-Route::get('/support', PublicSupportController::class)->name('support.index');
-Route::get('/server-rules', PublicServerRulesController::class)->name('server.rules');
-Route::get('/login', PublicLoginController::class)->middleware('guest')->name('login.show');
-Route::post('/logout', PublicLogoutController::class)->middleware('auth')->name('logout');
-Route::get('/register', PublicRegisterController::class)->middleware('guest')->name('register.show');
-Route::get('/forgot-password', PublicPasswordForgotController::class)->middleware('guest')->name('password.request');
+// Public static pages.
+Route::get('/', PublicHomeController::class)
+    ->name('home');
+Route::get('/server-rules', PublicServerRulesController::class)
+    ->name('server.rules');
+Route::get('/news', PublicNewsIndexController::class)
+    ->name('news.index');
+Route::get('/news/{slug}', PublicNewsShowController::class)
+    ->name('news.show');
+Route::get('/changelog', PublicChangelogIndexController::class)
+    ->name('changelog.index');
+Route::get('/changelog/{slug}', PublicChangelogShowController::class)
+    ->name('changelog.show');
+
+// Public support entrypoint and guest thread access.
+Route::get('/support', PublicSupportController::class)
+    ->name('support.index');
+Route::get('/support/thread/{ticket}/{token}', PublicGuestSupportShowController::class)
+    ->name('support.thread.show');
+Route::get(
+    '/support/thread/{ticket}/{token}/attachments/{attachment}/preview',
+    PublicGuestSupportAttachmentPreviewController::class,
+)
+    ->name('support.thread.attachments.preview');
+
+// Public authentication and recovery.
+Route::get('/login', PublicLoginController::class)
+    ->middleware('guest')
+    ->name('login.show');
+Route::post('/logout', PublicLogoutController::class)
+    ->middleware('auth')
+    ->name('logout');
+Route::get('/register', PublicRegisterController::class)
+    ->middleware('guest')
+    ->name('register.show');
+Route::get('/forgot-password', PublicPasswordForgotController::class)
+    ->middleware('guest')
+    ->name('password.request');
 Route::post('/forgot-password', PublicPasswordForgotSubmitController::class)
     ->middleware('guest')
     ->name('password.email');
@@ -53,6 +86,25 @@ Route::get('/reset-password/{user}/{token}', PublicPasswordResetShowController::
 Route::post('/reset-password/{user}/{token}', PublicPasswordResetController::class)
     ->middleware('guest')
     ->name('password.update');
+
+// Email verification and password-change confirmation links.
+Route::get(
+    '/account/password/confirm/{user}/{token}',
+    PublicPasswordChangeShowController::class,
+)
+    ->name('account.password.confirm.show');
+Route::post(
+    '/account/password/confirm/{user}/{token}',
+    PublicPasswordChangeController::class,
+)
+    ->name('account.password.confirm');
+Route::get('/verify-email/resend', PublicEmailVerificationResendController::class)
+    ->middleware('guest')
+    ->name('verification.resend.show');
+Route::get('/verify-email/{user}/{token}', PublicEmailVerificationController::class)
+    ->name('verification.verify');
+
+// Authenticated public account area.
 Route::get('/account', PublicAccountDashboardController::class)
     ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
     ->name('account.dashboard');
@@ -62,15 +114,6 @@ Route::get('/account/profile', PublicAccountProfileController::class)
 Route::get('/account/password', PublicAccountPasswordController::class)
     ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
     ->name('account.password.edit');
-Route::get('/account/support', PublicAccountSupportIndexController::class)
-    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
-    ->name('account.support.index');
-Route::get('/account/support/attachments/{attachment}/preview', PublicAccountSupportAttachmentPreviewController::class)
-    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
-    ->name('account.support.attachments.preview');
-Route::get('/account/support/{ticket}', PublicAccountSupportShowController::class)
-    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
-    ->name('account.support.show');
 Route::get('/account/agreements', PublicAccountAgreementController::class)
     ->middleware('auth')
     ->name('account.agreements.index');
@@ -80,21 +123,33 @@ Route::post('/account/agreements', PublicAccountAgreementAcceptController::class
 Route::get('/account/agreement-preferences', PublicAgreementPreferenceController::class)
     ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
     ->name('account.agreement-preferences');
-Route::get('/account/password/confirm/{user}/{token}', PublicPasswordChangeShowController::class)
-    ->name('account.password.confirm.show');
-Route::post('/account/password/confirm/{user}/{token}', PublicPasswordChangeController::class)
-    ->name('account.password.confirm');
-Route::get('/verify-email/resend', PublicEmailVerificationResendController::class)
-    ->middleware('guest')
-    ->name('verification.resend.show');
-Route::get('/verify-email/{user}/{token}', PublicEmailVerificationController::class)
-    ->name('verification.verify');
-Route::get('/{adminPanelPath}/activate/{adminUser}/{token}', AdminActivationController::class)
+
+// Authenticated public support area.
+Route::get('/account/support', PublicAccountSupportIndexController::class)
+    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+    ->name('account.support.index');
+Route::get(
+    '/account/support/attachments/{attachment}/preview',
+    PublicAccountSupportAttachmentPreviewController::class,
+)
+    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+    ->name('account.support.attachments.preview');
+Route::get(
+    '/account/support/{ticket}',
+    PublicAccountSupportShowController::class,
+)
+    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+    ->name('account.support.show');
+
+// Admin activation and support attachment preview.
+Route::get(
+    '/{adminPanelPath}/activate/{adminUser}/{token}',
+    AdminActivationController::class,
+)
     ->name('admin.activation.activate');
-Route::get('/'.$adminPanelPath.'/support-attachments/{attachment}/preview', AdminSupportTicketAttachmentPreviewController::class)
+Route::get(
+    '/'.$adminPanelPath.'/support-attachments/{attachment}/preview',
+    AdminSupportTicketAttachmentPreviewController::class,
+)
     ->middleware('auth:admin')
     ->name('admin.support-attachments.preview');
-Route::get('/news', PublicNewsIndexController::class)->name('news.index');
-Route::get('/news/{slug}', PublicNewsShowController::class)->name('news.show');
-Route::get('/changelog', PublicChangelogIndexController::class)->name('changelog.index');
-Route::get('/changelog/{slug}', PublicChangelogShowController::class)->name('changelog.show');

@@ -228,14 +228,17 @@ Milestone 7.1 adds:
 
 Milestone 7.2 should add:
 
-- tokenized password-security links from notification emails,
-- guest support thread access through tokenized email links,
+- guest support thread access through tokenized email links with TTL-based reuse,
+- guest ticket thread viewing and replies through that secure link,
 - email notifications for admin replies for both authenticated users and guests,
 - email notifications when a ticket status changes to `resolved` or `closed`,
 - configurable, time-limited editing of the last newly created support message by its own author,
+- separate edit windows for authenticated public users and admins,
+- admin support ticket status multiselect filter in Filament,
+- `edited_at` tracking for edited support messages,
+- tokenized password-security links from notification emails,
 - abuse-safe security-report flow,
 - explicit account auto-suspension rules for that dedicated flow,
-- notifications for replies and state changes,
 - stronger attachment and delivery hardening if needed.
 
 For the future support message editing window, keep the implementation safe by enforcing all of the following:
@@ -250,6 +253,8 @@ For the future support message editing window, keep the implementation safe by e
 - the feature should store `edited_at` and ideally preserve an audit trail of the previous body,
 - guest message editing should only be enabled together with a secure tokenized guest thread access flow,
 - attachment replacement or deletion during message edit should require explicit separate rules instead of being implied by body editing.
+
+Milestone 7.2 keeps attachments immutable after upload. Message body edits never replace, delete, or add attachments.
 
 ## Future Operations Follow-Up
 

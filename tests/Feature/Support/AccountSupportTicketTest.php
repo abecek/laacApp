@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Support;
 
+use App\Application\Support\ChangeSupportTicketStatus;
 use App\Application\Support\Data\ReplyToSupportTicketData;
+use App\Application\Support\Notifications\PublicUserSupportTicketAdminReplyNotification;
+use App\Application\Support\Notifications\PublicUserSupportTicketStatusChangedNotification;
 use App\Application\Support\ReplyToSupportTicket;
+use App\Application\Support\SupportGuestThreadAccessManager;
+use App\Domain\Support\SupportTicketEmailDeliveryStatus;
 use App\Domain\Support\SupportTicketStatus;
 use App\Livewire\Public\Support\AccountSupportTicketList;
 use App\Livewire\Public\Support\AccountSupportTicketThread;
+use App\Livewire\Public\Support\GuestSupportTicketThread;
 use App\Models\AdminUser;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketAttachment;
@@ -16,6 +22,7 @@ use App\Models\Support\SupportTicketMessage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -87,7 +94,8 @@ class AccountSupportTicketTest extends TestCase
             ->set('replyBody', 'Coordinates are 123, 456, 7.')
             ->call('reply')
             ->assertHasNoErrors()
-            ->assertSet('statusMessage', 'Reply added.');
+            ->assertSet('statusMessage', 'Reply added.')
+            ->assertSee('Waiting Admin');
 
         $ticket->refresh();
 
@@ -99,6 +107,193 @@ class AccountSupportTicketTest extends TestCase
             'body' => 'Coordinates are 123, 456, 7.',
             'is_internal_note' => false,
         ]);
+    }
+
+    public function test_authenticated_user_cannot_reply_to_rejected_ticket(): void
+    {
+        $user = User::factory()->create();
+        $ticket = SupportTicket::factory()->create([
+            'public_user_id' => $user->getKey(),
+            'status' => SupportTicketStatus::Rejected,
+        ]);
+
+        SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'admin_user',
+            'author_public_user_id' => null,
+            'author_admin_user_id' => AdminUser::factory()->create()->getKey(),
+            'body' => 'This ticket was rejected.',
+            'is_internal_note' => false,
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test(AccountSupportTicketThread::class, ['ticketId' => $ticket->getKey()])
+            ->assertDontSee('Add Reply')
+            ->assertSee('You cannot reply to this support ticket anymore because its status is Rejected.');
+    }
+
+    public function test_authenticated_user_can_edit_last_message_within_configured_window(): void
+    {
+        config()->set('support.public_thread.public_message_edit_window_seconds', 600);
+
+        $user = User::factory()->create();
+        $ticket = SupportTicket::factory()->create([
+            'public_user_id' => $user->getKey(),
+            'status' => SupportTicketStatus::WaitingAdmin,
+        ]);
+        $message = SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'public_user',
+            'author_public_user_id' => $user->getKey(),
+            'body' => 'Original body',
+            'is_internal_note' => false,
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test(AccountSupportTicketThread::class, ['ticketId' => $ticket->getKey()])
+            ->call('startEditingLastMessage', $message->getKey())
+            ->set('editingBody', 'Edited body')
+            ->call('saveEdit')
+            ->assertSet('statusMessage', 'Support message updated.');
+
+        $this->assertDatabaseHas('support_ticket_messages', [
+            'id' => $message->getKey(),
+            'body' => 'Edited body',
+        ]);
+        $this->assertNotNull($message->refresh()->edited_at);
+    }
+
+    public function test_guest_thread_token_grants_access_and_guest_can_reply(): void
+    {
+        config()->set('support.public_thread.guest_access_token_ttl_minutes', 120);
+
+        $ticket = SupportTicket::factory()->guest()->create([
+            'contact_email' => 'guest-thread@example.com',
+            'contact_email_hash' => hash('sha256', 'guest-thread@example.com'),
+            'status' => SupportTicketStatus::WaitingUser,
+        ]);
+        SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'guest',
+            'author_public_user_id' => null,
+            'author_admin_user_id' => null,
+            'body' => 'Guest original message',
+            'is_internal_note' => false,
+        ]);
+
+        $guestLink = app(SupportGuestThreadAccessManager::class)->issueForTicket($ticket);
+
+        $this->get(route('support.thread.show', ['ticket' => $ticket, 'token' => $guestLink->rawToken]))
+            ->assertOk()
+            ->assertSee($ticket->subject);
+        $this->get(route('support.thread.show', ['ticket' => $ticket, 'token' => $guestLink->rawToken]))
+            ->assertOk()
+            ->assertSee($ticket->subject);
+
+        Livewire::test(GuestSupportTicketThread::class, [
+            'ticketId' => $ticket->getKey(),
+            'threadToken' => $guestLink->rawToken,
+        ])
+            ->set('replyBody', 'Guest follow-up reply')
+            ->call('reply')
+            ->assertSet('statusMessage', 'Reply added.');
+
+        $this->assertDatabaseHas('support_ticket_messages', [
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'guest',
+            'body' => 'Guest follow-up reply',
+        ]);
+        $this->assertNull($guestLink->token->refresh()->used_at);
+    }
+
+    public function test_guest_thread_token_is_rejected_after_ttl_expires(): void
+    {
+        config()->set('support.public_thread.guest_access_token_ttl_minutes', 120);
+
+        $ticket = SupportTicket::factory()->guest()->create([
+            'contact_email' => 'guest-expired@example.com',
+            'contact_email_hash' => hash('sha256', 'guest-expired@example.com'),
+            'status' => SupportTicketStatus::WaitingUser,
+        ]);
+        SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'guest',
+            'author_public_user_id' => null,
+            'author_admin_user_id' => null,
+            'body' => 'Guest original message',
+            'is_internal_note' => false,
+        ]);
+
+        $guestLink = app(SupportGuestThreadAccessManager::class)->issueForTicket($ticket);
+
+        $this->travel(121)->minutes();
+
+        $this->get(route('support.thread.show', ['ticket' => $ticket, 'token' => $guestLink->rawToken]))
+            ->assertNotFound();
+    }
+
+    public function test_guest_cannot_reply_to_rejected_ticket(): void
+    {
+        $ticket = SupportTicket::factory()->guest()->create([
+            'contact_email' => 'guest-rejected@example.com',
+            'contact_email_hash' => hash('sha256', 'guest-rejected@example.com'),
+            'status' => SupportTicketStatus::Rejected,
+        ]);
+        SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'admin_user',
+            'author_public_user_id' => null,
+            'author_admin_user_id' => AdminUser::factory()->create()->getKey(),
+            'body' => 'This ticket was rejected.',
+            'is_internal_note' => false,
+        ]);
+
+        $guestLink = app(SupportGuestThreadAccessManager::class)->issueForTicket($ticket);
+
+        Livewire::test(GuestSupportTicketThread::class, [
+            'ticketId' => $ticket->getKey(),
+            'threadToken' => $guestLink->rawToken,
+        ])
+            ->assertDontSee('Add Reply')
+            ->assertSee('You cannot reply to this support ticket anymore because its status is Rejected.');
+    }
+
+    public function test_admin_reply_and_terminal_status_change_send_public_user_notifications(): void
+    {
+        Notification::fake();
+
+        $user = User::factory()->create();
+        $admin = AdminUser::factory()->create();
+        $ticket = SupportTicket::factory()->create([
+            'public_user_id' => $user->getKey(),
+            'status' => SupportTicketStatus::WaitingAdmin,
+        ]);
+
+        app(ReplyToSupportTicket::class)->reply(new ReplyToSupportTicketData(
+            ticket: $ticket,
+            body: 'Admin reply for notification test.',
+            adminUser: $admin,
+        ));
+
+        Notification::assertSentTo($user, PublicUserSupportTicketAdminReplyNotification::class);
+        $this->assertDatabaseHas('support_ticket_messages', [
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => 'admin_user',
+            'body' => 'Admin reply for notification test.',
+            'email_delivery_status' => SupportTicketEmailDeliveryStatus::Sent->value,
+        ]);
+
+        app(ChangeSupportTicketStatus::class)->change(
+            $admin,
+            $ticket->refresh(),
+            SupportTicketStatus::Resolved->value,
+            (string) $ticket->getRawOriginal('category'),
+            null,
+        );
+
+        Notification::assertSentTo($user, PublicUserSupportTicketStatusChangedNotification::class);
     }
 
     public function test_authenticated_user_can_reply_with_attachment_and_preview_it_in_thread(): void
@@ -273,7 +468,7 @@ class AccountSupportTicketTest extends TestCase
             ->assertSet('statusMessage', 'Reply added.');
     }
 
-    public function test_authenticated_user_cannot_send_more_than_configured_consecutive_replies_without_admin_reply(): void
+    public function test_authenticated_user_cannot_exceed_consecutive_reply_limit(): void
     {
         config()->set('support.public_thread.max_consecutive_public_replies', 3);
 
@@ -313,7 +508,10 @@ class AccountSupportTicketTest extends TestCase
             ->set('replyBody', 'Fourth follow-up should be blocked.')
             ->call('reply')
             ->assertHasErrors(['reply'])
-            ->assertSee('Please wait for a support reply before sending more messages. The limit is 3 consecutive replies.');
+            ->assertSee(
+                'Please wait for a support reply before sending more messages. '.
+                'The limit is 3 consecutive replies.'
+            );
 
         $this->assertDatabaseMissing('support_ticket_messages', [
             'support_ticket_id' => $ticket->getKey(),

@@ -39,6 +39,8 @@ This repository contains a Laravel + Livewire + Filament Open Tibia Account Make
 
 - Follow PSR standards.
 - Use Laravel Pint, PHPStan/Larastan, PHPMD, and PHPUnit.
+- Use a hard 120-character line-length limit in PHP classes, tests, config files, and project scripts.
+- Blade/templates may exceed 120 characters only as a justified readability exception, not as a default.
 - Do not use cryptic variable names.
 - Use clear camelCase variable and method names.
 - Code comments and technical documentation must be written in English.
@@ -47,3 +49,4 @@ This repository contains a Laravel + Livewire + Filament Open Tibia Account Make
 - PHPDoc must explain intent, validation rules, side effects, assumptions, or why a method exists. It must not only repeat native parameter and return types.
 - Simple getters and setters may omit PHPDoc only when their intent is completely obvious.
 - Middleware, services, actions, DTOs, value objects, adapters, and domain/application classes should prefer useful method PHPDoc summaries.
+- Prefer `use` imports plus short class names; tolerate full FQCN mostly in templates and only when it keeps existing code clearer.

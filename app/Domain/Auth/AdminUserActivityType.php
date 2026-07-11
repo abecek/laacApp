@@ -28,6 +28,7 @@ enum AdminUserActivityType: string
     case SupportTicketViewed = 'support_ticket.viewed';
     case SupportTicketStatusChanged = 'support_ticket.status_changed';
     case SupportTicketAdminReplied = 'support_ticket.admin_replied';
+    case SupportTicketAdminReplyEdited = 'support_ticket.admin_reply_edited';
     case SupportTicketInternalNoteCreated = 'support_ticket.internal_note_created';
     case SupportTicketAssigned = 'support_ticket.assigned';
 }

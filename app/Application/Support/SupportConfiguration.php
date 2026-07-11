@@ -31,6 +31,14 @@ final readonly class SupportConfiguration
 
     private const int MAX_CONSECUTIVE_PUBLIC_REPLIES = 20;
 
+    private const int MIN_GUEST_THREAD_TOKEN_TTL_MINUTES = 5;
+
+    private const int MAX_GUEST_THREAD_TOKEN_TTL_MINUTES = 43_200;
+
+    private const int MIN_MESSAGE_EDIT_WINDOW_SECONDS = 0;
+
+    private const int MAX_MESSAGE_EDIT_WINDOW_SECONDS = 86_400;
+
     public function __construct(
         private ConfigRepository $config,
     ) {}
@@ -149,6 +157,45 @@ final readonly class SupportConfiguration
             3,
             self::MIN_CONSECUTIVE_PUBLIC_REPLIES,
             self::MAX_CONSECUTIVE_PUBLIC_REPLIES,
+        );
+    }
+
+    /**
+     * Return how long a guest email thread-access link stays usable.
+     */
+    public function guestThreadAccessTokenTtlMinutes(): int
+    {
+        return $this->normalizedInteger(
+            'support.public_thread.guest_access_token_ttl_minutes',
+            4320,
+            self::MIN_GUEST_THREAD_TOKEN_TTL_MINUTES,
+            self::MAX_GUEST_THREAD_TOKEN_TTL_MINUTES,
+        );
+    }
+
+    /**
+     * Return how long authenticated public users may edit their last support message.
+     */
+    public function publicMessageEditWindowSeconds(): int
+    {
+        return $this->normalizedInteger(
+            'support.public_thread.public_message_edit_window_seconds',
+            0,
+            self::MIN_MESSAGE_EDIT_WINDOW_SECONDS,
+            self::MAX_MESSAGE_EDIT_WINDOW_SECONDS,
+        );
+    }
+
+    /**
+     * Return how long admins may edit their own last support reply.
+     */
+    public function adminMessageEditWindowSeconds(): int
+    {
+        return $this->normalizedInteger(
+            'support.public_thread.admin_message_edit_window_seconds',
+            0,
+            self::MIN_MESSAGE_EDIT_WINDOW_SECONDS,
+            self::MAX_MESSAGE_EDIT_WINDOW_SECONDS,
         );
     }
 

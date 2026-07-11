@@ -7,6 +7,7 @@ namespace App\Filament\Resources\SupportTickets;
 use App\Application\Admin\AdminPermissionChecker;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Support\SupportMessageAuthorType;
+use App\Domain\Support\SupportTicketEmailDeliveryStatus;
 use App\Domain\Support\SupportTicketPriority;
 use App\Domain\Support\SupportTicketStatus;
 use App\Filament\Resources\SupportTickets\Pages\EditSupportTicket;
@@ -37,6 +38,7 @@ use UnitEnum;
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
  * @SuppressWarnings("PHPMD.TooManyMethods")
  * @SuppressWarnings("PHPMD.StaticAccess")
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  * @SuppressWarnings("PHPMD.UnusedFormalParameter")
  */
 class SupportTicketResource extends Resource
@@ -188,6 +190,8 @@ class SupportTicketResource extends Resource
             SupportTicketStatus::WaitingAdmin->value => 'Waiting admin',
             SupportTicketStatus::WaitingUser->value => 'Waiting user',
             SupportTicketStatus::Resolved->value => 'Resolved',
+            SupportTicketStatus::Rejected->value => 'Rejected',
+            SupportTicketStatus::Duplicated->value => 'Duplicated',
             SupportTicketStatus::Closed->value => 'Closed',
         ];
     }
@@ -301,7 +305,8 @@ class SupportTicketResource extends Resource
     {
         return [
             SelectFilter::make('status')
-                ->options(self::statusOptions()),
+                ->options(self::statusOptions())
+                ->multiple(),
             SelectFilter::make('category')
                 ->options(self::categoryOptions()),
             SelectFilter::make('priority')
@@ -413,7 +418,11 @@ class SupportTicketResource extends Resource
 
     private static function gamePositionSummary(SupportTicket $record): string
     {
-        if ($record->game_position_x === null && $record->game_position_y === null && $record->game_position_z === null) {
+        if (
+            $record->game_position_x === null &&
+            $record->game_position_y === null &&
+            $record->game_position_z === null
+        ) {
             return 'Not provided';
         }
 
@@ -456,12 +465,18 @@ class SupportTicketResource extends Resource
         $body = nl2br(e($message->body));
         $authorToneClasses = self::messageToneClasses($message);
         $noteBadge = $message->is_internal_note
-            ? '<span class="rounded border border-sky-700 bg-sky-950/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-200">Internal note</span>'
+            ? self::messageBadgeHtml(
+                'Internal note',
+                'border-sky-700 bg-sky-950/60 text-sky-200',
+            )
             : '';
+        $emailBadge = self::messageEmailBadgeHtml($message);
         $attachmentHtml = $message->attachments->isEmpty()
             ? ''
             : '<div class="mt-4">'.$message->attachments
-                ->map(static fn (SupportTicketAttachment $attachment): string => self::attachmentPreviewHtml($attachment))
+                ->map(
+                    static fn (SupportTicketAttachment $attachment): string => self::attachmentPreviewHtml($attachment)
+                )
                 ->implode('').'</div>';
 
         return <<<HTML
@@ -471,7 +486,10 @@ class SupportTicketResource extends Resource
             <span>{$label}</span>
             {$noteBadge}
         </div>
-        <div class="text-xs text-stone-500">{$createdAt}</div>
+        <div class="flex flex-wrap items-center gap-2 text-xs text-stone-500">
+            {$emailBadge}
+            <span>{$createdAt}</span>
+        </div>
     </div>
     <div class="mt-3 whitespace-pre-line text-sm leading-6 text-stone-300">{$body}</div>
     {$attachmentHtml}
@@ -504,6 +522,45 @@ HTML;
         };
     }
 
+    private static function messageEmailBadgeHtml(SupportTicketMessage $message): string
+    {
+        if (
+            $message->is_internal_note ||
+            $message->getRawOriginal('author_type') !== SupportMessageAuthorType::AdminUser->value
+        ) {
+            return '';
+        }
+
+        return match ($message->email_delivery_status) {
+            SupportTicketEmailDeliveryStatus::Sent => self::messageBadgeHtml(
+                'Email Sent',
+                'border-emerald-700 bg-emerald-950/60 text-emerald-200',
+            ),
+            SupportTicketEmailDeliveryStatus::SendingFailed => self::messageBadgeHtml(
+                'Email Sending Failed',
+                'border-red-700 bg-red-950/60 text-red-200',
+            ),
+            SupportTicketEmailDeliveryStatus::EmailSkipped => self::messageBadgeHtml(
+                'Email Skipped',
+                'border-amber-700 bg-amber-950/60 text-amber-200',
+            ),
+            SupportTicketEmailDeliveryStatus::NotSent => self::messageBadgeHtml(
+                'Email Not Sent',
+                'border-stone-600 bg-stone-900 text-stone-300',
+            ),
+            default => '',
+        };
+    }
+
+    private static function messageBadgeHtml(string $label, string $classes): string
+    {
+        return sprintf(
+            '<span class="rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide %s">%s</span>',
+            $classes,
+            e($label),
+        );
+    }
+
     private static function attachmentPreviewHtml(SupportTicketAttachment $attachment): string
     {
         $previewUrl = route('admin.support-attachments.preview', ['attachment' => $attachment->getKey()]);
@@ -514,13 +571,23 @@ HTML;
         return <<<HTML
 <div class="mb-4 rounded-lg border border-stone-700 bg-stone-900/60 p-3">
     <a href="{$previewUrl}" target="_blank" rel="noopener noreferrer">
-        <img src="{$previewUrl}" alt="{$safeName}" class="max-h-56 rounded border border-stone-700 bg-stone-950" loading="lazy">
+        <img
+            src="{$previewUrl}"
+            alt="{$safeName}"
+            class="max-h-56 rounded border border-stone-700 bg-stone-950"
+            loading="lazy"
+        >
     </a>
     <div class="mt-3 text-sm text-stone-200">
         <div class="font-medium">{$safeName}</div>
         <div class="text-xs text-stone-400">{$safeMimeType} • {$safeSize} bytes</div>
         <div class="mt-2">
-            <a href="{$previewUrl}" target="_blank" rel="noopener noreferrer" class="text-amber-300 underline hover:text-amber-200">
+            <a
+                href="{$previewUrl}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-amber-300 underline hover:text-amber-200"
+            >
                 Open preview
             </a>
         </div>

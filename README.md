@@ -1,6 +1,6 @@
 # LAAC Account Maker
 
-LAAC is a Laravel-based Open Tibia account maker and web portal. The project is built as a modular monolith with Laravel, Livewire, Filament, Tailwind CSS, MariaDB, Redis, and Mailpit planned as first-class parts of the stack.
+LAAC is a Laravel-based Wow / Open Tibia / Generic account maker and web portal. The project is built as a modular monolith with Laravel, Livewire, Filament, Tailwind CSS, MariaDB, Redis, and Mailpit planned as first-class parts of the stack.
 
 Milestone 1 contains only the local foundation: Laravel, Docker, PHP-FPM, Nginx, two MariaDB services, Redis, Mailpit, Xdebug-ready PHP configuration, and code quality tools. Business modules such as accounts, characters, guilds, news, and the admin panel are intentionally not implemented yet.
 

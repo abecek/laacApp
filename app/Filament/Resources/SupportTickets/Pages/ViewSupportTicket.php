@@ -196,11 +196,13 @@ class ViewSupportTicket extends ViewRecord
      */
     public function unlinkDuplicate(int $ticketId): void
     {
+        $actor = Filament::auth()->user();
         $record = $this->getRecord();
 
+        assert($actor instanceof AdminUser);
         assert($record instanceof SupportTicket);
 
-        app(LinkSupportTicketDuplicate::class)->unlink($record, $ticketId);
+        app(LinkSupportTicketDuplicate::class)->unlink($actor, $record, $ticketId);
 
         $this->record = $record->refresh();
 

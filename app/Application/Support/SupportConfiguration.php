@@ -141,6 +141,19 @@ final readonly class SupportConfiguration
     }
 
     /**
+     * Return the normalized per-file preview limit in kilobytes.
+     */
+    public function attachmentPreviewMaxFileSizeKilobytes(): int
+    {
+        return $this->normalizedInteger(
+            'support.attachments.preview_max_file_size_kb',
+            $this->attachmentMaxFileSizeKilobytes(),
+            self::MIN_ATTACHMENT_SIZE_KB,
+            self::MAX_ATTACHMENT_SIZE_KB,
+        );
+    }
+
+    /**
      * Decide whether the future CAPTCHA boundary should actively validate a submitted token.
      */
     public function captchaEnabled(): bool

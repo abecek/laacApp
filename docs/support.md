@@ -284,6 +284,16 @@ SUPPORT_TICKET_ATTACHMENT_RETENTION_BATCH_SIZE=100
 SUPPORT_TICKET_ATTACHMENT_RETENTION_ARCHIVE_DIRECTORY=support/attachments-archive
 ```
 
+Attachment previews are limited to detected image content from the configured hot-storage disk. Preview routes reject
+retained files, missing files, spoofed image metadata, and files above the configured preview limit:
+
+```dotenv
+SUPPORT_TICKET_ATTACHMENT_PREVIEW_MAX_FILE_SIZE_KB=4096
+```
+
 Admin support ticket detail pages can link duplicate tickets using a searchable ticket selector. Duplicate links are
 stored as normalized symmetric pairs, so either ticket shows the other in its linked duplicates section. A ticket cannot
 be linked to itself, and repeated links reuse the existing pair.
+
+Support operations log batch summaries and per-record actions to `storage/logs/support-operations.log`. Manual support
+status changes and duplicate link/unlink actions are recorded as admin activity events.

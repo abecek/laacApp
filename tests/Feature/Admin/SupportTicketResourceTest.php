@@ -309,7 +309,9 @@ class SupportTicketResourceTest extends TestCase
         $ticket = $this->ticketWithMessage();
         $message = SupportTicketMessage::query()->where('support_ticket_id', $ticket->getKey())->firstOrFail();
 
-        Storage::disk('local')->put('support/attachments/preview.png', 'fake-image');
+        $previewContents = $this->tinyPngContents();
+
+        Storage::disk('local')->put('support/attachments/preview.png', $previewContents);
 
         $attachment = SupportTicketAttachment::factory()->create([
             'support_ticket_id' => $ticket->getKey(),
@@ -318,7 +320,7 @@ class SupportTicketResourceTest extends TestCase
             'path' => 'support/attachments/preview.png',
             'original_name' => 'preview.png',
             'mime_type' => 'image/png',
-            'size_bytes' => strlen('fake-image'),
+            'size_bytes' => strlen($previewContents),
         ]);
 
         $this->actingAs($adminUser, 'admin')
@@ -330,6 +332,75 @@ class SupportTicketResourceTest extends TestCase
 
         $this->get(route('admin.support-attachments.preview', ['attachment' => $attachment->getKey()]))
             ->assertRedirect();
+    }
+
+    public function test_support_attachment_preview_rejects_spoofed_and_too_large_files(): void
+    {
+        Storage::fake('local');
+        config()->set('support.attachments.preview_max_file_size_kb', 128);
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $ticket = $this->ticketWithMessage();
+        $message = SupportTicketMessage::query()->where('support_ticket_id', $ticket->getKey())->firstOrFail();
+
+        Storage::disk('local')->put('support/attachments/spoof.png', 'not an image');
+        Storage::disk('local')->put('support/attachments/huge.png', str_repeat('x', 129 * 1024));
+
+        $spoofedAttachment = SupportTicketAttachment::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'support_ticket_message_id' => $message->getKey(),
+            'uploaded_by_public_user_id' => $ticket->public_user_id,
+            'path' => 'support/attachments/spoof.png',
+            'original_name' => 'spoof.png',
+            'mime_type' => 'image/png',
+            'size_bytes' => strlen('not an image'),
+        ]);
+        $largeAttachment = SupportTicketAttachment::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'support_ticket_message_id' => $message->getKey(),
+            'uploaded_by_public_user_id' => $ticket->public_user_id,
+            'path' => 'support/attachments/huge.png',
+            'original_name' => 'huge.png',
+            'mime_type' => 'image/png',
+            'size_bytes' => 129 * 1024,
+        ]);
+
+        $this->actingAs($adminUser, 'admin');
+
+        $this->get(route('admin.support-attachments.preview', ['attachment' => $spoofedAttachment->getKey()]))
+            ->assertNotFound();
+        $this->get(route('admin.support-attachments.preview', ['attachment' => $largeAttachment->getKey()]))
+            ->assertNotFound();
+    }
+
+    public function test_support_attachment_preview_rejects_retained_files_for_admins(): void
+    {
+        Storage::fake('local');
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $ticket = $this->ticketWithMessage();
+        $message = SupportTicketMessage::query()->where('support_ticket_id', $ticket->getKey())->firstOrFail();
+
+        Storage::disk('local')->put('support/attachments/retained.png', $this->tinyPngContents());
+
+        $attachment = SupportTicketAttachment::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'support_ticket_message_id' => $message->getKey(),
+            'uploaded_by_public_user_id' => $ticket->public_user_id,
+            'path' => 'support/attachments/retained.png',
+            'original_name' => 'retained.png',
+            'mime_type' => 'image/png',
+            'size_bytes' => strlen($this->tinyPngContents()),
+            'retention_removed_at' => now(),
+            'retention_mode' => 'archive',
+            'archived_path' => 'support/attachments-archive/retained.png',
+        ]);
+
+        $this->actingAs($adminUser, 'admin')
+            ->get(route('admin.support-attachments.preview', ['attachment' => $attachment->getKey()]))
+            ->assertNotFound();
     }
 
     public function test_admin_can_reply_assign_and_add_internal_note_from_support_ticket_view(): void
@@ -459,6 +530,18 @@ class SupportTicketResourceTest extends TestCase
             ->call('unlinkDuplicate', $duplicateTicket->getKey())
             ->assertDontSee($duplicateTicket->reference());
 
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::SupportTicketDuplicateLinked->value,
+            'target_type' => 'support_ticket',
+            'target_id' => $ticket->getKey(),
+        ]);
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::SupportTicketDuplicateUnlinked->value,
+            'target_type' => 'support_ticket',
+            'target_id' => $ticket->getKey(),
+        ]);
         $this->assertDatabaseMissing('support_ticket_duplicate_links', [
             'support_ticket_id' => min($ticket->getKey(), $duplicateTicket->getKey()),
             'duplicate_support_ticket_id' => max($ticket->getKey(), $duplicateTicket->getKey()),
@@ -767,5 +850,13 @@ class SupportTicketResourceTest extends TestCase
                 ->where('key', $permission->value)
                 ->value('id'))
             ->all();
+    }
+
+    private function tinyPngContents(): string
+    {
+        return (string) base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=',
+            true,
+        );
     }
 }

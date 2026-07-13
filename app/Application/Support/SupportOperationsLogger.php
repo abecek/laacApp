@@ -20,6 +20,16 @@ class SupportOperationsLogger extends DomainActivityLogger
     }
 
     /**
+     * Log one resolved ticket closed by support operations automation.
+     */
+    public function autoCloseResolvedTicketClosed(int $ticketId): void
+    {
+        $this->info('support_tickets.auto_close_resolved_ticket_closed', [
+            'supportTicketId' => $ticketId,
+        ]);
+    }
+
+    /**
      * Log an unexpected auto-close failure for one candidate ticket.
      */
     public function autoCloseResolvedTicketFailed(int $ticketId, Throwable $exception): void
@@ -50,6 +60,25 @@ class SupportOperationsLogger extends DomainActivityLogger
     public function attachmentRetentionBatchFinished(array $summary): void
     {
         $this->info('support_tickets.attachment_retention_batch_finished', $summary);
+    }
+
+    /**
+     * Log one attachment processed by retention.
+     */
+    public function attachmentRetentionApplied(
+        int $attachmentId,
+        int $ticketId,
+        string $mode,
+        string $path,
+        ?string $archivedPath,
+    ): void {
+        $this->info('support_tickets.attachment_retention_applied', [
+            'supportTicketAttachmentId' => $attachmentId,
+            'supportTicketId' => $ticketId,
+            'mode' => $mode,
+            'path' => $path,
+            'archivedPath' => $archivedPath,
+        ]);
     }
 
     /**

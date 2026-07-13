@@ -91,6 +91,7 @@ class SupportTicketOperationsTest extends TestCase
 
         $logContents = (string) file_get_contents($this->supportLogPath);
 
+        $this->assertStringContainsString('support_tickets.auto_close_resolved_ticket_closed', $logContents);
         $this->assertStringContainsString('support_tickets.auto_close_resolved_batch_finished', $logContents);
         $this->assertStringContainsString('SUPPORT_OPERATIONS_LOGGER[pid:', $logContents);
 
@@ -152,6 +153,7 @@ class SupportTicketOperationsTest extends TestCase
 
         $logContents = (string) file_get_contents($this->supportLogPath);
 
+        $this->assertStringContainsString('support_tickets.attachment_retention_applied', $logContents);
         $this->assertStringContainsString('support_tickets.attachment_retention_batch_finished', $logContents);
         $this->assertStringContainsString('SUPPORT_OPERATIONS_LOGGER[pid:', $logContents);
     }

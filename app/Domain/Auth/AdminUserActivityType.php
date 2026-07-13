@@ -31,4 +31,6 @@ enum AdminUserActivityType: string
     case SupportTicketAdminReplyEdited = 'support_ticket.admin_reply_edited';
     case SupportTicketInternalNoteCreated = 'support_ticket.internal_note_created';
     case SupportTicketAssigned = 'support_ticket.assigned';
+    case SupportTicketDuplicateLinked = 'support_ticket.duplicate_linked';
+    case SupportTicketDuplicateUnlinked = 'support_ticket.duplicate_unlinked';
 }

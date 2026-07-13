@@ -434,6 +434,75 @@ class AccountSupportTicketTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_retained_attachment_preview_is_not_available_to_owner_or_guest(): void
+    {
+        Storage::fake('local');
+
+        $owner = User::factory()->create();
+        $accountTicket = SupportTicket::factory()->create([
+            'public_user_id' => $owner->getKey(),
+        ]);
+        $accountMessage = SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $accountTicket->getKey(),
+            'author_type' => 'public_user',
+            'author_public_user_id' => $owner->getKey(),
+            'is_internal_note' => false,
+        ]);
+
+        Storage::disk('local')->put('support/attachments/account-retained.png', $this->tinyPngContents());
+
+        $accountAttachment = SupportTicketAttachment::factory()->create([
+            'support_ticket_id' => $accountTicket->getKey(),
+            'support_ticket_message_id' => $accountMessage->getKey(),
+            'uploaded_by_public_user_id' => $owner->getKey(),
+            'path' => 'support/attachments/account-retained.png',
+            'original_name' => 'account-retained.png',
+            'mime_type' => 'image/png',
+            'size_bytes' => strlen($this->tinyPngContents()),
+            'retention_removed_at' => now(),
+            'retention_mode' => 'delete',
+        ]);
+
+        $this->actingAs($owner);
+
+        $this->get(route('account.support.attachments.preview', ['attachment' => $accountAttachment->getKey()]))
+            ->assertNotFound();
+
+        auth()->logout();
+
+        $guestTicket = SupportTicket::factory()->create([
+            'public_user_id' => null,
+            'contact_email' => 'guest-retained@example.com',
+            'contact_email_hash' => hash('sha256', 'guest-retained@example.com'),
+        ]);
+        $guestMessage = SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $guestTicket->getKey(),
+            'author_type' => 'guest',
+            'is_internal_note' => false,
+        ]);
+
+        Storage::disk('local')->put('support/attachments/guest-retained.png', $this->tinyPngContents());
+
+        $guestAttachment = SupportTicketAttachment::factory()->create([
+            'support_ticket_id' => $guestTicket->getKey(),
+            'support_ticket_message_id' => $guestMessage->getKey(),
+            'path' => 'support/attachments/guest-retained.png',
+            'original_name' => 'guest-retained.png',
+            'mime_type' => 'image/png',
+            'size_bytes' => strlen($this->tinyPngContents()),
+            'retention_removed_at' => now(),
+            'retention_mode' => 'archive',
+            'archived_path' => 'support/attachments-archive/guest-retained.png',
+        ]);
+        $guestLink = app(SupportGuestThreadAccessManager::class)->issueForTicket($guestTicket);
+
+        $this->get(route('support.thread.attachments.preview', [
+            'ticket' => $guestTicket->getKey(),
+            'token' => $guestLink->rawToken,
+            'attachment' => $guestAttachment->getKey(),
+        ]))->assertNotFound();
+    }
+
     public function test_authenticated_user_reply_rate_limit_blocks_second_reply(): void
     {
         config()->set('support.tickets.rate_limit_max_attempts', 1);
@@ -617,5 +686,13 @@ class AccountSupportTicketTest extends TestCase
             'body' => 'Reply after last admin message should be allowed.',
             'author_type' => 'public_user',
         ]);
+    }
+
+    private function tinyPngContents(): string
+    {
+        return (string) base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=',
+            true,
+        );
     }
 }

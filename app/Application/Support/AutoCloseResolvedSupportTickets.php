@@ -79,6 +79,7 @@ class AutoCloseResolvedSupportTickets
 
                 if ($updated) {
                     $processed++;
+                    $this->logger->autoCloseResolvedTicketClosed((int) $ticket->getKey());
                     $this->notificationSender
                         ->sendStatusChangedNotification($ticket->refresh()->load('publicUser'));
 

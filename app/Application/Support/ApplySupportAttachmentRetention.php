@@ -67,6 +67,16 @@ class ApplySupportAttachmentRetention
                         (string) $attachment->path,
                     );
                 }
+                if (in_array($result, ['archived', 'deleted'], true)) {
+                    $attachment->refresh();
+                    $this->logger->attachmentRetentionApplied(
+                        (int) $attachment->getKey(),
+                        (int) $attachment->support_ticket_id,
+                        (string) $attachment->retention_mode,
+                        (string) $attachment->path,
+                        $attachment->archived_path,
+                    );
+                }
             } catch (Throwable $exception) {
                 $summary['failed']++;
                 $this->logger->attachmentRetentionFailed((int) $attachment->getKey(), $exception);

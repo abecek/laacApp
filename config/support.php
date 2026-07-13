@@ -26,6 +26,7 @@ return [
         'directory' => env('SUPPORT_TICKET_ATTACHMENT_DIRECTORY', 'support/attachments'),
         'max_files' => env('SUPPORT_TICKET_ATTACHMENT_MAX_FILES', 3),
         'max_file_size_kb' => env('SUPPORT_TICKET_ATTACHMENT_MAX_FILE_SIZE_KB', 4096),
+        'preview_max_file_size_kb' => env('SUPPORT_TICKET_ATTACHMENT_PREVIEW_MAX_FILE_SIZE_KB', 4096),
         'retention' => [
             'enabled' => env('SUPPORT_TICKET_ATTACHMENT_RETENTION_ENABLED', false),
             'schedule' => env('SUPPORT_TICKET_ATTACHMENT_RETENTION_SCHEDULE', '5 * * * *'),

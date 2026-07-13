@@ -93,6 +93,20 @@ class PublicUserResourceTest extends TestCase
         ]);
     }
 
+    public function test_public_user_detail_exposes_edit_action_for_moderators(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $publicUser = User::factory()->create();
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewPublicUser::class, ['record' => $publicUser->getKey()])
+            ->assertActionVisible('edit');
+    }
+
     public function test_public_user_status_can_be_moderated_with_activity_event(): void
     {
         $this->seed(AdminRoleSeeder::class);
@@ -253,6 +267,9 @@ class PublicUserResourceTest extends TestCase
         $this->assertFalse($adminUser->hasAdminPermission(AdminPermissionKey::PublicUsersModerate->value));
         $this->assertTrue(PublicUserResource::canView($publicUser));
         $this->assertFalse(PublicUserResource::canEdit($publicUser));
+
+        Livewire::test(ViewPublicUser::class, ['record' => $publicUser->getKey()])
+            ->assertActionHidden('edit');
     }
 
     private function superAdmin(): AdminUser

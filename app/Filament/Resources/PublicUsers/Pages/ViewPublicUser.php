@@ -12,6 +12,7 @@ use App\Filament\Resources\PublicUsers\PublicUserResource;
 use App\Models\AdminUser;
 use App\Models\User;
 use Filament\Actions\Action;
+use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
@@ -25,7 +26,7 @@ class ViewPublicUser extends ViewRecord
     /**
      * Add moderation actions that do not mutate identity fields or game database state.
      *
-     * @return array<int, Action>
+     * @return array<int, Action|EditAction>
      */
     protected function getHeaderActions(): array
     {
@@ -36,6 +37,8 @@ class ViewPublicUser extends ViewRecord
                 ->action(function (): void {
                     $this->resendActivation();
                 }),
+            EditAction::make()
+                ->visible(fn (): bool => PublicUserResource::canEdit($this->getRecord())),
         ];
     }
 

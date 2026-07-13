@@ -15,20 +15,20 @@
         <div class="flex justify-between gap-4">
             <dt class="text-stone-400">Generated at</dt>
             <dd class="text-right text-stone-100">
-                {{ $recoveryKeyGeneratedAt?->toDateTimeString() ?? 'Not available' }}
+                {{ $recoveryKeyGeneratedAt?->format('Y-m-d H:i:s T') ?? 'Not available' }}
             </dd>
         </div>
         @if ($pendingRecoveryKeyChange !== null)
             <div class="flex justify-between gap-4">
                 <dt class="text-stone-400">Requested at</dt>
                 <dd class="text-right text-stone-100">
-                    {{ $pendingRecoveryKeyChange->requested_at->toDateTimeString() }}
+                    {{ $pendingRecoveryKeyChange->requested_at->format('Y-m-d H:i:s T') }}
                 </dd>
             </div>
             <div class="flex justify-between gap-4">
                 <dt class="text-stone-400">New recovery key</dt>
                 <dd class="text-right text-stone-100">
-                    Will be generated at {{ $pendingRecoveryKeyChange->activates_at->toDateTimeString() }}
+                    Will be generated at {{ $pendingRecoveryKeyChange->activates_at->format('Y-m-d H:i:s T') }}
                 </dd>
             </div>
         @endif
@@ -103,7 +103,7 @@
             <p class="font-semibold text-amber-200">Recovery key change pending</p>
             <p class="mt-2">
                 New recovery key will be generated at
-                {{ $pendingRecoveryKeyChange->activates_at->toDateTimeString() }}.
+                {{ $pendingRecoveryKeyChange->activates_at->format('Y-m-d H:i:s T') }}.
             </p>
             <p class="mt-2 text-stone-400">
                 Your current recovery key remains active until then. You cannot cancel this process yourself.
@@ -135,7 +135,7 @@
         </div>
     @elseif ($recoveryKeyChangeMode === 'enabled' && $changeAvailableAt !== null)
         <div class="rounded border border-stone-700 bg-stone-950/60 p-4 text-sm text-stone-300">
-            You can request a recovery key change after {{ $changeAvailableAt->toDateTimeString() }}.
+            You can request a recovery key change after {{ $changeAvailableAt->format('Y-m-d H:i:s T') }}.
         </div>
     @elseif ($recoveryKeyChangeMode === 'enabled')
         <button

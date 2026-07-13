@@ -103,7 +103,7 @@ final readonly class RequestPublicUserRecoveryKeyChange
 
         if ($availableAt !== null && $availableAt->isFuture()) {
             throw ValidationException::withMessages([
-                'recoveryKey' => 'You can request a recovery key change after '.$availableAt->toDateTimeString().'.',
+                'recoveryKey' => 'You can request a recovery key change after '.$availableAt->format('Y-m-d H:i:s T').'.',
             ]);
         }
 

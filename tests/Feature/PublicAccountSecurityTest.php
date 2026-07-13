@@ -59,6 +59,75 @@ class PublicAccountSecurityTest extends TestCase
             ->assertSee('Feature Test Browser');
     }
 
+    public function test_security_page_paginates_recovery_key_changes_and_login_activity(): void
+    {
+        $this->withoutVite();
+        $user = $this->activeUserWithRecoveryKey();
+        $otherUser = $this->activeUser(['email' => 'other-security-history@example.com']);
+
+        $loginEvents = collect(range(1, 6))
+            ->map(fn (int $index): UserLoginEvent => UserLoginEvent::query()->create([
+                'user_id' => $user->getKey(),
+                'ip_address' => "10.8.1.{$index}",
+                'user_agent' => "Security Browser {$index}",
+                'logged_in_at' => now()->subMinutes(10 - $index),
+            ]));
+        UserLoginEvent::query()->create([
+            'user_id' => $otherUser->getKey(),
+            'ip_address' => '10.8.2.1',
+            'user_agent' => 'Other Security Browser',
+            'logged_in_at' => now(),
+        ]);
+
+        $changeRequests = collect(range(1, 6))
+            ->map(fn (int $index): UserRecoveryKeyChangeRequest => UserRecoveryKeyChangeRequest::query()->create([
+                'user_id' => $user->getKey(),
+                'new_recovery_key_hash' => Hash::make("CHANGE-{$index}"),
+                'status' => RecoveryKeyChangeStatus::Pending,
+                'requested_at' => now()->subMinutes(10 - $index),
+                'activates_at' => now()->addDays($index),
+            ]));
+        UserRecoveryKeyChangeRequest::query()->create([
+            'user_id' => $otherUser->getKey(),
+            'new_recovery_key_hash' => Hash::make('OTHER-CHANGE'),
+            'status' => RecoveryKeyChangeStatus::Pending,
+            'requested_at' => now(),
+            'activates_at' => now()->addDay(),
+        ]);
+
+        $oldestLoginEvent = $loginEvents->sortBy('logged_in_at')->firstOrFail();
+        $latestLoginEvent = $loginEvents->sortByDesc('logged_in_at')->firstOrFail();
+        $oldestChangeRequest = $changeRequests->sortBy('requested_at')->firstOrFail();
+        $latestChangeRequest = $changeRequests->sortByDesc('requested_at')->firstOrFail();
+
+        $this->actingAs($user)
+            ->get(route('account.security'))
+            ->assertOk()
+            ->assertSee('Recovery Key Change Requests')
+            ->assertSee('Recent Login Activity')
+            ->assertSee('recovery_key_changes_page=2#recovery-key-change-requests', false)
+            ->assertSee('login_activity_page=2#recent-login-activity', false)
+            ->assertSee('#'.$latestChangeRequest->getKey())
+            ->assertDontSee('#'.$oldestChangeRequest->getKey())
+            ->assertSee((string) $latestLoginEvent->user_agent)
+            ->assertDontSee((string) $oldestLoginEvent->user_agent)
+            ->assertDontSee('Other Security Browser');
+
+        $this->actingAs($user)
+            ->get(route('account.security', ['recovery_key_changes_page' => 2]))
+            ->assertOk()
+            ->assertSee('#'.$oldestChangeRequest->getKey())
+            ->assertSee((string) $latestLoginEvent->user_agent)
+            ->assertDontSee('Other Security Browser');
+
+        $this->actingAs($user)
+            ->get(route('account.security', ['login_activity_page' => 2]))
+            ->assertOk()
+            ->assertSee((string) $oldestLoginEvent->user_agent)
+            ->assertSee('#'.$latestChangeRequest->getKey())
+            ->assertDontSee('Other Security Browser');
+    }
+
     public function test_initial_recovery_key_generation_stores_only_hash_and_sends_notice(): void
     {
         Notification::fake();
@@ -106,7 +175,7 @@ class PublicAccountSecurityTest extends TestCase
     {
         Notification::fake();
         config()->set('accounts.recovery_key.change_after_generation_cooldown_seconds', 0);
-        config()->set('accounts.recovery_key.change_activation_delay_seconds', 3600);
+        config()->set('accounts.recovery_key.change_activation_delay_seconds', 90);
         $user = $this->activeUser([
             'email' => 'pending-change@example.com',
             'recovery_key_hash' => Hash::make('AAAA-BBBB-CCCC-DDDD-EEEE-FFFF'),
@@ -123,13 +192,22 @@ class PublicAccountSecurityTest extends TestCase
             (string) $component->get('generatedRecoveryKey'),
         );
 
+        $component
+            ->call('hideGeneratedKey')
+            ->assertDontSee('Recovery key change requested.')
+            ->assertSet('generatedRecoveryKey', null)
+            ->assertSet('statusMessage', null);
+
         $changeRequest = UserRecoveryKeyChangeRequest::query()->where('user_id', $user->getKey())->firstOrFail();
 
         $this->assertSame(RecoveryKeyChangeStatus::Pending, $changeRequest->status);
+        $requestedAt = $changeRequest->getAttribute('requested_at');
         $activatesAt = $changeRequest->getAttribute('activates_at');
 
+        $this->assertTrue($requestedAt instanceof Carbon);
         $this->assertTrue($activatesAt instanceof Carbon);
         $this->assertTrue($activatesAt->isFuture());
+        $this->assertSame(90, (int) $requestedAt->diffInSeconds($activatesAt));
         $this->assertSame(
             $user->getRawOriginal('recovery_key_hash'),
             $user->refresh()->getRawOriginal('recovery_key_hash'),
@@ -138,7 +216,8 @@ class PublicAccountSecurityTest extends TestCase
         $this->get(route('account.dashboard'))
             ->assertOk()
             ->assertSee('Change pending')
-            ->assertSee('Will be generated at');
+            ->assertSee('Will be generated at')
+            ->assertSee('UTC');
 
         Notification::assertSentTo($user, PublicRecoveryKeyChangeRequestedNotification::class);
     }

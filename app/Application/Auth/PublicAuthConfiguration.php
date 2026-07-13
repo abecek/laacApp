@@ -27,7 +27,7 @@ final readonly class PublicAuthConfiguration
 
     private const int MAX_RATE_LIMIT_DECAY_SECONDS = 86_400;
 
-    private const int MIN_RECOVERY_KEY_CHANGE_DELAY_SECONDS = 3_600;
+    private const int MIN_RECOVERY_KEY_CHANGE_DELAY_SECONDS = 60;
 
     private const int MAX_RECOVERY_KEY_CHANGE_DELAY_SECONDS = 2_592_000;
 

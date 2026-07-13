@@ -54,6 +54,6 @@ class PublicRecoveryKeyChangeActivatedNotification extends Notification
     {
         $value = $this->changeRequest->getAttribute($attribute);
 
-        return $value instanceof Carbon ? $value->toDateTimeString() : 'unknown time';
+        return $value instanceof Carbon ? $value->format('Y-m-d H:i:s T') : 'unknown time';
     }
 }

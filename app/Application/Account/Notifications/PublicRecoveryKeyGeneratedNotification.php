@@ -38,7 +38,7 @@ class PublicRecoveryKeyGeneratedNotification extends Notification
         return (new MailMessage)
             ->subject('Your LAAC recovery key was generated')
             ->greeting('Hello '.$user->nickname)
-            ->line('A recovery key was generated for your account at '.$this->generatedAt->toDateTimeString().'.')
+            ->line('A recovery key was generated for your account at '.$this->generatedAt->format('Y-m-d H:i:s T').'.')
             ->line('If you generated this recovery key, no further action is required.')
             ->line('If you did not generate this recovery key, contact support immediately.')
             ->action('Contact Support', route('support.index'));

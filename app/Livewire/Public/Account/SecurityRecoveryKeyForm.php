@@ -116,6 +116,7 @@ final class SecurityRecoveryKeyForm extends Component
     public function hideGeneratedKey(): void
     {
         $this->generatedRecoveryKey = null;
+        $this->statusMessage = null;
     }
 
     private function resetFeedback(): void

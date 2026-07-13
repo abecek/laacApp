@@ -47,7 +47,7 @@
                     <div class="flex justify-between gap-4">
                         <dt class="text-stone-400">New recovery key</dt>
                         <dd class="text-right text-stone-100">
-                            Will be generated at {{ $pendingRecoveryKeyChange->activates_at->toDateTimeString() }}
+                            Will be generated at {{ $pendingRecoveryKeyChange->activates_at->format('Y-m-d H:i:s T') }}
                         </dd>
                     </div>
                 @endif

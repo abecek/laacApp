@@ -13,10 +13,12 @@ use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 final class PublicAccountSecurityController extends PublicThemeController
 {
+    private const int ACTIVITY_PAGE_SIZE = 5;
+
     /**
      * Render the authenticated account security area.
      */
@@ -31,7 +33,8 @@ final class PublicAccountSecurityController extends PublicThemeController
         return $this->renderThemePage($themeViews, 'account.security', [
             'user' => $user,
             'pendingRecoveryKeyChange' => $this->pendingRecoveryKeyChange($user),
-            'recentLoginEvents' => $this->recentLoginEvents($user),
+            'recoveryKeyChangeRequests' => $this->recoveryKeyChangeRequests($user),
+            'loginEvents' => $this->loginEvents($user),
             'loginHistoryEnabled' => $authConfig->publicLoginHistoryEnabled(),
             'recoveryKeyChangeMode' => $authConfig->recoveryKeyChangeMode(),
         ]);
@@ -52,17 +55,30 @@ final class PublicAccountSecurityController extends PublicThemeController
     }
 
     /**
-     * Load recent login history only for the authenticated public user.
+     * @return LengthAwarePaginator<int, UserRecoveryKeyChangeRequest>
      */
+    private function recoveryKeyChangeRequests(User $user): LengthAwarePaginator
+    {
+        return UserRecoveryKeyChangeRequest::query()
+            ->where('user_id', $user->getKey())
+            ->latest('requested_at')
+            ->paginate(self::ACTIVITY_PAGE_SIZE, ['*'], 'recovery_key_changes_page')
+            ->withQueryString()
+            ->fragment('recovery-key-change-requests');
+    }
+
     /**
-     * @return Collection<int, UserLoginEvent>
+     * Load paginated login history only for the authenticated public user.
+     *
+     * @return LengthAwarePaginator<int, UserLoginEvent>
      */
-    private function recentLoginEvents(User $user): Collection
+    private function loginEvents(User $user): LengthAwarePaginator
     {
         return UserLoginEvent::query()
             ->where('user_id', $user->getKey())
             ->latest('logged_in_at')
-            ->limit(10)
-            ->get();
+            ->paginate(self::ACTIVITY_PAGE_SIZE, ['*'], 'login_activity_page')
+            ->withQueryString()
+            ->fragment('recent-login-activity');
     }
 }

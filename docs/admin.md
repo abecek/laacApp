@@ -77,6 +77,10 @@ The initial stable permission keys are:
 - `public.users.moderate`
 - `support.tickets.view`
 - `support.tickets.update`
+- `support.tickets.reply`
+- `support.tickets.assign`
+- `support.tickets.status.update`
+- `support.tickets.notes.create`
 
 `super_admin` bypasses granular permission checks in application helpers. It grants every current and future
 permission by role key, without requiring matching rows in `admin_permission_admin_role`. Future milestones should keep
@@ -171,39 +175,61 @@ documented here before they are used by pages or resources.
 
 ## Support Ticket Administration
 
-Milestone 7.0 adds the first support admin resource:
+Milestone 7.x adds the support admin resource:
 
 - `/admin/support-tickets`
 - `/admin/support-tickets/{record}`
 - `/admin/support-tickets/{record}/edit`
+- `/{ADMIN_PANEL_PATH}/support-attachments/{attachment}/preview`
 
 The resource manages application-database support tickets only. It does not read from the TFS/game database, moderate
 characters, attach files to game data, or apply the future password-security auto-suspension flow from the generic
 support form.
 
-Available Milestone 7.0 operations:
+Available operations:
 
 - list support tickets,
 - view support ticket metadata,
-- inspect the first public message,
-- inspect attachment metadata,
+- filter by status, category, priority, assigned admin, public user, and contact email,
+- inspect the full conversation timeline,
+- inspect public, guest, admin, system, and internal-note messages,
+- preview authorized hot-storage image attachments,
+- show retained-attachment placeholders after retention removes hot-storage files,
+- reply to tickets and optionally send email notifications,
+- add admin-only internal notes,
+- assign or clear the assigned admin owner,
 - change ticket status,
-- no delete action,
-- no admin reply or internal note yet.
+- edit the acting admin's latest eligible admin reply within the configured edit window,
+- link and unlink duplicate support tickets,
+- no create action,
+- no delete action.
 
-The first support-specific permission keys are:
+Support-specific permission keys are:
 
 - `support.tickets.view`
 - `support.tickets.update`
+- `support.tickets.reply`
+- `support.tickets.assign`
+- `support.tickets.status.update`
+- `support.tickets.notes.create`
 
-The first support-specific admin activity events are:
+Support-specific admin activity events are:
 
 - `support_ticket.viewed`
 - `support_ticket.status_changed`
+- `support_ticket.admin_replied`
+- `support_ticket.admin_reply_edited`
+- `support_ticket.internal_note_created`
+- `support_ticket.assigned`
+- `support_ticket.duplicate_linked`
+- `support_ticket.duplicate_unlinked`
 
 Support admin activity context must remain minimal. It may include safe identifiers such as support ticket ID, category,
-status transition, and target public user ID. It must not include raw contact emails, message bodies, request payloads,
-or attachment contents.
+status transition, target public user ID, assigned admin ID, and linked duplicate ticket IDs. It must not include raw
+contact emails, message bodies, request payloads, raw guest tokens, or attachment contents.
+
+Support automation runs through Laravel Scheduler and dedicated Artisan commands. Auto-close and attachment retention
+batch summaries plus per-record actions are written to `storage/logs/support-operations.log`, not to `admin.log`.
 
 `App\Application\Admin\AdminRoleManagementGuard` prevents dangerous ACL changes, including deleting `super_admin`,
 removing seeded permissions from `super_admin`, or removing `admin.access` from the only role that gives an active admin
@@ -338,14 +364,10 @@ logged as an activity event.
 
 ## Deferred Work
 
-Milestone 6.0 does not implement:
+The current admin panel still defers:
 
-- admin CRUD resources,
-- admin role management UI,
-- support ticket administration,
 - game database or TFS administration,
 - settings UI,
-- uploads,
 - rich text editing,
 - email template editing,
 - admin 2FA,

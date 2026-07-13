@@ -72,6 +72,14 @@ At each stage:
 - Summarize what was changed.
 - Ask for confirmation before implementing very large modules.
 
+After each major milestone:
+
+- Validate project documentation against the code that was actually delivered.
+- Update affected Markdown files before treating the milestone as closed.
+- Remove stale "future milestone" wording for features that have been implemented.
+- Document newly introduced routes, commands, environment variables, permissions, activity events, scheduler entries,
+  storage paths, and operational logs.
+
 ---
 
 ## 3. Local development environment
@@ -691,6 +699,12 @@ Queue use cases:
 - future payment/shop operations
 
 Laravel Scheduler must be supported as the Laravel equivalent of Magento `crontab.xml`.
+
+Scheduled command expressions should be configurable through application configuration or environment variables when
+the timing is operationally relevant.
+
+Cleanup, retention, synchronization, and other potentially large scheduled operations must process bounded batches and
+expose safe batch-size configuration instead of processing an unbounded dataset in a single scheduler run.
 
 Production documentation must include a single cron entry for:
 

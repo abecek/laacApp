@@ -39,11 +39,13 @@ password-change emails. The generic `/support` form must not become a way to aut
 
 ## Data Model
 
-Milestone 7.x stores support data in three application-database tables:
+Milestone 7.x stores support data in application-database tables only:
 
 - `support_tickets`
 - `support_ticket_messages`
 - `support_ticket_attachments`
+- `support_ticket_guest_access_tokens`
+- `support_ticket_duplicate_links`
 
 `support_tickets` stores the ticket header and public-contact metadata:
 
@@ -64,7 +66,7 @@ Milestone 7.x stores support data in three application-database tables:
 - nullable `last_activity_at`,
 - normal timestamps.
 
-`support_ticket_messages` stores immutable message bodies:
+`support_ticket_messages` stores public, guest, admin, internal-note, and system messages:
 
 - `support_ticket_id`,
 - `author_type`,
@@ -72,10 +74,13 @@ Milestone 7.x stores support data in three application-database tables:
 - nullable `author_admin_user_id`,
 - `body`,
 - `is_internal_note`,
+- nullable `email_delivery_status`,
+- nullable `edited_at`,
 - normal timestamps.
 
-Milestone 7.0 creates exactly one public message during ticket creation. Milestone 7.1 extends this to a threaded
-append-only conversation with optional internal notes.
+Milestone 7.0 creates exactly one public or guest message during ticket creation. Milestone 7.1 extends this to a
+threaded conversation with optional internal notes. Milestone 7.2 adds controlled message editing for the latest
+eligible public-user or admin reply and records `edited_at` when the body changes.
 
 `support_ticket_attachments` stores authenticated-user image metadata only:
 
@@ -86,9 +91,29 @@ append-only conversation with optional internal notes.
 - `original_name`,
 - `mime_type`,
 - `size_bytes`,
+- nullable `retention_removed_at`,
+- nullable `retention_mode`,
+- nullable `archived_path`,
 - normal timestamps.
 
 The database stores only attachment metadata and paths. File contents remain in Laravel-managed storage.
+
+`support_ticket_guest_access_tokens` stores hashed and encrypted guest follow-up links:
+
+- `support_ticket_id`,
+- `token_hash`,
+- `token_ciphertext`,
+- `expires_at`,
+- nullable `used_at`,
+- nullable `revoked_at`,
+- normal timestamps.
+
+`support_ticket_duplicate_links` stores normalized duplicate-ticket pairs:
+
+- `support_ticket_id`,
+- `duplicate_support_ticket_id`,
+- nullable `created_by_admin_user_id`,
+- normal timestamps.
 
 ## Domain Rules
 
@@ -98,6 +123,7 @@ Milestone 7.x uses code-owned enums for:
 - `SupportTicketStatus`
 - `SupportTicketPriority`
 - `SupportMessageAuthorType`
+- `SupportTicketEmailDeliveryStatus`
 
 Public category options exposed on `/support` are:
 
@@ -116,15 +142,21 @@ Ticket creation and reply rules:
 - guests may not upload attachments,
 - `x`, `y`, and `z` are optional integer fields,
 - authenticated users may view and reply only to their own tickets,
+- guests may view and reply only through a valid tokenized guest thread link,
 - internal notes are never rendered in authenticated public ticket threads,
 - admin replies move tickets to `waiting_user`,
 - authenticated public replies move tickets to `waiting_admin`,
+- guest replies move tickets to `waiting_admin`,
+- `rejected`, `duplicated`, and `closed` statuses block public and guest replies,
+- `rejected`, `duplicated`, and `closed` statuses set `closed_at`; reopening to a non-closing status clears it,
+- `resolved` and `closed` status changes send public or guest status-change notifications,
 - attachment metadata must not leak raw contact emails into logs or admin activity context.
 
 ## Public Flow
 
-The public support page uses a Livewire component as the public UI boundary. The component collects form state, delegates
-validation and creation to application services, and renders a neutral success response with a support reference.
+The public support page uses a Livewire component as the public UI boundary. The component collects form state,
+delegates validation and creation to application services, and renders a neutral success response with a support
+reference.
 
 The ticket creation flow uses:
 
@@ -152,9 +184,16 @@ SUPPORT_TICKETS_ENABLED=true
 SUPPORT_TICKET_RATE_LIMIT_MAX_ATTEMPTS=1
 SUPPORT_TICKET_RATE_LIMIT_DECAY_SECONDS=900
 SUPPORT_TICKET_ATTACHMENTS_ENABLED=true
+SUPPORT_TICKET_ATTACHMENT_DISK=local
+SUPPORT_TICKET_ATTACHMENT_DIRECTORY=support/attachments
 SUPPORT_TICKET_ATTACHMENT_MAX_FILES=3
 SUPPORT_TICKET_ATTACHMENT_MAX_FILE_SIZE_KB=4096
 SUPPORT_TICKET_CAPTCHA_ENABLED=false
+SUPPORT_TICKET_PUBLIC_THREAD_SHOW_ADMIN_NICKNAME=true
+SUPPORT_TICKET_PUBLIC_THREAD_MAX_CONSECUTIVE_PUBLIC_REPLIES=3
+SUPPORT_TICKET_GUEST_THREAD_TOKEN_TTL_MINUTES=4320
+SUPPORT_TICKET_PUBLIC_MESSAGE_EDIT_WINDOW_SECONDS=0
+SUPPORT_TICKET_ADMIN_MESSAGE_EDIT_WINDOW_SECONDS=0
 ```
 
 The default rate limit represents one ticket per fifteen minutes for the same guest or authenticated user.
@@ -175,10 +214,12 @@ not be copied into:
 Admin activity context for support actions must remain narrow and include only safe identifiers such as:
 
 - `support_ticket_id`
+- `duplicate_support_ticket_id`
 - `from_status`
 - `to_status`
 - `category`
 - `target_public_user_id`
+- `assigned_admin_user_id`
 
 Message bodies, attachment payloads, raw emails, and raw tokens must not appear in admin activity context.
 
@@ -224,9 +265,13 @@ Milestone 7.1 adds:
 - `support_ticket.internal_note_created`
 - `support_ticket.assigned`
 
-## Future Milestones
+Milestone 7.2 and 7.3 add:
 
-Milestone 7.2 should add:
+- `support_ticket.admin_reply_edited`
+- `support_ticket.duplicate_linked`
+- `support_ticket.duplicate_unlinked`
+
+Milestone 7.2 adds:
 
 - guest support thread access through tokenized email links with TTL-based reuse,
 - guest ticket thread viewing and replies through that secure link,
@@ -236,12 +281,11 @@ Milestone 7.2 should add:
 - separate edit windows for authenticated public users and admins,
 - admin support ticket status multiselect filter in Filament,
 - `edited_at` tracking for edited support messages,
-- tokenized password-security links from notification emails,
-- abuse-safe security-report flow,
-- explicit account auto-suspension rules for that dedicated flow,
-- stronger attachment and delivery hardening if needed.
+- email delivery status tracking for support messages,
+- guest and public attachment previews that stay behind ownership or token checks,
+- support rate limiting and workflow polish for thread flows.
 
-For the future support message editing window, keep the implementation safe by enforcing all of the following:
+The support message editing window enforces all of the following:
 
 - configuration in seconds, where `0` disables editing completely,
 - only the last message from the same author in a ticket may be edited,
@@ -249,12 +293,15 @@ For the future support message editing window, keep the implementation safe by e
 - authors may edit only their own messages,
 - authenticated public users may edit only their own public messages,
 - admins may edit only their own admin replies,
-- internal notes should either be excluded or handled through an explicit separate rule,
-- the feature should store `edited_at` and ideally preserve an audit trail of the previous body,
-- guest message editing should only be enabled together with a secure tokenized guest thread access flow,
-- attachment replacement or deletion during message edit should require explicit separate rules instead of being implied by body editing.
+- internal notes are excluded from the public/admin reply edit flow,
+- the feature stores `edited_at`,
+- guest message editing is not enabled,
+- attachment replacement or deletion during message edit is not implied by body editing.
 
 Milestone 7.2 keeps attachments immutable after upload. Message body edits never replace, delete, or add attachments.
+
+Future support-security work may add tokenized password-security links from notification emails, an abuse-safe security
+report flow, and explicit account auto-suspension rules for that dedicated flow.
 
 ## Operations Automation
 
@@ -297,3 +344,38 @@ be linked to itself, and repeated links reuse the existing pair.
 
 Support operations log batch summaries and per-record actions to `storage/logs/support-operations.log`. Manual support
 status changes and duplicate link/unlink actions are recorded as admin activity events.
+
+The support operations log level is configurable through:
+
+```dotenv
+SUPPORT_OPERATIONS_LOG_LEVEL=info
+```
+
+## MVP Smoke Checklist
+
+Before treating the support area as MVP-ready, manually verify these end-to-end scenarios on a local or staging
+environment:
+
+- guest can create a public support ticket and receives a neutral success response with the ticket reference,
+- authenticated user can create a support ticket from the account area and see it on the account ticket list,
+- authenticated user can open their own ticket thread, reply, and cannot open another user's ticket,
+- guest follow-up link opens the correct ticket thread, allows a reply while valid, and is rejected after expiration,
+- admin with support permissions can list tickets, open a ticket, reply, add an internal note, assign ownership, and
+  change status,
+- admin without support permissions cannot access the support ticket list, ticket detail, attachment preview, or ticket
+  actions,
+- admin and public status changes send the expected notifications and show the expected delivery status in the ticket,
+- public message editing works only for the latest editable public message within the configured window,
+- admin reply editing works only for the latest editable admin reply within the configured window,
+- authenticated user image attachments render in the public thread and admin thread while the hot-storage file exists,
+- attachment preview rejects unauthorized access, retained files, spoofed content, and files above the preview limit,
+- attachment retention in `delete` mode removes the hot-storage file and leaves a visible retained-attachment
+  placeholder,
+- attachment retention in `archive` mode moves the file to the archive directory and leaves preview unavailable,
+- resolved ticket auto-close changes eligible resolved tickets to `closed`, sets workflow timestamps consistently, and
+  sends the configured status-change notification,
+- duplicate ticket linking can search by ticket reference or subject, link two tickets symmetrically, show linked
+  duplicates on both ticket detail pages, and unlink the pair,
+- `storage/logs/support-operations.log` contains batch summaries and per-record entries for retention and auto-close,
+- admin activity contains safe audit entries for support views, status changes, replies, internal notes, assignments,
+  and duplicate link/unlink actions without raw emails, tokens, message bodies, or attachment payloads.

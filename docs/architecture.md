@@ -61,6 +61,16 @@ Every non-trivial public, protected, and private method should have a short PHPD
 
 Simple getters and setters may omit PHPDoc when their purpose is completely obvious from the method name and signature. Middleware, services, actions, DTOs, value objects, adapters, and domain/application classes should generally include useful method summaries because those classes define the conventions future work will follow.
 
+## Documentation Maintenance
+
+Every major milestone must end with a documentation review against the implemented code. The review should update
+affected Markdown files before the milestone is considered closed.
+
+At minimum, review the relevant context docs under `docs/`, `README.md` when setup or operational commands changed, and
+`AGENTS.md` when project working rules changed. Remove stale "future milestone" language for delivered features, and
+document newly introduced routes, commands, environment variables, permissions, activity events, scheduler entries,
+storage paths, and operational logs.
+
 ## Database Connections
 
 The `app` connection is the default Laravel application database. Laravel migrations manage this database only.

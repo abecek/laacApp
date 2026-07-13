@@ -50,3 +50,12 @@ This repository contains a Laravel + Livewire + Filament Open Tibia Account Make
 - Simple getters and setters may omit PHPDoc only when their intent is completely obvious.
 - Middleware, services, actions, DTOs, value objects, adapters, and domain/application classes should prefer useful method PHPDoc summaries.
 - Prefer `use` imports plus short class names; tolerate full FQCN mostly in templates and only when it keeps existing code clearer.
+
+## Milestone closeout
+
+- After every major milestone, review the current project documentation against the code that was actually delivered.
+- Update affected Markdown files before treating the milestone as closed.
+- Check at least the relevant context docs under `docs/`, `README.md` when user-facing setup changed, and this
+  `AGENTS.md` file when working rules changed.
+- Remove stale "future milestone" wording when a feature has been implemented, and document newly introduced commands,
+  configuration keys, permissions, activity events, routes, schedulers, and operational logs.

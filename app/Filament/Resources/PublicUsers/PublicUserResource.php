@@ -12,6 +12,9 @@ use App\Domain\Consent\AgreementRequirement;
 use App\Filament\Resources\PublicUsers\Pages\EditPublicUser;
 use App\Filament\Resources\PublicUsers\Pages\ListPublicUsers;
 use App\Filament\Resources\PublicUsers\Pages\ViewPublicUser;
+use App\Filament\Resources\PublicUsers\RelationManagers\LoginEventsRelationManager;
+use App\Filament\Resources\PublicUsers\RelationManagers\RecoveryKeyChangeRequestsRelationManager;
+use App\Filament\Resources\PublicUsers\RelationManagers\SupportTicketsRelationManager;
 use App\Models\User;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
@@ -20,6 +23,9 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\PageRegistration;
+use Filament\Resources\RelationManagers\RelationGroup;
+use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Resources\RelationManagers\RelationManagerConfiguration;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -224,6 +230,20 @@ class PublicUserResource extends Resource
         ];
     }
 
+    /**
+     * @return array<class-string<RelationManager>|RelationGroup|RelationManagerConfiguration>
+     */
+    public static function getRelations(): array
+    {
+        return [
+            RelationGroup::make('Account Activity', [
+                LoginEventsRelationManager::class,
+                RecoveryKeyChangeRequestsRelationManager::class,
+                SupportTicketsRelationManager::class,
+            ]),
+        ];
+    }
+
     public static function canEditStatus(): bool
     {
         return self::permissionChecker()->currentCan(AdminPermissionKey::PublicUsersModerate);
@@ -274,7 +294,7 @@ class PublicUserResource extends Resource
     }
 
     /**
-     * Summarize agreement keys for compact admin detail views without exposing full agreement bodies.
+     * Summarize the newest accepted or selected agreement versions without exposing full agreement bodies.
      */
     private static function agreementSummary(User $record, AgreementRequirement $requirement): string
     {
@@ -282,20 +302,35 @@ class PublicUserResource extends Resource
             ? $record->agreementAcceptances()
             : $record->agreementPreferences();
 
-        $keys = $relation
+        $sortColumn = $requirement === AgreementRequirement::Required ? 'accepted_at' : 'changed_at';
+
+        $summaries = $relation
             ->whereHas(
                 'agreement',
                 fn (Builder $query): Builder => $query->where('requirement', $requirement->value),
             )
-            ->with('agreement')
+            ->with(['agreement', 'agreementVersion'])
             ->get()
-            ->pluck('agreement.key')
+            ->sortByDesc($sortColumn)
+            ->unique(fn ($item): mixed => $item->agreement?->key)
+            ->map(function ($item): ?string {
+                $agreementKey = $item->agreement?->key;
+
+                if (! is_string($agreementKey) || $agreementKey === '') {
+                    return null;
+                }
+
+                $version = $item->agreementVersion?->version;
+
+                return is_string($version) && $version !== ''
+                    ? "{$agreementKey} ({$version})"
+                    : "{$agreementKey} (version unknown)";
+            })
             ->filter()
-            ->unique()
             ->sort()
             ->values()
             ->all();
 
-        return $keys === [] ? 'None' : implode(', ', $keys);
+        return $summaries === [] ? 'None' : implode(', ', $summaries);
     }
 }

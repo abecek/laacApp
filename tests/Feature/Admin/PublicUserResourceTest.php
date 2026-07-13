@@ -15,6 +15,9 @@ use App\Filament\Resources\PublicUsers\Pages\EditPublicUser;
 use App\Filament\Resources\PublicUsers\Pages\ListPublicUsers;
 use App\Filament\Resources\PublicUsers\Pages\ViewPublicUser;
 use App\Filament\Resources\PublicUsers\PublicUserResource;
+use App\Filament\Resources\PublicUsers\RelationManagers\LoginEventsRelationManager;
+use App\Filament\Resources\PublicUsers\RelationManagers\RecoveryKeyChangeRequestsRelationManager;
+use App\Filament\Resources\PublicUsers\RelationManagers\SupportTicketsRelationManager;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
@@ -22,6 +25,7 @@ use App\Models\Auth\UserEmailVerificationToken;
 use App\Models\Auth\UserLoginEvent;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\Consent\Agreement;
+use App\Models\Support\SupportTicket;
 use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
 use Database\Seeders\AgreementSeeder;
@@ -85,7 +89,7 @@ class PublicUserResourceTest extends TestCase
             ->assertOk()
             ->assertSee('KnightReader')
             ->assertSee('Yes')
-            ->assertSee(AgreementKey::SERVER_RULES)
+            ->assertSee(AgreementKey::SERVER_RULES.' (1.0)')
             ->assertSee('2026');
 
         $this->assertDatabaseHas('admin_user_activity_events', [
@@ -305,6 +309,85 @@ class PublicUserResourceTest extends TestCase
             ->assertHasNoActionErrors();
 
         $this->assertSame(RecoveryKeyChangeStatus::Cancelled, $changeRequest->refresh()->status);
+    }
+
+    public function test_public_user_detail_shows_account_activity_relation_grids_with_five_latest_records(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $publicUser = User::factory()->create();
+        $otherUser = User::factory()->create();
+
+        $loginEvents = collect(range(1, 6))
+            ->map(fn (int $index): UserLoginEvent => UserLoginEvent::factory()->create([
+                'user_id' => $publicUser->getKey(),
+                'ip_address' => "10.0.0.{$index}",
+                'logged_in_at' => now()->subMinutes(10 - $index),
+            ]));
+        UserLoginEvent::factory()->create([
+            'user_id' => $otherUser->getKey(),
+            'ip_address' => '10.0.1.1',
+            'logged_in_at' => now(),
+        ]);
+
+        $recoveryKeyChanges = collect(range(1, 6))
+            ->map(fn (int $index): UserRecoveryKeyChangeRequest => UserRecoveryKeyChangeRequest::query()->create([
+                'user_id' => $publicUser->getKey(),
+                'new_recovery_key_hash' => Hash::make("RK-{$index}"),
+                'status' => RecoveryKeyChangeStatus::Pending,
+                'requested_at' => now()->subMinutes(10 - $index),
+                'activates_at' => now()->addDays($index),
+            ]));
+        UserRecoveryKeyChangeRequest::query()->create([
+            'user_id' => $otherUser->getKey(),
+            'new_recovery_key_hash' => Hash::make('OTHER-RK'),
+            'status' => RecoveryKeyChangeStatus::Pending,
+            'requested_at' => now(),
+            'activates_at' => now()->addDay(),
+        ]);
+
+        $supportTickets = collect(range(1, 6))
+            ->map(fn (int $index): SupportTicket => SupportTicket::factory()->create([
+                'public_user_id' => $publicUser->getKey(),
+                'subject' => "Public user ticket {$index}",
+                'last_activity_at' => now()->subMinutes(10 - $index),
+            ]));
+        SupportTicket::factory()->create([
+            'public_user_id' => $otherUser->getKey(),
+            'subject' => 'Other user ticket',
+            'last_activity_at' => now(),
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewPublicUser::class, ['record' => $publicUser->getKey()])
+            ->assertOk()
+            ->assertSee('User Login Events')
+            ->assertSee('Recovery Key Change Requests')
+            ->assertSee('Support Tickets');
+
+        Livewire::test(LoginEventsRelationManager::class, [
+            'ownerRecord' => $publicUser,
+            'pageClass' => ViewPublicUser::class,
+        ])
+            ->assertCanSeeTableRecords($loginEvents->sortByDesc('logged_in_at')->take(5), inOrder: true)
+            ->assertCanNotSeeTableRecords([$loginEvents->sortBy('logged_in_at')->first()]);
+
+        Livewire::test(RecoveryKeyChangeRequestsRelationManager::class, [
+            'ownerRecord' => $publicUser,
+            'pageClass' => ViewPublicUser::class,
+        ])
+            ->assertCanSeeTableRecords($recoveryKeyChanges->sortByDesc('requested_at')->take(5), inOrder: true)
+            ->assertCanNotSeeTableRecords([$recoveryKeyChanges->sortBy('requested_at')->first()]);
+
+        Livewire::test(SupportTicketsRelationManager::class, [
+            'ownerRecord' => $publicUser,
+            'pageClass' => ViewPublicUser::class,
+        ])
+            ->assertCanSeeTableRecords($supportTickets->sortByDesc('last_activity_at')->take(5), inOrder: true)
+            ->assertCanNotSeeTableRecords([$supportTickets->sortBy('last_activity_at')->first()]);
     }
 
     private function superAdmin(): AdminUser

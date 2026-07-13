@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace App\Application\Account;
 
 use App\Application\Logging\Abstracts\DomainActivityLogger;
+use App\Models\AdminUser;
+use App\Models\Auth\UserRecoveryKeyChangeRequest;
+use App\Models\Support\SupportTicket;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Throwable;
 
 /**
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ * @SuppressWarnings("PHPMD.TooManyMethods")
  */
 class AccountActivityLogger extends DomainActivityLogger
 {
@@ -210,6 +215,95 @@ class AccountActivityLogger extends DomainActivityLogger
     }
 
     /**
+     * Record initial recovery-key generation without logging the raw recovery key or hash.
+     */
+    public function recoveryKeyGenerated(User $user, Carbon $generatedAt): void
+    {
+        $this->info('public_user.recovery_key_generated', [
+            ...$this->userContext($user),
+            'generatedAt' => $generatedAt->toDateTimeString(),
+        ]);
+    }
+
+    /**
+     * Record delayed recovery-key rotation requests without logging pending key material.
+     */
+    public function recoveryKeyChangeRequested(User $user, UserRecoveryKeyChangeRequest $changeRequest): void
+    {
+        $this->info('public_user.recovery_key_change_requested', [
+            ...$this->userContext($user),
+            'recoveryKeyChangeRequestId' => $changeRequest->getKey(),
+            'requestedAt' => $this->dateTimeString($changeRequest, 'requested_at'),
+            'activatesAt' => $this->dateTimeString($changeRequest, 'activates_at'),
+        ]);
+    }
+
+    /**
+     * Record delayed recovery-key activation after the scheduler applies it.
+     */
+    public function recoveryKeyChangeActivated(User $user, UserRecoveryKeyChangeRequest $changeRequest): void
+    {
+        $this->info('public_user.recovery_key_change_activated', [
+            ...$this->userContext($user),
+            'recoveryKeyChangeRequestId' => $changeRequest->getKey(),
+            'activatedAt' => $this->dateTimeString($changeRequest, 'activated_at'),
+        ]);
+    }
+
+    /**
+     * Record user reports that a delayed recovery-key change was not requested by them.
+     */
+    public function recoveryKeyChangeReportedNotRequested(
+        User $user,
+        UserRecoveryKeyChangeRequest $changeRequest,
+        SupportTicket $ticket,
+    ): void {
+        $this->info('public_user.recovery_key_change_reported_not_requested', [
+            ...$this->userContext($user),
+            'recoveryKeyChangeRequestId' => $changeRequest->getKey(),
+            'supportTicketId' => $ticket->getKey(),
+        ]);
+    }
+
+    /**
+     * Record admin cancellation of a pending delayed recovery-key change.
+     */
+    public function recoveryKeyChangeCancelled(
+        User $user,
+        UserRecoveryKeyChangeRequest $changeRequest,
+        AdminUser $actor,
+    ): void {
+        $this->info('public_user.recovery_key_change_cancelled', [
+            ...$this->userContext($user),
+            'recoveryKeyChangeRequestId' => $changeRequest->getKey(),
+            'supportTicketId' => $changeRequest->cancellation_support_ticket_id,
+            'actorAdminUserId' => $actor->getKey(),
+            'cancelledAt' => $this->dateTimeString($changeRequest, 'cancelled_at'),
+        ]);
+    }
+
+    /**
+     * Record one recovery-key activation batch summary.
+     *
+     * @param  array{processed: int, activated: int, skipped: int, failed: int}  $summary
+     */
+    public function recoveryKeyChangeActivationBatchFinished(array $summary): void
+    {
+        $this->info('public_user.recovery_key_change_activation_batch_finished', $summary);
+    }
+
+    /**
+     * Record unexpected failures for one pending recovery-key activation candidate.
+     */
+    public function recoveryKeyChangeActivationFailed(int $changeRequestId, Throwable $exception): void
+    {
+        $this->error('public_user.recovery_key_change_activation_failed', [
+            'recoveryKeyChangeRequestId' => $changeRequestId,
+            ...$this->exceptionContext($exception),
+        ]);
+    }
+
+    /**
      * Keep user context useful for operators without including secrets or token material.
      *
      * @return array<string, mixed>
@@ -241,5 +335,15 @@ class AccountActivityLogger extends DomainActivityLogger
             'exceptionClass' => $exception::class,
             'exceptionMessage' => $exception->getMessage(),
         ];
+    }
+
+    /**
+     * Format recovery-key request timestamps while keeping Eloquent casts explicit for static analysis.
+     */
+    private function dateTimeString(UserRecoveryKeyChangeRequest $changeRequest, string $attribute): ?string
+    {
+        $value = $changeRequest->getAttribute($attribute);
+
+        return $value instanceof Carbon ? $value->toDateTimeString() : null;
     }
 }

@@ -1,5 +1,6 @@
 @php
     /** @var \App\Models\User $user */
+    /** @var \App\Models\Auth\UserRecoveryKeyChangeRequest|null $pendingRecoveryKeyChange */
 
     $hasActiveRecoveryKey = $user->getRawOriginal('recovery_key_hash') !== null
         && $user->getRawOriginal('recovery_key_revoked_at') === null;
@@ -35,9 +36,21 @@
                 <div class="flex justify-between gap-4">
                     <dt class="text-stone-400">Recovery key</dt>
                     <dd class="text-right text-stone-100">
-                        {{ $hasActiveRecoveryKey ? 'Generated' : 'Not generated' }}
+                        @if ($pendingRecoveryKeyChange !== null)
+                            Change pending
+                        @else
+                            {{ $hasActiveRecoveryKey ? 'Generated' : 'Not generated' }}
+                        @endif
                     </dd>
                 </div>
+                @if ($pendingRecoveryKeyChange !== null)
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-stone-400">New recovery key</dt>
+                        <dd class="text-right text-stone-100">
+                            Will be generated at {{ $pendingRecoveryKeyChange->activates_at->toDateTimeString() }}
+                        </dd>
+                    </div>
+                @endif
             </dl>
         </div>
 
@@ -64,12 +77,16 @@
                 </a>
                 <a
                     class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
+                    href="{{ route('account.security') }}"
+                >
+                    Account Security
+                </a>
+                <a
+                    class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
                     href="{{ route('account.support.index') }}"
                 >
                     Support Tickets
                 </a>
-                <div class="rounded border border-stone-700 p-3">Recovery key placeholder</div>
-                <div class="rounded border border-stone-700 p-3">2FA setup placeholder</div>
             </div>
         </div>
     </div>

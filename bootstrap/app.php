@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Application\Content\Exceptions\PublicPostNotFoundException;
+use App\Console\Commands\Account\ActivatePendingRecoveryKeyChangesCommand;
 use App\Console\Commands\Admin\CreateAdminUserCommand;
 use App\Console\Commands\Support\ApplySupportAttachmentRetentionCommand;
 use App\Console\Commands\Support\AutoCloseResolvedSupportTicketsCommand;
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withCommands([
+        ActivatePendingRecoveryKeyChangesCommand::class,
         CreateAdminUserCommand::class,
         AutoCloseResolvedSupportTicketsCommand::class,
         ApplySupportAttachmentRetentionCommand::class,

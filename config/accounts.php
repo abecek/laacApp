@@ -129,5 +129,16 @@ return [
 
     'recovery_key' => [
         'usage_cooldown_days' => env('ACCOUNTS_RECOVERY_KEY_USAGE_COOLDOWN_DAYS', 30),
+        'change_mode' => env('ACCOUNTS_RECOVERY_KEY_CHANGE_MODE', 'enabled'),
+        'change_after_generation_cooldown_seconds' => env(
+            'ACCOUNTS_RECOVERY_KEY_CHANGE_AFTER_GENERATION_COOLDOWN_SECONDS',
+            2592000,
+        ),
+        'change_activation_delay_seconds' => env(
+            'ACCOUNTS_RECOVERY_KEY_CHANGE_ACTIVATION_DELAY_SECONDS',
+            604800,
+        ),
+        'change_schedule' => env('ACCOUNTS_RECOVERY_KEY_CHANGE_SCHEDULE', '*/15 * * * *'),
+        'change_batch_size' => env('ACCOUNTS_RECOVERY_KEY_CHANGE_BATCH_SIZE', 100),
     ],
 ];

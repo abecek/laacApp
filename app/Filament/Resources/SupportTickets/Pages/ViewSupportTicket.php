@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\SupportTickets\Pages;
 
+use App\Application\Account\CancelPendingPublicUserRecoveryKeyChange;
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Admin\RecordAdminUserActivity;
 use App\Application\Support\AddSupportTicketInternalNote;
@@ -14,12 +15,15 @@ use App\Application\Support\Data\ReplyToSupportTicketData;
 use App\Application\Support\EditSupportTicketMessage;
 use App\Application\Support\LinkSupportTicketDuplicate;
 use App\Application\Support\ReplyToSupportTicket;
+use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Support\SupportReplyNotificationMode;
+use App\Domain\Support\SupportTicketCategoryKey;
 use App\Domain\Support\SupportTicketStatus;
 use App\Filament\Resources\SupportTickets\SupportTicketResource;
 use App\Models\AdminUser;
+use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketMessage;
 use Filament\Actions\Action;
@@ -32,9 +36,11 @@ use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
 class ViewSupportTicket extends ViewRecord
 {
@@ -54,6 +60,7 @@ class ViewSupportTicket extends ViewRecord
         return [
             Action::make('reply')
                 ->label('Reply')
+                ->extraAttributes(['class' => 'hidden'])
                 ->visible(fn (): bool => SupportTicketResource::canReply())
                 ->schema([
                     Textarea::make('body')
@@ -75,6 +82,7 @@ class ViewSupportTicket extends ViewRecord
                 }),
             Action::make('addNote')
                 ->label('Add internal note')
+                ->extraAttributes(['class' => 'hidden'])
                 ->visible(fn (): bool => SupportTicketResource::canCreateNotes())
                 ->schema([
                     Textarea::make('body')
@@ -86,6 +94,14 @@ class ViewSupportTicket extends ViewRecord
                 ])
                 ->action(function (array $data): void {
                     $this->addNote($data);
+                }),
+            Action::make('stopRecoveryKeyChange')
+                ->label('Stop pending recovery key change')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->visible(fn (): bool => $this->canStopPendingRecoveryKeyChange())
+                ->action(function (): void {
+                    $this->stopPendingRecoveryKeyChange();
                 }),
             Action::make('assign')
                 ->label('Assign ticket')
@@ -369,6 +385,37 @@ class ViewSupportTicket extends ViewRecord
     }
 
     /**
+     * Stop the pending recovery-key change reported by this security ticket.
+     *
+     * @throws Throwable
+     * @throws ValidationException
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function stopPendingRecoveryKeyChange(): void
+    {
+        $actor = Filament::auth()->user();
+        $pendingChange = $this->pendingRecoveryKeyChange();
+
+        assert($actor instanceof AdminUser);
+
+        if ($pendingChange === null) {
+            throw ValidationException::withMessages([
+                'recoveryKey' => 'There is no pending recovery key change linked to this ticket.',
+            ]);
+        }
+
+        app(CancelPendingPublicUserRecoveryKeyChange::class)->cancel($actor, $pendingChange);
+
+        $this->record = $this->getRecord()->refresh();
+
+        Notification::make()
+            ->success()
+            ->title('Pending recovery key change stopped')
+            ->send();
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      *
      * @throws ValidationException
@@ -457,6 +504,41 @@ class ViewSupportTicket extends ViewRecord
     {
         return app(AdminPermissionChecker::class)
             ->can($adminUser, AdminPermissionKey::SupportTicketsView);
+    }
+
+    /**
+     * Only dedicated recovery-key security tickets with a linked pending change can stop the process.
+     */
+    private function canStopPendingRecoveryKeyChange(): bool
+    {
+        $record = $this->getRecord();
+
+        return $record instanceof SupportTicket
+            && app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::PublicUsersRecoveryKeyChangesStop)
+            && $record->category === SupportTicketCategoryKey::RecoveryKeyChangeSecurity
+            && $this->pendingRecoveryKeyChange() !== null;
+    }
+
+    /**
+     * Resolve the pending recovery-key change linked to the current security ticket.
+     */
+    private function pendingRecoveryKeyChange(): ?UserRecoveryKeyChangeRequest
+    {
+        $record = $this->getRecord();
+
+        if (! $record instanceof SupportTicket || $record->public_user_id === null) {
+            return null;
+        }
+
+        /** @var UserRecoveryKeyChangeRequest|null $changeRequest */
+        $changeRequest = UserRecoveryKeyChangeRequest::query()
+            ->where('user_id', $record->public_user_id)
+            ->where('cancellation_support_ticket_id', $record->getKey())
+            ->where('status', RecoveryKeyChangeStatus::Pending->value)
+            ->latest('requested_at')
+            ->first();
+
+        return $changeRequest;
     }
 
     /**

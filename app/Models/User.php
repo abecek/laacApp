@@ -10,6 +10,7 @@ use App\Models\Auth\UserEmailVerificationToken;
 use App\Models\Auth\UserLoginEvent;
 use App\Models\Auth\UserPasswordChangeToken;
 use App\Models\Auth\UserPasswordResetToken;
+use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\Consent\UserAgreementAcceptance;
 use App\Models\Consent\UserAgreementPreference;
 use App\Models\Support\SupportTicket;
@@ -24,6 +25,9 @@ use Illuminate\Notifications\Notifiable;
 
 /**
  * Public application identity mapped separately from the TFS game account.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
  */
 class User extends Authenticatable
 {
@@ -122,6 +126,16 @@ class User extends Authenticatable
     public function passwordResetTokens(): HasMany
     {
         return $this->hasMany(UserPasswordResetToken::class);
+    }
+
+    /**
+     * Link delayed recovery-key rotation requests without exposing the pending hash.
+     *
+     * @return HasMany<UserRecoveryKeyChangeRequest, $this>
+     */
+    public function recoveryKeyChangeRequests(): HasMany
+    {
+        return $this->hasMany(UserRecoveryKeyChangeRequest::class);
     }
 
     /**

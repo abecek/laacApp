@@ -10,4 +10,5 @@ enum SupportTicketCategoryKey: string
     case AccountAccess = 'account_access';
     case EmailVerification = 'email_verification';
     case PasswordSecurity = 'password_security';
+    case RecoveryKeyChangeSecurity = 'recovery_key_change_security';
 }

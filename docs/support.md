@@ -131,8 +131,9 @@ Public category options exposed on `/support` are:
 - `account_access`
 - `email_verification`
 
-The future `password_security` category exists in code for later milestones, but the public form does not expose it in
-Milestone 7.0.
+The `password_security` and `recovery_key_change_security` categories exist in code for dedicated security flows, but
+the generic public `/support` form does not expose them. Milestone 8.0 uses `recovery_key_change_security` only for
+authenticated recovery-key "This was not me" reports created from the account security page.
 
 Ticket creation and reply rules:
 
@@ -302,6 +303,12 @@ Milestone 7.2 keeps attachments immutable after upload. Message body edits never
 
 Future support-security work may add tokenized password-security links from notification emails, an abuse-safe security
 report flow, and explicit account auto-suspension rules for that dedicated flow.
+
+Milestone 8.0 adds a narrow account-security support entry point for delayed recovery-key changes. When an authenticated
+public user reports that a pending recovery-key change was not requested by them, the application creates a
+`recovery_key_change_security` support ticket with safe identifiers and timestamps. The ticket does not include raw
+recovery keys, recovery-key hashes, passwords, tokens, request payloads, or session data. Admins may use the public-user
+admin detail page to stop the pending recovery-key change after review.
 
 ## Operations Automation
 

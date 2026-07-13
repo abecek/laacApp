@@ -10,12 +10,14 @@ use App\Http\Controllers\Public\Account\PublicAccountAgreementController;
 use App\Http\Controllers\Public\Account\PublicAccountDashboardController;
 use App\Http\Controllers\Public\Account\PublicAccountPasswordController;
 use App\Http\Controllers\Public\Account\PublicAccountProfileController;
+use App\Http\Controllers\Public\Account\PublicAccountSecurityController;
 use App\Http\Controllers\Public\Account\PublicAccountSupportAttachmentPreviewController;
 use App\Http\Controllers\Public\Account\PublicAccountSupportIndexController;
 use App\Http\Controllers\Public\Account\PublicAccountSupportShowController;
 use App\Http\Controllers\Public\Account\PublicAgreementPreferenceController;
 use App\Http\Controllers\Public\Account\PublicPasswordChangeController;
 use App\Http\Controllers\Public\Account\PublicPasswordChangeShowController;
+use App\Http\Controllers\Public\Account\PublicRecoveryKeyChangeReportController;
 use App\Http\Controllers\Public\Auth\PublicEmailVerificationController;
 use App\Http\Controllers\Public\Auth\PublicEmailVerificationResendController;
 use App\Http\Controllers\Public\Auth\PublicLoginController;
@@ -114,6 +116,15 @@ Route::get('/account/profile', PublicAccountProfileController::class)
 Route::get('/account/password', PublicAccountPasswordController::class)
     ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
     ->name('account.password.edit');
+Route::get('/account/security', PublicAccountSecurityController::class)
+    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+    ->name('account.security');
+Route::post(
+    '/account/security/recovery-key-change/{changeRequest}/report',
+    PublicRecoveryKeyChangeReportController::class,
+)
+    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+    ->name('account.security.recovery-key-change.report');
 Route::get('/account/agreements', PublicAccountAgreementController::class)
     ->middleware('auth')
     ->name('account.agreements.index');

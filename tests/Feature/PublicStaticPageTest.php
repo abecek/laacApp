@@ -53,7 +53,7 @@ class PublicStaticPageTest extends TestCase
             ->assertSee('Optional Game Position');
     }
 
-    public function test_authenticated_user_on_support_page_sees_link_to_account_support_tickets(): void
+    public function test_authenticated_user_is_redirected_from_public_support_to_account_support(): void
     {
         $this->withoutVite();
 
@@ -61,9 +61,7 @@ class PublicStaticPageTest extends TestCase
 
         $this->actingAs($user)
             ->get(route('support.index'))
-            ->assertOk()
-            ->assertSee(route('account.support.index'), false)
-            ->assertSee('View my support tickets');
+            ->assertRedirect(route('account.support.index'));
     }
 
     public function test_public_navigation_links_to_server_rules_and_support(): void
@@ -78,5 +76,17 @@ class PublicStaticPageTest extends TestCase
         $this->get(route('register.show'))
             ->assertOk()
             ->assertSee(route('server.rules'), false);
+    }
+
+    public function test_authenticated_public_navigation_links_to_account_support(): void
+    {
+        $this->withoutVite();
+
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee(route('account.support.index'), false);
     }
 }

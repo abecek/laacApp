@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Admin;
 
+use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\AdminUserActivityType;
+use App\Domain\Support\SupportTicketCategoryKey;
 use App\Domain\Support\SupportTicketEmailDeliveryStatus;
 use App\Domain\Support\SupportTicketStatus;
+use App\Filament\Resources\PublicUsers\PublicUserResource;
 use App\Filament\Resources\SupportTickets\Pages\EditSupportTicket;
 use App\Filament\Resources\SupportTickets\Pages\ListSupportTickets;
 use App\Filament\Resources\SupportTickets\Pages\ViewSupportTicket;
@@ -16,6 +19,7 @@ use App\Models\AdminUser;
 use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
 use App\Models\Auth\AdminUserActivityEvent;
+use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketAttachment;
 use App\Models\Support\SupportTicketDuplicateLink;
@@ -24,6 +28,7 @@ use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -50,7 +55,11 @@ class SupportTicketResourceTest extends TestCase
         Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
             ->assertOk()
             ->assertSee($ticket->subject)
-            ->assertSee('Initial support message body');
+            ->assertSee('Initial support message body')
+            ->assertSeeHtml('laac-admin-resource-link')
+            ->assertSeeHtml('href="'.PublicUserResource::getUrl('view', [
+                'record' => $ticket->public_user_id,
+            ]).'"');
 
         $this->assertDatabaseHas('admin_user_activity_events', [
             'actor_admin_user_id' => $adminUser->getKey(),
@@ -807,6 +816,63 @@ class SupportTicketResourceTest extends TestCase
         $this->assertSame($eligibleAdmin->getKey(), $ticket->assigned_admin_user_id);
     }
 
+    public function test_recovery_key_security_ticket_can_stop_linked_pending_recovery_key_change(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+        Notification::fake();
+
+        $adminUser = $this->recoveryKeyChangeSupportAdmin();
+        $publicUser = User::factory()->create([
+            'recovery_key_hash' => Hash::make('AAAA-BBBB-CCCC-DDDD-EEEE-FFFF'),
+            'recovery_key_generated_at' => now()->subDay(),
+        ]);
+        $ticket = $this->ticketWithMessage([
+            'public_user_id' => $publicUser->getKey(),
+            'category' => SupportTicketCategoryKey::RecoveryKeyChangeSecurity,
+        ]);
+        $changeRequest = UserRecoveryKeyChangeRequest::query()->create([
+            'user_id' => $publicUser->getKey(),
+            'new_recovery_key_hash' => Hash::make('BBBB-CCCC-DDDD-EEEE-FFFF-GGGG'),
+            'status' => RecoveryKeyChangeStatus::Pending,
+            'requested_at' => now(),
+            'activates_at' => now()->addDay(),
+            'cancellation_support_ticket_id' => $ticket->getKey(),
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
+            ->assertActionVisible('stopRecoveryKeyChange')
+            ->callAction('stopRecoveryKeyChange')
+            ->assertHasNoActionErrors();
+
+        $changeRequest->refresh();
+
+        $this->assertSame(RecoveryKeyChangeStatus::Cancelled, $changeRequest->status);
+        $this->assertSame($adminUser->getKey(), $changeRequest->cancelled_by_admin_user_id);
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::PublicUserRecoveryKeyChangeCancelled->value,
+        ]);
+    }
+
+    public function test_non_recovery_key_security_ticket_does_not_show_stop_recovery_key_change_action(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $ticket = $this->ticketWithMessage([
+            'category' => SupportTicketCategoryKey::General,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
+            ->assertActionHidden('stopRecoveryKeyChange');
+    }
+
     private function superAdmin(): AdminUser
     {
         $adminUser = AdminUser::factory()->create();
@@ -815,6 +881,24 @@ class SupportTicketResourceTest extends TestCase
             ->firstOrFail();
 
         $adminUser->roles()->attach($superAdminRole);
+
+        return $adminUser;
+    }
+
+    private function recoveryKeyChangeSupportAdmin(): AdminUser
+    {
+        $role = AdminRole::query()->create([
+            'key' => 'recovery_key_change_support',
+            'name' => 'Recovery key change support',
+        ]);
+        $role->permissions()->sync($this->permissionIds([
+            AdminPermissionKey::AdminAccess,
+            AdminPermissionKey::SupportTicketsView,
+            AdminPermissionKey::PublicUsersRecoveryKeyChangesStop,
+        ]));
+
+        $adminUser = AdminUser::factory()->create();
+        $adminUser->roles()->attach($role);
 
         return $adminUser;
     }

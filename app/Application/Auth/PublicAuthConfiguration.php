@@ -27,6 +27,18 @@ final readonly class PublicAuthConfiguration
 
     private const int MAX_RATE_LIMIT_DECAY_SECONDS = 86_400;
 
+    private const int MIN_RECOVERY_KEY_CHANGE_DELAY_SECONDS = 3_600;
+
+    private const int MAX_RECOVERY_KEY_CHANGE_DELAY_SECONDS = 2_592_000;
+
+    private const int MIN_RECOVERY_KEY_CHANGE_COOLDOWN_SECONDS = 0;
+
+    private const int MAX_RECOVERY_KEY_CHANGE_COOLDOWN_SECONDS = 31_536_000;
+
+    private const int MIN_RECOVERY_KEY_CHANGE_BATCH_SIZE = 1;
+
+    private const int MAX_RECOVERY_KEY_CHANGE_BATCH_SIZE = 1_000;
+
     private const int MIN_FAILED_LOGIN_LIMIT = 1;
 
     private const int MAX_FAILED_LOGIN_LIMIT = 50;
@@ -42,6 +54,15 @@ final readonly class PublicAuthConfiguration
         'email',
         'nickname',
         'email_or_nickname',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    private const array RECOVERY_KEY_CHANGE_MODES = [
+        'enabled',
+        'disabled',
+        'shop',
     ];
 
     public function __construct(
@@ -279,6 +300,69 @@ final readonly class PublicAuthConfiguration
             300,
             self::MIN_RATE_LIMIT_DECAY_SECONDS,
             self::MAX_RATE_LIMIT_DECAY_SECONDS,
+        );
+    }
+
+    /**
+     * Return whether public users can request delayed recovery-key changes.
+     */
+    public function recoveryKeyChangeMode(): string
+    {
+        $configuredMode = $this->config->get('accounts.recovery_key.change_mode');
+
+        if (! is_string($configuredMode)) {
+            return 'enabled';
+        }
+
+        return in_array($configuredMode, self::RECOVERY_KEY_CHANGE_MODES, true) ? $configuredMode : 'enabled';
+    }
+
+    /**
+     * Return how long a requested recovery-key change waits before activation.
+     */
+    public function recoveryKeyChangeActivationDelaySeconds(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.recovery_key.change_activation_delay_seconds',
+            604800,
+            self::MIN_RECOVERY_KEY_CHANGE_DELAY_SECONDS,
+            self::MAX_RECOVERY_KEY_CHANGE_DELAY_SECONDS,
+        );
+    }
+
+    /**
+     * Return how long users must wait after generation before requesting another recovery key.
+     */
+    public function recoveryKeyChangeAfterGenerationCooldownSeconds(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.recovery_key.change_after_generation_cooldown_seconds',
+            2592000,
+            self::MIN_RECOVERY_KEY_CHANGE_COOLDOWN_SECONDS,
+            self::MAX_RECOVERY_KEY_CHANGE_COOLDOWN_SECONDS,
+        );
+    }
+
+    /**
+     * Return the scheduler expression for delayed recovery-key activation.
+     */
+    public function recoveryKeyChangeSchedule(): string
+    {
+        $schedule = $this->config->get('accounts.recovery_key.change_schedule', '*/15 * * * *');
+
+        return is_string($schedule) && $schedule !== '' ? $schedule : '*/15 * * * *';
+    }
+
+    /**
+     * Return the maximum number of pending recovery-key changes processed by one command run.
+     */
+    public function recoveryKeyChangeBatchSize(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.recovery_key.change_batch_size',
+            100,
+            self::MIN_RECOVERY_KEY_CHANGE_BATCH_SIZE,
+            self::MAX_RECOVERY_KEY_CHANGE_BATCH_SIZE,
         );
     }
 

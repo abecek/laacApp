@@ -4,7 +4,7 @@
             <a class="hover:text-amber-300" href="{{ route('home') }}">Home</a>
             <a class="hover:text-amber-300" href="#">Downloads</a>
             <a class="hover:text-amber-300" href="#">Community</a>
-            <a class="hover:text-amber-300" href="{{ route('support.index') }}">Support</a>
+            <a class="hover:text-amber-300" href="{{ auth()->check() ? route('account.support.index') : route('support.index') }}">Support</a>
         </div>
 
         <div class="flex flex-wrap items-center gap-3">

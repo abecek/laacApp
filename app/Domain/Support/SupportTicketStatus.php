@@ -28,6 +28,11 @@ enum SupportTicketStatus: string
         return in_array($this, [self::Rejected, self::Duplicated, self::Closed], true);
     }
 
+    public function isOpen(): bool
+    {
+        return in_array($this, [self::Open, self::WaitingAdmin, self::WaitingUser], true);
+    }
+
     public function sendsStatusChangedNotification(): bool
     {
         return in_array($this, [self::Resolved, self::Closed], true);

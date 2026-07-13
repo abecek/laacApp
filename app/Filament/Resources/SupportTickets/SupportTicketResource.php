@@ -8,6 +8,7 @@ use App\Application\Admin\AdminPermissionChecker;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Support\SupportTicketPriority;
 use App\Domain\Support\SupportTicketStatus;
+use App\Filament\Resources\PublicUsers\PublicUserResource;
 use App\Filament\Resources\SupportTickets\Pages\EditSupportTicket;
 use App\Filament\Resources\SupportTickets\Pages\ListSupportTickets;
 use App\Filament\Resources\SupportTickets\Pages\ViewSupportTicket;
@@ -93,6 +94,12 @@ class SupportTicketResource extends Resource
                     ->placeholder('None'),
                 TextEntry::make('publicUser.nickname')
                     ->label('Public User')
+                    ->extraEntryWrapperAttributes(
+                        fn (SupportTicket $record): array => self::publicUserUrl($record) === null
+                            ? []
+                            : ['class' => 'laac-admin-resource-link'],
+                    )
+                    ->url(fn (SupportTicket $record): ?string => self::publicUserUrl($record))
                     ->placeholder('Guest'),
                 TextEntry::make('assignedAdminUser.nickname')
                     ->label('Assigned Admin')
@@ -185,6 +192,15 @@ class SupportTicketResource extends Resource
             ]);
     }
 
+    private static function publicUserUrl(SupportTicket $record): ?string
+    {
+        if ($record->public_user_id === null || ! PublicUserResource::canAccess()) {
+            return null;
+        }
+
+        return PublicUserResource::getUrl('view', ['record' => $record->public_user_id]);
+    }
+
     /**
      * @return array<string, string>
      */
@@ -211,6 +227,7 @@ class SupportTicketResource extends Resource
             'account_access' => 'Account access',
             'email_verification' => 'Email verification',
             'password_security' => 'Password security',
+            'recovery_key_change_security' => 'Recovery key change security',
         ];
     }
 

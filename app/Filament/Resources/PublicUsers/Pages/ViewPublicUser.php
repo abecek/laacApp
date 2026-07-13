@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\PublicUsers\Pages;
 
+use App\Application\Account\CancelPendingPublicUserRecoveryKeyChange;
+use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Admin\RecordAdminUserActivity;
 use App\Application\Admin\ResendPublicUserActivation;
+use App\Domain\Account\RecoveryKeyChangeStatus;
+use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Auth\PublicUserStatus;
 use App\Filament\Resources\PublicUsers\PublicUserResource;
 use App\Models\AdminUser;
+use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -19,6 +24,10 @@ use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ */
 class ViewPublicUser extends ViewRecord
 {
     protected static string $resource = PublicUserResource::class;
@@ -36,6 +45,14 @@ class ViewPublicUser extends ViewRecord
                 ->visible(fn (): bool => $this->canResendActivation())
                 ->action(function (): void {
                     $this->resendActivation();
+                }),
+            Action::make('stopRecoveryKeyChange')
+                ->label('Stop pending recovery key change')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->visible(fn (): bool => $this->canStopPendingRecoveryKeyChange())
+                ->action(function (): void {
+                    $this->stopPendingRecoveryKeyChange();
                 }),
             EditAction::make()
                 ->visible(fn (): bool => PublicUserResource::canEdit($this->getRecord())),
@@ -90,6 +107,64 @@ class ViewPublicUser extends ViewRecord
         return $record instanceof User
             && PublicUserResource::canEditStatus()
             && $record->getRawOriginal('status') === PublicUserStatus::PendingEmailVerification->value;
+    }
+
+    /**
+     * Stop the newest pending recovery-key change for this public user after admin review.
+     *
+     * @throws Throwable
+     * @throws ValidationException
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function stopPendingRecoveryKeyChange(): void
+    {
+        $actor = Filament::auth()->user();
+        $pendingChange = $this->pendingRecoveryKeyChange();
+
+        assert($actor instanceof AdminUser);
+
+        if ($pendingChange === null) {
+            throw ValidationException::withMessages([
+                'recoveryKey' => 'There is no pending recovery key change to stop.',
+            ]);
+        }
+
+        app(CancelPendingPublicUserRecoveryKeyChange::class)->cancel($actor, $pendingChange);
+
+        Notification::make()
+            ->success()
+            ->title('Pending recovery key change stopped')
+            ->send();
+    }
+
+    /**
+     * Only admins with the dedicated recovery-key permission can stop delayed changes.
+     */
+    private function canStopPendingRecoveryKeyChange(): bool
+    {
+        return app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::PublicUsersRecoveryKeyChangesStop)
+            && $this->pendingRecoveryKeyChange() !== null;
+    }
+
+    /**
+     * Resolve the newest pending recovery-key change for the current public-user record.
+     */
+    private function pendingRecoveryKeyChange(): ?UserRecoveryKeyChangeRequest
+    {
+        $record = $this->getRecord();
+
+        if (! $record instanceof User) {
+            return null;
+        }
+
+        /** @var UserRecoveryKeyChangeRequest|null $changeRequest */
+        $changeRequest = $record->recoveryKeyChangeRequests()
+            ->where('status', RecoveryKeyChangeStatus::Pending->value)
+            ->latest('requested_at')
+            ->first();
+
+        return $changeRequest;
     }
 
     /**

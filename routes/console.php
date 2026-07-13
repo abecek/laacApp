@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Application\Auth\PublicAuthConfiguration;
 use App\Application\Support\SupportConfiguration;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -12,6 +13,11 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 $supportConfig = app(SupportConfiguration::class);
+$authConfig = app(PublicAuthConfiguration::class);
+
+Schedule::command('accounts:activate-pending-recovery-keys')
+    ->cron($authConfig->recoveryKeyChangeSchedule())
+    ->withoutOverlapping();
 
 if ($supportConfig->autoCloseResolvedTicketsEnabled()) {
     Schedule::command('support:tickets:auto-close-resolved')

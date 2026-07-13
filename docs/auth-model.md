@@ -298,7 +298,7 @@ Both public users and admin users include:
 No 2FA package is selected yet. Future implementation may use a dedicated package, but it must keep secrets protected
 and avoid exposing recovery codes in serialized output.
 
-## Recovery Key Preparation
+## Recovery Key Management
 
 Public users include recovery-key columns:
 
@@ -307,8 +307,72 @@ Public users include recovery-key columns:
 - `recovery_key_last_used_at`
 - `recovery_key_revoked_at`
 
-Recovery keys are separate from email password reset links. Future code must show the generated recovery key only once,
-store only a hash, and enforce the configured usage cooldown.
+Milestone 8.0 adds the first Tibia-style public recovery-key lifecycle. Recovery keys are separate from email password
+reset links and are not verified by any public or guest recovery flow yet.
+
+The public account security page is available at `/account/security`. It requires the public `web` guard and the
+required-agreement gate. The page shows recovery-key status, pending delayed-change status, recent login history, and a
+password-management link. 2FA remains intentionally out of scope for this milestone.
+
+The user-facing recovery key format is:
+
+```text
+XXXX-XXXX-XXXX-XXXX-XXXX-XXXX
+```
+
+The generator uses a restricted uppercase alphabet without visually ambiguous characters. Raw recovery keys are shown
+only once in the current authenticated response and are never stored or logged. The database stores only password-hasher
+output in `recovery_key_hash` or pending-change hash storage.
+
+First recovery-key generation is immediate when an authenticated active public user does not already have one. It:
+
+- stores only the hash on `users.recovery_key_hash`,
+- sets `recovery_key_generated_at`,
+- sends a security notification email with the exact generation timestamp and a support link,
+- writes `public_user.recovery_key_generated` to `accounts.log`.
+
+Active recovery keys cannot be revoked by the public user. Recovery-key changes are delayed rotations controlled by:
+
+```dotenv
+ACCOUNTS_RECOVERY_KEY_CHANGE_MODE=enabled
+ACCOUNTS_RECOVERY_KEY_CHANGE_AFTER_GENERATION_COOLDOWN_SECONDS=2592000
+ACCOUNTS_RECOVERY_KEY_CHANGE_ACTIVATION_DELAY_SECONDS=604800
+ACCOUNTS_RECOVERY_KEY_CHANGE_SCHEDULE="*/15 * * * *"
+ACCOUNTS_RECOVERY_KEY_CHANGE_BATCH_SIZE=100
+```
+
+`ACCOUNTS_RECOVERY_KEY_CHANGE_MODE` supports:
+
+- `enabled` - authenticated users may request a delayed recovery-key change,
+- `disabled` - self-service recovery-key changes are disabled,
+- `shop` - the UI explains that changes require a future item-shop flow.
+
+Pending recovery-key changes are stored in `user_recovery_key_change_requests` with status values `pending`,
+`activated`, and `cancelled`. A pending change does not replace the active key immediately. The dashboard and security
+page show `New recovery key will be generated at <datetime>` while the request is pending.
+
+`ACCOUNTS_RECOVERY_KEY_CHANGE_AFTER_GENERATION_COOLDOWN_SECONDS` controls how long a user must wait after first
+generation or delayed-change activation before requesting another recovery-key change. Until that time passes, the
+security page shows when a change can be requested instead of rendering the request button.
+
+The scheduler runs:
+
+```bash
+php artisan accounts:activate-pending-recovery-keys
+```
+
+Only pending requests with `activates_at <= now()` are activated. Activation replaces the active hash on `users`, sets
+`recovery_key_generated_at`, sends a security notification email, and writes account activity logs.
+
+The user cannot cancel a pending recovery-key change directly. The security notification and security page direct the
+user to a POST-protected "This was not me" action. That action creates a `recovery_key_change_security` support ticket containing
+safe context such as the public user ID, recovery-key change request ID, request time, and activation time. It never
+stores raw recovery keys or hashes in support messages. Admins with `public.users.recovery_key_changes.stop` can stop
+the pending change from the public-user admin detail page or the dedicated support ticket; stopped requests are marked
+`cancelled` and are ignored by the scheduler.
+
+Milestone 8.0 does not add recovery-key verification, guest recovery, email-change recovery, automatic account
+restriction after security reports, or game-server integration. Those belong to later milestones.
 
 ## Login Events
 
@@ -326,6 +390,13 @@ task should keep only the configured number of newest events per user and run at
 
 Admin login history should always be recorded by future admin authentication. Admin cleanup is configurable and defaults
 to deleting entries older than 30 days.
+
+Milestone 8.2 should polish the public `/account/security` Recent Login Activity section with:
+
+- pagination for authenticated users,
+- configuration for how many login activity entries may be displayed to a user,
+- a configurable retention command and scheduler entry for old public login activity,
+- documentation for the new configuration keys and scheduler behavior.
 
 ## Account Activity File Log
 
@@ -355,6 +426,11 @@ The account activity log records events such as:
 - forgot-password request
 - completed password reset
 - profile updates
+- recovery-key generation
+- delayed recovery-key change request
+- delayed recovery-key activation
+- recovery-key security report creation
+- admin cancellation of a pending recovery-key change
 
 Account activity logs must never include plaintext passwords, raw email/password tokens, token hashes, 2FA secrets, or
 recovery keys. Neutral public flows such as forgot-password and activation resend may log hashed lookup identifiers
@@ -367,11 +443,8 @@ The current auth foundation does not include:
 
 - active CAPTCHA integration
 - 2FA enrollment or challenge screens
-- recovery-key generation or recovery flows
-- login event listeners
+- recovery-key verification or recovery flows
 - cleanup scheduler commands
-- support ticket flow for unauthorized password-change reports
 - automatic temporary account restrictions after security reports
 - game-server kick integration for restricted accounts
-- Filament admin resources
 - real TFS account creation or password synchronization

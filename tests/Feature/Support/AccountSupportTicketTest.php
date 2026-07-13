@@ -32,6 +32,18 @@ class AccountSupportTicketTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_account_support_index_has_back_link_to_account_dashboard(): void
+    {
+        $this->withoutVite();
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('account.support.index'))
+            ->assertOk()
+            ->assertSee('Back')
+            ->assertSee(route('account.dashboard'), false);
+    }
+
     public function test_authenticated_user_can_list_view_and_reply_to_own_support_ticket_thread(): void
     {
         $user = User::factory()->create();

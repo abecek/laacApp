@@ -15,4 +15,8 @@
     </div>
 
     <livewire:public.support.account-support-ticket-list />
+
+    @include('themes.main.partials.content.back-link', [
+        'url' => route('account.dashboard'),
+    ])
 </section>

@@ -76,6 +76,9 @@ class AdminAclTest extends TestCase
         $this->assertDatabaseHas('admin_permissions', [
             'key' => AdminPermissionKey::PublicUsersModerate->value,
         ]);
+        $this->assertDatabaseHas('admin_permissions', [
+            'key' => AdminPermissionKey::PublicUsersRecoveryKeyChangesStop->value,
+        ]);
         $this->assertSame(
             'Full administrative access to every current and future admin permission.',
             $superAdminRole->description,

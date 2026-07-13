@@ -75,6 +75,7 @@ The initial stable permission keys are:
 - `admin.permissions.view`
 - `public.users.view`
 - `public.users.moderate`
+- `public.users.recovery_key_changes.stop`
 - `support.tickets.view`
 - `support.tickets.update`
 - `support.tickets.reply`
@@ -231,6 +232,25 @@ contact emails, message bodies, request payloads, raw guest tokens, or attachmen
 Support automation runs through Laravel Scheduler and dedicated Artisan commands. Auto-close and attachment retention
 batch summaries plus per-record actions are written to `storage/logs/support-operations.log`, not to `admin.log`.
 
+## Public User Security Operations
+
+Milestone 8.0 extends the public-user admin detail page and dedicated recovery-key support tickets with an action for
+stopping a pending public recovery-key change. The action is visible to admins with
+`public.users.recovery_key_changes.stop` when the selected public user has a `pending` row in
+`user_recovery_key_change_requests`.
+
+Stopping a pending recovery-key change:
+
+- marks the request as `cancelled`,
+- records `cancelled_at` and `cancelled_by_admin_user_id`,
+- keeps the currently active recovery key unchanged,
+- sends a public-user notification email,
+- writes account activity to `storage/logs/accounts.log`,
+- records `public_user.recovery_key_change_cancelled` in admin activity.
+
+The action does not reveal raw recovery keys or hashes, does not edit public user identity fields, and does not touch
+the TFS/game database.
+
 `App\Application\Admin\AdminRoleManagementGuard` prevents dangerous ACL changes, including deleting `super_admin`,
 removing seeded permissions from `super_admin`, or removing `admin.access` from the only role that gives an active admin
 panel access.
@@ -345,6 +365,7 @@ Public user access is protected by custom admin ACL permissions:
 
 - `public.users.view` allows list and detail views.
 - `public.users.moderate` allows status moderation from the admin panel.
+- `public.users.recovery_key_changes.stop` allows stopping delayed recovery-key changes after support review.
 
 The Public Users resource is intentionally constrained:
 

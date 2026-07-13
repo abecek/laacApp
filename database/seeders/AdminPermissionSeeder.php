@@ -110,6 +110,11 @@ class AdminPermissionSeeder extends Seeder
                 'description' => 'Allows an admin to change public user moderation statuses.',
             ],
             [
+                'key' => AdminPermissionKey::PublicUsersRecoveryKeyChangesStop->value,
+                'name' => 'Stop public user recovery key changes',
+                'description' => 'Allows an admin to stop pending public user recovery key changes.',
+            ],
+            [
                 'key' => AdminPermissionKey::SupportTicketsView->value,
                 'name' => 'View support tickets',
                 'description' => 'Allows an admin to list and inspect public support tickets.',

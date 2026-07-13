@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Admin;
 
 use App\Application\Auth\Notifications\PublicUserEmailVerificationNotification;
+use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\AdminUserActivityType;
@@ -19,12 +20,14 @@ use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
 use App\Models\Auth\UserEmailVerificationToken;
 use App\Models\Auth\UserLoginEvent;
+use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\Consent\Agreement;
 use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
 use Database\Seeders\AgreementSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -272,6 +275,38 @@ class PublicUserResourceTest extends TestCase
             ->assertActionHidden('edit');
     }
 
+    public function test_recovery_key_stop_permission_controls_public_user_stop_action(): void
+    {
+        Notification::fake();
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->recoveryKeyChangeAdmin();
+        $publicUser = User::factory()->create([
+            'recovery_key_hash' => Hash::make('AAAA-BBBB-CCCC-DDDD-EEEE-FFFF'),
+            'recovery_key_generated_at' => now()->subDay(),
+        ]);
+        $changeRequest = UserRecoveryKeyChangeRequest::query()->create([
+            'user_id' => $publicUser->getKey(),
+            'new_recovery_key_hash' => Hash::make('BBBB-CCCC-DDDD-EEEE-FFFF-GGGG'),
+            'status' => RecoveryKeyChangeStatus::Pending,
+            'requested_at' => now(),
+            'activates_at' => now()->addDay(),
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        $this->assertFalse($adminUser->hasAdminPermission(AdminPermissionKey::PublicUsersModerate->value));
+        $this->assertTrue($adminUser->hasAdminPermission(AdminPermissionKey::PublicUsersRecoveryKeyChangesStop->value));
+
+        Livewire::test(ViewPublicUser::class, ['record' => $publicUser->getKey()])
+            ->assertActionVisible('stopRecoveryKeyChange')
+            ->callAction('stopRecoveryKeyChange')
+            ->assertHasNoActionErrors();
+
+        $this->assertSame(RecoveryKeyChangeStatus::Cancelled, $changeRequest->refresh()->status);
+    }
+
     private function superAdmin(): AdminUser
     {
         $adminUser = AdminUser::factory()->create();
@@ -280,6 +315,24 @@ class PublicUserResourceTest extends TestCase
             ->firstOrFail();
 
         $adminUser->roles()->attach($superAdminRole);
+
+        return $adminUser;
+    }
+
+    private function recoveryKeyChangeAdmin(): AdminUser
+    {
+        $role = AdminRole::query()->create([
+            'key' => 'recovery_key_change_admin',
+            'name' => 'Recovery key change admin',
+        ]);
+        $role->permissions()->sync($this->permissionIds([
+            AdminPermissionKey::AdminAccess,
+            AdminPermissionKey::PublicUsersView,
+            AdminPermissionKey::PublicUsersRecoveryKeyChangesStop,
+        ]));
+
+        $adminUser = AdminUser::factory()->create();
+        $adminUser->roles()->attach($role);
 
         return $adminUser;
     }

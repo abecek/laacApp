@@ -1,0 +1,339 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Application\Account\ActivatePendingPublicUserRecoveryKeyChanges;
+use App\Application\Account\CancelPendingPublicUserRecoveryKeyChange;
+use App\Application\Account\Notifications\PublicRecoveryKeyChangeActivatedNotification;
+use App\Application\Account\Notifications\PublicRecoveryKeyChangeCancelledNotification;
+use App\Application\Account\Notifications\PublicRecoveryKeyChangeRequestedNotification;
+use App\Application\Account\Notifications\PublicRecoveryKeyGeneratedNotification;
+use App\Domain\Account\RecoveryKeyChangeStatus;
+use App\Domain\Auth\AdminUserActivityType;
+use App\Domain\Auth\AdminUserStatus;
+use App\Domain\Auth\PublicUserStatus;
+use App\Domain\Support\SupportTicketCategoryKey;
+use App\Domain\Support\SupportTicketStatus;
+use App\Livewire\Public\Account\SecurityRecoveryKeyForm;
+use App\Models\AdminUser;
+use App\Models\Auth\UserLoginEvent;
+use App\Models\Auth\UserRecoveryKeyChangeRequest;
+use App\Models\Support\SupportTicket;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class PublicAccountSecurityTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_security_page_renders_recovery_key_and_login_activity(): void
+    {
+        $this->withoutVite();
+        $user = $this->activeUser([
+            'email' => 'security-page@example.com',
+            'recovery_key_hash' => Hash::make('AAAA-BBBB-CCCC-DDDD-EEEE-FFFF'),
+            'recovery_key_generated_at' => now()->subDay(),
+        ]);
+        UserLoginEvent::query()->create([
+            'user_id' => $user->getKey(),
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'Feature Test Browser',
+            'logged_in_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('account.security'))
+            ->assertOk()
+            ->assertSee('Security')
+            ->assertSee('Generated')
+            ->assertSee('Back')
+            ->assertSee(route('account.dashboard'), false)
+            ->assertSee('127.0.0.1')
+            ->assertSee('Feature Test Browser');
+    }
+
+    public function test_initial_recovery_key_generation_stores_only_hash_and_sends_notice(): void
+    {
+        Notification::fake();
+        $user = $this->activeUser(['email' => 'initial-recovery@example.com']);
+        $this->actingAs($user);
+
+        $component = Livewire::test(SecurityRecoveryKeyForm::class)
+            ->call('generateInitial')
+            ->assertSee('Recovery key generated.')
+            ->assertSee('Generated at')
+            ->assertSee('Generated')
+            ->assertSee('Copy')
+            ->assertDontSee('Not available');
+
+        $this->assertMatchesRegularExpression(
+            '/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/',
+            (string) $component->get('generatedRecoveryKey'),
+        );
+
+        $user->refresh();
+
+        $this->assertNotNull($user->getRawOriginal('recovery_key_hash'));
+        $this->assertStringNotContainsString('-', (string) $user->getRawOriginal('recovery_key_hash'));
+        $this->assertNotNull($user->getAttribute('recovery_key_generated_at'));
+        Notification::assertSentTo($user, PublicRecoveryKeyGeneratedNotification::class);
+    }
+
+    public function test_initial_recovery_key_generation_requires_confirmation_modal(): void
+    {
+        $user = $this->activeUser(['email' => 'confirm-recovery@example.com']);
+        $this->actingAs($user);
+
+        Livewire::test(SecurityRecoveryKeyForm::class)
+            ->assertSet('showConfirm', false)
+            ->call('confirmInitialGeneration')
+            ->assertSet('showConfirm', true)
+            ->assertSee('Generate recovery key?')
+            ->call('cancelInitialGeneration')
+            ->assertSet('showConfirm', false);
+
+        $this->assertNull($user->refresh()->getRawOriginal('recovery_key_hash'));
+    }
+
+    public function test_recovery_key_change_is_delayed_and_visible_on_dashboard(): void
+    {
+        Notification::fake();
+        config()->set('accounts.recovery_key.change_after_generation_cooldown_seconds', 0);
+        config()->set('accounts.recovery_key.change_activation_delay_seconds', 3600);
+        $user = $this->activeUser([
+            'email' => 'pending-change@example.com',
+            'recovery_key_hash' => Hash::make('AAAA-BBBB-CCCC-DDDD-EEEE-FFFF'),
+            'recovery_key_generated_at' => now()->subDay(),
+        ]);
+        $this->actingAs($user);
+
+        $component = Livewire::test(SecurityRecoveryKeyForm::class)
+            ->call('requestChange')
+            ->assertSee('Recovery key change requested.');
+
+        $this->assertMatchesRegularExpression(
+            '/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/',
+            (string) $component->get('generatedRecoveryKey'),
+        );
+
+        $changeRequest = UserRecoveryKeyChangeRequest::query()->where('user_id', $user->getKey())->firstOrFail();
+
+        $this->assertSame(RecoveryKeyChangeStatus::Pending, $changeRequest->status);
+        $activatesAt = $changeRequest->getAttribute('activates_at');
+
+        $this->assertTrue($activatesAt instanceof Carbon);
+        $this->assertTrue($activatesAt->isFuture());
+        $this->assertSame(
+            $user->getRawOriginal('recovery_key_hash'),
+            $user->refresh()->getRawOriginal('recovery_key_hash'),
+        );
+
+        $this->get(route('account.dashboard'))
+            ->assertOk()
+            ->assertSee('Change pending')
+            ->assertSee('Will be generated at');
+
+        Notification::assertSentTo($user, PublicRecoveryKeyChangeRequestedNotification::class);
+    }
+
+    public function test_recovery_key_change_is_blocked_until_generation_cooldown_passes(): void
+    {
+        config()->set('accounts.recovery_key.change_after_generation_cooldown_seconds', 86400);
+        $user = $this->activeUser([
+            'email' => 'fresh-recovery@example.com',
+            'recovery_key_hash' => Hash::make('AAAA-BBBB-CCCC-DDDD-EEEE-FFFF'),
+            'recovery_key_generated_at' => now(),
+        ]);
+        $this->actingAs($user);
+
+        Livewire::test(SecurityRecoveryKeyForm::class)
+            ->call('requestChange')
+            ->assertSee('You can request a recovery key change after');
+
+        $this->assertSame(0, UserRecoveryKeyChangeRequest::query()->where('user_id', $user->getKey())->count());
+    }
+
+    public function test_not_me_action_creates_recovery_key_change_security_support_ticket(): void
+    {
+        $user = $this->activeUserWithRecoveryKey();
+        $changeRequest = $this->pendingRecoveryKeyChange($user);
+
+        $this->actingAs($user)
+            ->post(route('account.security.recovery-key-change.report', $changeRequest))
+            ->assertRedirect();
+
+        $ticket = SupportTicket::query()->firstOrFail();
+
+        $this->assertSame(SupportTicketCategoryKey::RecoveryKeyChangeSecurity, $ticket->category);
+        $this->assertSame($user->getKey(), $ticket->public_user_id);
+        $this->assertSame($ticket->getKey(), $changeRequest->refresh()->cancellation_support_ticket_id);
+        $this->assertStringContainsString(
+            'Recovery key change request ID: '.$changeRequest->getKey(),
+            (string) $ticket->firstMessage()->first()?->body,
+        );
+    }
+
+    public function test_repeated_not_me_action_redirects_to_existing_security_ticket(): void
+    {
+        $user = $this->activeUserWithRecoveryKey();
+        $changeRequest = $this->pendingRecoveryKeyChange($user);
+
+        $this->actingAs($user)
+            ->post(route('account.security.recovery-key-change.report', $changeRequest))
+            ->assertRedirect();
+
+        $ticket = SupportTicket::query()->firstOrFail();
+        $changeRequest->refresh()->forceFill([
+            'status' => RecoveryKeyChangeStatus::Cancelled,
+            'cancelled_at' => now(),
+        ])->save();
+
+        $this->actingAs($user)
+            ->post(route('account.security.recovery-key-change.report', $changeRequest))
+            ->assertRedirect(route('account.support.show', $ticket));
+
+        $this->assertSame(1, SupportTicket::query()->count());
+    }
+
+    public function test_open_not_me_ticket_link_is_visible_for_pending_recovery_key_change(): void
+    {
+        $user = $this->activeUserWithRecoveryKey();
+        $ticket = SupportTicket::factory()->create([
+            'public_user_id' => $user->getKey(),
+            'category' => SupportTicketCategoryKey::RecoveryKeyChangeSecurity,
+            'status' => SupportTicketStatus::WaitingAdmin,
+        ]);
+        $this->pendingRecoveryKeyChange($user, [
+            'cancellation_support_ticket_id' => $ticket->getKey(),
+        ]);
+        $this->actingAs($user);
+
+        Livewire::test(SecurityRecoveryKeyForm::class)
+            ->assertSee('View existing security ticket')
+            ->assertSee(route('account.support.show', $ticket), false);
+    }
+
+    public function test_resolved_not_me_ticket_link_is_hidden_for_pending_recovery_key_change(): void
+    {
+        $user = $this->activeUserWithRecoveryKey();
+        $ticket = SupportTicket::factory()->create([
+            'public_user_id' => $user->getKey(),
+            'category' => SupportTicketCategoryKey::RecoveryKeyChangeSecurity,
+            'status' => SupportTicketStatus::Resolved,
+        ]);
+        $this->pendingRecoveryKeyChange($user, [
+            'cancellation_support_ticket_id' => $ticket->getKey(),
+        ]);
+        $this->actingAs($user);
+
+        Livewire::test(SecurityRecoveryKeyForm::class)
+            ->assertSee('Recovery key change pending')
+            ->assertDontSee('View existing security ticket')
+            ->assertDontSee(route('account.support.show', $ticket), false)
+            ->assertDontSee('This was not me');
+    }
+
+    public function test_due_pending_recovery_key_change_is_activated_by_batch(): void
+    {
+        Notification::fake();
+        $user = $this->activeUserWithRecoveryKey();
+        $oldHash = (string) $user->getRawOriginal('recovery_key_hash');
+        $changeRequest = $this->pendingRecoveryKeyChange($user, [
+            'activates_at' => now()->subMinute(),
+        ]);
+
+        $summary = $this->app->make(ActivatePendingPublicUserRecoveryKeyChanges::class)->activateBatch();
+
+        $this->assertSame(1, $summary['activated']);
+        $this->assertNotSame($oldHash, $user->refresh()->getRawOriginal('recovery_key_hash'));
+        $this->assertSame(RecoveryKeyChangeStatus::Activated, $changeRequest->refresh()->status);
+        Notification::assertSentTo($user, PublicRecoveryKeyChangeActivatedNotification::class);
+    }
+
+    public function test_cancelled_pending_recovery_key_change_is_not_activated(): void
+    {
+        Notification::fake();
+        $admin = AdminUser::factory()->create(['status' => AdminUserStatus::Active]);
+        $user = $this->activeUserWithRecoveryKey();
+        $oldHash = (string) $user->getRawOriginal('recovery_key_hash');
+        $changeRequest = $this->pendingRecoveryKeyChange($user, [
+            'activates_at' => now()->subMinute(),
+            'status' => RecoveryKeyChangeStatus::Cancelled,
+            'cancelled_at' => now()->subMinute(),
+            'cancelled_by_admin_user_id' => $admin->getKey(),
+        ]);
+
+        $summary = $this->app->make(ActivatePendingPublicUserRecoveryKeyChanges::class)->activateBatch();
+
+        $this->assertSame(0, $summary['activated']);
+        $this->assertSame($oldHash, $user->refresh()->getRawOriginal('recovery_key_hash'));
+        $this->assertSame(RecoveryKeyChangeStatus::Cancelled, $changeRequest->refresh()->status);
+        Notification::assertNotSentTo($user, PublicRecoveryKeyChangeActivatedNotification::class);
+    }
+
+    public function test_admin_can_stop_pending_recovery_key_change(): void
+    {
+        Notification::fake();
+        $admin = AdminUser::factory()->create(['status' => AdminUserStatus::Active]);
+        $user = $this->activeUserWithRecoveryKey();
+        $changeRequest = $this->pendingRecoveryKeyChange($user);
+
+        $cancelled = app(CancelPendingPublicUserRecoveryKeyChange::class)
+            ->cancel($admin, $changeRequest);
+
+        $this->assertSame(RecoveryKeyChangeStatus::Cancelled, $cancelled->status);
+        $this->assertSame($admin->getKey(), $cancelled->cancelled_by_admin_user_id);
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $admin->getKey(),
+            'activity_type' => AdminUserActivityType::PublicUserRecoveryKeyChangeCancelled->value,
+        ]);
+        Notification::assertSentTo($user, PublicRecoveryKeyChangeCancelledNotification::class);
+    }
+
+    /**
+     * Create a verified active public user with a known password.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    private function activeUser(array $overrides = []): User
+    {
+        return User::factory()->create([
+            'email_verified_at' => now(),
+            'password' => Hash::make('CurrentPassword123!'),
+            'status' => PublicUserStatus::Active,
+            ...$overrides,
+        ]);
+    }
+
+    private function activeUserWithRecoveryKey(): User
+    {
+        return $this->activeUser([
+            'recovery_key_hash' => Hash::make('AAAA-BBBB-CCCC-DDDD-EEEE-FFFF'),
+            'recovery_key_generated_at' => now()->subDay(),
+        ]);
+    }
+
+    /**
+     * Create a pending delayed recovery-key change for a public user.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    private function pendingRecoveryKeyChange(User $user, array $overrides = []): UserRecoveryKeyChangeRequest
+    {
+        return UserRecoveryKeyChangeRequest::query()->create([
+            'user_id' => $user->getKey(),
+            'new_recovery_key_hash' => Hash::make('BBBB-CCCC-DDDD-EEEE-FFFF-GGGG'),
+            'status' => RecoveryKeyChangeStatus::Pending,
+            'requested_at' => now(),
+            'activates_at' => now()->addDay(),
+            ...$overrides,
+        ]);
+    }
+}

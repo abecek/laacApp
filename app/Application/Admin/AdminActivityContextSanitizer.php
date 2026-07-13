@@ -17,6 +17,7 @@ class AdminActivityContextSanitizer
         'permission_ids',
         'permission_keys',
         'reason',
+        'recovery_key_change_request_id',
         'role_ids',
         'role_key',
         'role_keys',

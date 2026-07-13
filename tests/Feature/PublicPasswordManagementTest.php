@@ -82,7 +82,7 @@ class PublicPasswordManagementTest extends TestCase
         $this->get(route('account.password.edit'))
             ->assertOk()
             ->assertSee('Back')
-            ->assertSee(route('account.dashboard'), false);
+            ->assertSee(route('account.security'), false);
     }
 
     public function test_password_change_request_sends_confirmation_and_does_not_change_password_immediately(): void

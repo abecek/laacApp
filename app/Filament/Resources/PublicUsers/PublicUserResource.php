@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\PublicUsers;
 
 use App\Application\Admin\AdminPermissionChecker;
+use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\Consent\AgreementRequirement;
@@ -28,6 +29,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use UnitEnum;
 
 /**
@@ -130,6 +132,9 @@ class PublicUserResource extends Resource
                     ->state(fn (User $record): string => $record->getAttribute('recovery_key_generated_at') === null
                         ? 'No'
                         : 'Yes'),
+                TextEntry::make('pending_recovery_key_change')
+                    ->label('Pending Recovery Key Change')
+                    ->state(fn (User $record): string => self::pendingRecoveryKeyChangeSummary($record)),
                 TextEntry::make('latestLoginEvent.logged_in_at')
                     ->label('Last Login At')
                     ->state(fn (User $record) => $record
@@ -247,6 +252,25 @@ class PublicUserResource extends Resource
     private static function permissionChecker(): AdminPermissionChecker
     {
         return app(AdminPermissionChecker::class);
+    }
+
+    /**
+     * Summarize delayed recovery-key rotation state for admin review.
+     */
+    private static function pendingRecoveryKeyChangeSummary(User $record): string
+    {
+        $changeRequest = $record->recoveryKeyChangeRequests()
+            ->where('status', RecoveryKeyChangeStatus::Pending->value)
+            ->latest('requested_at')
+            ->first();
+
+        if ($changeRequest === null) {
+            return 'No';
+        }
+
+        $activatesAt = $changeRequest->getAttribute('activates_at');
+
+        return 'Yes, activates at '.($activatesAt instanceof Carbon ? $activatesAt->toDateTimeString() : 'unknown time');
     }
 
     /**

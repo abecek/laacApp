@@ -67,6 +67,12 @@ resources/views/themes/dark/
 
 If `PUBLIC_THEME=dark` and `themes.dark.pages.home` does not exist, the resolver returns `themes.main.pages.home`. This keeps child themes small and allows them to override only the views they need.
 
+## Future UX Polish
+
+Milestone 8.3 should standardize hover cursor behavior for public links and buttons. Public links currently show the
+pointer cursor on mouseover, while many button elements keep the default cursor. The milestone should make clickable
+buttons and link-like controls use a consistent pointer cursor, without changing disabled button behavior.
+
 ## Intentionally Not Implemented Yet
 
 Milestone 3 does not include:

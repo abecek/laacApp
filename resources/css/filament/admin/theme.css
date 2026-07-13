@@ -61,3 +61,26 @@ html {
 .dark .laac-admin-login-feedback-success .laac-admin-login-feedback-message {
     color: var(--success-400);
 }
+
+.laac-admin-resource-link .fi-in-entry-content {
+    color: var(--primary-600);
+    font-weight: 600;
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+    transition-duration: 150ms;
+    transition-property: color, text-decoration-color;
+}
+
+.laac-admin-resource-link .fi-in-entry-content:hover {
+    color: var(--primary-500);
+    text-decoration-color: currentColor;
+}
+
+.dark .laac-admin-resource-link .fi-in-entry-content {
+    color: var(--primary-400);
+}
+
+.dark .laac-admin-resource-link .fi-in-entry-content:hover {
+    color: var(--primary-300);
+}

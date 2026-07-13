@@ -30,6 +30,9 @@ class SupportTicketAttachmentFactory extends Factory
             'original_name' => 'screenshot.png',
             'mime_type' => 'image/png',
             'size_bytes' => 123456,
+            'retention_removed_at' => null,
+            'retention_mode' => null,
+            'archived_path' => null,
         ];
     }
 }

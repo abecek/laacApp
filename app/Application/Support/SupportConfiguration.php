@@ -8,6 +8,7 @@ use Illuminate\Contracts\Config\Repository as ConfigRepository;
 
 /**
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ * @SuppressWarnings("PHPMD.TooManyMethods")
  */
 final readonly class SupportConfiguration
 {
@@ -38,6 +39,14 @@ final readonly class SupportConfiguration
     private const int MIN_MESSAGE_EDIT_WINDOW_SECONDS = 0;
 
     private const int MAX_MESSAGE_EDIT_WINDOW_SECONDS = 86_400;
+
+    private const int MIN_OPERATION_WINDOW_SECONDS = 60;
+
+    private const int MAX_OPERATION_WINDOW_SECONDS = 31_536_000;
+
+    private const int MIN_OPERATION_BATCH_SIZE = 1;
+
+    private const int MAX_OPERATION_BATCH_SIZE = 1_000;
 
     public function __construct(
         private ConfigRepository $config,
@@ -200,6 +209,119 @@ final readonly class SupportConfiguration
     }
 
     /**
+     * Decide whether scheduler should auto-close old resolved support tickets.
+     */
+    public function autoCloseResolvedTicketsEnabled(): bool
+    {
+        return (bool) $this->config->get('support.operations.auto_close_resolved.enabled', false);
+    }
+
+    /**
+     * Return the cron expression used for auto-closing resolved support tickets.
+     */
+    public function autoCloseResolvedTicketsSchedule(): string
+    {
+        return $this->normalizedCronExpression(
+            'support.operations.auto_close_resolved.schedule',
+            '*/15 * * * *',
+        );
+    }
+
+    /**
+     * Return how old resolved tickets must be before auto-close can move them to Closed.
+     */
+    public function autoCloseResolvedTicketsAfterSeconds(): int
+    {
+        return $this->normalizedInteger(
+            'support.operations.auto_close_resolved.after_seconds',
+            86_400,
+            self::MIN_OPERATION_WINDOW_SECONDS,
+            self::MAX_OPERATION_WINDOW_SECONDS,
+        );
+    }
+
+    /**
+     * Return the maximum number of resolved tickets auto-close may process per scheduler run.
+     */
+    public function autoCloseResolvedTicketsBatchSize(): int
+    {
+        return $this->normalizedInteger(
+            'support.operations.auto_close_resolved.batch_size',
+            100,
+            self::MIN_OPERATION_BATCH_SIZE,
+            self::MAX_OPERATION_BATCH_SIZE,
+        );
+    }
+
+    /**
+     * Decide whether scheduler should apply support attachment retention.
+     */
+    public function attachmentRetentionEnabled(): bool
+    {
+        return (bool) $this->config->get('support.attachments.retention.enabled', false);
+    }
+
+    /**
+     * Return the cron expression used for support attachment retention.
+     */
+    public function attachmentRetentionSchedule(): string
+    {
+        return $this->normalizedCronExpression(
+            'support.attachments.retention.schedule',
+            '5 * * * *',
+        );
+    }
+
+    /**
+     * Return how old closed-thread attachments must be before retention can process them.
+     */
+    public function attachmentRetentionAfterSeconds(): int
+    {
+        return $this->normalizedInteger(
+            'support.attachments.retention.after_seconds',
+            2_592_000,
+            self::MIN_OPERATION_WINDOW_SECONDS,
+            self::MAX_OPERATION_WINDOW_SECONDS,
+        );
+    }
+
+    /**
+     * Return retention mode for old attachment files.
+     */
+    public function attachmentRetentionMode(): string
+    {
+        $mode = $this->config->get('support.attachments.retention.mode', 'delete');
+
+        return in_array($mode, ['archive', 'delete'], true) ? $mode : 'delete';
+    }
+
+    /**
+     * Return the maximum number of attachments retention may process per scheduler run.
+     */
+    public function attachmentRetentionBatchSize(): int
+    {
+        return $this->normalizedInteger(
+            'support.attachments.retention.batch_size',
+            100,
+            self::MIN_OPERATION_BATCH_SIZE,
+            self::MAX_OPERATION_BATCH_SIZE,
+        );
+    }
+
+    /**
+     * Return the archive directory used when retention mode moves files away from hot storage.
+     */
+    public function attachmentRetentionArchiveDirectory(): string
+    {
+        $directory = $this->config->get(
+            'support.attachments.retention.archive_directory',
+            'support/attachments-archive',
+        );
+
+        return is_string($directory) && $directory !== '' ? trim($directory, '/') : 'support/attachments-archive';
+    }
+
+    /**
      * Normalize support config so invalid environment values cannot leak into runtime behavior.
      */
     private function normalizedInteger(string $configKey, int $defaultValue, int $minimumValue, int $maximumValue): int
@@ -213,5 +335,17 @@ final readonly class SupportConfiguration
         $normalizedValue = (int) $configuredValue;
 
         return min(max($normalizedValue, $minimumValue), $maximumValue);
+    }
+
+    /**
+     * Keep scheduler expressions configurable while falling back when the value is unusable.
+     */
+    private function normalizedCronExpression(string $configKey, string $defaultValue): string
+    {
+        $configuredValue = $this->config->get($configKey);
+
+        return is_string($configuredValue) && trim($configuredValue) !== ''
+            ? trim($configuredValue)
+            : $defaultValue;
     }
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Application\Content\Exceptions\PublicPostNotFoundException;
 use App\Console\Commands\Admin\CreateAdminUserCommand;
+use App\Console\Commands\Support\ApplySupportAttachmentRetentionCommand;
+use App\Console\Commands\Support\AutoCloseResolvedSupportTicketsCommand;
 use App\Http\Middleware\AssignCorrelationId;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -20,6 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands([
         CreateAdminUserCommand::class,
+        AutoCloseResolvedSupportTicketsCommand::class,
+        ApplySupportAttachmentRetentionCommand::class,
     ])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectUsersTo(fn (Request $request): string => route('home'));

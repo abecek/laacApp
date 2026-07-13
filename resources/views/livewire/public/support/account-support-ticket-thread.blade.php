@@ -99,23 +99,38 @@
                 @if ($message->attachments->isNotEmpty())
                     <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                         @foreach ($message->attachments as $attachment)
-                            <a
-                                class="block overflow-hidden rounded border border-stone-700 bg-stone-950/80 transition hover:border-amber-300"
-                                href="{{ route('account.support.attachments.preview', ['attachment' => $attachment->getKey()]) }}"
-                                rel="noopener noreferrer"
-                                target="_blank"
-                            >
-                                <img
-                                    alt="{{ $attachment->original_name }}"
-                                    class="h-32 w-full bg-stone-950 object-cover"
-                                    loading="lazy"
-                                    src="{{ route('account.support.attachments.preview', ['attachment' => $attachment->getKey()]) }}"
-                                >
-                                <div class="border-t border-stone-800 px-3 py-2">
-                                    <p class="truncate text-sm font-medium text-stone-200">{{ $attachment->original_name }}</p>
-                                    <p class="text-xs text-stone-500">{{ number_format($attachment->size_bytes / 1024, 1) }} KB</p>
+                            @if ($attachment->wasRemovedByRetention())
+                                <div class="rounded border border-stone-700 bg-stone-950/80 px-3 py-2">
+                                    <p class="truncate text-sm font-medium text-stone-200">
+                                        {{ $attachment->original_name }}
+                                    </p>
+                                    <p class="mt-1 text-xs text-stone-500">
+                                        Attachment existed, but was removed after retention.
+                                    </p>
                                 </div>
-                            </a>
+                            @else
+                                <a
+                                    class="block overflow-hidden rounded border border-stone-700 bg-stone-950/80 transition hover:border-amber-300"
+                                    href="{{ route('account.support.attachments.preview', ['attachment' => $attachment->getKey()]) }}"
+                                    rel="noopener noreferrer"
+                                    target="_blank"
+                                >
+                                    <img
+                                        alt="{{ $attachment->original_name }}"
+                                        class="h-32 w-full bg-stone-950 object-cover"
+                                        loading="lazy"
+                                        src="{{ route('account.support.attachments.preview', ['attachment' => $attachment->getKey()]) }}"
+                                    >
+                                    <div class="border-t border-stone-800 px-3 py-2">
+                                        <p class="truncate text-sm font-medium text-stone-200">
+                                            {{ $attachment->original_name }}
+                                        </p>
+                                        <p class="text-xs text-stone-500">
+                                            {{ number_format($attachment->size_bytes / 1024, 1) }} KB
+                                        </p>
+                                    </div>
+                                </a>
+                            @endif
                         @endforeach
                     </div>
                 @endif

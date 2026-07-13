@@ -12,6 +12,7 @@ use App\Application\Support\Data\AddSupportTicketInternalNoteData;
 use App\Application\Support\Data\AssignSupportTicketData;
 use App\Application\Support\Data\ReplyToSupportTicketData;
 use App\Application\Support\EditSupportTicketMessage;
+use App\Application\Support\LinkSupportTicketDuplicate;
 use App\Application\Support\ReplyToSupportTicket;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminUserActivityType;
@@ -100,6 +101,20 @@ class ViewSupportTicket extends ViewRecord
                 ->action(function (array $data): void {
                     $this->assign($data);
                 }),
+            Action::make('linkDuplicate')
+                ->label('Link duplicate')
+                ->visible(fn (): bool => SupportTicketResource::canUpdateStatus())
+                ->schema([
+                    Select::make('duplicate_ticket_id')
+                        ->label('Duplicate ticket')
+                        ->searchable()
+                        ->required()
+                        ->getSearchResultsUsing(fn (string $search): array => $this->duplicateTicketSearchResults($search))
+                        ->getOptionLabelUsing(fn (mixed $value): ?string => $this->duplicateTicketLabel($value)),
+                ])
+                ->action(function (array $data): void {
+                    $this->linkDuplicate($data);
+                }),
             EditAction::make()
                 ->visible(fn (): bool => SupportTicketResource::canEdit($this->getRecord())),
         ];
@@ -172,6 +187,27 @@ class ViewSupportTicket extends ViewRecord
 
         $this->editReplyMsgId = null;
         $this->editReplyBody = '';
+    }
+
+    /**
+     * Remove one duplicate relation from the current ticket detail view.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    public function unlinkDuplicate(int $ticketId): void
+    {
+        $record = $this->getRecord();
+
+        assert($record instanceof SupportTicket);
+
+        app(LinkSupportTicketDuplicate::class)->unlink($record, $ticketId);
+
+        $this->record = $record->refresh();
+
+        Notification::make()
+            ->success()
+            ->title('Duplicate link removed')
+            ->send();
     }
 
     /**
@@ -308,6 +344,35 @@ class ViewSupportTicket extends ViewRecord
      *
      * @SuppressWarnings("PHPMD.StaticAccess")
      */
+    private function linkDuplicate(array $data): void
+    {
+        $actor = Filament::auth()->user();
+        $record = $this->getRecord();
+
+        assert($actor instanceof AdminUser);
+        assert($record instanceof SupportTicket);
+
+        app(LinkSupportTicketDuplicate::class)->link(
+            $actor,
+            $record,
+            (int) ($data['duplicate_ticket_id'] ?? 0),
+        );
+
+        $this->record = $record->refresh();
+
+        Notification::make()
+            ->success()
+            ->title('Duplicate ticket linked')
+            ->send();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
     private function editLastReply(array $data): void
     {
         $actor = Filament::auth()->user();
@@ -390,6 +455,53 @@ class ViewSupportTicket extends ViewRecord
     {
         return app(AdminPermissionChecker::class)
             ->can($adminUser, AdminPermissionKey::SupportTicketsView);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function duplicateTicketSearchResults(string $search): array
+    {
+        $record = $this->getRecord();
+        $normalizedSearch = trim($search);
+
+        assert($record instanceof SupportTicket);
+
+        if (mb_strlen($normalizedSearch) < 2) {
+            return [];
+        }
+
+        return SupportTicket::query()
+            ->whereKeyNot($record->getKey())
+            ->where(function ($query) use ($normalizedSearch): void {
+                $query
+                    ->where('id', (int) ltrim($normalizedSearch, '#ST-0'))
+                    ->orWhere('subject', 'like', '%'.$normalizedSearch.'%')
+                    ->orWhere('contact_email', 'like', '%'.$normalizedSearch.'%');
+            })
+            ->orderByDesc('last_activity_at')
+            ->limit(20)
+            ->get()
+            ->mapWithKeys(fn (SupportTicket $ticket): array => [
+                (int) $ticket->getKey() => $this->formatDuplicateTicketOption($ticket),
+            ])
+            ->all();
+    }
+
+    private function duplicateTicketLabel(mixed $value): ?string
+    {
+        if (! is_numeric($value)) {
+            return null;
+        }
+
+        $ticket = SupportTicket::query()->find((int) $value);
+
+        return $ticket instanceof SupportTicket ? $this->formatDuplicateTicketOption($ticket) : null;
+    }
+
+    private function formatDuplicateTicketOption(SupportTicket $ticket): string
+    {
+        return sprintf('%s - %s', $ticket->reference(), $ticket->subject);
     }
 
     private function editableAdminMessage(): ?SupportTicketMessage

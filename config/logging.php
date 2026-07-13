@@ -89,6 +89,13 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'support_operations' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/support-operations.log'),
+            'level' => env('SUPPORT_OPERATIONS_LOG_LEVEL', 'info'),
+            'replace_placeholders' => true,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

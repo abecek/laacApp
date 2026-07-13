@@ -108,6 +108,11 @@ class SupportTicketResource extends Resource
                     ->view('filament.support-tickets.conversation')
                     ->viewData(fn ($livewire): array => ['livewire' => $livewire])
                     ->columnSpanFull(),
+                ViewEntry::make('linkedDuplicates')
+                    ->label('Linked Duplicates')
+                    ->view('filament.support-tickets.linked-duplicates')
+                    ->viewData(fn ($livewire): array => ['livewire' => $livewire])
+                    ->columnSpanFull(),
                 TextEntry::make('attachmentsSummary')
                     ->label('Attachments')
                     ->state(fn (SupportTicket $record): string => self::attachmentsSummary($record))
@@ -175,6 +180,8 @@ class SupportTicketResource extends Resource
                 'messages.authorAdminUser',
                 'messages.attachments',
                 'attachments',
+                'duplicateLinksAsSource.duplicateTicket',
+                'duplicateLinksAsDuplicate.ticket',
             ]);
     }
 
@@ -447,6 +454,22 @@ class SupportTicketResource extends Resource
 
     private static function attachmentPreviewHtml(SupportTicketAttachment $attachment): string
     {
+        if ($attachment->wasRemovedByRetention()) {
+            $safeName = e($attachment->original_name);
+            $safeMode = e($attachment->retention_mode ?? 'retention');
+
+            return <<<HTML
+<div class="mb-4 rounded-lg border border-stone-700 bg-stone-900/60 p-3">
+    <div class="text-sm text-stone-200">
+        <div class="font-medium">{$safeName}</div>
+        <div class="mt-1 text-xs text-stone-400">
+            Attachment existed, but was removed from hot storage by {$safeMode} retention.
+        </div>
+    </div>
+</div>
+HTML;
+        }
+
         $previewUrl = route('admin.support-attachments.preview', ['attachment' => $attachment->getKey()]);
         $safeName = e($attachment->original_name);
         $safeMimeType = e($attachment->mime_type ?: 'unknown');

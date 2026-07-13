@@ -256,15 +256,34 @@ For the future support message editing window, keep the implementation safe by e
 
 Milestone 7.2 keeps attachments immutable after upload. Message body edits never replace, delete, or add attachments.
 
-## Future Operations Follow-Up
+## Operations Automation
 
-Future support operations should add a scheduled cleanup or archival job for old closed tickets and their attachments.
-This should be implemented through Laravel Scheduler and a dedicated command instead of ad-hoc filesystem cleanup.
+Milestone 7.3 adds support operations automation through Laravel Scheduler and dedicated Artisan commands. Production
+hosts should run Laravel's scheduler every minute and let configured cron expressions decide when each command is due.
 
-The follow-up should decide and document:
+Resolved tickets can be automatically moved to `closed` after a configurable age:
 
-- whether fully closed tickets older than a configured retention window should be deleted,
-- whether attachment files should be deleted while keeping ticket metadata,
-- whether old attachments should be bundled into archive files such as ZIP before removal from hot storage,
-- which retention policy applies to security-sensitive tickets versus ordinary support tickets,
-- how to record cleanup or archival actions without leaking attachment contents into logs.
+```dotenv
+SUPPORT_TICKET_AUTO_CLOSE_RESOLVED_ENABLED=false
+SUPPORT_TICKET_AUTO_CLOSE_RESOLVED_SCHEDULE="*/15 * * * *"
+SUPPORT_TICKET_AUTO_CLOSE_RESOLVED_AFTER_SECONDS=86400
+SUPPORT_TICKET_AUTO_CLOSE_RESOLVED_BATCH_SIZE=100
+```
+
+Attachment retention processes only tickets in thread-closing statuses (`rejected`, `duplicated`, `closed`) with a
+non-null `closed_at`. Retention runs in batches, removes files from hot storage, and keeps attachment metadata so the UI
+can still show that an attachment once existed. The `delete` mode deletes the hot-storage file. The `archive` mode moves
+the file to the configured archive directory on the same disk and hides public/admin previews from hot storage.
+
+```dotenv
+SUPPORT_TICKET_ATTACHMENT_RETENTION_ENABLED=false
+SUPPORT_TICKET_ATTACHMENT_RETENTION_SCHEDULE="5 * * * *"
+SUPPORT_TICKET_ATTACHMENT_RETENTION_AFTER_SECONDS=2592000
+SUPPORT_TICKET_ATTACHMENT_RETENTION_MODE=delete
+SUPPORT_TICKET_ATTACHMENT_RETENTION_BATCH_SIZE=100
+SUPPORT_TICKET_ATTACHMENT_RETENTION_ARCHIVE_DIRECTORY=support/attachments-archive
+```
+
+Admin support ticket detail pages can link duplicate tickets using a searchable ticket selector. Duplicate links are
+stored as normalized symmetric pairs, so either ticket shows the other in its linked duplicates section. A ticket cannot
+be linked to itself, and repeated links reuse the existing pair.

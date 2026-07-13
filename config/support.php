@@ -26,6 +26,17 @@ return [
         'directory' => env('SUPPORT_TICKET_ATTACHMENT_DIRECTORY', 'support/attachments'),
         'max_files' => env('SUPPORT_TICKET_ATTACHMENT_MAX_FILES', 3),
         'max_file_size_kb' => env('SUPPORT_TICKET_ATTACHMENT_MAX_FILE_SIZE_KB', 4096),
+        'retention' => [
+            'enabled' => env('SUPPORT_TICKET_ATTACHMENT_RETENTION_ENABLED', false),
+            'schedule' => env('SUPPORT_TICKET_ATTACHMENT_RETENTION_SCHEDULE', '5 * * * *'),
+            'after_seconds' => env('SUPPORT_TICKET_ATTACHMENT_RETENTION_AFTER_SECONDS', 2_592_000),
+            'mode' => env('SUPPORT_TICKET_ATTACHMENT_RETENTION_MODE', 'delete'),
+            'batch_size' => env('SUPPORT_TICKET_ATTACHMENT_RETENTION_BATCH_SIZE', 100),
+            'archive_directory' => env(
+                'SUPPORT_TICKET_ATTACHMENT_RETENTION_ARCHIVE_DIRECTORY',
+                'support/attachments-archive',
+            ),
+        ],
     ],
 
     'captcha' => [
@@ -38,5 +49,14 @@ return [
         'guest_access_token_ttl_minutes' => env('SUPPORT_TICKET_GUEST_THREAD_TOKEN_TTL_MINUTES', 4320),
         'public_message_edit_window_seconds' => env('SUPPORT_TICKET_PUBLIC_MESSAGE_EDIT_WINDOW_SECONDS', 0),
         'admin_message_edit_window_seconds' => env('SUPPORT_TICKET_ADMIN_MESSAGE_EDIT_WINDOW_SECONDS', 0),
+    ],
+
+    'operations' => [
+        'auto_close_resolved' => [
+            'enabled' => env('SUPPORT_TICKET_AUTO_CLOSE_RESOLVED_ENABLED', false),
+            'schedule' => env('SUPPORT_TICKET_AUTO_CLOSE_RESOLVED_SCHEDULE', '*/15 * * * *'),
+            'after_seconds' => env('SUPPORT_TICKET_AUTO_CLOSE_RESOLVED_AFTER_SECONDS', 86_400),
+            'batch_size' => env('SUPPORT_TICKET_AUTO_CLOSE_RESOLVED_BATCH_SIZE', 100),
+        ],
     ],
 ];

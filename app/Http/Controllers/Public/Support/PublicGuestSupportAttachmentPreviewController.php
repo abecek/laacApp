@@ -29,6 +29,8 @@ final class PublicGuestSupportAttachmentPreviewController
             abort(404);
         }
 
+        abort_if($attachment->wasRemovedByRetention(), 404);
+
         $disk = $filesystems->disk($supportConfig->attachmentDisk());
 
         abort_unless($disk->exists($attachment->path), 404);

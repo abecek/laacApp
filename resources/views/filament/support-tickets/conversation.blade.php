@@ -356,29 +356,39 @@
                             @endphp
 
                             <div class="laac-support-attachment">
-                                <a href="{{ $previewUrl }}" target="_blank" rel="noopener noreferrer">
-                                    <img
-                                        src="{{ $previewUrl }}"
-                                        alt="{{ $attachment->original_name }}"
-                                        class="laac-support-attachment-image"
-                                        loading="lazy"
-                                    >
-                                </a>
-                                <div class="laac-support-attachment-meta">
-                                    <div>{{ $attachment->original_name }}</div>
-                                    <div class="laac-support-attachment-submeta">
-                                        {{ $attachment->mime_type ?: 'unknown' }}
-                                        • {{ number_format($attachment->size_bytes) }} bytes
+                                @if ($attachment->wasRemovedByRetention())
+                                    <div class="laac-support-attachment-meta">
+                                        <div>{{ $attachment->original_name }}</div>
+                                        <div class="laac-support-attachment-submeta">
+                                            Attachment existed, but was removed from hot storage by
+                                            {{ $attachment->retention_mode ?? 'retention' }} retention.
+                                        </div>
                                     </div>
-                                    <a
-                                        href="{{ $previewUrl }}"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        class="laac-support-link"
-                                    >
-                                        Open preview
+                                @else
+                                    <a href="{{ $previewUrl }}" target="_blank" rel="noopener noreferrer">
+                                        <img
+                                            src="{{ $previewUrl }}"
+                                            alt="{{ $attachment->original_name }}"
+                                            class="laac-support-attachment-image"
+                                            loading="lazy"
+                                        >
                                     </a>
-                                </div>
+                                    <div class="laac-support-attachment-meta">
+                                        <div>{{ $attachment->original_name }}</div>
+                                        <div class="laac-support-attachment-submeta">
+                                            {{ $attachment->mime_type ?: 'unknown' }}
+                                            • {{ number_format($attachment->size_bytes) }} bytes
+                                        </div>
+                                        <a
+                                            href="{{ $previewUrl }}"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="laac-support-link"
+                                        >
+                                            Open preview
+                                        </a>
+                                    </div>
+                                @endif
                             </div>
                         @endforeach
                     </div>
@@ -403,7 +413,7 @@
 
                 @if (\App\Filament\Resources\SupportTickets\SupportTicketResource::canCreateNotes())
                     <button
-                        class="laac-support-button"
+                        class="laac-support-button laac-support-button-primary"
                         type="button"
                         wire:click="mountAction('addNote')"
                     >

@@ -22,6 +22,9 @@ use Illuminate\Support\Carbon;
  * @property string $original_name
  * @property string $mime_type
  * @property int $size_bytes
+ * @property Carbon|null $retention_removed_at
+ * @property string|null $retention_mode
+ * @property string|null $archived_path
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -43,6 +46,9 @@ class SupportTicketAttachment extends Model
         'original_name',
         'mime_type',
         'size_bytes',
+        'retention_removed_at',
+        'retention_mode',
+        'archived_path',
     ];
 
     /**
@@ -76,6 +82,14 @@ class SupportTicketAttachment extends Model
     }
 
     /**
+     * Report whether retention removed the hot-storage preview file.
+     */
+    public function wasRemovedByRetention(): bool
+    {
+        return $this->retention_removed_at !== null;
+    }
+
+    /**
      * Keep attachment size typed for admin read models.
      *
      * @return array<string, string>
@@ -84,6 +98,7 @@ class SupportTicketAttachment extends Model
     {
         return [
             'size_bytes' => 'integer',
+            'retention_removed_at' => 'datetime',
         ];
     }
 }

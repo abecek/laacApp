@@ -18,6 +18,7 @@ use App\Models\Auth\AdminRole;
 use App\Models\Auth\AdminUserActivityEvent;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketAttachment;
+use App\Models\Support\SupportTicketDuplicateLink;
 use App\Models\Support\SupportTicketMessage;
 use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
@@ -107,6 +108,7 @@ class SupportTicketResourceTest extends TestCase
         $this->assertSame('closed', $ticket->getRawOriginal('status'));
         $this->assertSame('email_verification', $ticket->getRawOriginal('category'));
         $this->assertSame('high', $ticket->getRawOriginal('priority'));
+        $this->assertNotNull($ticket->closed_at);
 
         /** @var AdminUserActivityEvent $event */
         $event = AdminUserActivityEvent::query()
@@ -126,6 +128,51 @@ class SupportTicketResourceTest extends TestCase
         $this->assertSame($ticket->getRawOriginal('category'), $context['category']);
         $this->assertArrayNotHasKey('contact_email', $context);
         $this->assertArrayNotHasKey('body', $context);
+    }
+
+    public function test_status_change_clears_closed_at_when_reopening_thread_closing_ticket(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        $threadClosingStatuses = [
+            SupportTicketStatus::Rejected,
+            SupportTicketStatus::Duplicated,
+            SupportTicketStatus::Closed,
+        ];
+        $threadReopeningStatuses = [
+            SupportTicketStatus::Open,
+            SupportTicketStatus::WaitingAdmin,
+            SupportTicketStatus::WaitingUser,
+            SupportTicketStatus::Resolved,
+        ];
+
+        foreach ($threadClosingStatuses as $status) {
+            foreach ($threadReopeningStatuses as $reopeningStatus) {
+                $ticket = $this->ticketWithMessage([
+                    'status' => $status->value,
+                    'closed_at' => now()->subHour(),
+                ]);
+
+                Livewire::test(EditSupportTicket::class, ['record' => $ticket->getKey()])
+                    ->fillForm([
+                        'category' => (string) $ticket->getRawOriginal('category'),
+                        'status' => $reopeningStatus->value,
+                        'priority' => $ticket->getRawOriginal('priority'),
+                    ])
+                    ->call('save')
+                    ->assertHasNoFormErrors();
+
+                $ticket->refresh();
+
+                $this->assertSame($reopeningStatus, $ticket->status);
+                $this->assertNull($ticket->closed_at);
+            }
+        }
     }
 
     public function test_support_ticket_list_can_be_filtered_by_priority(): void
@@ -382,6 +429,42 @@ class SupportTicketResourceTest extends TestCase
             ->assertSeeHtml('wire:click="mountAction(\'reply\')"')
             ->assertSeeHtml('wire:click="mountAction(\'addNote\')"')
             ->assertSee('Add Internal Note');
+    }
+
+    public function test_admin_can_link_and_unlink_duplicate_support_tickets(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $ticket = $this->ticketWithMessage([
+            'subject' => 'Original support ticket',
+        ]);
+        $duplicateTicket = $this->ticketWithMessage([
+            'subject' => 'Duplicate support ticket',
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
+            ->assertActionVisible('linkDuplicate')
+            ->assertSee('Linked duplicates')
+            ->assertSeeHtml('wire:click="mountAction(\'linkDuplicate\')"')
+            ->assertSee('Link duplicate')
+            ->callAction('linkDuplicate', [
+                'duplicate_ticket_id' => $duplicateTicket->getKey(),
+            ])
+            ->assertHasNoFormErrors()
+            ->assertSee($duplicateTicket->reference())
+            ->call('unlinkDuplicate', $duplicateTicket->getKey())
+            ->assertDontSee($duplicateTicket->reference());
+
+        $this->assertDatabaseMissing('support_ticket_duplicate_links', [
+            'support_ticket_id' => min($ticket->getKey(), $duplicateTicket->getKey()),
+            'duplicate_support_ticket_id' => max($ticket->getKey(), $duplicateTicket->getKey()),
+        ]);
+
+        $this->assertSame(0, SupportTicketDuplicateLink::query()->count());
     }
 
     public function test_admin_reply_can_move_ticket_to_rejected_status(): void

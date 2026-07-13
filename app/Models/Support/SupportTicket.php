@@ -16,9 +16,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * Immutable support ticket header stored only in the Laravel application database.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  *
  * @property int $id
  * @property int|null $public_user_id
@@ -137,6 +140,49 @@ class SupportTicket extends Model
     public function guestAccessTokens(): HasMany
     {
         return $this->hasMany(SupportTicketGuestAccessToken::class);
+    }
+
+    /**
+     * Load duplicate links where this ticket is the lower-ID side of the normalized pair.
+     *
+     * @return HasMany<SupportTicketDuplicateLink, $this>
+     */
+    public function duplicateLinksAsSource(): HasMany
+    {
+        return $this->hasMany(SupportTicketDuplicateLink::class, 'support_ticket_id');
+    }
+
+    /**
+     * Load duplicate links where this ticket is the higher-ID side of the normalized pair.
+     *
+     * @return HasMany<SupportTicketDuplicateLink, $this>
+     */
+    public function duplicateLinksAsDuplicate(): HasMany
+    {
+        return $this->hasMany(SupportTicketDuplicateLink::class, 'duplicate_support_ticket_id');
+    }
+
+    /**
+     * Return all tickets linked as duplicates of this ticket, regardless of normalized pair side.
+     *
+     * @return Collection<int, SupportTicket>
+     */
+    public function linkedDuplicateTickets(): Collection
+    {
+        $sourceTickets = $this->duplicateLinksAsSource()
+            ->with('duplicateTicket')
+            ->get()
+            ->pluck('duplicateTicket');
+        $duplicateTickets = $this->duplicateLinksAsDuplicate()
+            ->with('ticket')
+            ->get()
+            ->pluck('ticket');
+
+        return $sourceTickets
+            ->merge($duplicateTickets)
+            ->filter()
+            ->sortBy('id')
+            ->values();
     }
 
     /**

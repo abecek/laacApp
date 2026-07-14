@@ -11,7 +11,6 @@ use App\Models\User;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class RecoveryKeyChangeRequestsRelationManager extends RelationManager
@@ -32,7 +31,7 @@ class RecoveryKeyChangeRequestsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest('requested_at'))
+            ->defaultSort('requested_at', 'desc')
             ->columns([
                 TextColumn::make('status')
                     ->badge()
@@ -48,14 +47,17 @@ class RecoveryKeyChangeRequestsRelationManager extends RelationManager
                 TextColumn::make('activated_at')
                     ->label('Activated At')
                     ->dateTime()
-                    ->placeholder('Not activated'),
+                    ->placeholder('Not activated')
+                    ->sortable(),
                 TextColumn::make('cancelled_at')
                     ->label('Cancelled At')
                     ->dateTime()
-                    ->placeholder('Not cancelled'),
+                    ->placeholder('Not cancelled')
+                    ->sortable(),
                 TextColumn::make('cancellation_support_ticket_id')
                     ->label('Security Ticket')
-                    ->placeholder('None'),
+                    ->placeholder('None')
+                    ->sortable(),
             ])
             ->defaultPaginationPageOption(5)
             ->paginationPageOptions([5, 10, 25, 50]);

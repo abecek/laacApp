@@ -373,21 +373,30 @@ class PublicUserResourceTest extends TestCase
             'pageClass' => ViewPublicUser::class,
         ])
             ->assertCanSeeTableRecords($loginEvents->sortByDesc('logged_in_at')->take(5), inOrder: true)
-            ->assertCanNotSeeTableRecords([$loginEvents->sortBy('logged_in_at')->first()]);
+            ->assertCanNotSeeTableRecords([$loginEvents->sortBy('logged_in_at')->first()])
+            ->sortTable('logged_in_at', 'asc')
+            ->assertCanSeeTableRecords($loginEvents->sortBy('logged_in_at')->take(5), inOrder: true)
+            ->assertCanNotSeeTableRecords([$loginEvents->sortByDesc('logged_in_at')->first()]);
 
         Livewire::test(RecoveryKeyChangeRequestsRelationManager::class, [
             'ownerRecord' => $publicUser,
             'pageClass' => ViewPublicUser::class,
         ])
             ->assertCanSeeTableRecords($recoveryKeyChanges->sortByDesc('requested_at')->take(5), inOrder: true)
-            ->assertCanNotSeeTableRecords([$recoveryKeyChanges->sortBy('requested_at')->first()]);
+            ->assertCanNotSeeTableRecords([$recoveryKeyChanges->sortBy('requested_at')->first()])
+            ->sortTable('requested_at', 'asc')
+            ->assertCanSeeTableRecords($recoveryKeyChanges->sortBy('requested_at')->take(5), inOrder: true)
+            ->assertCanNotSeeTableRecords([$recoveryKeyChanges->sortByDesc('requested_at')->first()]);
 
         Livewire::test(SupportTicketsRelationManager::class, [
             'ownerRecord' => $publicUser,
             'pageClass' => ViewPublicUser::class,
         ])
             ->assertCanSeeTableRecords($supportTickets->sortByDesc('last_activity_at')->take(5), inOrder: true)
-            ->assertCanNotSeeTableRecords([$supportTickets->sortBy('last_activity_at')->first()]);
+            ->assertCanNotSeeTableRecords([$supportTickets->sortBy('last_activity_at')->first()])
+            ->sortTable('last_activity_at', 'asc')
+            ->assertCanSeeTableRecords($supportTickets->sortBy('last_activity_at')->take(5), inOrder: true)
+            ->assertCanNotSeeTableRecords([$supportTickets->sortByDesc('last_activity_at')->first()]);
     }
 
     private function superAdmin(): AdminUser

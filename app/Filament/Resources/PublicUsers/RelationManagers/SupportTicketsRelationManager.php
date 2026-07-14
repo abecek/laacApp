@@ -13,7 +13,6 @@ use Filament\Actions\ViewAction;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class SupportTicketsRelationManager extends RelationManager
@@ -34,7 +33,7 @@ class SupportTicketsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->latest('last_activity_at'))
+            ->defaultSort('last_activity_at', 'desc')
             ->columns([
                 TextColumn::make('id')
                     ->label('Ticket')

@@ -9,7 +9,7 @@ use App\Models\User;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class PublicUserSupportTicketCreatedNotification extends Notification
+class PublicTicketCreatedNotification extends Notification
 {
     public function __construct(
         private readonly SupportTicket $ticket,

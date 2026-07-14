@@ -10,7 +10,7 @@ use App\Application\Account\Notifications\PublicRecoveryKeyChangeActivatedNotifi
 use App\Application\Account\Notifications\PublicRecoveryKeyChangeCancelledNotification;
 use App\Application\Account\Notifications\PublicRecoveryKeyChangeRequestedNotification;
 use App\Application\Account\Notifications\PublicRecoveryKeyGeneratedNotification;
-use App\Application\Support\Notifications\PublicUserSupportTicketCreatedNotification;
+use App\Application\Support\Notifications\PublicTicketCreatedNotification;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Auth\AdminUserStatus;
@@ -293,8 +293,8 @@ class PublicAccountSecurityTest extends TestCase
         );
         Notification::assertSentTo(
             $user,
-            PublicUserSupportTicketCreatedNotification::class,
-            function (PublicUserSupportTicketCreatedNotification $notification) use ($user, $ticket): bool {
+            PublicTicketCreatedNotification::class,
+            function (PublicTicketCreatedNotification $notification) use ($user, $ticket): bool {
                 return $notification->toMail($user)->actionUrl === route('account.support.show', $ticket);
             },
         );

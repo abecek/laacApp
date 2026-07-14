@@ -31,7 +31,7 @@ class PublicPasswordManagementTest extends TestCase
         $this->withoutVite();
 
         $this->get(route('account.dashboard'))
-            ->assertRedirect(route('login.show'));
+            ->assertRedirect(route('login.show', ['redirect' => route('account.dashboard')]));
 
         $this->actingAs($this->activeUser([
             'email' => 'dashboard@example.com',
@@ -227,7 +227,7 @@ class PublicPasswordManagementTest extends TestCase
         $this->withSession(['password_hash_web' => $oldPasswordHash])
             ->actingAs($user)
             ->get(route('account.dashboard'))
-            ->assertRedirect(route('login.show'));
+            ->assertRedirect(route('login.show', ['redirect' => route('account.dashboard')]));
     }
 
     public function test_forgot_password_response_is_neutral_and_only_active_verified_users_receive_mail(): void
@@ -342,7 +342,7 @@ class PublicPasswordManagementTest extends TestCase
         $this->withSession(['password_hash_web' => $oldPasswordHash])
             ->actingAs($user)
             ->get(route('account.dashboard'))
-            ->assertRedirect(route('login.show'));
+            ->assertRedirect(route('login.show', ['redirect' => route('account.dashboard')]));
     }
 
     public function test_successful_reset_revokes_pending_change_tokens(): void

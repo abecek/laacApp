@@ -49,7 +49,7 @@ class PublicAccountProfileTest extends TestCase
         $this->withoutVite();
 
         $this->get(route('account.profile.edit'))
-            ->assertRedirect(route('login.show'));
+            ->assertRedirect(route('login.show', ['redirect' => route('account.profile.edit')]));
 
         $this->actingAs($this->activeUser([
             'nickname' => 'ProfileKnight',

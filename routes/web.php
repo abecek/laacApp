@@ -12,6 +12,7 @@ use App\Http\Controllers\Public\Account\PublicAccountPasswordController;
 use App\Http\Controllers\Public\Account\PublicAccountProfileController;
 use App\Http\Controllers\Public\Account\PublicAccountSecurityController;
 use App\Http\Controllers\Public\Account\PublicAccountSupportAttachmentPreviewController;
+use App\Http\Controllers\Public\Account\PublicAccountSupportCreateController;
 use App\Http\Controllers\Public\Account\PublicAccountSupportIndexController;
 use App\Http\Controllers\Public\Account\PublicAccountSupportShowController;
 use App\Http\Controllers\Public\Account\PublicAgreementPreferenceController;
@@ -139,6 +140,9 @@ Route::get('/account/agreement-preferences', PublicAgreementPreferenceController
 Route::get('/account/support', PublicAccountSupportIndexController::class)
     ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
     ->name('account.support.index');
+Route::get('/account/support/create', PublicAccountSupportCreateController::class)
+    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+    ->name('account.support.create');
 Route::get(
     '/account/support/attachments/{attachment}/preview',
     PublicAccountSupportAttachmentPreviewController::class,

@@ -8,9 +8,14 @@ use App\Models\Support\SupportTicket;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 final class AccountSupportTicketList extends Component
 {
+    use WithPagination;
+
+    private const int TICKETS_PER_PAGE = 5;
+
     /**
      * Render the authenticated user's support ticket list ordered by newest activity first.
      */
@@ -24,7 +29,7 @@ final class AccountSupportTicketList extends Component
             ->with('assignedAdminUser')
             ->orderByDesc('last_activity_at')
             ->orderByDesc('created_at')
-            ->get();
+            ->paginate(self::TICKETS_PER_PAGE, ['*'], 'support_tickets_page');
 
         return view('livewire.public.support.account-support-ticket-list', [
             'tickets' => $tickets,

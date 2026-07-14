@@ -118,6 +118,8 @@
                 </a>
             @elseif ($pendingRecoveryKeyChange->cancellation_support_ticket_id === null)
                 <form
+                    x-data="{ showReportConfirm: false }"
+                    x-ref="reportRecoveryKeyChangeForm"
                     class="mt-4"
                     action="{{ route('account.security.recovery-key-change.report', $pendingRecoveryKeyChange) }}"
                     method="POST"
@@ -126,10 +128,49 @@
                     <button
                         class="rounded border border-red-400 px-3 py-2 text-sm text-red-200 hover:bg-red-400
                             hover:text-stone-950"
-                        type="submit"
+                        type="button"
+                        x-on:click="showReportConfirm = true"
                     >
                         This was not me
                     </button>
+
+                    <div
+                        class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/80 px-4"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="report-recovery-key-change-title"
+                        style="display: none;"
+                        x-show="showReportConfirm"
+                        x-on:keydown.escape.window="showReportConfirm = false"
+                    >
+                        <div class="w-full max-w-lg rounded border border-stone-700 bg-stone-900 p-5 shadow-xl">
+                            <h3 id="report-recovery-key-change-title" class="text-base font-semibold text-red-200">
+                                Report recovery key change?
+                            </h3>
+                            <p class="mt-3 text-sm text-stone-300">
+                                A security ticket will be created for the administration team. Admins can review this
+                                report and stop the pending recovery key change if it was not requested by you.
+                            </p>
+                            <div class="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                                <button
+                                    class="rounded border border-stone-600 px-4 py-2 text-sm font-semibold
+                                        text-stone-200 hover:border-stone-400"
+                                    type="button"
+                                    x-on:click="showReportConfirm = false"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    class="rounded border border-red-400 bg-red-400 px-4 py-2 text-sm font-semibold
+                                        text-stone-950 hover:bg-red-300"
+                                    type="button"
+                                    x-on:click="$refs.reportRecoveryKeyChangeForm.submit()"
+                                >
+                                    Yes, create support ticket
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </form>
             @endif
         </div>

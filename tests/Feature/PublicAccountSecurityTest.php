@@ -10,6 +10,7 @@ use App\Application\Account\Notifications\PublicRecoveryKeyChangeActivatedNotifi
 use App\Application\Account\Notifications\PublicRecoveryKeyChangeCancelledNotification;
 use App\Application\Account\Notifications\PublicRecoveryKeyChangeRequestedNotification;
 use App\Application\Account\Notifications\PublicRecoveryKeyGeneratedNotification;
+use App\Application\Support\Notifications\PublicUserSupportTicketCreatedNotification;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Auth\AdminUserStatus;
@@ -171,6 +172,25 @@ class PublicAccountSecurityTest extends TestCase
         $this->assertNull($user->refresh()->getRawOriginal('recovery_key_hash'));
     }
 
+    public function test_recovery_key_support_email_actions_open_authenticated_ticket_creation(): void
+    {
+        $user = $this->activeUser(['email' => 'recovery-support-action@example.com']);
+        $changeRequest = UserRecoveryKeyChangeRequest::query()->create([
+            'user_id' => $user->getKey(),
+            'new_recovery_key_hash' => Hash::make('PENDING-RECOVERY-KEY'),
+            'status' => RecoveryKeyChangeStatus::Activated,
+            'requested_at' => now()->subMinutes(3),
+            'activates_at' => now()->subMinute(),
+            'activated_at' => now(),
+        ]);
+
+        $generatedMail = (new PublicRecoveryKeyGeneratedNotification(now()))->toMail($user);
+        $activatedMail = (new PublicRecoveryKeyChangeActivatedNotification($changeRequest))->toMail($user);
+
+        $this->assertSame(route('account.support.create'), $generatedMail->actionUrl);
+        $this->assertSame(route('account.support.create'), $activatedMail->actionUrl);
+    }
+
     public function test_recovery_key_change_is_delayed_and_visible_on_dashboard(): void
     {
         Notification::fake();
@@ -239,8 +259,22 @@ class PublicAccountSecurityTest extends TestCase
         $this->assertSame(0, UserRecoveryKeyChangeRequest::query()->where('user_id', $user->getKey())->count());
     }
 
+    public function test_not_me_action_shows_confirmation_modal_copy(): void
+    {
+        $user = $this->activeUserWithRecoveryKey();
+        $this->pendingRecoveryKeyChange($user);
+        $this->actingAs($user);
+
+        Livewire::test(SecurityRecoveryKeyForm::class)
+            ->assertSee('This was not me')
+            ->assertSee('Report recovery key change?')
+            ->assertSee('A security ticket will be created for the administration team.')
+            ->assertSee('Yes, create support ticket');
+    }
+
     public function test_not_me_action_creates_recovery_key_change_security_support_ticket(): void
     {
+        Notification::fake();
         $user = $this->activeUserWithRecoveryKey();
         $changeRequest = $this->pendingRecoveryKeyChange($user);
 
@@ -256,6 +290,13 @@ class PublicAccountSecurityTest extends TestCase
         $this->assertStringContainsString(
             'Recovery key change request ID: '.$changeRequest->getKey(),
             (string) $ticket->firstMessage()->first()?->body,
+        );
+        Notification::assertSentTo(
+            $user,
+            PublicUserSupportTicketCreatedNotification::class,
+            function (PublicUserSupportTicketCreatedNotification $notification) use ($user, $ticket): bool {
+                return $notification->toMail($user)->actionUrl === route('account.support.show', $ticket);
+            },
         );
     }
 

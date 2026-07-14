@@ -8,7 +8,7 @@
     <div class="flex justify-start">
         <a
             class="inline-flex items-center rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-amber-300"
-            href="{{ route('support.index') }}"
+            href="{{ route('account.support.create') }}"
         >
             Create new support ticket
         </a>

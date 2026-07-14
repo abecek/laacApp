@@ -18,11 +18,16 @@ use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 final class LoginForm extends Component
 {
     public string $identifier = '';
 
     public string $password = '';
+
+    public ?string $redirectUrl = null;
 
     public ?string $errorMessage = null;
 
@@ -45,6 +50,18 @@ final class LoginForm extends Component
     private PendingLoginAgreementSession $pendingSession;
 
     private RequiredAgreementResolver $agreementResolver;
+
+    /**
+     * Remember an explicit post-login target supplied by flows that need to resume after authentication.
+     */
+    public function mount(): void
+    {
+        $redirectUrl = request()->query('redirect');
+
+        if (is_string($redirectUrl)) {
+            $this->redirectUrl = $redirectUrl;
+        }
+    }
 
     /**
      * Resolve agreement services without serializing them into Livewire state.
@@ -119,7 +136,7 @@ final class LoginForm extends Component
             request()->session()->regenerate();
         }
 
-        $this->redirectRoute('account.dashboard', navigate: true);
+        $this->redirect($this->postLoginRedirectUrl(), navigate: true);
     }
 
     /**
@@ -211,5 +228,67 @@ final class LoginForm extends Component
         $this->errorMessage = null;
         $this->viewedAgreementIds = [];
         $this->acceptedAgreementIds = [];
+    }
+
+    private function postLoginRedirectUrl(): string
+    {
+        $redirectUrl = $this->safeRedirectUrl($this->redirectUrl) ?? route('account.dashboard');
+
+        $this->clearPostLoginRedirectState();
+
+        return $redirectUrl;
+    }
+
+    private function safeRedirectUrl(mixed $url): ?string
+    {
+        if (! is_string($url) || trim($url) === '' || str_starts_with($url, '//')) {
+            return null;
+        }
+
+        $path = (string) parse_url($url, PHP_URL_PATH);
+
+        if ($this->isBlockedRedirectPath($path)) {
+            return null;
+        }
+
+        if (str_starts_with($url, '/')) {
+            return $url;
+        }
+
+        if (! filter_var($url, FILTER_VALIDATE_URL)) {
+            return null;
+        }
+
+        $applicationHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+        $applicationScheme = parse_url((string) config('app.url'), PHP_URL_SCHEME);
+
+        if (
+            parse_url($url, PHP_URL_HOST) !== $applicationHost ||
+            parse_url($url, PHP_URL_SCHEME) !== $applicationScheme
+        ) {
+            return null;
+        }
+
+        return $url;
+    }
+
+    private function isBlockedRedirectPath(string $path): bool
+    {
+        return in_array($path, [
+            parse_url(route('login.show', absolute: false), PHP_URL_PATH),
+            parse_url(route('register.show', absolute: false), PHP_URL_PATH),
+            parse_url(route('logout', absolute: false), PHP_URL_PATH),
+        ], true);
+    }
+
+    private function clearPostLoginRedirectState(): void
+    {
+        $this->redirectUrl = null;
+
+        if (request()->hasSession()) {
+            request()->session()->forget('url.intended');
+        }
+
+        session()->forget('url.intended');
     }
 }

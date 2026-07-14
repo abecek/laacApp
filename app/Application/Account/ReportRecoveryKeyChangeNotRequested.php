@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Account;
 
+use App\Application\Support\Notifications\PublicUserSupportTicketCreatedNotification;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Support\SupportMessageAuthorType;
 use App\Domain\Support\SupportTicketCategoryKey;
@@ -93,6 +94,7 @@ final readonly class ReportRecoveryKeyChangeNotRequested
         );
 
         $this->accountLogger->recoveryKeyChangeReportedNotRequested($user, $changeRequest, $ticket);
+        $user->notify(new PublicUserSupportTicketCreatedNotification($ticket));
 
         return $ticket;
     }

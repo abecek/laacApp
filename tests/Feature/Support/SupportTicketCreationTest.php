@@ -63,7 +63,7 @@ class SupportTicketCreationTest extends TestCase
 
         $this->actingAs($user);
 
-        Livewire::test(SupportTicketForm::class)
+        Livewire::test(SupportTicketForm::class, ['mode' => 'account'])
             ->set('category', 'account_access')
             ->set('subject', 'My account page fails')
             ->set('messageBody', 'The account page fails to load correctly after I sign in.')
@@ -112,7 +112,7 @@ class SupportTicketCreationTest extends TestCase
         $firstImage = UploadedFile::fake()->create('first.png', 120, 'image/png');
         $secondImage = UploadedFile::fake()->create('second.png', 180, 'image/png');
 
-        $component = Livewire::test(SupportTicketForm::class)
+        $component = Livewire::test(SupportTicketForm::class, ['mode' => 'account'])
             ->set('attachmentFiles', [
                 $firstImage,
                 $secondImage,

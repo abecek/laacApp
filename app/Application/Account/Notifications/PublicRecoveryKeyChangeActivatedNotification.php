@@ -44,7 +44,7 @@ class PublicRecoveryKeyChangeActivatedNotification extends Notification
             ->greeting('Hello '.$user->nickname)
             ->line('Your new recovery key became active at '.$this->dateTimeString('activated_at').'.')
             ->line('If you did not request this change, contact support immediately.')
-            ->action('Contact Support', route('support.index'));
+            ->action('Contact Support', route('account.support.create'));
     }
 
     /**

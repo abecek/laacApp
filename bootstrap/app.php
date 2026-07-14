@@ -29,7 +29,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectUsersTo(fn (Request $request): string => route('home'));
-        $middleware->redirectGuestsTo(fn (Request $request): string => route('login.show'));
+        $middleware->redirectGuestsTo(
+            fn (Request $request): string => $request->isMethod('GET')
+                ? route('login.show', ['redirect' => $request->fullUrl()])
+                : route('login.show'),
+        );
 
         $middleware->web(append: [
             AssignCorrelationId::class,

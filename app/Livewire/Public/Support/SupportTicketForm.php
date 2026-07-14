@@ -10,6 +10,7 @@ use App\Application\Support\Exceptions\SupportTicketRateLimitExceededException;
 use App\Application\Support\SupportConfiguration;
 use App\Domain\Support\SupportTicketCategoryKey;
 use App\Models\Support\SupportTicket;
+use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
@@ -48,14 +49,18 @@ final class SupportTicketForm extends Component
 
     public ?string $errorMessage = null;
 
-    /**
-     * Seed guest-visible contact data without making the authenticated user flow depend on manual input.
-     */
-    public function mount(): void
-    {
-        $user = auth()->user();
+    public string $mode = 'guest';
 
-        if ($user !== null) {
+    /**
+     * Seed authenticated account contact data only for the dedicated account support creation flow.
+     */
+    public function mount(string $mode = 'guest'): void
+    {
+        $this->mode = $mode === 'account' ? 'account' : 'guest';
+
+        $user = $this->isAccountMode() ? auth()->user() : null;
+
+        if ($user instanceof User) {
             $this->contactEmail = $user->email;
         }
     }
@@ -66,12 +71,12 @@ final class SupportTicketForm extends Component
     public function render(SupportConfiguration $supportConfig): View
     {
         return view('livewire.public.support.support-ticket-form', [
-            'allowsAttachments' => auth()->check() && $supportConfig->attachmentsEnabled(),
+            'allowsAttachments' => $this->isAccountMode() && auth()->check() && $supportConfig->attachmentsEnabled(),
             'attachmentMaxFiles' => $supportConfig->attachmentMaxFiles(),
             'attachmentMaxFileSizeKilobytes' => $supportConfig->attachmentMaxFileSizeKilobytes(),
             'categoryOptions' => $this->categoryOptions(),
             'captchaEnabled' => $supportConfig->captchaEnabled(),
-            'isAuthenticatedUser' => auth()->check(),
+            'isAuthenticatedUser' => $this->isAccountMode() && auth()->check(),
         ]);
     }
 
@@ -160,7 +165,7 @@ final class SupportTicketForm extends Component
         $this->captchaResponse = '';
         $this->category = SupportTicketCategoryKey::General->value;
 
-        if (! auth()->check()) {
+        if (! $this->isAccountMode()) {
             $this->contactEmail = '';
         }
 
@@ -172,7 +177,8 @@ final class SupportTicketForm extends Component
      */
     private function ticketData(): CreateSupportTicketData
     {
-        $authenticatedUser = auth()->user();
+        $user = $this->isAccountMode() ? auth()->user() : null;
+        $authenticatedUser = $user instanceof User ? $user : null;
 
         return new CreateSupportTicketData(
             publicUser: $authenticatedUser,
@@ -200,6 +206,11 @@ final class SupportTicketForm extends Component
             SupportTicketCategoryKey::AccountAccess->value => 'Account access',
             SupportTicketCategoryKey::EmailVerification->value => 'Email verification',
         ];
+    }
+
+    private function isAccountMode(): bool
+    {
+        return $this->mode === 'account';
     }
 
     private function emptyToNull(string $value): ?string

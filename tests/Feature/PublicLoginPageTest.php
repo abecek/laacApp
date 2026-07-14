@@ -40,6 +40,12 @@ class PublicLoginPageTest extends TestCase
             ->assertRedirect(route('home'));
     }
 
+    public function test_guest_redirect_to_login_carries_safe_get_target(): void
+    {
+        $this->get(route('account.security'))
+            ->assertRedirect(route('login.show', ['redirect' => route('account.security')]));
+    }
+
     public function test_active_verified_user_can_login_with_email(): void
     {
         $user = $this->activeUser([
@@ -57,6 +63,59 @@ class PublicLoginPageTest extends TestCase
         $this->assertDatabaseHas('users_login_events', [
             'user_id' => $user->getKey(),
         ]);
+    }
+
+    public function test_login_can_redirect_to_safe_explicit_target_and_clear_stale_intended_url(): void
+    {
+        $user = $this->activeUser([
+            'email' => 'explicit-redirect-login@example.com',
+        ]);
+        session()->put('url.intended', route('account.profile.edit'));
+
+        Livewire::withQueryParams(['redirect' => route('account.security')])
+            ->test(LoginForm::class)
+            ->set('identifier', 'explicit-redirect-login@example.com')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->call('login')
+            ->assertRedirect(route('account.security'))
+            ->assertSet('redirectUrl', null);
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertFalse(session()->has('url.intended'));
+    }
+
+    public function test_login_clears_stale_intended_url_without_using_it_as_target(): void
+    {
+        $user = $this->activeUser([
+            'email' => 'intended-login@example.com',
+        ]);
+        session()->put('url.intended', route('account.security'));
+
+        Livewire::test(LoginForm::class)
+            ->set('identifier', 'intended-login@example.com')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->call('login')
+            ->assertRedirect(route('account.dashboard'))
+            ->assertSet('redirectUrl', null);
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertFalse(session()->has('url.intended'));
+    }
+
+    public function test_login_rejects_external_redirect_targets(): void
+    {
+        $user = $this->activeUser([
+            'email' => 'external-redirect-login@example.com',
+        ]);
+
+        Livewire::withQueryParams(['redirect' => 'https://evil.example/account/security'])
+            ->test(LoginForm::class)
+            ->set('identifier', 'external-redirect-login@example.com')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->call('login')
+            ->assertRedirect(route('account.dashboard'));
+
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_user_with_outdated_required_agreements_cannot_create_login_session(): void

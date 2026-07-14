@@ -41,6 +41,6 @@ class PublicRecoveryKeyGeneratedNotification extends Notification
             ->line('A recovery key was generated for your account at '.$this->generatedAt->format('Y-m-d H:i:s T').'.')
             ->line('If you generated this recovery key, no further action is required.')
             ->line('If you did not generate this recovery key, contact support immediately.')
-            ->action('Contact Support', route('support.index'));
+            ->action('Contact Support', route('account.support.create'));
     }
 }

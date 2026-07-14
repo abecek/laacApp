@@ -6,6 +6,8 @@ namespace Tests\Feature\Support;
 
 use App\Application\Support\ChangeSupportTicketStatus;
 use App\Application\Support\Data\ReplyToSupportTicketData;
+use App\Application\Support\Notifications\GuestSupportTicketAdminReplyNotification;
+use App\Application\Support\Notifications\GuestSupportTicketStatusChangedNotification;
 use App\Application\Support\Notifications\PublicUserSupportTicketAdminReplyNotification;
 use App\Application\Support\Notifications\PublicUserSupportTicketStatusChangedNotification;
 use App\Application\Support\ReplyToSupportTicket;
@@ -41,7 +43,25 @@ class AccountSupportTicketTest extends TestCase
             ->get(route('account.support.index'))
             ->assertOk()
             ->assertSee('Back')
-            ->assertSee(route('account.dashboard'), false);
+            ->assertSee(route('account.dashboard'), false)
+            ->assertSee(route('account.support.create'), false);
+    }
+
+    public function test_account_support_create_page_renders_authenticated_ticket_form(): void
+    {
+        $this->withoutVite();
+        $user = User::factory()->create([
+            'email' => 'account-create-support@example.com',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('account.support.create'))
+            ->assertOk()
+            ->assertSee('Create Support Ticket')
+            ->assertSee('account-create-support@example.com')
+            ->assertSee('Screenshots')
+            ->assertSee('Back')
+            ->assertSee(route('account.support.index'), false);
     }
 
     public function test_authenticated_user_can_list_view_and_reply_to_own_support_ticket_thread(): void
@@ -119,6 +139,36 @@ class AccountSupportTicketTest extends TestCase
             'body' => 'Coordinates are 123, 456, 7.',
             'is_internal_note' => false,
         ]);
+    }
+
+    public function test_authenticated_user_support_ticket_list_is_paginated(): void
+    {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+
+        collect(range(1, 6))->each(
+            fn (int $index): SupportTicket => SupportTicket::factory()->create([
+                'public_user_id' => $user->getKey(),
+                'subject' => "Support Ticket {$index}",
+                'last_activity_at' => now()->subMinutes(10 - $index),
+                'created_at' => now()->subMinutes(10 - $index),
+            ]),
+        );
+        SupportTicket::factory()->create([
+            'public_user_id' => $otherUser->getKey(),
+            'subject' => 'Other User Ticket',
+            'last_activity_at' => now(),
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test(AccountSupportTicketList::class)
+            ->assertSee('Support Ticket 6')
+            ->assertDontSee('Support Ticket 1')
+            ->assertDontSee('Other User Ticket')
+            ->call('setPage', 2, 'support_tickets_page')
+            ->assertSee('Support Ticket 1')
+            ->assertDontSee('Other User Ticket');
     }
 
     public function test_authenticated_user_cannot_reply_to_rejected_ticket(): void
@@ -332,6 +382,42 @@ class AccountSupportTicketTest extends TestCase
         );
 
         Notification::assertSentTo($user, PublicUserSupportTicketStatusChangedNotification::class);
+    }
+
+    public function test_support_ticket_notification_actions_use_matching_thread_routes(): void
+    {
+        $user = User::factory()->create();
+        $publicTicket = SupportTicket::factory()->create([
+            'public_user_id' => $user->getKey(),
+        ]);
+        $guestTicket = SupportTicket::factory()->guest()->create([
+            'contact_email' => 'guest-mail-link@example.com',
+            'contact_email_hash' => hash('sha256', 'guest-mail-link@example.com'),
+        ]);
+
+        $publicReplyMail = (new PublicUserSupportTicketAdminReplyNotification($publicTicket))->toMail($user);
+        $publicStatusMail = (new PublicUserSupportTicketStatusChangedNotification($publicTicket))->toMail($user);
+        $guestReplyMail = (new GuestSupportTicketAdminReplyNotification(
+            $guestTicket,
+            'guest-thread-token',
+            now()->addHour(),
+        ))->toMail((object) []);
+        $guestStatusMail = (new GuestSupportTicketStatusChangedNotification(
+            $guestTicket,
+            'guest-thread-token',
+            now()->addHour(),
+        ))->toMail((object) []);
+
+        $this->assertSame(route('account.support.show', $publicTicket), $publicReplyMail->actionUrl);
+        $this->assertSame(route('account.support.show', $publicTicket), $publicStatusMail->actionUrl);
+        $this->assertSame(
+            route('support.thread.show', ['ticket' => $guestTicket, 'token' => 'guest-thread-token']),
+            $guestReplyMail->actionUrl,
+        );
+        $this->assertSame(
+            route('support.thread.show', ['ticket' => $guestTicket, 'token' => 'guest-thread-token']),
+            $guestStatusMail->actionUrl,
+        );
     }
 
     public function test_authenticated_user_can_reply_with_attachment_and_preview_it_in_thread(): void

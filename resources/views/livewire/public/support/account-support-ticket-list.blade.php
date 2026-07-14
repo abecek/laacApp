@@ -1,8 +1,8 @@
 @php
-    /** @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Support\SupportTicket> $tickets */
+    /** @var \Illuminate\Pagination\LengthAwarePaginator<int, \App\Models\Support\SupportTicket> $tickets */
 @endphp
 
-<div class="space-y-4">
+<div id="account-support-ticket-list" class="space-y-4 scroll-mt-24">
     @if ($tickets->isEmpty())
         <div class="rounded border border-stone-700 bg-stone-900/70 p-4 text-sm text-stone-300">
             You have not created any authenticated support tickets yet.
@@ -42,5 +42,11 @@
                 </a>
             @endforeach
         </div>
+
+        @if ($tickets->hasPages())
+            <div class="mt-4">
+                {{ $tickets->links('themes.main.pagination.livewire', ['scrollTo' => '#account-support-ticket-list']) }}
+            </div>
+        @endif
     @endif
 </div>

@@ -66,7 +66,7 @@ class PublicAgreementPreferenceTest extends TestCase
     public function test_guest_cannot_access_agreement_preferences(): void
     {
         $this->get(route('account.agreement-preferences'))
-            ->assertRedirect(route('login.show'));
+            ->assertRedirect(route('login.show', ['redirect' => route('account.agreement-preferences')]));
     }
 
     public function test_agreement_preferences_render_required_read_only_and_optional_controls(): void

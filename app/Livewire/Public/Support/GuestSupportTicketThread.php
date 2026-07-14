@@ -9,6 +9,7 @@ use App\Application\Support\Exceptions\SupportTicketRateLimitExceededException;
 use App\Application\Support\ReplyToSupportTicket;
 use App\Application\Support\SupportConfiguration;
 use App\Application\Support\SupportGuestThreadAccessManager;
+use App\Domain\Support\SupportTicketCategoryKey;
 use App\Models\Support\SupportTicket;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
@@ -94,7 +95,11 @@ final class GuestSupportTicketThread extends Component
         /** @var SupportTicket $ticket */
         $ticket = SupportTicket::query()
             ->whereKey($this->ticketId)
-            ->whereNull('public_user_id')
+            ->where(function ($query): void {
+                $query
+                    ->whereNull('public_user_id')
+                    ->orWhere('category', SupportTicketCategoryKey::RecoveryKeyEmailChangeSecurity->value);
+            })
             ->firstOrFail();
 
         return $ticket;
@@ -107,7 +112,11 @@ final class GuestSupportTicketThread extends Component
         /** @var SupportTicket $ticket */
         $ticket = SupportTicket::query()
             ->whereKey($this->ticketId)
-            ->whereNull('public_user_id')
+            ->where(function ($query): void {
+                $query
+                    ->whereNull('public_user_id')
+                    ->orWhere('category', SupportTicketCategoryKey::RecoveryKeyEmailChangeSecurity->value);
+            })
             ->firstOrFail();
 
         $guestLinks->resolve($ticket, $this->threadToken);

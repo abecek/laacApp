@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Support;
 
 use App\Application\Support\Data\SupportGuestThreadAccessLinkData;
+use App\Domain\Support\SupportTicketCategoryKey;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketGuestAccessToken;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -41,39 +42,26 @@ class SupportGuestThreadAccessManager
             ]);
         }
 
-        $activeToken = $this->activeTokenForTicket($ticket);
+        return $this->issueTokenForTicket($ticket);
+    }
 
-        if ($activeToken !== null) {
-            return new SupportGuestThreadAccessLinkData(
-                token: $activeToken,
-                rawToken: $this->decryptRawToken($activeToken),
-                expiresAt: Carbon::parse((string) $activeToken->getRawOriginal('expires_at')),
-            );
+    /**
+     * Issue an external support link for account-security tickets sent to an old mailbox.
+     *
+     * @throws Throwable
+     */
+    public function issueExternalAccessForTicket(SupportTicket $ticket): SupportGuestThreadAccessLinkData
+    {
+        if ($ticket->category !== SupportTicketCategoryKey::RecoveryKeyEmailChangeSecurity ||
+            ! is_string($ticket->contact_email) ||
+            $ticket->contact_email === ''
+        ) {
+            throw ValidationException::withMessages([
+                'ticket' => 'External thread access may only be issued for recovery-key email change tickets.',
+            ]);
         }
 
-        $rawToken = bin2hex(random_bytes(32));
-        /** @var Carbon $expiresAt */
-        $expiresAt = now()->addMinutes($this->supportConfig->guestThreadAccessTokenTtlMinutes());
-
-        /** @var SupportTicketGuestAccessToken $token */
-        $token = $this->database->connection('app')->transaction(
-            function () use ($ticket, $rawToken, $expiresAt): SupportTicketGuestAccessToken {
-                return SupportTicketGuestAccessToken::query()->create([
-                    'support_ticket_id' => $ticket->getKey(),
-                    'token_hash' => $this->hashToken($rawToken),
-                    'token_ciphertext' => $this->encrypter->encryptString($rawToken),
-                    'expires_at' => $expiresAt,
-                    'used_at' => null,
-                    'revoked_at' => null,
-                ]);
-            }
-        );
-
-        return new SupportGuestThreadAccessLinkData(
-            token: $token,
-            rawToken: $rawToken,
-            expiresAt: $expiresAt,
-        );
+        return $this->issueTokenForTicket($ticket);
     }
 
     /**
@@ -111,6 +99,48 @@ class SupportGuestThreadAccessManager
             ->where('expires_at', '>', now())
             ->oldest('id')
             ->first();
+    }
+
+    /**
+     * Reuse an active token or create a new encrypted guest-thread token.
+     *
+     * @throws Throwable
+     */
+    private function issueTokenForTicket(SupportTicket $ticket): SupportGuestThreadAccessLinkData
+    {
+        $activeToken = $this->activeTokenForTicket($ticket);
+
+        if ($activeToken !== null) {
+            return new SupportGuestThreadAccessLinkData(
+                token: $activeToken,
+                rawToken: $this->decryptRawToken($activeToken),
+                expiresAt: Carbon::parse((string) $activeToken->getRawOriginal('expires_at')),
+            );
+        }
+
+        $rawToken = bin2hex(random_bytes(32));
+        /** @var Carbon $expiresAt */
+        $expiresAt = now()->addMinutes($this->supportConfig->guestThreadAccessTokenTtlMinutes());
+
+        /** @var SupportTicketGuestAccessToken $token */
+        $token = $this->database->connection('app')->transaction(
+            function () use ($ticket, $rawToken, $expiresAt): SupportTicketGuestAccessToken {
+                return SupportTicketGuestAccessToken::query()->create([
+                    'support_ticket_id' => $ticket->getKey(),
+                    'token_hash' => $this->hashToken($rawToken),
+                    'token_ciphertext' => $this->encrypter->encryptString($rawToken),
+                    'expires_at' => $expiresAt,
+                    'used_at' => null,
+                    'revoked_at' => null,
+                ]);
+            }
+        );
+
+        return new SupportGuestThreadAccessLinkData(
+            token: $token,
+            rawToken: $rawToken,
+            expiresAt: $expiresAt,
+        );
     }
 
     private function decryptRawToken(SupportTicketGuestAccessToken $token): string

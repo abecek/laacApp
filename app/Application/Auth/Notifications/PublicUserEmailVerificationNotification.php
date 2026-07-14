@@ -42,10 +42,10 @@ class PublicUserEmailVerificationNotification extends Notification
         return (new MailMessage)
             ->subject('Activate your LAAC account')
             ->greeting('Hello '.$user->nickname)
-            ->line('Your account has been created and is waiting for email activation.')
+            ->line('Your account email address is waiting for verification.')
             ->line('This activation link expires at '.$this->expiresAt->format('Y-m-d H:i:s T').'.')
-            ->action('Activate account', $this->verificationUrl($user))
-            ->line('If you did not create this account, you can ignore this email.');
+            ->action('Verify email address', $this->verificationUrl($user))
+            ->line('If you did not request this email verification, you can ignore this message.');
     }
 
     /**

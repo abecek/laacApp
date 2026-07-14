@@ -131,9 +131,11 @@ Public category options exposed on `/support` are:
 - `account_access`
 - `email_verification`
 
-The `password_security` and `recovery_key_change_security` categories exist in code for dedicated security flows, but
-the generic public `/support` form does not expose them. Milestone 8.0 uses `recovery_key_change_security` only for
-authenticated recovery-key "This was not me" reports created from the account security page.
+The `password_security`, `recovery_key_change_security`, and `recovery_key_email_change_security` categories exist in
+code for dedicated security flows, but the generic public `/support` form does not expose them. Milestone 8.0 uses
+`recovery_key_change_security` only for authenticated recovery-key "This was not me" reports created from the account
+security page. Milestone 8.2 uses `recovery_key_email_change_security` for recovery-key email changes reported through
+the old mailbox.
 
 Ticket creation and reply rules:
 
@@ -309,6 +311,13 @@ public user reports that a pending recovery-key change was not requested by them
 `recovery_key_change_security` support ticket with safe identifiers and timestamps. The ticket does not include raw
 recovery keys, recovery-key hashes, passwords, tokens, request payloads, or session data. Admins may use the public-user
 admin detail page to stop the pending recovery-key change after review.
+
+Milestone 8.2 adds `recovery_key_email_change_security` tickets for recovery-key email-change recovery. These tickets
+are linked to the public user but use the old email as the ticket contact address. The old mailbox receives a tokenized
+support-thread URL, allowing the recipient to report an unauthorized email change without logging in with the now
+changed account email. The first ticket message includes the old and new email addresses in plain text for admin
+review, plus the public user ID, nickname, timestamp, IP address, and user agent. It must not include recovery keys,
+recovery-key hashes, passwords, URL tokens, or session data.
 
 ## Operations Automation
 

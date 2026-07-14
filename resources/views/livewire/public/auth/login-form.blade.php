@@ -74,6 +74,16 @@
             </a>
         </p>
 
+        <p class="text-sm text-stone-400">
+            Lost access to your email?
+            <a
+                class="text-amber-300 underline hover:text-amber-200"
+                href="{{ route('recovery-key.email-change.show') }}"
+            >
+                Use recovery key to change it.
+            </a>
+        </p>
+
         <div class="flex items-center gap-3">
             <button
                 class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950

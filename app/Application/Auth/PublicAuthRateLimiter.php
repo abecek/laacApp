@@ -7,6 +7,9 @@ namespace App\Application\Auth;
 use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
 use Illuminate\Cache\RateLimiter;
 
+/**
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ */
 class PublicAuthRateLimiter
 {
     /**
@@ -138,6 +141,20 @@ class PublicAuthRateLimiter
     }
 
     /**
+     * Count recovery-key email change attempts without storing raw recovery keys in limiter keys.
+     *
+     * @throws PublicAuthRateLimitExceededException
+     */
+    public function hitRecoveryKeyEmailChange(?string $ipAddress, string $recoveryKey): void
+    {
+        $this->hit(
+            $this->recoveryKeyEmailChangeKey($ipAddress, $recoveryKey),
+            $this->authConfig->recoveryKeyEmailChangeRateLimitPerPeriod(),
+            $this->authConfig->recoveryKeyEmailChangeRateLimitDecaySeconds(),
+        );
+    }
+
+    /**
      * Apply a fixed-window limiter and hide implementation keys from callers.
      *
      * @throws PublicAuthRateLimitExceededException
@@ -228,6 +245,18 @@ class PublicAuthRateLimiter
             $ipAddress ?: 'unknown',
             $userId,
             hash('sha256', $rawToken),
+        );
+    }
+
+    /**
+     * Build a recovery-key email-change limiter key without exposing raw recovery keys.
+     */
+    private function recoveryKeyEmailChangeKey(?string $ipAddress, string $recoveryKey): string
+    {
+        return sprintf(
+            'public-auth:recovery-key-email-change:%s:%s',
+            $ipAddress ?: 'unknown',
+            hash('sha256', strtoupper(trim($recoveryKey))),
         );
     }
 }

@@ -8,6 +8,7 @@ use Illuminate\Contracts\Config\Repository as ConfigRepository;
 
 /**
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ * @SuppressWarnings("PHPMD.TooManyMethods")
  */
 final readonly class PublicAuthConfiguration
 {
@@ -34,6 +35,10 @@ final readonly class PublicAuthConfiguration
     private const int MIN_RECOVERY_KEY_CHANGE_COOLDOWN_SECONDS = 0;
 
     private const int MAX_RECOVERY_KEY_CHANGE_COOLDOWN_SECONDS = 31_536_000;
+
+    private const int MIN_RECOVERY_KEY_USAGE_COOLDOWN_DAYS = 0;
+
+    private const int MAX_RECOVERY_KEY_USAGE_COOLDOWN_DAYS = 3650;
 
     private const int MIN_RECOVERY_KEY_CHANGE_BATCH_SIZE = 1;
 
@@ -363,6 +368,45 @@ final readonly class PublicAuthConfiguration
             100,
             self::MIN_RECOVERY_KEY_CHANGE_BATCH_SIZE,
             self::MAX_RECOVERY_KEY_CHANGE_BATCH_SIZE,
+        );
+    }
+
+    /**
+     * Return how long a recovery key must wait before it can be used for another recovery action.
+     */
+    public function recoveryKeyUsageCooldownDays(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.recovery_key.usage_cooldown_days',
+            30,
+            self::MIN_RECOVERY_KEY_USAGE_COOLDOWN_DAYS,
+            self::MAX_RECOVERY_KEY_USAGE_COOLDOWN_DAYS,
+        );
+    }
+
+    /**
+     * Return the submit limit for recovery-key email change attempts by source IP and recovery-key hash.
+     */
+    public function recoveryKeyEmailChangeRateLimitPerPeriod(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.recovery_key.email_change_rate_limit_per_period',
+            5,
+            self::MIN_RATE_LIMIT,
+            self::MAX_RATE_LIMIT,
+        );
+    }
+
+    /**
+     * Return how long recovery-key email change attempts remain counted.
+     */
+    public function recoveryKeyEmailChangeRateLimitDecaySeconds(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.recovery_key.email_change_rate_limit_decay_seconds',
+            900,
+            self::MIN_RATE_LIMIT_DECAY_SECONDS,
+            self::MAX_RATE_LIMIT_DECAY_SECONDS,
         );
     }
 

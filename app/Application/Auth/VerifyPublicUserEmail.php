@@ -36,7 +36,7 @@ class VerifyPublicUserEmail
      */
     public function verify(User $user, string $rawToken): User
     {
-        if ($user->email_verified_at !== null || $user->getRawOriginal('status') === PublicUserStatus::Active->value) {
+        if ($user->email_verified_at !== null) {
             throw new EmailAlreadyVerifiedException('This email address has already been verified.');
         }
 

@@ -304,6 +304,23 @@ class AccountActivityLogger extends DomainActivityLogger
     }
 
     /**
+     * Record an email change authorized by a recovery key without logging recovery-key material.
+     */
+    public function recoveryKeyEmailChanged(
+        User $user,
+        string $oldEmail,
+        Carbon $changedAt,
+        ?string $ipAddress,
+    ): void {
+        $this->info('public_user.recovery_key_email_changed', [
+            ...$this->userContext($user),
+            'oldEmail' => $oldEmail,
+            'changedAt' => $changedAt->toDateTimeString(),
+            'ipAddress' => $ipAddress,
+        ]);
+    }
+
+    /**
      * Keep user context useful for operators without including secrets or token material.
      *
      * @return array<string, mixed>

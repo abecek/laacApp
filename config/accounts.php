@@ -140,5 +140,13 @@ return [
         ),
         'change_schedule' => env('ACCOUNTS_RECOVERY_KEY_CHANGE_SCHEDULE', '*/15 * * * *'),
         'change_batch_size' => env('ACCOUNTS_RECOVERY_KEY_CHANGE_BATCH_SIZE', 100),
+        'email_change_rate_limit_per_period' => env(
+            'ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_RATE_LIMIT_PER_PERIOD',
+            5,
+        ),
+        'email_change_rate_limit_decay_seconds' => env(
+            'ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_RATE_LIMIT_DECAY_SECONDS',
+            900,
+        ),
     ],
 ];

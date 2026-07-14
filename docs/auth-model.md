@@ -339,6 +339,8 @@ ACCOUNTS_RECOVERY_KEY_CHANGE_AFTER_GENERATION_COOLDOWN_SECONDS=2592000
 ACCOUNTS_RECOVERY_KEY_CHANGE_ACTIVATION_DELAY_SECONDS=604800
 ACCOUNTS_RECOVERY_KEY_CHANGE_SCHEDULE="*/15 * * * *"
 ACCOUNTS_RECOVERY_KEY_CHANGE_BATCH_SIZE=100
+ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_RATE_LIMIT_PER_PERIOD=5
+ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_RATE_LIMIT_DECAY_SECONDS=900
 ```
 
 `ACCOUNTS_RECOVERY_KEY_CHANGE_MODE` supports:
@@ -371,8 +373,31 @@ stores raw recovery keys or hashes in support messages. Admins with `public.user
 the pending change from the public-user admin detail page or the dedicated support ticket; stopped requests are marked
 `cancelled` and are ignored by the scheduler.
 
-Milestone 8.0 does not add recovery-key verification, guest recovery, email-change recovery, automatic account
-restriction after security reports, or game-server integration. Those belong to later milestones.
+Milestone 8.2 adds recovery-key email-change recovery from `/recovery-key/change-email`, linked from the login page.
+The public form asks for the recovery key and the new email address. The action:
+
+- compares the submitted recovery key against the stored hash only,
+- rejects another successful recovery-key email change while `ACCOUNTS_RECOVERY_KEY_USAGE_COOLDOWN_DAYS` has not elapsed
+  since `recovery_key_last_used_at`,
+- changes `users.email` immediately,
+- clears `email_verified_at` so the new mailbox must verify the account before login,
+- updates `recovery_key_last_used_at`,
+- stores a `user_recovery_key_email_changes` event with a hashed report token,
+- sends a security notice to both the old and new email addresses,
+- sends the normal email-verification link to the new address,
+- sends the old mailbox a "This was not me" link for a confirmation page.
+
+The recovery-key email-change flow does not create a support ticket automatically. If the old mailbox owner confirms
+the "This was not me" action, the app creates a `recovery_key_email_change_security` support ticket, links it to the
+email-change event, and redirects the reporter to a tokenized support-thread link so the report can be continued even
+when the old email can no longer be used to log in. Reopening the same report link redirects to the existing ticket
+instead of creating another one.
+
+The recovery-key email-change support ticket intentionally contains the old and new email addresses in plain text for
+admin review. It must not contain raw recovery keys, recovery-key hashes, passwords, URL tokens, or session data.
+
+Milestone 8.2 does not add automatic account restriction after security reports, admin email-change revert actions, or
+game-server integration. Those belong to later milestones.
 
 ## Login Events
 

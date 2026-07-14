@@ -9,6 +9,7 @@ use App\Application\Support\Data\ReplyToSupportTicketData;
 use App\Application\Support\Data\StoredSupportAttachmentData;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Support\SupportMessageAuthorType;
+use App\Domain\Support\SupportTicketCategoryKey;
 use App\Domain\Support\SupportTicketEmailDeliveryStatus;
 use App\Domain\Support\SupportTicketStatus;
 use App\Models\Support\SupportTicket;
@@ -316,7 +317,7 @@ class ReplyToSupportTicket
     {
         $ticket = $data->ticket;
 
-        if ($ticket->public_user_id !== null) {
+        if ($ticket->public_user_id !== null && ! $this->allowsExternalGuestReplies($ticket)) {
             throw ValidationException::withMessages([
                 'reply' => 'Guest replies are only available for guest support tickets.',
             ]);
@@ -360,6 +361,11 @@ class ReplyToSupportTicket
         $this->rateLimiter->hitGuestReply($ticket);
 
         return $message;
+    }
+
+    private function allowsExternalGuestReplies(SupportTicket $ticket): bool
+    {
+        return $ticket->category === SupportTicketCategoryKey::RecoveryKeyEmailChangeSecurity;
     }
 
     /**

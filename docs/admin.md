@@ -399,6 +399,12 @@ The current admin panel still defers:
 - public user moderation actions beyond status changes,
 - public user moderation hardening such as explicit status transition rules, required moderation reasons for sensitive
   statuses, and richer audit context,
+- a dedicated account security hold tool for "This was not me" style reports. The intended workflow is to give admins
+  time to investigate suspected unauthorized actions by placing the public user into a restricted state. One possible
+  model is a `suspended` user who can still log in but cannot change account data, create or delete game characters,
+  request recovery-key changes, use lost-password recovery, or use recovery-key email-change recovery. A simpler
+  implementation may instead revoke active sessions and block login entirely while the hold is active. The final model
+  should include a dedicated admin action, permission, reason/audit trail, and clear release path after support review,
 - dedicated read-only admin activity event browser UI,
 - advanced admin activity history filters and links from admin/public user detail pages to related activity,
 - database-backed `access.denied` activity events with throttling or deduplication,

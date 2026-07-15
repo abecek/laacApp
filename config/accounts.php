@@ -94,9 +94,11 @@ return [
 
     'public_login_history' => [
         'enabled' => env('ACCOUNTS_PUBLIC_LOGIN_HISTORY_ENABLED', true),
-        'limit_per_user' => env('ACCOUNTS_PUBLIC_LOGIN_HISTORY_LIMIT', 10),
+        'display_limit' => env('ACCOUNTS_PUBLIC_LOGIN_HISTORY_DISPLAY_LIMIT', 50),
         'cleanup_enabled' => env('ACCOUNTS_PUBLIC_LOGIN_HISTORY_CLEANUP_ENABLED', true),
-        'cleanup_daily_at' => env('ACCOUNTS_PUBLIC_LOGIN_HISTORY_CLEANUP_DAILY_AT', '03:00'),
+        'retention_days' => env('ACCOUNTS_PUBLIC_LOGIN_HISTORY_RETENTION_DAYS', 90),
+        'cleanup_schedule' => env('ACCOUNTS_PUBLIC_LOGIN_HISTORY_CLEANUP_SCHEDULE', '0 3 * * *'),
+        'cleanup_batch_size' => env('ACCOUNTS_PUBLIC_LOGIN_HISTORY_CLEANUP_BATCH_SIZE', 1000),
     ],
 
     /*
@@ -113,7 +115,8 @@ return [
     'admin_login_history' => [
         'cleanup_enabled' => env('ACCOUNTS_ADMIN_LOGIN_HISTORY_CLEANUP_ENABLED', true),
         'retention_days' => env('ACCOUNTS_ADMIN_LOGIN_HISTORY_RETENTION_DAYS', 30),
-        'cleanup_daily_at' => env('ACCOUNTS_ADMIN_LOGIN_HISTORY_CLEANUP_DAILY_AT', '03:30'),
+        'cleanup_schedule' => env('ACCOUNTS_ADMIN_LOGIN_HISTORY_CLEANUP_SCHEDULE', '30 3 * * *'),
+        'cleanup_batch_size' => env('ACCOUNTS_ADMIN_LOGIN_HISTORY_CLEANUP_BATCH_SIZE', 1000),
     ],
 
     /*

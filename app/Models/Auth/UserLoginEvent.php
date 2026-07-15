@@ -9,9 +9,18 @@ use Database\Factories\Auth\UserLoginEventFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Public user login audit record stored independently from the game database.
+ *
+ * @property int $id
+ * @property int $user_id
+ * @property string $ip_address
+ * @property string|null $user_agent
+ * @property Carbon $logged_in_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 class UserLoginEvent extends Model
 {

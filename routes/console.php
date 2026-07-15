@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Application\Auth\AdminAuthConfiguration;
 use App\Application\Auth\PublicAuthConfiguration;
 use App\Application\Support\SupportConfiguration;
 use Illuminate\Foundation\Inspiring;
@@ -14,10 +15,23 @@ Artisan::command('inspire', function () {
 
 $supportConfig = app(SupportConfiguration::class);
 $authConfig = app(PublicAuthConfiguration::class);
+$adminAuthConfig = app(AdminAuthConfiguration::class);
 
 Schedule::command('accounts:activate-pending-recovery-keys')
     ->cron($authConfig->recoveryKeyChangeSchedule())
     ->withoutOverlapping();
+
+if ($authConfig->publicLoginHistoryCleanupEnabled()) {
+    Schedule::command('accounts:prune-public-login-events')
+        ->cron($authConfig->publicLoginHistoryCleanupSchedule())
+        ->withoutOverlapping();
+}
+
+if ($adminAuthConfig->loginHistoryCleanupEnabled()) {
+    Schedule::command('accounts:prune-admin-login-events')
+        ->cron($adminAuthConfig->loginHistoryCleanupSchedule())
+        ->withoutOverlapping();
+}
 
 if ($supportConfig->autoCloseResolvedTicketsEnabled()) {
     Schedule::command('support:tickets:auto-close-resolved')

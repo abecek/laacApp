@@ -10,9 +10,20 @@ use Database\Factories\Auth\AdminUserActivityEventFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Immutable admin-panel activity audit record with a clear actor and optional target.
+ *
+ * @property int $id
+ * @property int|null $actor_admin_user_id
+ * @property AdminUserActivityType $activity_type
+ * @property string|null $target_type
+ * @property int|null $target_id
+ * @property array<string, mixed>|null $context
+ * @property string|null $ip_address_hash
+ * @property string|null $user_agent_hash
+ * @property Carbon|null $created_at
  */
 class AdminUserActivityEvent extends Model
 {

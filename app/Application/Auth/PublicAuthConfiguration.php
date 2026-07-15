@@ -52,6 +52,18 @@ final readonly class PublicAuthConfiguration
 
     private const int MAX_FAILED_LOGIN_DECAY_SECONDS = 86_400;
 
+    private const int MIN_PUBLIC_LOGIN_HISTORY_DISPLAY_LIMIT = 5;
+
+    private const int MAX_PUBLIC_LOGIN_HISTORY_DISPLAY_LIMIT = 500;
+
+    private const int MIN_PUBLIC_LOGIN_HISTORY_RETENTION_DAYS = 1;
+
+    private const int MAX_PUBLIC_LOGIN_HISTORY_RETENTION_DAYS = 3650;
+
+    private const int MIN_PUBLIC_LOGIN_HISTORY_CLEANUP_BATCH_SIZE = 1;
+
+    private const int MAX_PUBLIC_LOGIN_HISTORY_CLEANUP_BATCH_SIZE = 10_000;
+
     /**
      * @var list<string>
      */
@@ -176,6 +188,63 @@ final readonly class PublicAuthConfiguration
     public function publicLoginHistoryEnabled(): bool
     {
         return (bool) $this->config->get('accounts.public_login_history.enabled', true);
+    }
+
+    /**
+     * Return the maximum number of recent login events visible to the public user.
+     */
+    public function publicLoginHistoryDisplayLimit(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.public_login_history.display_limit',
+            50,
+            self::MIN_PUBLIC_LOGIN_HISTORY_DISPLAY_LIMIT,
+            self::MAX_PUBLIC_LOGIN_HISTORY_DISPLAY_LIMIT,
+        );
+    }
+
+    /**
+     * Decide whether old public login events should be deleted by the scheduled cleanup.
+     */
+    public function publicLoginHistoryCleanupEnabled(): bool
+    {
+        return (bool) $this->config->get('accounts.public_login_history.cleanup_enabled', true);
+    }
+
+    /**
+     * Return how many days of public login history should be retained.
+     */
+    public function publicLoginHistoryRetentionDays(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.public_login_history.retention_days',
+            90,
+            self::MIN_PUBLIC_LOGIN_HISTORY_RETENTION_DAYS,
+            self::MAX_PUBLIC_LOGIN_HISTORY_RETENTION_DAYS,
+        );
+    }
+
+    /**
+     * Return the scheduler expression for public login history cleanup.
+     */
+    public function publicLoginHistoryCleanupSchedule(): string
+    {
+        $schedule = $this->config->get('accounts.public_login_history.cleanup_schedule', '0 3 * * *');
+
+        return is_string($schedule) && trim($schedule) !== '' ? trim($schedule) : '0 3 * * *';
+    }
+
+    /**
+     * Return the maximum number of old public login events deleted by one cleanup run.
+     */
+    public function publicLoginHistoryCleanupBatchSize(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.public_login_history.cleanup_batch_size',
+            1000,
+            self::MIN_PUBLIC_LOGIN_HISTORY_CLEANUP_BATCH_SIZE,
+            self::MAX_PUBLIC_LOGIN_HISTORY_CLEANUP_BATCH_SIZE,
+        );
     }
 
     /**

@@ -170,6 +170,32 @@ class PublicAccountSecurityTest extends TestCase
             ->assertDontSee('other-new-security-email@example.com');
     }
 
+    public function test_security_page_limits_visible_login_activity_by_configuration(): void
+    {
+        $this->withoutVite();
+        config()->set('accounts.public_login_history.display_limit', 6);
+
+        $user = $this->activeUserWithRecoveryKey();
+
+        $loginEvents = collect(range(1, 7))
+            ->map(fn (int $index): UserLoginEvent => UserLoginEvent::query()->create([
+                'user_id' => $user->getKey(),
+                'ip_address' => "10.8.3.{$index}",
+                'user_agent' => "Limited Security Browser {$index}",
+                'logged_in_at' => now()->subMinutes(20 - $index),
+            ]));
+
+        $oldestVisibleLoginEvent = $loginEvents->sortByDesc('logged_in_at')->slice(5, 1)->firstOrFail();
+        $hiddenLoginEvent = $loginEvents->sortBy('logged_in_at')->firstOrFail();
+
+        $this->actingAs($user)
+            ->get(route('account.security', ['login_activity_page' => 2]))
+            ->assertOk()
+            ->assertSee((string) $oldestVisibleLoginEvent->user_agent)
+            ->assertDontSee((string) $hiddenLoginEvent->user_agent)
+            ->assertDontSee('login_activity_page=3#recent-login-activity', false);
+    }
+
     public function test_initial_recovery_key_generation_stores_only_hash_and_sends_notice(): void
     {
         Notification::fake();

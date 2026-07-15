@@ -34,7 +34,7 @@ final class PublicAccountSecurityController extends PublicThemeController
         return $this->renderThemePage($themeViews, 'account.security', [
             'user' => $user,
             'pendingRecoveryKeyChange' => $this->pendingRecoveryKeyChange($user),
-            'loginEvents' => $this->loginEvents($user),
+            'loginEvents' => $this->loginEvents($user, $authConfig),
             'recoveryKeyChangeRequests' => $this->recoveryKeyChangeRequests($user),
             'recoveryKeyEmailChanges' => $this->recoveryKeyEmailChanges($user),
             'loginHistoryEnabled' => $authConfig->publicLoginHistoryEnabled(),
@@ -74,10 +74,18 @@ final class PublicAccountSecurityController extends PublicThemeController
      *
      * @return LengthAwarePaginator<int, UserLoginEvent>
      */
-    private function loginEvents(User $user): LengthAwarePaginator
+    private function loginEvents(User $user, PublicAuthConfiguration $authConfig): LengthAwarePaginator
     {
+        $visibleLoginEventIds = UserLoginEvent::query()
+            ->where('user_id', $user->getKey())
+            ->latest('logged_in_at')
+            ->limit($authConfig->publicLoginHistoryDisplayLimit())
+            ->pluck('id')
+            ->all();
+
         return UserLoginEvent::query()
             ->where('user_id', $user->getKey())
+            ->whereKey($visibleLoginEventIds)
             ->latest('logged_in_at')
             ->paginate(self::ACTIVITY_PAGE_SIZE, ['*'], 'login_activity_page')
             ->withQueryString()

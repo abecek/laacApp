@@ -410,18 +410,32 @@ Public login events store the related public identity ID, IP address, user agent
 timestamps. Admin login history is represented as `login.succeeded` rows in `admin_user_activity_events`, where
 `created_at` is the login timestamp and request identifiers are stored only as hashes.
 
-Public login history recording is configurable and currently runs during successful public login. The future cleanup
-task should keep only the configured number of newest events per user and run at most once per day.
+Public login history recording is configurable and currently runs during successful public login. The authenticated
+`/account/security` page paginates recent login activity at five rows per page and caps the browsable history to
+`ACCOUNTS_PUBLIC_LOGIN_HISTORY_DISPLAY_LIMIT` newest entries for that user.
 
-Admin login history should always be recorded by future admin authentication. Admin cleanup is configurable and defaults
-to deleting entries older than 30 days.
+Old public login activity is cleaned up by:
 
-Milestone 8.2 should polish the public `/account/security` Recent Login Activity section with:
+```bash
+php artisan accounts:prune-public-login-events
+```
 
-- pagination for authenticated users,
-- configuration for how many login activity entries may be displayed to a user,
-- a configurable retention command and scheduler entry for old public login activity,
-- documentation for the new configuration keys and scheduler behavior.
+The command deletes one bounded batch of `users_login_events` rows older than
+`ACCOUNTS_PUBLIC_LOGIN_HISTORY_RETENTION_DAYS`. It is scheduled when
+`ACCOUNTS_PUBLIC_LOGIN_HISTORY_CLEANUP_ENABLED=true` and runs on
+`ACCOUNTS_PUBLIC_LOGIN_HISTORY_CLEANUP_SCHEDULE`. `ACCOUNTS_PUBLIC_LOGIN_HISTORY_CLEANUP_BATCH_SIZE` controls the
+maximum number of rows deleted in one run.
+
+Admin login history is cleaned up by:
+
+```bash
+php artisan accounts:prune-admin-login-events
+```
+
+The command deletes one bounded batch of old `login.succeeded` rows from `admin_user_activity_events`. It intentionally
+leaves non-login admin audit events intact. It is scheduled when `ACCOUNTS_ADMIN_LOGIN_HISTORY_CLEANUP_ENABLED=true`,
+runs on `ACCOUNTS_ADMIN_LOGIN_HISTORY_CLEANUP_SCHEDULE`, uses `ACCOUNTS_ADMIN_LOGIN_HISTORY_RETENTION_DAYS` for the
+cutoff, and caps one run with `ACCOUNTS_ADMIN_LOGIN_HISTORY_CLEANUP_BATCH_SIZE`.
 
 ## Account Activity File Log
 

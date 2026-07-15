@@ -195,7 +195,7 @@
                 @if ($allowsAttachments)
                     <input
                         class="mt-4 block w-full text-sm text-stone-200 file:mr-4 file:rounded file:border-0
-                            file:bg-amber-400 file:px-4 file:py-2 file:font-semibold file:text-stone-950
+                            file:cursor-pointer file:bg-amber-400 file:px-4 file:py-2 file:font-semibold file:text-stone-950
                             hover:file:bg-amber-300"
                         type="file"
                         wire:model="attachmentFiles"

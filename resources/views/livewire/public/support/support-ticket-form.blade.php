@@ -21,7 +21,14 @@
 
             @if ($ticketReference !== null)
                 <p class="mt-2">
-                    Reference: <span class="font-semibold">{{ $ticketReference }}</span>
+                    Reference:
+                    @if ($ticketUrl !== null)
+                        <a class="font-semibold text-amber-300 transition hover:text-amber-200" href="{{ $ticketUrl }}">
+                            {{ $ticketReference }}
+                        </a>
+                    @else
+                        <span class="font-semibold">{{ $ticketReference }}</span>
+                    @endif
                 </p>
             @endif
         </div>
@@ -168,7 +175,7 @@
             @if ($allowsAttachments)
                 <input
                     class="mt-4 block w-full text-sm text-stone-200 file:mr-4 file:rounded file:border-0
-                        file:bg-amber-400 file:px-4 file:py-2 file:font-semibold file:text-stone-950
+                        file:cursor-pointer file:bg-amber-400 file:px-4 file:py-2 file:font-semibold file:text-stone-950
                         hover:file:bg-amber-300"
                     type="file"
                     wire:model="attachmentFiles"

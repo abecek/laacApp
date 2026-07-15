@@ -18,6 +18,14 @@
         --laac-scrollbar-thumb-hover-color: rgb(252 211 77 / 0.9);
         --laac-scrollbar-firefox-thumb-color: rgb(217 119 6 / 0.7);
     }
+
+    :where(a[href], button:not(:disabled), [role='button'], summary, label[for]) {
+        cursor: pointer;
+    }
+
+    :where(button:disabled, input:disabled, select:disabled, textarea:disabled) {
+        cursor: not-allowed;
+    }
 }
 
 @layer components {

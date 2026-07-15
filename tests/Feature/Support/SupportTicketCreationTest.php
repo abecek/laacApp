@@ -31,7 +31,8 @@ class SupportTicketCreationTest extends TestCase
             ->set('gamePositionZ', '7')
             ->call('submit')
             ->assertHasNoErrors()
-            ->assertSet('ticketReference', 'ST-000001');
+            ->assertSet('ticketReference', 'ST-000001')
+            ->assertSet('ticketUrl', null);
 
         $ticket = SupportTicket::query()->firstOrFail();
 
@@ -63,7 +64,7 @@ class SupportTicketCreationTest extends TestCase
 
         $this->actingAs($user);
 
-        Livewire::test(SupportTicketForm::class, ['mode' => 'account'])
+        $component = Livewire::test(SupportTicketForm::class, ['mode' => 'account'])
             ->set('category', 'account_access')
             ->set('subject', 'My account page fails')
             ->set('messageBody', 'The account page fails to load correctly after I sign in.')
@@ -81,6 +82,11 @@ class SupportTicketCreationTest extends TestCase
         $this->assertSame(SupportTicketStatus::WaitingAdmin, $ticket->status);
         $this->assertNull($ticket->priority);
         $this->assertDatabaseCount('support_ticket_attachments', 2);
+
+        $component
+            ->assertSet('ticketReference', $ticket->reference())
+            ->assertSet('ticketUrl', route('account.support.show', $ticket))
+            ->assertSeeHtml('href="'.route('account.support.show', $ticket).'"');
 
         SupportTicketAttachment::query()->each(function (SupportTicketAttachment $attachment): void {
             Storage::disk('local')->assertExists($attachment->path);

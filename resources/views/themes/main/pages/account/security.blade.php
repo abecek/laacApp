@@ -36,7 +36,7 @@
                     Change Password
                 </a>
                 <div class="rounded border border-stone-700 p-3 text-stone-400">
-                    2FA is not part of this milestone.
+                    2FA placeholder
                 </div>
             </div>
         </div>

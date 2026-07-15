@@ -47,16 +47,18 @@ class VerifyPublicUserEmail
         }
 
         /** @var User $verifiedUser */
-        $verifiedUser = $this->databaseManager->connection('app')->transaction(function () use ($user, $token): User {
-            $token->forceFill(['used_at' => now()])->save();
+        $verifiedUser = $this->databaseManager->connection('app')->transaction(
+            function () use ($user, $token): User {
+                $token->forceFill(['used_at' => now()])->save();
 
-            $user->forceFill([
-                'status' => PublicUserStatus::Active,
-                'email_verified_at' => now(),
-            ])->save();
+                $user->forceFill([
+                    'status' => PublicUserStatus::Active,
+                    'email_verified_at' => now(),
+                ])->save();
 
-            return $user->refresh();
-        });
+                return $user->refresh();
+            }
+        );
 
         $this->accountLogger->emailVerified($verifiedUser);
 

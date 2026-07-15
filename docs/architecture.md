@@ -61,6 +61,25 @@ Every non-trivial public, protected, and private method should have a short PHPD
 
 Simple getters and setters may omit PHPDoc when their purpose is completely obvious from the method name and signature. Middleware, services, actions, DTOs, value objects, adapters, and domain/application classes should generally include useful method summaries because those classes define the conventions future work will follow.
 
+Eloquent models should include class-level `@property` annotations for persisted attributes that are read through model properties. This keeps IDEs and static tooling away from "property accessed via magic method" warnings and makes casts/nullability explicit. Keep these annotations in sync when adding columns, casts, or nullable fields.
+
+Example:
+
+```php
+/**
+ * @property int $id
+ * @property int $user_id
+ * @property string $old_email
+ * @property string $new_email
+ * @property string $report_token_hash
+ * @property Carbon $changed_at
+ * @property string|null $ip_address
+ * @property string|null $user_agent
+ * @property int|null $support_ticket_id
+ * @property Carbon|null $reported_at
+ */
+```
+
 ## Documentation Maintenance
 
 Every major milestone must end with a documentation review against the implemented code. The review should update

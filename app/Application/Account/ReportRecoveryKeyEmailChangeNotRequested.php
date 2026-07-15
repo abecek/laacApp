@@ -32,9 +32,11 @@ final readonly class ReportRecoveryKeyEmailChangeNotRequested
      */
     public function report(UserRecoveryKeyEmailChange $emailChange): SupportTicket
     {
-        if ($emailChange->support_ticket_id !== null) {
+        $supportTicketId = $emailChange->getAttribute('support_ticket_id');
+
+        if ($supportTicketId !== null) {
             /** @var SupportTicket $ticket */
-            $ticket = SupportTicket::query()->findOrFail($emailChange->support_ticket_id);
+            $ticket = SupportTicket::query()->findOrFail($supportTicketId);
 
             return $ticket;
         }

@@ -20,6 +20,7 @@ use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketGuestAccessToken;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
@@ -74,10 +75,12 @@ class PublicRecoveryKeyEmailChangeTest extends TestCase
         $this->assertNotNull($user->getAttribute('recovery_key_last_used_at'));
 
         $emailChange = UserRecoveryKeyEmailChange::query()->firstOrFail();
+        $changedAt = $emailChange->changed_at;
         $this->assertSame($user->getKey(), $emailChange->user_id);
         $this->assertSame($oldEmail, $emailChange->old_email);
         $this->assertSame($newEmail, $emailChange->new_email);
         $this->assertNull($emailChange->support_ticket_id);
+        $this->assertInstanceOf(Carbon::class, $changedAt);
         $this->assertSame(1, UserEmailVerificationToken::query()->where('user_id', $user->getKey())->count());
         $this->assertSame(0, SupportTicket::query()->count());
         $this->assertSame(0, SupportTicketGuestAccessToken::query()->count());
@@ -91,7 +94,7 @@ class PublicRecoveryKeyEmailChangeTest extends TestCase
             ->assertSee('Report Email Change')
             ->assertSee($oldEmail)
             ->assertSee($newEmail)
-            ->assertSee($emailChange->changed_at->format('Y-m-d H:i:s T'));
+            ->assertSee($changedAt->format('Y-m-d H:i:s T'));
     }
 
     public function test_old_mailbox_report_link_creates_recovery_key_email_change_security_ticket(): void

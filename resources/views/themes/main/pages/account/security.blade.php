@@ -1,5 +1,6 @@
 @php
     /** @var \Illuminate\Pagination\LengthAwarePaginator<int, \App\Models\Auth\UserRecoveryKeyChangeRequest> $recoveryKeyChangeRequests */
+    /** @var \Illuminate\Pagination\LengthAwarePaginator<int, \App\Models\Auth\UserRecoveryKeyEmailChange> $recoveryKeyEmailChanges */
     /** @var \Illuminate\Pagination\LengthAwarePaginator<int, \App\Models\Auth\UserLoginEvent> $loginEvents */
 @endphp
 
@@ -41,57 +42,6 @@
         </div>
     </div>
 
-    <div id="recovery-key-change-requests" class="scroll-mt-6 rounded border border-stone-700 bg-stone-900/80 p-4">
-        <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">Recovery Key Change Requests</h2>
-
-        @if ($recoveryKeyChangeRequests->isEmpty())
-            <p class="mt-4 text-sm text-stone-400">No recovery key change requests have been recorded yet.</p>
-        @else
-            <div class="mt-4 overflow-x-auto">
-                <table class="w-full min-w-full text-left text-sm">
-                    <thead class="text-stone-400">
-                        <tr>
-                            <th class="border-b border-stone-700 py-2 pr-4 font-medium">Request</th>
-                            <th class="border-b border-stone-700 py-2 pr-4 font-medium">Status</th>
-                            <th class="border-b border-stone-700 py-2 pr-4 font-medium">Requested at</th>
-                            <th class="border-b border-stone-700 py-2 pr-4 font-medium">Activates at</th>
-                            <th class="border-b border-stone-700 py-2 pr-4 font-medium">Activated at</th>
-                            <th class="border-b border-stone-700 py-2 font-medium">Cancelled at</th>
-                        </tr>
-                    </thead>
-                    <tbody class="text-stone-200">
-                        @foreach ($recoveryKeyChangeRequests as $changeRequest)
-                            <tr>
-                                <td class="border-b border-stone-800 py-2 pr-4">
-                                    #{{ $changeRequest->getKey() }}
-                                </td>
-                                <td class="border-b border-stone-800 py-2 pr-4">
-                                    {{ ucfirst((string) $changeRequest->getRawOriginal('status')) }}
-                                </td>
-                                <td class="border-b border-stone-800 py-2 pr-4">
-                                    {{ $changeRequest->requested_at?->format('Y-m-d H:i:s T') }}
-                                </td>
-                                <td class="border-b border-stone-800 py-2 pr-4">
-                                    {{ $changeRequest->activates_at?->format('Y-m-d H:i:s T') ?? 'None' }}
-                                </td>
-                                <td class="border-b border-stone-800 py-2 pr-4">
-                                    {{ $changeRequest->activated_at?->format('Y-m-d H:i:s T') ?? 'None' }}
-                                </td>
-                                <td class="border-b border-stone-800 py-2">
-                                    {{ $changeRequest->cancelled_at?->format('Y-m-d H:i:s T') ?? 'None' }}
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="mt-4">
-                {{ $recoveryKeyChangeRequests->links('themes.main.pagination.simple') }}
-            </div>
-        @endif
-    </div>
-
     <div id="recent-login-activity" class="scroll-mt-6 rounded border border-stone-700 bg-stone-900/80 p-4">
         <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">Recent Login Activity</h2>
 
@@ -100,7 +50,7 @@
         @elseif ($loginEvents->isEmpty())
             <p class="mt-4 text-sm text-stone-400">No login activity has been recorded yet.</p>
         @else
-            <div class="mt-4 overflow-x-auto">
+            <div class="theme-scrollbar mt-4 overflow-x-auto">
                 <table class="w-full min-w-full text-left text-sm">
                     <thead class="text-stone-400">
                         <tr>
@@ -127,6 +77,113 @@
 
             <div class="mt-4">
                 {{ $loginEvents->links('themes.main.pagination.simple') }}
+            </div>
+        @endif
+    </div>
+
+    <div id="recovery-key-change-requests" class="scroll-mt-6 rounded border border-stone-700 bg-stone-900/80 p-4">
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">Recovery Key Change Requests</h2>
+
+        @if ($recoveryKeyChangeRequests->isEmpty())
+            <p class="mt-4 text-sm text-stone-400">No recovery key change requests have been recorded yet.</p>
+        @else
+            <div class="theme-scrollbar mt-4 overflow-x-auto">
+                <table class="w-full min-w-full text-left text-sm">
+                    <thead class="text-stone-400">
+                    <tr>
+                        <th class="border-b border-stone-700 py-2 pr-4 font-medium">Request</th>
+                        <th class="border-b border-stone-700 py-2 pr-4 font-medium">Status</th>
+                        <th class="border-b border-stone-700 py-2 pr-4 font-medium">Requested at</th>
+                        <th class="border-b border-stone-700 py-2 pr-4 font-medium">Activates at</th>
+                        <th class="border-b border-stone-700 py-2 pr-4 font-medium">Activated at</th>
+                        <th class="border-b border-stone-700 py-2 font-medium">Cancelled at</th>
+                    </tr>
+                    </thead>
+                    <tbody class="text-stone-200">
+                    @foreach ($recoveryKeyChangeRequests as $changeRequest)
+                        <tr>
+                            <td class="border-b border-stone-800 py-2 pr-4">
+                                #{{ $changeRequest->getKey() }}
+                            </td>
+                            <td class="border-b border-stone-800 py-2 pr-4">
+                                {{ ucfirst((string) $changeRequest->getRawOriginal('status')) }}
+                            </td>
+                            <td class="border-b border-stone-800 py-2 pr-4">
+                                {{ $changeRequest->requested_at?->format('Y-m-d H:i:s T') }}
+                            </td>
+                            <td class="border-b border-stone-800 py-2 pr-4">
+                                {{ $changeRequest->activates_at?->format('Y-m-d H:i:s T') ?? 'None' }}
+                            </td>
+                            <td class="border-b border-stone-800 py-2 pr-4">
+                                {{ $changeRequest->activated_at?->format('Y-m-d H:i:s T') ?? 'None' }}
+                            </td>
+                            <td class="border-b border-stone-800 py-2">
+                                {{ $changeRequest->cancelled_at?->format('Y-m-d H:i:s T') ?? 'None' }}
+                            </td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mt-4">
+                {{ $recoveryKeyChangeRequests->links('themes.main.pagination.simple') }}
+            </div>
+        @endif
+    </div>
+
+    <div id="recovery-key-email-changes" class="scroll-mt-6 rounded border border-stone-700 bg-stone-900/80 p-4">
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">Recovery Key Email Changes</h2>
+
+        @if ($recoveryKeyEmailChanges->isEmpty())
+            <p class="mt-4 text-sm text-stone-400">No recovery key email changes have been recorded yet.</p>
+        @else
+            <div class="theme-scrollbar mt-4 overflow-x-auto">
+                <table class="w-full min-w-full text-left text-sm">
+                    <thead class="text-stone-400">
+                    <tr>
+                        <th class="border-b border-stone-700 py-2 pr-4 font-medium">Previous email</th>
+                        <th class="border-b border-stone-700 py-2 pr-4 font-medium">New email</th>
+                        <th class="border-b border-stone-700 py-2 pr-4 font-medium">Changed at</th>
+                        <th class="border-b border-stone-700 py-2 pr-4 font-medium">Reported at</th>
+                        <th class="border-b border-stone-700 py-2 font-medium">Security ticket</th>
+                    </tr>
+                    </thead>
+                    <tbody class="text-stone-200">
+                    @foreach ($recoveryKeyEmailChanges as $emailChange)
+                        <tr>
+                            <td class="border-b border-stone-800 py-2 pr-4">
+                                {{ $emailChange->old_email }}
+                            </td>
+                            <td class="border-b border-stone-800 py-2 pr-4">
+                                {{ $emailChange->new_email }}
+                            </td>
+                            <td class="border-b border-stone-800 py-2 pr-4">
+                                {{ $emailChange->changed_at?->format('Y-m-d H:i:s T') }}
+                            </td>
+                            <td class="border-b border-stone-800 py-2 pr-4">
+                                {{ $emailChange->reported_at?->format('Y-m-d H:i:s T') ?? 'None' }}
+                            </td>
+                            <td class="border-b border-stone-800 py-2">
+                                @if ($emailChange->support_ticket_id === null)
+                                    None
+                                @else
+                                    <a
+                                        class="font-medium text-amber-300 transition hover:text-amber-200"
+                                        href="{{ route('account.support.show', $emailChange->support_ticket_id) }}"
+                                    >
+                                        #{{ $emailChange->support_ticket_id }}
+                                    </a>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mt-4">
+                {{ $recoveryKeyEmailChanges->links('themes.main.pagination.simple') }}
             </div>
         @endif
     </div>

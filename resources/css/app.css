@@ -7,3 +7,46 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+@layer base {
+    :root {
+        --laac-scrollbar-size: 0.625rem;
+        --laac-scrollbar-radius: 9999px;
+        --laac-scrollbar-border-size: 2px;
+        --laac-scrollbar-track-color: rgb(28 25 23 / 0.95);
+        --laac-scrollbar-thumb-color: rgb(217 119 6 / 0.75);
+        --laac-scrollbar-thumb-hover-color: rgb(252 211 77 / 0.9);
+        --laac-scrollbar-firefox-thumb-color: rgb(217 119 6 / 0.7);
+    }
+}
+
+@layer components {
+    .theme-scrollbar {
+        scrollbar-color: var(--laac-scrollbar-firefox-thumb-color) var(--laac-scrollbar-track-color);
+        scrollbar-width: thin;
+    }
+
+    .theme-scrollbar::-webkit-scrollbar {
+        width: var(--laac-scrollbar-size);
+        height: var(--laac-scrollbar-size);
+    }
+
+    .theme-scrollbar::-webkit-scrollbar-track {
+        border-radius: var(--laac-scrollbar-radius);
+        background: var(--laac-scrollbar-track-color);
+    }
+
+    .theme-scrollbar::-webkit-scrollbar-thumb {
+        border: var(--laac-scrollbar-border-size) solid var(--laac-scrollbar-track-color);
+        border-radius: var(--laac-scrollbar-radius);
+        background: var(--laac-scrollbar-thumb-color);
+    }
+
+    .theme-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: var(--laac-scrollbar-thumb-hover-color);
+    }
+
+    .theme-scrollbar::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+}

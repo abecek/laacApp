@@ -10,6 +10,7 @@ use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
 use App\Models\Auth\UserLoginEvent;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
+use App\Models\Auth\UserRecoveryKeyEmailChange;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -33,8 +34,9 @@ final class PublicAccountSecurityController extends PublicThemeController
         return $this->renderThemePage($themeViews, 'account.security', [
             'user' => $user,
             'pendingRecoveryKeyChange' => $this->pendingRecoveryKeyChange($user),
-            'recoveryKeyChangeRequests' => $this->recoveryKeyChangeRequests($user),
             'loginEvents' => $this->loginEvents($user),
+            'recoveryKeyChangeRequests' => $this->recoveryKeyChangeRequests($user),
+            'recoveryKeyEmailChanges' => $this->recoveryKeyEmailChanges($user),
             'loginHistoryEnabled' => $authConfig->publicLoginHistoryEnabled(),
             'recoveryKeyChangeMode' => $authConfig->recoveryKeyChangeMode(),
         ]);
@@ -80,5 +82,18 @@ final class PublicAccountSecurityController extends PublicThemeController
             ->paginate(self::ACTIVITY_PAGE_SIZE, ['*'], 'login_activity_page')
             ->withQueryString()
             ->fragment('recent-login-activity');
+    }
+
+    /**
+     * @return LengthAwarePaginator<int, UserRecoveryKeyEmailChange>
+     */
+    private function recoveryKeyEmailChanges(User $user): LengthAwarePaginator
+    {
+        return UserRecoveryKeyEmailChange::query()
+            ->where('user_id', $user->getKey())
+            ->latest('changed_at')
+            ->paginate(self::ACTIVITY_PAGE_SIZE, ['*'], 'recovery_key_email_changes_page')
+            ->withQueryString()
+            ->fragment('recovery-key-email-changes');
     }
 }

@@ -8,7 +8,20 @@ use App\Models\Support\SupportTicket;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $user_id
+ * @property string $old_email
+ * @property string $new_email
+ * @property string $report_token_hash
+ * @property Carbon $changed_at
+ * @property string|null $ip_address
+ * @property string|null $user_agent
+ * @property int|null $support_ticket_id
+ * @property Carbon|null $reported_at
+ */
 class UserRecoveryKeyEmailChange extends Model
 {
     protected $connection = 'app';

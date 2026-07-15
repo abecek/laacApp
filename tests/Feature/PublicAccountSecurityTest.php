@@ -21,6 +21,7 @@ use App\Livewire\Public\Account\SecurityRecoveryKeyForm;
 use App\Models\AdminUser;
 use App\Models\Auth\UserLoginEvent;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
+use App\Models\Auth\UserRecoveryKeyEmailChange;
 use App\Models\Support\SupportTicket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -96,23 +97,56 @@ class PublicAccountSecurityTest extends TestCase
             'activates_at' => now()->addDay(),
         ]);
 
+        $emailChanges = collect(range(1, 6))
+            ->map(fn (int $index): UserRecoveryKeyEmailChange => UserRecoveryKeyEmailChange::query()->create([
+                'user_id' => $user->getKey(),
+                'old_email' => "old-security-email-{$index}@example.com",
+                'new_email' => "new-security-email-{$index}@example.com",
+                'report_token_hash' => hash('sha256', "report-token-{$index}"),
+                'changed_at' => now()->subMinutes(10 - $index),
+                'ip_address' => "10.9.1.{$index}",
+                'user_agent' => "Recovery Email Browser {$index}",
+            ]));
+        UserRecoveryKeyEmailChange::query()->create([
+            'user_id' => $otherUser->getKey(),
+            'old_email' => 'other-old-security-email@example.com',
+            'new_email' => 'other-new-security-email@example.com',
+            'report_token_hash' => hash('sha256', 'other-report-token'),
+            'changed_at' => now(),
+        ]);
+
         $oldestLoginEvent = $loginEvents->sortBy('logged_in_at')->firstOrFail();
         $latestLoginEvent = $loginEvents->sortByDesc('logged_in_at')->firstOrFail();
         $oldestChangeRequest = $changeRequests->sortBy('requested_at')->firstOrFail();
         $latestChangeRequest = $changeRequests->sortByDesc('requested_at')->firstOrFail();
+        $oldestEmailChange = $emailChanges->sortBy('changed_at')->firstOrFail();
+        $latestEmailChange = $emailChanges->sortByDesc('changed_at')->firstOrFail();
+        $securityTicket = SupportTicket::factory()->create([
+            'public_user_id' => $user->getKey(),
+            'subject' => 'Recovery key email change security ticket',
+        ]);
+        $latestEmailChange->forceFill([
+            'support_ticket_id' => $securityTicket->getKey(),
+            'reported_at' => now(),
+        ])->save();
 
         $this->actingAs($user)
             ->get(route('account.security'))
             ->assertOk()
-            ->assertSee('Recovery Key Change Requests')
             ->assertSee('Recent Login Activity')
+            ->assertSee('Recovery Key Change Requests')
+            ->assertSee('Recovery Key Email Changes')
             ->assertSee('recovery_key_changes_page=2#recovery-key-change-requests', false)
             ->assertSee('login_activity_page=2#recent-login-activity', false)
+            ->assertSee('recovery_key_email_changes_page=2#recovery-key-email-changes', false)
             ->assertSee('#'.$latestChangeRequest->getKey())
-            ->assertDontSee('#'.$oldestChangeRequest->getKey())
+            ->assertSee((string) $latestEmailChange->new_email)
+            ->assertSee(route('account.support.show', $securityTicket), false)
+            ->assertDontSee((string) $oldestEmailChange->new_email)
             ->assertSee((string) $latestLoginEvent->user_agent)
             ->assertDontSee((string) $oldestLoginEvent->user_agent)
-            ->assertDontSee('Other Security Browser');
+            ->assertDontSee('Other Security Browser')
+            ->assertDontSee('other-new-security-email@example.com');
 
         $this->actingAs($user)
             ->get(route('account.security', ['recovery_key_changes_page' => 2]))
@@ -127,6 +161,13 @@ class PublicAccountSecurityTest extends TestCase
             ->assertSee((string) $oldestLoginEvent->user_agent)
             ->assertSee('#'.$latestChangeRequest->getKey())
             ->assertDontSee('Other Security Browser');
+
+        $this->actingAs($user)
+            ->get(route('account.security', ['recovery_key_email_changes_page' => 2]))
+            ->assertOk()
+            ->assertSee((string) $oldestEmailChange->new_email)
+            ->assertSee((string) $latestLoginEvent->user_agent)
+            ->assertDontSee('other-new-security-email@example.com');
     }
 
     public function test_initial_recovery_key_generation_stores_only_hash_and_sends_notice(): void

@@ -34,9 +34,15 @@ return [
     |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    'lifetime' => (int) env(
+        'ACCOUNTS_PUBLIC_SESSION_LIFETIME_MINUTES',
+        env('SESSION_LIFETIME', 120),
+    ),
 
-    'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
+    'expire_on_close' => env(
+        'ACCOUNTS_PUBLIC_SESSION_EXPIRE_ON_CLOSE',
+        env('SESSION_EXPIRE_ON_CLOSE', false),
+    ),
 
     /*
     |--------------------------------------------------------------------------

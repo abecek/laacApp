@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Application\Auth\PublicAuthConfiguration;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\Consent\AgreementKey;
 use App\Livewire\Public\Auth\LoginForm;
@@ -63,6 +64,23 @@ class PublicLoginPageTest extends TestCase
         $this->assertDatabaseHas('users_login_events', [
             'user_id' => $user->getKey(),
         ]);
+    }
+
+    public function test_public_session_configuration_is_normalized(): void
+    {
+        config()->set('accounts.session.lifetime_minutes', 1440);
+        config()->set('accounts.session.expire_on_close', true);
+
+        $authConfig = app(PublicAuthConfiguration::class);
+
+        $this->assertSame(1440, $authConfig->publicSessionLifetimeMinutes());
+        $this->assertTrue($authConfig->publicSessionExpireOnClose());
+
+        config()->set('accounts.session.lifetime_minutes', 1);
+        $this->assertSame(5, $authConfig->publicSessionLifetimeMinutes());
+
+        config()->set('accounts.session.lifetime_minutes', 20_000);
+        $this->assertSame(10_080, $authConfig->publicSessionLifetimeMinutes());
     }
 
     public function test_login_can_redirect_to_safe_explicit_target_and_clear_stale_intended_url(): void

@@ -95,6 +95,17 @@ identifier.
 Successful login regenerates the session when a session store is available. Logout is handled through a POST route,
 invalidates the session, and regenerates the CSRF token.
 
+Public web session lifetime is configurable through the account-level session settings:
+
+```dotenv
+ACCOUNTS_PUBLIC_SESSION_LIFETIME_MINUTES=120
+ACCOUNTS_PUBLIC_SESSION_EXPIRE_ON_CLOSE=false
+```
+
+These values feed Laravel's standard session middleware. The lifetime is an idle timeout in minutes. The expire-on-close
+flag controls whether browser-close sessions should be requested from the client side. The legacy `SESSION_LIFETIME` and
+`SESSION_EXPIRE_ON_CLOSE` variables remain supported as fallbacks for Laravel compatibility.
+
 The public sidebar is auth-aware. Guests see a red `Guest` account badge plus `Login` and `Register account`.
 Authenticated public users see a green `Logged In` account badge plus `My Account` and a POST `Logout` action.
 `My Account` links to the authenticated public account dashboard, which then links to profile and password management.

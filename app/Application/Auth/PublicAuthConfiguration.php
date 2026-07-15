@@ -52,6 +52,10 @@ final readonly class PublicAuthConfiguration
 
     private const int MAX_FAILED_LOGIN_DECAY_SECONDS = 86_400;
 
+    private const int MIN_PUBLIC_SESSION_LIFETIME_MINUTES = 5;
+
+    private const int MAX_PUBLIC_SESSION_LIFETIME_MINUTES = 10_080;
+
     private const int MIN_PUBLIC_LOGIN_HISTORY_DISPLAY_LIMIT = 5;
 
     private const int MAX_PUBLIC_LOGIN_HISTORY_DISPLAY_LIMIT = 500;
@@ -180,6 +184,27 @@ final readonly class PublicAuthConfiguration
             self::MIN_FAILED_LOGIN_DECAY_SECONDS,
             self::MAX_FAILED_LOGIN_DECAY_SECONDS,
         );
+    }
+
+    /**
+     * Return how many idle minutes a public web session may remain valid.
+     */
+    public function publicSessionLifetimeMinutes(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.session.lifetime_minutes',
+            120,
+            self::MIN_PUBLIC_SESSION_LIFETIME_MINUTES,
+            self::MAX_PUBLIC_SESSION_LIFETIME_MINUTES,
+        );
+    }
+
+    /**
+     * Decide whether public web sessions should expire when the browser closes.
+     */
+    public function publicSessionExpireOnClose(): bool
+    {
+        return (bool) $this->config->get('accounts.session.expire_on_close', false);
     }
 
     /**

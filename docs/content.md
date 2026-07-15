@@ -109,3 +109,123 @@ This milestone does not include:
 - tags
 - SEO or OpenGraph metadata
 - game database integration
+
+## Planned CMS Direction
+
+The planned CMS should remain a structured content editor, not a full page builder. Its first admin-managed use cases are news and changelog entries, with later reuse for the downloads page body. Server rules are intentionally excluded from the generic content entry model because they have agreement-specific versioning and acceptance requirements.
+
+Milestone 9.0 should introduce Filament CRUD for news and changelog content. The preferred editor is the native Filament `RichEditor`, because the CMS needs HTML/WYSIWYG authoring for individual content bodies, but does not need a full custom block/page-builder system. If the native editor later proves too limited, a richer Tiptap-based editor can be evaluated separately.
+
+Rich text content must be rendered through one shared sanitizer/renderer. Public Blade views should not output stored rich text directly with scattered raw HTML statements. The public theme should provide a shared `.content-body` styling surface so rich content remains visually consistent with the site.
+
+### Planned Content Model
+
+The CMS should support translated versions as separate records linked by a shared group. Avoid storing all translations as JSON inside one row for the initial implementation.
+
+Planned structure:
+
+```text
+content_groups
+- id
+- type
+- created_at
+- updated_at
+
+content_entries
+- id
+- group_id
+- type
+- locale
+- category_id nullable
+- status
+- title
+- slug nullable
+- excerpt nullable
+- body
+- published_at nullable
+- created_by_admin_user_id nullable
+- updated_by_admin_user_id nullable
+- created_at
+- updated_at
+```
+
+Content type rules:
+
+- `news`: multiple entries, localized slug required.
+- `changelog`: multiple entries, localized slug required or generated.
+- `downloads`: singleton-style body per locale, planned for a later milestone.
+- `server_rules`: not stored as generic content entries.
+
+### Locale And Fallback
+
+Content locales should be configurable:
+
+```dotenv
+CONTENT_LOCALES=en,pl
+CONTENT_DEFAULT_LOCALE=en
+CONTENT_FALLBACK_LOCALE=en
+```
+
+English is the default fallback language unless configuration says otherwise. Public content lookup should first try the active locale, then fall back to the configured fallback locale. Fallback must only use published content whose publication date is active. If neither the active locale nor fallback locale has a published entry, the page should return `404`.
+
+Admin UI should make translation state visible for each content group, for example:
+
+- `en`: published/edit
+- `pl`: draft/edit
+- missing locales: create translation
+
+Useful admin actions:
+
+- create missing translation
+- copy content from another locale
+- publish now
+- schedule publication
+- unpublish
+- preview draft or scheduled content
+
+### Publishing Workflow
+
+Planned statuses:
+
+```text
+draft
+published
+scheduled
+```
+
+Public pages should show only entries that are effectively published. Scheduled content should become visible when `published_at <= now()`.
+
+Preview should be admin-only and should render through the public theme so admins can verify the final presentation before publishing.
+
+### Permissions And Audit
+
+Planned permissions should be scoped by content type and action, for example:
+
+```text
+content.news.view
+content.news.create
+content.news.update
+content.news.publish
+content.news.delete
+
+content.changelog.view
+content.changelog.create
+content.changelog.update
+content.changelog.publish
+content.changelog.delete
+```
+
+Admin activity logs should record at least create, update, publish, schedule, unpublish, delete, and translation creation actions.
+
+### Server Rules
+
+Server rules should use the shared rich text editing and rendering approach, but they should keep a separate domain model because they include:
+
+- versioned agreement content
+- required and optional agreement types
+- effective versions
+- user acceptance history
+- the accepted version shown in admin/public account views
+- potential forced re-acceptance when a required agreement version changes
+
+The future server rules editor should edit rich text on agreement versions, not generic content entries.

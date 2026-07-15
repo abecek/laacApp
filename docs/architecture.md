@@ -116,6 +116,76 @@ The public theme system starts with the `main` theme and a Blade view resolver. 
 
 The active public theme currently comes from configuration and defaults to `main`. Future child themes should fall back to `main` when they do not provide a requested page, layout, or partial. See `docs/theme-system.md` for the current structure and intentionally deferred work.
 
+## Future Public i18n
+
+The public language switcher in the sticky topbar is currently only a visual placeholder. A future i18n milestone should
+turn it into a real locale switcher for public routes and content.
+
+Initial target languages:
+
+- `en`
+- `pl`
+- `br`
+
+The configured default locale should keep clean, unprefixed URLs. English is the initial default, but the default locale
+must remain configurable. If a deployment changes the default to `pl`, then prefixless public URLs represent Polish
+instead of English. For example, when `en` is the configured default locale:
+
+```text
+/server-rules
+/news
+/account
+```
+
+Non-default locales should use a URL prefix. With default `en`, Polish and Brazilian Portuguese use prefixes:
+
+```text
+/pl/server-rules
+/pl/news
+/pl/account
+/br/server-rules
+```
+
+If the configured default later changes to `pl`, then Polish should move to prefixless URLs and English should become a
+prefixed non-default locale, for example `/en/server-rules`.
+
+Planned configuration:
+
+```dotenv
+PUBLIC_LOCALES=en,pl,br
+PUBLIC_DEFAULT_LOCALE=en
+PUBLIC_FALLBACK_LOCALE=en
+PUBLIC_LOCALE_COOKIE=laac_locale
+PUBLIC_LOCALE_COOKIE_DAYS=365
+```
+
+Locale resolution should prefer the URL prefix over the cookie. A prefixed URL sets the active locale and refreshes the
+locale cookie. A default-locale URL should remain unprefixed; `/en/...` should redirect to `/...` only when `en` is the
+configured default locale. If the configured default is `pl`, then `/pl/...` should redirect to `/...` instead.
+
+For public content and public informational pages, a guest with a non-default locale cookie may be redirected from an
+unprefixed URL to the matching prefixed URL. For example, with `laac_locale=br`, `GET /server-rules` may redirect to
+`/br/server-rules`. This keeps public URLs aligned with rendered content, makes shared links stable, and avoids serving
+different public content from the same URL depending on cookies.
+
+Automatic cookie-based locale redirects should not apply to sensitive or flow-oriented routes such as login,
+registration, account pages, support ticket flows, security/recovery links, POST requests, Livewire/AJAX endpoints, or
+admin routes. Those routes may still use the active URL locale or cookie for translated UI text, but they should avoid
+surprising redirects that could break an in-progress action or a link received by email.
+
+The language switcher should generate canonical target URLs:
+
+- switching to the configured default locale removes the locale prefix;
+- switching to a configured non-default locale adds the locale prefix;
+- admin routes remain outside public locale prefixes;
+- if a content item has a translated equivalent, the switcher should link to that translated item;
+- if no translated equivalent exists, the switcher may link to the locale-specific listing or to the fallback content
+  route according to the content milestone's routing rules.
+
+The locale middleware should call `app()->setLocale($locale)` so Blade translations, validation messages, public content
+lookup, and later localized mail rendering share the same active language decision. Public content fallback should use
+the configured fallback locale, with English as the default fallback unless changed by configuration.
+
 ## Configuration
 
 The Configuration context will manage non-secret application settings in the `app` database in a later milestone. Credentials, SMTP passwords, database passwords, API keys, and other secrets must remain in environment variables and must not be moved into the database or admin UI.

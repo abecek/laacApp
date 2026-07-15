@@ -56,6 +56,28 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Public Sessions
+    |--------------------------------------------------------------------------
+    |
+    | Public web sessions are still handled by Laravel's session middleware.
+    | These account-level aliases make the public session timeout explicit while
+    | falling back to Laravel's standard SESSION_* values for compatibility.
+    |
+    */
+
+    'session' => [
+        'lifetime_minutes' => env(
+            'ACCOUNTS_PUBLIC_SESSION_LIFETIME_MINUTES',
+            env('SESSION_LIFETIME', 120),
+        ),
+        'expire_on_close' => env(
+            'ACCOUNTS_PUBLIC_SESSION_EXPIRE_ON_CLOSE',
+            env('SESSION_EXPIRE_ON_CLOSE', false),
+        ),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Public Password Management
     |--------------------------------------------------------------------------
     |

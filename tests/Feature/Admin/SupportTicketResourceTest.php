@@ -9,6 +9,7 @@ use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Auth\PublicUserStatus;
+use App\Domain\Support\SupportMessageAuthorType;
 use App\Domain\Support\SupportTicketCategoryKey;
 use App\Domain\Support\SupportTicketEmailDeliveryStatus;
 use App\Domain\Support\SupportTicketStatus;
@@ -714,6 +715,30 @@ class SupportTicketResourceTest extends TestCase
 
         Livewire::test(ViewSupportTicket::class, ['record' => $recoveryEmailTicket->getKey()])
             ->assertActionVisible('suspendPublicUser');
+    }
+
+    public function test_external_security_reporter_author_is_highlighted_on_support_ticket_view(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->superAdmin();
+        $ticket = $this->ticketWithMessage();
+        $ticket->messages()->delete();
+        SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => SupportMessageAuthorType::ExternalSecurityReporter,
+            'author_public_user_id' => null,
+            'author_admin_user_id' => null,
+            'body' => 'External reporter message.',
+            'is_internal_note' => false,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
+            ->assertSee('External security reporter')
+            ->assertSee('laac-support-message-author-danger', false);
     }
 
     public function test_admin_can_edit_own_last_reply_within_configured_window(): void

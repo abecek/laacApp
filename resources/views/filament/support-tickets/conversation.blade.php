@@ -54,6 +54,10 @@
         line-height: 1.25rem;
     }
 
+    .laac-support-message-author-danger {
+        color: var(--danger-300);
+    }
+
     .laac-support-message-meta {
         align-items: center;
         color: var(--gray-400);
@@ -254,6 +258,9 @@
                     $systemAuthorType => 'System',
                     default => 'Unknown',
                 };
+                $authorLabelClass = $authorType === $externalSecurityReporterAuthorType
+                    ? 'laac-support-message-author-danger'
+                    : '';
                 $isEditingThisMessage = $livewire->editReplyMsgId === $message->getKey();
                 $emailBadgeClass = null;
                 $emailBadgeLabel = null;
@@ -281,7 +288,7 @@
             <article class="laac-support-message {{ $messageClass }}">
                 <div class="laac-support-message-header">
                     <div class="laac-support-message-author">
-                        <span>{{ $authorLabel }}</span>
+                        <span class="{{ $authorLabelClass }}">{{ $authorLabel }}</span>
 
                         @if ($message->is_internal_note)
                             <span class="laac-support-badge laac-support-badge-info">Internal note</span>

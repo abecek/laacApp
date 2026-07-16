@@ -365,6 +365,21 @@ logins and logs out already-authenticated suspended users on their next request.
 current account email address. When there is an open recovery-key email-change security report, the previous mailbox
 also receives a suspension notice with a tokenized link to the external reporter thread.
 
+Deferred compromised-account support polish:
+
+- Tokenized security links should eventually bypass suspended-session logout handling. Reproduction scenario: log in as
+  a public user, trigger a tokenized recovery-key change or recovery-key email-change report link, suspend that user as
+  admin, then open `/recovery-key/change/{changeRequest}/report/{token}`,
+  `/recovery-key/email-change/{emailChange}/report/{token}`, or `/support/thread/{ticket}/{token}` in the same browser
+  session. Current behavior may first log out the suspended session and show the suspension message; a future polish
+  should allow the tokenized external security flow to render immediately while account routes continue to enforce
+  logout.
+- Expired or invalid external support thread tokens should get a clearer public-theme error page. Reproduction
+  scenario: create a guest-thread or external-security-reporter support token, expire or revoke it, then open
+  `/support/thread/{ticket}/{token}`. Current behavior rejects access, but a future polish should show a dedicated
+  explanation such as "This support thread link has expired" with guidance to use the latest support email link or
+  contact support.
+
 ## Operations Automation
 
 Milestone 7.3 adds support operations automation through Laravel Scheduler and dedicated Artisan commands. Production

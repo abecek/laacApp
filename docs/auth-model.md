@@ -509,6 +509,35 @@ recovery keys. Neutral public flows such as forgot-password and activation resen
 such as `emailHash` or `identifierHash` and whether an email was actually sent, but the public HTTP response must remain
 neutral.
 
+## Deferred Secret Hashing Hardening
+
+Laravel-managed public and admin passwords use Laravel's configured password hasher. Bcrypt/Argon hashes include their
+own per-hash salt, so the planned application secret below is not a replacement for password hashing and must not be
+used to build custom password hashes.
+
+Several LAAC lookup values are currently deterministic SHA-256 hashes, for example one-time URL token hashes, support
+guest-thread token hashes, contact-email hashes, IP/user-agent hashes, and rate-limit identifiers. High-entropy random
+tokens remain difficult to brute-force even when stored as unsalted SHA-256 hashes, but a database leak would still
+expose deterministic hashes for lower-entropy identifiers such as emails, IP addresses, and user agents. A future
+security hardening milestone should introduce an application-level secret pepper for these deterministic hashes.
+
+Planned rules:
+
+- add a dedicated secret such as `LAAC_HASH_PEPPER` or context-specific secrets to `.env.example`,
+- read the real value only from `.env`/runtime configuration, never from the database,
+- avoid storing or editing this secret through the admin panel,
+- use keyed hashing, for example HMAC-SHA-256, for deterministic lookup hashes where equality queries are required,
+- define a migration/rotation strategy before changing existing stored hash columns,
+- keep Laravel password hashing and recovery-key password-hasher output separate from this deterministic lookup-hash
+  pepper,
+- if a future admin settings/security page exists, show a prominent warning when the deployment still uses a known
+  default/example pepper value,
+- do not print the real pepper value in admin UI, logs, diagnostics, activity context, or support tickets.
+
+Using a committed/default pepper in production would be a security issue for a public deployment because anyone with the
+source or example environment could precompute or compare deterministic hashes after a database leak. Production
+deployments must generate their own secret value and keep it outside version control.
+
 ## Not Implemented Yet
 
 The current auth foundation does not include:
@@ -517,5 +546,6 @@ The current auth foundation does not include:
 - 2FA enrollment or challenge screens
 - recovery-key password reset or full account takeover recovery beyond delayed key rotation and emergency email change
 - automatic temporary account restrictions after security reports beyond manual admin suspension
+- application-level pepper/HMAC hardening for deterministic token and identifier hashes
 - game-server kick integration for restricted accounts
 - real TFS account creation or password synchronization

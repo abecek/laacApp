@@ -1,3 +1,4 @@
 # Content Domain
 
-Future content page, FAQ, gallery, and static content business rules belong here.
+The Content domain currently defines the supported public post types used by the shared news and changelog read model.
+Future CMS publishing, localization, gallery, FAQ, and static-content rules should extend this context.

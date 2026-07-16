@@ -1,6 +1,6 @@
 # Code Quality
 
-Milestone 1 configures the baseline quality tools:
+The project quality pipeline uses:
 
 - Laravel Pint for code style.
 - PHPStan with Larastan for static analysis.
@@ -10,20 +10,27 @@ Milestone 1 configures the baseline quality tools:
 Run all checks:
 
 ```bash
-docker compose exec php-fpm composer quality
+bin/quality
 ```
 
 Run individual checks:
 
 ```bash
-docker compose exec php-fpm composer lint
-docker compose exec php-fpm composer analyse
-docker compose exec php-fpm composer mess
-docker compose exec php-fpm composer test
+bin/composer lint
+bin/composer analyse
+bin/composer mess
+bin/test
 ```
 
 Format code:
 
 ```bash
-docker compose exec php-fpm composer format
+bin/format
 ```
+
+The current PHPUnit suite includes feature coverage for public authentication, recovery keys, consent, support,
+content, admin ACL/resources, scheduler operations, and activity logging. Unit tests cover admin-path normalization,
+public-content configuration bounds, theme fallback and path safety, and security-ticket domain rules.
+
+PHP classes, tests, configuration files, and project scripts have a hard 120-character line-length limit. Blade files
+may exceed it only where the longer line is a deliberate readability exception.

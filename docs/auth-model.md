@@ -1,22 +1,23 @@
 # Account/Auth Model Foundation
 
-Milestone 5.0 defines the data model for future public and admin authentication. Milestone 5.1 adds the backend public
+Milestone 5.0 introduced the data model for public and admin authentication. Milestone 5.1 added the backend public
 registration action and the TFS provisioning boundary. Milestone 5.2 connects that action to a public Livewire
 registration form. Milestone 5.3 adds email verification, neutral resend, and public auth rate limiting. Milestone 5.4
 adds the public login/logout foundation, configurable login identifiers, failed-login rate limiting, and optional public
 login event recording. Milestone 5.5 adds the public account dashboard foundation, authenticated password change with
 email confirmation, and guest password reset. Milestone 5.7/5.8 adds public `Server Rules` and `Support` placeholders.
-Milestone 5.9/5.10 adds versioned required agreement storage and the post-login agreement gate. Milestone 5.8 extends
-that foundation with modal review enforcement and required/optional agreement grouping. These milestones intentionally
-do not implement active CAPTCHA protection, 2FA flows, recovery-key flows, Filament resources, support ticket handling,
-or real TFS account synchronization.
+Milestone 5.9/5.10 added versioned required agreement storage and the post-login agreement gate. Milestone 5.8 extended
+that foundation with modal review enforcement and required/optional agreement grouping. Later milestones added the
+Filament admin boundary, support ticket handling, recovery-key lifecycle and emergency email change, security reports,
+external-security-reporter isolation, and manual suspension. Active CAPTCHA, 2FA, automatic security holds, and real
+TFS account synchronization are still not implemented.
 
 ## Identity Boundaries
 
 The project uses three separate account concepts:
 
 - `users` stores public Laravel application users in the `app` database.
-- `admin_users` stores future back-office/admin identities in the `app` database.
+- `admin_users` stores implemented back-office/admin identities in the `app` database.
 - TFS `accounts` remain in the `game` database and are not managed by normal Laravel migrations.
 
 The public `users.tfs_account_id` column is a nullable mapping to `game.accounts.id`. The TFS dump defines `accounts.id`
@@ -43,8 +44,8 @@ unique. The backend registration action creates users as pending email verificat
 Registration also requires explicit acceptance of all current required agreement versions. Required checkboxes are
 disabled until the user opens the matching modal. When current required agreement versions exist in the app database,
 registration stores acceptance records for those exact server-selected versions in `user_agreement_acceptances`.
-The `server.rules` route gives the registration form and public navigation a stable page for the current placeholder
-rules.
+The `server.rules` route gives the registration form and public navigation a stable public rules page. Agreement modal
+content and acceptance checks use the current versioned records from the application database.
 
 Consent management supports the initial versioned storage model through `agreements`, `agreement_versions`, and
 `user_agreement_acceptances`. A user cannot check an agreement box until they open the modal window for that agreement.
@@ -59,12 +60,13 @@ missing required versions before attempting login again. Optional agreements may
 
 Backend registration validation lives in `App\Application\Auth\Validation\PublicUserRegistrationValidator`. It uses
 Laravel's built-in validation tools (`ValidationFactory`, rule strings, and `Password`) instead of adding a third-party
-validation package. The validator checks input intent only; future account creation actions are responsible for hashing
-passwords and persisting records.
+validation package. The validator checks input intent only; `RegisterPublicUser` is responsible for hashing passwords
+and persisting records.
 
 Backend registration is coordinated by `App\Application\Account\RegisterPublicUser`. It validates input, hashes the
 password through Laravel's hasher contract, writes only to the `app` database, and dispatches
-`App\Application\Account\Events\PublicUserRegistered`. Future email verification listeners can subscribe to that event.
+`App\Application\Account\Events\PublicUserRegistered`. The current listener sends the email verification notification;
+future registration side effects can subscribe without coupling them to the registration action.
 
 The public registration page is available at `/register` and renders through the theme resolver. The Livewire form calls
 the application registration action and shows a success message after account creation. The registration event sends an
@@ -273,7 +275,7 @@ decide whether online characters need to be kicked or only denied on the next ga
 ## Admin Users
 
 Admin users are stored in a separate `admin_users` table and are represented by `App\Models\AdminUser`. This keeps
-public identities separate from future Filament/admin authentication.
+public identities separate from implemented Filament/admin authentication.
 
 Admin statuses are represented by `App\Domain\Auth\AdminUserStatus`:
 
@@ -281,14 +283,15 @@ Admin statuses are represented by `App\Domain\Auth\AdminUserStatus`:
 - `disabled`
 - `deleted`
 
-The `admin` guard and `admin_users` provider are configured for future use, but no admin login UI or Filament panel is
-implemented in this milestone.
+The `admin` guard and `admin_users` provider back the implemented Filament admin panel. Public identities cannot use
+this guard.
 
 Backend admin-user creation validation lives in `App\Application\Auth\Validation\AdminUserCreationValidator`. It
 intentionally allows only `active` and `disabled` during creation; `deleted` is a lifecycle state for future account
 removal flows, not a creation state.
 
-Admin nicknames and emails are unique. No admin registration flow is implemented.
+Admin nicknames and emails are unique. There is no public admin registration flow; admins are created through the CLI
+or invited by an authorized administrator.
 
 Milestone 6.0 adds the Filament admin panel foundation on top of the existing `admin` guard. The panel uses
 `admin_users`, not public `users`, and resolves its base path from `ADMIN_PANEL_PATH`. The default admin login and

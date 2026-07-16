@@ -97,10 +97,9 @@ Homepage featured news may show an escaped plain-text body preview with `See Mor
 
 ## Not Implemented Yet
 
-This milestone does not include:
+The current content context does not include:
 
-- Filament admin panel
-- admin CRUD for content
+- Filament CRUD resources for content
 - image uploads
 - Markdown rendering
 - BBCode rendering

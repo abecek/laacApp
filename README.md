@@ -1,43 +1,81 @@
 # LAAC Account Maker
 
-LAAC is a Laravel-based Wow / Open Tibia / Generic account maker and web portal. The project is built as a modular monolith with Laravel, Livewire, Filament, Tailwind CSS, MariaDB, Redis, and Mailpit planned as first-class parts of the stack.
+LAAC is a Laravel-based Open Tibia account maker and web portal. It is built as a modular monolith with Laravel,
+Livewire, Filament, Tailwind CSS, MariaDB, Redis, and Mailpit.
 
-Milestone 1 contains only the local foundation: Laravel, Docker, PHP-FPM, Nginx, two MariaDB services, Redis, Mailpit, Xdebug-ready PHP configuration, and code quality tools. Business modules such as accounts, characters, guilds, news, and the admin panel are intentionally not implemented yet.
+The current application includes:
 
-The project currently uses Laravel 12.x on PHP 8.4. Laravel 13 was initially resolved by Composer, but its Symfony 8 dependency chain is not compatible with the required PHPMD/PDepend tooling yet. Laravel 12.x is the closest stable compatible baseline for this milestone.
+- a public theme with homepage, news, changelog, registration, authentication, account, and support pages;
+- email verification, password change/reset, required agreements, and optional agreement preferences;
+- recovery-key generation, delayed rotation, emergency email change, and dedicated security-report flows;
+- public and guest support threads, image attachments, admin replies, internal notes, assignment, duplicate linking,
+  auto-close, and attachment retention;
+- a separate Filament admin identity boundary with custom roles and permissions;
+- admin management for admin users, roles, permissions, public-user moderation, and support tickets;
+- manual public-account suspension with isolated external-security-reporter support access;
+- scheduled recovery-key activation, login-history retention, support auto-close, and attachment retention;
+- separate `app` and `game` database connections. Real TFS provisioning and game-account synchronization remain
+  intentionally deferred.
 
-## Local URLs
+The project currently uses Laravel 12.x, PHP 8.4 in the local container, Livewire 4, and Filament 5. Laravel 12 remains
+the selected baseline because the quality-tool dependency set is not yet compatible with Laravel 13's Symfony 8 chain.
+
+## Local Services
 
 - Application: http://localhost:8080
 - Mailpit UI: http://localhost:8025
 - App database host port: `33061`
 - Game database host port: `33062`
+- Redis host port: `6379`
+
+Redis is the default local session, cache, and queue backend. Mail delivery is captured by Mailpit.
 
 ## Quick Start
 
 ```bash
 cp .env.example .env
-docker compose build php-fpm
-docker compose up -d
-docker compose exec php-fpm composer install
-docker compose exec php-fpm php artisan key:generate
-docker compose exec php-fpm php artisan migrate
+bin/up --build
+bin/composer install
+bin/artisan key:generate
+bin/artisan migrate
+bin/npm install
+bin/build
 ```
+
+Open http://localhost:8080 after the containers are ready.
 
 ## Quality Checks
 
 ```bash
-docker compose exec php-fpm composer quality
+bin/quality
 ```
 
-## Content Demo Data
+Individual wrappers are documented in [bin/README.md](bin/README.md).
+
+## Optional Demo Data
 
 Public news and changelog pages can be populated locally with deterministic demo content:
 
 ```bash
-docker compose exec php-fpm php artisan db:seed --class=ContentDemoSeeder
+bin/seed ContentDemoSeeder
 ```
 
-See [docs/content.md](docs/content.md) for the current read-only content system and local seeding notes.
+Agreement demo data and the first admin identity are created separately. See [docs/consent.md](docs/consent.md) and
+[docs/admin.md](docs/admin.md) before seeding those areas.
 
-See the `docs/` directory for local development, database connection, deployment, and quality notes.
+## Documentation
+
+- [Local development](docs/local-development.md)
+- [Architecture](docs/architecture.md)
+- [Database connections](docs/database-connections.md)
+- [Public authentication and recovery](docs/auth-model.md)
+- [Admin panel and ACL](docs/admin.md)
+- [Support](docs/support.md)
+- [Content](docs/content.md)
+- [Consent and agreements](docs/consent.md)
+- [Theme system](docs/theme-system.md)
+- [Deployment](docs/deployment.md)
+- [Code quality](docs/quality.md)
+
+The original project brief is retained under `docs/input/` as historical input. It is not the source of truth for the
+current implementation.

@@ -1,8 +1,9 @@
-# Admin Foundation
+# Admin Panel and ACL
 
-Milestone 6.0 adds the first Filament admin panel foundation. It intentionally does not add business CRUD resources,
-role-management screens, support ticket administration, settings UI, uploads, rich editors, admin 2FA,
-recovery-key administration, or any game database access.
+Milestone 6.0 introduced the Filament admin foundation. Subsequent milestones added admin-user invitations,
+role/permission management, public-user inspection and moderation, support ticket administration, recovery-key change
+cancellation, and manual public-account suspension. Settings UI, content CRUD, rich editors, admin 2FA, direct
+recovery-key disclosure or replacement, and game database administration remain outside the current scope.
 
 ## Panel Path
 
@@ -386,7 +387,8 @@ Public user detail views write `public_user.viewed` admin activity events. Openi
 context. Resending a public activation email writes `public_user.activation_resent`. Public user list browsing is not
 logged as an activity event.
 
-When an admin moves a public user into `suspended`, the application sends a suspension notice to the account's current
+Milestone 8.5 isolates compromised-account reporter access from the current account session. When an admin moves a
+public user into `suspended`, the application sends a suspension notice to the account's current
 email address. If there is an open recovery-key email-change security report for that user, the previous mailbox also
 receives a suspension notice with a tokenized link to the external security reporter support thread. This keeps the
 reporting mailbox in the loop without exposing that thread through the potentially compromised account session.

@@ -334,9 +334,10 @@ include recovery keys, recovery-key hashes, passwords, URL tokens, or session da
 
 ## Compromised Account Reports
 
-When an account may be compromised, LAAC treats the current account session and the current account email address as
-potentially untrusted until support review is complete. Security reports created from tokenized email links must
-therefore stay separate from normal account support access.
+Milestone 8.5 formalizes the external-security-reporter boundary. When an account may be compromised, LAAC treats the
+current account session and the current account email address as potentially untrusted until support review is
+complete. Security reports created from tokenized email links must therefore stay separate from normal account support
+access.
 
 The intended compromised-account flow is:
 

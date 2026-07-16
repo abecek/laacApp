@@ -1,49 +1,50 @@
-# Public Static Pages Foundation
+# Public Informational Pages
 
-This milestone adds public placeholder pages for `Server Rules` and `Support`. They are intentionally simple theme
-views rendered through thin controllers and the existing theme resolver. Later Milestone 5.9/5.10 adds versioned
-agreement storage for the registration checkbox and post-login account gate.
+The public `Server Rules` and `Support` routes render through the active public theme. They started as static
+placeholders, but both now participate in implemented application workflows.
 
 ## Routes
 
 - `server.rules` renders `/server-rules`.
 - `support.index` renders `/support`.
 
-Both pages are public and do not require authentication.
+Both entry pages are public and do not require authentication.
 
 ## Server Rules
 
-The `Server Rules` page exists so registration and public navigation can link to a real route. Registration now stores
-acceptance of the current Server Rules agreement version when that version exists in the app database.
+`/server-rules` is the public destination for the current rules text. Versioned agreement records are stored in the
+application database and drive registration acceptance, the login gate, account-side agreement review, and optional
+agreement preferences.
 
-Future consent management should support:
+Current consent behavior includes:
 
-- modal viewing before a checkbox can be selected,
-- richer required and optional agreement UI,
-- language-aware agreement content,
-- admin-managed agreement versions.
+- required and optional agreement versions;
+- modal review before a required checkbox can be selected;
+- server-selected version validation and acceptance persistence;
+- login blocking when the current required version has not been accepted;
+- authenticated agreement review and mutable optional preferences.
 
-If a user refuses a required agreement in the future, normal account access should remain blocked until the requirement
-is satisfied. The final implementation may use a dedicated restriction table, account status, or a separate post-login
-gate state.
+Language-aware agreement content, rich editing, Filament agreement management, and admin acceptance-history browsing
+remain deferred. See [consent.md](consent.md).
 
 ## Support
 
-The `Support` page exists as a stable destination for future navigation and security notifications. It does not include
-a ticket form yet.
+`/support` contains the implemented public ticket form. Guests can create tickets with a contact email; authenticated
+users can create account-linked tickets and attach validated images. Follow-up conversations are available through
+authenticated account threads or tokenized guest links, depending on the ticket access mode.
 
-Future support work should cover:
+The support system also includes admin replies, internal notes, assignment, status workflow, duplicate links,
+message-edit windows, attachment previews and retention, resolved-ticket auto-close, and dedicated recovery-key
+security report categories.
 
-- ticket submission,
-- support ticket admin handling,
-- unauthorized password-change reports,
-- configurable temporary account restrictions after security reports,
-- clear login messaging when an account is temporarily restricted,
-- optional game-server integration that can kick online characters from restricted accounts.
+Security reports created from tokenized recovery-key emails use `external_security_reporter` access. They are hidden
+from the current account holder's `/account/support` pages and can be continued only through an authorized tokenized
+thread. Normal authenticated reports use `account_user` access.
 
-Security report flows must include abuse limits so players cannot misuse them to disrupt other accounts or gameplay.
+External access is allowed only for the recovery-key change and recovery-key email-change security categories. Open
+reports are reused only while their status is `open`, `waiting_admin`, or `waiting_user`; terminal reports do not
+prevent a later report from creating a fresh ticket.
 
-## Not Implemented Yet
-
-This milestone does not implement database-backed page content, a rich editor, modal agreement viewing, support tickets,
-account restrictions, game database writes, or Filament admin resources.
+Manual suspension blocks new public web logins and invalidates an existing public session on its next request. Game
+login synchronization remains a no-op boundary, and automatic suspension/security holds are not implemented. See
+[support.md](support.md) and [auth-model.md](auth-model.md).

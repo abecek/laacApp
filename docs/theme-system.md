@@ -1,86 +1,65 @@
 # Theme System
 
-The public theme system provides the first Blade foundation for the Open Tibia Account Maker portal. It is intentionally small in Milestone 3: the goal is to make theme view resolution explicit without introducing theme plugins, database-backed settings, or admin configuration.
+The public theme system resolves Blade pages, layouts, and partials through an explicit domain contract and
+infrastructure adapter. Public controllers use the application resolver instead of hardcoding `themes.main` paths.
 
-## Initial Structure
+## Current Theme
 
-The first theme is `main`:
+The active theme defaults to `main` and is configured through:
 
-```text
-resources/views/themes/main/
-├── layouts/
-│   └── app.blade.php
-├── pages/
-│   └── home.blade.php
-└── partials/
-    ├── footer.blade.php
-    ├── header.blade.php
-    ├── left-sidebar.blade.php
-    ├── right-sidebar.blade.php
-    └── sticky-topbar.blade.php
+```dotenv
+PUBLIC_THEME=main
 ```
 
-The layout owns the shared public portal regions:
+The main theme currently contains the shared public layout and pages for:
 
-- large header area for future logo and artwork
-- sticky topbar for quick links and future server information
-- left sidebar for grouped navigation
-- central content area for the current page
-- right sidebar for account, download, and server placeholders
-- footer
+- homepage, news, and changelog;
+- registration, login, email verification, password reset, and recovery-key email change;
+- account dashboard, profile, password, security, agreements, and agreement preferences;
+- authenticated and tokenized support threads;
+- server rules and public support entry points.
 
-The current views contain placeholder content only. They do not load account, character, guild, news, server, or game database data.
-
-## Main Theme
-
-`main` is the base public theme and the fallback theme for future child themes. It should remain complete enough that any public page can render when a child theme omits an override.
-
-New public pages should be added under `resources/views/themes/main/pages`. Shared layout fragments should be added under `resources/views/themes/main/partials`.
+Repeated content presentation and pagination are implemented as main-theme partials and pagination views. The layout
+keeps the header, sticky topbar, sidebars, central content region, and footer consistent across public routes.
 
 ## View Resolution
 
 Theme view names are resolved through:
 
-- `App\Domain\Theme\ThemeViewResolverInterface`
-- `App\Application\Theme\ResolveThemeView`
-- `App\Infrastructure\Theme\BladeThemeViewResolver`
-
-Routes and future controllers or Livewire components should use the application service instead of building Blade paths manually.
+- `App\Domain\Theme\ThemeViewResolverInterface`;
+- `App\Application\Theme\ResolveThemeView`;
+- `App\Infrastructure\Theme\BladeThemeViewResolver`.
 
 The resolver supports:
 
-- active public theme from `config/themes.php`
-- default active theme `main`
-- fallback theme `main`
-- safe resolution for page, layout, and partial names
-- fallback to `main` when a selected child theme does not provide a view
+- an active public theme from `config/themes.php`;
+- `main` as the default and fallback theme;
+- page, layout, and partial resolution;
+- fallback to `main` when a selected child theme does not provide the requested view;
+- rejection of empty, path-traversal, and separator-containing view names.
 
-Unsafe names with empty values, path separators, or parent directory traversal are rejected before they can be converted into Blade dot notation.
+The unit contract verifies that a missing child-theme view falls back to `themes.main.pages.home` and that unsafe names
+such as `../home` are rejected.
 
-## Future Inheritance
+## Child Themes
 
-Future themes may live next to `main`, for example:
+Future themes may live beside `main`, for example:
 
 ```text
 resources/views/themes/dark/
 ```
 
-If `PUBLIC_THEME=dark` and `themes.dark.pages.home` does not exist, the resolver returns `themes.main.pages.home`. This keeps child themes small and allows them to override only the views they need.
+If `PUBLIC_THEME=dark` and `themes.dark.pages.home` does not exist, the resolver uses
+`themes.main.pages.home`. Child themes can therefore override only selected views.
 
-## Future UX Polish
+## Deferred Work
 
-Milestone 8.3 should standardize hover cursor behavior for public links and buttons. Public links currently show the
-pointer cursor on mouseover, while many button elements keep the default cursor. The milestone should make clickable
-buttons and link-like controls use a consistent pointer cursor, without changing disabled button behavior.
+The current theme system does not include:
 
-## Intentionally Not Implemented Yet
+- database-backed theme selection or Filament theme settings;
+- theme package discovery, manifests, or per-theme asset pipelines;
+- a completed public locale switcher;
+- production fantasy artwork or pixel-perfect visual design.
 
-Milestone 3 does not include:
-
-- database-backed active theme settings
-- Filament theme configuration UI
-- theme package discovery
-- theme assets, manifests, or per-theme build pipelines
-- account, login, register, character, guild, news, CMS, highscores, or server-stat features
-- game database reads from public views
-- pixel-perfect fantasy artwork
+The public layout and interactive controls already include the cursor and support/security UX polish delivered through
+the 8.x milestones; those items are no longer future theme work.

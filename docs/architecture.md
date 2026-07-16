@@ -14,7 +14,13 @@ This project is a Laravel modular monolith for an Open Tibia account maker and w
 
 ## Contexts
 
-The initial contexts are Account, Character, Guild, House, News, Changelog, Server, Content, Theme, GameDatabase, Logging, and Configuration. Milestone 2 only creates the places for those contexts. It does not implement CRUD flows, Eloquent models, Livewire components, Filament resources, or business services.
+The main implemented contexts are Account/Auth, Admin, Consent, Content, Support, Theme, and Logging. They contain
+application actions, DTOs, domain rules/contracts, infrastructure adapters, Eloquent persistence models, public
+Livewire components, thin controllers, and protected Filament resources according to the layer boundaries above.
+
+Character, Guild, House, Server, Configuration, and GameDatabase remain structural placeholders for later milestones.
+News and Changelog currently share the Content read model and public application services rather than having separate
+business workflows in their placeholder context directories.
 
 ## UI And HTTP Rules
 
@@ -34,9 +40,10 @@ Filament is the admin UI layer only. The Milestone 6.0 panel uses the separate `
 provider, with the path resolved from `ADMIN_PANEL_PATH`. The admin dashboard lives at
 `/{ADMIN_PANEL_PATH}/dashboard`; the panel root is left to Filament's native redirect behavior.
 
-Admin ACL is custom app-database state under `admin_roles`, `admin_permissions`, and their pivot tables. Business CRUD
-resources are intentionally deferred so admin resources can later delegate to application services instead of holding
-domain workflows in Filament classes. See `docs/admin.md` for the current foundation.
+Admin ACL is custom app-database state under `admin_roles`, `admin_permissions`, and their pivot tables. Implemented
+Filament resources manage admin users, roles, read-only permissions, public-user moderation, and support tickets. Their
+mutating actions delegate to application services instead of holding domain workflows in Filament classes. Content,
+settings, and game-database resources remain deferred. See `docs/admin.md` for the current panel and ACL.
 
 ## Public Controller Structure
 
@@ -49,7 +56,7 @@ The current public controller groups are:
 - `Public/Auth` for login, logout, registration, email verification, and guest password flows.
 - `Public/Content` for homepage, news, and changelog entry points.
 - `Public/Server` for public server pages such as server rules, future highscores, characters, guilds, and server info.
-- `Public/Support` for public support pages and future ticket entry points.
+- `Public/Support` for the public support form, tokenized guest/security threads, and protected attachment previews.
 
 When moving or adding a controller, keep the file path, PHP namespace, and `routes/web.php` import aligned. Routes may remain thin and named exactly as before while pointing at the new namespaced class.
 
@@ -102,17 +109,23 @@ Future game database checks and upgrades should use dedicated commands and patch
 
 Every HTTP request receives a `correlationId` through `AssignCorrelationId` middleware. If a valid `X-Correlation-Id` header is provided, it is reused. Otherwise, a new ULID is generated. The value is available during the request through `CorrelationContext` and returned in the `X-Correlation-Id` response header.
 
-This is only the foundation for later logging work. It is not the complete domain logging architecture.
+The implemented account, admin, and support-operation loggers use this correlation foundation. It does not yet cover
+the full planned set of game-facing domain channels, queue-job correlation propagation, or database-backed log profiles.
 
-## Future Logging Architecture
+## Logging Architecture
 
-Logging work should use domain-specific logger abstractions and channels such as accounts, players, guilds, game database, admin, mail, security, and scheduler logs. Domain and application code should depend on logger abstractions instead of scattering direct `Log` facade calls. Shared formatting concerns belong in the generic domain logger foundation so concrete loggers keep only domain event methods.
+Implemented operational logging uses dedicated abstractions and channels for account activity, admin activity, and
+support operations. Shared prefix formatting belongs to `DomainActivityLogger`; application workflows should not
+scatter direct `Log` facade calls. Future game-facing contexts should extend the same pattern with channels such as
+players, guilds, game database, mail, security, and scheduler logs.
 
 Log entries must include process ID and correlation ID, mask secrets, and avoid passwords, hashes, tokens, API keys, database credentials, and session identifiers.
 
 ## Theme System
 
-The public theme system starts with the `main` theme and a Blade view resolver. Theme resolving belongs in Infrastructure behind a Domain contract, while routes and future UI entry points should use the Application service instead of hardcoding theme view names.
+The public theme system uses the `main` theme and a Blade view resolver. Theme resolving belongs in Infrastructure
+behind a Domain contract, while public controllers and UI entry points use the Application service instead of
+hardcoding theme view names.
 
 The active public theme currently comes from configuration and defaults to `main`. Future child themes should fall back to `main` when they do not provide a requested page, layout, or partial. See `docs/theme-system.md` for the current structure and intentionally deferred work.
 

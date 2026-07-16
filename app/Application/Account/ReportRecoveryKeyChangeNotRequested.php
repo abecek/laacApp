@@ -44,15 +44,16 @@ final readonly class ReportRecoveryKeyChangeNotRequested
         }
 
         if ($changeRequest->cancellation_support_ticket_id !== null) {
-            /** @var SupportTicket $ticket */
-            $ticket = SupportTicket::query()->findOrFail($changeRequest->cancellation_support_ticket_id);
+            $existingOpenTicket = $this->existingOpenTicket($changeRequest);
 
-            return $ticket;
+            if ($existingOpenTicket !== null) {
+                return $existingOpenTicket;
+            }
         }
 
-        if ($changeRequest->getRawOriginal('status') !== RecoveryKeyChangeStatus::Pending->value) {
+        if (! $this->canBeReported($changeRequest)) {
             throw ValidationException::withMessages([
-                'recoveryKey' => 'Only pending recovery key changes can be reported.',
+                'recoveryKey' => 'Only pending or activated recovery key changes can be reported.',
             ]);
         }
 
@@ -100,17 +101,58 @@ final readonly class ReportRecoveryKeyChangeNotRequested
     }
 
     /**
+     * Reuse only still-open security tickets; closed/resolved reports may need a fresh admin review.
+     */
+    private function existingOpenTicket(UserRecoveryKeyChangeRequest $changeRequest): ?SupportTicket
+    {
+        if ($changeRequest->cancellation_support_ticket_id === null) {
+            return null;
+        }
+
+        /** @var SupportTicket|null $ticket */
+        $ticket = SupportTicket::query()->find($changeRequest->cancellation_support_ticket_id);
+
+        if ($ticket === null || ! $ticket->status->isOpen()) {
+            return null;
+        }
+
+        return $ticket;
+    }
+
+    /**
      * Build a safe support message that includes identifiers and timestamps, but no recovery key material.
      */
     private function messageBody(UserRecoveryKeyChangeRequest $changeRequest): string
     {
-        return implode("\n", [
+        $lines = [
             'The account owner reports that they did not request this recovery key change.',
             'Recovery key change request ID: '.$changeRequest->getKey(),
+            'Status: '.$changeRequest->getRawOriginal('status'),
             'Requested at: '.$this->dateTimeString($changeRequest, 'requested_at'),
             'Scheduled activation at: '.$this->dateTimeString($changeRequest, 'activates_at'),
-            'Please review and stop the pending process if the report is valid.',
-        ]);
+        ];
+
+        if ($changeRequest->getRawOriginal('status') === RecoveryKeyChangeStatus::Activated->value) {
+            $lines[] = 'Activated at: '.$this->dateTimeString($changeRequest, 'activated_at');
+            $lines[] = 'Please review the account immediately; this recovery key change is already active.';
+
+            return implode("\n", $lines);
+        }
+
+        $lines[] = 'Please review and stop the pending process if the report is valid.';
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Only pending and activated recovery-key changes can start the security report flow.
+     */
+    private function canBeReported(UserRecoveryKeyChangeRequest $changeRequest): bool
+    {
+        return in_array($changeRequest->getRawOriginal('status'), [
+            RecoveryKeyChangeStatus::Pending->value,
+            RecoveryKeyChangeStatus::Activated->value,
+        ], true);
     }
 
     /**

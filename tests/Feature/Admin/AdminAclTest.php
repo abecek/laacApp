@@ -77,6 +77,9 @@ class AdminAclTest extends TestCase
             'key' => AdminPermissionKey::PublicUsersModerate->value,
         ]);
         $this->assertDatabaseHas('admin_permissions', [
+            'key' => AdminPermissionKey::PublicUsersStatusSuspend->value,
+        ]);
+        $this->assertDatabaseHas('admin_permissions', [
             'key' => AdminPermissionKey::PublicUsersRecoveryKeyChangesStop->value,
         ]);
         $this->assertSame(

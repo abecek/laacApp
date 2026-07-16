@@ -9,7 +9,9 @@ use App\Application\Account\Notifications\RecoveryKeyEmailChangedOldNotification
 use App\Application\Auth\PublicAuthConfiguration;
 use App\Application\Auth\PublicAuthRateLimiter;
 use App\Application\Auth\SendPublicUserEmailVerification;
+use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\PublicUserStatus;
+use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\Auth\UserRecoveryKeyEmailChange;
 use App\Models\User;
 use Illuminate\Contracts\Hashing\Hasher;
@@ -155,7 +157,33 @@ final readonly class ChangeEmailWithRecoveryKey
             }
         }
 
+        $this->rejectPendingRecoveryKey($recoveryKey);
+
         throw $this->invalidRecoveryKeyException();
+    }
+
+    private function rejectPendingRecoveryKey(string $recoveryKey): void
+    {
+        /** @var iterable<UserRecoveryKeyChangeRequest> $changeRequests */
+        $changeRequests = UserRecoveryKeyChangeRequest::query()
+            ->where('status', RecoveryKeyChangeStatus::Pending->value)
+            ->cursor();
+
+        foreach ($changeRequests as $changeRequest) {
+            if (
+                ! $this->hasher->check(
+                    $recoveryKey,
+                    (string) $changeRequest->getRawOriginal('new_recovery_key_hash')
+                )
+            ) {
+                continue;
+            }
+
+            throw ValidationException::withMessages([
+                'recoveryKey' => 'This recovery key is not active yet. It will become active at '
+                    .$this->dateTimeString($changeRequest, 'activates_at').'.',
+            ]);
+        }
     }
 
     private function ensureRecoveryKeyCanBeUsed(User $user): void
@@ -187,6 +215,13 @@ final readonly class ChangeEmailWithRecoveryKey
         return ValidationException::withMessages([
             'recoveryKey' => 'We could not change the email address with the provided account details.',
         ]);
+    }
+
+    private function dateTimeString(UserRecoveryKeyChangeRequest $changeRequest, string $attribute): string
+    {
+        $value = $changeRequest->getAttribute($attribute);
+
+        return $value instanceof Carbon ? $value->format('Y-m-d H:i:s T') : 'unknown time';
     }
 
     private function hashReportToken(string $token): string

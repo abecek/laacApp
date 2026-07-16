@@ -8,6 +8,7 @@ use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\AdminUserActivityType;
+use App\Domain\Auth\PublicUserStatus;
 use App\Domain\Support\SupportTicketCategoryKey;
 use App\Domain\Support\SupportTicketEmailDeliveryStatus;
 use App\Domain\Support\SupportTicketStatus;
@@ -647,6 +648,74 @@ class SupportTicketResourceTest extends TestCase
         ]);
     }
 
+    public function test_admin_can_suspend_public_user_from_support_ticket_view(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->publicUserSuspensionSupportAdmin();
+        $ticket = $this->ticketWithMessage([
+            'category' => SupportTicketCategoryKey::RecoveryKeyChangeSecurity,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
+            ->assertActionVisible('suspendPublicUser')
+            ->callAction('suspendPublicUser', [
+                'reason' => 'Unauthorized recovery report review.',
+            ])
+            ->assertHasNoActionErrors();
+
+        $publicUser = User::query()->findOrFail($ticket->public_user_id);
+
+        $this->assertSame(PublicUserStatus::Suspended->value, $publicUser->getRawOriginal('status'));
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::PublicUserStatusChanged->value,
+            'target_type' => 'public_user',
+            'target_id' => $publicUser->getKey(),
+        ]);
+    }
+
+    public function test_support_ticket_suspend_action_requires_dedicated_permission(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->recoveryKeyChangeSupportAdmin();
+        $ticket = $this->ticketWithMessage([
+            'category' => SupportTicketCategoryKey::RecoveryKeyChangeSecurity,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $ticket->getKey()])
+            ->assertActionHidden('suspendPublicUser');
+    }
+
+    public function test_support_ticket_suspend_action_is_limited_to_security_report_categories(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->publicUserSuspensionSupportAdmin();
+        $generalTicket = $this->ticketWithMessage([
+            'category' => SupportTicketCategoryKey::General,
+        ]);
+        $recoveryEmailTicket = $this->ticketWithMessage([
+            'category' => SupportTicketCategoryKey::RecoveryKeyEmailChangeSecurity,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $generalTicket->getKey()])
+            ->assertActionHidden('suspendPublicUser');
+
+        Livewire::test(ViewSupportTicket::class, ['record' => $recoveryEmailTicket->getKey()])
+            ->assertActionVisible('suspendPublicUser');
+    }
+
     public function test_admin_can_edit_own_last_reply_within_configured_window(): void
     {
         config()->set('support.public_thread.admin_message_edit_window_seconds', 600);
@@ -895,6 +964,24 @@ class SupportTicketResourceTest extends TestCase
             AdminPermissionKey::AdminAccess,
             AdminPermissionKey::SupportTicketsView,
             AdminPermissionKey::PublicUsersRecoveryKeyChangesStop,
+        ]));
+
+        $adminUser = AdminUser::factory()->create();
+        $adminUser->roles()->attach($role);
+
+        return $adminUser;
+    }
+
+    private function publicUserSuspensionSupportAdmin(): AdminUser
+    {
+        $role = AdminRole::query()->create([
+            'key' => 'public_user_suspension_support',
+            'name' => 'Public user suspension support',
+        ]);
+        $role->permissions()->sync($this->permissionIds([
+            AdminPermissionKey::AdminAccess,
+            AdminPermissionKey::SupportTicketsView,
+            AdminPermissionKey::PublicUsersStatusSuspend,
         ]));
 
         $adminUser = AdminUser::factory()->create();

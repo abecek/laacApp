@@ -9,6 +9,7 @@ use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
 use App\Application\Auth\Exceptions\PublicLoginAgreementRequiredException;
 use App\Application\Auth\Exceptions\PublicLoginFailedException;
 use App\Application\Auth\Exceptions\PublicLoginPendingVerificationException;
+use App\Application\Auth\Exceptions\PublicLoginSuspendedException;
 use App\Application\Consent\RequiredAgreementResolver;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
@@ -42,6 +43,7 @@ class LoginPublicUser
      * @throws PublicLoginFailedException
      * @throws PublicLoginAgreementRequiredException
      * @throws PublicLoginPendingVerificationException
+     * @throws PublicLoginSuspendedException
      */
     public function login(string $identifier, string $password, ?string $ipAddress, ?string $userAgent): User
     {
@@ -58,6 +60,13 @@ class LoginPublicUser
             $this->accountLogger->publicLoginRejected($identifier, 'pending_email_verification', $ipAddress);
 
             throw new PublicLoginPendingVerificationException;
+        }
+
+        if ($this->isSuspended($user)) {
+            $this->rateLimiter->hitFailedLogin($ipAddress, $identifier);
+            $this->accountLogger->publicLoginRejected($identifier, 'suspended_account', $ipAddress);
+
+            throw new PublicLoginSuspendedException;
         }
 
         if (! $this->canLogin($user)) {
@@ -113,6 +122,14 @@ class LoginPublicUser
     {
         return $user->getRawOriginal('status') === PublicUserStatus::PendingEmailVerification->value
             || $user->getRawOriginal('email_verified_at') === null;
+    }
+
+    /**
+     * Identify suspended accounts only after credentials are proven valid.
+     */
+    private function isSuspended(User $user): bool
+    {
+        return $user->getRawOriginal('status') === PublicUserStatus::Suspended->value;
     }
 
     /**

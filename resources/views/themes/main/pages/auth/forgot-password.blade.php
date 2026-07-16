@@ -1,5 +1,7 @@
 @php
     /** @var \Illuminate\Support\ViewErrorBag $errors */
+
+    $needsActivation = $errors->first('email') === \App\Application\Auth\RequestPublicUserPasswordReset::ACTIVE_UNVERIFIED_MESSAGE;
 @endphp
 
 <section class="space-y-6">
@@ -12,6 +14,21 @@
     @if (session('status') !== null)
         <div class="rounded border border-emerald-700 bg-emerald-950/40 p-4 text-sm text-emerald-100">
             {{ session('status') }}
+        </div>
+    @endif
+
+    @if ($needsActivation)
+        <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+            <p>Your account is waiting for email activation.</p>
+
+            <p class="mt-2">
+                <a
+                    class="text-red-100 underline hover:text-red-50"
+                    href="{{ route('verification.resend.show') }}"
+                >
+                    Request a new activation link.
+                </a>
+            </p>
         </div>
     @endif
 
@@ -29,7 +46,9 @@
                 autocomplete="email"
             >
             @error('email')
-                <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                @unless ($needsActivation)
+                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                @endunless
             @enderror
         </label>
 

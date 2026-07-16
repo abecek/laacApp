@@ -110,6 +110,11 @@ class AdminPermissionSeeder extends Seeder
                 'description' => 'Allows an admin to change public user moderation statuses.',
             ],
             [
+                'key' => AdminPermissionKey::PublicUsersStatusSuspend->value,
+                'name' => 'Suspend public users',
+                'description' => 'Allows an admin to suspend public user app and future game access.',
+            ],
+            [
                 'key' => AdminPermissionKey::PublicUsersRecoveryKeyChangesStop->value,
                 'name' => 'Stop public user recovery key changes',
                 'description' => 'Allows an admin to stop pending public user recovery key changes.',

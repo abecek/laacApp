@@ -9,12 +9,14 @@ use App\Application\Account\Notifications\RecoveryKeyEmailChangedOldNotification
 use App\Application\Auth\CreateEmailVerificationToken;
 use App\Application\Auth\Notifications\PublicUserEmailVerificationNotification;
 use App\Application\Support\SupportGuestThreadAccessManager;
+use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\Support\SupportMessageAuthorType;
 use App\Domain\Support\SupportTicketCategoryKey;
 use App\Livewire\Public\Auth\RecoveryKeyEmailChangeForm;
 use App\Livewire\Public\Support\GuestSupportTicketThread;
 use App\Models\Auth\UserEmailVerificationToken;
+use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\Auth\UserRecoveryKeyEmailChange;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketGuestAccessToken;
@@ -45,7 +47,8 @@ class PublicRecoveryKeyEmailChangeTest extends TestCase
             ->assertOk()
             ->assertDontSee('Account email or nickname')
             ->assertSee('maxlength="29"', false)
-            ->assertSee('Recovery key');
+            ->assertSee('Recovery key')
+            ->assertSee('CAPTCHA Placeholder');
     }
 
     public function test_recovery_key_can_change_email_without_creating_security_ticket(): void
@@ -190,6 +193,39 @@ class PublicRecoveryKeyEmailChangeTest extends TestCase
         $this->assertSame('unchanged-recovery-email@example.com', $user->refresh()->email);
         $this->assertNull($user->getAttribute('recovery_key_last_used_at'));
         $this->assertSame(0, SupportTicket::query()->count());
+        Notification::assertNothingSent();
+    }
+
+    public function test_recovery_key_email_change_explains_pending_recovery_key_is_not_active_yet(): void
+    {
+        Notification::fake();
+        $pendingRecoveryKey = 'WXYZ-2345-EFGH-6789-JKLM-2NPQ';
+        $activatesAt = now()->addDays(2)->setSeconds(0);
+        $user = $this->activeUser([
+            'email' => 'pending-key-recovery-email@example.com',
+            'nickname' => 'PendingKeyRecoveryEmail',
+            'recovery_key_hash' => Hash::make(self::RECOVERY_KEY),
+            'recovery_key_generated_at' => now()->subDay(),
+        ]);
+        UserRecoveryKeyChangeRequest::query()->create([
+            'user_id' => $user->getKey(),
+            'new_recovery_key_hash' => Hash::make($pendingRecoveryKey),
+            'status' => RecoveryKeyChangeStatus::Pending,
+            'requested_at' => now(),
+            'activates_at' => $activatesAt,
+        ]);
+
+        Livewire::test(RecoveryKeyEmailChangeForm::class)
+            ->set('recoveryKey', $pendingRecoveryKey)
+            ->set('newEmail', 'pending-key-new-email@example.com')
+            ->set('newEmailConfirmation', 'pending-key-new-email@example.com')
+            ->call('submit')
+            ->assertHasErrors(['recoveryKey'])
+            ->assertSee('This recovery key is not active yet.')
+            ->assertSee($activatesAt->format('Y-m-d H:i:s T'));
+
+        $this->assertSame('pending-key-recovery-email@example.com', $user->refresh()->email);
+        $this->assertSame(0, UserRecoveryKeyEmailChange::query()->count());
         Notification::assertNothingSent();
     }
 

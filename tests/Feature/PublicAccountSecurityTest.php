@@ -26,8 +26,10 @@ use App\Models\Support\SupportTicket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -239,23 +241,34 @@ class PublicAccountSecurityTest extends TestCase
         $this->assertNull($user->refresh()->getRawOriginal('recovery_key_hash'));
     }
 
-    public function test_recovery_key_support_email_actions_open_authenticated_ticket_creation(): void
+    public function test_recovery_key_change_security_email_actions_open_not_me_report_flow(): void
     {
         $user = $this->activeUser(['email' => 'recovery-support-action@example.com']);
+        $reportToken = 'mail-report-token';
         $changeRequest = UserRecoveryKeyChangeRequest::query()->create([
             'user_id' => $user->getKey(),
             'new_recovery_key_hash' => Hash::make('PENDING-RECOVERY-KEY'),
             'status' => RecoveryKeyChangeStatus::Activated,
+            'report_token_hash' => hash('sha256', $reportToken),
+            'report_token_encrypted' => Crypt::encryptString($reportToken),
             'requested_at' => now()->subMinutes(3),
             'activates_at' => now()->subMinute(),
             'activated_at' => now(),
         ]);
 
         $generatedMail = (new PublicRecoveryKeyGeneratedNotification(now()))->toMail($user);
-        $activatedMail = (new PublicRecoveryKeyChangeActivatedNotification($changeRequest))->toMail($user);
+        $requestedMail = (new PublicRecoveryKeyChangeRequestedNotification($changeRequest, $reportToken))->toMail($user);
+        $activatedMail = (new PublicRecoveryKeyChangeActivatedNotification($changeRequest, $reportToken))->toMail($user);
 
         $this->assertSame(route('account.support.create'), $generatedMail->actionUrl);
-        $this->assertSame(route('account.support.create'), $activatedMail->actionUrl);
+        $this->assertSame(
+            route('recovery-key.change.report.show', [$changeRequest, $reportToken]),
+            $requestedMail->actionUrl,
+        );
+        $this->assertSame(
+            route('recovery-key.change.report.show', [$changeRequest, $reportToken]),
+            $activatedMail->actionUrl,
+        );
     }
 
     public function test_recovery_key_change_is_delayed_and_visible_on_dashboard(): void
@@ -365,6 +378,141 @@ class PublicAccountSecurityTest extends TestCase
                 return $notification->toMail($user)->actionUrl === route('account.support.show', $ticket);
             },
         );
+    }
+
+    public function test_recovery_key_change_email_report_page_creates_security_ticket_for_activated_change(): void
+    {
+        Notification::fake();
+        $user = $this->activeUserWithRecoveryKey();
+        $changeRequest = UserRecoveryKeyChangeRequest::query()->create([
+            'user_id' => $user->getKey(),
+            'new_recovery_key_hash' => Hash::make('ACTIVATED-RECOVERY-KEY'),
+            'status' => RecoveryKeyChangeStatus::Activated,
+            'requested_at' => now()->subHours(2),
+            'activates_at' => now()->subHour(),
+            'activated_at' => now()->subHour(),
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('account.security.recovery-key-change.report.show', $changeRequest))
+            ->assertOk()
+            ->assertSee('Report Recovery Key Change')
+            ->assertSee('This was not me')
+            ->assertSee('Activated at');
+
+        $this->actingAs($user)
+            ->post(route('account.security.recovery-key-change.report', $changeRequest))
+            ->assertRedirect();
+
+        $ticket = SupportTicket::query()->firstOrFail();
+
+        $this->assertSame(SupportTicketCategoryKey::RecoveryKeyChangeSecurity, $ticket->category);
+        $this->assertSame($user->getKey(), $ticket->public_user_id);
+        $this->assertSame($ticket->getKey(), $changeRequest->refresh()->cancellation_support_ticket_id);
+        $this->assertStringContainsString(
+            'this recovery key change is already active',
+            (string) $ticket->firstMessage()->first()?->body,
+        );
+    }
+
+    public function test_recovery_key_change_email_token_report_creates_security_ticket_without_login(): void
+    {
+        Notification::fake();
+        $user = $this->activeUserWithRecoveryKey();
+        [$changeRequest, $reportToken] = $this->pendingRecoveryKeyChangeWithReportToken($user);
+
+        $this->get(route('recovery-key.change.report.show', [$changeRequest, $reportToken]))
+            ->assertOk()
+            ->assertSee('Report Recovery Key Change')
+            ->assertSee('This was not me')
+            ->assertSee('Scheduled activation at');
+
+        $response = $this->post(route('recovery-key.change.report.store', [$changeRequest, $reportToken]));
+
+        $response->assertRedirect();
+
+        $ticket = SupportTicket::query()->firstOrFail();
+
+        $this->assertSame(SupportTicketCategoryKey::RecoveryKeyChangeSecurity, $ticket->category);
+        $this->assertSame($user->getKey(), $ticket->public_user_id);
+        $this->assertSame($ticket->getKey(), $changeRequest->refresh()->cancellation_support_ticket_id);
+        $this->get((string) $response->headers->get('Location'))
+            ->assertOk()
+            ->assertSee($ticket->subject);
+        $this->assertGuest();
+        Notification::assertSentTo($user, PublicTicketCreatedNotification::class);
+    }
+
+    public function test_recovery_key_change_email_token_report_redirects_to_existing_guest_ticket(): void
+    {
+        $user = $this->activeUserWithRecoveryKey();
+        [$changeRequest, $reportToken] = $this->pendingRecoveryKeyChangeWithReportToken($user);
+
+        $this->post(route('recovery-key.change.report.store', [$changeRequest, $reportToken]))
+            ->assertRedirect();
+        $ticket = SupportTicket::query()->firstOrFail();
+
+        $response = $this->get(route('recovery-key.change.report.show', [$changeRequest, $reportToken]));
+
+        $response->assertRedirect();
+        $this->assertStringContainsString(
+            '/support/thread/'.$ticket->getKey().'/',
+            (string) $response->headers->get('Location'),
+        );
+
+        $this->assertSame(1, SupportTicket::query()->count());
+    }
+
+    public function test_recovery_key_change_email_token_report_creates_new_ticket_when_existing_report_is_closed(): void
+    {
+        Notification::fake();
+        $user = $this->activeUserWithRecoveryKey();
+        [$changeRequest, $reportToken] = $this->pendingRecoveryKeyChangeWithReportToken($user);
+
+        $this->post(route('recovery-key.change.report.store', [$changeRequest, $reportToken]))
+            ->assertRedirect();
+        $closedTicket = SupportTicket::query()->firstOrFail();
+        $closedTicket->forceFill([
+            'status' => SupportTicketStatus::Closed,
+            'closed_at' => now(),
+        ])->save();
+        $changeRequest->forceFill([
+            'status' => RecoveryKeyChangeStatus::Activated,
+            'activated_at' => now(),
+        ])->save();
+
+        $this->get(route('recovery-key.change.report.show', [$changeRequest, $reportToken]))
+            ->assertOk()
+            ->assertSee('Report Recovery Key Change')
+            ->assertSee('Activated at');
+
+        $response = $this->post(route('recovery-key.change.report.store', [$changeRequest, $reportToken]));
+
+        $response->assertRedirect();
+
+        $newTicket = SupportTicket::query()
+            ->whereKeyNot($closedTicket->getKey())
+            ->firstOrFail();
+
+        $this->assertSame(2, SupportTicket::query()->count());
+        $this->assertSame($newTicket->getKey(), $changeRequest->refresh()->cancellation_support_ticket_id);
+        $this->assertStringContainsString(
+            '/support/thread/'.$newTicket->getKey().'/',
+            (string) $response->headers->get('Location'),
+        );
+    }
+
+    public function test_recovery_key_change_email_token_report_rejects_invalid_token(): void
+    {
+        $user = $this->activeUserWithRecoveryKey();
+        [$changeRequest] = $this->pendingRecoveryKeyChangeWithReportToken($user);
+
+        $this->get(route('recovery-key.change.report.show', [$changeRequest, 'wrong-token']))
+            ->assertNotFound();
+        $this->post(route('recovery-key.change.report.store', [$changeRequest, 'wrong-token']))
+            ->assertNotFound();
+
+        $this->assertSame(0, SupportTicket::query()->count());
     }
 
     public function test_repeated_not_me_action_redirects_to_existing_security_ticket(): void
@@ -522,5 +670,23 @@ class PublicAccountSecurityTest extends TestCase
             'activates_at' => now()->addDay(),
             ...$overrides,
         ]);
+    }
+
+    /**
+     * Create a pending delayed recovery-key change with a guest-safe report token.
+     *
+     * @return array{0: UserRecoveryKeyChangeRequest, 1: string}
+     */
+    private function pendingRecoveryKeyChangeWithReportToken(User $user): array
+    {
+        $token = Str::random(64);
+
+        return [
+            $this->pendingRecoveryKeyChange($user, [
+                'report_token_hash' => hash('sha256', $token),
+                'report_token_encrypted' => Crypt::encryptString($token),
+            ]),
+            $token,
+        ];
     }
 }

@@ -14,7 +14,7 @@ use Throwable;
 
 class ResendPublicUserEmailVerification
 {
-    public const string NEUTRAL_MESSAGE = 'If this email belongs to a pending account, '
+    public const string NEUTRAL_MESSAGE = 'If this email belongs to an account waiting for verification, '
         .'a new activation link will be sent.';
 
     /**
@@ -27,14 +27,14 @@ class ResendPublicUserEmailVerification
     ) {}
 
     /**
-     * Attempt a resend while keeping missing, active, and ineligible accounts indistinguishable.
+     * Attempt a resend while keeping missing, verified, and ineligible accounts indistinguishable.
      *
      * @throws PublicAuthRateLimitExceededException
      * @throws Throwable
      */
     public function resend(string $email): string
     {
-        $user = $this->pendingUser($email);
+        $user = $this->unverifiedUser($email);
 
         if ($user === null) {
             $this->accountLogger->emailVerificationResendRequested($email, false);
@@ -50,14 +50,18 @@ class ResendPublicUserEmailVerification
     }
 
     /**
-     * Find only pending users eligible for resend without exposing other account states.
+     * Find users eligible for email verification resend without exposing other account states.
      */
-    private function pendingUser(string $email): ?User
+    private function unverifiedUser(string $email): ?User
     {
         /** @var User|null $user */
         $user = User::query()
             ->where('email', $email)
-            ->where('status', PublicUserStatus::PendingEmailVerification)
+            // Active users can have an unverified email after recovery-key email change.
+            ->whereIn('status', [
+                PublicUserStatus::PendingEmailVerification,
+                PublicUserStatus::Active,
+            ])
             ->whereNull('email_verified_at')
             ->first();
 
@@ -65,7 +69,7 @@ class ResendPublicUserEmailVerification
     }
 
     /**
-     * Stop repeated sends for a pending account with a safe public retry-limit error.
+     * Stop repeated sends for an unverified account with a safe public retry-limit error.
      *
      * @throws PublicAuthRateLimitExceededException
      */

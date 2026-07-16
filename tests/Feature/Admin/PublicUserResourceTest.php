@@ -148,6 +148,50 @@ class PublicUserResourceTest extends TestCase
         ]);
     }
 
+    public function test_public_user_detail_can_suspend_user_with_dedicated_action(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->publicUserSuspensionAdmin();
+        $publicUser = User::factory()->create([
+            'status' => PublicUserStatus::Active,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewPublicUser::class, ['record' => $publicUser->getKey()])
+            ->assertActionVisible('suspendPublicUser')
+            ->callAction('suspendPublicUser', [
+                'reason' => 'Security review from user detail.',
+            ])
+            ->assertHasNoActionErrors();
+
+        $this->assertSame(PublicUserStatus::Suspended->value, $publicUser->refresh()->getRawOriginal('status'));
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $adminUser->getKey(),
+            'activity_type' => AdminUserActivityType::PublicUserStatusChanged->value,
+            'target_type' => 'public_user',
+            'target_id' => $publicUser->getKey(),
+        ]);
+    }
+
+    public function test_public_user_detail_suspend_action_requires_dedicated_permission(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = $this->recoveryKeyChangeAdmin();
+        $publicUser = User::factory()->create([
+            'status' => PublicUserStatus::Active,
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewPublicUser::class, ['record' => $publicUser->getKey()])
+            ->assertActionHidden('suspendPublicUser');
+    }
+
     public function test_setting_public_user_back_to_pending_clears_email_verification_timestamp(): void
     {
         $this->seed(AdminRoleSeeder::class);
@@ -467,6 +511,24 @@ class PublicUserResourceTest extends TestCase
             AdminPermissionKey::AdminAccess,
             AdminPermissionKey::PublicUsersView,
             AdminPermissionKey::PublicUsersRecoveryKeyChangesStop,
+        ]));
+
+        $adminUser = AdminUser::factory()->create();
+        $adminUser->roles()->attach($role);
+
+        return $adminUser;
+    }
+
+    private function publicUserSuspensionAdmin(): AdminUser
+    {
+        $role = AdminRole::query()->create([
+            'key' => 'public_user_suspension_admin',
+            'name' => 'Public user suspension admin',
+        ]);
+        $role->permissions()->sync($this->permissionIds([
+            AdminPermissionKey::AdminAccess,
+            AdminPermissionKey::PublicUsersView,
+            AdminPermissionKey::PublicUsersStatusSuspend,
         ]));
 
         $adminUser = AdminUser::factory()->create();

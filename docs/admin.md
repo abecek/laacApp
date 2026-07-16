@@ -75,6 +75,7 @@ The initial stable permission keys are:
 - `admin.permissions.view`
 - `public.users.view`
 - `public.users.moderate`
+- `public.users.status.suspend`
 - `public.users.recovery_key_changes.stop`
 - `support.tickets.view`
 - `support.tickets.update`
@@ -365,6 +366,7 @@ Public user access is protected by custom admin ACL permissions:
 
 - `public.users.view` allows list and detail views.
 - `public.users.moderate` allows status moderation from the admin panel.
+- `public.users.status.suspend` allows suspending public user app access from user moderation and support review flows.
 - `public.users.recovery_key_changes.stop` allows stopping delayed recovery-key changes after support review.
 
 The Public Users resource is intentionally constrained:
@@ -374,6 +376,7 @@ The Public Users resource is intentionally constrained:
 - admins can see latest public login time, recovery-key generated state, required agreement acceptances, and optional
   agreement preferences,
 - admins can change only the public `status` field,
+- admins need `public.users.status.suspend` to move an account into `suspended`,
 - admins can resend activation emails for users still waiting for email verification,
 - admins cannot create public users, delete public users, change nicknames, change emails, change passwords, or change
   the game account mapping from this resource.

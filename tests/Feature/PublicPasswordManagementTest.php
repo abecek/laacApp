@@ -254,6 +254,26 @@ class PublicPasswordManagementTest extends TestCase
         Notification::assertNotSentTo($bannedUser, PublicUserPasswordResetNotification::class);
     }
 
+    public function test_forgot_password_explains_active_unverified_email_after_recovery_key_change(): void
+    {
+        Notification::fake();
+
+        $user = $this->activeUser([
+            'email' => 'reset-active-unverified@example.com',
+            'email_verified_at' => null,
+        ]);
+
+        $this->from(route('password.request'))
+            ->followingRedirects()
+            ->post(route('password.email'), ['email' => 'reset-active-unverified@example.com'])
+            ->assertOk()
+            ->assertSee('Your account is waiting for email activation.')
+            ->assertSee('Request a new activation link.')
+            ->assertSee(route('verification.resend.show'), false);
+
+        Notification::assertNotSentTo($user, PublicUserPasswordResetNotification::class);
+    }
+
     public function test_reset_get_does_not_change_password_and_post_resets_it(): void
     {
         Notification::fake();

@@ -15,6 +15,10 @@ class RequestPublicUserPasswordReset
     public const string NEUTRAL_MESSAGE =
         'If this email belongs to an account eligible for password reset, a reset link will be sent.';
 
+    public const string ACTIVE_UNVERIFIED_MESSAGE =
+        'This email address belongs to an active account, but it is not verified yet. '
+        .'Request a new activation link before using password reset.';
+
     /**
      * Send guest reset links only to eligible users while preserving account-state privacy.
      */
@@ -28,20 +32,28 @@ class RequestPublicUserPasswordReset
      *
      * @throws Throwable
      */
-    public function request(string $email): void
+    public function request(string $email): string
     {
+        if ($this->isActiveUnverifiedUser($email)) {
+            $this->accountLogger->passwordResetRequested($email, null);
+
+            return self::ACTIVE_UNVERIFIED_MESSAGE;
+        }
+
         $user = $this->findEligibleUser($email);
 
         if ($user === null) {
             $this->accountLogger->passwordResetRequested($email, null);
 
-            return;
+            return self::NEUTRAL_MESSAGE;
         }
 
         $createdToken = $this->createToken->create($user);
 
         $user->notify(new PublicUserPasswordResetNotification($createdToken->rawToken, $createdToken->expiresAt));
         $this->accountLogger->passwordResetRequested($email, $user);
+
+        return self::NEUTRAL_MESSAGE;
     }
 
     /**
@@ -67,5 +79,17 @@ class RequestPublicUserPasswordReset
         }
 
         return $user;
+    }
+
+    /**
+     * Active users can become temporarily unverified after recovery-key email change.
+     */
+    private function isActiveUnverifiedUser(string $email): bool
+    {
+        return User::query()
+            ->where('email', strtolower(trim($email)))
+            ->where('status', PublicUserStatus::Active->value)
+            ->whereNull('email_verified_at')
+            ->exists();
     }
 }

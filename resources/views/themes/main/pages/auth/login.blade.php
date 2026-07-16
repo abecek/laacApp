@@ -11,5 +11,11 @@
         </div>
     @endif
 
+    @if (session('error') !== null)
+        <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+            {{ session('error') }}
+        </div>
+    @endif
+
     <livewire:public.auth.login-form />
 </div>

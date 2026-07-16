@@ -121,15 +121,25 @@ class PublicEmailVerificationTest extends TestCase
         $this->assertNull($secondUser->refresh()->email_verified_at);
     }
 
-    public function test_resend_response_is_neutral_for_missing_active_and_pending_accounts(): void
+    public function test_resend_response_is_neutral_for_missing_verified_and_unverified_accounts(): void
     {
         Notification::fake();
 
         $pendingUser = User::factory()->unverified()->create(['email' => 'pending@example.com']);
-        User::factory()->create([
-            'email' => 'active@example.com',
+        $activeUnverifiedUser = User::factory()->create([
+            'email' => 'active-unverified@example.com',
+            'status' => PublicUserStatus::Active,
+            'email_verified_at' => null,
+        ]);
+        $verifiedUser = User::factory()->create([
+            'email' => 'verified@example.com',
             'status' => PublicUserStatus::Active,
             'email_verified_at' => now(),
+        ]);
+        $suspendedUnverifiedUser = User::factory()->create([
+            'email' => 'suspended-unverified@example.com',
+            'status' => PublicUserStatus::Suspended,
+            'email_verified_at' => null,
         ]);
 
         Livewire::test(EmailVerificationResendForm::class)
@@ -138,7 +148,7 @@ class PublicEmailVerificationTest extends TestCase
             ->assertSee(ResendPublicUserEmailVerification::NEUTRAL_MESSAGE);
 
         Livewire::test(EmailVerificationResendForm::class)
-            ->set('email', 'active@example.com')
+            ->set('email', 'verified@example.com')
             ->call('resend')
             ->assertSee(ResendPublicUserEmailVerification::NEUTRAL_MESSAGE);
 
@@ -147,9 +157,21 @@ class PublicEmailVerificationTest extends TestCase
             ->call('resend')
             ->assertSee(ResendPublicUserEmailVerification::NEUTRAL_MESSAGE);
 
+        Livewire::test(EmailVerificationResendForm::class)
+            ->set('email', 'active-unverified@example.com')
+            ->call('resend')
+            ->assertSee(ResendPublicUserEmailVerification::NEUTRAL_MESSAGE);
+
+        Livewire::test(EmailVerificationResendForm::class)
+            ->set('email', 'suspended-unverified@example.com')
+            ->call('resend')
+            ->assertSee(ResendPublicUserEmailVerification::NEUTRAL_MESSAGE);
+
         Notification::assertSentTo($pendingUser, PublicUserEmailVerificationNotification::class);
+        Notification::assertSentTo($activeUnverifiedUser, PublicUserEmailVerificationNotification::class);
+        Notification::assertNotSentTo($verifiedUser, PublicUserEmailVerificationNotification::class);
         Notification::assertNotSentTo(
-            User::query()->where('email', 'active@example.com')->firstOrFail(),
+            $suspendedUnverifiedUser,
             PublicUserEmailVerificationNotification::class,
         );
     }

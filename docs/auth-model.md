@@ -256,6 +256,16 @@ The admin panel can moderate the public `status` field through the app database 
 TFS/game database, do not kick online characters, and do not change public identity fields such as nickname, email,
 password, or `tfs_account_id`.
 
+Suspended public users cannot create new web sessions. A suspended account with valid credentials receives an explicit
+suspension message and is not logged in. Authenticated public sessions are checked by middleware on each web request;
+when an account is no longer active, the middleware logs out the public `web` guard, invalidates the session, and
+redirects to login. This provides immediate enforcement on the next request without depending on the active session
+storage driver.
+
+The `PublicUserGameAccessSynchronizer` currently contains a no-op `suspend()` placeholder. Future TFS/game integration
+must implement that hook so public account suspension also blocks the mapped game account from logging in, and should
+decide whether online characters need to be kicked or only denied on the next game login attempt.
+
 ## Admin Users
 
 Admin users are stored in a separate `admin_users` table and are represented by `App\Models\AdminUser`. This keeps
@@ -377,12 +387,15 @@ php artisan accounts:activate-pending-recovery-keys
 Only pending requests with `activates_at <= now()` are activated. Activation replaces the active hash on `users`, sets
 `recovery_key_generated_at`, sends a security notification email, and writes account activity logs.
 
-The user cannot cancel a pending recovery-key change directly. The security notification and security page direct the
-user to a POST-protected "This was not me" action. That action creates a `recovery_key_change_security` support ticket containing
-safe context such as the public user ID, recovery-key change request ID, request time, and activation time. It never
-stores raw recovery keys or hashes in support messages. Admins with `public.users.recovery_key_changes.stop` can stop
-the pending change from the public-user admin detail page or the dedicated support ticket; stopped requests are marked
-`cancelled` and are ignored by the scheduler.
+The user cannot cancel a pending recovery-key change directly. Recovery-key change request and activation notification
+emails link to an authenticated "This was not me" confirmation page. The security page also exposes a POST-protected
+"This was not me" action while the change is still pending. Reporting creates a `recovery_key_change_security` support
+ticket containing safe context such as the public user ID, recovery-key change request ID, status, request time,
+scheduled activation time, and activation time when applicable. It never stores raw recovery keys or hashes in support
+messages. Admins with `public.users.recovery_key_changes.stop` can stop pending changes from the public-user admin
+detail page or the dedicated support ticket; stopped requests are marked `cancelled` and are ignored by the scheduler.
+If the report arrives after activation, the ticket remains available for admin review but there is no pending change to
+stop.
 
 Milestone 8.2 adds recovery-key email-change recovery from `/recovery-key/change-email`, linked from the login page.
 The public form asks for the recovery key and the new email address. The action:

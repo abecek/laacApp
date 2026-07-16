@@ -11,6 +11,8 @@ use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\User;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -107,7 +109,9 @@ final readonly class ActivatePendingPublicUserRecoveryKeyChanges
                 'activated_at' => $activatedAt,
             ])->save();
 
-            $user->notify(new PublicRecoveryKeyChangeActivatedNotification($lockedRequest->refresh()));
+            $reportToken = $this->reportToken($lockedRequest->refresh());
+
+            $user->notify(new PublicRecoveryKeyChangeActivatedNotification($lockedRequest->refresh(), $reportToken));
             $this->accountLogger->recoveryKeyChangeActivated($user, $lockedRequest);
 
             return true;
@@ -122,5 +126,25 @@ final readonly class ActivatePendingPublicUserRecoveryKeyChanges
         $activatesAt = $changeRequest->getAttribute('activates_at');
 
         return $activatesAt instanceof Carbon ? $activatesAt : Carbon::parse((string) $activatesAt);
+    }
+
+    /**
+     * Ensure delayed activation notices can use a guest-safe report link.
+     */
+    private function reportToken(UserRecoveryKeyChangeRequest $changeRequest): string
+    {
+        $encryptedToken = $changeRequest->getRawOriginal('report_token_encrypted');
+
+        if (is_string($encryptedToken) && $encryptedToken !== '') {
+            return Crypt::decryptString($encryptedToken);
+        }
+
+        $token = Str::random(64);
+        $changeRequest->forceFill([
+            'report_token_hash' => hash('sha256', $token),
+            'report_token_encrypted' => Crypt::encryptString($token),
+        ])->save();
+
+        return $token;
     }
 }

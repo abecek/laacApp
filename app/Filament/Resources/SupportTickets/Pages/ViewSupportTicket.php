@@ -6,6 +6,7 @@ namespace App\Filament\Resources\SupportTickets\Pages;
 
 use App\Application\Account\CancelPendingPublicUserRecoveryKeyChange;
 use App\Application\Admin\AdminPermissionChecker;
+use App\Application\Admin\ModeratePublicUserStatus;
 use App\Application\Admin\RecordAdminUserActivity;
 use App\Application\Support\AddSupportTicketInternalNote;
 use App\Application\Support\AssignSupportTicket;
@@ -18,6 +19,7 @@ use App\Application\Support\ReplyToSupportTicket;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminUserActivityType;
+use App\Domain\Auth\PublicUserStatus;
 use App\Domain\Support\SupportReplyNotificationMode;
 use App\Domain\Support\SupportTicketCategoryKey;
 use App\Domain\Support\SupportTicketStatus;
@@ -26,6 +28,7 @@ use App\Models\AdminUser;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketMessage;
+use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
@@ -41,6 +44,7 @@ use Throwable;
 /**
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
+ * @SuppressWarnings("PHPMD.TooManyMethods")
  */
 class ViewSupportTicket extends ViewRecord
 {
@@ -103,6 +107,20 @@ class ViewSupportTicket extends ViewRecord
                 ->action(function (): void {
                     $this->stopPendingRecoveryKeyChange();
                 }),
+            Action::make('suspendPublicUser')
+                ->label('Suspend public user')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->schema([
+                    Textarea::make('reason')
+                        ->label('Reason')
+                        ->maxLength(500)
+                        ->rows(3),
+                ])
+                ->visible(fn (): bool => $this->canSuspendPublicUser())
+                ->action(function (array $data): void {
+                    $this->suspendPublicUser($data);
+                }),
             Action::make('assign')
                 ->label('Assign ticket')
                 ->visible(fn (): bool => SupportTicketResource::canAssign())
@@ -134,6 +152,46 @@ class ViewSupportTicket extends ViewRecord
             EditAction::make()
                 ->visible(fn (): bool => SupportTicketResource::canEdit($this->getRecord())),
         ];
+    }
+
+    /**
+     * Suspend the public account linked to this support ticket.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function suspendPublicUser(array $data): void
+    {
+        $actor = Filament::auth()->user();
+        $record = $this->getRecord();
+
+        assert($actor instanceof AdminUser);
+        assert($record instanceof SupportTicket);
+
+        $publicUser = $record->publicUser()->first();
+
+        if (! $publicUser instanceof User) {
+            throw ValidationException::withMessages([
+                'publicUser' => 'This ticket is not linked to a public user.',
+            ]);
+        }
+
+        app(ModeratePublicUserStatus::class)->changeStatus(
+            $actor,
+            $publicUser,
+            PublicUserStatus::Suspended->value,
+            $this->supportTicketSuspensionReason($record, $data),
+        );
+
+        $this->record = $record->refresh();
+
+        Notification::make()
+            ->success()
+            ->title('Public user suspended')
+            ->send();
     }
 
     /**
@@ -517,6 +575,45 @@ class ViewSupportTicket extends ViewRecord
             && app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::PublicUsersRecoveryKeyChangesStop)
             && $record->category === SupportTicketCategoryKey::RecoveryKeyChangeSecurity
             && $this->pendingRecoveryKeyChange() !== null;
+    }
+
+    /**
+     * Allow direct suspension from support review only for "This was not me" security tickets.
+     */
+    private function canSuspendPublicUser(): bool
+    {
+        $record = $this->getRecord();
+
+        if (! $record instanceof SupportTicket || $record->public_user_id === null) {
+            return false;
+        }
+
+        if (! $record->category->allowsExternalGuestThreadAccess()) {
+            return false;
+        }
+
+        if (! app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::PublicUsersStatusSuspend)) {
+            return false;
+        }
+
+        $publicUser = $record->publicUser()->first();
+
+        return $publicUser instanceof User
+            && $publicUser->getRawOriginal('status') !== PublicUserStatus::Suspended->value;
+    }
+
+    /**
+     * Keep support-ticket suspension audit context concise and tied to the ticket reference.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function supportTicketSuspensionReason(SupportTicket $ticket, array $data): string
+    {
+        $reason = trim((string) ($data['reason'] ?? ''));
+
+        return $reason === ''
+            ? 'Suspended from support ticket '.$ticket->reference().'.'
+            : 'Suspended from support ticket '.$ticket->reference().': '.$reason;
     }
 
     /**

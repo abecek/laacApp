@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Application\Support;
 
 use App\Application\Support\Data\SupportGuestThreadAccessLinkData;
-use App\Domain\Support\SupportTicketCategoryKey;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketGuestAccessToken;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -46,18 +45,18 @@ class SupportGuestThreadAccessManager
     }
 
     /**
-     * Issue an external support link for account-security tickets sent to an old mailbox.
+     * Issue an external support link for account-security tickets reached from security emails.
      *
      * @throws Throwable
      */
     public function issueExternalAccessForTicket(SupportTicket $ticket): SupportGuestThreadAccessLinkData
     {
-        if ($ticket->category !== SupportTicketCategoryKey::RecoveryKeyEmailChangeSecurity ||
+        if (! $ticket->category->allowsExternalGuestThreadAccess() ||
             ! is_string($ticket->contact_email) ||
             $ticket->contact_email === ''
         ) {
             throw ValidationException::withMessages([
-                'ticket' => 'External thread access may only be issued for recovery-key email change tickets.',
+                'ticket' => 'External thread access may only be issued for recovery-key security tickets.',
             ]);
         }
 

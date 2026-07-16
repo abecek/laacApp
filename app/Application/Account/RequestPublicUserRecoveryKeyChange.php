@@ -13,6 +13,8 @@ use App\Models\User;
 use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -41,6 +43,7 @@ final readonly class RequestPublicUserRecoveryKeyChange
         $this->assertChangeCanBeRequested($user);
 
         $rawRecoveryKey = $this->keyGenerator->generate();
+        $reportToken = Str::random(64);
         $requestedAt = now();
         $activatesAt = $requestedAt->copy()->addSeconds($this->authConfig->recoveryKeyChangeActivationDelaySeconds());
 
@@ -48,6 +51,7 @@ final readonly class RequestPublicUserRecoveryKeyChange
         $changeRequest = $this->database->connection('app')->transaction(function () use (
             $user,
             $rawRecoveryKey,
+            $reportToken,
             $requestedAt,
             $activatesAt,
         ): UserRecoveryKeyChangeRequest {
@@ -55,12 +59,14 @@ final readonly class RequestPublicUserRecoveryKeyChange
                 'user_id' => $user->getKey(),
                 'new_recovery_key_hash' => $this->hasher->make($rawRecoveryKey),
                 'status' => RecoveryKeyChangeStatus::Pending,
+                'report_token_hash' => hash('sha256', $reportToken),
+                'report_token_encrypted' => Crypt::encryptString($reportToken),
                 'requested_at' => $requestedAt,
                 'activates_at' => $activatesAt,
             ]);
         });
 
-        $user->notify(new PublicRecoveryKeyChangeRequestedNotification($changeRequest));
+        $user->notify(new PublicRecoveryKeyChangeRequestedNotification($changeRequest, $reportToken));
         $this->accountLogger->recoveryKeyChangeRequested($user, $changeRequest);
 
         return new GeneratedRecoveryKeyData(

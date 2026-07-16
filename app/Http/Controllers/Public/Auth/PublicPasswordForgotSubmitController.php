@@ -35,8 +35,12 @@ final class PublicPasswordForgotSubmitController extends Controller
             return back()->withErrors(['email' => $exception->getMessage()])->withInput();
         }
 
-        $passwordReset->request((string) $validatedInput['email']);
+        $message = $passwordReset->request((string) $validatedInput['email']);
 
-        return back()->with('status', RequestPublicUserPasswordReset::NEUTRAL_MESSAGE);
+        if ($message === RequestPublicUserPasswordReset::ACTIVE_UNVERIFIED_MESSAGE) {
+            return back()->withErrors(['email' => $message])->withInput();
+        }
+
+        return back()->with('status', $message);
     }
 }

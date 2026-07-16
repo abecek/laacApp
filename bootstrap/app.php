@@ -8,6 +8,7 @@ use App\Console\Commands\Admin\CreateAdminUserCommand;
 use App\Console\Commands\Support\ApplySupportAttachmentRetentionCommand;
 use App\Console\Commands\Support\AutoCloseResolvedSupportTicketsCommand;
 use App\Http\Middleware\AssignCorrelationId;
+use App\Http\Middleware\EnsurePublicUserIsActive;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -38,6 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             AssignCorrelationId::class,
             AuthenticateSession::class,
+            EnsurePublicUserIsActive::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -307,10 +307,13 @@ Future support-security work may add tokenized password-security links from noti
 report flow, and explicit account auto-suspension rules for that dedicated flow.
 
 Milestone 8.0 adds a narrow account-security support entry point for delayed recovery-key changes. When an authenticated
-public user reports that a pending recovery-key change was not requested by them, the application creates a
-`recovery_key_change_security` support ticket with safe identifiers and timestamps. The ticket does not include raw
-recovery keys, recovery-key hashes, passwords, tokens, request payloads, or session data. Admins may use the public-user
-admin detail page to stop the pending recovery-key change after review.
+public user reports that a pending or activated recovery-key change was not requested by them, the application creates a
+`recovery_key_change_security` support ticket with safe identifiers, status, and timestamps. Recovery-key change request
+and activation emails link to an authenticated "This was not me" confirmation page, while the account security page can
+submit the same report for pending changes. The ticket does not include raw recovery keys, recovery-key hashes,
+passwords, tokens, request payloads, or session data. Admins may use the public-user admin detail page to stop a pending
+recovery-key change after review. Activated changes can still be reviewed through the ticket, but cannot be stopped as a
+pending process.
 
 Milestone 8.2 adds `recovery_key_email_change_security` tickets for recovery-key email-change recovery. These tickets
 are linked to the public user but use the old email as the ticket contact address. The old mailbox receives a tokenized

@@ -55,7 +55,26 @@
     @if ($generatedRecoveryKey !== null)
         <div
             class="rounded border border-amber-400 bg-amber-950/40 p-4"
-            x-data="{ copied: false }"
+            x-data="{
+                copied: false,
+                hideCountdown: 10,
+                hideAvailable: false,
+                startHideCountdown() {
+                    this.hideCountdown = 10;
+                    this.hideAvailable = false;
+
+                    const timer = setInterval(() => {
+                        this.hideCountdown -= 1;
+
+                        if (this.hideCountdown <= 0) {
+                            this.hideCountdown = 0;
+                            this.hideAvailable = true;
+                            clearInterval(timer);
+                        }
+                    }, 1000);
+                },
+            }"
+            x-init="startHideCountdown()"
         >
             <h3 class="text-sm font-semibold uppercase tracking-wide text-amber-200">Store This Recovery Key Now</h3>
             <p class="mt-2 text-sm text-stone-200">
@@ -78,11 +97,14 @@
                 ></button>
                 <button
                     class="rounded border border-stone-600 px-3 py-2 text-sm text-stone-200 hover:border-amber-300
-                        hover:text-amber-300"
+                        hover:text-amber-300 disabled:cursor-not-allowed disabled:opacity-60
+                        disabled:hover:border-stone-600 disabled:hover:text-stone-200"
                     type="button"
+                    x-bind:disabled="! hideAvailable"
                     wire:click="hideGeneratedKey"
                 >
-                    Hide recovery key
+                    <span x-show="! hideAvailable" x-text="`Hide available in ${hideCountdown}s`"></span>
+                    <span x-cloak x-show="hideAvailable">Hide recovery key</span>
                 </button>
             </div>
         </div>

@@ -248,9 +248,44 @@ class PublicLoginPageTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_suspended_user_cannot_login_and_sees_suspension_message(): void
+    {
+        $user = $this->activeUser([
+            'email' => 'suspended-login@example.com',
+            'status' => PublicUserStatus::Suspended,
+        ]);
+
+        Livewire::test(LoginForm::class)
+            ->set('identifier', (string) $user->email)
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->call('login')
+            ->assertSee('Your account is suspended. Please contact support if you believe this is a mistake.');
+
+        $this->assertGuest();
+    }
+
+    public function test_authenticated_suspended_user_is_logged_out_on_next_request(): void
+    {
+        $user = $this->activeUser([
+            'email' => 'suspended-session@example.com',
+        ]);
+
+        $this->actingAs($user);
+
+        $user->forceFill([
+            'status' => PublicUserStatus::Suspended,
+        ])->save();
+
+        $this->get(route('account.dashboard'))
+            ->assertRedirect(route('login.show'))
+            ->assertSessionHas('error', 'Your account is suspended. Please contact support if you believe this is a mistake.');
+
+        $this->assertGuest();
+    }
+
     public function test_inactive_users_and_wrong_passwords_cannot_login(): void
     {
-        foreach ([PublicUserStatus::Suspended, PublicUserStatus::Banned, PublicUserStatus::Deleted] as $status) {
+        foreach ([PublicUserStatus::Banned, PublicUserStatus::Deleted] as $status) {
             $user = $this->activeUser([
                 'email' => $status->value.'@example.com',
                 'status' => $status,

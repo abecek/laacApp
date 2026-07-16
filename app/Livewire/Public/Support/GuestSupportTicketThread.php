@@ -98,7 +98,7 @@ final class GuestSupportTicketThread extends Component
             ->where(function ($query): void {
                 $query
                     ->whereNull('public_user_id')
-                    ->orWhere('category', SupportTicketCategoryKey::RecoveryKeyEmailChangeSecurity->value);
+                    ->orWhereIn('category', $this->externalGuestThreadCategoryValues());
             })
             ->firstOrFail();
 
@@ -115,12 +115,23 @@ final class GuestSupportTicketThread extends Component
             ->where(function ($query): void {
                 $query
                     ->whereNull('public_user_id')
-                    ->orWhere('category', SupportTicketCategoryKey::RecoveryKeyEmailChangeSecurity->value);
+                    ->orWhereIn('category', $this->externalGuestThreadCategoryValues());
             })
             ->firstOrFail();
 
         $guestLinks->resolve($ticket, $this->threadToken);
 
         return $ticket;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function externalGuestThreadCategoryValues(): array
+    {
+        return [
+            SupportTicketCategoryKey::RecoveryKeyChangeSecurity->value,
+            SupportTicketCategoryKey::RecoveryKeyEmailChangeSecurity->value,
+        ];
     }
 }

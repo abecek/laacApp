@@ -17,6 +17,7 @@ class PublicRecoveryKeyChangeRequestedNotification extends Notification
 {
     public function __construct(
         private readonly UserRecoveryKeyChangeRequest $changeRequest,
+        private readonly string $reportToken,
     ) {}
 
     /**
@@ -46,7 +47,7 @@ class PublicRecoveryKeyChangeRequestedNotification extends Notification
             ->line('The new recovery key will be generated at '.$this->dateTimeString('activates_at').'.')
             ->line('Your current recovery key remains active until then.')
             ->line('If you did not request this change, report it to support immediately.')
-            ->action('Review Account Security', route('account.security'));
+            ->action('This was not me', $this->reportUrl());
     }
 
     /**
@@ -57,5 +58,16 @@ class PublicRecoveryKeyChangeRequestedNotification extends Notification
         $value = $this->changeRequest->getAttribute($attribute);
 
         return $value instanceof Carbon ? $value->format('Y-m-d H:i:s T') : 'unknown time';
+    }
+
+    /**
+     * Build a guest-safe report URL that does not depend on a trusted account session.
+     */
+    private function reportUrl(): string
+    {
+        return route('recovery-key.change.report.show', [
+            'changeRequest' => $this->changeRequest,
+            'token' => $this->reportToken,
+        ]);
     }
 }

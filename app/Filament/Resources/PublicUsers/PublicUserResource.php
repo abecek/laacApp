@@ -248,7 +248,8 @@ class PublicUserResource extends Resource
 
     public static function canEditStatus(): bool
     {
-        return self::permissionChecker()->currentCan(AdminPermissionKey::PublicUsersModerate);
+        return self::permissionChecker()->currentCan(AdminPermissionKey::PublicUsersModerate)
+            || self::permissionChecker()->currentCan(AdminPermissionKey::PublicUsersStatusSuspend);
     }
 
     public static function getEloquentQuery(): Builder

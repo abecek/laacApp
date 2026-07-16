@@ -6,6 +6,7 @@ namespace App\Filament\Resources\PublicUsers\Pages;
 
 use App\Application\Account\CancelPendingPublicUserRecoveryKeyChange;
 use App\Application\Admin\AdminPermissionChecker;
+use App\Application\Admin\ModeratePublicUserStatus;
 use App\Application\Admin\RecordAdminUserActivity;
 use App\Application\Admin\ResendPublicUserActivation;
 use App\Domain\Account\RecoveryKeyChangeStatus;
@@ -19,6 +20,7 @@ use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Validation\ValidationException;
@@ -53,6 +55,20 @@ class ViewPublicUser extends ViewRecord
                 ->visible(fn (): bool => $this->canStopPendingRecoveryKeyChange())
                 ->action(function (): void {
                     $this->stopPendingRecoveryKeyChange();
+                }),
+            Action::make('suspendPublicUser')
+                ->label('Suspend public user')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->schema([
+                    Textarea::make('reason')
+                        ->label('Reason')
+                        ->maxLength(500)
+                        ->rows(3),
+                ])
+                ->visible(fn (): bool => $this->canSuspendPublicUser())
+                ->action(function (array $data): void {
+                    $this->suspendPublicUser($data);
                 }),
             EditAction::make()
                 ->visible(fn (): bool => PublicUserResource::canEdit($this->getRecord())),
@@ -107,6 +123,62 @@ class ViewPublicUser extends ViewRecord
         return $record instanceof User
             && PublicUserResource::canEditStatus()
             && $record->getRawOriginal('status') === PublicUserStatus::PendingEmailVerification->value;
+    }
+
+    /**
+     * Suspend this public user directly from the detail view without opening the edit form.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function suspendPublicUser(array $data): void
+    {
+        $actor = Filament::auth()->user();
+        $record = $this->getRecord();
+
+        assert($actor instanceof AdminUser);
+        assert($record instanceof User);
+
+        $this->record = app(ModeratePublicUserStatus::class)->changeStatus(
+            $actor,
+            $record,
+            PublicUserStatus::Suspended->value,
+            $this->publicUserSuspensionReason($data),
+        );
+
+        Notification::make()
+            ->success()
+            ->title('Public user suspended')
+            ->send();
+    }
+
+    /**
+     * Show the direct suspension CTA only when it can actually change the user state.
+     */
+    private function canSuspendPublicUser(): bool
+    {
+        $record = $this->getRecord();
+
+        return $record instanceof User
+            && app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::PublicUsersStatusSuspend)
+            && $record->getRawOriginal('status') !== PublicUserStatus::Suspended->value;
+    }
+
+    /**
+     * Keep direct user-view suspension audit context concise.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function publicUserSuspensionReason(array $data): string
+    {
+        $reason = trim((string) ($data['reason'] ?? ''));
+
+        return $reason === ''
+            ? 'Suspended from public user detail view.'
+            : 'Suspended from public user detail view: '.$reason;
     }
 
     /**

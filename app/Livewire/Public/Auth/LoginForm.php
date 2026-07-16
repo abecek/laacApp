@@ -8,6 +8,7 @@ use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
 use App\Application\Auth\Exceptions\PublicLoginAgreementRequiredException;
 use App\Application\Auth\Exceptions\PublicLoginFailedException;
 use App\Application\Auth\Exceptions\PublicLoginPendingVerificationException;
+use App\Application\Auth\Exceptions\PublicLoginSuspendedException;
 use App\Application\Auth\LoginPublicUser;
 use App\Application\Auth\PendingLoginAgreementSession;
 use App\Application\Auth\PublicAuthConfiguration;
@@ -124,8 +125,9 @@ final class LoginForm extends Component
 
             return;
         } catch (
-            PublicAuthRateLimitExceededException
-            |PublicLoginFailedException $exception
+            PublicAuthRateLimitExceededException|
+            PublicLoginFailedException|
+            PublicLoginSuspendedException $exception
         ) {
             $this->errorMessage = $exception->getMessage();
 

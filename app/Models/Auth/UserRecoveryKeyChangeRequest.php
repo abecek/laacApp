@@ -10,7 +10,22 @@ use App\Models\Support\SupportTicket;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $user_id
+ * @property string $new_recovery_key_hash
+ * @property string $status
+ * @property string|null $report_token_hash
+ * @property string|null $report_token_encrypted
+ * @property Carbon $requested_at
+ * @property Carbon $activates_at
+ * @property Carbon|null $activated_at
+ * @property Carbon|null $cancelled_at
+ * @property int|null $cancelled_by_admin_user_id
+ * @property int|null $cancellation_support_ticket_id
+ */
 class UserRecoveryKeyChangeRequest extends Model
 {
     protected $connection = 'app';
@@ -22,6 +37,8 @@ class UserRecoveryKeyChangeRequest extends Model
         'user_id',
         'new_recovery_key_hash',
         'status',
+        'report_token_hash',
+        'report_token_encrypted',
         'requested_at',
         'activates_at',
         'activated_at',
@@ -35,6 +52,8 @@ class UserRecoveryKeyChangeRequest extends Model
      */
     protected $hidden = [
         'new_recovery_key_hash',
+        'report_token_hash',
+        'report_token_encrypted',
     ];
 
     /**

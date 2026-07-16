@@ -104,6 +104,16 @@ Route::post(
     [RecoveryEmailReportController::class, 'store'],
 )
     ->name('recovery-key.email-change.report.store');
+Route::get(
+    '/recovery-key/change/{changeRequest}/report/{token}',
+    [PublicRecoveryKeyChangeReportController::class, 'showWithToken'],
+)
+    ->name('recovery-key.change.report.show');
+Route::post(
+    '/recovery-key/change/{changeRequest}/report/{token}',
+    [PublicRecoveryKeyChangeReportController::class, 'storeWithToken'],
+)
+    ->name('recovery-key.change.report.store');
 
 // Email verification and password-change confirmation links.
 Route::get(
@@ -137,10 +147,16 @@ Route::get('/account/security', PublicAccountSecurityController::class)
     ->name('account.security');
 Route::post(
     '/account/security/recovery-key-change/{changeRequest}/report',
-    PublicRecoveryKeyChangeReportController::class,
+    [PublicRecoveryKeyChangeReportController::class, 'store'],
 )
     ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
     ->name('account.security.recovery-key-change.report');
+Route::get(
+    '/account/security/recovery-key-change/{changeRequest}/report',
+    [PublicRecoveryKeyChangeReportController::class, 'show'],
+)
+    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+    ->name('account.security.recovery-key-change.report.show');
 Route::get('/account/agreements', PublicAccountAgreementController::class)
     ->middleware('auth')
     ->name('account.agreements.index');

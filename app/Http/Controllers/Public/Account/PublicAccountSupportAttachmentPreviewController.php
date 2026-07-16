@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Public\Account;
 
 use App\Application\Support\SupportAttachmentPreviewResponseFactory;
+use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Models\Support\SupportTicketAttachment;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -27,7 +28,14 @@ final class PublicAccountSupportAttachmentPreviewController
         /** @var User $user */
         $user = $request->user();
 
-        abort_unless((int) $attachment->ticket()->value('public_user_id') === (int) $user->getKey(), 404);
+        $ticket = $attachment->ticket()->first();
+
+        abort_unless(
+            $ticket !== null
+            && (int) $ticket->public_user_id === (int) $user->getKey()
+            && $ticket->public_access_mode === SupportTicketPublicAccessMode::AccountUser,
+            404,
+        );
 
         return $this->previewResponses->streamInlineImage($attachment);
     }

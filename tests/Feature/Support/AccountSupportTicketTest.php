@@ -12,7 +12,10 @@ use App\Application\Support\Notifications\PublicUserSupportTicketAdminReplyNotif
 use App\Application\Support\Notifications\PublicUserSupportTicketStatusChangedNotification;
 use App\Application\Support\ReplyToSupportTicket;
 use App\Application\Support\SupportGuestThreadAccessManager;
+use App\Domain\Support\SupportMessageAuthorType;
+use App\Domain\Support\SupportTicketCategoryKey;
 use App\Domain\Support\SupportTicketEmailDeliveryStatus;
+use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Domain\Support\SupportTicketStatus;
 use App\Livewire\Public\Support\AccountSupportTicketList;
 use App\Livewire\Public\Support\AccountSupportTicketThread;
@@ -169,6 +172,81 @@ class AccountSupportTicketTest extends TestCase
             ->call('setPage', 2, 'support_tickets_page')
             ->assertSee('Support Ticket 1')
             ->assertDontSee('Other User Ticket');
+    }
+
+    public function test_account_support_does_not_expose_external_security_report_tickets(): void
+    {
+        $user = User::factory()->create();
+        $ticket = SupportTicket::factory()->create([
+            'public_user_id' => $user->getKey(),
+            'public_access_mode' => SupportTicketPublicAccessMode::ExternalSecurityReporter,
+            'category' => SupportTicketCategoryKey::RecoveryKeyEmailChangeSecurity,
+            'contact_email' => 'previous-owner@example.com',
+            'subject' => 'External recovery email report',
+            'status' => SupportTicketStatus::WaitingAdmin,
+        ]);
+        SupportTicketMessage::factory()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => SupportMessageAuthorType::ExternalSecurityReporter,
+            'author_public_user_id' => null,
+            'author_admin_user_id' => null,
+            'body' => 'This was not me.',
+            'is_internal_note' => false,
+        ]);
+        $rawToken = app(SupportGuestThreadAccessManager::class)->issueExternalAccessForTicket($ticket)->rawToken;
+
+        $this->actingAs($user);
+
+        Livewire::test(AccountSupportTicketList::class)
+            ->assertDontSee($ticket->subject);
+
+        $this->get(route('account.support.show', $ticket))
+            ->assertNotFound();
+
+        $this->get(route('support.thread.show', [
+            'ticket' => $ticket,
+            'token' => $rawToken,
+        ]))
+            ->assertOk()
+            ->assertSee($ticket->subject);
+    }
+
+    public function test_admin_reply_to_external_security_report_uses_guest_thread_notification(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create();
+        $admin = AdminUser::factory()->create();
+        $ticket = SupportTicket::factory()->create([
+            'public_user_id' => $user->getKey(),
+            'public_access_mode' => SupportTicketPublicAccessMode::ExternalSecurityReporter,
+            'category' => SupportTicketCategoryKey::RecoveryKeyChangeSecurity,
+            'contact_email' => 'security-reporter@example.com',
+            'status' => SupportTicketStatus::WaitingAdmin,
+        ]);
+
+        app(ReplyToSupportTicket::class)->reply(new ReplyToSupportTicketData(
+            ticket: $ticket,
+            body: 'We are reviewing this report.',
+            adminUser: $admin,
+        ));
+
+        Notification::assertNotSentTo($user, PublicUserSupportTicketAdminReplyNotification::class);
+        Notification::assertSentOnDemand(
+            GuestSupportTicketAdminReplyNotification::class,
+            function (
+                GuestSupportTicketAdminReplyNotification $notification,
+                array $channels,
+                object $notifiable,
+            ) use ($ticket): bool {
+                $mail = $notification->toMail($notifiable);
+
+                return $channels === ['mail']
+                    && method_exists($notifiable, 'routeNotificationFor')
+                    && $notifiable->routeNotificationFor('mail') === 'security-reporter@example.com'
+                    && is_string($mail->actionUrl)
+                    && str_contains($mail->actionUrl, '/support/thread/'.$ticket->getKey().'/');
+            },
+        );
     }
 
     public function test_authenticated_user_cannot_reply_to_rejected_ticket(): void

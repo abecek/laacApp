@@ -19,6 +19,7 @@ class ModeratePublicUserStatus
         private readonly AdminPermissionChecker $permissionChecker,
         private readonly RecordAdminUserActivity $adminUserActivity,
         private readonly PublicUserGameAccessSynchronizer $gameAccess,
+        private readonly SendPublicUserSuspendedNotice $suspensionNotice,
     ) {}
 
     /**
@@ -44,6 +45,7 @@ class ModeratePublicUserStatus
         if ($fromStatus !== $user->getRawOriginal('status')) {
             if ($user->getRawOriginal('status') === PublicUserStatus::Suspended->value) {
                 $this->gameAccess->suspend($user);
+                $this->suspensionNotice->send($user);
             }
 
             $this->adminUserActivity->recordForPublicUser(

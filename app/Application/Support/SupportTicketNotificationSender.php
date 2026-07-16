@@ -9,6 +9,7 @@ use App\Application\Support\Notifications\GuestSupportTicketStatusChangedNotific
 use App\Application\Support\Notifications\PublicUserSupportTicketAdminReplyNotification;
 use App\Application\Support\Notifications\PublicUserSupportTicketStatusChangedNotification;
 use App\Domain\Support\SupportTicketEmailDeliveryStatus;
+use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Models\Support\SupportTicket;
 use App\Models\User;
 use Illuminate\Support\Facades\Notification;
@@ -23,7 +24,10 @@ class SupportTicketNotificationSender
     public function sendAdminReplyNotification(SupportTicket $ticket): SupportTicketEmailDeliveryStatus
     {
         try {
-            if ($ticket->publicUser instanceof User) {
+            if (
+                $ticket->publicUser instanceof User
+                && $ticket->public_access_mode === SupportTicketPublicAccessMode::AccountUser
+            ) {
                 $ticket->publicUser->notify(new PublicUserSupportTicketAdminReplyNotification($ticket));
 
                 return SupportTicketEmailDeliveryStatus::Sent;
@@ -35,7 +39,9 @@ class SupportTicketNotificationSender
                 return SupportTicketEmailDeliveryStatus::NotSent;
             }
 
-            $guestLink = $this->guestLinks->issueForTicket($ticket);
+            $guestLink = $ticket->public_access_mode === SupportTicketPublicAccessMode::ExternalSecurityReporter
+                ? $this->guestLinks->issueExternalAccessForTicket($ticket)
+                : $this->guestLinks->issueForTicket($ticket);
 
             Notification::route('mail', $email)->notify(
                 new GuestSupportTicketAdminReplyNotification($ticket, $guestLink->rawToken, $guestLink->expiresAt),
@@ -52,7 +58,10 @@ class SupportTicketNotificationSender
     public function sendStatusChangedNotification(SupportTicket $ticket): void
     {
         try {
-            if ($ticket->publicUser instanceof User) {
+            if (
+                $ticket->publicUser instanceof User
+                && $ticket->public_access_mode === SupportTicketPublicAccessMode::AccountUser
+            ) {
                 $ticket->publicUser->notify(new PublicUserSupportTicketStatusChangedNotification($ticket));
 
                 return;
@@ -64,7 +73,9 @@ class SupportTicketNotificationSender
                 return;
             }
 
-            $guestLink = $this->guestLinks->issueForTicket($ticket);
+            $guestLink = $ticket->public_access_mode === SupportTicketPublicAccessMode::ExternalSecurityReporter
+                ? $this->guestLinks->issueExternalAccessForTicket($ticket)
+                : $this->guestLinks->issueForTicket($ticket);
 
             Notification::route('mail', $email)->notify(
                 new GuestSupportTicketStatusChangedNotification($ticket, $guestLink->rawToken, $guestLink->expiresAt),

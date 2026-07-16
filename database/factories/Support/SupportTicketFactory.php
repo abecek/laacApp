@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Factories\Support;
 
 use App\Domain\Support\SupportTicketCategoryKey;
+use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Domain\Support\SupportTicketStatus;
 use App\Models\AdminUser;
 use App\Models\Support\SupportTicket;
@@ -27,6 +28,7 @@ class SupportTicketFactory extends Factory
 
         return [
             'public_user_id' => User::factory(),
+            'public_access_mode' => SupportTicketPublicAccessMode::AccountUser,
             'assigned_admin_user_id' => null,
             'category' => SupportTicketCategoryKey::General,
             'status' => SupportTicketStatus::WaitingAdmin,

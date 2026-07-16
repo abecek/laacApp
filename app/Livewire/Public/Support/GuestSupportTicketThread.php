@@ -9,7 +9,7 @@ use App\Application\Support\Exceptions\SupportTicketRateLimitExceededException;
 use App\Application\Support\ReplyToSupportTicket;
 use App\Application\Support\SupportConfiguration;
 use App\Application\Support\SupportGuestThreadAccessManager;
-use App\Domain\Support\SupportTicketCategoryKey;
+use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Models\Support\SupportTicket;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
@@ -98,7 +98,7 @@ final class GuestSupportTicketThread extends Component
             ->where(function ($query): void {
                 $query
                     ->whereNull('public_user_id')
-                    ->orWhereIn('category', $this->externalGuestThreadCategoryValues());
+                    ->orWhere('public_access_mode', SupportTicketPublicAccessMode::ExternalSecurityReporter->value);
             })
             ->firstOrFail();
 
@@ -115,23 +115,12 @@ final class GuestSupportTicketThread extends Component
             ->where(function ($query): void {
                 $query
                     ->whereNull('public_user_id')
-                    ->orWhereIn('category', $this->externalGuestThreadCategoryValues());
+                    ->orWhere('public_access_mode', SupportTicketPublicAccessMode::ExternalSecurityReporter->value);
             })
             ->firstOrFail();
 
         $guestLinks->resolve($ticket, $this->threadToken);
 
         return $ticket;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function externalGuestThreadCategoryValues(): array
-    {
-        return [
-            SupportTicketCategoryKey::RecoveryKeyChangeSecurity->value,
-            SupportTicketCategoryKey::RecoveryKeyEmailChangeSecurity->value,
-        ];
     }
 }

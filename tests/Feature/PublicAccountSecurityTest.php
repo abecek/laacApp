@@ -16,6 +16,7 @@ use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Auth\AdminUserStatus;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\Support\SupportTicketCategoryKey;
+use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Domain\Support\SupportTicketStatus;
 use App\Livewire\Public\Account\SecurityRecoveryKeyForm;
 use App\Models\AdminUser;
@@ -366,6 +367,7 @@ class PublicAccountSecurityTest extends TestCase
 
         $this->assertSame(SupportTicketCategoryKey::RecoveryKeyChangeSecurity, $ticket->category);
         $this->assertSame($user->getKey(), $ticket->public_user_id);
+        $this->assertSame(SupportTicketPublicAccessMode::AccountUser, $ticket->public_access_mode);
         $this->assertSame($ticket->getKey(), $changeRequest->refresh()->cancellation_support_ticket_id);
         $this->assertStringContainsString(
             'Recovery key change request ID: '.$changeRequest->getKey(),
@@ -408,6 +410,7 @@ class PublicAccountSecurityTest extends TestCase
 
         $this->assertSame(SupportTicketCategoryKey::RecoveryKeyChangeSecurity, $ticket->category);
         $this->assertSame($user->getKey(), $ticket->public_user_id);
+        $this->assertSame(SupportTicketPublicAccessMode::AccountUser, $ticket->public_access_mode);
         $this->assertSame($ticket->getKey(), $changeRequest->refresh()->cancellation_support_ticket_id);
         $this->assertStringContainsString(
             'this recovery key change is already active',
@@ -435,12 +438,13 @@ class PublicAccountSecurityTest extends TestCase
 
         $this->assertSame(SupportTicketCategoryKey::RecoveryKeyChangeSecurity, $ticket->category);
         $this->assertSame($user->getKey(), $ticket->public_user_id);
+        $this->assertSame(SupportTicketPublicAccessMode::ExternalSecurityReporter, $ticket->public_access_mode);
         $this->assertSame($ticket->getKey(), $changeRequest->refresh()->cancellation_support_ticket_id);
         $this->get((string) $response->headers->get('Location'))
             ->assertOk()
             ->assertSee($ticket->subject);
         $this->assertGuest();
-        Notification::assertSentTo($user, PublicTicketCreatedNotification::class);
+        Notification::assertNotSentTo($user, PublicTicketCreatedNotification::class);
     }
 
     public function test_recovery_key_change_email_token_report_redirects_to_existing_guest_ticket(): void

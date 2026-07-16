@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Public\Account;
 use App\Application\Account\ReportRecoveryKeyChangeNotRequested;
 use App\Application\Support\SupportGuestThreadAccessManager;
 use App\Application\Theme\ResolveThemeView;
+use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\Support\SupportTicket;
@@ -33,7 +34,10 @@ final class PublicRecoveryKeyChangeReportController extends PublicThemeControlle
         $user = $request->user();
         $this->assertBelongsToAuthenticatedUser($user, $changeRequest);
 
-        $existingOpenTicket = $this->existingOpenTicket($changeRequest);
+        $existingOpenTicket = $this->existingOpenTicket(
+            $changeRequest,
+            SupportTicketPublicAccessMode::AccountUser,
+        );
 
         if ($existingOpenTicket !== null) {
             return redirect()->route('account.support.show', $existingOpenTicket);
@@ -56,7 +60,10 @@ final class PublicRecoveryKeyChangeReportController extends PublicThemeControlle
     ): View|RedirectResponse {
         $this->ensureReportToken($changeRequest, $token);
 
-        $existingOpenTicket = $this->existingOpenTicket($changeRequest);
+        $existingOpenTicket = $this->existingOpenTicket(
+            $changeRequest,
+            SupportTicketPublicAccessMode::ExternalSecurityReporter,
+        );
 
         if ($existingOpenTicket !== null) {
             return $this->redirectToTicket($existingOpenTicket, $guestLinks);
@@ -84,7 +91,7 @@ final class PublicRecoveryKeyChangeReportController extends PublicThemeControlle
     ): RedirectResponse {
         /** @var User $user */
         $user = $request->user();
-        $ticket = $reportAction->report($user, $changeRequest);
+        $ticket = $reportAction->report($user, $changeRequest, SupportTicketPublicAccessMode::AccountUser);
 
         return redirect()
             ->route('account.support.show', $ticket)
@@ -106,7 +113,11 @@ final class PublicRecoveryKeyChangeReportController extends PublicThemeControlle
 
         /** @var User $user */
         $user = $changeRequest->user()->firstOrFail();
-        $ticket = $reportAction->report($user, $changeRequest);
+        $ticket = $reportAction->report(
+            $user,
+            $changeRequest,
+            SupportTicketPublicAccessMode::ExternalSecurityReporter,
+        );
 
         return $this->redirectToTicket($ticket, $guestLinks);
     }
@@ -139,8 +150,10 @@ final class PublicRecoveryKeyChangeReportController extends PublicThemeControlle
     /**
      * Reuse only open reports; terminal tickets should not swallow later security reports.
      */
-    private function existingOpenTicket(UserRecoveryKeyChangeRequest $changeRequest): ?SupportTicket
-    {
+    private function existingOpenTicket(
+        UserRecoveryKeyChangeRequest $changeRequest,
+        SupportTicketPublicAccessMode $accessMode,
+    ): ?SupportTicket {
         if ($changeRequest->cancellation_support_ticket_id === null) {
             return null;
         }
@@ -148,7 +161,7 @@ final class PublicRecoveryKeyChangeReportController extends PublicThemeControlle
         /** @var SupportTicket|null $ticket */
         $ticket = $changeRequest->cancellationSupportTicket()->first();
 
-        if ($ticket === null || ! $ticket->status->isOpen()) {
+        if ($ticket === null || ! $ticket->status->isOpen() || $ticket->public_access_mode !== $accessMode) {
             return null;
         }
 

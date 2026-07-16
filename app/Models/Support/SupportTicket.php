@@ -6,6 +6,7 @@ namespace App\Models\Support;
 
 use App\Domain\Support\SupportTicketCategoryKey;
 use App\Domain\Support\SupportTicketPriority;
+use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Domain\Support\SupportTicketStatus;
 use App\Models\AdminUser;
 use App\Models\User;
@@ -25,6 +26,7 @@ use Illuminate\Support\Collection;
  *
  * @property int $id
  * @property int|null $public_user_id
+ * @property SupportTicketPublicAccessMode $public_access_mode
  * @property int|null $assigned_admin_user_id
  * @property SupportTicketCategoryKey $category
  * @property SupportTicketStatus $status
@@ -54,6 +56,7 @@ class SupportTicket extends Model
      */
     protected $fillable = [
         'public_user_id',
+        'public_access_mode',
         'assigned_admin_user_id',
         'category',
         'status',
@@ -202,6 +205,7 @@ class SupportTicket extends Model
     {
         return [
             'category' => SupportTicketCategoryKey::class,
+            'public_access_mode' => SupportTicketPublicAccessMode::class,
             'status' => SupportTicketStatus::class,
             'priority' => SupportTicketPriority::class,
             'game_position_x' => 'integer',

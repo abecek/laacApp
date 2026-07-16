@@ -8,6 +8,7 @@ use App\Application\Account\GenerateInitialPublicUserRecoveryKey;
 use App\Application\Account\RequestPublicUserRecoveryKeyChange;
 use App\Application\Auth\PublicAuthConfiguration;
 use App\Domain\Account\RecoveryKeyChangeStatus;
+use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\Support\SupportTicket;
 use App\Models\User;
@@ -160,6 +161,10 @@ final class SecurityRecoveryKeyForm extends Component
         $ticket = $changeRequest?->cancellationSupportTicket;
 
         if (! $ticket instanceof SupportTicket) {
+            return null;
+        }
+
+        if ($ticket->public_access_mode !== SupportTicketPublicAccessMode::AccountUser) {
             return null;
         }
 

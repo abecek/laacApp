@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Support;
 
 use App\Application\Support\Data\SupportGuestThreadAccessLinkData;
+use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketGuestAccessToken;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -52,6 +53,7 @@ class SupportGuestThreadAccessManager
     public function issueExternalAccessForTicket(SupportTicket $ticket): SupportGuestThreadAccessLinkData
     {
         if (! $ticket->category->allowsExternalGuestThreadAccess() ||
+            $ticket->public_access_mode !== SupportTicketPublicAccessMode::ExternalSecurityReporter ||
             ! is_string($ticket->contact_email) ||
             $ticket->contact_email === ''
         ) {

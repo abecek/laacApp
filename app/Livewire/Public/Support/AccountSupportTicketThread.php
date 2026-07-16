@@ -9,6 +9,7 @@ use App\Application\Support\EditSupportTicketMessage;
 use App\Application\Support\Exceptions\SupportTicketRateLimitExceededException;
 use App\Application\Support\ReplyToSupportTicket;
 use App\Application\Support\SupportConfiguration;
+use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Models\Support\SupportTicket;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
@@ -224,6 +225,7 @@ final class AccountSupportTicketThread extends Component
         return SupportTicket::query()
             ->whereKey($this->ticketId)
             ->where('public_user_id', $user->getKey())
+            ->where('public_access_mode', SupportTicketPublicAccessMode::AccountUser->value)
             ->firstOrFail();
     }
 

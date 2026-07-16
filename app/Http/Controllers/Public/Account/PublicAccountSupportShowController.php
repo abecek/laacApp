@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Public\Account;
 
 use App\Application\Theme\ResolveThemeView;
+use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
 use App\Models\Support\SupportTicket;
 use App\Models\User;
@@ -21,7 +22,11 @@ final class PublicAccountSupportShowController extends PublicThemeController
         /** @var User $user */
         $user = $request->user();
 
-        abort_unless((int) $ticket->public_user_id === (int) $user->getKey(), 404);
+        abort_unless(
+            (int) $ticket->public_user_id === (int) $user->getKey()
+            && $ticket->public_access_mode === SupportTicketPublicAccessMode::AccountUser,
+            404,
+        );
 
         return $this->renderThemePage($themeViews, 'account.support.show', [
             'ticket' => $ticket,

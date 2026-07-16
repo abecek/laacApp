@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Admin;
 
+use App\Application\Admin\Notifications\PublicUserSuspendedNotice;
 use App\Application\Auth\Notifications\PublicUserEmailVerificationNotification;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminPermissionKey;
@@ -11,6 +12,9 @@ use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\Consent\AgreementKey;
+use App\Domain\Support\SupportTicketCategoryKey;
+use App\Domain\Support\SupportTicketPublicAccessMode;
+use App\Domain\Support\SupportTicketStatus;
 use App\Filament\Resources\PublicUsers\Pages\EditPublicUser;
 use App\Filament\Resources\PublicUsers\Pages\ListPublicUsers;
 use App\Filament\Resources\PublicUsers\Pages\ViewPublicUser;
@@ -120,6 +124,7 @@ class PublicUserResourceTest extends TestCase
     public function test_public_user_status_can_be_moderated_with_activity_event(): void
     {
         $this->seed(AdminRoleSeeder::class);
+        Notification::fake();
 
         $adminUser = $this->superAdmin();
         $publicUser = User::factory()->create([
@@ -146,11 +151,13 @@ class PublicUserResourceTest extends TestCase
             'target_type' => 'public_user',
             'target_id' => $publicUser->getKey(),
         ]);
+        Notification::assertSentTo($publicUser, PublicUserSuspendedNotice::class);
     }
 
     public function test_public_user_detail_can_suspend_user_with_dedicated_action(): void
     {
         $this->seed(AdminRoleSeeder::class);
+        Notification::fake();
 
         $adminUser = $this->publicUserSuspensionAdmin();
         $publicUser = User::factory()->create([
@@ -174,6 +181,62 @@ class PublicUserResourceTest extends TestCase
             'target_type' => 'public_user',
             'target_id' => $publicUser->getKey(),
         ]);
+        Notification::assertSentTo($publicUser, PublicUserSuspendedNotice::class);
+    }
+
+    public function test_public_user_suspend_notice_is_sent_to_old_mailbox_for_open_recovery_email_report(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+        Notification::fake();
+
+        $adminUser = $this->publicUserSuspensionAdmin();
+        $publicUser = User::factory()->create([
+            'email' => 'new-mailbox-owner@example.com',
+            'status' => PublicUserStatus::Active,
+        ]);
+        $ticket = SupportTicket::factory()->create([
+            'public_user_id' => $publicUser->getKey(),
+            'public_access_mode' => SupportTicketPublicAccessMode::ExternalSecurityReporter,
+            'category' => SupportTicketCategoryKey::RecoveryKeyEmailChangeSecurity,
+            'status' => SupportTicketStatus::WaitingAdmin,
+            'contact_email' => 'old-mailbox-owner@example.com',
+        ]);
+        UserRecoveryKeyEmailChange::query()->create([
+            'user_id' => $publicUser->getKey(),
+            'old_email' => 'old-mailbox-owner@example.com',
+            'new_email' => 'new-mailbox-owner@example.com',
+            'report_token_hash' => hash('sha256', 'mailbox-report-token'),
+            'changed_at' => now()->subMinutes(10),
+            'support_ticket_id' => $ticket->getKey(),
+            'reported_at' => now()->subMinutes(5),
+        ]);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(ViewPublicUser::class, ['record' => $publicUser->getKey()])
+            ->callAction('suspendPublicUser', [
+                'reason' => 'Security report investigation.',
+            ])
+            ->assertHasNoActionErrors();
+
+        Notification::assertSentTo($publicUser, PublicUserSuspendedNotice::class);
+        Notification::assertSentOnDemand(
+            PublicUserSuspendedNotice::class,
+            function (
+                PublicUserSuspendedNotice $notification,
+                array $channels,
+                object $notifiable,
+            ) use ($ticket): bool {
+                $mail = $notification->toMail($notifiable);
+
+                return $channels === ['mail']
+                    && method_exists($notifiable, 'routeNotificationFor')
+                    && $notifiable->routeNotificationFor('mail') === 'old-mailbox-owner@example.com'
+                    && is_string($mail->actionUrl)
+                    && str_contains($mail->actionUrl, '/support/thread/'.$ticket->getKey().'/');
+            },
+        );
     }
 
     public function test_public_user_detail_suspend_action_requires_dedicated_permission(): void

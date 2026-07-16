@@ -70,6 +70,8 @@
                             @else
                                 Support staff
                             @endif
+                        @elseif ($message->author_type->value === 'external_security_reporter')
+                            External security reporter
                         @else
                             You
                         @endif

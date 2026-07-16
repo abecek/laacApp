@@ -8,6 +8,7 @@ enum SupportMessageAuthorType: string
 {
     case PublicUser = 'public_user';
     case Guest = 'guest';
+    case ExternalSecurityReporter = 'external_security_reporter';
     case AdminUser = 'admin_user';
     case System = 'system';
 }

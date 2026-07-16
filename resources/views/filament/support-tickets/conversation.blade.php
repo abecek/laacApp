@@ -5,6 +5,7 @@
     $adminAuthorType = \App\Domain\Support\SupportMessageAuthorType::AdminUser->value;
     $publicAuthorType = \App\Domain\Support\SupportMessageAuthorType::PublicUser->value;
     $guestAuthorType = \App\Domain\Support\SupportMessageAuthorType::Guest->value;
+    $externalSecurityReporterAuthorType = \App\Domain\Support\SupportMessageAuthorType::ExternalSecurityReporter->value;
     $systemAuthorType = \App\Domain\Support\SupportMessageAuthorType::System->value;
 @endphp
 
@@ -249,6 +250,7 @@
                     $adminAuthorType => $message->authorAdminUser->nickname ?? 'Admin',
                     $publicAuthorType => $message->authorPublicUser->nickname ?? 'Public user',
                     $guestAuthorType => 'Guest',
+                    $externalSecurityReporterAuthorType => 'External security reporter',
                     $systemAuthorType => 'System',
                     default => 'Unknown',
                 };

@@ -85,8 +85,9 @@ The accepted login identifier is configurable through `accounts.login.identifier
 - `email_or_nickname`
 
 Only users with `active` status and a non-empty `email_verified_at` value can log in. Pending users receive an
-activation message with a resend link after valid credentials are submitted. Suspended, banned, deleted, missing, and
-invalid password cases use the same safe generic failure message.
+activation message with a resend link after valid credentials are submitted. Suspended users receive an explicit
+suspension message after valid credentials are submitted. Banned, deleted, missing, and invalid password cases use the
+same safe generic failure message.
 
 Failed login attempts are rate limited by backend code using the source IP and a hashed identifier. The configured limit
 and decay window live under `accounts.login`. Successful login clears failed attempts for the same source and
@@ -122,12 +123,12 @@ and shows only application-side account information:
 - email verification state
 - TFS account placeholder
 - 2FA placeholder
-- recovery-key placeholder
+- recovery-key status and security links
 - profile management link
 - password management link
 
-The dashboard links to profile editing and password management. Email changes, TFS account creation, 2FA setup, and
-recovery-key flows are intentionally not implemented yet.
+The dashboard links to profile editing, password management, and account security. TFS account creation, 2FA setup, and
+full recovery-key account takeover recovery are intentionally not implemented yet.
 
 ## Public Account Profile
 
@@ -179,7 +180,10 @@ confirmation and reset pages do not consume submit limits because they only rend
 credentials.
 
 Forgot-password requests return a neutral response for missing, pending, suspended, banned, deleted, and successful
-eligible-account cases. Only active users with a verified email address receive a reset email.
+eligible-account cases. Only active users with a verified email address receive a reset email. Active users whose email
+was changed through recovery-key recovery but is not verified yet receive the same activation guidance panel used by the
+login page, with a link to the email-verification resend form. The resend form keeps its own rate limit and token
+cooldown enforcement.
 
 Successful authenticated password changes revoke pending password reset tokens for the same user. Successful guest
 password resets revoke pending authenticated password change tokens for the same user.
@@ -388,14 +392,18 @@ Only pending requests with `activates_at <= now()` are activated. Activation rep
 `recovery_key_generated_at`, sends a security notification email, and writes account activity logs.
 
 The user cannot cancel a pending recovery-key change directly. Recovery-key change request and activation notification
-emails link to an authenticated "This was not me" confirmation page. The security page also exposes a POST-protected
-"This was not me" action while the change is still pending. Reporting creates a `recovery_key_change_security` support
-ticket containing safe context such as the public user ID, recovery-key change request ID, status, request time,
-scheduled activation time, and activation time when applicable. It never stores raw recovery keys or hashes in support
-messages. Admins with `public.users.recovery_key_changes.stop` can stop pending changes from the public-user admin
-detail page or the dedicated support ticket; stopped requests are marked `cancelled` and are ignored by the scheduler.
-If the report arrives after activation, the ticket remains available for admin review but there is no pending change to
-stop.
+emails contain tokenized "This was not me" links that can be opened without trusting the current account session. The
+security page also exposes an authenticated POST-protected "This was not me" action while the change is still pending.
+Reporting creates a `recovery_key_change_security` support ticket containing safe context such as the public user ID,
+recovery-key change request ID, status, request time, scheduled activation time, and activation time when applicable. It
+never stores raw recovery keys or hashes in support messages. Authenticated reports create account-visible support
+tickets. Tokenized email reports create external-security-reporter tickets that are hidden from `/account/support` and
+can be continued only through the secure guest-thread token. Reopening a report link reuses the linked ticket only
+while that ticket is still open and uses the same public access mode; terminal tickets such as resolved, rejected,
+duplicated, or closed do not swallow later reports. Admins with `public.users.recovery_key_changes.stop` can stop
+pending changes from the public-user admin detail page or the dedicated support ticket; stopped requests are marked
+`cancelled` and are ignored by the scheduler. If the report arrives after activation, the ticket remains available for
+admin review but there is no pending change to stop.
 
 Milestone 8.2 adds recovery-key email-change recovery from `/recovery-key/change-email`, linked from the login page.
 The public form asks for the recovery key and the new email address. The action:
@@ -415,13 +423,14 @@ The recovery-key email-change flow does not create a support ticket automaticall
 the "This was not me" action, the app creates a `recovery_key_email_change_security` support ticket, links it to the
 email-change event, and redirects the reporter to a tokenized support-thread link so the report can be continued even
 when the old email can no longer be used to log in. Reopening the same report link redirects to the existing ticket
-instead of creating another one.
+instead of creating another one. These tickets are external-security-reporter threads and are not listed in the
+current account holder's `/account/support` area.
 
 The recovery-key email-change support ticket intentionally contains the old and new email addresses in plain text for
 admin review. It must not contain raw recovery keys, recovery-key hashes, passwords, URL tokens, or session data.
 
-Milestone 8.2 does not add automatic account restriction after security reports, admin email-change revert actions, or
-game-server integration. Those belong to later milestones.
+Milestone 8.4 adds manual admin suspension for security review. It does not add automatic account restriction after
+security reports, admin email-change revert actions, or game-server integration. Those belong to later milestones.
 
 ## Login Events
 
@@ -506,8 +515,7 @@ The current auth foundation does not include:
 
 - active CAPTCHA integration
 - 2FA enrollment or challenge screens
-- recovery-key verification or recovery flows
-- cleanup scheduler commands
-- automatic temporary account restrictions after security reports
+- recovery-key password reset or full account takeover recovery beyond delayed key rotation and emergency email change
+- automatic temporary account restrictions after security reports beyond manual admin suspension
 - game-server kick integration for restricted accounts
 - real TFS account creation or password synchronization

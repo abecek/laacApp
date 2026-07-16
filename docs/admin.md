@@ -386,6 +386,11 @@ Public user detail views write `public_user.viewed` admin activity events. Openi
 context. Resending a public activation email writes `public_user.activation_resent`. Public user list browsing is not
 logged as an activity event.
 
+When an admin moves a public user into `suspended`, the application sends a suspension notice to the account's current
+email address. If there is an open recovery-key email-change security report for that user, the previous mailbox also
+receives a suspension notice with a tokenized link to the external security reporter support thread. This keeps the
+reporting mailbox in the loop without exposing that thread through the potentially compromised account session.
+
 ## Deferred Work
 
 The current admin panel still defers:
@@ -395,19 +400,18 @@ The current admin panel still defers:
 - rich text editing,
 - email template editing,
 - admin 2FA,
-- recovery-key management,
+- recovery-key management beyond stopping reviewed pending changes,
 - public user email, nickname, password, or game-account management,
 - admin-issued public user nickname strikes that force a nickname change through a controlled moderation flow, including
   required reasons, user notification, login/account gating, resolution tracking, and audit events,
 - public user moderation actions beyond status changes,
 - public user moderation hardening such as explicit status transition rules, required moderation reasons for sensitive
   statuses, and richer audit context,
-- a dedicated account security hold tool for "This was not me" style reports. The intended workflow is to give admins
-  time to investigate suspected unauthorized actions by placing the public user into a restricted state. One possible
-  model is a `suspended` user who can still log in but cannot change account data, create or delete game characters,
-  request recovery-key changes, use lost-password recovery, or use recovery-key email-change recovery. A simpler
-  implementation may instead revoke active sessions and block login entirely while the hold is active. The final model
-  should include a dedicated admin action, permission, reason/audit trail, and clear release path after support review,
+- a richer account security hold model for "This was not me" style reports. The current `suspended` status blocks
+  public web login and invalidates active sessions on the next request. A later model may need a separate restricted
+  state where the user can still log in but cannot change account data, create or delete game characters, request
+  recovery-key changes, use lost-password recovery, or use recovery-key email-change recovery. That future model should
+  include a dedicated admin action, permission, reason/audit trail, and clear release path after support review,
 - dedicated read-only admin activity event browser UI,
 - advanced admin activity history filters and links from admin/public user detail pages to related activity,
 - database-backed `access.denied` activity events with throttling or deduplication,

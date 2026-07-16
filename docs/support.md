@@ -50,6 +50,8 @@ Milestone 7.x stores support data in application-database tables only:
 `support_tickets` stores the ticket header and public-contact metadata:
 
 - nullable `public_user_id` for authenticated user linkage,
+- `public_access_mode`, which controls whether an account-linked ticket is visible from `/account/support` or only
+  through a tokenized external security reporter link,
 - `category`,
 - `status`,
 - `priority`,
@@ -66,7 +68,7 @@ Milestone 7.x stores support data in application-database tables only:
 - nullable `last_activity_at`,
 - normal timestamps.
 
-`support_ticket_messages` stores public, guest, admin, internal-note, and system messages:
+`support_ticket_messages` stores public, guest, external-security-reporter, admin, internal-note, and system messages:
 
 - `support_ticket_id`,
 - `author_type`,
@@ -133,14 +135,17 @@ Public category options exposed on `/support` are:
 
 The `password_security`, `recovery_key_change_security`, and `recovery_key_email_change_security` categories exist in
 code for dedicated security flows, but the generic public `/support` form does not expose them. Milestone 8.0 uses
-`recovery_key_change_security` only for authenticated recovery-key "This was not me" reports created from the account
-security page. Milestone 8.2 uses `recovery_key_email_change_security` for recovery-key email changes reported through
-the old mailbox.
+`recovery_key_change_security` for recovery-key "This was not me" reports created either from the authenticated account
+security page or from tokenized recovery-key change notification links. Milestone 8.2 uses
+`recovery_key_email_change_security` for recovery-key email changes reported through the old mailbox.
 
 Ticket creation and reply rules:
 
 - guests must provide a contact email,
 - authenticated users are linked through `public_user_id`,
+- account-linked tickets are visible to the authenticated account only when `public_access_mode = account_user`,
+- security reports created from mailbox/recovery-key email tokens use `public_access_mode = external_security_reporter`
+  and are intentionally hidden from `/account/support`,
 - authenticated users may upload image attachments,
 - guests may not upload attachments,
 - `x`, `y`, and `z` are optional integer fields,
@@ -306,21 +311,59 @@ Milestone 7.2 keeps attachments immutable after upload. Message body edits never
 Future support-security work may add tokenized password-security links from notification emails, an abuse-safe security
 report flow, and explicit account auto-suspension rules for that dedicated flow.
 
-Milestone 8.0 adds a narrow account-security support entry point for delayed recovery-key changes. When an authenticated
-public user reports that a pending or activated recovery-key change was not requested by them, the application creates a
-`recovery_key_change_security` support ticket with safe identifiers, status, and timestamps. Recovery-key change request
-and activation emails link to an authenticated "This was not me" confirmation page, while the account security page can
-submit the same report for pending changes. The ticket does not include raw recovery keys, recovery-key hashes,
-passwords, tokens, request payloads, or session data. Admins may use the public-user admin detail page to stop a pending
-recovery-key change after review. Activated changes can still be reviewed through the ticket, but cannot be stopped as a
-pending process.
+Milestone 8.0 adds a narrow account-security support entry point for delayed recovery-key changes. When the account
+owner or mailbox-token holder reports that a pending or activated recovery-key change was not requested by them, the
+application creates a `recovery_key_change_security` support ticket with safe identifiers, status, and timestamps.
+Recovery-key change request and activation emails link to a tokenized "This was not me" confirmation page, while the
+account security page can submit the same report for pending changes from an authenticated session. Reopening a report
+link reuses only still-open linked tickets with the same public access mode; terminal tickets do not block creating a
+fresh report. Authenticated account reports create normal account-visible tickets. Tokenized email reports create
+external-security-reporter tickets so a compromised account session cannot read the reporter's thread from
+`/account/support`. The ticket does not include raw recovery keys, recovery-key hashes, passwords, tokens, request
+payloads, or session data. Admins may use the public-user admin detail page or eligible security ticket to stop a
+pending recovery-key change after review. Activated changes can still be reviewed through the ticket, but cannot be
+stopped as a pending process.
 
 Milestone 8.2 adds `recovery_key_email_change_security` tickets for recovery-key email-change recovery. These tickets
-are linked to the public user but use the old email as the ticket contact address. The old mailbox receives a tokenized
-support-thread URL, allowing the recipient to report an unauthorized email change without logging in with the now
-changed account email. The first ticket message includes the old and new email addresses in plain text for admin
-review, plus the public user ID, nickname, timestamp, IP address, and user agent. It must not include recovery keys,
-recovery-key hashes, passwords, URL tokens, or session data.
+are linked to the public user, use `public_access_mode = external_security_reporter`, and use the old email as the
+ticket contact address. The old mailbox receives a tokenized support-thread URL, allowing the recipient to report an
+unauthorized email change without logging in with the now changed account email. The current account holder cannot see
+that reporter thread from `/account/support`. The first ticket message includes the old and new email addresses in
+plain text for admin review, plus the public user ID, nickname, timestamp, IP address, and user agent. It must not
+include recovery keys, recovery-key hashes, passwords, URL tokens, or session data.
+
+## Compromised Account Reports
+
+When an account may be compromised, LAAC treats the current account session and the current account email address as
+potentially untrusted until support review is complete. Security reports created from tokenized email links must
+therefore stay separate from normal account support access.
+
+The intended compromised-account flow is:
+
+- a recovery-key change request or activation email includes a tokenized `This was not me` link,
+- a recovery-key email-change notice sent to the old mailbox includes a tokenized `This was not me` link,
+- opening that link does not require login and shows a confirmation page,
+- confirming the report creates a dedicated security ticket linked to the public user,
+- the ticket uses `public_access_mode = external_security_reporter`,
+- the first reporter message uses `author_type = external_security_reporter`,
+- the reporter is redirected to `/support/thread/{ticket}/{token}`,
+- the current account holder cannot list, open, reply to, or preview attachments from that ticket through
+  `/account/support`,
+- admin replies and status-change emails for that ticket go to the ticket `contact_email` with a fresh/reused tokenized
+  guest-thread link, not to `/account/support/{ticket}`,
+- reopening the same email report link reuses only an open ticket with the same public access mode,
+- terminal tickets such as `resolved`, `rejected`, `duplicated`, or `closed` do not swallow later security reports; a
+  fresh report may create a fresh ticket.
+
+Authenticated `This was not me` reports from `/account/security` are different: they create normal account-visible
+support tickets with `public_access_mode = account_user`, because that action is explicitly performed from the current
+account session. Those tickets may be shown on `/account/support` and may send account support notifications.
+
+Admins should use the dedicated security ticket as the investigation workspace. If the report looks credible, the admin
+can suspend the public user from the user detail page or eligible security ticket. Suspension blocks new public web
+logins and logs out already-authenticated suspended users on their next request. Suspension sends a notice to the
+current account email address. When there is an open recovery-key email-change security report, the previous mailbox
+also receives a suspension notice with a tokenized link to the external reporter thread.
 
 ## Operations Automation
 

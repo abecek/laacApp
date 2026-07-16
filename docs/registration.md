@@ -3,8 +3,9 @@
 Milestone 5.2 connects the public registration backend foundation to the public theme through a Livewire form.
 Milestone 5.3 adds email verification, neutral resend, and backend rate limiting. Milestone 5.4 adds login/logout.
 Milestone 5.5 adds the public account dashboard and password management foundation. Milestone 8.0 adds the authenticated
-account security page and the first recovery-key lifecycle. It is still not a complete production auth system because
-CAPTCHA, 2FA, recovery-key recovery flows, and real TFS provisioning are not implemented yet.
+account security page and the first recovery-key lifecycle. Milestone 8.2 adds emergency email change with a recovery
+key. It is still not a complete production auth system because CAPTCHA, 2FA, full recovery-key account recovery, and
+real TFS provisioning are not implemented yet.
 
 ## Implemented
 
@@ -116,4 +117,4 @@ is not touched.
 - CAPTCHA integration
 - real TFS account provisioning
 - 2FA enrollment
-- recovery-key account recovery
+- full recovery-key account recovery beyond emergency email change

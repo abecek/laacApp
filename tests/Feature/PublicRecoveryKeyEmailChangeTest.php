@@ -13,6 +13,7 @@ use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\Support\SupportMessageAuthorType;
 use App\Domain\Support\SupportTicketCategoryKey;
+use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Livewire\Public\Auth\RecoveryKeyEmailChangeForm;
 use App\Livewire\Public\Support\GuestSupportTicketThread;
 use App\Models\Auth\UserEmailVerificationToken;
@@ -130,6 +131,7 @@ class PublicRecoveryKeyEmailChangeTest extends TestCase
         $this->assertSame($ticket->getKey(), $emailChange->refresh()->support_ticket_id);
         $this->assertNotNull($emailChange->reported_at);
         $this->assertSame($user->getKey(), $ticket->public_user_id);
+        $this->assertSame(SupportTicketPublicAccessMode::ExternalSecurityReporter, $ticket->public_access_mode);
         $this->assertSame(SupportTicketCategoryKey::RecoveryKeyEmailChangeSecurity, $ticket->category);
         $this->assertSame($oldEmail, $ticket->getRawOriginal('contact_email'));
 
@@ -168,7 +170,7 @@ class PublicRecoveryKeyEmailChangeTest extends TestCase
 
         $this->assertDatabaseHas('support_ticket_messages', [
             'support_ticket_id' => $ticket->getKey(),
-            'author_type' => SupportMessageAuthorType::Guest->value,
+            'author_type' => SupportMessageAuthorType::ExternalSecurityReporter->value,
             'body' => 'This was not me. Please secure the account.',
         ]);
     }

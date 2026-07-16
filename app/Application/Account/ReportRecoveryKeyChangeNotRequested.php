@@ -8,6 +8,7 @@ use App\Application\Support\Notifications\PublicTicketCreatedNotification;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Support\SupportMessageAuthorType;
 use App\Domain\Support\SupportTicketCategoryKey;
+use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Domain\Support\SupportTicketStatus;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\Support\SupportTicket;
@@ -35,8 +36,11 @@ final readonly class ReportRecoveryKeyChangeNotRequested
      * @throws Throwable
      * @throws ValidationException
      */
-    public function report(User $user, UserRecoveryKeyChangeRequest $changeRequest): SupportTicket
-    {
+    public function report(
+        User $user,
+        UserRecoveryKeyChangeRequest $changeRequest,
+        SupportTicketPublicAccessMode $accessMode = SupportTicketPublicAccessMode::AccountUser,
+    ): SupportTicket {
         if ((int) $changeRequest->user_id !== (int) $user->getKey()) {
             throw ValidationException::withMessages([
                 'recoveryKey' => 'This recovery key change request does not belong to your account.',
@@ -44,7 +48,7 @@ final readonly class ReportRecoveryKeyChangeNotRequested
         }
 
         if ($changeRequest->cancellation_support_ticket_id !== null) {
-            $existingOpenTicket = $this->existingOpenTicket($changeRequest);
+            $existingOpenTicket = $this->existingOpenTicket($changeRequest, $accessMode);
 
             if ($existingOpenTicket !== null) {
                 return $existingOpenTicket;
@@ -59,9 +63,12 @@ final readonly class ReportRecoveryKeyChangeNotRequested
 
         /** @var SupportTicket $ticket */
         $ticket = $this->database->connection('app')->transaction(
-            function () use ($user, $changeRequest): SupportTicket {
+            function () use ($user, $changeRequest, $accessMode): SupportTicket {
+                $isExternalSecurityReporter = $accessMode === SupportTicketPublicAccessMode::ExternalSecurityReporter;
+
                 $ticket = SupportTicket::query()->create([
                     'public_user_id' => $user->getKey(),
+                    'public_access_mode' => $accessMode,
                     'assigned_admin_user_id' => null,
                     'category' => SupportTicketCategoryKey::RecoveryKeyChangeSecurity,
                     'status' => SupportTicketStatus::WaitingAdmin,
@@ -79,8 +86,10 @@ final readonly class ReportRecoveryKeyChangeNotRequested
 
                 SupportTicketMessage::query()->create([
                     'support_ticket_id' => $ticket->getKey(),
-                    'author_type' => SupportMessageAuthorType::PublicUser,
-                    'author_public_user_id' => $user->getKey(),
+                    'author_type' => $isExternalSecurityReporter
+                        ? SupportMessageAuthorType::ExternalSecurityReporter
+                        : SupportMessageAuthorType::PublicUser,
+                    'author_public_user_id' => $isExternalSecurityReporter ? null : $user->getKey(),
                     'author_admin_user_id' => null,
                     'body' => $this->messageBody($changeRequest),
                     'is_internal_note' => false,
@@ -95,7 +104,10 @@ final readonly class ReportRecoveryKeyChangeNotRequested
         );
 
         $this->accountLogger->recoveryKeyChangeReportedNotRequested($user, $changeRequest, $ticket);
-        $user->notify(new PublicTicketCreatedNotification($ticket));
+
+        if ($accessMode === SupportTicketPublicAccessMode::AccountUser) {
+            $user->notify(new PublicTicketCreatedNotification($ticket));
+        }
 
         return $ticket;
     }
@@ -103,8 +115,10 @@ final readonly class ReportRecoveryKeyChangeNotRequested
     /**
      * Reuse only still-open security tickets; closed/resolved reports may need a fresh admin review.
      */
-    private function existingOpenTicket(UserRecoveryKeyChangeRequest $changeRequest): ?SupportTicket
-    {
+    private function existingOpenTicket(
+        UserRecoveryKeyChangeRequest $changeRequest,
+        SupportTicketPublicAccessMode $accessMode,
+    ): ?SupportTicket {
         if ($changeRequest->cancellation_support_ticket_id === null) {
             return null;
         }
@@ -112,7 +126,7 @@ final readonly class ReportRecoveryKeyChangeNotRequested
         /** @var SupportTicket|null $ticket */
         $ticket = SupportTicket::query()->find($changeRequest->cancellation_support_ticket_id);
 
-        if ($ticket === null || ! $ticket->status->isOpen()) {
+        if ($ticket === null || ! $ticket->status->isOpen() || $ticket->public_access_mode !== $accessMode) {
             return null;
         }
 

@@ -10,6 +10,7 @@ use App\Application\Support\Data\StoredSupportAttachmentData;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Support\SupportMessageAuthorType;
 use App\Domain\Support\SupportTicketEmailDeliveryStatus;
+use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Domain\Support\SupportTicketStatus;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketAttachment;
@@ -122,7 +123,10 @@ class ReplyToSupportTicket
         $ticket = $data->ticket;
         $publicUser = $data->publicUser;
 
-        if ((int) $ticket->public_user_id !== (int) $publicUser->getKey()) {
+        if (
+            (int) $ticket->public_user_id !== (int) $publicUser->getKey()
+            || $ticket->public_access_mode !== SupportTicketPublicAccessMode::AccountUser
+        ) {
             throw ValidationException::withMessages([
                 'reply' => 'You may only reply to your own support tickets.',
             ]);
@@ -261,11 +265,14 @@ class ReplyToSupportTicket
             ],
         )->save();
 
-        if ($ticket->publicUser instanceof User) {
+        if (
+            $ticket->publicUser instanceof User
+            && $ticket->public_access_mode === SupportTicketPublicAccessMode::AccountUser
+        ) {
             $this->rateLimiter->clearPublicReply($ticket->publicUser);
         }
 
-        if ($ticket->public_user_id === null) {
+        if ($ticket->public_user_id === null || $ticket->public_access_mode === SupportTicketPublicAccessMode::ExternalSecurityReporter) {
             $this->rateLimiter->clearGuestReply($ticket);
         }
 
@@ -336,12 +343,14 @@ class ReplyToSupportTicket
             ]);
         }
 
-        $this->ensureConsecutivePublicReplyLimitIsNotExceeded($ticket, SupportMessageAuthorType::Guest);
+        $authorType = $this->guestReplyAuthorType($ticket);
+
+        $this->ensureConsecutivePublicReplyLimitIsNotExceeded($ticket, $authorType);
         $this->rateLimiter->ensureGuestReplyIsAllowed($ticket);
 
         $message = SupportTicketMessage::query()->create([
             'support_ticket_id' => $ticket->getKey(),
-            'author_type' => SupportMessageAuthorType::Guest,
+            'author_type' => $authorType,
             'author_public_user_id' => null,
             'author_admin_user_id' => null,
             'body' => trim($data->body),
@@ -364,7 +373,17 @@ class ReplyToSupportTicket
 
     private function allowsExternalGuestReplies(SupportTicket $ticket): bool
     {
-        return $ticket->category->allowsExternalGuestThreadAccess();
+        return $ticket->category->allowsExternalGuestThreadAccess()
+            && $ticket->public_access_mode === SupportTicketPublicAccessMode::ExternalSecurityReporter;
+    }
+
+    private function guestReplyAuthorType(SupportTicket $ticket): SupportMessageAuthorType
+    {
+        if ($ticket->public_access_mode === SupportTicketPublicAccessMode::ExternalSecurityReporter) {
+            return SupportMessageAuthorType::ExternalSecurityReporter;
+        }
+
+        return SupportMessageAuthorType::Guest;
     }
 
     /**

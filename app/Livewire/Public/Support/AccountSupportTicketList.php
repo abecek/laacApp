@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Public\Support;
 
+use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Models\Support\SupportTicket;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
@@ -26,6 +27,7 @@ final class AccountSupportTicketList extends Component
 
         $tickets = SupportTicket::query()
             ->where('public_user_id', $user->getKey())
+            ->where('public_access_mode', SupportTicketPublicAccessMode::AccountUser->value)
             ->with('assignedAdminUser')
             ->orderByDesc('last_activity_at')
             ->orderByDesc('created_at')

@@ -6,6 +6,7 @@ namespace App\Application\Account;
 
 use App\Domain\Support\SupportMessageAuthorType;
 use App\Domain\Support\SupportTicketCategoryKey;
+use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Domain\Support\SupportTicketStatus;
 use App\Models\Auth\UserRecoveryKeyEmailChange;
 use App\Models\Support\SupportTicket;
@@ -51,6 +52,7 @@ final readonly class ReportRecoveryKeyEmailChangeNotRequested
 
                 $ticket = SupportTicket::query()->create([
                     'public_user_id' => $user->getKey(),
+                    'public_access_mode' => SupportTicketPublicAccessMode::ExternalSecurityReporter,
                     'assigned_admin_user_id' => null,
                     'category' => SupportTicketCategoryKey::RecoveryKeyEmailChangeSecurity,
                     'status' => SupportTicketStatus::WaitingAdmin,
@@ -68,7 +70,7 @@ final readonly class ReportRecoveryKeyEmailChangeNotRequested
 
                 SupportTicketMessage::query()->create([
                     'support_ticket_id' => $ticket->getKey(),
-                    'author_type' => SupportMessageAuthorType::Guest,
+                    'author_type' => SupportMessageAuthorType::ExternalSecurityReporter,
                     'author_public_user_id' => null,
                     'author_admin_user_id' => null,
                     'body' => $this->messageBody($emailChange, $user),

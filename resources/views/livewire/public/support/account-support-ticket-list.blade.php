@@ -17,7 +17,7 @@
 
                 <a
                     class="block rounded border border-stone-700 bg-stone-900/70 p-4 transition hover:border-amber-300"
-                    href="{{ route('account.support.show', $ticket) }}"
+                    href="{{ public_route('account.support.show', $ticket) }}"
                 >
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div class="min-w-0">

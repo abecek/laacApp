@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Application\Admin\AdminPanelPath;
+use App\Application\Localization\PublicLocaleRegistry;
 use App\Http\Controllers\Admin\AdminActivationController;
 use App\Http\Controllers\Admin\Support\AdminSupportTicketAttachmentPreviewController;
 use App\Http\Controllers\Public\Account\PublicAccountAgreementAcceptController;
@@ -35,157 +36,175 @@ use App\Http\Controllers\Public\Content\PublicChangelogShowController;
 use App\Http\Controllers\Public\Content\PublicHomeController;
 use App\Http\Controllers\Public\Content\PublicNewsIndexController;
 use App\Http\Controllers\Public\Content\PublicNewsShowController;
+use App\Http\Controllers\Public\Localization\PublicLocaleSwitchController;
 use App\Http\Controllers\Public\Server\PublicServerRulesController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportAttachmentPreviewController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportShowController;
 use App\Http\Controllers\Public\Support\PublicSupportController;
 use App\Http\Middleware\EnsureRequiredAgreementsAccepted;
+use App\Http\Middleware\SetPublicLocale;
 use Illuminate\Support\Facades\Route;
 
 $adminPanelPath = app(AdminPanelPath::class)->path();
+$publicLocalePattern = app(PublicLocaleRegistry::class)->routePattern();
 
-// Public static pages.
-Route::get('/', PublicHomeController::class)
-    ->name('home');
-Route::get('/server-rules', PublicServerRulesController::class)
-    ->name('server.rules');
-Route::get('/news', PublicNewsIndexController::class)
-    ->name('news.index');
-Route::get('/news/{slug}', PublicNewsShowController::class)
-    ->name('news.show');
-Route::get('/changelog', PublicChangelogIndexController::class)
-    ->name('changelog.index');
-Route::get('/changelog/{slug}', PublicChangelogShowController::class)
-    ->name('changelog.show');
+$registerPublicRoutes = static function (): void {
+    // Public static pages.
+    Route::get('/', PublicHomeController::class)
+        ->name('home');
+    Route::get('/server-rules', PublicServerRulesController::class)
+        ->name('server.rules');
+    Route::get('/news', PublicNewsIndexController::class)
+        ->name('news.index');
+    Route::get('/news/{slug}', PublicNewsShowController::class)
+        ->name('news.show');
+    Route::get('/changelog', PublicChangelogIndexController::class)
+        ->name('changelog.index');
+    Route::get('/changelog/{slug}', PublicChangelogShowController::class)
+        ->name('changelog.show');
 
-// Public support entrypoint and guest thread access.
-Route::get('/support', PublicSupportController::class)
-    ->name('support.index');
-Route::get('/support/thread/{ticket}/{token}', PublicGuestSupportShowController::class)
-    ->name('support.thread.show');
-Route::get(
-    '/support/thread/{ticket}/{token}/attachments/{attachment}/preview',
-    PublicGuestSupportAttachmentPreviewController::class,
-)
-    ->name('support.thread.attachments.preview');
+    // Public support entrypoint and guest thread access.
+    Route::get('/support', PublicSupportController::class)
+        ->name('support.index');
+    Route::get('/support/thread/{ticket}/{token}', PublicGuestSupportShowController::class)
+        ->name('support.thread.show');
+    Route::get(
+        '/support/thread/{ticket}/{token}/attachments/{attachment}/preview',
+        PublicGuestSupportAttachmentPreviewController::class,
+    )
+        ->name('support.thread.attachments.preview');
 
-// Public authentication and recovery.
-Route::get('/login', PublicLoginController::class)
-    ->middleware('guest')
-    ->name('login.show');
-Route::post('/logout', PublicLogoutController::class)
-    ->middleware('auth')
-    ->name('logout');
-Route::get('/register', PublicRegisterController::class)
-    ->middleware('guest')
-    ->name('register.show');
-Route::get('/forgot-password', PublicPasswordForgotController::class)
-    ->middleware('guest')
-    ->name('password.request');
-Route::post('/forgot-password', PublicPasswordForgotSubmitController::class)
-    ->middleware('guest')
-    ->name('password.email');
-Route::get('/reset-password/{user}/{token}', PublicPasswordResetShowController::class)
-    ->middleware('guest')
-    ->name('password.reset');
-Route::post('/reset-password/{user}/{token}', PublicPasswordResetController::class)
-    ->middleware('guest')
-    ->name('password.update');
-Route::get('/recovery-key/change-email', PublicRecoveryKeyEmailChangeController::class)
-    ->middleware('guest')
-    ->name('recovery-key.email-change.show');
-Route::get(
-    '/recovery-key/email-change/{emailChange}/report/{token}',
-    [RecoveryEmailReportController::class, 'show'],
-)
-    ->name('recovery-key.email-change.report.show');
-Route::post(
-    '/recovery-key/email-change/{emailChange}/report/{token}',
-    [RecoveryEmailReportController::class, 'store'],
-)
-    ->name('recovery-key.email-change.report.store');
-Route::get(
-    '/recovery-key/change/{changeRequest}/report/{token}',
-    [PublicRecoveryKeyChangeReportController::class, 'showWithToken'],
-)
-    ->name('recovery-key.change.report.show');
-Route::post(
-    '/recovery-key/change/{changeRequest}/report/{token}',
-    [PublicRecoveryKeyChangeReportController::class, 'storeWithToken'],
-)
-    ->name('recovery-key.change.report.store');
+    // Public authentication and recovery.
+    Route::get('/login', PublicLoginController::class)
+        ->middleware('guest')
+        ->name('login.show');
+    Route::post('/logout', PublicLogoutController::class)
+        ->middleware('auth')
+        ->name('logout');
+    Route::get('/register', PublicRegisterController::class)
+        ->middleware('guest')
+        ->name('register.show');
+    Route::get('/forgot-password', PublicPasswordForgotController::class)
+        ->middleware('guest')
+        ->name('password.request');
+    Route::post('/forgot-password', PublicPasswordForgotSubmitController::class)
+        ->middleware('guest')
+        ->name('password.email');
+    Route::get('/reset-password/{user}/{token}', PublicPasswordResetShowController::class)
+        ->middleware('guest')
+        ->name('password.reset');
+    Route::post('/reset-password/{user}/{token}', PublicPasswordResetController::class)
+        ->middleware('guest')
+        ->name('password.update');
+    Route::get('/recovery-key/change-email', PublicRecoveryKeyEmailChangeController::class)
+        ->middleware('guest')
+        ->name('recovery-key.email-change.show');
+    Route::get(
+        '/recovery-key/email-change/{emailChange}/report/{token}',
+        [RecoveryEmailReportController::class, 'show'],
+    )
+        ->name('recovery-key.email-change.report.show');
+    Route::post(
+        '/recovery-key/email-change/{emailChange}/report/{token}',
+        [RecoveryEmailReportController::class, 'store'],
+    )
+        ->name('recovery-key.email-change.report.store');
+    Route::get(
+        '/recovery-key/change/{changeRequest}/report/{token}',
+        [PublicRecoveryKeyChangeReportController::class, 'showWithToken'],
+    )
+        ->name('recovery-key.change.report.show');
+    Route::post(
+        '/recovery-key/change/{changeRequest}/report/{token}',
+        [PublicRecoveryKeyChangeReportController::class, 'storeWithToken'],
+    )
+        ->name('recovery-key.change.report.store');
 
-// Email verification and password-change confirmation links.
-Route::get(
-    '/account/password/confirm/{user}/{token}',
-    PublicPasswordChangeShowController::class,
-)
-    ->name('account.password.confirm.show');
-Route::post(
-    '/account/password/confirm/{user}/{token}',
-    PublicPasswordChangeController::class,
-)
-    ->name('account.password.confirm');
-Route::get('/verify-email/resend', PublicEmailVerificationResendController::class)
-    ->middleware('guest')
-    ->name('verification.resend.show');
-Route::get('/verify-email/{user}/{token}', PublicEmailVerificationController::class)
-    ->name('verification.verify');
+    // Email verification and password-change confirmation links.
+    Route::get(
+        '/account/password/confirm/{user}/{token}',
+        PublicPasswordChangeShowController::class,
+    )
+        ->name('account.password.confirm.show');
+    Route::post(
+        '/account/password/confirm/{user}/{token}',
+        PublicPasswordChangeController::class,
+    )
+        ->name('account.password.confirm');
+    Route::get('/verify-email/resend', PublicEmailVerificationResendController::class)
+        ->middleware('guest')
+        ->name('verification.resend.show');
+    Route::get('/verify-email/{user}/{token}', PublicEmailVerificationController::class)
+        ->name('verification.verify');
 
-// Authenticated public account area.
-Route::get('/account', PublicAccountDashboardController::class)
-    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
-    ->name('account.dashboard');
-Route::get('/account/profile', PublicAccountProfileController::class)
-    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
-    ->name('account.profile.edit');
-Route::get('/account/password', PublicAccountPasswordController::class)
-    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
-    ->name('account.password.edit');
-Route::get('/account/security', PublicAccountSecurityController::class)
-    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
-    ->name('account.security');
-Route::post(
-    '/account/security/recovery-key-change/{changeRequest}/report',
-    [PublicRecoveryKeyChangeReportController::class, 'store'],
-)
-    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
-    ->name('account.security.recovery-key-change.report');
-Route::get(
-    '/account/security/recovery-key-change/{changeRequest}/report',
-    [PublicRecoveryKeyChangeReportController::class, 'show'],
-)
-    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
-    ->name('account.security.recovery-key-change.report.show');
-Route::get('/account/agreements', PublicAccountAgreementController::class)
-    ->middleware('auth')
-    ->name('account.agreements.index');
-Route::post('/account/agreements', PublicAccountAgreementAcceptController::class)
-    ->middleware('auth')
-    ->name('account.agreements.accept');
-Route::get('/account/agreement-preferences', PublicAgreementPreferenceController::class)
-    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
-    ->name('account.agreement-preferences');
+    // Authenticated public account area.
+    Route::get('/account', PublicAccountDashboardController::class)
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->name('account.dashboard');
+    Route::get('/account/profile', PublicAccountProfileController::class)
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->name('account.profile.edit');
+    Route::get('/account/password', PublicAccountPasswordController::class)
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->name('account.password.edit');
+    Route::get('/account/security', PublicAccountSecurityController::class)
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->name('account.security');
+    Route::post(
+        '/account/security/recovery-key-change/{changeRequest}/report',
+        [PublicRecoveryKeyChangeReportController::class, 'store'],
+    )
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->name('account.security.recovery-key-change.report');
+    Route::get(
+        '/account/security/recovery-key-change/{changeRequest}/report',
+        [PublicRecoveryKeyChangeReportController::class, 'show'],
+    )
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->name('account.security.recovery-key-change.report.show');
+    Route::get('/account/agreements', PublicAccountAgreementController::class)
+        ->middleware('auth')
+        ->name('account.agreements.index');
+    Route::post('/account/agreements', PublicAccountAgreementAcceptController::class)
+        ->middleware('auth')
+        ->name('account.agreements.accept');
+    Route::get('/account/agreement-preferences', PublicAgreementPreferenceController::class)
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->name('account.agreement-preferences');
 
-// Authenticated public support area.
-Route::get('/account/support', PublicAccountSupportIndexController::class)
-    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
-    ->name('account.support.index');
-Route::get('/account/support/create', PublicAccountSupportCreateController::class)
-    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
-    ->name('account.support.create');
-Route::get(
-    '/account/support/attachments/{attachment}/preview',
-    PublicAccountSupportAttachmentPreviewController::class,
-)
-    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
-    ->name('account.support.attachments.preview');
-Route::get(
-    '/account/support/{ticket}',
-    PublicAccountSupportShowController::class,
-)
-    ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
-    ->name('account.support.show');
+    // Authenticated public support area.
+    Route::get('/account/support', PublicAccountSupportIndexController::class)
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->name('account.support.index');
+    Route::get('/account/support/create', PublicAccountSupportCreateController::class)
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->name('account.support.create');
+    Route::get(
+        '/account/support/attachments/{attachment}/preview',
+        PublicAccountSupportAttachmentPreviewController::class,
+    )
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->name('account.support.attachments.preview');
+    Route::get(
+        '/account/support/{ticket}',
+        PublicAccountSupportShowController::class,
+    )
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->name('account.support.show');
+};
+
+Route::middleware(SetPublicLocale::class)
+    ->group($registerPublicRoutes);
+
+Route::prefix('{locale}')
+    ->where(['locale' => $publicLocalePattern])
+    ->name('localized.')
+    ->middleware(SetPublicLocale::class)
+    ->group($registerPublicRoutes);
+
+Route::post('/language/{locale}', PublicLocaleSwitchController::class)
+    ->where(['locale' => $publicLocalePattern])
+    ->name('locale.switch');
 
 // Admin activation and support attachment preview.
 Route::get(

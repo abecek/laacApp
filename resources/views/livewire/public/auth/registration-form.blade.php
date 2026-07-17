@@ -36,7 +36,7 @@
             <p class="mt-2">
                 <a
                     class="text-emerald-200 underline hover:text-emerald-100"
-                    href="{{ route('verification.resend.show') }}"
+                    href="{{ public_route('verification.resend.show') }}"
                 >
                     Request a new activation link
                 </a>

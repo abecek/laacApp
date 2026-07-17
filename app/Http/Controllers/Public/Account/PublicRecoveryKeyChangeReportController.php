@@ -40,12 +40,12 @@ final class PublicRecoveryKeyChangeReportController extends PublicThemeControlle
         );
 
         if ($existingOpenTicket !== null) {
-            return redirect()->route('account.support.show', $existingOpenTicket);
+            return redirect()->to(public_route('account.support.show', $existingOpenTicket));
         }
 
         return $this->renderThemePage($themeViews, 'account.recovery-key-change-report', [
             'changeRequest' => $changeRequest,
-            'reportRoute' => route('account.security.recovery-key-change.report', $changeRequest),
+            'reportRoute' => public_route('account.security.recovery-key-change.report', $changeRequest),
         ]);
     }
 
@@ -71,7 +71,7 @@ final class PublicRecoveryKeyChangeReportController extends PublicThemeControlle
 
         return $this->renderThemePage($themeViews, 'account.recovery-key-change-report', [
             'changeRequest' => $changeRequest,
-            'reportRoute' => route('recovery-key.change.report.store', [
+            'reportRoute' => public_route('recovery-key.change.report.store', [
                 'changeRequest' => $changeRequest,
                 'token' => $token,
             ]),
@@ -94,7 +94,7 @@ final class PublicRecoveryKeyChangeReportController extends PublicThemeControlle
         $ticket = $reportAction->report($user, $changeRequest, SupportTicketPublicAccessMode::AccountUser);
 
         return redirect()
-            ->route('account.support.show', $ticket)
+            ->to(public_route('account.support.show', $ticket))
             ->with('status', 'A security support ticket has been created for this recovery key change.');
     }
 
@@ -177,9 +177,9 @@ final class PublicRecoveryKeyChangeReportController extends PublicThemeControlle
     ): RedirectResponse {
         $link = $guestLinks->issueExternalAccessForTicket($ticket);
 
-        return redirect()->route('support.thread.show', [
+        return redirect()->to(public_route('support.thread.show', [
             'ticket' => $ticket,
             'token' => $link->rawToken,
-        ]);
+        ]));
     }
 }

@@ -3,12 +3,17 @@
 The public `Server Rules` and `Support` routes render through the active public theme. They started as static
 placeholders, but both now participate in implemented application workflows.
 
-## Routes
+## Routes and Languages
 
-- `server.rules` renders `/server-rules`.
-- `support.index` renders `/support`.
+- `server.rules` renders `/server-rules`, `/pl/server-rules`, or `/br/server-rules`.
+- `support.index` renders `/support`, `/pl/support`, or `/br/support`.
 
-Both entry pages are public and do not require authentication.
+Both entry pages are public and do not require authentication. The configured default locale is unprefixed. Explicit
+non-default prefixes set the active Laravel locale and refresh the language preference cookie. Cookie-based automatic
+redirects apply to Server Rules and other indexable informational pages, but not to Support or its ticket flows.
+
+The shared public layout translates its navigation shell and emits canonical/`hreflang` metadata on indexable pages.
+Agreement and support content itself remains subject to each owning context's translation/fallback support.
 
 ## Server Rules
 

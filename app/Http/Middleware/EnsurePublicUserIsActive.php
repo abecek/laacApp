@@ -64,7 +64,7 @@ class EnsurePublicUserIsActive
             return $next($request);
         }
 
-        return new RedirectResponse(route('login.show'));
+        return new RedirectResponse(public_route('login.show'));
     }
 
     /**

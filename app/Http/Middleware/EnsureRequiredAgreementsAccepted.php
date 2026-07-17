@@ -34,6 +34,6 @@ class EnsureRequiredAgreementsAccepted
             return $next($request);
         }
 
-        return redirect()->route('account.agreements.index');
+        return redirect()->to(public_route('account.agreements.index'));
     }
 }

@@ -159,7 +159,7 @@ final class SupportTicketForm extends Component
         $this->statusMessage = 'We received your support request. '.
             'You will receive an email once our Support will take an action.';
         $this->ticketReference = $ticket->reference();
-        $this->ticketUrl = $this->isAccountMode() ? route('account.support.show', $ticket) : null;
+        $this->ticketUrl = $this->isAccountMode() ? public_route('account.support.show', $ticket) : null;
         $this->subject = '';
         $this->messageBody = '';
         $this->gamePositionX = '';

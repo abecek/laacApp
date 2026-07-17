@@ -27,3 +27,21 @@ The scheduler needs a single cron entry:
 ```
 
 Game database credentials should be configured through environment variables and may point to a separate MariaDB server.
+
+## Public Locale Configuration
+
+Public localization uses:
+
+```dotenv
+PUBLIC_LOCALES=en,pl,br
+PUBLIC_DEFAULT_LOCALE=en
+PUBLIC_FALLBACK_LOCALE=en
+PUBLIC_LOCALE_COOKIE=laac_locale
+PUBLIC_LOCALE_COOKIE_DAYS=365
+```
+
+The default and fallback locale must both appear in `PUBLIC_LOCALES`; invalid configuration fails during application
+bootstrap instead of silently changing URL semantics. Changing the default locale changes which language owns
+unprefixed public URLs, so deployments should review redirects, CDN/search caches, canonical links, and externally
+published URLs before making that change. Rebuild both configuration and route caches after locale configuration or
+route changes.

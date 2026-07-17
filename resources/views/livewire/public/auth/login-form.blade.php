@@ -23,7 +23,7 @@
                 <p class="mt-2">
                     <a
                         class="text-red-100 underline hover:text-red-50"
-                        href="{{ route('verification.resend.show') }}"
+                        href="{{ public_route('verification.resend.show') }}"
                     >
                         Request a new activation link.
                     </a>
@@ -69,7 +69,7 @@
 
         <p class="text-sm text-stone-400">
             Forgot your password?
-            <a class="text-amber-300 underline hover:text-amber-200" href="{{ route('password.request') }}">
+            <a class="text-amber-300 underline hover:text-amber-200" href="{{ public_route('password.request') }}">
                 Reset it here.
             </a>
         </p>
@@ -78,7 +78,7 @@
             Lost access to your email?
             <a
                 class="text-amber-300 underline hover:text-amber-200"
-                href="{{ route('recovery-key.email-change.show') }}"
+                href="{{ public_route('recovery-key.email-change.show') }}"
             >
                 Use recovery key to change it.
             </a>

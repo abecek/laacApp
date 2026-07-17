@@ -23,7 +23,7 @@ final class PublicNewsShowController extends PublicThemeController
     ): View {
         return $this->renderThemePage($themeViews, 'news.show', [
             'post' => $showPublicPost->news($slug),
-            'backUrl' => $this->backUrl($request, route('news.index')),
+            'backUrl' => $this->backUrl($request, public_route('news.index')),
         ]);
     }
 }

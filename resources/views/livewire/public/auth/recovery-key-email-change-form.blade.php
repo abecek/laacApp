@@ -65,7 +65,7 @@
         </div>
 
         <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <a class="text-sm font-medium text-amber-300 transition hover:text-amber-200" href="{{ route('login.show') }}">
+            <a class="text-sm font-medium text-amber-300 transition hover:text-amber-200" href="{{ public_route('login.show') }}">
                 Back
             </a>
 

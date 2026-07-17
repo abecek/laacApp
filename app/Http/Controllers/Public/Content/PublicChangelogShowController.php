@@ -23,7 +23,7 @@ final class PublicChangelogShowController extends PublicThemeController
     ): View {
         return $this->renderThemePage($themeViews, 'changelog.show', [
             'post' => $showPublicPost->changelog($slug),
-            'backUrl' => $this->backUrl($request, route('changelog.index')),
+            'backUrl' => $this->backUrl($request, public_route('changelog.index')),
         ]);
     }
 }

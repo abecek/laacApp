@@ -25,7 +25,7 @@
             Confirm the password change for {{ $confirmationUser->email }}.
         </div>
 
-        <form method="POST" action="{{ route('account.password.confirm', [$confirmationUser, $token]) }}">
+        <form method="POST" action="{{ public_route('account.password.confirm', [$confirmationUser, $token]) }}">
             @csrf
             <button
                 class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950

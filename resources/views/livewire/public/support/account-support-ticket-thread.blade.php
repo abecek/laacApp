@@ -37,7 +37,7 @@
 
         <a
             class="inline-flex items-center rounded border border-stone-700 bg-stone-900/70 px-4 py-2 text-sm font-semibold text-stone-100 transition hover:border-amber-300 hover:text-amber-200"
-            href="{{ route('account.support.index') }}"
+            href="{{ public_route('account.support.index') }}"
         >
             Back to tickets
         </a>
@@ -113,7 +113,7 @@
                             @else
                                 <a
                                     class="block overflow-hidden rounded border border-stone-700 bg-stone-950/80 transition hover:border-amber-300"
-                                    href="{{ route('account.support.attachments.preview', ['attachment' => $attachment->getKey()]) }}"
+                                    href="{{ public_route('account.support.attachments.preview', ['attachment' => $attachment->getKey()]) }}"
                                     rel="noopener noreferrer"
                                     target="_blank"
                                 >
@@ -121,7 +121,7 @@
                                         alt="{{ $attachment->original_name }}"
                                         class="h-32 w-full bg-stone-950 object-cover"
                                         loading="lazy"
-                                        src="{{ route('account.support.attachments.preview', ['attachment' => $attachment->getKey()]) }}"
+                                        src="{{ public_route('account.support.attachments.preview', ['attachment' => $attachment->getKey()]) }}"
                                     >
                                     <div class="border-t border-stone-800 px-3 py-2">
                                         <p class="truncate text-sm font-medium text-stone-200">

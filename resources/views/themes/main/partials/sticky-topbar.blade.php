@@ -1,15 +1,17 @@
 <nav class="sticky top-0 z-30 border-b border-stone-700 bg-stone-900/95 shadow-lg shadow-black/20 backdrop-blur">
     <div class="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
         <div class="flex flex-wrap items-center gap-3 font-medium text-stone-200">
-            <a class="hover:text-amber-300" href="{{ route('home') }}">Home</a>
-            <a class="hover:text-amber-300" href="#">Downloads</a>
-            <a class="hover:text-amber-300" href="#">Community</a>
-            <a class="hover:text-amber-300" href="{{ auth()->check() ? route('account.support.index') : route('support.index') }}">Support</a>
+            <a class="hover:text-amber-300" href="{{ public_route('home') }}">{{ __('Home') }}</a>
+            <a class="hover:text-amber-300" href="#">{{ __('Downloads') }}</a>
+            <a class="hover:text-amber-300" href="#">{{ __('Community') }}</a>
+            <a class="hover:text-amber-300" href="{{ auth()->check() ? public_route('account.support.index') : public_route('support.index') }}">
+                {{ __('Support') }}
+            </a>
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
             <div class="rounded border border-stone-700 px-3 py-1 text-stone-300">
-                Online players: placeholder
+                {{ __('Online players: placeholder') }}
             </div>
 
             <details class="group relative">
@@ -17,39 +19,31 @@
                     class="flex cursor-pointer list-none items-center gap-2 rounded border border-stone-700 px-3 py-1
                         text-stone-300 hover:border-amber-300 hover:text-amber-300"
                 >
-                    <span aria-hidden="true">🇬🇧</span>
-                    <span class="sr-only">Selected language:</span>
-                    <span>EN</span>
+                    <span aria-hidden="true">{{ $publicLocalization['active']['flag'] }}</span>
+                    <span class="sr-only">{{ __('Selected language:') }}</span>
+                    <span>{{ $publicLocalization['active']['short_name'] }}</span>
                 </summary>
 
                 <div
                     class="absolute right-0 mt-2 min-w-36 rounded border border-stone-700 bg-stone-950 p-2 shadow-xl
                         shadow-black/30"
                 >
-                    <a
-                        class="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-stone-200
-                            hover:bg-stone-800 hover:text-amber-300"
-                        href="#"
-                    >
-                        <span aria-hidden="true">🇬🇧</span>
-                        <span>English</span>
-                    </a>
-                    <a
-                        class="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-stone-200
-                            hover:bg-stone-800 hover:text-amber-300"
-                        href="#"
-                    >
-                        <span aria-hidden="true">🇵🇱</span>
-                        <span>Polski</span>
-                    </a>
-                    <a
-                        class="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-stone-200
-                            hover:bg-stone-800 hover:text-amber-300"
-                        href="#"
-                    >
-                        <span aria-hidden="true">🇧🇷</span>
-                        <span>Português BR</span>
-                    </a>
+                    @foreach ($publicLocalization['switch_options'] as $localeOption)
+                        <form method="POST" action="{{ route('locale.switch', ['locale' => $localeOption['code']]) }}">
+                            @csrf
+                            <input name="redirect_to" type="hidden" value="{{ $localeOption['url'] }}">
+                            <button
+                                class="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-stone-200
+                                    hover:bg-stone-800 hover:text-amber-300 disabled:cursor-default disabled:bg-stone-800"
+                                type="submit"
+                                @disabled($localeOption['active'])
+                                @if ($localeOption['active']) aria-current="page" @endif
+                            >
+                                <span aria-hidden="true">{{ $localeOption['flag'] }}</span>
+                                <span>{{ $localeOption['name'] }}</span>
+                            </button>
+                        </form>
+                    @endforeach
                 </div>
             </details>
         </div>

@@ -4,7 +4,7 @@
 @endphp
 
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ $publicLocalization['active']['html_language'] ?? str_replace('_', '-', app()->getLocale()) }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,6 +12,13 @@
 
         <title>{{ config('app.name', 'LAAC Account Maker') }}</title>
         <link rel="icon" href="{{ asset('favicon.svg') }}?v=20260703" type="image/svg+xml">
+
+        @if ($publicLocalization['canonical'] ?? null)
+            <link rel="canonical" href="{{ $publicLocalization['canonical'] }}">
+            @foreach ($publicLocalization['alternates'] as $alternate)
+                <link rel="alternate" hreflang="{{ $alternate['hreflang'] }}" href="{{ $alternate['url'] }}">
+            @endforeach
+        @endif
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         @livewireStyles

@@ -134,7 +134,7 @@
                 <a
                     class="mt-4 inline-block rounded border border-amber-300 px-3 py-2 text-sm text-amber-200
                         hover:bg-amber-300 hover:text-stone-950"
-                    href="{{ route('account.support.show', $openCancellationSupportTicket) }}"
+                    href="{{ public_route('account.support.show', $openCancellationSupportTicket) }}"
                 >
                     View existing security ticket
                 </a>
@@ -143,7 +143,7 @@
                     x-data="{ showReportConfirm: false }"
                     x-ref="reportRecoveryKeyChangeForm"
                     class="mt-4"
-                    action="{{ route('account.security.recovery-key-change.report', $pendingRecoveryKeyChange) }}"
+                    action="{{ public_route('account.security.recovery-key-change.report', $pendingRecoveryKeyChange) }}"
                     method="POST"
                 >
                     @csrf

@@ -24,7 +24,7 @@
             <p class="mt-2">
                 <a
                     class="text-red-100 underline hover:text-red-50"
-                    href="{{ route('verification.resend.show') }}"
+                    href="{{ public_route('verification.resend.show') }}"
                 >
                     Request a new activation link.
                 </a>
@@ -32,7 +32,7 @@
         </div>
     @endif
 
-    <form class="space-y-5" method="POST" action="{{ route('password.email') }}">
+    <form class="space-y-5" method="POST" action="{{ public_route('password.email') }}">
         @csrf
 
         <label class="block text-sm">

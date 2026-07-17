@@ -9,6 +9,8 @@ use App\Console\Commands\Support\ApplySupportAttachmentRetentionCommand;
 use App\Console\Commands\Support\AutoCloseResolvedSupportTicketsCommand;
 use App\Http\Middleware\AssignCorrelationId;
 use App\Http\Middleware\EnsurePublicUserIsActive;
+use App\Http\Middleware\SetPublicLocale;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -29,11 +31,13 @@ return Application::configure(basePath: dirname(__DIR__))
         ApplySupportAttachmentRetentionCommand::class,
     ])
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->redirectUsersTo(fn (Request $request): string => route('home'));
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, SetPublicLocale::class);
+
+        $middleware->redirectUsersTo(fn (Request $request): string => public_route('home'));
         $middleware->redirectGuestsTo(
             fn (Request $request): string => $request->isMethod('GET')
-                ? route('login.show', ['redirect' => $request->fullUrl()])
-                : route('login.show'),
+                ? public_route('login.show', ['redirect' => $request->fullUrl()])
+                : public_route('login.show'),
         );
 
         $middleware->web(append: [

@@ -129,10 +129,9 @@ hardcoding theme view names.
 
 The active public theme currently comes from configuration and defaults to `main`. Future child themes should fall back to `main` when they do not provide a requested page, layout, or partial. See `docs/theme-system.md` for the current structure and intentionally deferred work.
 
-## Future Public i18n
+## Public i18n Routing
 
-The public language switcher in the sticky topbar is currently only a visual placeholder. A future i18n milestone should
-turn it into a real locale switcher for public routes and content.
+Milestone 9.0 implements locale-aware public routes and the sticky-topbar language switcher. Initial languages are:
 
 Initial target languages:
 
@@ -140,9 +139,8 @@ Initial target languages:
 - `pl`
 - `br`
 
-The configured default locale should keep clean, unprefixed URLs. English is the initial default, but the default locale
-must remain configurable. If a deployment changes the default to `pl`, then prefixless public URLs represent Polish
-instead of English. For example, when `en` is the configured default locale:
+The configured default locale keeps clean, unprefixed URLs. English is the initial default, but the default remains
+configurable. With default `en`:
 
 ```text
 /server-rules
@@ -150,7 +148,7 @@ instead of English. For example, when `en` is the configured default locale:
 /account
 ```
 
-Non-default locales should use a URL prefix. With default `en`, Polish and Brazilian Portuguese use prefixes:
+Non-default locales use a URL prefix:
 
 ```text
 /pl/server-rules
@@ -159,10 +157,10 @@ Non-default locales should use a URL prefix. With default `en`, Polish and Brazi
 /br/server-rules
 ```
 
-If the configured default later changes to `pl`, then Polish should move to prefixless URLs and English should become a
-prefixed non-default locale, for example `/en/server-rules`.
+If the configured default changes to `pl`, Polish moves to prefixless URLs and English becomes prefixed, for example
+`/en/server-rules`. The project URL key `br` maps to the standards-based HTML language value `pt-BR`.
 
-Planned configuration:
+Runtime configuration:
 
 ```dotenv
 PUBLIC_LOCALES=en,pl,br
@@ -172,32 +170,41 @@ PUBLIC_LOCALE_COOKIE=laac_locale
 PUBLIC_LOCALE_COOKIE_DAYS=365
 ```
 
-Locale resolution should prefer the URL prefix over the cookie. A prefixed URL sets the active locale and refreshes the
-locale cookie. A default-locale URL should remain unprefixed; `/en/...` should redirect to `/...` only when `en` is the
-configured default locale. If the configured default is `pl`, then `/pl/...` should redirect to `/...` instead.
+`PublicLocaleRegistry` validates enabled/default/fallback settings. Route registration creates one unprefixed group with
+the established public route names and one prefixed group with internal `localized.*` names. `public_route()` delegates
+to `PublicLocalizedUrlGenerator`, preserving existing positional route parameters while generating the correct group
+for the active locale. `SetPublicLocale` runs before authentication and model binding, sets Laravel's locale, removes the
+technical locale parameter before controller dispatch, and is persisted for public Livewire updates.
 
-For public content and public informational pages, a guest with a non-default locale cookie may be redirected from an
-unprefixed URL to the matching prefixed URL. For example, with `laac_locale=br`, `GET /server-rules` may redirect to
-`/br/server-rules`. This keeps public URLs aligned with rendered content, makes shared links stable, and avoids serving
-different public content from the same URL depending on cookies.
+URL locale is authoritative. A prefixed URL refreshes the encrypted, HTTP-only, SameSite `Lax` preference cookie. A
+prefixed default locale permanently redirects to the equivalent unprefixed canonical URL while preserving the supported
+`page` query parameter.
 
-Automatic cookie-based locale redirects should not apply to sensitive or flow-oriented routes such as login,
-registration, account pages, support ticket flows, security/recovery links, POST requests, Livewire/AJAX endpoints, or
-admin routes. Those routes may still use the active URL locale or cookie for translated UI text, but they should avoid
-surprising redirects that could break an in-progress action or a link received by email.
+For indexable public content and informational `GET`/`HEAD` pages, a non-default locale cookie redirects an unprefixed
+URL to its prefixed equivalent. For example, `laac_locale=br` redirects `GET /server-rules` to `/br/server-rules`.
 
-The language switcher should generate canonical target URLs:
+Automatic cookie redirects do not apply to login, registration, account pages, support/security/recovery links, POST
+requests, Livewire endpoints, or admin routes. Those public pages remain available under explicit locale prefixes. The
+switcher posts a CSRF-protected locale choice and a server-generated local target; unsafe, external, or locale-mismatched
+targets fall back to the selected locale's homepage.
+
+The switcher and public URL generator enforce:
 
 - switching to the configured default locale removes the locale prefix;
 - switching to a configured non-default locale adds the locale prefix;
 - admin routes remain outside public locale prefixes;
-- if a content item has a translated equivalent, the switcher should link to that translated item;
-- if no translated equivalent exists, the switcher may link to the locale-specific listing or to the fallback content
-  route according to the content milestone's routing rules.
+- current route parameters are preserved;
+- only the stable `page` query parameter is carried between languages.
 
-The locale middleware should call `app()->setLocale($locale)` so Blade translations, validation messages, public content
-lookup, and later localized mail rendering share the same active language decision. Public content fallback should use
-the configured fallback locale, with English as the default fallback unless changed by configuration.
+The public layout renders canonical plus `hreflang` alternatives for indexable routes, including `x-default`. Sensitive
+and authenticated pages do not render those tags. Shared theme navigation and the public account dashboard use English
+source strings as translation keys in `lang/en.json`, `lang/pl.json`, and `lang/br.json`; other feature-specific UI and
+database content may still use fallback copy until their owning milestones add translations. The CMS must extend the
+central URL generator when translated records receive locale-specific slugs.
+
+Filament/admin routes, activation links, health checks, and framework endpoints stay outside public locale prefixes.
+Public locale cookies do not set the admin panel language. Future admin localization remains account-preference based
+and keeps stable admin URLs, as documented in `docs/admin.md`.
 
 ## Configuration
 

@@ -19,7 +19,7 @@
         >
             <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
                 <h4 class="font-semibold text-stone-100">
-                    <a class="transition hover:text-amber-300" href="{{ route('news.show', $newsPost->slug) }}">
+                    <a class="transition hover:text-amber-300" href="{{ public_route('news.show', $newsPost->slug) }}">
                         {{ $newsPost->title }}
                     </a>
                 </h4>

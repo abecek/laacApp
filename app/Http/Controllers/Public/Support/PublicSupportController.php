@@ -17,7 +17,7 @@ final class PublicSupportController extends PublicThemeController
     public function __invoke(ResolveThemeView $themeViews): View|RedirectResponse
     {
         if (auth()->check()) {
-            return redirect()->route('account.support.index');
+            return redirect()->to(public_route('account.support.index'));
         }
 
         return $this->renderThemePage($themeViews, 'support.index');

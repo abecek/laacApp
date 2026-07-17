@@ -8,7 +8,7 @@
     <div class="flex justify-start">
         <a
             class="inline-flex items-center rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-amber-300"
-            href="{{ route('account.support.create') }}"
+            href="{{ public_route('account.support.create') }}"
         >
             Create new support ticket
         </a>
@@ -17,6 +17,6 @@
     <livewire:public.support.account-support-ticket-list />
 
     @include('themes.main.partials.content.back-link', [
-        'url' => route('account.dashboard'),
+        'url' => public_route('account.dashboard'),
     ])
 </section>

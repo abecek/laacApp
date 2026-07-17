@@ -10,6 +10,7 @@ use App\Application\Auth\Listeners\SendPublicUserEmailVerificationListener;
 use App\Application\Content\PublicPostReaderInterface;
 use App\Domain\GameAccount\GameAccountProvisionerInterface;
 use App\Domain\Theme\ThemeViewResolverInterface;
+use App\Http\Middleware\SetPublicLocale;
 use App\Infrastructure\Content\EloquentPublicPostReader;
 use App\Infrastructure\GameAccount\NullGameAccountProvisioner;
 use App\Infrastructure\Theme\BladeThemeViewResolver;
@@ -17,7 +18,12 @@ use App\Support\Correlation\CorrelationContext;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
 
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ */
 class AppServiceProvider extends ServiceProvider
 {
     /**
@@ -36,6 +42,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(Dispatcher $events): void
     {
+        Livewire::addPersistentMiddleware([SetPublicLocale::class]);
+
         $events->listen(PublicUserRegistered::class, SendPublicUserEmailVerificationListener::class);
         $events->listen(Login::class, RecordAdminUserLoginEvent::class);
     }

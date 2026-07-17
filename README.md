@@ -13,6 +13,7 @@ The current application includes:
 - a separate Filament admin identity boundary with custom roles and permissions;
 - admin management for admin users, roles, permissions, public-user moderation, and support tickets;
 - manual public-account suspension with isolated external-security-reporter support access;
+- public `en`/`pl`/`br` locale routing, a persistent language switcher, and canonical language metadata;
 - scheduled recovery-key activation, login-history retention, support auto-close, and attachment retention;
 - separate `app` and `game` database connections. Real TFS provisioning and game-account synchronization remain
   intentionally deferred.
@@ -43,6 +44,9 @@ bin/build
 ```
 
 Open http://localhost:8080 after the containers are ready.
+
+Public URLs use no prefix for the configured default locale and `/pl` or `/br`-style prefixes for other enabled
+locales. See [Architecture](docs/architecture.md#public-i18n-routing) for configuration and redirect rules.
 
 ## Quality Checks
 

@@ -10,6 +10,6 @@
     </div>
 
     @include('themes.main.partials.content.back-link', [
-        'url' => route('account.support.index'),
+        'url' => public_route('account.support.index'),
     ])
 </section>

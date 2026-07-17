@@ -13,7 +13,7 @@
         </div>
 
         @include('themes.main.partials.content.back-link', [
-            'url' => route('account.dashboard'),
+            'url' => public_route('account.dashboard'),
         ])
     @else
         <form class="space-y-5" wire:submit="accept">
@@ -132,7 +132,7 @@
             <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <a
                     class="text-sm font-medium text-amber-300 transition hover:text-amber-200"
-                    href="{{ route('account.dashboard') }}"
+                    href="{{ public_route('account.dashboard') }}"
                 >
                     Back
                 </a>

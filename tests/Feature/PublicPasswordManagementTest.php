@@ -43,7 +43,7 @@ class PublicPasswordManagementTest extends TestCase
             ->assertOk()
             ->assertSee('DashboardKnight')
             ->assertSee('dashboard@example.com')
-            ->assertSee(route('account.password.edit'), false);
+            ->assertSee(route('account.profile.edit'), false);
     }
 
     public function test_account_dashboard_renders_recovery_key_status(): void

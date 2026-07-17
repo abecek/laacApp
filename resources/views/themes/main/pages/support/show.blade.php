@@ -24,7 +24,7 @@
 
         <a
             class="inline-flex items-center rounded border border-stone-700 bg-stone-900/70 px-4 py-2 text-sm font-semibold text-stone-100 transition hover:border-amber-300 hover:text-amber-200"
-            href="{{ route('support.index') }}"
+            href="{{ public_route('support.index') }}"
         >
             Back to support
         </a>

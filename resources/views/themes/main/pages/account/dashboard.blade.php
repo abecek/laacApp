@@ -4,50 +4,66 @@
 
     $hasActiveRecoveryKey = $user->getRawOriginal('recovery_key_hash') !== null
         && $user->getRawOriginal('recovery_key_revoked_at') === null;
+
+    $statusTranslationKey = match ($user->status) {
+        \App\Domain\Auth\PublicUserStatus::PendingEmailVerification => 'Pending email verification',
+        \App\Domain\Auth\PublicUserStatus::Active => 'Active',
+        \App\Domain\Auth\PublicUserStatus::Suspended => 'Suspended',
+        \App\Domain\Auth\PublicUserStatus::Banned => 'Banned',
+        \App\Domain\Auth\PublicUserStatus::Deleted => 'Deleted',
+    };
 @endphp
 
 <section class="space-y-6">
     @include('themes.main.partials.content.section-header', [
-        'eyebrow' => 'Account',
-        'title' => 'My Account',
-        'description' => 'Public account overview and future account management entry point.',
+        'eyebrow' => __('Account'),
+        'title' => __('My Account'),
+        'description' => __('Public account overview and future account management entry point.'),
     ])
 
     <div class="grid gap-4 md:grid-cols-2">
         <div class="rounded border border-stone-700 bg-stone-900/80 p-4">
-            <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">Identity</h2>
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">
+                {{ __('Identity') }}
+            </h2>
             <dl class="mt-4 space-y-3 text-sm">
                 <div class="flex justify-between gap-4">
-                    <dt class="text-stone-400">Nickname</dt>
+                    <dt class="text-stone-400">{{ __('Nickname') }}</dt>
                     <dd class="text-right text-stone-100">{{ $user->nickname }}</dd>
                 </div>
                 <div class="flex justify-between gap-4">
-                    <dt class="text-stone-400">Email</dt>
+                    <dt class="text-stone-400">{{ __('Email') }}</dt>
                     <dd class="text-right text-stone-100">{{ $user->email }}</dd>
                 </div>
                 <div class="flex justify-between gap-4">
-                    <dt class="text-stone-400">Status</dt>
-                    <dd class="text-right text-stone-100">{{ $user->getRawOriginal('status') }}</dd>
+                    <dt class="text-stone-400">{{ __('Status') }}</dt>
+                    <dd class="text-right text-stone-100">
+                        {{ __($statusTranslationKey) }}
+                    </dd>
                 </div>
                 <div class="flex justify-between gap-4">
-                    <dt class="text-stone-400">Country</dt>
+                    <dt class="text-stone-400">{{ __('Country') }}</dt>
                     <dd class="text-right text-stone-100">{{ $user->country_code }}</dd>
                 </div>
                 <div class="flex justify-between gap-4">
-                    <dt class="text-stone-400">Recovery key</dt>
+                    <dt class="text-stone-400">{{ __('Recovery key') }}</dt>
                     <dd class="text-right text-stone-100">
                         @if ($pendingRecoveryKeyChange !== null)
-                            Change pending
+                            {{ __('Change pending') }}
                         @else
-                            {{ $hasActiveRecoveryKey ? 'Generated' : 'Not generated' }}
+                            {{ $hasActiveRecoveryKey
+                                ? __('Generated')
+                                : __('Not generated') }}
                         @endif
                     </dd>
                 </div>
                 @if ($pendingRecoveryKeyChange !== null)
                     <div class="flex justify-between gap-4">
-                        <dt class="text-stone-400">New recovery key</dt>
+                        <dt class="text-stone-400">{{ __('New recovery key') }}</dt>
                         <dd class="text-right text-stone-100">
-                            Will be generated at {{ $pendingRecoveryKeyChange->activates_at->format('Y-m-d H:i:s T') }}
+                            {{ __('Will be generated at :date', [
+                                'date' => $pendingRecoveryKeyChange->activates_at->format('Y-m-d H:i:s T'),
+                            ]) }}
                         </dd>
                     </div>
                 @endif
@@ -55,43 +71,39 @@
         </div>
 
         <div class="rounded border border-stone-700 bg-stone-900/80 p-4">
-            <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">Security</h2>
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">
+                {{ __('Security') }}
+            </h2>
             <div class="mt-4 space-y-3 text-sm text-stone-300">
                 <a
                     class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
-                    href="{{ route('account.profile.edit') }}"
+                    href="{{ public_route('account.profile.edit') }}"
                 >
-                    Edit Profile
+                    {{ __('Edit Profile') }}
                 </a>
                 <a
                     class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
-                    href="{{ route('account.password.edit') }}"
+                    href="{{ public_route('account.agreement-preferences') }}"
                 >
-                    Change Password
+                    {{ __('Agreement Preferences') }}
                 </a>
                 <a
                     class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
-                    href="{{ route('account.agreement-preferences') }}"
+                    href="{{ public_route('account.security') }}"
                 >
-                    Agreement Preferences
+                    {{ __('Account Security') }}
                 </a>
                 <a
                     class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
-                    href="{{ route('account.security') }}"
+                    href="{{ public_route('account.support.index') }}"
                 >
-                    Account Security
-                </a>
-                <a
-                    class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
-                    href="{{ route('account.support.index') }}"
-                >
-                    Support Tickets
+                    {{ __('Support Tickets') }}
                 </a>
             </div>
         </div>
     </div>
 
     <div class="rounded border border-stone-700 bg-stone-900/80 p-4 text-sm text-stone-300">
-        TFS account link placeholder. Game database synchronization is intentionally not implemented yet.
+        {{ __('TFS account link placeholder. Game database synchronization is intentionally not implemented yet.') }}
     </div>
 </section>

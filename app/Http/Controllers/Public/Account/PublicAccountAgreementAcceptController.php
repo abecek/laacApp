@@ -46,7 +46,7 @@ final class PublicAccountAgreementAcceptController extends Controller
         );
 
         return redirect()
-            ->route('account.dashboard')
+            ->to(public_route('account.dashboard'))
             ->with('status', 'Required agreements accepted.');
     }
 }

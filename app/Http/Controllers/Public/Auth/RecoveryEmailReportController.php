@@ -66,9 +66,9 @@ final class RecoveryEmailReportController extends PublicThemeController
     ): RedirectResponse {
         $link = $guestLinks->issueExternalAccessForTicket($ticket);
 
-        return redirect()->route('support.thread.show', [
+        return redirect()->to(public_route('support.thread.show', [
             'ticket' => $ticket,
             'token' => $link->rawToken,
-        ]);
+        ]));
     }
 }

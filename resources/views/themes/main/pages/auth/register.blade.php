@@ -6,14 +6,14 @@
 
     <p class="text-sm text-stone-300">
         Already created an account, but did not receive the confirmation email?
-        <a class="text-amber-300 underline hover:text-amber-200" href="{{ route('verification.resend.show') }}">
+        <a class="text-amber-300 underline hover:text-amber-200" href="{{ public_route('verification.resend.show') }}">
             Click here to request a new activation link.
         </a>
     </p>
 
     <p class="text-sm text-stone-300">
         Already have an active account?
-        <a class="text-amber-300 underline hover:text-amber-200" href="{{ route('login.show') }}">
+        <a class="text-amber-300 underline hover:text-amber-200" href="{{ public_route('login.show') }}">
             Login here.
         </a>
     </p>

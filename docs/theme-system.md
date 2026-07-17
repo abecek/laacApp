@@ -22,6 +22,11 @@ The main theme currently contains the shared public layout and pages for:
 Repeated content presentation and pagination are implemented as main-theme partials and pagination views. The layout
 keeps the header, sticky topbar, sidebars, central content region, and footer consistent across public routes.
 
+The sticky topbar contains the implemented `en`/`pl`/`br` locale switcher. It posts a CSRF-protected language choice,
+stores the encrypted preference cookie, and redirects to the server-generated localized equivalent of the current page.
+The layout uses locale metadata for the HTML language attribute and indexable-page canonical/`hreflang` links. Shared
+theme shell labels use English source strings as keys in `lang/en.json`, `lang/pl.json`, and `lang/br.json`.
+
 ## View Resolution
 
 Theme view names are resolved through:
@@ -58,7 +63,6 @@ The current theme system does not include:
 
 - database-backed theme selection or Filament theme settings;
 - theme package discovery, manifests, or per-theme asset pipelines;
-- a completed public locale switcher;
 - production fantasy artwork or pixel-perfect visual design.
 
 The public layout and interactive controls already include the cursor and support/security UX polish delivered through

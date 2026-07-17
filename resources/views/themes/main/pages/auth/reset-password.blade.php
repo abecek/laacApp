@@ -22,7 +22,7 @@
             {{ $errorMessage }}
         </div>
     @else
-        <form class="space-y-5" method="POST" action="{{ route('password.update', [$resetUser, $token]) }}">
+        <form class="space-y-5" method="POST" action="{{ public_route('password.update', [$resetUser, $token]) }}">
             @csrf
 
             <div class="grid gap-4 md:grid-cols-2">

@@ -234,7 +234,7 @@ final class LoginForm extends Component
 
     private function postLoginRedirectUrl(): string
     {
-        $redirectUrl = $this->safeRedirectUrl($this->redirectUrl) ?? route('account.dashboard');
+        $redirectUrl = $this->safeRedirectUrl($this->redirectUrl) ?? public_route('account.dashboard');
 
         $this->clearPostLoginRedirectState();
 
@@ -277,9 +277,9 @@ final class LoginForm extends Component
     private function isBlockedRedirectPath(string $path): bool
     {
         return in_array($path, [
-            parse_url(route('login.show', absolute: false), PHP_URL_PATH),
-            parse_url(route('register.show', absolute: false), PHP_URL_PATH),
-            parse_url(route('logout', absolute: false), PHP_URL_PATH),
+            parse_url(public_route_path('login.show'), PHP_URL_PATH),
+            parse_url(public_route_path('register.show'), PHP_URL_PATH),
+            parse_url(public_route_path('logout'), PHP_URL_PATH),
         ], true);
     }
 

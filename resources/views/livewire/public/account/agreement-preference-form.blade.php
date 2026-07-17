@@ -115,7 +115,7 @@
     </section>
 
     @include('themes.main.partials.content.back-link', [
-        'url' => route('account.dashboard'),
+        'url' => public_route('account.dashboard'),
     ])
 
     @if ($openAgreement !== null)

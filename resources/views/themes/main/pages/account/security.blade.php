@@ -31,7 +31,7 @@
                 <a
                     class="block rounded border border-stone-700 p-3 text-stone-300 hover:border-amber-300
                         hover:text-amber-300"
-                    href="{{ route('account.password.edit') }}"
+                    href="{{ public_route('account.password.edit') }}"
                 >
                     Change Password
                 </a>
@@ -170,7 +170,7 @@
                                 @else
                                     <a
                                         class="font-medium text-amber-300 transition hover:text-amber-200"
-                                        href="{{ route('account.support.show', $emailChange->support_ticket_id) }}"
+                                        href="{{ public_route('account.support.show', $emailChange->support_ticket_id) }}"
                                     >
                                         #{{ $emailChange->support_ticket_id }}
                                     </a>
@@ -189,6 +189,6 @@
     </div>
 
     @include('themes.main.partials.content.back-link', [
-        'url' => route('account.dashboard'),
+        'url' => public_route('account.dashboard'),
     ])
 </section>

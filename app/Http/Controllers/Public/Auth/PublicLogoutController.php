@@ -41,6 +41,6 @@ final class PublicLogoutController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('home');
+        return redirect()->to(public_route('home'));
     }
 }

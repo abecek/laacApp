@@ -30,7 +30,7 @@
         </div>
 
         <form
-            action="{{ route('recovery-key.email-change.report.store', ['emailChange' => $emailChange, 'token' => $token]) }}"
+            action="{{ public_route('recovery-key.email-change.report.store', ['emailChange' => $emailChange, 'token' => $token]) }}"
             method="POST"
         >
             @csrf

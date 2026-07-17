@@ -176,9 +176,7 @@ class PublicAccountProfileTest extends TestCase
         $this->get(route('account.dashboard'))
             ->assertOk()
             ->assertSee('Edit Profile')
-            ->assertSee(route('account.profile.edit'), false)
-            ->assertSee('Change Password')
-            ->assertSee(route('account.password.edit'), false);
+            ->assertSee(route('account.profile.edit'), false);
     }
 
     /**

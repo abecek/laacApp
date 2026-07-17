@@ -7,7 +7,7 @@
         @forelse ($posts as $post)
             @include('themes.main.partials.content.post-card', [
                 'post' => $post,
-                'url' => route('changelog.show', $post->slug),
+                'url' => public_route('changelog.show', $post->slug),
                 'fallbackExcerpt' => 'No excerpt has been prepared for this changelog entry yet.',
             ])
         @empty

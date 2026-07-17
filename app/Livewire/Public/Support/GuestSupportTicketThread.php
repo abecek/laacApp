@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Public\Support;
 
 use App\Application\Support\Data\ReplyToSupportTicketData;
+use App\Application\Support\Exceptions\InvalidSupportGuestThreadAccessException;
 use App\Application\Support\Exceptions\SupportTicketRateLimitExceededException;
 use App\Application\Support\ReplyToSupportTicket;
 use App\Application\Support\SupportConfiguration;
@@ -54,7 +55,7 @@ final class GuestSupportTicketThread extends Component
             $this->dispatch('guest-support-thread-feedback');
 
             return;
-        } catch (SupportTicketRateLimitExceededException $exception) {
+        } catch (SupportTicketRateLimitExceededException|InvalidSupportGuestThreadAccessException $exception) {
             $this->errorMessage = $exception->getMessage();
             $this->dispatch('guest-support-thread-feedback');
 

@@ -409,6 +409,14 @@ The current admin panel still defers:
 - public user moderation actions beyond status changes,
 - public user moderation hardening such as explicit status transition rules, required moderation reasons for sensitive
   statuses, and richer audit context,
+- long-term public/admin session isolation. The `web` and `admin` guards currently separate identities and
+  authentication rules, but they still use the same Laravel session cookie when both logins exist in one browser.
+  Invalidating the public session can therefore also remove an admin login stored in that shared session. A future
+  infrastructure milestone should consider a dedicated admin domain, such as `admin.example.com`, a separate admin
+  session cookie and Redis namespace, independent session lifetime and invalidation rules, and Filament/Livewire/CSRF
+  compatibility. This would let public password or status changes revoke only public access, let admin sessions use a
+  shorter and stricter security policy, and prevent public-account security flows from affecting an administrator
+  working in the same browser. This is intentionally deferred and is not part of Milestone 8.5.2,
 - a richer account security hold model for "This was not me" style reports. The current `suspended` status blocks
   public web login and invalidates active sessions on the next request. A later model may need a separate restricted
   state where the user can still log in but cannot change account data, create or delete game characters, request

@@ -12,6 +12,7 @@ use App\Application\Support\Notifications\PublicUserSupportTicketAdminReplyNotif
 use App\Application\Support\Notifications\PublicUserSupportTicketStatusChangedNotification;
 use App\Application\Support\ReplyToSupportTicket;
 use App\Application\Support\SupportGuestThreadAccessManager;
+use App\Domain\Auth\PublicUserStatus;
 use App\Domain\Support\SupportMessageAuthorType;
 use App\Domain\Support\SupportTicketCategoryKey;
 use App\Domain\Support\SupportTicketEmailDeliveryStatus;
@@ -374,6 +375,51 @@ class AccountSupportTicketTest extends TestCase
         $this->assertNull($guestLink->token->refresh()->used_at);
     }
 
+    public function test_guest_thread_detaches_suspended_session_and_remains_replyable(): void
+    {
+        $user = User::factory()->create();
+        $ticket = SupportTicket::factory()->guest()->create([
+            'contact_email' => 'suspended-session-thread@example.com',
+            'contact_email_hash' => hash('sha256', 'suspended-session-thread@example.com'),
+            'status' => SupportTicketStatus::WaitingUser,
+        ]);
+        $guestLink = app(SupportGuestThreadAccessManager::class)->issueForTicket($ticket);
+
+        $this->actingAs($user);
+        $user->forceFill(['status' => PublicUserStatus::Suspended])->save();
+
+        $this->get(route('support.thread.show', ['ticket' => $ticket, 'token' => $guestLink->rawToken]))
+            ->assertOk()
+            ->assertSee($ticket->subject)
+            ->assertSessionMissing('error');
+
+        $this->assertGuest();
+
+        Livewire::test(GuestSupportTicketThread::class, [
+            'ticketId' => $ticket->getKey(),
+            'threadToken' => $guestLink->rawToken,
+        ])
+            ->set('replyBody', 'Reply after the suspended session was detached.')
+            ->call('reply')
+            ->assertSet('statusMessage', 'Reply added.');
+    }
+
+    public function test_guest_thread_does_not_detach_active_session(): void
+    {
+        $user = User::factory()->create();
+        $ticket = SupportTicket::factory()->guest()->create([
+            'contact_email' => 'active-session-thread@example.com',
+            'contact_email_hash' => hash('sha256', 'active-session-thread@example.com'),
+        ]);
+        $guestLink = app(SupportGuestThreadAccessManager::class)->issueForTicket($ticket);
+
+        $this->actingAs($user)
+            ->get(route('support.thread.show', ['ticket' => $ticket, 'token' => $guestLink->rawToken]))
+            ->assertOk();
+
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_guest_thread_token_is_rejected_after_ttl_expires(): void
     {
         config()->set('support.public_thread.guest_access_token_ttl_minutes', 120);
@@ -397,7 +443,36 @@ class AccountSupportTicketTest extends TestCase
         $this->travel(121)->minutes();
 
         $this->get(route('support.thread.show', ['ticket' => $ticket, 'token' => $guestLink->rawToken]))
-            ->assertNotFound();
+            ->assertNotFound()
+            ->assertSee('Support Thread Link Unavailable')
+            ->assertSee('This support thread link is invalid or has expired.')
+            ->assertSee('Back to support')
+            ->assertDontSee($ticket->subject)
+            ->assertDontSee('Guest original message');
+    }
+
+    public function test_invalid_and_revoked_guest_thread_tokens_show_the_same_neutral_page(): void
+    {
+        $ticket = SupportTicket::factory()->guest()->create([
+            'contact_email' => 'invalid-thread@example.com',
+            'contact_email_hash' => hash('sha256', 'invalid-thread@example.com'),
+            'subject' => 'Sensitive support subject',
+        ]);
+        $guestLink = app(SupportGuestThreadAccessManager::class)->issueForTicket($ticket);
+
+        $this->get(route('support.thread.show', ['ticket' => $ticket, 'token' => 'wrong-token']))
+            ->assertNotFound()
+            ->assertSee('This support thread link is invalid or has expired.')
+            ->assertDontSee('Sensitive support subject')
+            ->assertDontSee('invalid-thread@example.com');
+
+        $guestLink->token->forceFill(['revoked_at' => now()])->save();
+
+        $this->get(route('support.thread.show', ['ticket' => $ticket, 'token' => $guestLink->rawToken]))
+            ->assertNotFound()
+            ->assertSee('This support thread link is invalid or has expired.')
+            ->assertDontSee('Sensitive support subject')
+            ->assertDontSee('invalid-thread@example.com');
     }
 
     public function test_guest_cannot_reply_to_rejected_ticket(): void

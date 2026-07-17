@@ -366,20 +366,16 @@ logins and logs out already-authenticated suspended users on their next request.
 current account email address. When there is an open recovery-key email-change security report, the previous mailbox
 also receives a suspension notice with a tokenized link to the external reporter thread.
 
-Deferred compromised-account support polish:
+Milestone 8.5.2 makes tokenized recovery-key report and support-thread entry points independent from an inactive public
+session. If the browser still carries a suspended or otherwise ineligible public session, the middleware logs out the
+`web` guard, invalidates that session, and continues the explicitly allowlisted token route as a guest. Normal account
+and support routes still redirect inactive users to login. The session is detached before rendering the guest thread,
+so later Livewire replies continue under token authorization without being interrupted by account-status middleware.
 
-- Tokenized security links should eventually bypass suspended-session logout handling. Reproduction scenario: log in as
-  a public user, trigger a tokenized recovery-key change or recovery-key email-change report link, suspend that user as
-  admin, then open `/recovery-key/change/{changeRequest}/report/{token}`,
-  `/recovery-key/email-change/{emailChange}/report/{token}`, or `/support/thread/{ticket}/{token}` in the same browser
-  session. Current behavior may first log out the suspended session and show the suspension message; a future polish
-  should allow the tokenized external security flow to render immediately while account routes continue to enforce
-  logout.
-- Expired or invalid external support thread tokens should get a clearer public-theme error page. Reproduction
-  scenario: create a guest-thread or external-security-reporter support token, expire or revoke it, then open
-  `/support/thread/{ticket}/{token}`. Current behavior rejects access, but a future polish should show a dedicated
-  explanation such as "This support thread link has expired" with guidance to use the latest support email link or
-  contact support.
+Invalid, expired, and revoked guest-thread tokens all render the same neutral public-theme page with HTTP `404`. The
+page directs the visitor to use the latest support email or create a new request and does not reveal the ticket subject,
+messages, contact email, or whether a particular token previously existed. Attachment preview endpoints continue to
+return a plain `404` for invalid token access.
 
 ## Operations Automation
 

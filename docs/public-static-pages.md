@@ -41,6 +41,11 @@ Security reports created from tokenized recovery-key emails use `external_securi
 from the current account holder's `/account/support` pages and can be continued only through an authorized tokenized
 thread. Normal authenticated reports use `account_user` access.
 
+Tokenized report and support-thread links remain reachable when the browser carries an inactive public session: the
+stale session is detached and the token-authorized request continues as a guest. Invalid, expired, and revoked support
+thread tokens render the same neutral public-theme `404` page with guidance to use the latest email link or return to
+the public support form.
+
 External access is allowed only for the recovery-key change and recovery-key email-change security categories. Open
 reports are reused only while their status is `open`, `waiting_admin`, or `waiting_user`; terminal reports do not
 prevent a later report from creating a fresh ticket.

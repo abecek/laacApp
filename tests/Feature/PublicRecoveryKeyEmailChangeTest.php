@@ -175,6 +175,44 @@ class PublicRecoveryKeyEmailChangeTest extends TestCase
         ]);
     }
 
+    public function test_old_mailbox_report_link_detaches_session_after_email_change(): void
+    {
+        Notification::fake();
+        $user = $this->activeUser([
+            'email' => 'session-old-recovery-email@example.com',
+            'nickname' => 'SessionRecoveryEmail',
+            'recovery_key_hash' => Hash::make(self::RECOVERY_KEY),
+            'recovery_key_generated_at' => now()->subDay(),
+        ]);
+
+        Livewire::test(RecoveryKeyEmailChangeForm::class)
+            ->set('recoveryKey', self::RECOVERY_KEY)
+            ->set('newEmail', 'session-new-recovery-email@example.com')
+            ->set('newEmailConfirmation', 'session-new-recovery-email@example.com')
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        $reportUrl = $this->assertOldMailboxReportNotificationSent();
+        $user->refresh();
+
+        $this->actingAs($user)
+            ->get($reportUrl)
+            ->assertOk()
+            ->assertSee('Report Email Change')
+            ->assertSessionMissing('error');
+
+        $this->assertGuest();
+
+        $this->actingAs($user)
+            ->post($reportUrl)
+            ->assertRedirect();
+
+        $ticket = SupportTicket::query()->firstOrFail();
+
+        $this->assertGuest();
+        $this->assertSame(SupportTicketPublicAccessMode::ExternalSecurityReporter, $ticket->public_access_mode);
+    }
+
     public function test_recovery_key_email_change_rejects_invalid_recovery_key(): void
     {
         Notification::fake();

@@ -519,6 +519,31 @@ class PublicAccountSecurityTest extends TestCase
         $this->assertSame(0, SupportTicket::query()->count());
     }
 
+    public function test_recovery_key_change_email_report_detaches_suspended_session(): void
+    {
+        $user = $this->activeUserWithRecoveryKey();
+        [$changeRequest, $reportToken] = $this->pendingRecoveryKeyChangeWithReportToken($user);
+
+        $this->actingAs($user);
+        $user->forceFill(['status' => PublicUserStatus::Suspended])->save();
+
+        $this->get(route('recovery-key.change.report.show', [$changeRequest, $reportToken]))
+            ->assertOk()
+            ->assertSee('Report Recovery Key Change')
+            ->assertSessionMissing('error');
+
+        $this->assertGuest();
+
+        $this->actingAs($user)
+            ->post(route('recovery-key.change.report.store', [$changeRequest, $reportToken]))
+            ->assertRedirect();
+
+        $ticket = SupportTicket::query()->firstOrFail();
+
+        $this->assertGuest();
+        $this->assertSame(SupportTicketPublicAccessMode::ExternalSecurityReporter, $ticket->public_access_mode);
+    }
+
     public function test_repeated_not_me_action_redirects_to_existing_security_ticket(): void
     {
         $user = $this->activeUserWithRecoveryKey();

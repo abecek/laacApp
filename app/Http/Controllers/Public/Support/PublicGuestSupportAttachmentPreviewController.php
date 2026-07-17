@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Public\Support;
 
+use App\Application\Support\Exceptions\InvalidSupportGuestThreadAccessException;
 use App\Application\Support\SupportAttachmentPreviewResponseFactory;
 use App\Application\Support\SupportGuestThreadAccessManager;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketAttachment;
-use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -27,7 +27,7 @@ final class PublicGuestSupportAttachmentPreviewController
 
         try {
             $guestLinks->resolve($ticket, $token);
-        } catch (ValidationException) {
+        } catch (InvalidSupportGuestThreadAccessException) {
             abort(404);
         }
 

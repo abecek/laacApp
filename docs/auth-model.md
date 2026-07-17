@@ -268,6 +268,11 @@ when an account is no longer active, the middleware logs out the public `web` gu
 redirects to login. This provides immediate enforcement on the next request without depending on the active session
 storage driver.
 
+Tokenized recovery-key security report and guest support-thread routes are a narrow exception to the redirect behavior.
+When one of those explicitly allowlisted routes is opened with an inactive public session, the middleware detaches the
+session and continues the request as a guest so the email-token flow remains available. This does not bypass status
+enforcement for `/account` routes or normal authenticated support access.
+
 The `PublicUserGameAccessSynchronizer` currently contains a no-op `suspend()` placeholder. Future TFS/game integration
 must implement that hook so public account suspension also blocks the mapped game account from logging in, and should
 decide whether online characters need to be kicked or only denied on the next game login attempt.

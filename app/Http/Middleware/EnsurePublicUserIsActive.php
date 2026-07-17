@@ -15,6 +15,20 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsurePublicUserIsActive
 {
     /**
+     * Token-authorized public routes that must remain reachable without trusting a stale public session.
+     *
+     * @var list<string>
+     */
+    private const array SESSION_INDEPENDENT_TOKEN_ROUTES = [
+        'recovery-key.change.report.show',
+        'recovery-key.change.report.store',
+        'recovery-key.email-change.report.show',
+        'recovery-key.email-change.report.store',
+        'support.thread.show',
+        'support.thread.attachments.preview',
+    ];
+
+    /**
      * End authenticated public sessions as soon as account status no longer allows app access.
      */
     public function __construct(
@@ -38,10 +52,27 @@ class EnsurePublicUserIsActive
         if ($request->hasSession()) {
             $request->session()->invalidate();
             $request->session()->regenerateToken();
+
+            if ($this->isSessionIndependentTokenRoute($request)) {
+                return $next($request);
+            }
+
             $request->session()->flash('error', $this->logoutMessage($user));
         }
 
+        if ($this->isSessionIndependentTokenRoute($request)) {
+            return $next($request);
+        }
+
         return new RedirectResponse(route('login.show'));
+    }
+
+    /**
+     * Keep the bypass explicit so normal account and support routes still enforce account status.
+     */
+    private function isSessionIndependentTokenRoute(Request $request): bool
+    {
+        return $request->routeIs(...self::SESSION_INDEPENDENT_TOKEN_ROUTES);
     }
 
     private function canKeepPublicSession(User $user): bool

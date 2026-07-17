@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Support;
 
 use App\Application\Support\Data\SupportGuestThreadAccessLinkData;
+use App\Application\Support\Exceptions\InvalidSupportGuestThreadAccessException;
 use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketGuestAccessToken;
@@ -68,7 +69,7 @@ class SupportGuestThreadAccessManager
     /**
      * Resolve an active guest-thread token for a concrete support ticket.
      *
-     * @throws ValidationException
+     * @throws InvalidSupportGuestThreadAccessException
      */
     public function resolve(SupportTicket $ticket, string $rawToken): SupportTicketGuestAccessToken
     {
@@ -79,9 +80,7 @@ class SupportGuestThreadAccessManager
             ->first();
 
         if ($token === null || $token->revoked_at !== null || now()->greaterThanOrEqualTo($token->expires_at)) {
-            throw ValidationException::withMessages([
-                'token' => 'This support thread link is invalid or has expired.',
-            ]);
+            throw new InvalidSupportGuestThreadAccessException;
         }
 
         return $token;

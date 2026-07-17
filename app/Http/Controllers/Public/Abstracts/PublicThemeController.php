@@ -8,6 +8,7 @@ use App\Application\Theme\ResolveThemeView;
 use App\Http\Controllers\Abstracts\Controller;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 /**
  * @SuppressWarnings("PHPMD.NumberOfChildren")
@@ -21,7 +22,38 @@ abstract class PublicThemeController extends Controller
      */
     protected function renderThemePage(ResolveThemeView $themeViews, string $pageName, array $viewData = []): View
     {
-        return view($themeViews->layout(), [
+        return view($themeViews->layout(), $this->themePageData($themeViews, $pageName, $viewData));
+    }
+
+    /**
+     * Render a public theme page with a non-success HTTP status.
+     *
+     * @param  array<string, mixed>  $viewData
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    protected function renderThemePageResponse(
+        ResolveThemeView $themeViews,
+        string $pageName,
+        array $viewData,
+        int $status,
+    ): Response {
+        return response()->view(
+            $themeViews->layout(),
+            $this->themePageData($themeViews, $pageName, $viewData),
+            $status,
+        );
+    }
+
+    /**
+     * Build the shared layout data for both normal and error responses.
+     *
+     * @param  array<string, mixed>  $viewData
+     * @return array<string, mixed>
+     */
+    private function themePageData(ResolveThemeView $themeViews, string $pageName, array $viewData): array
+    {
+        return [
             ...$viewData,
             'pageView' => $themeViews->page($pageName),
             'partialViews' => [
@@ -31,7 +63,7 @@ abstract class PublicThemeController extends Controller
                 'rightSidebar' => $themeViews->partial('right-sidebar'),
                 'footer' => $themeViews->partial('footer'),
             ],
-        ]);
+        ];
     }
 
     /**

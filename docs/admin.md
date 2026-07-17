@@ -402,6 +402,11 @@ The current admin panel still defers:
 - rich text editing,
 - email template editing,
 - admin 2FA,
+- admin panel localization. A future implementation should store the selected locale in the administrator's account
+  settings and resolve it after authentication without adding language keys to admin URLs. Admin routes, activation
+  links, and attachment previews must remain under the stable configured `ADMIN_PANEL_PATH`. The admin locale and any
+  pre-login admin locale preference must remain independent from public locale URL prefixes and the public locale
+  cookie,
 - recovery-key management beyond stopping reviewed pending changes,
 - public user email, nickname, password, or game-account management,
 - admin-issued public user nickname strikes that force a nickname change through a controlled moderation flow, including

@@ -517,34 +517,55 @@ recovery keys. Neutral public flows such as forgot-password and activation resen
 such as `emailHash` or `identifierHash` and whether an email was actually sent, but the public HTTP response must remain
 neutral.
 
-## Deferred Secret Hashing Hardening
+## Deferred Database Secret Protection
 
-Laravel-managed public and admin passwords use Laravel's configured password hasher. Bcrypt/Argon hashes include their
-own per-hash salt, so the planned application secret below is not a replacement for password hashing and must not be
-used to build custom password hashes.
+This work is a security backlog item, not an assigned milestone. Its primary threat model is an attacker obtaining an
+`app` or `game` database dump without also obtaining the application host, runtime environment, or secret keys. It
+should reduce the useful plaintext and guessable data exposed by that leak. It cannot protect secrets when the attacker
+also controls the running application or obtains its environment and encryption keys.
 
-Several LAAC lookup values are currently deterministic SHA-256 hashes, for example one-time URL token hashes, support
-guest-thread token hashes, contact-email hashes, IP/user-agent hashes, and rate-limit identifiers. High-entropy random
-tokens remain difficult to brute-force even when stored as unsalted SHA-256 hashes, but a database leak would still
-expose deterministic hashes for lower-entropy identifiers such as emails, IP addresses, and user agents. A future
-security hardening milestone should introduce an application-level secret pepper for these deterministic hashes.
+The implementation should first inventory every credential, token, identifier hash, integration secret, and sensitive
+configuration value, then classify each value by how the application uses it:
 
-Planned rules:
+- **One-way verification:** public/admin passwords and recovery keys must use Laravel's configured password hasher.
+  Bcrypt/Argon hashes include their own per-hash salt. They must never be encrypted for later display and must not use a
+  custom HMAC construction.
+- **Deterministic equality lookup:** lower-entropy values such as normalized email addresses, IP addresses, user agents,
+  and similar identifiers should use keyed hashing such as HMAC-SHA-256 with a secret application pepper. A plain
+  deterministic SHA-256 hash allows an attacker with only the database to guess common values offline.
+- **High-entropy one-time tokens:** storing a deterministic hash remains appropriate for lookup and verification. The
+  inventory should decide whether these token hashes also use the keyed-hash service for consistency and rotation,
+  without weakening token generation or retaining plaintext unnecessarily.
+- **Secrets that must be recovered:** database, SMTP, SSH, API, webhook, OAuth, and similar credentials should remain in
+  environment variables or a deployment secret manager whenever possible. If a future feature genuinely requires
+  per-record secrets in the database, that exception needs an explicit architecture decision and authenticated
+  encryption through Laravel. The encryption key must remain outside the database.
 
-- add a dedicated secret such as `LAAC_HASH_PEPPER` or context-specific secrets to `.env.example`,
-- read the real value only from `.env`/runtime configuration, never from the database,
-- avoid storing or editing this secret through the admin panel,
-- use keyed hashing, for example HMAC-SHA-256, for deterministic lookup hashes where equality queries are required,
-- define a migration/rotation strategy before changing existing stored hash columns,
-- keep Laravel password hashing and recovery-key password-hasher output separate from this deterministic lookup-hash
-  pepper,
-- if a future admin settings/security page exists, show a prominent warning when the deployment still uses a known
-  default/example pepper value,
-- do not print the real pepper value in admin UI, logs, diagnostics, activity context, or support tickets.
+Planned implementation rules:
 
-Using a committed/default pepper in production would be a security issue for a public deployment because anyone with the
-source or example environment could precompute or compare deterministic hashes after a database leak. Production
-deployments must generate their own secret value and keep it outside version control.
+- introduce a central keyed-hash service instead of scattering direct HMAC calls through application code,
+- configure a deployment-specific secret such as `LAAC_HASH_PEPPER`, or purpose-specific keys if the inventory justifies
+  them, through runtime configuration and document secure generation,
+- never ship a usable production default or store, edit, display, log, or audit the real pepper or encryption keys,
+- add context/domain separation to keyed hashes so the same value used as an email, IP, or another identifier does not
+  produce the same digest,
+- define backward-compatible lookup, migration, and rotation before replacing existing deterministic hashes; key
+  versions or a dual-read/single-write transition may be required,
+- define Laravel `APP_KEY` rotation for encrypted records, including `APP_PREVIOUS_KEYS`, controlled re-encryption, and
+  a tested rollback/recovery procedure,
+- make recoverable secrets write-only in any future admin UI: allow replacement, never reveal the stored plaintext, and
+  show only non-sensitive metadata such as whether a value is configured and when it was last changed,
+- ensure application and admin audit events record secret creation, replacement, rotation, and access decisions without
+  plaintext, ciphertext, token hashes, peppers, keys, or full request payloads,
+- review database backups, exports, exception reporting, queue payloads, cache entries, notifications, and support data
+  so they do not bypass the same protection rules,
+- add tests proving password/recovery-key verification, deterministic lookup, legacy migration, key rotation, UI
+  redaction, and log/audit sanitization.
+
+Using a committed or example pepper in production would defeat the database-leak protection because an attacker could
+use the known value to precompute or compare hashes. Production deployments must generate their own secrets and keep
+them outside version control. Existing encrypted support guest tokens and recovery-key report tokens should be included
+in the inventory because their confidentiality depends on protecting and safely rotating Laravel's encryption keys.
 
 ## Not Implemented Yet
 

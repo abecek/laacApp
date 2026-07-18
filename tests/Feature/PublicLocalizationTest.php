@@ -6,9 +6,9 @@ namespace Tests\Feature;
 
 use App\Application\Localization\PublicLocaleRegistry;
 use App\Domain\Auth\PublicUserStatus;
-use App\Domain\Content\PublicPostType;
+use App\Domain\Content\ContentType;
 use App\Http\Middleware\SetPublicLocale;
-use App\Models\Content\ContentPost;
+use App\Models\Content\ContentEntry;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
@@ -63,9 +63,9 @@ class PublicLocalizationTest extends TestCase
     {
         $this->withoutVite();
 
-        ContentPost::query()->create([
-            'type' => PublicPostType::News,
-            'status' => ContentPost::STATUS_PUBLISHED,
+        ContentEntry::query()->create([
+            'type' => ContentType::News,
+            'status' => ContentEntry::STATUS_PUBLISHED,
             'title' => 'Localized route binding',
             'slug' => 'localized-route-binding',
             'excerpt' => 'Localized route binding excerpt.',
@@ -77,7 +77,9 @@ class PublicLocalizationTest extends TestCase
             ->assertOk()
             ->assertSee('Localized route binding')
             ->assertSee('href="http://localhost:8080/pl/news"', false)
-            ->assertSee('rel="canonical" href="http://localhost:8080/pl/news/localized-route-binding"', false);
+            ->assertSee('rel="canonical" href="http://localhost:8080/news/localized-route-binding"', false)
+            ->assertSee('<meta name="robots" content="noindex, follow">', false)
+            ->assertDontSee('hreflang="pl"', false);
     }
 
     public function test_default_locale_prefix_redirects_to_canonical_url_and_preserves_page_query(): void
@@ -195,8 +197,36 @@ class PublicLocalizationTest extends TestCase
 
         $this->get('/pl/login')
             ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertSee('<meta name="robots" content="noindex, nofollow">', false)
             ->assertDontSee('rel="canonical"', false)
             ->assertDontSee('hreflang=', false);
+    }
+
+    public function test_dynamic_public_route_groups_are_fail_closed_for_search_indexing(): void
+    {
+        $this->withoutVite();
+
+        $this->get('/login')
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+        $this->get('/register')
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+        $this->get('/support')
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+        $this->get('/account')
+            ->assertRedirect()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+        $this->get('/news')
+            ->assertOk()
+            ->assertHeaderMissing('X-Robots-Tag')
+            ->assertDontSee('<meta name="robots" content="noindex', false);
     }
 
     public function test_configured_default_locale_controls_prefix_canonicalization(): void

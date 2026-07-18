@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Application\Content\ListPublicPosts;
-use App\Domain\Content\PublicPostType;
-use App\Models\Content\ContentPost;
+use App\Domain\Content\ContentType;
+use App\Models\Content\ContentEntry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -16,26 +16,26 @@ class PublicPostListingTest extends TestCase
 
     public function test_it_lists_only_published_news_posts(): void
     {
-        ContentPost::query()->create([
-            'type' => PublicPostType::News,
-            'status' => ContentPost::STATUS_PUBLISHED,
+        ContentEntry::query()->create([
+            'type' => ContentType::News,
+            'status' => ContentEntry::STATUS_PUBLISHED,
             'title' => 'Visible news',
             'slug' => 'visible-news',
             'excerpt' => 'Visible news excerpt.',
             'published_at' => now()->subHour(),
         ]);
 
-        ContentPost::query()->create([
-            'type' => PublicPostType::News,
-            'status' => ContentPost::STATUS_DRAFT,
+        ContentEntry::query()->create([
+            'type' => ContentType::News,
+            'status' => ContentEntry::STATUS_DRAFT,
             'title' => 'Draft news',
             'slug' => 'draft-news',
             'published_at' => now()->subHour(),
         ]);
 
-        ContentPost::query()->create([
-            'type' => PublicPostType::Changelog,
-            'status' => ContentPost::STATUS_PUBLISHED,
+        ContentEntry::query()->create([
+            'type' => ContentType::Changelog,
+            'status' => ContentEntry::STATUS_PUBLISHED,
             'title' => 'Visible changelog',
             'slug' => 'visible-changelog',
             'published_at' => now()->subHour(),
@@ -51,9 +51,9 @@ class PublicPostListingTest extends TestCase
     public function test_it_paginates_public_news_posts(): void
     {
         foreach (range(1, 3) as $postNumber) {
-            ContentPost::query()->create([
-                'type' => PublicPostType::News,
-                'status' => ContentPost::STATUS_PUBLISHED,
+            ContentEntry::query()->create([
+                'type' => ContentType::News,
+                'status' => ContentEntry::STATUS_PUBLISHED,
                 'title' => 'News '.$postNumber,
                 'slug' => 'news-'.$postNumber,
                 'published_at' => now()->subMinutes($postNumber),

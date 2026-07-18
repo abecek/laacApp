@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Localization;
 
+use App\Application\Content\Data\PublicPostDetailData;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
@@ -23,36 +24,53 @@ final readonly class PublicLocalizationViewData
      */
     public function forRequest(Request $request, string $activeLocale): array
     {
-        $switchOptions = [];
-
-        foreach ($this->locales->all() as $locale => $definition) {
-            $switchOptions[] = [
-                ...$definition,
-                'code' => $locale,
-                'active' => $locale === $activeLocale,
-                'url' => $this->urls->pathForRequest($request, $locale),
-            ];
-        }
-
-        $route = $request->route();
-        $routeName = $route instanceof Route ? $route->getName() : null;
-        $routeName = is_string($routeName) && str_starts_with($routeName, 'localized.')
-            ? substr($routeName, strlen('localized.'))
-            : $routeName;
-        $indexableRoutes = $this->config->get('public-localization.indexable_routes', []);
-        $isIndexable = is_string($routeName)
-            && is_array($indexableRoutes)
-            && in_array($routeName, $indexableRoutes, true);
+        $isIndexable = $this->isIndexableRequest($request);
 
         return [
             'active' => [
                 ...$this->locales->get($activeLocale),
                 'code' => $activeLocale,
             ],
-            'switch_options' => $switchOptions,
+            'switch_options' => $this->switchOptions($request, $activeLocale),
             'canonical' => $isIndexable ? $this->urls->forRequest($request, $activeLocale) : null,
             'alternates' => $isIndexable ? $this->alternates($request) : [],
+            'robots' => $isIndexable ? null : 'noindex, nofollow',
         ];
+    }
+
+    /**
+     * Replace generic route parameters with real per-locale content slugs and suppress fallback indexing.
+     *
+     * @return array<string, mixed>
+     */
+    public function forContent(Request $request, PublicPostDetailData $content): array
+    {
+        $activeLocale = $content->localization->requestedLocale;
+        $viewData = $this->forRequest($request, $activeLocale);
+
+        foreach ($viewData['switch_options'] as $index => $option) {
+            $locale = $option['code'];
+            $slug = $this->contentSlug($content, $locale);
+            $viewData['switch_options'][$index]['url'] = $this->urls->pathForRequest(
+                $request,
+                $locale,
+                ['slug' => $slug],
+            );
+        }
+
+        $resolvedLocale = $content->localization->resolvedLocale;
+        $resolvedSlug = $this->contentSlug($content, $resolvedLocale);
+        $viewData['canonical'] = $content->localization->seo->isIndexable
+            ? $this->urls->forRequest($request, $resolvedLocale, ['slug' => $resolvedSlug])
+            : null;
+        $viewData['alternates'] = $content->localization->seo->isIndexable
+            ? $this->contentAlternates($request, $content)
+            : [];
+        $viewData['robots'] = $content->localization->isFallback
+            ? 'noindex, follow'
+            : ($content->localization->seo->isIndexable ? null : 'noindex, follow');
+
+        return $viewData;
     }
 
     /**
@@ -77,5 +95,75 @@ final readonly class PublicLocalizationViewData
         ];
 
         return $alternates;
+    }
+
+    /** @return list<array{hreflang: string, url: string}> */
+    private function contentAlternates(Request $request, PublicPostDetailData $content): array
+    {
+        $alternates = [];
+
+        foreach ($content->localization->indexableSlugs as $locale => $slug) {
+            if (! $this->locales->supports($locale)) {
+                continue;
+            }
+
+            $alternates[] = [
+                'hreflang' => $this->locales->get($locale)['html_language'],
+                'url' => $this->urls->forRequest($request, $locale, ['slug' => $slug]),
+            ];
+        }
+
+        $defaultSlug = $content->localization->indexableSlugs[$this->locales->default()] ?? null;
+
+        if (is_string($defaultSlug)) {
+            $alternates[] = [
+                'hreflang' => 'x-default',
+                'url' => $this->urls->forRequest(
+                    $request,
+                    $this->locales->default(),
+                    ['slug' => $defaultSlug],
+                ),
+            ];
+        }
+
+        return $alternates;
+    }
+
+    private function contentSlug(PublicPostDetailData $content, string $locale): string
+    {
+        return $content->localization->availableSlugs[$locale]
+            ?? $content->localization->availableSlugs[$this->locales->fallback()]
+            ?? $content->slug;
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function switchOptions(Request $request, string $activeLocale): array
+    {
+        $options = [];
+
+        foreach ($this->locales->all() as $locale => $definition) {
+            $options[] = [
+                ...$definition,
+                'code' => $locale,
+                'active' => $locale === $activeLocale,
+                'url' => $this->urls->pathForRequest($request, $locale),
+            ];
+        }
+
+        return $options;
+    }
+
+    private function isIndexableRequest(Request $request): bool
+    {
+        $route = $request->route();
+        $routeName = $route instanceof Route ? $route->getName() : null;
+        $routeName = is_string($routeName) && str_starts_with($routeName, 'localized.')
+            ? substr($routeName, strlen('localized.'))
+            : $routeName;
+        $indexableRoutes = $this->config->get('public-localization.indexable_routes', []);
+
+        return is_string($routeName)
+            && is_array($indexableRoutes)
+            && in_array($routeName, $indexableRoutes, true);
     }
 }

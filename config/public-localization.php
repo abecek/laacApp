@@ -48,6 +48,8 @@ return [
         'changelog.show',
     ],
 
+    // Public routes are noindex by default. Add only durable, public SEO destinations here
+    // and keep the routing/SEO policy documented in docs/architecture.md.
     'indexable_routes' => [
         'home',
         'server.rules',

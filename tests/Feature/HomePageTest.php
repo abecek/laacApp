@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Domain\Content\PublicPostType;
-use App\Models\Content\ContentPost;
+use App\Domain\Content\ContentType;
+use App\Models\Content\ContentEntry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -28,9 +28,9 @@ class HomePageTest extends TestCase
     {
         $this->withoutVite();
 
-        ContentPost::query()->create([
-            'type' => PublicPostType::News,
-            'status' => ContentPost::STATUS_PUBLISHED,
+        ContentEntry::query()->create([
+            'type' => ContentType::News,
+            'status' => ContentEntry::STATUS_PUBLISHED,
             'title' => 'Server opening announcement',
             'slug' => 'server-opening-announcement',
             'excerpt' => 'The public content service can now feed the homepage placeholder.',

@@ -19,9 +19,35 @@ bin/up --build
 bin/composer install
 bin/artisan key:generate
 bin/artisan migrate
+bin/artisan db:seed
 ```
 
 Open http://localhost:8080 after the containers are running.
+
+## Database Seeding Policy
+
+`DatabaseSeeder` is the canonical baseline manifest for every application environment. It must contain all
+production-safe, idempotent seeders required for a functional installation. It currently provisions:
+
+- admin permissions and the Super Admin role through `AdminUserSeeder` and its dependencies;
+- an initial admin identity only when all `ADMIN_SEED_*` values are explicitly configured;
+- the base Server Rules agreement;
+- the stable system-page SEO registry;
+- the deterministic public test user only in `local` and `testing` environments.
+
+When adding a new seeder, classify it before merging:
+
+1. Add required reference/setup data to `DatabaseSeeder` and verify that repeated execution is safe.
+2. Keep demo, fixture, and scenario data out of `DatabaseSeeder`; run it explicitly with `bin/seed`.
+3. Protect demo seeders with an environment guard when their data must never reach production-like environments.
+4. Add or update `DatabaseSeederTest` when the canonical baseline changes.
+
+The intentionally manual demo seeders are currently `ContentDemoSeeder`, `AgreementVersionDemoSeeder`, and
+`OptionalAgreementDemoSeeder`. For a fully populated local demo environment, run:
+
+```bash
+bin/seed ContentDemoSeeder,AgreementVersionDemoSeeder,OptionalAgreementDemoSeeder
+```
 
 ## Xdebug and PhpStorm
 

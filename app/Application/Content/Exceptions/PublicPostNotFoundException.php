@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Content\Exceptions;
 
-use App\Domain\Content\PublicPostType;
+use App\Domain\Content\ContentType;
 use RuntimeException;
 
 final class PublicPostNotFoundException extends RuntimeException
@@ -15,7 +15,7 @@ final class PublicPostNotFoundException extends RuntimeException
      * The message is intended for internal debugging/logging. The HTTP layer should map this
      * exception to a neutral 404 response message.
      */
-    public function __construct(PublicPostType $postType, string $slug)
+    public function __construct(ContentType $postType, string $slug)
     {
         parent::__construct(sprintf(
             'Published %s post [%s] was not found.',

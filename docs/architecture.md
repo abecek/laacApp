@@ -188,19 +188,54 @@ requests, Livewire endpoints, or admin routes. Those public pages remain availab
 switcher posts a CSRF-protected locale choice and a server-generated local target; unsafe, external, or locale-mismatched
 targets fall back to the selected locale's homepage.
 
-The switcher and public URL generator enforce:
+Public URLs use a deliberate hybrid policy. Framework-owned route segments are stable English identifiers in every
+locale, while editor-owned CMS slugs are translated:
+
+```text
+/login                         /pl/login
+/account                       /br/account
+/news/welcome-to-laac          /pl/news/witamy-w-laac
+```
+
+This keeps authentication, account, support, and recovery routes predictable for controllers, emails, tests, and
+operational documentation without forcing CMS titles into English URLs. The switcher and public URL generator enforce:
 
 - switching to the configured default locale removes the locale prefix;
 - switching to a configured non-default locale adds the locale prefix;
 - admin routes remain outside public locale prefixes;
-- current route parameters are preserved;
+- system-route parameters are preserved;
+- a News or Changelog detail replaces its slug with the real target-locale translation slug;
+- a detail URL carrying another locale's slug permanently redirects to the active locale's canonical slug;
 - only the stable `page` query parameter is carried between languages.
 
-The public layout renders canonical plus `hreflang` alternatives for indexable routes, including `x-default`. Sensitive
-and authenticated pages do not render those tags. Shared theme navigation and the public account dashboard use English
-source strings as translation keys in `lang/en.json`, `lang/pl.json`, and `lang/br.json`; other feature-specific UI and
-database content may still use fallback copy until their owning milestones add translations. The CMS must extend the
-central URL generator when translated records receive locale-specific slugs.
+The indexing policy is fail-closed: a public route is indexable only when explicitly listed in
+`public-localization.indexable_routes`. The current allowlist contains Home, Server Rules, News archive/detail, and
+Changelog archive/detail. All other public pages emit `noindex, nofollow` and omit canonical/`hreflang` metadata,
+including:
+
+- authentication and registration (`/login`, `/register`, password reset, email verification and confirmation);
+- recovery-key and email-change links, reports, and token actions;
+- the complete `/account` area, including agreements, preferences, recovery reports, support, and attachment previews;
+- public support forms, guest threads, tokenized thread links, and attachment previews.
+
+POST endpoints are not documents for indexing. Admin, health, framework, and Livewire routes remain outside this public
+SEO policy. When adding a public route, it must remain at the safe `noindex` default unless it is intentionally a durable
+SEO destination; an indexable system route must also be registered in `SeoPageSeeder` and covered by localization/SEO
+tests.
+
+The public layout renders canonical plus real `hreflang` alternatives for indexable routes, including `x-default`.
+When translated CMS copy is unavailable, displayed fallback copy points its canonical URL to the resolved translation,
+emits `noindex, follow`, and does not invent an alternate or sitemap URL for the missing locale. A CMS translation marked
+non-indexable follows the same `noindex, follow` rule. Shared theme navigation and the public account dashboard use
+English source strings as translation keys in `lang/en.json`, `lang/pl.json`, and `lang/br.json`; other feature-specific
+UI and database content may still use fallback copy until their owning milestones add translations.
+
+The Content context stores language-independent `content_entries` separately from entry/category translations. Public
+reads resolve the requested locale, persisted base locale, and configured fallback in that order while retaining the
+difference between real translations and displayed fallback copy. `SeoPageCatalog` aggregates seeded system routes and
+published/indexable content translations into canonical URL records with real alternates and update timestamps. This
+catalog is the source contract for the future SEO admin list and sitemap generator; Milestone 9.0 does not generate XML
+or schedule sitemap jobs.
 
 Filament/admin routes, activation links, health checks, and framework endpoints stay outside public locale prefixes.
 Public locale cookies do not set the admin panel language. Future admin localization remains account-preference based

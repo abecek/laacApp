@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Domain\Content\PublicPostType;
-use App\Models\Content\ContentPost;
+use App\Domain\Content\ContentType;
+use App\Models\Content\ContentEntry;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -18,9 +18,9 @@ class PublicContentPageTest extends TestCase
     {
         $this->withoutVite();
 
-        $this->createPublicPost(PublicPostType::News, 'Published news', 'published-news');
-        $this->createPublicPost(PublicPostType::News, 'Draft news', 'draft-news', ContentPost::STATUS_DRAFT);
-        $this->createPublicPost(PublicPostType::Changelog, 'Published changelog', 'published-changelog');
+        $this->createPublicPost(ContentType::News, 'Published news', 'published-news');
+        $this->createPublicPost(ContentType::News, 'Draft news', 'draft-news', ContentEntry::STATUS_DRAFT);
+        $this->createPublicPost(ContentType::Changelog, 'Published changelog', 'published-changelog');
 
         $response = $this->get(route('news.index'));
 
@@ -35,7 +35,7 @@ class PublicContentPageTest extends TestCase
         $this->withoutVite();
 
         $this->createPublicPost(
-            PublicPostType::News,
+            ContentType::News,
             'Escaped body news',
             'escaped-body-news',
             body: "<strong>Visible body</strong>\nSecond line",
@@ -53,7 +53,7 @@ class PublicContentPageTest extends TestCase
     {
         $this->withoutVite();
 
-        $this->createPublicPost(PublicPostType::News, 'Linked news', 'linked-news');
+        $this->createPublicPost(ContentType::News, 'Linked news', 'linked-news');
 
         $backUrl = route('news.index', ['page' => 3]);
         $response = $this->withHeader('referer', $backUrl)->get(route('news.show', 'linked-news'));
@@ -68,7 +68,7 @@ class PublicContentPageTest extends TestCase
     {
         $this->withoutVite();
 
-        $this->createPublicPost(PublicPostType::News, 'Fallback news', 'fallback-news');
+        $this->createPublicPost(ContentType::News, 'Fallback news', 'fallback-news');
 
         $this->get(route('news.show', 'fallback-news'))
             ->assertOk()
@@ -84,9 +84,9 @@ class PublicContentPageTest extends TestCase
     {
         $this->withoutVite();
 
-        $this->createPublicPost(PublicPostType::News, 'Draft news', 'draft-news', ContentPost::STATUS_DRAFT);
-        $this->createPublicPost(PublicPostType::News, 'Future news', 'future-news', publishedAt: now()->addDay());
-        $this->createPublicPost(PublicPostType::Changelog, 'Changelog entry', 'changelog-entry');
+        $this->createPublicPost(ContentType::News, 'Draft news', 'draft-news', ContentEntry::STATUS_DRAFT);
+        $this->createPublicPost(ContentType::News, 'Future news', 'future-news', publishedAt: now()->addDay());
+        $this->createPublicPost(ContentType::Changelog, 'Changelog entry', 'changelog-entry');
 
         $this->get(route('news.show', 'draft-news'))->assertNotFound();
         $this->get(route('news.show', 'future-news'))->assertNotFound();
@@ -98,9 +98,9 @@ class PublicContentPageTest extends TestCase
     {
         $this->withoutVite();
 
-        $this->createPublicPost(PublicPostType::Changelog, 'Published changelog', 'published-changelog');
-        $this->createPublicPost(PublicPostType::Changelog, 'Draft changelog', 'draft-changelog', ContentPost::STATUS_DRAFT);
-        $this->createPublicPost(PublicPostType::News, 'Published news', 'published-news');
+        $this->createPublicPost(ContentType::Changelog, 'Published changelog', 'published-changelog');
+        $this->createPublicPost(ContentType::Changelog, 'Draft changelog', 'draft-changelog', ContentEntry::STATUS_DRAFT);
+        $this->createPublicPost(ContentType::News, 'Published news', 'published-news');
 
         $response = $this->get(route('changelog.index'));
 
@@ -114,8 +114,8 @@ class PublicContentPageTest extends TestCase
     {
         $this->withoutVite();
 
-        $this->createPublicPost(PublicPostType::Changelog, 'Visible changelog', 'visible-changelog');
-        $this->createPublicPost(PublicPostType::News, 'Visible news', 'visible-news');
+        $this->createPublicPost(ContentType::Changelog, 'Visible changelog', 'visible-changelog');
+        $this->createPublicPost(ContentType::News, 'Visible news', 'visible-news');
 
         $response = $this->get(route('changelog.show', 'visible-changelog'));
 
@@ -129,7 +129,7 @@ class PublicContentPageTest extends TestCase
     {
         $this->withoutVite();
 
-        $this->createPublicPost(PublicPostType::Changelog, 'Linked changelog', 'linked-changelog');
+        $this->createPublicPost(ContentType::Changelog, 'Linked changelog', 'linked-changelog');
 
         $backUrl = route('changelog.index', ['page' => 2]);
         $response = $this->withHeader('referer', $backUrl)->get(route('changelog.show', 'linked-changelog'));
@@ -144,7 +144,7 @@ class PublicContentPageTest extends TestCase
     {
         $this->withoutVite();
 
-        $this->createPublicPost(PublicPostType::Changelog, 'Fallback changelog', 'fallback-changelog');
+        $this->createPublicPost(ContentType::Changelog, 'Fallback changelog', 'fallback-changelog');
 
         $this->get(route('changelog.show', 'fallback-changelog'))
             ->assertOk()
@@ -165,17 +165,17 @@ class PublicContentPageTest extends TestCase
      * Create a public content record with safe defaults for route-level read tests.
      */
     private function createPublicPost(
-        PublicPostType $postType,
+        ContentType $postType,
         string $title,
         string $slug,
-        string $status = ContentPost::STATUS_PUBLISHED,
+        string $status = ContentEntry::STATUS_PUBLISHED,
         ?string $body = 'Plain text body.',
         ?CarbonInterface $publishedAt = null,
-    ): ContentPost {
+    ): ContentEntry {
         $publishedAt ??= now()->subHour();
 
-        /** @var ContentPost $contentPost */
-        $contentPost = ContentPost::query()->create([
+        /** @var ContentEntry $contentPost */
+        $contentPost = ContentEntry::query()->create([
             'type' => $postType,
             'status' => $status,
             'title' => $title,

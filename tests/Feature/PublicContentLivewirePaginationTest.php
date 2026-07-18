@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Domain\Content\PublicPostType;
+use App\Domain\Content\ContentType;
 use App\Livewire\Public\Content\ChangelogIndexList;
 use App\Livewire\Public\Content\HomepageNewsList;
 use App\Livewire\Public\Content\NewsIndexList;
-use App\Models\Content\ContentPost;
+use App\Models\Content\ContentEntry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -21,8 +21,8 @@ class PublicContentLivewirePaginationTest extends TestCase
     {
         config(['content.public.homepage_news_limit' => 1]);
 
-        $this->createPublishedPost(PublicPostType::News, 'Homepage Livewire News One', 'homepage-livewire-news-one', 1);
-        $this->createPublishedPost(PublicPostType::News, 'Homepage Livewire News Two', 'homepage-livewire-news-two', 2);
+        $this->createPublishedPost(ContentType::News, 'Homepage Livewire News One', 'homepage-livewire-news-one', 1);
+        $this->createPublishedPost(ContentType::News, 'Homepage Livewire News Two', 'homepage-livewire-news-two', 2);
 
         Livewire::test(HomepageNewsList::class)
             ->assertSee('Homepage Livewire News One')
@@ -40,14 +40,14 @@ class PublicContentLivewirePaginationTest extends TestCase
         ]);
 
         $this->createPublishedPost(
-            PublicPostType::News,
+            ContentType::News,
             'Homepage Featured News',
             'homepage-featured-news',
             1,
             'Visible featured body opening. '.str_repeat('Preview text. ', 5).'Hidden ending after preview limit.',
         );
         $this->createPublishedPost(
-            PublicPostType::News,
+            ContentType::News,
             'Second Homepage News',
             'second-homepage-news',
             2,
@@ -71,8 +71,8 @@ class PublicContentLivewirePaginationTest extends TestCase
     {
         config(['content.public.news_per_page' => 1]);
 
-        $this->createPublishedPost(PublicPostType::News, 'News Livewire Page One', 'news-livewire-page-one', 1);
-        $this->createPublishedPost(PublicPostType::News, 'News Livewire Page Two', 'news-livewire-page-two', 2);
+        $this->createPublishedPost(ContentType::News, 'News Livewire Page One', 'news-livewire-page-one', 1);
+        $this->createPublishedPost(ContentType::News, 'News Livewire Page Two', 'news-livewire-page-two', 2);
 
         Livewire::test(NewsIndexList::class)
             ->assertSee('News Livewire Page One')
@@ -86,8 +86,8 @@ class PublicContentLivewirePaginationTest extends TestCase
     {
         config(['content.public.news_per_page' => 1]);
 
-        $this->createPublishedPost(PublicPostType::News, 'News Livewire Page One', 'news-livewire-page-one', 1);
-        $this->createPublishedPost(PublicPostType::News, 'News Livewire Page Two', 'news-livewire-page-two', 2);
+        $this->createPublishedPost(ContentType::News, 'News Livewire Page One', 'news-livewire-page-one', 1);
+        $this->createPublishedPost(ContentType::News, 'News Livewire Page Two', 'news-livewire-page-two', 2);
 
         Livewire::withQueryParams(['page' => 56])
             ->test(NewsIndexList::class)
@@ -104,13 +104,13 @@ class PublicContentLivewirePaginationTest extends TestCase
         config(['content.public.changelog_per_page' => 1]);
 
         $this->createPublishedPost(
-            PublicPostType::Changelog,
+            ContentType::Changelog,
             'Changelog Livewire Page One',
             'changelog-livewire-page-one',
             1,
         );
         $this->createPublishedPost(
-            PublicPostType::Changelog,
+            ContentType::Changelog,
             'Changelog Livewire Page Two',
             'changelog-livewire-page-two',
             2,
@@ -128,18 +128,18 @@ class PublicContentLivewirePaginationTest extends TestCase
      * Create a visible post with deterministic ordering for Livewire pagination tests.
      */
     private function createPublishedPost(
-        PublicPostType $postType,
+        ContentType $postType,
         string $title,
         string $slug,
         int $publishedMinutesAgo,
         string $body = '',
-    ): ContentPost {
+    ): ContentEntry {
         $postBody = $body !== '' ? $body : $title.' body.';
 
-        /** @var ContentPost $contentPost */
-        $contentPost = ContentPost::query()->create([
+        /** @var ContentEntry $contentPost */
+        $contentPost = ContentEntry::query()->create([
             'type' => $postType,
-            'status' => ContentPost::STATUS_PUBLISHED,
+            'status' => ContentEntry::STATUS_PUBLISHED,
             'title' => $title,
             'slug' => $slug,
             'excerpt' => $title.' excerpt.',

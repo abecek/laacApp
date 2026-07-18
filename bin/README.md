@@ -31,6 +31,8 @@ bin/seed AgreementSeeder,OptionalAgreementDemoSeeder
 ```
 
 Run one or more selected Laravel seeders inside `php-fpm`. Multiple seeder class names can be separated by commas.
+Use `bin/artisan db:seed` for the canonical idempotent application baseline; demo seeders remain explicit. See
+`docs/local-development.md` for the seeding policy and the checklist for registering future baseline seeders.
 
 ```bash
 bin/composer install

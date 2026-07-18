@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace Database\Factories\Content;
 
-use App\Domain\Content\PublicPostType;
+use App\Domain\Content\ContentType;
 use App\Models\Content\ContentCategory;
-use App\Models\Content\ContentPost;
+use App\Models\Content\ContentEntry;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
 /**
- * @extends Factory<ContentPost>
+ * @extends Factory<ContentEntry>
  */
-class ContentPostFactory extends Factory
+class ContentEntryFactory extends Factory
 {
-    protected $model = ContentPost::class;
+    protected $model = ContentEntry::class;
 
     /**
      * Define a valid published news post for tests and local demo data.
@@ -28,8 +28,9 @@ class ContentPostFactory extends Factory
 
         return [
             'category_id' => null,
-            'type' => PublicPostType::News,
-            'status' => ContentPost::STATUS_PUBLISHED,
+            'type' => ContentType::News,
+            'status' => ContentEntry::STATUS_PUBLISHED,
+            'base_locale' => 'en',
             'title' => $title,
             'slug' => Str::slug($title),
             'excerpt' => fake()->sentence(12),
@@ -44,7 +45,7 @@ class ContentPostFactory extends Factory
     public function news(): static
     {
         return $this->state(fn (): array => [
-            'type' => PublicPostType::News,
+            'type' => ContentType::News,
         ]);
     }
 
@@ -54,7 +55,7 @@ class ContentPostFactory extends Factory
     public function changelog(): static
     {
         return $this->state(fn (): array => [
-            'type' => PublicPostType::Changelog,
+            'type' => ContentType::Changelog,
         ]);
     }
 
@@ -64,7 +65,7 @@ class ContentPostFactory extends Factory
     public function published(): static
     {
         return $this->state(fn (): array => [
-            'status' => ContentPost::STATUS_PUBLISHED,
+            'status' => ContentEntry::STATUS_PUBLISHED,
             'published_at' => now()->subDay(),
         ]);
     }
@@ -75,7 +76,7 @@ class ContentPostFactory extends Factory
     public function draft(): static
     {
         return $this->state(fn (): array => [
-            'status' => ContentPost::STATUS_DRAFT,
+            'status' => ContentEntry::STATUS_DRAFT,
             'published_at' => null,
         ]);
     }
@@ -86,7 +87,7 @@ class ContentPostFactory extends Factory
     public function futurePublished(): static
     {
         return $this->state(fn (): array => [
-            'status' => ContentPost::STATUS_PUBLISHED,
+            'status' => ContentEntry::STATUS_SCHEDULED,
             'published_at' => now()->addDay(),
         ]);
     }
@@ -97,9 +98,9 @@ class ContentPostFactory extends Factory
     public function withCategory(?ContentCategory $category = null): static
     {
         return $this->state(function (array $attributes) use ($category): array {
-            $postType = $attributes['type'] instanceof PublicPostType
+            $postType = $attributes['type'] instanceof ContentType
                 ? $attributes['type']
-                : $this->resolvePostType((string) ($attributes['type'] ?? PublicPostType::News->value));
+                : $this->resolvePostType((string) ($attributes['type'] ?? ContentType::News->value));
 
             $contentCategory = $category ?? ContentCategory::factory()
                 ->state(['type' => $postType])
@@ -114,12 +115,12 @@ class ContentPostFactory extends Factory
     /**
      * Convert factory state values into supported public content types.
      */
-    private function resolvePostType(string $postType): PublicPostType
+    private function resolvePostType(string $postType): ContentType
     {
         return match ($postType) {
-            PublicPostType::News->value => PublicPostType::News,
-            PublicPostType::Changelog->value => PublicPostType::Changelog,
-            default => PublicPostType::News,
+            ContentType::News->value => ContentType::News,
+            ContentType::Changelog->value => ContentType::Changelog,
+            default => ContentType::News,
         };
     }
 }

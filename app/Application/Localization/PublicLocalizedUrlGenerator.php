@@ -19,13 +19,13 @@ final readonly class PublicLocalizedUrlGenerator
     /**
      * Generate a localized equivalent of the current named public route.
      */
-    public function forRequest(Request $request, string $locale): string
+    public function forRequest(Request $request, string $locale, array $parameterOverrides = []): string
     {
         [$routeName, $parameters] = $this->currentRoute($request);
 
         return $this->forRoute(
             $routeName,
-            $parameters,
+            [...$parameters, ...$parameterOverrides],
             $locale,
             $this->allowedQuery($request),
         );
@@ -34,11 +34,16 @@ final readonly class PublicLocalizedUrlGenerator
     /**
      * Generate a path-only localized equivalent of the current named public route.
      */
-    public function pathForRequest(Request $request, string $locale): string
+    public function pathForRequest(Request $request, string $locale, array $parameterOverrides = []): string
     {
         [$routeName, $parameters] = $this->currentRoute($request);
 
-        return $this->pathForRoute($routeName, $parameters, $locale, $this->allowedQuery($request));
+        return $this->pathForRoute(
+            $routeName,
+            [...$parameters, ...$parameterOverrides],
+            $locale,
+            $this->allowedQuery($request),
+        );
     }
 
     /**

@@ -9,6 +9,9 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        @if ($publicLocalization['robots'] ?? null)
+            <meta name="robots" content="{{ $publicLocalization['robots'] }}">
+        @endif
 
         <title>{{ config('app.name', 'LAAC Account Maker') }}</title>
         <link rel="icon" href="{{ asset('favicon.svg') }}?v=20260703" type="image/svg+xml">

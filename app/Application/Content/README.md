@@ -1,5 +1,9 @@
 # Content Application
 
-This context contains the public news/changelog read use cases, DTOs, reader contract, not-found exception, and bounded
-public pagination/preview configuration. It currently provides read-only published content; admin CMS workflows,
-gallery, FAQ, and other static-content use cases remain future work.
+This context contains localized public news/changelog read use cases, DTOs, reader contracts, and bounded public
+pagination configuration. Public DTOs expose the requested/resolved locale, fallback state, real translation slugs,
+SEO metadata, indexability, and translation update time without leaking Eloquent models.
+
+`SeoPageCatalog` aggregates system-route and CMS-content providers into the read contract intended for the future SEO
+admin inventory and sitemap generator. It exposes only canonical, indexable, actually translated URLs; a displayed
+fallback does not create a synthetic sitemap locale.

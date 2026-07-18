@@ -7,15 +7,26 @@ namespace App\Infrastructure\Content;
 use App\Application\Content\Data\PublicPostCategoryData;
 use App\Application\Content\Data\PublicPostData;
 use App\Application\Content\Data\PublicPostDetailData;
+use App\Application\Content\Data\PublicPostLocalizationData;
+use App\Application\Content\Data\PublicPostSeoData;
 use App\Application\Content\PublicPostReaderInterface;
-use App\Domain\Content\PublicPostType;
+use App\Application\Localization\PublicLocaleRegistry;
+use App\Domain\Content\ContentBodyFormat;
+use App\Domain\Content\ContentType;
 use App\Models\Content\ContentCategory;
-use App\Models\Content\ContentPost;
+use App\Models\Content\ContentCategoryTranslation;
+use App\Models\Content\ContentEntry;
+use App\Models\Content\ContentEntryTranslation;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use InvalidArgumentException;
 
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ */
 final readonly class EloquentPublicPostReader implements PublicPostReaderInterface
 {
     private const int MIN_PER_PAGE = 1;
@@ -23,158 +34,204 @@ final readonly class EloquentPublicPostReader implements PublicPostReaderInterfa
     private const int MAX_PER_PAGE = 25;
 
     public function __construct(
-        private ContentPost $contentPost,
+        private ContentEntry $contentEntry,
+        private PublicLocaleRegistry $locales,
     ) {}
 
-    /**
-     * Read published posts from the app database and map them away from Eloquent.
-     *
-     * @return LengthAwarePaginator<int, PublicPostData>
-     */
-    public function paginatePublished(PublicPostType $postType, int $perPage): LengthAwarePaginator
+    /** @return LengthAwarePaginator<int, PublicPostData> */
+    public function paginatePublished(ContentType $postType, int $perPage): LengthAwarePaginator
     {
         $boundedPerPage = min(max($perPage, self::MIN_PER_PAGE), self::MAX_PER_PAGE);
 
-        /** @var LengthAwarePaginator<int, ContentPost> $postPaginator */
-        $postPaginator = $this->contentPost
+        /** @var LengthAwarePaginator<int, ContentEntry> $paginator */
+        $paginator = $this->contentEntry
             ->newQuery()
-            ->with('category')
+            ->with(['translations', 'category.translations'])
             ->where('type', $postType->value)
-            ->published()
+            ->effectivelyPublished()
             ->orderByDesc('published_at')
             ->orderByDesc('id')
             ->paginate($boundedPerPage);
 
-        return $postPaginator->through(fn (ContentPost $post): PublicPostData => $this->mapPost($post));
+        return $paginator->through(fn (ContentEntry $entry): PublicPostData => $this->mapPost($entry));
     }
 
-    /**
-     * Read a single published post by slug while preserving type boundaries between news and changelog.
-     */
-    public function findPublishedBySlug(PublicPostType $postType, string $slug): ?PublicPostDetailData
+    public function findPublishedBySlug(ContentType $postType, string $slug): ?PublicPostDetailData
     {
-        /** @var ContentPost|null $post */
-        $post = $this->contentPost
+        /** @var Collection<int, ContentEntry> $entries */
+        $entries = $this->contentEntry
             ->newQuery()
-            ->with('category')
+            ->with(['translations', 'category.translations'])
             ->where('type', $postType->value)
-            ->where('slug', $slug)
-            ->published()
-            ->first();
+            ->effectivelyPublished()
+            ->whereHas('translations', fn ($query) => $query
+                ->where('route_scope', $postType->value)
+                ->where('slug', $slug))
+            ->get();
 
-        if ($post === null) {
+        $routeCandidates = [];
+
+        foreach ($entries as $entry) {
+            $post = $this->mapPostDetail($entry);
+
+            if ($post->slug === $slug) {
+                return $post;
+            }
+
+            $routeCandidates[] = $post;
+        }
+
+        return count($routeCandidates) === 1 ? $routeCandidates[0] : null;
+    }
+
+    private function mapPost(ContentEntry $entry): PublicPostData
+    {
+        [$translation, $requestedLocale, $resolvedLocale] = $this->resolveTranslation($entry);
+
+        return new PublicPostData(
+            id: (int) $entry->id,
+            type: $this->resolveEntryType($entry),
+            title: $translation->title,
+            slug: $translation->slug,
+            excerpt: $translation->excerpt,
+            body: $translation->body,
+            publishedAt: $this->immutableDate($entry->published_at),
+            category: $entry->category instanceof ContentCategory
+                ? $this->mapCategory($entry->category, $resolvedLocale)
+                : null,
+            localization: new PublicPostLocalizationData(
+                bodyFormat: $this->resolveBodyFormat($translation),
+                requestedLocale: $requestedLocale,
+                resolvedLocale: $resolvedLocale,
+                isFallback: $requestedLocale !== $resolvedLocale,
+                availableSlugs: $this->availableSlugs($entry),
+                indexableSlugs: $this->availableSlugs($entry, true),
+                seo: new PublicPostSeoData(
+                    title: $translation->seo_title,
+                    description: $translation->meta_description,
+                    isIndexable: (bool) $translation->is_indexable,
+                    translationUpdatedAt: $this->immutableDate($translation->updated_at) ?? CarbonImmutable::now(),
+                ),
+            ),
+        );
+    }
+
+    private function mapPostDetail(ContentEntry $entry): PublicPostDetailData
+    {
+        $post = $this->mapPost($entry);
+
+        return new PublicPostDetailData(
+            id: $post->id,
+            type: $post->type,
+            title: $post->title,
+            slug: $post->slug,
+            excerpt: $post->excerpt,
+            body: $post->body,
+            publishedAt: $post->publishedAt,
+            category: $post->category,
+            localization: $post->localization,
+        );
+    }
+
+    /** @return array{ContentEntryTranslation, string, string} */
+    private function resolveTranslation(ContentEntry $entry): array
+    {
+        $requestedLocale = $this->activeLocale();
+        $candidateLocales = array_unique([
+            $requestedLocale,
+            (string) $entry->base_locale,
+            $this->locales->fallback(),
+        ]);
+
+        foreach ($candidateLocales as $candidateLocale) {
+            $translation = $entry->translations->firstWhere('locale', $candidateLocale);
+
+            if ($translation instanceof ContentEntryTranslation) {
+                return [$translation, $requestedLocale, $candidateLocale];
+            }
+        }
+
+        throw new InvalidArgumentException(
+            "Content entry [{$entry->getKey()}] has no resolvable translation."
+        );
+    }
+
+    private function mapCategory(ContentCategory $category, string $resolvedLocale): ?PublicPostCategoryData
+    {
+        $translation = $category->translations->firstWhere('locale', $resolvedLocale)
+            ?? $category->translations->firstWhere('locale', 'en');
+
+        if (! $translation instanceof ContentCategoryTranslation) {
             return null;
         }
 
-        return $this->mapPostDetail($post);
-    }
-
-    /**
-     * Convert a persistence model into the public read DTO consumed by Blade.
-     */
-    private function mapPost(ContentPost $post): PublicPostData
-    {
-        $publishedAt = $this->resolvePublishedAt($post);
-
-        return new PublicPostData(
-            id: (int) $post->id,
-            type: $this->resolvePostType($post),
-            title: $post->title,
-            slug: $post->slug,
-            excerpt: $post->excerpt,
-            body: $post->body,
-            publishedAt: $publishedAt,
-            category: $post->category instanceof ContentCategory ? $this->mapCategory($post->category) : null,
-        );
-    }
-
-    /**
-     * Convert a persistence model into the detail DTO used by public show pages.
-     */
-    private function mapPostDetail(ContentPost $post): PublicPostDetailData
-    {
-        $publishedAt = $this->resolvePublishedAt($post);
-
-        return new PublicPostDetailData(
-            id: (int) $post->id,
-            type: $this->resolvePostType($post),
-            title: $post->title,
-            slug: $post->slug,
-            excerpt: $post->excerpt,
-            body: $post->body,
-            publishedAt: $publishedAt,
-            category: $post->category instanceof ContentCategory ? $this->mapCategory($post->category) : null,
-        );
-    }
-
-    /**
-     * Keep category data intentionally small for the public listing foundation.
-     */
-    private function mapCategory(ContentCategory $category): PublicPostCategoryData
-    {
         return new PublicPostCategoryData(
             id: (int) $category->id,
             type: $this->resolveCategoryType($category),
-            title: $category->title,
-            slug: $category->slug,
+            title: $translation->title,
+            slug: $translation->slug,
         );
     }
 
-    /**
-     * Normalize the casted post type because static analysis cannot infer Eloquent enum casts.
-     */
-    private function resolvePostType(ContentPost $post): PublicPostType
+    /** @return array<string, string> */
+    private function availableSlugs(ContentEntry $entry, ?bool $indexable = null): array
     {
-        $postType = $post->getAttribute('type');
-
-        if ($postType instanceof PublicPostType) {
-            return $postType;
-        }
-
-        return $this->mapPublicPostType((string) $postType);
+        return $entry->translations
+            ->filter(fn (ContentEntryTranslation $translation): bool => $this->locales->supports($translation->locale))
+            ->when(
+                $indexable !== null,
+                fn ($translations) => $translations->filter(
+                    fn (ContentEntryTranslation $translation): bool => $translation->is_indexable === $indexable
+                ),
+            )
+            ->mapWithKeys(fn (ContentEntryTranslation $translation): array => [
+                $translation->locale => $translation->slug,
+            ])
+            ->all();
     }
 
-    /**
-     * Normalize the casted category type before exposing it through the read DTO.
-     */
-    private function resolveCategoryType(ContentCategory $category): PublicPostType
+    private function resolveEntryType(ContentEntry $entry): ContentType
     {
-        $categoryType = $category->getAttribute('type');
-
-        if ($categoryType instanceof PublicPostType) {
-            return $categoryType;
-        }
-
-        return $this->mapPublicPostType((string) $categoryType);
+        return $this->mapContentType((string) $entry->getRawOriginal('type'));
     }
 
-    /**
-     * Preserve an immutable publication date while tolerating raw model attribute values.
-     */
-    private function resolvePublishedAt(ContentPost $post): ?CarbonImmutable
+    private function resolveCategoryType(ContentCategory $category): ContentType
     {
-        $publishedAt = $post->getAttribute('published_at');
+        return $this->mapContentType((string) $category->getRawOriginal('type'));
+    }
 
-        if ($publishedAt instanceof CarbonImmutable) {
-            return $publishedAt;
+    private function resolveBodyFormat(ContentEntryTranslation $translation): ContentBodyFormat
+    {
+        return ContentBodyFormat::from((string) $translation->getRawOriginal('body_format'));
+    }
+
+    private function immutableDate(mixed $value): ?CarbonImmutable
+    {
+        if ($value instanceof CarbonImmutable) {
+            return $value;
         }
 
-        if ($publishedAt instanceof CarbonInterface) {
-            return new CarbonImmutable($publishedAt->format('Y-m-d H:i:s.u'), $publishedAt->getTimezone());
+        if ($value instanceof CarbonInterface) {
+            return new CarbonImmutable($value->format('Y-m-d H:i:s.u'), $value->getTimezone());
         }
 
         return null;
     }
 
-    /**
-     * Convert stored type values into the supported public content enum cases.
-     */
-    private function mapPublicPostType(string $postType): PublicPostType
+    private function mapContentType(string $type): ContentType
     {
-        return match ($postType) {
-            PublicPostType::News->value => PublicPostType::News,
-            PublicPostType::Changelog->value => PublicPostType::Changelog,
-            default => throw new InvalidArgumentException(sprintf('Unsupported public post type [%s].', $postType)),
+        return match ($type) {
+            ContentType::News->value => ContentType::News,
+            ContentType::Changelog->value => ContentType::Changelog,
+            ContentType::Page->value => ContentType::Page,
+            default => throw new InvalidArgumentException("Unsupported public content type [{$type}]."),
         };
+    }
+
+    private function activeLocale(): string
+    {
+        $locale = app()->getLocale();
+
+        return $this->locales->supports($locale) ? $locale : $this->locales->default();
     }
 }

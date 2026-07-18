@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Content;
 
 use App\Application\Content\Data\PublicPostData;
-use App\Domain\Content\PublicPostType;
+use App\Domain\Content\ContentType;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 final readonly class ListPublicPosts
@@ -21,7 +21,7 @@ final readonly class ListPublicPosts
      */
     public function publishedNews(int $perPage = 5): LengthAwarePaginator
     {
-        return $this->publicPostReader->paginatePublished(PublicPostType::News, $perPage);
+        return $this->publicPostReader->paginatePublished(ContentType::News, $perPage);
     }
 
     /**
@@ -31,6 +31,6 @@ final readonly class ListPublicPosts
      */
     public function publishedChangelog(int $perPage = 5): LengthAwarePaginator
     {
-        return $this->publicPostReader->paginatePublished(PublicPostType::Changelog, $perPage);
+        return $this->publicPostReader->paginatePublished(ContentType::Changelog, $perPage);
     }
 }

@@ -13,13 +13,40 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed the application's database.
+     * Seed the canonical, idempotent baseline required by every application environment.
+     *
+     * Keep production-safe reference/setup seeders in this manifest. Demo or scenario
+     * seeders remain explicit so the default command never activates sample content.
      */
     public function run(): void
     {
-        $this->call(AgreementSeeder::class);
+        $this->call([
+            // Also provisions AdminRoleSeeder -> AdminPermissionSeeder and creates an admin only with ADMIN_SEED_*.
+            AdminUserSeeder::class,
+            AgreementSeeder::class,
+            SeoPageSeeder::class,
+        ]);
 
-        // User::factory(10)->create();
+        $this->seedLocalTestUser();
+    }
+
+    /**
+     * Create the deterministic test identity only locally and skip either unique-key collision.
+     */
+    private function seedLocalTestUser(): void
+    {
+        if (! app()->environment(['local', 'testing'])) {
+            return;
+        }
+
+        $testUserExists = User::query()
+            ->where('nickname', 'test-user')
+            ->orWhere('email', 'test@example.com')
+            ->exists();
+
+        if ($testUserExists) {
+            return;
+        }
 
         User::factory()->create([
             'nickname' => 'test-user',

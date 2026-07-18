@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Domain\Content\PublicPostType;
+use App\Domain\Content\ContentStatus;
+use App\Domain\Content\ContentType;
 use App\Models\Content\ContentCategory;
-use App\Models\Content\ContentPost;
+use App\Models\Content\ContentEntry;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -25,14 +26,14 @@ class ContentFactoryTest extends TestCase
             ]);
 
         $this->assertSame('app', $contentCategory->getConnectionName());
-        $this->assertSame(PublicPostType::News, $contentCategory->getAttribute('type'));
+        $this->assertSame(ContentType::News, $contentCategory->getAttribute('type'));
         $this->assertSame('Factory News', $contentCategory->title);
         $this->assertSame('factory-news', $contentCategory->slug);
     }
 
     public function test_content_post_factory_creates_a_published_news_post(): void
     {
-        $contentPost = ContentPost::factory()
+        $contentPost = ContentEntry::factory()
             ->news()
             ->published()
             ->create([
@@ -41,34 +42,34 @@ class ContentFactoryTest extends TestCase
             ]);
 
         $this->assertSame('app', $contentPost->getConnectionName());
-        $this->assertSame(PublicPostType::News, $contentPost->getAttribute('type'));
-        $this->assertSame(ContentPost::STATUS_PUBLISHED, $contentPost->status);
+        $this->assertSame(ContentType::News, $contentPost->getAttribute('type'));
+        $this->assertSame(ContentStatus::Published, $contentPost->status);
         $this->assertNotNull($contentPost->published_at);
     }
 
     public function test_content_post_factory_creates_a_draft_post(): void
     {
-        $contentPost = ContentPost::factory()
+        $contentPost = ContentEntry::factory()
             ->draft()
             ->create([
                 'title' => 'Factory Draft News',
                 'slug' => 'factory-draft-news',
             ]);
 
-        $this->assertSame(ContentPost::STATUS_DRAFT, $contentPost->status);
+        $this->assertSame(ContentStatus::Draft, $contentPost->status);
         $this->assertNull($contentPost->published_at);
     }
 
     public function test_content_post_factory_creates_a_future_post(): void
     {
-        $contentPost = ContentPost::factory()
+        $contentPost = ContentEntry::factory()
             ->futurePublished()
             ->create([
                 'title' => 'Factory Future News',
                 'slug' => 'factory-future-news',
             ]);
 
-        $this->assertSame(ContentPost::STATUS_PUBLISHED, $contentPost->status);
+        $this->assertSame(ContentStatus::Scheduled, $contentPost->status);
         $publishedAt = $contentPost->getAttribute('published_at');
 
         $this->assertInstanceOf(CarbonInterface::class, $publishedAt);
@@ -77,7 +78,7 @@ class ContentFactoryTest extends TestCase
 
     public function test_content_post_factory_creates_a_changelog_post(): void
     {
-        $contentPost = ContentPost::factory()
+        $contentPost = ContentEntry::factory()
             ->changelog()
             ->published()
             ->create([
@@ -85,7 +86,7 @@ class ContentFactoryTest extends TestCase
                 'slug' => 'factory-changelog',
             ]);
 
-        $this->assertSame(PublicPostType::Changelog, $contentPost->getAttribute('type'));
-        $this->assertSame(ContentPost::STATUS_PUBLISHED, $contentPost->status);
+        $this->assertSame(ContentType::Changelog, $contentPost->getAttribute('type'));
+        $this->assertSame(ContentStatus::Published, $contentPost->status);
     }
 }

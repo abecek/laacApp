@@ -13,7 +13,9 @@ non-default prefixes set the active Laravel locale and refresh the language pref
 redirects apply to Server Rules and other indexable informational pages, but not to Support or its ticket flows.
 
 The shared public layout translates its navigation shell and emits canonical/`hreflang` metadata on indexable pages.
-Agreement and support content itself remains subject to each owning context's translation/fallback support.
+Server Rules is an indexable system page. Support is an interactive workflow rather than an SEO destination, so its
+form, tokenized threads, and attachment previews emit `noindex, nofollow`. Agreement and support content itself remains
+subject to each owning context's translation/fallback support.
 
 ## Server Rules
 

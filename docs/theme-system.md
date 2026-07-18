@@ -24,8 +24,10 @@ keeps the header, sticky topbar, sidebars, central content region, and footer co
 
 The sticky topbar contains the implemented `en`/`pl`/`br` locale switcher. It posts a CSRF-protected language choice,
 stores the encrypted preference cookie, and redirects to the server-generated localized equivalent of the current page.
-The layout uses locale metadata for the HTML language attribute and indexable-page canonical/`hreflang` links. Shared
-theme shell labels use English source strings as keys in `lang/en.json`, `lang/pl.json`, and `lang/br.json`.
+System paths retain their stable English route segments; News and Changelog details switch to the real translated slug.
+The layout uses locale metadata for the HTML language attribute, indexable-page canonical/`hreflang` links, and explicit
+robots metadata for non-indexable or fallback pages. Shared theme shell labels use English source strings as keys in
+`lang/en.json`, `lang/pl.json`, and `lang/br.json`.
 
 ## View Resolution
 

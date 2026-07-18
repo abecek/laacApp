@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories\Content;
 
-use App\Domain\Content\PublicPostType;
+use App\Domain\Content\ContentType;
 use App\Models\Content\ContentCategory;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -26,7 +26,7 @@ class ContentCategoryFactory extends Factory
         $title = fake()->unique()->words(2, true);
 
         return [
-            'type' => PublicPostType::News,
+            'type' => ContentType::News,
             'title' => str($title)->title()->toString(),
             'slug' => Str::slug($title),
             'description' => fake()->sentence(),
@@ -41,7 +41,7 @@ class ContentCategoryFactory extends Factory
     public function news(): static
     {
         return $this->state(fn (): array => [
-            'type' => PublicPostType::News,
+            'type' => ContentType::News,
         ]);
     }
 
@@ -51,7 +51,7 @@ class ContentCategoryFactory extends Factory
     public function changelog(): static
     {
         return $this->state(fn (): array => [
-            'type' => PublicPostType::Changelog,
+            'type' => ContentType::Changelog,
         ]);
     }
 }

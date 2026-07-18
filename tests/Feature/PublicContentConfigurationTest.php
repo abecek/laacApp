@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Domain\Content\PublicPostType;
-use App\Models\Content\ContentPost;
+use App\Domain\Content\ContentType;
+use App\Models\Content\ContentEntry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -18,8 +18,8 @@ class PublicContentConfigurationTest extends TestCase
         $this->withoutVite();
         config(['content.public.homepage_news_limit' => 1]);
 
-        $this->createPublishedPost(PublicPostType::News, 'Homepage News One', 'homepage-news-one', 1);
-        $this->createPublishedPost(PublicPostType::News, 'Homepage News Two', 'homepage-news-two', 2);
+        $this->createPublishedPost(ContentType::News, 'Homepage News One', 'homepage-news-one', 1);
+        $this->createPublishedPost(ContentType::News, 'Homepage News Two', 'homepage-news-two', 2);
 
         $response = $this->get(route('home'));
 
@@ -33,8 +33,8 @@ class PublicContentConfigurationTest extends TestCase
         $this->withoutVite();
         config(['content.public.news_per_page' => 1]);
 
-        $this->createPublishedPost(PublicPostType::News, 'News Listing One', 'news-listing-one', 1);
-        $this->createPublishedPost(PublicPostType::News, 'News Listing Two', 'news-listing-two', 2);
+        $this->createPublishedPost(ContentType::News, 'News Listing One', 'news-listing-one', 1);
+        $this->createPublishedPost(ContentType::News, 'News Listing Two', 'news-listing-two', 2);
 
         $response = $this->get(route('news.index'));
 
@@ -48,8 +48,8 @@ class PublicContentConfigurationTest extends TestCase
         $this->withoutVite();
         config(['content.public.changelog_per_page' => 1]);
 
-        $this->createPublishedPost(PublicPostType::Changelog, 'Changelog Listing One', 'changelog-listing-one', 1);
-        $this->createPublishedPost(PublicPostType::Changelog, 'Changelog Listing Two', 'changelog-listing-two', 2);
+        $this->createPublishedPost(ContentType::Changelog, 'Changelog Listing One', 'changelog-listing-one', 1);
+        $this->createPublishedPost(ContentType::Changelog, 'Changelog Listing Two', 'changelog-listing-two', 2);
 
         $response = $this->get(route('changelog.index'));
 
@@ -62,15 +62,15 @@ class PublicContentConfigurationTest extends TestCase
      * Create visible public content with stable timestamps for deterministic listing order.
      */
     private function createPublishedPost(
-        PublicPostType $postType,
+        ContentType $postType,
         string $title,
         string $slug,
         int $publishedMinutesAgo,
-    ): ContentPost {
-        /** @var ContentPost $contentPost */
-        $contentPost = ContentPost::query()->create([
+    ): ContentEntry {
+        /** @var ContentEntry $contentPost */
+        $contentPost = ContentEntry::query()->create([
             'type' => $postType,
-            'status' => ContentPost::STATUS_PUBLISHED,
+            'status' => ContentEntry::STATUS_PUBLISHED,
             'title' => $title,
             'slug' => $slug,
             'excerpt' => $title.' excerpt.',

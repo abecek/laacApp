@@ -6,7 +6,7 @@ namespace App\Application\Content;
 
 use App\Application\Content\Data\PublicPostDetailData;
 use App\Application\Content\Exceptions\PublicPostNotFoundException;
-use App\Domain\Content\PublicPostType;
+use App\Domain\Content\ContentType;
 
 final readonly class ShowPublicPost
 {
@@ -19,7 +19,7 @@ final readonly class ShowPublicPost
      */
     public function news(string $slug): PublicPostDetailData
     {
-        return $this->findPublishedPost(PublicPostType::News, $slug);
+        return $this->findPublishedPost(ContentType::News, $slug);
     }
 
     /**
@@ -27,13 +27,13 @@ final readonly class ShowPublicPost
      */
     public function changelog(string $slug): PublicPostDetailData
     {
-        return $this->findPublishedPost(PublicPostType::Changelog, $slug);
+        return $this->findPublishedPost(ContentType::Changelog, $slug);
     }
 
     /**
      * Keep not-found decisions in the application layer instead of controllers or Blade views.
      */
-    private function findPublishedPost(PublicPostType $postType, string $slug): PublicPostDetailData
+    private function findPublishedPost(ContentType $postType, string $slug): PublicPostDetailData
     {
         $publicPost = $this->publicPostReader->findPublishedBySlug($postType, $slug);
 

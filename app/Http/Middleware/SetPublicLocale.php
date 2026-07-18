@@ -49,6 +49,11 @@ final readonly class SetPublicLocale
             return $next($request);
         }
 
+        return $this->handlePublicRoute($request, $route, $next);
+    }
+
+    private function handlePublicRoute(Request $request, Route $route, Closure $next): Response
+    {
         $routeLocale = $route->parameter('locale');
         $routeLocale = is_string($routeLocale) && $routeLocale !== '' ? $routeLocale : null;
         $activeLocale = $routeLocale ?? $this->locales->default();
@@ -71,10 +76,17 @@ final readonly class SetPublicLocale
             );
         }
 
-        $this->views->share('publicLocalization', $this->viewData->forRequest($request, $activeLocale));
+        $publicLocalization = $this->viewData->forRequest($request, $activeLocale);
+        $this->views->share('publicLocalization', $publicLocalization);
         $route->forgetParameter('locale');
 
-        return $next($request);
+        $response = $next($request);
+
+        if ($publicLocalization['robots'] !== null) {
+            $response->headers->set('X-Robots-Tag', (string) $publicLocalization['robots']);
+        }
+
+        return $response;
     }
 
     /**

@@ -10,6 +10,7 @@ use App\Application\Localization\PublicLocaleRegistry;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Content\ContentStatus;
 use App\Domain\Content\ContentType;
+use App\Filament\Forms\Components\RichEditor\Actions\EditHtmlSourceAction;
 use App\Filament\Resources\ContentEntries\Pages\CreateContentEntry;
 use App\Filament\Resources\ContentEntries\Pages\EditContentEntry;
 use App\Filament\Resources\ContentEntries\Pages\ListContentEntries;
@@ -266,7 +267,10 @@ class ContentEntryResource extends Resource
         $tabs = [];
 
         foreach (self::localeOptions() as $locale => $label) {
-            $tabs[$locale] = Tab::make($label)->schema(self::translationFields($locale));
+            $tabs[$locale] = Tab::make($label)
+                // Keep nested action paths stable before and after the Tabs view assigns its keyed entries.
+                ->key($locale, isInheritable: false)
+                ->schema(self::translationFields($locale));
         }
 
         return $tabs;
@@ -296,14 +300,16 @@ class ContentEntryResource extends Resource
                 ->rows(3)
                 ->columnSpanFull(),
             RichEditor::make("translations.{$locale}.body")
+                ->key("content-body-editor-{$locale}")
                 ->label('Body')
                 ->extraInputAttributes(['class' => 'laac-content-rich-editor-input'])
+                ->tools([EditHtmlSourceAction::tool($locale)])
                 ->toolbarButtons([
                     ['bold', 'italic', 'underline', 'strike', 'link'],
                     ['h2', 'h3'],
                     ['alignStart', 'alignCenter', 'alignEnd', 'alignJustify'],
                     ['blockquote', 'code', 'codeBlock', 'bulletList', 'orderedList'],
-                    ['horizontalRule', 'undo', 'redo'],
+                    ['horizontalRule', 'undo', 'redo', EditHtmlSourceAction::NAME],
                 ])
                 ->columnSpanFull(),
             Section::make('SEO')

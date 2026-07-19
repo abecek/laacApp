@@ -11,16 +11,21 @@ final readonly class ContentHtmlSanitizer
 {
     private HtmlSanitizer $sanitizer;
 
-    public function __construct()
+    public function __construct(ContentHtmlPolicy $policy)
     {
-        $config = (new HtmlSanitizerConfig)
-            ->allowSafeElements()
+        $config = new HtmlSanitizerConfig;
+
+        foreach ($policy->elementAttributes() as $element => $attributes) {
+            $config = $config->allowElement($element, $attributes);
+        }
+
+        $config = $config
             ->allowAttribute('style', ContentTextAlignStyleSanitizer::ELEMENTS)
             ->withAttributeSanitizer(new ContentTextAlignStyleSanitizer)
             ->allowRelativeLinks()
-            ->allowLinkSchemes(['https', 'http', 'mailto'])
+            ->allowLinkSchemes($policy->linkSchemes())
             ->forceAttribute('a', 'rel', 'noopener noreferrer')
-            ->withMaxInputLength(500_000);
+            ->withMaxInputLength($policy->maxInputLength());
 
         $this->sanitizer = new HtmlSanitizer($config);
     }

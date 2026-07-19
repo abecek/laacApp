@@ -102,6 +102,37 @@ the `text-align` values emitted by the editor are retained from inline styles; u
 discarded. Public CSS supplies explicit typography for this sanitized markup. The featured homepage item shows its
 plain excerpt while collapsed and the complete rendered body while expanded, so HTML is never truncated inside a tag.
 
+Milestone 9.1.2 adds **Edit HTML source** as a native RichEditor toolbar action. It opens the current Tiptap document in
+a monospaced modal and applies edited markup back to that same editor state; it does not maintain a second body field.
+Applying source validates element names against the central `ContentHtmlPolicy`; unsupported tags are reported on the
+modal field and keep the modal open. The same policy configures `ContentHtmlSanitizer`, which still normalizes allowed
+markup and removes unsupported attributes, styles, and URL schemes when the entry is saved. Source mode therefore does
+not bypass element, attribute, style, URL-scheme, input-length, permission, or audit boundaries. Applying source changes
+the unsaved form state; the ordinary Save action remains required to persist it.
+
+### HTML Source Policy
+
+`app/Application/Content/ContentHtmlPolicy.php` is the single source of truth for source-mode validation and
+save/render sanitization. The currently allowed elements are:
+
+```text
+p, h1, h2, h3, h4, h5, h6, strong, em, u, s, a, blockquote,
+code, pre, ul, ol, li, hr, br
+```
+
+`Apply source` rejects every other element with a field-level error that names the unsupported tags and leaves the
+modal open. Element matching is case-insensitive. Escaped text such as `&lt;script&gt;` is content, not an HTML element,
+and is therefore not rejected as a tag.
+
+Allowed attributes are deliberately narrower than the element list: links may use `href`, `target`, and `title`, and
+ordered lists may use `start`. The controlled `style` attribute is supported only on paragraphs and headings and keeps
+only `text-align` values accepted by `ContentTextAlignStyleSanitizer`. Relative links and `http`, `https`, and `mailto`
+schemes are allowed. Event attributes, unrelated CSS, unsupported attributes, and unsupported URL schemes are removed
+by `ContentHtmlSanitizer` when the entry is saved. The shared policy also owns the 500,000-character input limit.
+
+When editor capabilities change, update `ContentHtmlPolicy` and its tests first; do not introduce a separate tag list
+in a Filament resource, validation rule, renderer, or Blade template.
+
 Public views must never render stored HTML directly without that renderer. Content bodies are also excluded from admin
 audit context.
 
@@ -120,7 +151,8 @@ An empty optional locale tab does not create a translation. A started translatio
 Entry/category type cannot be changed after creation. Preview links are temporary signed admin URLs, require
 `content.view`, follow the translation tab currently selected in the editor, render the real public theme, and always
 send both HTML and HTTP `noindex, nofollow` directives. The rich editor has a larger vertically resizable editing area;
-excerpt and SEO fields explain their public fallback behavior.
+excerpt and SEO fields explain their public fallback behavior. Its source action is available independently in every
+locale tab and always edits the body belonging to that tab.
 
 ## SEO Registry
 
@@ -178,10 +210,19 @@ Content does not introduce a second competing locale configuration.
 
 ## Deferred Milestones
 
+The following editor extensions are provisionally planned before the Server Rules migration:
+
+- **Milestone 9.1.3 — Content Media:** authorized image uploads, validation, storage, public delivery, retention, and
+  orphan cleanup;
+- **Milestone 9.1.4 — Limited Rich Excerpts:** replace the plain excerpt input with a deliberately restricted rich-text
+  editor. Excerpts may support basic inline emphasis and links, but must not become a second full article body. Public
+  lists must render them through a dedicated sanitizer/renderer, while SEO descriptions must always receive normalized
+  plain text with markup removed. Length validation must apply to the normalized textual value rather than raw HTML.
+
 The current CMS deliberately does not add:
 
-- raw HTML/source mode in the rich editor;
 - rich-editor media uploads and attachment storage;
+- rich-text excerpts;
 - public CMS Page routes;
 - slug history and redirects;
 - sitemap XML, filesystem writes, or scheduler configuration;

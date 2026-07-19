@@ -10,4 +10,6 @@ fallback does not create a synthetic sitemap locale. `ContentEntryEditor`, `Cont
 `SystemSeoPageEditor` own permission checks, validation, transactions, sanitization, and safe audit events for the
 Filament write side. `SystemSeoMetadataReaderInterface` keeps public layout metadata independent of Eloquent.
 Rich HTML rendering keeps editor formatting explicit and safe, publication errors remain field-level validation
-feedback, and the admin SEO catalog exposes the same indexable provider output through a native Filament table.
+feedback, and the admin SEO catalog exposes the same indexable provider output through a native Filament table. The
+Filament source editor validates tags through the same explicit HTML policy that configures application-level
+sanitization, then modifies the existing RichEditor state without bypassing save-time defense in depth.

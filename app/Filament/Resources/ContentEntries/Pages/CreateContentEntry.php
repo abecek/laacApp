@@ -6,8 +6,10 @@ namespace App\Filament\Resources\ContentEntries\Pages;
 
 use App\Application\Content\ContentEntryEditor;
 use App\Application\Localization\PublicLocaleRegistry;
+use App\Filament\Forms\Components\RichEditor\Actions\EditHtmlSourceAction;
 use App\Filament\Resources\ContentEntries\ContentEntryResource;
 use App\Models\AdminUser;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -24,6 +26,12 @@ class CreateContentEntry extends CreateRecord
         $this->contentLocale = app(PublicLocaleRegistry::class)->default();
 
         parent::mount();
+    }
+
+    /** @SuppressWarnings("PHPMD.StaticAccess") */
+    public function editHtmlSourceAction(): Action
+    {
+        return EditHtmlSourceAction::make();
     }
 
     /**

@@ -414,6 +414,14 @@ locked until redirect history exists. The editor provides a larger vertically re
 alignment, and visible excerpt/SEO fallback guidance. Selecting Published without a date uses the current time; future
 dates are rejected in the form and belong to Scheduled content.
 
+Milestone 9.1.2 adds an **Edit HTML source** tool to every localized Body editor. The native Filament modal starts from
+the current RichEditor HTML and applies changes back to the same unsaved editor state. Unsupported elements are rejected
+with field-level feedback when source is applied. The central HTML policy also configures the application sanitizer,
+which removes unsupported attributes, styles, and URL schemes when the entry is saved. Source mode does not bypass
+content permissions, publication validation, sanitization, or the rule excluding article bodies from audit context.
+The complete tag, attribute, style, URL-scheme, and maintenance rules are documented under **HTML Source Policy** in
+`docs/content.md`.
+
 Granular permissions are:
 
 - `content.view`, `content.create`, and `content.update` for ordinary editorial work;
@@ -436,8 +444,10 @@ names only. It never stores article bodies or other raw editor payloads.
 
 The current admin panel still defers:
 
-- rich-editor raw HTML/source mode and media attachments; these require separate authorization, sanitization, storage,
-  retention, and cleanup decisions,
+- rich-editor media attachments; these require separate authorization, validation, storage, retention, and cleanup
+  decisions,
+- provisional Milestone 9.1.4 limited rich excerpts. This should expose only a reduced formatting toolbar and must
+  continue producing normalized plain text for SEO description fallback and length validation,
 - game database or TFS administration,
 - settings UI,
 - email template editing,

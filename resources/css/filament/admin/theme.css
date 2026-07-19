@@ -91,3 +91,12 @@ html {
     overflow-y: auto;
     resize: vertical;
 }
+
+.laac-content-source-input {
+    min-height: 32rem;
+    resize: vertical;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    tab-size: 4;
+}

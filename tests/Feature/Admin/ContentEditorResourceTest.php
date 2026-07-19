@@ -11,6 +11,7 @@ use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Content\ContentBodyFormat;
 use App\Domain\Content\ContentStatus;
 use App\Domain\Content\ContentType;
+use App\Filament\Forms\Components\RichEditor\Actions\EditHtmlSourceAction;
 use App\Filament\Pages\SeoCatalog;
 use App\Filament\Resources\ContentCategories\Pages\CreateContentCategory;
 use App\Filament\Resources\ContentEntries\Pages\CreateContentEntry;
@@ -28,6 +29,8 @@ use Database\Seeders\AdminRoleSeeder;
 use Database\Seeders\SeoPageSeeder;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\RichEditor;
+use Filament\Forms\Components\RichEditor\RichEditorTool;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
@@ -98,6 +101,89 @@ class ContentEditorResourceTest extends TestCase
         $audit = AdminUserActivityEvent::query()->latest('id')->firstOrFail();
         $this->assertStringNotContainsString('Safe body', (string) json_encode($audit->context));
         $this->get('/news/editor-created-news')->assertNotFound();
+    }
+
+    public function test_body_editor_exposes_source_action_and_applies_html_to_the_same_editor(): void
+    {
+        $this->actingAs($this->superAdmin(), 'admin');
+        $html = '<h2 onclick="alert(1)">Edited in source mode</h2>'
+            .'<p>Shared editor state</p>';
+        $rejectedHtml = $html.'<script>alert(2)</script>';
+
+        $component = Livewire::test(CreateContentEntry::class)->fillForm($this->entryData());
+        $page = $component->instance();
+        assert($page instanceof CreateContentEntry);
+        $editor = $page
+            ->getSchema('form')
+            ?->getComponent('en.content-body-editor-en', withHidden: true);
+
+        $this->assertInstanceOf(RichEditor::class, $editor);
+        $tool = $editor->getTools()[EditHtmlSourceAction::NAME] ?? null;
+        $this->assertInstanceOf(RichEditorTool::class, $tool);
+        $handler = (string) $tool->getJsHandler();
+        $this->assertStringContainsString('getHTML()', $handler);
+        $this->assertStringContainsString("locale: 'en'", $handler);
+        $this->assertStringNotContainsString('schemaComponent', $handler);
+
+        $component
+            ->mountAction(EditHtmlSourceAction::NAME, [
+                'html' => '<p>Safe body</p>',
+                'locale' => 'en',
+            ])
+            ->assertActionMounted(EditHtmlSourceAction::NAME)
+            ->assertActionDataSet([
+                'html' => '<p>Safe body</p>',
+            ])
+            ->setActionData(['html' => $rejectedHtml])
+            ->callMountedAction()
+            ->assertHasActionErrors(['html'])
+            ->assertActionMounted(EditHtmlSourceAction::NAME)
+            ->setActionData(['html' => $html])
+            ->callMountedAction()
+            ->assertHasNoActionErrors();
+
+        $component->assertFormSet([
+            'translations.en.body' => function (mixed $state): bool {
+                $document = json_encode($state);
+
+                return is_string($document)
+                    && str_contains($document, 'Edited in source mode')
+                    && str_contains($document, 'Shared editor state');
+            },
+        ]);
+        $sourceState = $component->get('data.translations.en.body');
+
+        $component
+            ->set('data.translations.en.body', $sourceState)
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $entry = ContentEntry::query()
+            ->with('translations')
+            ->sole();
+        $body = $entry->translations
+            ->firstWhere('locale', 'en')
+            ?->body;
+
+        $this->assertIsString($body);
+        $this->assertStringContainsString('Edited in source mode', $body);
+        $this->assertStringNotContainsString('onclick', $body);
+        $this->assertStringNotContainsString('<script', $body);
+
+        Livewire::test(EditContentEntry::class, ['record' => $entry->getKey()])
+            ->mountAction(EditHtmlSourceAction::NAME, [
+                'html' => $body,
+                'locale' => 'en',
+            ])
+            ->assertActionMounted(EditHtmlSourceAction::NAME)
+            ->setActionData(['html' => '<p>Edited from the existing entry page</p>'])
+            ->callMountedAction()
+            ->assertFormSet([
+                'translations.en.body' => fn (mixed $state): bool => str_contains(
+                    (string) json_encode($state),
+                    'Edited from the existing entry page',
+                ),
+            ]);
     }
 
     public function test_filament_publishes_content_and_public_renderer_keeps_html_safe(): void

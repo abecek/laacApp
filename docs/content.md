@@ -2,7 +2,8 @@
 
 The Content context stores public CMS data in the Laravel `app` database, never in the TFS/game database. Milestone 9.0
 introduced the localized data and SEO foundation. Milestone 9.1 adds the protected News/Changelog editor, categories,
-preview, and system-page SEO administration while preserving the existing public URLs.
+preview, and system-page SEO administration while preserving the existing public URLs. Milestone 9.1.1 polishes the
+editor workflow, rich-content rendering, locale-aware preview, and SEO catalog usability.
 
 ## Public Content
 
@@ -79,6 +80,9 @@ still allowing crawlers to follow the canonical destination.
 - `published` requires a non-future `published_at`;
 - effective visibility does not depend on a cron changing the stored status.
 
+Selecting `published` with an empty publication time sets it to the current time. A future time is rejected inline and
+must use `scheduled`; a scheduled entry still requires an explicit publication time.
+
 Admin write actions validate transitions through `ContentPublicationPolicy`. Public queries use the shared
 `effectivelyPublished` persistence scope. Changing a draft to `published` or `scheduled` requires the separate
 `content.publish` permission. Once an entry is effectively public, its localized slugs stay locked until a future slug
@@ -92,6 +96,11 @@ the server and stored as HTML:
 - `plain_text` is rendered with escaped Blade output and preserved line breaks;
 - `html` is rendered only through the shared `ContentBodyRenderer` after `ContentHtmlSanitizer` has removed unsafe
   elements, attributes, and URL schemes.
+
+The rich editor supports headings, lists, quotes, code, links, horizontal rules, and controlled text alignment. Only
+the `text-align` values emitted by the editor are retained from inline styles; unrelated CSS and event attributes are
+discarded. Public CSS supplies explicit typography for this sanitized markup. The featured homepage item shows its
+plain excerpt while collapsed and the complete rendered body while expanded, so HTML is never truncated inside a tag.
 
 Public views must never render stored HTML directly without that renderer. Content bodies are also excluded from admin
 audit context.
@@ -109,7 +118,9 @@ Filament exposes three permission-protected areas under the stable configured ad
 
 An empty optional locale tab does not create a translation. A started translation must contain both title and slug.
 Entry/category type cannot be changed after creation. Preview links are temporary signed admin URLs, require
-`content.view`, render the real public theme, and always send both HTML and HTTP `noindex, nofollow` directives.
+`content.view`, follow the translation tab currently selected in the editor, render the real public theme, and always
+send both HTML and HTTP `noindex, nofollow` directives. The rich editor has a larger vertically resizable editing area;
+excerpt and SEO fields explain their public fallback behavior.
 
 ## SEO Registry
 
@@ -132,8 +143,9 @@ copy. `DatabaseSeeder` runs this safe system seeder; `ContentDemoSeeder` remains
 - effectively published, indexable content translations.
 
 Each result contains its source, locale, canonical URL, real language alternates, SEO title/description, and `lastmod`
-source timestamp. The SEO Catalog admin page displays the same results. No XML is generated yet; a future sitemap
-command and cron will serialize this catalog.
+source timestamp. The SEO Catalog admin page displays the same results in a searchable, sortable, filterable,
+paginated Filament table. Changing a system page or translation to `noindex` removes it from that catalog. No XML is
+generated yet; a future sitemap command and cron will serialize this catalog.
 
 `noindex` content is not eligible for the sitemap. The admin UI should normally present indexing as one coherent
 decision instead of allowing `noindex` content to remain in the sitemap.
@@ -168,6 +180,8 @@ Content does not introduce a second competing locale configuration.
 
 The current CMS deliberately does not add:
 
+- raw HTML/source mode in the rich editor;
+- rich-editor media uploads and attachment storage;
 - public CMS Page routes;
 - slug history and redirects;
 - sitemap XML, filesystem writes, or scheduler configuration;

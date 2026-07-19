@@ -36,7 +36,6 @@ final class HomepageNewsList extends Component
     {
         return view('livewire.public.content.homepage-news-list', [
             'latestNewsPosts' => $this->listPublicPosts->publishedNews($this->contentConfig->homepageNewsLimit()),
-            'featuredBodyLimit' => $this->contentConfig->homepageFeaturedBodyLimit(),
         ]);
     }
 

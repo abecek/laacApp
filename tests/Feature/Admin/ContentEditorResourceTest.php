@@ -26,6 +26,7 @@ use App\Models\Content\ContentEntry;
 use App\Models\Content\SeoPage;
 use Database\Seeders\AdminRoleSeeder;
 use Database\Seeders\SeoPageSeeder;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\URL;
@@ -82,7 +83,9 @@ class ContentEditorResourceTest extends TestCase
         $this->assertNotNull($polish);
         $this->assertSame(ContentStatus::Draft, $entry->status);
         $this->assertSame(ContentBodyFormat::Html, $english->body_format);
-        $this->assertStringContainsString('<p>Safe body</p>', (string) $english->body);
+        $this->assertStringContainsString('>Safe body</p>', (string) $english->body);
+        $this->assertStringContainsString('style="text-align: center"', (string) $english->body);
+        $this->assertStringNotContainsString('color:', (string) $english->body);
         $this->assertStringNotContainsString('<script', (string) $english->body);
         $this->assertStringNotContainsString('onclick', (string) $english->body);
         $this->assertDatabaseHas('admin_user_activity_events', [
@@ -116,12 +119,36 @@ class ContentEditorResourceTest extends TestCase
             ->assertOk()
             ->assertSee('<title>Editor news SEO</title>', false)
             ->assertSee('<meta name="description" content="English meta description">', false)
-            ->assertSee('<p>Safe body</p>', false)
+            ->assertSee('>Safe body</p>', false)
             ->assertDontSee('alert(2)', false)
             ->assertDontSee('onclick', false);
         $this->get('/pl/news/wiadomosc-z-edytora')
             ->assertOk()
             ->assertSee('Wiadomość z edytora');
+    }
+
+    public function test_published_content_defaults_blank_date_to_now_and_rejects_future_date(): void
+    {
+        $admin = $this->superAdmin();
+        $this->actingAs($admin, 'admin');
+        $data = $this->entryData();
+        $data['status'] = ContentStatus::Published->value;
+
+        Livewire::test(CreateContentEntry::class)
+            ->fillForm($data)
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $entry = ContentEntry::query()->sole();
+        $this->assertNotNull($entry->published_at);
+        $this->assertTrue($entry->published_at->between(now()->subMinute(), now()->addMinute()));
+
+        $data['published_at'] = now()->addDay()->format('Y-m-d H:i:s');
+
+        Livewire::test(EditContentEntry::class, ['record' => $entry->getKey()])
+            ->fillForm($data)
+            ->call('save')
+            ->assertHasFormErrors(['published_at']);
     }
 
     public function test_categories_are_localized_and_must_match_entry_type(): void
@@ -174,7 +201,7 @@ class ContentEditorResourceTest extends TestCase
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
             ->assertSee('<meta name="robots" content="noindex, nofollow">', false)
             ->assertSee('Editor created news')
-            ->assertSee('<p>Safe body</p>', false)
+            ->assertSee('>Safe body</p>', false)
             ->assertDontSee('alert(2)', false)
             ->assertDontSee('onclick', false);
 
@@ -183,6 +210,22 @@ class ContentEditorResourceTest extends TestCase
 
         $restricted = $this->adminWithPermissions([AdminPermissionKey::AdminAccess]);
         $this->actingAs($restricted, 'admin')->get($url)->assertForbidden();
+    }
+
+    public function test_preview_action_follows_selected_translation_tab(): void
+    {
+        $admin = $this->superAdmin();
+        $entry = app(ContentEntryEditor::class)->save($admin, null, $this->entryData());
+        $this->actingAs($admin, 'admin');
+
+        Livewire::test(EditContentEntry::class, ['record' => $entry->getKey()])
+            ->set('contentLocale', 'pl')
+            ->assertActionExists('preview', fn (Action $action): bool => str_ends_with(
+                (string) parse_url((string) $action->getUrl(), PHP_URL_PATH),
+                '/pl',
+            ))
+            ->set('contentLocale', 'br')
+            ->assertActionDisabled('preview');
     }
 
     public function test_soft_deleted_content_leaves_public_reads_and_seo_catalog(): void
@@ -251,6 +294,40 @@ class ContentEditorResourceTest extends TestCase
             ->assertSee('<meta name="description" content="News description">', false);
     }
 
+    public function test_system_noindex_setting_removes_page_from_searchable_seo_catalog(): void
+    {
+        $this->seed(SeoPageSeeder::class);
+        $admin = $this->superAdmin();
+        $this->actingAs($admin, 'admin');
+        $page = SeoPage::query()->where('key', 'public.news.index')->firstOrFail();
+
+        Livewire::test(SeoCatalog::class)
+            ->searchTable('public.news.index')
+            ->assertSee('public.news.index');
+
+        Livewire::test(EditSeoPage::class, ['record' => $page->getKey()])
+            ->fillForm([
+                'is_active' => true,
+                'is_indexable' => false,
+                'translations' => $page->translations
+                    ->mapWithKeys(fn ($translation): array => [
+                        $translation->locale => [
+                            'seo_title' => $translation->seo_title,
+                            'meta_description' => $translation->meta_description,
+                        ],
+                    ])
+                    ->all(),
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $catalog = Livewire::test(SeoCatalog::class)->searchTable('public.news.index');
+        $catalogPage = $catalog->instance();
+        assert($catalogPage instanceof SeoCatalog);
+
+        $this->assertCount(0, $catalogPage->getTableRecords());
+    }
+
     /** @return array<string, mixed> */
     private function entryData(): array
     {
@@ -265,7 +342,7 @@ class ContentEditorResourceTest extends TestCase
                     'title' => 'Editor created news',
                     'slug' => 'editor-created-news',
                     'excerpt' => 'English excerpt',
-                    'body' => '<p onclick="alert(1)">Safe body</p><script>alert(2)</script>',
+                    'body' => '<p style="text-align: center; color: red" onclick="alert(1)">Safe body</p><script>alert(2)</script>',
                     'seo_title' => 'Editor news SEO',
                     'meta_description' => 'English meta description',
                     'is_indexable' => true,

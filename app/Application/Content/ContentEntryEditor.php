@@ -22,6 +22,8 @@ use Illuminate\Contracts\Validation\Factory;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use Throwable;
 
 /**
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
@@ -44,6 +46,8 @@ final readonly class ContentEntryEditor
      * Persist one language-independent entry and its complete set of real translations.
      *
      * @param  array<string, mixed>  $data
+     *
+     * @throws Throwable
      */
     public function save(AdminUser $actor, ?ContentEntry $entry, array $data): ContentEntry
     {
@@ -52,8 +56,13 @@ final readonly class ContentEntryEditor
         $type = ContentType::from($validated['type']);
         $status = ContentStatus::from($validated['status']);
         $publishedAt = $this->publishedAt($validated['published_at'] ?? null);
+
+        if ($status === ContentStatus::Published && $publishedAt === null) {
+            $publishedAt = CarbonImmutable::now();
+        }
+
         $this->assertTypeStaysStable($entry, $type);
-        $this->publicationPolicy->assertValid($status, $publishedAt);
+        $this->assertPublicationState($status, $publishedAt);
         $this->assertCategoryMatches($validated['category_id'] ?? null, $type);
         $this->assertCompleteTranslations($validated['translations']);
         $this->assertBaseTranslation($validated['base_locale'], $validated['translations']);
@@ -196,6 +205,17 @@ final readonly class ContentEntryEditor
         }
 
         return CarbonImmutable::parse((string) $value);
+    }
+
+    private function assertPublicationState(ContentStatus $status, ?CarbonImmutable $publishedAt): void
+    {
+        try {
+            $this->publicationPolicy->assertValid($status, $publishedAt);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'published_at' => $exception->getMessage(),
+            ]);
+        }
     }
 
     private function assertCategoryMatches(mixed $categoryId, ContentType $type): void

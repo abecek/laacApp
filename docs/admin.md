@@ -409,7 +409,10 @@ to admin URLs.
 The editor supports localized EN/PL/BR News and Changelog content, categories, draft/published/scheduled workflow,
 server-sanitized RichEditor HTML, per-translation SEO metadata and indexability, soft deletion/restoration, and a signed
 preview rendered with the public theme. Preview requires an authenticated admin with `content.view`, expires after ten
-minutes, and is always `noindex, nofollow`. Published slugs are locked until redirect history exists.
+minutes, follows the currently selected saved translation tab, and is always `noindex, nofollow`. Published slugs are
+locked until redirect history exists. The editor provides a larger vertically resizable body area, controlled text
+alignment, and visible excerpt/SEO fallback guidance. Selecting Published without a date uses the current time; future
+dates are rejected in the form and belong to Scheduled content.
 
 Granular permissions are:
 
@@ -421,7 +424,9 @@ Granular permissions are:
 System SEO route identity is code-owned: admins may edit activation, indexability, and localized title/description, but
 cannot create, delete, or rename the seeded route record. Public system-page titles and descriptions resolve the current
 locale and then fall back to the configured fallback locale. The SEO Catalog lists only active/indexable system routes
-and effectively published/indexable real content translations; it is the future sitemap input, not an XML generator.
+and effectively published/indexable real content translations in a searchable, sortable, filterable, paginated native
+Filament table; it is the future sitemap input, not an XML generator. Empty localized system SEO fields remain real
+fallbacks rather than copied overrides, and the form identifies the current configured fallback value.
 
 Content changes create semantic admin activity events for entry/category create, update, status change, delete, restore,
 and system SEO update. Audit context contains identifiers, content type, locales, status transitions, and changed field
@@ -431,6 +436,8 @@ names only. It never stores article bodies or other raw editor payloads.
 
 The current admin panel still defers:
 
+- rich-editor raw HTML/source mode and media attachments; these require separate authorization, sanitization, storage,
+  retention, and cleanup decisions,
 - game database or TFS administration,
 - settings UI,
 - email template editing,

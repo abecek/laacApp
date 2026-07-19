@@ -15,6 +15,8 @@ final readonly class ContentHtmlSanitizer
     {
         $config = (new HtmlSanitizerConfig)
             ->allowSafeElements()
+            ->allowAttribute('style', ContentTextAlignStyleSanitizer::ELEMENTS)
+            ->withAttributeSanitizer(new ContentTextAlignStyleSanitizer)
             ->allowRelativeLinks()
             ->allowLinkSchemes(['https', 'http', 'mailto'])
             ->forceAttribute('a', 'rel', 'noopener noreferrer')

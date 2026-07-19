@@ -12,10 +12,6 @@ final readonly class ContentPublicConfiguration
 
     private const int MAX_PUBLIC_POSTS = 25;
 
-    private const int MIN_FEATURED_BODY_CHARACTERS = 80;
-
-    private const int MAX_FEATURED_BODY_CHARACTERS = 5000;
-
     public function __construct(
         private ConfigRepository $config,
     ) {}
@@ -30,19 +26,6 @@ final readonly class ContentPublicConfiguration
             5,
             self::MIN_PUBLIC_POSTS,
             self::MAX_PUBLIC_POSTS,
-        );
-    }
-
-    /**
-     * Return the maximum number of body characters shown for the featured homepage news preview.
-     */
-    public function homepageFeaturedBodyLimit(): int
-    {
-        return $this->normalizedInteger(
-            'content.public.homepage_featured_body_limit',
-            600,
-            self::MIN_FEATURED_BODY_CHARACTERS,
-            self::MAX_FEATURED_BODY_CHARACTERS,
         );
     }
 

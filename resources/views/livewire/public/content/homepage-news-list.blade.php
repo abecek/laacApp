@@ -1,5 +1,4 @@
 @php
-    /** @var int $featuredBodyLimit */
     /** @var bool $isNewsExpanded */
     /** @var \Illuminate\Pagination\LengthAwarePaginator<int, \App\Application\Content\Data\PublicPostData> $latestNewsPosts */
 
@@ -28,53 +27,46 @@
             </div>
 
             @if ($isFirstHomepagePage && $loop->first && $newsPost->body !== null)
-                @php
-                    $isBodyLongerThanLimit = mb_strlen($newsPost->body) > $featuredBodyLimit;
-                    $previewBody = $isBodyLongerThanLimit
-                        ? mb_substr($newsPost->body, 0, $featuredBodyLimit)
-                        : $newsPost->body;
-                    $remainingBody = $isBodyLongerThanLimit
-                        ? mb_substr($newsPost->body, $featuredBodyLimit)
-                        : '';
-                @endphp
-
                 <div class="mt-3 space-y-3">
-                    <p class="whitespace-pre-line text-sm leading-6 text-stone-300">{{ $previewBody }}</p>
+                    <p x-show="! expanded" class="text-sm leading-6 text-stone-400">
+                        {{ $newsPost->excerpt ?: 'No excerpt has been prepared for this public post yet.' }}
+                    </p>
 
-                    @if ($isBodyLongerThanLimit)
-                        <div
-                            class="grid overflow-hidden transition-[grid-template-rows] duration-300 ease-out"
-                            x-bind:class="expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'"
-                        >
-                            <div class="min-h-0 overflow-hidden">
-                                <p class="whitespace-pre-line text-sm leading-6 text-stone-300">{{ $remainingBody }}</p>
-                            </div>
-                        </div>
-                    @endif
+                    <div
+                        x-cloak
+                        x-show="expanded"
+                        x-transition.opacity.duration.200ms
+                    >
+                        @include('themes.main.partials.content.body', [
+                            'body' => $newsPost->body,
+                            'bodyFormat' => $newsPost->localization->bodyFormat,
+                            'emptyMessage' => 'No body has been prepared for this public post yet.',
+                        ])
+                    </div>
 
-                    @if ($isBodyLongerThanLimit)
-                        <button
-                            type="button"
-                            x-bind:aria-expanded="expanded.toString()"
-                            x-on:click="
-                                if (expanded) {
-                                    expanded = false;
-                                    $nextTick(() => $refs.featuredArticle.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-                                } else {
-                                    expanded = true;
-                                }
-                            "
-                            class="text-sm font-semibold text-amber-300 transition hover:text-amber-200"
-                        >
-                            <span x-text="expanded ? 'Show Less' : 'See More'">{{ $isNewsExpanded ? 'Show Less' : 'See More' }}</span>
-                        </button>
-                    @endif
+                    <button
+                        type="button"
+                        x-bind:aria-expanded="expanded.toString()"
+                        x-on:click="
+                            if (expanded) {
+                                expanded = false;
+                                $nextTick(() => $refs.featuredArticle.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+                            } else {
+                                expanded = true;
+                            }
+                        "
+                        class="text-sm font-semibold text-amber-300 transition hover:text-amber-200"
+                    >
+                        <span x-text="expanded ? 'Show Less' : 'See More'">{{ $isNewsExpanded ? 'Show Less' : 'See More' }}</span>
+                    </button>
                 </div>
             @endif
 
-            <p class="mt-2 text-sm leading-6 text-stone-400">
-                {{ $newsPost->excerpt ?: 'No excerpt has been prepared for this public post yet.' }}
-            </p>
+            @unless ($isFirstHomepagePage && $loop->first && $newsPost->body !== null)
+                <p class="mt-2 text-sm leading-6 text-stone-400">
+                    {{ $newsPost->excerpt ?: 'No excerpt has been prepared for this public post yet.' }}
+                </p>
+            @endunless
         </article>
     @empty
         <div class="mt-4">

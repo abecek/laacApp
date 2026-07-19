@@ -84,16 +84,33 @@ class ContentEntryResource extends Resource
                         ->options(self::allStatusOptions())
                         ->default(ContentStatus::Draft->value)
                         ->required()
+                        ->live()
+                        ->afterStateUpdated(function (Get $get, Set $set, ?string $state): void {
+                            if ($state === ContentStatus::Published->value && blank($get('published_at'))) {
+                                $set('published_at', now()->format('Y-m-d H:i:s'));
+                            }
+                        })
+                        ->helperText(fn (Get $get): string => match ($get('status')) {
+                            ContentStatus::Published->value => 'A blank publication time is set to now. Future times require Scheduled.',
+                            ContentStatus::Scheduled->value => 'Scheduled content requires a publication time.',
+                            default => 'Draft content is never visible publicly.',
+                        })
                         ->disabled(fn (): bool => ! self::canPublish())
                         ->dehydrated(),
                     DateTimePicker::make('published_at')
                         ->label('Publication time')
                         ->seconds(false)
+                        ->required(fn (Get $get): bool => $get('status') === ContentStatus::Scheduled->value)
+                        ->rule(
+                            'before_or_equal:now',
+                            fn (Get $get): bool => $get('status') === ContentStatus::Published->value,
+                        )
                         ->disabled(fn (): bool => ! self::canPublish())
                         ->dehydrated(),
                 ]),
             Tabs::make('Translations')
                 ->tabs(self::translationTabs())
+                ->livewireProperty('contentLocale')
                 ->columnSpanFull(),
         ]);
     }
@@ -243,13 +260,13 @@ class ContentEntryResource extends Resource
         return $options;
     }
 
-    /** @return array<int, Tab> */
+    /** @return array<string, Tab> */
     private static function translationTabs(): array
     {
         $tabs = [];
 
         foreach (self::localeOptions() as $locale => $label) {
-            $tabs[] = Tab::make($label)->schema(self::translationFields($locale));
+            $tabs[$locale] = Tab::make($label)->schema(self::translationFields($locale));
         }
 
         return $tabs;
@@ -274,14 +291,17 @@ class ContentEntryResource extends Resource
                 ->regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/'),
             Textarea::make("translations.{$locale}.excerpt")
                 ->label('Excerpt')
+                ->helperText('Short teaser used in content lists and as the fallback meta description.')
                 ->maxLength(5000)
                 ->rows(3)
                 ->columnSpanFull(),
             RichEditor::make("translations.{$locale}.body")
                 ->label('Body')
+                ->extraInputAttributes(['class' => 'laac-content-rich-editor-input'])
                 ->toolbarButtons([
                     ['bold', 'italic', 'underline', 'strike', 'link'],
                     ['h2', 'h3'],
+                    ['alignStart', 'alignCenter', 'alignEnd', 'alignJustify'],
                     ['blockquote', 'code', 'codeBlock', 'bulletList', 'orderedList'],
                     ['horizontalRule', 'undo', 'redo'],
                 ])
@@ -291,9 +311,11 @@ class ContentEntryResource extends Resource
                 ->schema([
                     TextInput::make("translations.{$locale}.seo_title")
                         ->label('SEO title')
+                        ->helperText("Leave blank to use this {$locale} translation's title.")
                         ->maxLength(255),
                     Textarea::make("translations.{$locale}.meta_description")
                         ->label('Meta description')
+                        ->helperText("Leave blank to use this {$locale} translation's excerpt.")
                         ->maxLength(500)
                         ->rows(3),
                     Toggle::make("translations.{$locale}.is_indexable")

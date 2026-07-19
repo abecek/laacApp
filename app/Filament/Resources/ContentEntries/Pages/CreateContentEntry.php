@@ -5,17 +5,32 @@ declare(strict_types=1);
 namespace App\Filament\Resources\ContentEntries\Pages;
 
 use App\Application\Content\ContentEntryEditor;
+use App\Application\Localization\PublicLocaleRegistry;
 use App\Filament\Resources\ContentEntries\ContentEntryResource;
 use App\Models\AdminUser;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
+use Throwable;
 
 class CreateContentEntry extends CreateRecord
 {
     protected static string $resource = ContentEntryResource::class;
 
-    /** @param array<string, mixed> $data */
+    public string $contentLocale = 'en';
+
+    public function mount(): void
+    {
+        $this->contentLocale = app(PublicLocaleRegistry::class)->default();
+
+        parent::mount();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     *
+     * @throws Throwable
+     */
     protected function handleRecordCreation(array $data): Model
     {
         $actor = Filament::auth()->user();

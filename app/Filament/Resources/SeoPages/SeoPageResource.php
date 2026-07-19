@@ -19,6 +19,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
@@ -127,15 +128,49 @@ class SeoPageResource extends Resource
             $tabs[] = Tab::make($definition['name'])->schema([
                 TextInput::make("translations.{$locale}.seo_title")
                     ->label('SEO title')
+                    ->helperText(fn (Get $get): string => self::fallbackHelper(
+                        $locale,
+                        'SEO title',
+                        $get(
+                            'translations.'.app(PublicLocaleRegistry::class)->fallback().'.seo_title',
+                            isAbsolute: true,
+                        ),
+                    ))
+                    ->live(onBlur: true)
                     ->maxLength(255),
                 Textarea::make("translations.{$locale}.meta_description")
                     ->label('Meta description')
+                    ->helperText(fn (Get $get): string => self::fallbackHelper(
+                        $locale,
+                        'meta description',
+                        $get(
+                            'translations.'.app(PublicLocaleRegistry::class)->fallback().'.meta_description',
+                            isAbsolute: true,
+                        ),
+                    ))
+                    ->live(onBlur: true)
                     ->maxLength(500)
                     ->rows(4),
             ]);
         }
 
         return $tabs;
+    }
+
+    private static function fallbackHelper(string $locale, string $field, mixed $fallbackValue): string
+    {
+        $locales = app(PublicLocaleRegistry::class);
+
+        if ($locale === $locales->fallback()) {
+            return "Primary fallback {$field} used when another locale is blank.";
+        }
+
+        $fallbackName = $locales->get($locales->fallback())['name'];
+        $value = is_string($fallbackValue) && trim($fallbackValue) !== ''
+            ? ' Current fallback: '.trim($fallbackValue)
+            : ' The fallback value is currently empty.';
+
+        return "Leave blank to inherit the {$fallbackName} {$field}.{$value}";
     }
 
     private static function permissionChecker(): AdminPermissionChecker

@@ -36,7 +36,6 @@ class PublicContentLivewirePaginationTest extends TestCase
     {
         config([
             'content.public.homepage_news_limit' => 1,
-            'content.public.homepage_featured_body_limit' => 80,
         ]);
 
         $this->createPublishedPost(
@@ -65,6 +64,24 @@ class PublicContentLivewirePaginationTest extends TestCase
             ->call('nextPage')
             ->assertSee('Second Homepage News')
             ->assertDontSee('See More');
+    }
+
+    public function test_homepage_featured_news_renders_complete_safe_rich_html(): void
+    {
+        $entry = $this->createPublishedPost(
+            ContentType::News,
+            'Rich Homepage News',
+            'rich-homepage-news',
+            1,
+            '<h2>Maintenance completed</h2><ul><li>New hunting area</li></ul><script>alert(1)</script>',
+        );
+        $entry->translations()->update(['body_format' => 'html']);
+
+        Livewire::test(HomepageNewsList::class)
+            ->assertSeeHtml('<h2>Maintenance completed</h2>')
+            ->assertSeeHtml('<li>New hunting area</li>')
+            ->assertDontSee('<script', false)
+            ->assertSee('See More');
     }
 
     public function test_news_archive_pagination_updates_inside_livewire_component(): void

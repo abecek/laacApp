@@ -84,3 +84,10 @@ html {
 .dark .laac-admin-resource-link .fi-in-entry-content:hover {
     color: var(--primary-300);
 }
+
+.laac-content-rich-editor-input {
+    min-height: 20rem;
+    max-height: 70vh;
+    overflow-y: auto;
+    resize: vertical;
+}

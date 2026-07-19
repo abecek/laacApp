@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\ContentEntries\Pages;
 
 use App\Application\Content\ContentEntryEditor;
+use App\Application\Localization\PublicLocaleRegistry;
 use App\Filament\Resources\ContentEntries\ContentEntryResource;
 use App\Models\AdminUser;
 use App\Models\Content\ContentEntry;
@@ -14,11 +15,21 @@ use Filament\Facades\Filament;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\URL;
+use Throwable;
 
 /** @SuppressWarnings("PHPMD.StaticAccess") */
 class EditContentEntry extends EditRecord
 {
     protected static string $resource = ContentEntryResource::class;
+
+    public string $contentLocale = 'en';
+
+    public function mount(int|string $record): void
+    {
+        $this->contentLocale = app(PublicLocaleRegistry::class)->default();
+
+        parent::mount($record);
+    }
 
     /** @return array<Action> */
     protected function getHeaderActions(): array
@@ -33,9 +44,13 @@ class EditContentEntry extends EditRecord
                     return URL::temporarySignedRoute(
                         'admin.content.preview',
                         now()->addMinutes(10),
-                        ['entry' => $record->getKey(), 'locale' => $record->base_locale],
+                        ['entry' => $record->getKey(), 'locale' => $this->contentLocale],
                     );
                 })
+                ->disabled(fn (): bool => ! $this->hasSelectedTranslation())
+                ->tooltip(fn (): string => $this->hasSelectedTranslation()
+                    ? "Preview the saved {$this->contentLocale} translation."
+                    : 'Save this translation before previewing it.')
                 ->openUrlInNewTab(),
         ];
     }
@@ -66,7 +81,11 @@ class EditContentEntry extends EditRecord
         return $data;
     }
 
-    /** @param array<string, mixed> $data */
+    /**
+     * @param  array<string, mixed>  $data
+     *
+     * @throws Throwable
+     */
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         assert($record instanceof ContentEntry);
@@ -74,5 +93,13 @@ class EditContentEntry extends EditRecord
         abort_unless($actor instanceof AdminUser, 403);
 
         return app(ContentEntryEditor::class)->save($actor, $record, $data);
+    }
+
+    private function hasSelectedTranslation(): bool
+    {
+        $record = $this->getRecord();
+
+        return $record instanceof ContentEntry
+            && $record->translations->contains('locale', $this->contentLocale);
     }
 }

@@ -422,6 +422,13 @@ content permissions, publication validation, sanitization, or the rule excluding
 The complete tag, attribute, style, URL-scheme, and maintenance rules are documented under **HTML Source Policy** in
 `docs/content.md`.
 
+Milestone 9.1.3 adds an **Insert or edit image** action to each localized Body editor. It accepts validated JPEG, PNG,
+and WebP uploads, requires alternative text, and stores randomized files on the configured public content-media disk.
+The editor never exposes an arbitrary storage path input. Managed image URLs are regenerated during sanitization, and
+unmanaged/external image markup is discarded. Removing an image makes its file eligible for the separate opt-in orphan
+cleanup only after the configured grace period; soft-deleted entries continue retaining their referenced files. Cleanup
+runs in bounded non-overlapping batches and writes operational events to `storage/logs/content-operations.log`.
+
 Granular permissions are:
 
 - `content.view`, `content.create`, and `content.update` for ordinary editorial work;
@@ -444,8 +451,6 @@ names only. It never stores article bodies or other raw editor payloads.
 
 The current admin panel still defers:
 
-- rich-editor media attachments; these require separate authorization, validation, storage, retention, and cleanup
-  decisions,
 - provisional Milestone 9.1.4 limited rich excerpts. This should expose only a reduced formatting toolbar and must
   continue producing normalized plain text for SEO description fallback and length validation,
 - game database or TFS administration,

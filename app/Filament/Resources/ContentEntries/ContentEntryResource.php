@@ -6,10 +6,12 @@ namespace App\Filament\Resources\ContentEntries;
 
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Content\ContentEntryEditor;
+use App\Application\Content\ContentMediaConfiguration;
 use App\Application\Localization\PublicLocaleRegistry;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Content\ContentStatus;
 use App\Domain\Content\ContentType;
+use App\Filament\Forms\Components\RichEditor\Actions\EditContentImageAction;
 use App\Filament\Forms\Components\RichEditor\Actions\EditHtmlSourceAction;
 use App\Filament\Resources\ContentEntries\Pages\CreateContentEntry;
 use App\Filament\Resources\ContentEntries\Pages\EditContentEntry;
@@ -41,6 +43,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use UnitEnum;
 
@@ -279,6 +282,8 @@ class ContentEntryResource extends Resource
     /** @return array<int, mixed> */
     private static function translationFields(string $locale): array
     {
+        $mediaConfig = app(ContentMediaConfiguration::class);
+
         return [
             TextInput::make("translations.{$locale}.title")
                 ->label('Title')
@@ -303,13 +308,38 @@ class ContentEntryResource extends Resource
                 ->key("content-body-editor-{$locale}")
                 ->label('Body')
                 ->extraInputAttributes(['class' => 'laac-content-rich-editor-input'])
-                ->tools([EditHtmlSourceAction::tool($locale)])
+                ->tools([
+                    EditContentImageAction::tool($locale),
+                    EditHtmlSourceAction::tool($locale),
+                ])
+                ->fileAttachments($mediaConfig->enabled())
+                ->fileAttachmentsDisk($mediaConfig->disk())
+                ->fileAttachmentsDirectory($mediaConfig->directory())
+                ->fileAttachmentsVisibility('public')
+                ->fileAttachmentsAcceptedFileTypes($mediaConfig->acceptedMimeTypes())
+                ->fileAttachmentsMaxSize($mediaConfig->maxFileSizeKilobytes())
+                ->getFileAttachmentUrlUsing(
+                    fn (mixed $file): ?string => is_string($file) && $mediaConfig->managesPath($file)
+                        ? Storage::disk($mediaConfig->disk())->url($file)
+                        : null,
+                )
+                ->preventFileAttachmentPathTampering(
+                    $mediaConfig->enabled(),
+                    fn (string $file): bool => $mediaConfig->managesPath($file)
+                        && Storage::disk($mediaConfig->disk())->exists($file),
+                )
                 ->toolbarButtons([
                     ['bold', 'italic', 'underline', 'strike', 'link'],
                     ['h2', 'h3'],
                     ['alignStart', 'alignCenter', 'alignEnd', 'alignJustify'],
                     ['blockquote', 'code', 'codeBlock', 'bulletList', 'orderedList'],
-                    ['horizontalRule', 'undo', 'redo', EditHtmlSourceAction::NAME],
+                    [
+                        'horizontalRule',
+                        EditContentImageAction::NAME,
+                        'undo',
+                        'redo',
+                        EditHtmlSourceAction::NAME,
+                    ],
                 ])
                 ->columnSpanFull(),
             Section::make('SEO')

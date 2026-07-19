@@ -240,9 +240,10 @@ Catalog admin page. Sitemap XML generation and scheduling remain deferred.
 Filament Content Entries, Content Categories, and SEO Pages resources remain UI adapters. Their writes delegate to
 application editors that own granular admin authorization, validation, application-database transactions, rich-HTML
 sanitization, publication policy, soft deletion/restoration, and safe semantic audit events. Public HTML goes through a
-shared renderer. Temporary signed previews require the admin guard and content permission, use the public theme, and are
-always excluded from indexing. Seeded system-route identity remains code-owned even when admins edit its localized SEO
-copy.
+shared renderer. Content images are stored through an explicitly configured public filesystem disk; stable managed
+paths remain in sanitized HTML while delivery URLs are regenerated from the active disk configuration. Temporary signed
+previews require the admin guard and content permission, use the public theme, and are always excluded from indexing.
+Seeded system-route identity remains code-owned even when admins edit its localized SEO copy.
 
 Filament/admin routes, activation links, health checks, and framework endpoints stay outside public locale prefixes.
 Public locale cookies do not set the admin panel language. Future admin localization remains account-preference based

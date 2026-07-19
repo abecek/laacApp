@@ -6,16 +6,14 @@ namespace App\Filament\Forms\Components\RichEditor\Actions;
 
 use App\Application\Content\ContentHtmlPolicy;
 use App\Application\Content\Rules\AllowedContentHtml;
+use App\Filament\Forms\Components\RichEditor\LocalizedContentBodyEditorResolver;
 use Filament\Actions\Action;
-use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\RichEditor\RichEditorTool;
 use Filament\Forms\Components\Textarea;
-use Filament\Schemas\Components\Component;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Js;
-use LogicException;
 
 final class EditHtmlSourceAction
 {
@@ -65,33 +63,7 @@ final class EditHtmlSourceAction
             ->action(function (array $arguments, array $data, HasSchemas $livewire): void {
                 $html = is_string($data['html'] ?? null) ? $data['html'] : '';
 
-                self::resolveEditor($livewire, $arguments)->state($html);
+                app(LocalizedContentBodyEditorResolver::class)->resolve($livewire, $arguments)->state($html);
             });
-    }
-
-    /**
-     * @param  array<string, mixed>  $arguments
-     *
-     * @throws LogicException
-     */
-    private static function resolveEditor(HasSchemas $livewire, array $arguments): RichEditor
-    {
-        $locale = $arguments['locale'] ?? null;
-
-        if (! is_string($locale) || $locale === '') {
-            throw new LogicException('The content source action requires a locale.');
-        }
-
-        $component = $livewire->getSchema('form')?->getComponent(
-            fn (Component $component): bool => $component instanceof RichEditor
-                && $component->getStatePath() === "data.translations.{$locale}.body",
-            withHidden: true,
-        );
-
-        if (! $component instanceof RichEditor) {
-            throw new LogicException("The {$locale} content body editor could not be resolved.");
-        }
-
-        return $component;
     }
 }

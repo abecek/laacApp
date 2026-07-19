@@ -13,3 +13,7 @@ Rich HTML rendering keeps editor formatting explicit and safe, publication error
 feedback, and the admin SEO catalog exposes the same indexable provider output through a native Filament table. The
 Filament source editor validates tags through the same explicit HTML policy that configures application-level
 sanitization, then modifies the existing RichEditor state without bypassing save-time defense in depth.
+Content media configuration and HTML normalization keep image references scoped to one managed public directory,
+regenerate their delivery URLs from stable `data-id` paths, and remove unmanaged image markup. Orphan cleanup scans
+all saved translations, including translations owned by soft-deleted entries, before deleting an aged unreferenced
+file in bounded batches.

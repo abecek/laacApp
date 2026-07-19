@@ -6,13 +6,16 @@ namespace App\Application\Content;
 
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
+use Throwable;
 
 final readonly class ContentHtmlSanitizer
 {
     private HtmlSanitizer $sanitizer;
 
-    public function __construct(ContentHtmlPolicy $policy)
-    {
+    public function __construct(
+        ContentHtmlPolicy $policy,
+        private ContentMediaHtmlNormalizer $mediaHtmlNormalizer,
+    ) {
         $config = new HtmlSanitizerConfig;
 
         foreach ($policy->elementAttributes() as $element => $attributes) {
@@ -24,6 +27,7 @@ final readonly class ContentHtmlSanitizer
             ->withAttributeSanitizer(new ContentTextAlignStyleSanitizer)
             ->allowRelativeLinks()
             ->allowLinkSchemes($policy->linkSchemes())
+            ->allowMediaSchemes($policy->imageSchemes())
             ->forceAttribute('a', 'rel', 'noopener noreferrer')
             ->withMaxInputLength($policy->maxInputLength());
 
@@ -32,6 +36,8 @@ final readonly class ContentHtmlSanitizer
 
     /**
      * Normalize untrusted editor HTML before it reaches storage or a public response.
+     *
+     * @throws Throwable
      */
     public function sanitize(?string $html): ?string
     {
@@ -39,7 +45,7 @@ final readonly class ContentHtmlSanitizer
             return null;
         }
 
-        $sanitized = trim($this->sanitizer->sanitize($html));
+        $sanitized = trim($this->mediaHtmlNormalizer->normalize($this->sanitizer->sanitize($html)));
 
         return $sanitized === '' ? null : $sanitized;
     }

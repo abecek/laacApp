@@ -11,6 +11,7 @@ use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Content\ContentBodyFormat;
 use App\Domain\Content\ContentStatus;
 use App\Domain\Content\ContentType;
+use App\Filament\Forms\Components\RichEditor\Actions\EditContentImageAction;
 use App\Filament\Forms\Components\RichEditor\Actions\EditHtmlSourceAction;
 use App\Filament\Pages\SeoCatalog;
 use App\Filament\Resources\ContentCategories\Pages\CreateContentCategory;
@@ -32,6 +33,8 @@ use Filament\Facades\Filament;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\RichEditor\RichEditorTool;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -184,6 +187,118 @@ class ContentEditorResourceTest extends TestCase
                     'Edited from the existing entry page',
                 ),
             ]);
+    }
+
+    public function test_body_editor_uploads_a_valid_image_and_persists_its_managed_reference(): void
+    {
+        $this->withoutVite();
+        Storage::fake('public');
+        $this->actingAs($this->superAdmin(), 'admin');
+        $data = $this->entryData();
+        $data['status'] = ContentStatus::Published->value;
+        $data['published_at'] = now()->subMinute()->format('Y-m-d H:i:s');
+
+        $component = Livewire::test(CreateContentEntry::class)->fillForm($data);
+        $page = $component->instance();
+        assert($page instanceof CreateContentEntry);
+        $editor = $page
+            ->getSchema('form')
+            ?->getComponent('en.content-body-editor-en', withHidden: true);
+
+        $this->assertInstanceOf(RichEditor::class, $editor);
+        $this->assertSame('public', $editor->getFileAttachmentsDiskName());
+        $this->assertSame('content/media', $editor->getFileAttachmentsDirectory());
+        $this->assertSame(
+            ['image/jpeg', 'image/png', 'image/webp'],
+            $editor->getFileAttachmentsAcceptedFileTypes(),
+        );
+        $imageTool = $editor->getTools()[EditContentImageAction::NAME] ?? null;
+        $this->assertInstanceOf(RichEditorTool::class, $imageTool);
+        $imageHandler = (string) $imageTool->getJsHandler();
+        $this->assertStringContainsString("mountAction('editContentImage'", $imageHandler);
+        $this->assertStringContainsString("getAttributes('image')", $imageHandler);
+        $this->assertStringNotContainsString('$getEditorAttributes', $imageHandler);
+        $this->assertStringContainsString("locale: 'en'", $imageHandler);
+
+        $component
+            ->mountAction(EditContentImageAction::NAME, [
+                'editorSelection' => ['type' => 'text', 'anchor' => 1, 'head' => 1],
+                'locale' => 'en',
+            ])
+            ->assertActionMounted(EditContentImageAction::NAME)
+            ->setActionData([
+                'file' => UploadedFile::fake()->image('release-map.jpg', 640, 360),
+                'alt' => 'Map showing the new release area',
+            ])
+            ->callMountedAction()
+            ->assertHasNoActionErrors()
+            ->assertDispatched('run-rich-editor-commands');
+
+        $attachments = data_get(
+            $component->get('componentFileAttachments'),
+            'data.translations.en.body',
+        );
+        $this->assertIsArray($attachments);
+        $this->assertCount(1, $attachments);
+        $temporaryId = array_key_first($attachments);
+        $this->assertIsString($temporaryId);
+        $component->set('data.translations.en.body', [
+            'type' => 'doc',
+            'content' => [
+                [
+                    'type' => 'paragraph',
+                    'content' => [['type' => 'text', 'text' => 'Safe body']],
+                ],
+                [
+                    'type' => 'image',
+                    'attrs' => [
+                        'id' => $temporaryId,
+                        'src' => 'temporary-upload-url',
+                        'alt' => 'Map showing the new release area',
+                    ],
+                ],
+            ],
+        ]);
+
+        $component->call('create')->assertHasNoFormErrors();
+
+        $files = Storage::disk('public')->allFiles('content/media');
+        $this->assertCount(1, $files);
+        $this->assertNotSame('release-map.jpg', basename($files[0]));
+
+        $entry = ContentEntry::query()->with('translations')->sole();
+        $body = (string) $entry->translations->firstWhere('locale', 'en')?->body;
+
+        $this->assertStringContainsString('<img', $body);
+        $this->assertStringContainsString('alt="Map showing the new release area"', $body);
+        $this->assertStringContainsString('data-id="'.$files[0].'"', $body);
+        $this->assertStringContainsString('/storage/'.$files[0], $body);
+        $this->get('/news/editor-created-news')
+            ->assertOk()
+            ->assertSee('alt="Map showing the new release area"', false)
+            ->assertSee('/storage/'.$files[0], false);
+    }
+
+    public function test_body_editor_rejects_unsupported_image_uploads_with_action_feedback(): void
+    {
+        Storage::fake('public');
+        $this->actingAs($this->superAdmin(), 'admin');
+
+        Livewire::test(CreateContentEntry::class)
+            ->fillForm($this->entryData())
+            ->mountAction(EditContentImageAction::NAME, [
+                'editorSelection' => ['type' => 'text', 'anchor' => 1, 'head' => 1],
+                'locale' => 'en',
+            ])
+            ->setActionData([
+                'file' => UploadedFile::fake()->create('unsafe.svg', 10, 'image/svg+xml'),
+                'alt' => 'Unsafe vector',
+            ])
+            ->callMountedAction()
+            ->assertHasActionErrors(['file'])
+            ->assertActionMounted(EditContentImageAction::NAME);
+
+        Storage::disk('public')->assertDirectoryEmpty('content/media');
     }
 
     public function test_filament_publishes_content_and_public_renderer_keeps_html_safe(): void

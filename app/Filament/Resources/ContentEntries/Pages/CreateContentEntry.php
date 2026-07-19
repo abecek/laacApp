@@ -6,6 +6,7 @@ namespace App\Filament\Resources\ContentEntries\Pages;
 
 use App\Application\Content\ContentEntryEditor;
 use App\Application\Localization\PublicLocaleRegistry;
+use App\Filament\Forms\Components\RichEditor\Actions\EditContentImageAction;
 use App\Filament\Forms\Components\RichEditor\Actions\EditHtmlSourceAction;
 use App\Filament\Resources\ContentEntries\ContentEntryResource;
 use App\Models\AdminUser;
@@ -32,6 +33,12 @@ class CreateContentEntry extends CreateRecord
     public function editHtmlSourceAction(): Action
     {
         return EditHtmlSourceAction::make();
+    }
+
+    /** @SuppressWarnings("PHPMD.StaticAccess") */
+    public function editContentImageAction(): Action
+    {
+        return EditContentImageAction::make();
     }
 
     /**

@@ -96,6 +96,13 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'content_operations' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/content-operations.log'),
+            'level' => env('CONTENT_OPERATIONS_LOG_LEVEL', 'info'),
+            'replace_placeholders' => true,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

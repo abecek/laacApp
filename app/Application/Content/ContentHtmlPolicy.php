@@ -22,6 +22,7 @@ final readonly class ContentHtmlPolicy
         'u' => [],
         's' => [],
         'a' => ['href', 'target', 'title'],
+        'img' => ['src', 'alt', 'title', 'data-id', 'width', 'height', 'loading'],
         'blockquote' => [],
         'code' => [],
         'pre' => [],
@@ -42,6 +43,12 @@ final readonly class ContentHtmlPolicy
     public function linkSchemes(): array
     {
         return ['https', 'http', 'mailto'];
+    }
+
+    /** @return list<string> */
+    public function imageSchemes(): array
+    {
+        return ['https', 'http'];
     }
 
     public function maxInputLength(): int

@@ -137,6 +137,15 @@
         text-underline-offset: 0.18em;
     }
 
+    .laac-rich-content img {
+        display: block;
+        width: auto;
+        max-width: 100%;
+        height: auto;
+        margin-block: 1.25rem;
+        border-radius: 0.375rem;
+    }
+
     .laac-rich-content > :first-child {
         margin-top: 0;
     }

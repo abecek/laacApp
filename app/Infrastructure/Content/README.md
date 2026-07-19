@@ -4,6 +4,6 @@
 configured base/fallback locale order, filters effective publication state, and maps persistence records to public
 DTOs. `SystemSeoPageProvider` and `ContentSeoPageProvider` expose canonical localized URL records for the shared SEO
 catalog. `EloquentSystemSeoMetadataReader` supplies localized, fallback-aware metadata for public system pages. Rich
-HTML is sanitized before persistence and rendered through the shared application renderer; future media storage belongs
-in a separate infrastructure adapter. Sanitization retains only the editor's allowlisted text alignment values from
-inline styles and removes unrelated CSS.
+HTML is sanitized before persistence and rendered through the shared application renderer. CMS images use Laravel's
+configured public filesystem disk and randomized filenames inside the dedicated content-media directory. Sanitization
+retains only managed image references and the editor's allowlisted text alignment values while removing unrelated CSS.

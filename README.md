@@ -14,7 +14,8 @@ The current application includes:
 - admin management for admin users, roles, permissions, public-user moderation, and support tickets;
 - manual public-account suspension with isolated external-security-reporter support access;
 - public `en`/`pl`/`br` locale routing, a persistent language switcher, and canonical language metadata;
-- localized News/Changelog CMS editing with publication workflow, sanitized rich text, preview, SEO metadata, and a sitemap-ready page catalog;
+- localized News/Changelog CMS editing with publication workflow, sanitized rich text, managed image uploads, preview,
+  SEO metadata, and a sitemap-ready page catalog;
 - scheduled recovery-key activation, login-history retention, support auto-close, and attachment retention;
 - separate `app` and `game` database connections. Real TFS provisioning and game-account synchronization remain
   intentionally deferred.
@@ -40,6 +41,7 @@ bin/up --build
 bin/composer install
 bin/artisan key:generate
 bin/artisan migrate
+bin/artisan storage:link
 bin/npm install
 bin/build
 ```

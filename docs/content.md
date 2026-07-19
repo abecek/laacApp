@@ -97,7 +97,7 @@ the server and stored as HTML:
 - `html` is rendered only through the shared `ContentBodyRenderer` after `ContentHtmlSanitizer` has removed unsafe
   elements, attributes, and URL schemes.
 
-The rich editor supports headings, lists, quotes, code, links, horizontal rules, and controlled text alignment. Only
+The rich editor supports headings, lists, quotes, code, links, horizontal rules, managed images, and controlled text alignment. Only
 the `text-align` values emitted by the editor are retained from inline styles; unrelated CSS and event attributes are
 discarded. Public CSS supplies explicit typography for this sanitized markup. The featured homepage item shows its
 plain excerpt while collapsed and the complete rendered body while expanded, so HTML is never truncated inside a tag.
@@ -117,24 +117,67 @@ save/render sanitization. The currently allowed elements are:
 
 ```text
 p, h1, h2, h3, h4, h5, h6, strong, em, u, s, a, blockquote,
-code, pre, ul, ol, li, hr, br
+code, pre, ul, ol, li, img, hr, br
 ```
 
 `Apply source` rejects every other element with a field-level error that names the unsupported tags and leaves the
 modal open. Element matching is case-insensitive. Escaped text such as `&lt;script&gt;` is content, not an HTML element,
 and is therefore not rejected as a tag.
 
-Allowed attributes are deliberately narrower than the element list: links may use `href`, `target`, and `title`, and
-ordered lists may use `start`. The controlled `style` attribute is supported only on paragraphs and headings and keeps
-only `text-align` values accepted by `ContentTextAlignStyleSanitizer`. Relative links and `http`, `https`, and `mailto`
-schemes are allowed. Event attributes, unrelated CSS, unsupported attributes, and unsupported URL schemes are removed
-by `ContentHtmlSanitizer` when the entry is saved. The shared policy also owns the 500,000-character input limit.
+Allowed attributes are deliberately narrower than the element list: links may use `href`, `target`, and `title`, ordered
+lists may use `start`, and images may use `src`, `alt`, `title`, `data-id`, `width`, `height`, and `loading`. The controlled
+`style` attribute is supported only on paragraphs and headings and keeps only `text-align` values accepted by
+`ContentTextAlignStyleSanitizer`. Relative links and `http`, `https`, and `mailto` link schemes are allowed; media URLs
+use only `http` or `https`. Event attributes, unrelated CSS, unsupported attributes, and unsupported URL schemes are
+removed when the entry is saved. An `<img>` is retained only when its `data-id` belongs to the configured managed media
+directory. Its public `src` is rebuilt from that stable path, so hand-written external images and tracking pixels are
+removed even though `<img>` itself is an allowed editor element. The shared policy also owns the 500,000-character input
+limit.
 
 When editor capabilities change, update `ContentHtmlPolicy` and its tests first; do not introduce a separate tag list
 in a Filament resource, validation rule, renderer, or Blade template.
 
 Public views must never render stored HTML directly without that renderer. Content bodies are also excluded from admin
 audit context.
+
+## Content Media
+
+Milestone 9.1.3 adds an **Insert or edit image** action to each localized Body editor. It requires the existing content
+create/update permission, accepts JPEG, PNG, and WebP files, rejects SVG and other types, enforces the configured size
+limit, and requires alternative text. Filament keeps a selected file temporary until the ordinary entry Save/Create
+action succeeds. The final filename is randomized and the saved HTML keeps a stable `data-id` path below the dedicated
+managed directory; the active filesystem disk generates the public URL. Public rendering remains responsive through
+the theme's `.laac-rich-content img` rules.
+
+The default storage configuration is:
+
+```dotenv
+CONTENT_MEDIA_ENABLED=true
+CONTENT_MEDIA_DISK=public
+CONTENT_MEDIA_DIRECTORY=content/media
+CONTENT_MEDIA_MAX_FILE_SIZE_KB=5120
+```
+
+The `public` disk requires `bin/artisan storage:link` for the default local filesystem driver. Production must keep the
+configured disk durable across releases. Do not point the content directory at support attachments or another domain's
+files.
+
+Removing or replacing an image does not delete its old file during the editor request. A separate bounded cleanup scans
+all saved translation bodies and deletes only managed files with no reference older than the grace period. References
+owned by soft-deleted entries count as live, preserving media for restoration. Recently abandoned uploads are protected
+by the same grace period. Cleanup is intentionally opt-in:
+
+```dotenv
+CONTENT_MEDIA_ORPHAN_CLEANUP_ENABLED=false
+CONTENT_MEDIA_ORPHAN_CLEANUP_SCHEDULE="30 3 * * *"
+CONTENT_MEDIA_ORPHAN_GRACE_SECONDS=86400
+CONTENT_MEDIA_ORPHAN_CLEANUP_BATCH_SIZE=100
+```
+
+When enabled, Laravel Scheduler runs `content:media:delete-orphans` without overlapping. The command can also be run
+through `bin/artisan content:media:delete-orphans`; it is a no-op while disabled. Batch summaries, deleted paths, and
+failures go to `storage/logs/content-operations.log`. Because cleanup deletes public files permanently, keep the grace
+period non-trivial, verify backups/storage lifecycle independently, and test configuration changes before enabling it.
 
 ## Admin Editor
 
@@ -210,10 +253,8 @@ Content does not introduce a second competing locale configuration.
 
 ## Deferred Milestones
 
-The following editor extensions are provisionally planned before the Server Rules migration:
+The following editor extension is provisionally planned before the Server Rules migration:
 
-- **Milestone 9.1.3 — Content Media:** authorized image uploads, validation, storage, public delivery, retention, and
-  orphan cleanup;
 - **Milestone 9.1.4 — Limited Rich Excerpts:** replace the plain excerpt input with a deliberately restricted rich-text
   editor. Excerpts may support basic inline emphasis and links, but must not become a second full article body. Public
   lists must render them through a dedicated sanitizer/renderer, while SEO descriptions must always receive normalized
@@ -221,7 +262,6 @@ The following editor extensions are provisionally planned before the Server Rule
 
 The current CMS deliberately does not add:
 
-- rich-editor media uploads and attachment storage;
 - rich-text excerpts;
 - public CMS Page routes;
 - slug history and redirects;

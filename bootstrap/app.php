@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Application\Content\Exceptions\PublicPostNotFoundException;
 use App\Console\Commands\Account\ActivatePendingRecoveryKeyChangesCommand;
 use App\Console\Commands\Admin\CreateAdminUserCommand;
+use App\Console\Commands\Content\DeleteOrphanedContentMediaCommand;
 use App\Console\Commands\Support\ApplySupportAttachmentRetentionCommand;
 use App\Console\Commands\Support\AutoCloseResolvedSupportTicketsCommand;
 use App\Http\Middleware\AssignCorrelationId;
@@ -27,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withCommands([
         ActivatePendingRecoveryKeyChangesCommand::class,
         CreateAdminUserCommand::class,
+        DeleteOrphanedContentMediaCommand::class,
         AutoCloseResolvedSupportTicketsCommand::class,
         ApplySupportAttachmentRetentionCommand::class,
     ])

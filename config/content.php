@@ -8,4 +8,18 @@ return [
         'news_per_page' => env('CONTENT_NEWS_PER_PAGE', 10),
         'changelog_per_page' => env('CONTENT_CHANGELOG_PER_PAGE', 10),
     ],
+
+    'media' => [
+        'enabled' => env('CONTENT_MEDIA_ENABLED', true),
+        'disk' => env('CONTENT_MEDIA_DISK', 'public'),
+        'directory' => env('CONTENT_MEDIA_DIRECTORY', 'content/media'),
+        'accepted_mime_types' => ['image/jpeg', 'image/png', 'image/webp'],
+        'max_file_size_kb' => env('CONTENT_MEDIA_MAX_FILE_SIZE_KB', 5120),
+        'orphan_cleanup' => [
+            'enabled' => env('CONTENT_MEDIA_ORPHAN_CLEANUP_ENABLED', false),
+            'schedule' => env('CONTENT_MEDIA_ORPHAN_CLEANUP_SCHEDULE', '30 3 * * *'),
+            'grace_seconds' => env('CONTENT_MEDIA_ORPHAN_GRACE_SECONDS', 86400),
+            'batch_size' => env('CONTENT_MEDIA_ORPHAN_CLEANUP_BATCH_SIZE', 100),
+        ],
+    ],
 ];

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Application\Auth\AdminAuthConfiguration;
 use App\Application\Auth\PublicAuthConfiguration;
+use App\Application\Content\ContentMediaConfiguration;
 use App\Application\Support\SupportConfiguration;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -16,6 +17,7 @@ Artisan::command('inspire', function () {
 $supportConfig = app(SupportConfiguration::class);
 $authConfig = app(PublicAuthConfiguration::class);
 $adminAuthConfig = app(AdminAuthConfiguration::class);
+$contentMediaConfig = app(ContentMediaConfiguration::class);
 
 Schedule::command('accounts:activate-pending-recovery-keys')
     ->cron($authConfig->recoveryKeyChangeSchedule())
@@ -42,5 +44,11 @@ if ($supportConfig->autoCloseResolvedTicketsEnabled()) {
 if ($supportConfig->attachmentRetentionEnabled()) {
     Schedule::command('support:tickets:apply-attachment-retention')
         ->cron($supportConfig->attachmentRetentionSchedule())
+        ->withoutOverlapping();
+}
+
+if ($contentMediaConfig->orphanCleanupEnabled()) {
+    Schedule::command('content:media:delete-orphans')
+        ->cron($contentMediaConfig->orphanCleanupSchedule())
         ->withoutOverlapping();
 }

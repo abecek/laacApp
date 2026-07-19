@@ -9,6 +9,7 @@ composer install --no-dev --optimize-autoloader
 npm ci
 npm run build
 php artisan migrate --force
+php artisan storage:link
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
@@ -25,6 +26,10 @@ The scheduler needs a single cron entry:
 ```cron
 * * * * * cd /path/to/laacApp && php artisan schedule:run >> /dev/null 2>&1
 ```
+
+CMS media uses the explicitly configured public filesystem disk. Deployments must make that disk durable across
+releases and ensure its public URL is served. The default local driver stores files below `storage/app/public`, exposed
+through `public/storage`; object-storage deployments may instead point `CONTENT_MEDIA_DISK` at a public disk.
 
 Game database credentials should be configured through environment variables and may point to a separate MariaDB server.
 

@@ -20,9 +20,13 @@ bin/composer install
 bin/artisan key:generate
 bin/artisan migrate
 bin/artisan db:seed
+bin/artisan storage:link
 ```
 
 Open http://localhost:8080 after the containers are running.
+
+The storage link exposes CMS media kept on the `public` filesystem disk under `/storage`. Running the command again is
+not required while the link exists.
 
 ## Database Seeding Policy
 

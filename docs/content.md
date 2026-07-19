@@ -1,7 +1,8 @@
 # Content System
 
 The Content context stores public CMS data in the Laravel `app` database, never in the TFS/game database. Milestone 9.0
-introduces the localized data and SEO foundation while preserving the existing homepage, News, and Changelog UI.
+introduced the localized data and SEO foundation. Milestone 9.1 adds the protected News/Changelog editor, categories,
+preview, and system-page SEO administration while preserving the existing public URLs.
 
 ## Public Content
 
@@ -12,7 +13,7 @@ Implemented public reads include:
 - localized detail routes under the public locale prefix;
 - draft, scheduled, and published workflow filtering;
 - requested-locale lookup with base/fallback resolution;
-- escaped `plain_text` body rendering.
+- escaped `plain_text` and sanitized `html` body rendering.
 
 The default locale remains unprefixed. Existing English slugs were migrated unchanged, so current public URLs continue
 to resolve after the schema migration. CMS-owned slugs are localized even though framework-owned route segments remain
@@ -78,17 +79,37 @@ still allowing crawlers to follow the canonical destination.
 - `published` requires a non-future `published_at`;
 - effective visibility does not depend on a cron changing the stored status.
 
-Future admin write actions must validate transitions through `ContentPublicationPolicy`. Public queries use the shared
-`effectivelyPublished` persistence scope.
+Admin write actions validate transitions through `ContentPublicationPolicy`. Public queries use the shared
+`effectivelyPublished` persistence scope. Changing a draft to `published` or `scheduled` requires the separate
+`content.publish` permission. Once an entry is effectively public, its localized slugs stay locked until a future slug
+history and redirect mechanism is implemented.
 
 ## Body Formats
 
-Existing content remains escaped plain text. The `body_format` field prepares the model for the Filament RichEditor:
+Existing migrated content remains escaped plain text. Content saved through the Filament RichEditor is sanitized on
+the server and stored as HTML:
 
 - `plain_text` is rendered with escaped Blade output and preserved line breaks;
-- `html` is reserved for content processed by the future shared sanitizer/renderer.
+- `html` is rendered only through the shared `ContentBodyRenderer` after `ContentHtmlSanitizer` has removed unsafe
+  elements, attributes, and URL schemes.
 
-Public views must never render stored HTML directly without that renderer.
+Public views must never render stored HTML directly without that renderer. Content bodies are also excluded from admin
+audit context.
+
+## Admin Editor
+
+Filament exposes three permission-protected areas under the stable configured admin path:
+
+- **Content Entries** manages News and Changelog drafts, scheduling, publishing, localized EN/PL/BR copy, rich text,
+  per-translation SEO data, soft deletion, and restoration;
+- **Content Categories** manages localized categories scoped permanently to News or Changelog;
+- **SEO Pages** edits indexability and localized title/description for code-owned system routes without allowing route
+  keys or paths to be changed;
+- **SEO Catalog** is a read-only inventory of currently indexable canonical URLs that a future sitemap job will consume.
+
+An empty optional locale tab does not create a translation. A started translation must contain both title and slug.
+Entry/category type cannot be changed after creation. Preview links are temporary signed admin URLs, require
+`content.view`, render the real public theme, and always send both HTML and HTTP `noindex, nofollow` directives.
 
 ## SEO Registry
 
@@ -111,7 +132,8 @@ copy. `DatabaseSeeder` runs this safe system seeder; `ContentDemoSeeder` remains
 - effectively published, indexable content translations.
 
 Each result contains its source, locale, canonical URL, real language alternates, SEO title/description, and `lastmod`
-source timestamp. No XML is generated in Milestone 9.0. A future sitemap command and cron will serialize this catalog.
+source timestamp. The SEO Catalog admin page displays the same results. No XML is generated yet; a future sitemap
+command and cron will serialize this catalog.
 
 `noindex` content is not eligible for the sitemap. The admin UI should normally present indexing as one coherent
 decision instead of allowing `noindex` content to remain in the sitemap.
@@ -144,15 +166,12 @@ Content does not introduce a second competing locale configuration.
 
 ## Deferred Milestones
 
-Milestone 9.0 deliberately does not add:
+The current CMS deliberately does not add:
 
-- Filament Content and SEO Pages resources;
 - public CMS Page routes;
-- RichEditor UI or raw HTML rendering;
-- preview tokens;
 - slug history and redirects;
 - sitemap XML, filesystem writes, or scheduler configuration;
 - agreement/Server Rules migration.
 
-Those concerns belong to the following CMS admin, SEO admin, localized frontend, and sitemap milestones. Server Rules
-may reuse the body editor/renderer, but agreement versions retain their dedicated acceptance and versioning domain.
+Those concerns belong to later CMS Page, sitemap, and Server Rules milestones. Server Rules may reuse the body
+editor/renderer, but agreement versions retain their dedicated acceptance and versioning domain.

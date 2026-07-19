@@ -29,4 +29,11 @@ enum AdminPermissionKey: string
     case SupportTicketsAssign = 'support.tickets.assign';
     case SupportTicketsStatusUpdate = 'support.tickets.status.update';
     case SupportTicketsNotesCreate = 'support.tickets.notes.create';
+    case ContentView = 'content.view';
+    case ContentCreate = 'content.create';
+    case ContentUpdate = 'content.update';
+    case ContentPublish = 'content.publish';
+    case ContentDelete = 'content.delete';
+    case ContentSeoView = 'content.seo.view';
+    case ContentSeoUpdate = 'content.seo.update';
 }

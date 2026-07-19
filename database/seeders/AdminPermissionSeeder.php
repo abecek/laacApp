@@ -149,6 +149,41 @@ class AdminPermissionSeeder extends Seeder
                 'name' => 'Create support ticket internal notes',
                 'description' => 'Allows an admin to add internal notes to support tickets.',
             ],
+            [
+                'key' => AdminPermissionKey::ContentView->value,
+                'name' => 'View CMS content',
+                'description' => 'Allows an admin to list and inspect CMS entries and categories.',
+            ],
+            [
+                'key' => AdminPermissionKey::ContentCreate->value,
+                'name' => 'Create CMS content',
+                'description' => 'Allows an admin to create CMS entries and categories.',
+            ],
+            [
+                'key' => AdminPermissionKey::ContentUpdate->value,
+                'name' => 'Update CMS content',
+                'description' => 'Allows an admin to update CMS entries, translations, and categories.',
+            ],
+            [
+                'key' => AdminPermissionKey::ContentPublish->value,
+                'name' => 'Publish CMS content',
+                'description' => 'Allows an admin to publish, schedule, or unpublish CMS entries.',
+            ],
+            [
+                'key' => AdminPermissionKey::ContentDelete->value,
+                'name' => 'Delete CMS content',
+                'description' => 'Allows an admin to soft-delete and restore CMS entries and categories.',
+            ],
+            [
+                'key' => AdminPermissionKey::ContentSeoView->value,
+                'name' => 'View CMS SEO pages',
+                'description' => 'Allows an admin to inspect the system and content SEO registry.',
+            ],
+            [
+                'key' => AdminPermissionKey::ContentSeoUpdate->value,
+                'name' => 'Update CMS SEO pages',
+                'description' => 'Allows an admin to update safe system-page SEO metadata.',
+            ],
         ];
     }
 }

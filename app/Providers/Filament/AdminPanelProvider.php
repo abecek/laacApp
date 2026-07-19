@@ -29,7 +29,7 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 class AdminPanelProvider extends PanelProvider
 {
     /**
-     * Configure the admin-only Filament panel without registering business CRUD resources.
+     * Configure the admin-only Filament panel and discover permission-protected business resources.
      */
     public function panel(Panel $panel): Panel
     {

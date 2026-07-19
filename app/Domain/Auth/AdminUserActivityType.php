@@ -34,4 +34,14 @@ enum AdminUserActivityType: string
     case SupportTicketAssigned = 'support_ticket.assigned';
     case SupportTicketDuplicateLinked = 'support_ticket.duplicate_linked';
     case SupportTicketDuplicateUnlinked = 'support_ticket.duplicate_unlinked';
+    case ContentEntryCreated = 'content_entry.created';
+    case ContentEntryUpdated = 'content_entry.updated';
+    case ContentEntryStatusChanged = 'content_entry.status_changed';
+    case ContentEntryDeleted = 'content_entry.deleted';
+    case ContentEntryRestored = 'content_entry.restored';
+    case ContentCategoryCreated = 'content_category.created';
+    case ContentCategoryUpdated = 'content_category.updated';
+    case ContentCategoryDeleted = 'content_category.deleted';
+    case ContentCategoryRestored = 'content_category.restored';
+    case SeoPageUpdated = 'seo_page.updated';
 }

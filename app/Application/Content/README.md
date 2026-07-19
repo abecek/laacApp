@@ -6,4 +6,6 @@ SEO metadata, indexability, and translation update time without leaking Eloquent
 
 `SeoPageCatalog` aggregates system-route and CMS-content providers into the read contract intended for the future SEO
 admin inventory and sitemap generator. It exposes only canonical, indexable, actually translated URLs; a displayed
-fallback does not create a synthetic sitemap locale.
+fallback does not create a synthetic sitemap locale. `ContentEntryEditor`, `ContentCategoryEditor`, and
+`SystemSeoPageEditor` own permission checks, validation, transactions, sanitization, and safe audit events for the
+Filament write side. `SystemSeoMetadataReaderInterface` keeps public layout metadata independent of Eloquent.

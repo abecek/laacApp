@@ -1,0 +1,324 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Admin;
+
+use App\Application\Content\ContentEntryEditor;
+use App\Domain\Auth\AdminPermissionKey;
+use App\Domain\Auth\AdminRoleKey;
+use App\Domain\Auth\AdminUserActivityType;
+use App\Domain\Content\ContentBodyFormat;
+use App\Domain\Content\ContentStatus;
+use App\Domain\Content\ContentType;
+use App\Filament\Pages\SeoCatalog;
+use App\Filament\Resources\ContentCategories\Pages\CreateContentCategory;
+use App\Filament\Resources\ContentEntries\Pages\CreateContentEntry;
+use App\Filament\Resources\ContentEntries\Pages\EditContentEntry;
+use App\Filament\Resources\ContentEntries\Pages\ListContentEntries;
+use App\Filament\Resources\SeoPages\Pages\EditSeoPage;
+use App\Models\AdminUser;
+use App\Models\Auth\AdminPermission;
+use App\Models\Auth\AdminRole;
+use App\Models\Auth\AdminUserActivityEvent;
+use App\Models\Content\ContentCategory;
+use App\Models\Content\ContentEntry;
+use App\Models\Content\SeoPage;
+use Database\Seeders\AdminRoleSeeder;
+use Database\Seeders\SeoPageSeeder;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\URL;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class ContentEditorResourceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(AdminRoleSeeder::class);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+    }
+
+    public function test_content_permissions_are_seeded_and_protect_the_resource(): void
+    {
+        foreach ([
+            AdminPermissionKey::ContentView,
+            AdminPermissionKey::ContentCreate,
+            AdminPermissionKey::ContentUpdate,
+            AdminPermissionKey::ContentPublish,
+            AdminPermissionKey::ContentDelete,
+            AdminPermissionKey::ContentSeoView,
+            AdminPermissionKey::ContentSeoUpdate,
+        ] as $permission) {
+            $this->assertDatabaseHas('admin_permissions', ['key' => $permission->value], 'app');
+        }
+
+        $this->actingAs($this->superAdmin(), 'admin');
+        Livewire::test(ListContentEntries::class)->assertOk();
+
+        $this->actingAs($this->adminWithPermissions([AdminPermissionKey::AdminAccess]), 'admin');
+        $this->get('/admin/content-entries')->assertForbidden();
+    }
+
+    public function test_filament_creates_localized_draft_and_sanitizes_rich_html(): void
+    {
+        $admin = $this->superAdmin();
+        $this->actingAs($admin, 'admin');
+
+        Livewire::test(CreateContentEntry::class)
+            ->fillForm($this->entryData())
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $entry = ContentEntry::query()->with('translations')->sole();
+        $english = $entry->translations->firstWhere('locale', 'en');
+        $polish = $entry->translations->firstWhere('locale', 'pl');
+
+        $this->assertNotNull($english);
+        $this->assertNotNull($polish);
+        $this->assertSame(ContentStatus::Draft, $entry->status);
+        $this->assertSame(ContentBodyFormat::Html, $english->body_format);
+        $this->assertStringContainsString('<p>Safe body</p>', (string) $english->body);
+        $this->assertStringNotContainsString('<script', (string) $english->body);
+        $this->assertStringNotContainsString('onclick', (string) $english->body);
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $admin->getKey(),
+            'activity_type' => AdminUserActivityType::ContentEntryCreated->value,
+            'target_type' => 'content_entry',
+            'target_id' => $entry->getKey(),
+        ], 'app');
+
+        $audit = AdminUserActivityEvent::query()->latest('id')->firstOrFail();
+        $this->assertStringNotContainsString('Safe body', (string) json_encode($audit->context));
+        $this->get('/news/editor-created-news')->assertNotFound();
+    }
+
+    public function test_filament_publishes_content_and_public_renderer_keeps_html_safe(): void
+    {
+        $this->withoutVite();
+        $admin = $this->superAdmin();
+        $this->actingAs($admin, 'admin');
+        $entry = app(ContentEntryEditor::class)->save($admin, null, $this->entryData());
+        $data = $this->entryData();
+        $data['status'] = ContentStatus::Published->value;
+        $data['published_at'] = now()->subMinute()->format('Y-m-d H:i:s');
+
+        Livewire::test(EditContentEntry::class, ['record' => $entry->getKey()])
+            ->fillForm($data)
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->get('/news/editor-created-news')
+            ->assertOk()
+            ->assertSee('<title>Editor news SEO</title>', false)
+            ->assertSee('<meta name="description" content="English meta description">', false)
+            ->assertSee('<p>Safe body</p>', false)
+            ->assertDontSee('alert(2)', false)
+            ->assertDontSee('onclick', false);
+        $this->get('/pl/news/wiadomosc-z-edytora')
+            ->assertOk()
+            ->assertSee('Wiadomość z edytora');
+    }
+
+    public function test_categories_are_localized_and_must_match_entry_type(): void
+    {
+        $admin = $this->superAdmin();
+        $this->actingAs($admin, 'admin');
+
+        Livewire::test(CreateContentCategory::class)
+            ->fillForm([
+                'type' => ContentType::News->value,
+                'is_active' => true,
+                'sort_order' => 10,
+                'translations' => [
+                    'en' => ['title' => 'Events', 'slug' => 'events', 'description' => null],
+                    'pl' => ['title' => 'Wydarzenia', 'slug' => 'wydarzenia', 'description' => null],
+                    'br' => ['title' => null, 'slug' => null, 'description' => null],
+                ],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $category = ContentCategory::query()->with('translations')->sole();
+        $this->assertCount(2, $category->translations);
+        $this->assertSame('Wydarzenia', $category->translations->firstWhere('locale', 'pl')?->title);
+
+        $entryData = $this->entryData();
+        $entryData['type'] = ContentType::Changelog->value;
+        $entryData['category_id'] = $category->getKey();
+
+        Livewire::test(CreateContentEntry::class)
+            ->fillForm($entryData)
+            ->call('create')
+            ->assertHasFormErrors(['category_id']);
+    }
+
+    public function test_signed_preview_requires_admin_permission_and_is_never_indexable(): void
+    {
+        $this->withoutVite();
+        $admin = $this->superAdmin();
+        $entry = app(ContentEntryEditor::class)->save($admin, null, $this->entryData());
+        $url = URL::temporarySignedRoute(
+            'admin.content.preview',
+            now()->addMinutes(10),
+            ['entry' => $entry->getKey(), 'locale' => 'en'],
+        );
+
+        $this->actingAs($admin, 'admin')
+            ->get($url)
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertSee('<meta name="robots" content="noindex, nofollow">', false)
+            ->assertSee('Editor created news')
+            ->assertSee('<p>Safe body</p>', false)
+            ->assertDontSee('alert(2)', false)
+            ->assertDontSee('onclick', false);
+
+        $this->get(route('admin.content.preview', ['entry' => $entry, 'locale' => 'en']))
+            ->assertForbidden();
+
+        $restricted = $this->adminWithPermissions([AdminPermissionKey::AdminAccess]);
+        $this->actingAs($restricted, 'admin')->get($url)->assertForbidden();
+    }
+
+    public function test_soft_deleted_content_leaves_public_reads_and_seo_catalog(): void
+    {
+        $admin = $this->superAdmin();
+        $data = $this->entryData();
+        $data['status'] = ContentStatus::Published->value;
+        $data['published_at'] = now()->subMinute()->format('Y-m-d H:i:s');
+        $entry = app(ContentEntryEditor::class)->save($admin, null, $data);
+
+        app(ContentEntryEditor::class)->delete($admin, $entry);
+
+        $this->assertSoftDeleted('content_entries', ['id' => $entry->getKey()], 'app');
+        $this->get('/news/editor-created-news')->assertNotFound();
+
+        $this->actingAs($admin, 'admin');
+        Livewire::test(SeoCatalog::class)
+            ->assertOk()
+            ->assertDontSee('Editor created news');
+
+        app(ContentEntryEditor::class)->restore($admin, $entry);
+        $this->assertDatabaseHas('content_entries', ['id' => $entry->getKey(), 'deleted_at' => null], 'app');
+    }
+
+    public function test_system_seo_metadata_can_be_edited_without_changing_route_identity(): void
+    {
+        $this->withoutVite();
+        $this->seed(SeoPageSeeder::class);
+        $admin = $this->superAdmin();
+        $this->actingAs($admin, 'admin');
+        $page = SeoPage::query()->where('key', 'public.news.index')->firstOrFail();
+
+        Livewire::test(EditSeoPage::class, ['record' => $page->getKey()])
+            ->fillForm([
+                'is_active' => true,
+                'is_indexable' => true,
+                'translations' => [
+                    'en' => ['seo_title' => 'Latest LAAC news', 'meta_description' => 'News description'],
+                    'pl' => ['seo_title' => 'Najnowsze wiadomości LAAC', 'meta_description' => null],
+                    'br' => ['seo_title' => null, 'meta_description' => null],
+                ],
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $page->refresh();
+        $this->assertSame('news.index', $page->route_name);
+        $this->assertDatabaseHas('seo_page_translations', [
+            'seo_page_id' => $page->getKey(),
+            'locale' => 'pl',
+            'seo_title' => 'Najnowsze wiadomości LAAC',
+        ], 'app');
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $admin->getKey(),
+            'activity_type' => AdminUserActivityType::SeoPageUpdated->value,
+            'target_type' => 'seo_page',
+            'target_id' => $page->getKey(),
+        ], 'app');
+        $this->get('/news')
+            ->assertOk()
+            ->assertSee('<title>Latest LAAC news</title>', false)
+            ->assertSee('<meta name="description" content="News description">', false);
+        $this->get('/pl/news')
+            ->assertOk()
+            ->assertSee('<title>Najnowsze wiadomości LAAC</title>', false)
+            ->assertSee('<meta name="description" content="News description">', false);
+    }
+
+    /** @return array<string, mixed> */
+    private function entryData(): array
+    {
+        return [
+            'type' => ContentType::News->value,
+            'status' => ContentStatus::Draft->value,
+            'base_locale' => 'en',
+            'category_id' => null,
+            'published_at' => null,
+            'translations' => [
+                'en' => [
+                    'title' => 'Editor created news',
+                    'slug' => 'editor-created-news',
+                    'excerpt' => 'English excerpt',
+                    'body' => '<p onclick="alert(1)">Safe body</p><script>alert(2)</script>',
+                    'seo_title' => 'Editor news SEO',
+                    'meta_description' => 'English meta description',
+                    'is_indexable' => true,
+                ],
+                'pl' => [
+                    'title' => 'Wiadomość z edytora',
+                    'slug' => 'wiadomosc-z-edytora',
+                    'excerpt' => 'Polski skrót',
+                    'body' => '<p>Polska treść</p>',
+                    'seo_title' => null,
+                    'meta_description' => null,
+                    'is_indexable' => true,
+                ],
+                'br' => [
+                    'title' => null,
+                    'slug' => null,
+                    'excerpt' => null,
+                    'body' => null,
+                    'seo_title' => null,
+                    'meta_description' => null,
+                    'is_indexable' => false,
+                ],
+            ],
+        ];
+    }
+
+    private function superAdmin(): AdminUser
+    {
+        $admin = AdminUser::factory()->create();
+        $admin->roles()->attach(
+            AdminRole::query()->where('key', AdminRoleKey::SuperAdmin->value)->valueOrFail('id'),
+        );
+
+        return $admin;
+    }
+
+    /** @param list<AdminPermissionKey> $permissions */
+    private function adminWithPermissions(array $permissions): AdminUser
+    {
+        $role = AdminRole::query()->create([
+            'key' => 'content-test-'.str()->random(8),
+            'name' => 'Content test role',
+            'description' => null,
+        ]);
+        $role->permissions()->attach(
+            AdminPermission::query()
+                ->whereIn('key', array_map(fn (AdminPermissionKey $permission): string => $permission->value, $permissions))
+                ->pluck('id')
+                ->all(),
+        );
+        $admin = AdminUser::factory()->create();
+        $admin->roles()->attach($role);
+
+        return $admin;
+    }
+}

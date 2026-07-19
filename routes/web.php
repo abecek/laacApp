@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Application\Admin\AdminPanelPath;
 use App\Application\Localization\PublicLocaleRegistry;
 use App\Http\Controllers\Admin\AdminActivationController;
+use App\Http\Controllers\Admin\Content\AdminContentPreviewController;
 use App\Http\Controllers\Admin\Support\AdminSupportTicketAttachmentPreviewController;
 use App\Http\Controllers\Public\Account\PublicAccountAgreementAcceptController;
 use App\Http\Controllers\Public\Account\PublicAccountAgreementController;
@@ -218,3 +219,9 @@ Route::get(
 )
     ->middleware('auth:admin')
     ->name('admin.support-attachments.preview');
+Route::get(
+    '/'.$adminPanelPath.'/content-preview/{entry}/{locale}',
+    AdminContentPreviewController::class,
+)
+    ->middleware(['auth:admin', 'signed'])
+    ->name('admin.content.preview');

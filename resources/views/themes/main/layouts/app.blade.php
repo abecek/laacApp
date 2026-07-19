@@ -13,7 +13,10 @@
             <meta name="robots" content="{{ $publicLocalization['robots'] }}">
         @endif
 
-        <title>{{ config('app.name', 'LAAC Account Maker') }}</title>
+        <title>{{ $publicLocalization['seo_title'] ?? config('app.name', 'LAAC Account Maker') }}</title>
+        @if ($publicLocalization['meta_description'] ?? null)
+            <meta name="description" content="{{ $publicLocalization['meta_description'] }}">
+        @endif
         <link rel="icon" href="{{ asset('favicon.svg') }}?v=20260703" type="image/svg+xml">
 
         @if ($publicLocalization['canonical'] ?? null)

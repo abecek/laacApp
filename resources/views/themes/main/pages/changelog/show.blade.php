@@ -18,6 +18,7 @@
 
     @include('themes.main.partials.content.body', [
         'body' => $post->body,
+        'bodyFormat' => $post->localization->bodyFormat,
         'emptyMessage' => 'No body content has been prepared for this changelog entry yet.',
     ])
 

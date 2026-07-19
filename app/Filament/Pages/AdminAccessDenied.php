@@ -98,6 +98,8 @@ class AdminAccessDenied extends Page
             AdminPermissionKey::AdminUsersView,
             AdminPermissionKey::AdminRolesView,
             AdminPermissionKey::AdminPermissionsView,
+            AdminPermissionKey::ContentView,
+            AdminPermissionKey::ContentSeoView,
         ];
     }
 }

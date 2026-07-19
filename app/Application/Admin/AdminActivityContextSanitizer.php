@@ -29,6 +29,10 @@ class AdminActivityContextSanitizer
         'to_priority',
         'to_status',
         'category',
+        'base_locale',
+        'content_type',
+        'locales',
+        'seo_page_key',
     ];
 
     /**

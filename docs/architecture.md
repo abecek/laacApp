@@ -234,8 +234,15 @@ The Content context stores language-independent `content_entries` separately fro
 reads resolve the requested locale, persisted base locale, and configured fallback in that order while retaining the
 difference between real translations and displayed fallback copy. `SeoPageCatalog` aggregates seeded system routes and
 published/indexable content translations into canonical URL records with real alternates and update timestamps. This
-catalog is the source contract for the future SEO admin list and sitemap generator; Milestone 9.0 does not generate XML
-or schedule sitemap jobs.
+catalog is the source contract for the future sitemap generator and Milestone 9.1 exposes it through a read-only SEO
+Catalog admin page. Sitemap XML generation and scheduling remain deferred.
+
+Filament Content Entries, Content Categories, and SEO Pages resources remain UI adapters. Their writes delegate to
+application editors that own granular admin authorization, validation, application-database transactions, rich-HTML
+sanitization, publication policy, soft deletion/restoration, and safe semantic audit events. Public HTML goes through a
+shared renderer. Temporary signed previews require the admin guard and content permission, use the public theme, and are
+always excluded from indexing. Seeded system-route identity remains code-owned even when admins edit its localized SEO
+copy.
 
 Filament/admin routes, activation links, health checks, and framework endpoints stay outside public locale prefixes.
 Public locale cookies do not set the admin panel language. Future admin localization remains account-preference based

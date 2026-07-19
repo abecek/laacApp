@@ -14,6 +14,7 @@
                 {{ __('Online players: placeholder') }}
             </div>
 
+            @unless ($publicLocalization['is_preview'] ?? false)
             <details class="group relative">
                 <summary
                     class="flex cursor-pointer list-none items-center gap-2 rounded border border-stone-700 px-3 py-1
@@ -46,6 +47,7 @@
                     @endforeach
                 </div>
             </details>
+            @endunless
         </div>
     </div>
 </nav>

@@ -9,11 +9,13 @@ use App\Application\Auth\Listeners\RecordAdminUserLoginEvent;
 use App\Application\Auth\Listeners\SendPublicUserEmailVerificationListener;
 use App\Application\Content\PublicPostReaderInterface;
 use App\Application\Content\SeoPageCatalog;
+use App\Application\Content\SystemSeoMetadataReaderInterface;
 use App\Domain\GameAccount\GameAccountProvisionerInterface;
 use App\Domain\Theme\ThemeViewResolverInterface;
 use App\Http\Middleware\SetPublicLocale;
 use App\Infrastructure\Content\ContentSeoPageProvider;
 use App\Infrastructure\Content\EloquentPublicPostReader;
+use App\Infrastructure\Content\EloquentSystemSeoMetadataReader;
 use App\Infrastructure\Content\SystemSeoPageProvider;
 use App\Infrastructure\GameAccount\NullGameAccountProvisioner;
 use App\Infrastructure\Theme\BladeThemeViewResolver;
@@ -36,6 +38,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->scoped(CorrelationContext::class);
         $this->app->bind(PublicPostReaderInterface::class, EloquentPublicPostReader::class);
+        $this->app->bind(SystemSeoMetadataReaderInterface::class, EloquentSystemSeoMetadataReader::class);
         $this->app->bind(SeoPageCatalog::class, fn (): SeoPageCatalog => new SeoPageCatalog([
             $this->app->make(SystemSeoPageProvider::class),
             $this->app->make(ContentSeoPageProvider::class),

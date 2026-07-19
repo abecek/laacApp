@@ -2,7 +2,7 @@
 
 Milestone 6.0 introduced the Filament admin foundation. Subsequent milestones added admin-user invitations,
 role/permission management, public-user inspection and moderation, support ticket administration, recovery-key change
-cancellation, and manual public-account suspension. Settings UI, content CRUD, rich editors, admin 2FA, direct
+cancellation, manual public-account suspension, and localized News/Changelog content editing. Settings UI, admin 2FA, direct
 recovery-key disclosure or replacement, and game database administration remain outside the current scope.
 
 ## Panel Path
@@ -84,6 +84,13 @@ The initial stable permission keys are:
 - `support.tickets.assign`
 - `support.tickets.status.update`
 - `support.tickets.notes.create`
+- `content.view`
+- `content.create`
+- `content.update`
+- `content.publish`
+- `content.delete`
+- `content.seo.view`
+- `content.seo.update`
 
 `super_admin` bypasses granular permission checks in application helpers. It grants every current and future
 permission by role key, without requiring matching rows in `admin_permission_admin_role`. Future milestones should keep
@@ -393,13 +400,39 @@ email address. If there is an open recovery-key email-change security report for
 receives a suspension notice with a tokenized link to the external security reporter support thread. This keeps the
 reporting mailbox in the loop without exposing that thread through the potentially compromised account session.
 
+## Content And SEO Administration
+
+Milestone 9.1 adds protected Filament navigation for **Content Entries**, **Content Categories**, **SEO Pages**, and the
+read-only **SEO Catalog**. These resources always remain under `ADMIN_PANEL_PATH`; public language prefixes never apply
+to admin URLs.
+
+The editor supports localized EN/PL/BR News and Changelog content, categories, draft/published/scheduled workflow,
+server-sanitized RichEditor HTML, per-translation SEO metadata and indexability, soft deletion/restoration, and a signed
+preview rendered with the public theme. Preview requires an authenticated admin with `content.view`, expires after ten
+minutes, and is always `noindex, nofollow`. Published slugs are locked until redirect history exists.
+
+Granular permissions are:
+
+- `content.view`, `content.create`, and `content.update` for ordinary editorial work;
+- `content.publish` for publication-state changes;
+- `content.delete` for soft deletion and restoration;
+- `content.seo.view` and `content.seo.update` for system SEO records and the catalog.
+
+System SEO route identity is code-owned: admins may edit activation, indexability, and localized title/description, but
+cannot create, delete, or rename the seeded route record. Public system-page titles and descriptions resolve the current
+locale and then fall back to the configured fallback locale. The SEO Catalog lists only active/indexable system routes
+and effectively published/indexable real content translations; it is the future sitemap input, not an XML generator.
+
+Content changes create semantic admin activity events for entry/category create, update, status change, delete, restore,
+and system SEO update. Audit context contains identifiers, content type, locales, status transitions, and changed field
+names only. It never stores article bodies or other raw editor payloads.
+
 ## Deferred Work
 
 The current admin panel still defers:
 
 - game database or TFS administration,
 - settings UI,
-- rich text editing,
 - email template editing,
 - admin 2FA,
 - admin panel localization. A future implementation should store the selected locale in the administrator's account

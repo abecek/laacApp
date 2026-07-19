@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Localization;
 
 use App\Application\Content\Data\PublicPostDetailData;
+use App\Application\Content\SystemSeoMetadataReaderInterface;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
@@ -15,6 +16,7 @@ final readonly class PublicLocalizationViewData
         private PublicLocaleRegistry $locales,
         private PublicLocalizedUrlGenerator $urls,
         private Repository $config,
+        private SystemSeoMetadataReaderInterface $seoMetadata,
     ) {}
 
     /**
@@ -25,6 +27,10 @@ final readonly class PublicLocalizationViewData
     public function forRequest(Request $request, string $activeLocale): array
     {
         $isIndexable = $this->isIndexableRequest($request);
+        $routeName = $this->baseRouteName($request);
+        $seo = is_string($routeName)
+            ? $this->seoMetadata->forRoute($routeName, $activeLocale)
+            : null;
 
         return [
             'active' => [
@@ -35,6 +41,8 @@ final readonly class PublicLocalizationViewData
             'canonical' => $isIndexable ? $this->urls->forRequest($request, $activeLocale) : null,
             'alternates' => $isIndexable ? $this->alternates($request) : [],
             'robots' => $isIndexable ? null : 'noindex, nofollow',
+            'seo_title' => $seo?->title,
+            'meta_description' => $seo?->description,
         ];
     }
 
@@ -69,6 +77,8 @@ final readonly class PublicLocalizationViewData
         $viewData['robots'] = $content->localization->isFallback
             ? 'noindex, follow'
             : ($content->localization->seo->isIndexable ? null : 'noindex, follow');
+        $viewData['seo_title'] = $content->localization->seo->title ?: $content->title;
+        $viewData['meta_description'] = $content->localization->seo->description ?: $content->excerpt;
 
         return $viewData;
     }
@@ -155,15 +165,25 @@ final readonly class PublicLocalizationViewData
 
     private function isIndexableRequest(Request $request): bool
     {
-        $route = $request->route();
-        $routeName = $route instanceof Route ? $route->getName() : null;
-        $routeName = is_string($routeName) && str_starts_with($routeName, 'localized.')
-            ? substr($routeName, strlen('localized.'))
-            : $routeName;
+        $routeName = $this->baseRouteName($request);
         $indexableRoutes = $this->config->get('public-localization.indexable_routes', []);
 
         return is_string($routeName)
             && is_array($indexableRoutes)
             && in_array($routeName, $indexableRoutes, true);
+    }
+
+    private function baseRouteName(Request $request): ?string
+    {
+        $route = $request->route();
+        $routeName = $route instanceof Route ? $route->getName() : null;
+
+        if (! is_string($routeName)) {
+            return null;
+        }
+
+        return str_starts_with($routeName, 'localized.')
+            ? substr($routeName, strlen('localized.'))
+            : $routeName;
     }
 }

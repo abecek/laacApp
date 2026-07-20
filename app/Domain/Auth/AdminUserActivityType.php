@@ -43,5 +43,7 @@ enum AdminUserActivityType: string
     case ContentCategoryUpdated = 'content_category.updated';
     case ContentCategoryDeleted = 'content_category.deleted';
     case ContentCategoryRestored = 'content_category.restored';
+    case SeoPageCreated = 'seo_page.created';
     case SeoPageUpdated = 'seo_page.updated';
+    case SeoPageDeleted = 'seo_page.deleted';
 }

@@ -5,12 +5,18 @@ declare(strict_types=1);
 namespace App\Filament\Resources\SeoPages;
 
 use App\Application\Admin\AdminPermissionChecker;
+use App\Application\Content\ManualSeoPageEditor;
 use App\Application\Localization\PublicLocaleRegistry;
 use App\Domain\Auth\AdminPermissionKey;
+use App\Domain\Content\SeoPageSource;
+use App\Filament\Resources\SeoPages\Pages\CreateSeoPage;
 use App\Filament\Resources\SeoPages\Pages\EditSeoPage;
 use App\Filament\Resources\SeoPages\Pages\ListSeoPages;
+use App\Models\AdminUser;
 use App\Models\Content\SeoPage;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -39,20 +45,52 @@ class SeoPageResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Content';
 
-    protected static ?string $navigationLabel = 'System SEO Pages';
+    protected static ?string $navigationLabel = 'SEO Pages';
 
     protected static ?int $navigationSort = 40;
 
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make('System route')
+            Section::make('SEO page')
                 ->columns(2)
                 ->schema([
-                    TextInput::make('key')->disabled()->dehydrated(false),
-                    TextInput::make('route_name')->disabled()->dehydrated(false),
-                    Toggle::make('is_active')->required(),
-                    Toggle::make('is_indexable')->required(),
+                    TextInput::make('source')
+                        ->default(SeoPageSource::Manual->value)
+                        ->disabled()
+                        ->dehydrated(false)
+                        ->visibleOn('edit'),
+                    TextInput::make('key')
+                        ->label('Registry key')
+                        ->helperText('Stable technical identifier, for example public.downloads.')
+                        ->required()
+                        ->maxLength(255)
+                        ->regex('/^[a-z0-9]+(?:[._-][a-z0-9]+)*$/')
+                        ->unique(table: SeoPage::class, column: 'key', ignoreRecord: true)
+                        ->disabledOn('edit')
+                        ->dehydrated(),
+                    TextInput::make('route_name')
+                        ->label('Code-owned route name')
+                        ->disabled()
+                        ->dehydrated(false)
+                        ->visible(fn (?SeoPage $record): bool => $record?->source === SeoPageSource::System),
+                    TextInput::make('path')
+                        ->label('Existing public path')
+                        ->placeholder('/downloads')
+                        ->helperText('Registers an existing default-language path. It does not create a page or route.')
+                        ->required(fn (?SeoPage $record): bool => $record === null)
+                        ->maxLength(255)
+                        ->regex('/^\/[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*\/?$/')
+                        ->unique(table: SeoPage::class, column: 'path', ignoreRecord: true)
+                        ->disabledOn('edit')
+                        ->dehydrated()
+                        ->visible(fn (?SeoPage $record): bool => $record === null
+                            || $record->source === SeoPageSource::Manual),
+                    Toggle::make('is_active')->default(true)->required(),
+                    Toggle::make('is_indexable')
+                        ->default(false)
+                        ->helperText('Enable only after the public path and all intended localized variants exist.')
+                        ->required(),
                 ]),
             Tabs::make('SEO translations')
                 ->tabs(self::translationTabs())
@@ -64,8 +102,10 @@ class SeoPageResource extends Resource
     {
         return $table
             ->columns([
+                TextColumn::make('source')->badge()->sortable(),
                 TextColumn::make('key')->searchable()->sortable(),
                 TextColumn::make('route_name')->searchable(),
+                TextColumn::make('path')->searchable(),
                 TextColumn::make('is_active')->badge()->sortable(),
                 TextColumn::make('is_indexable')->badge()->sortable(),
                 TextColumn::make('translations.locale')->label('Locales')->badge(),
@@ -77,6 +117,16 @@ class SeoPageResource extends Resource
             ])
             ->recordActions([
                 EditAction::make()->visible(fn (SeoPage $record): bool => self::canEdit($record)),
+                DeleteAction::make()
+                    ->visible(fn (SeoPage $record): bool => self::canDelete($record))
+                    ->requiresConfirmation()
+                    ->modalHeading('Delete manual SEO page?')
+                    ->modalDescription('This removes the registry metadata and all of its translations. The public route itself is not deleted.')
+                    ->using(function (SeoPage $record): bool {
+                        app(ManualSeoPageEditor::class)->delete(self::actor(), $record);
+
+                        return true;
+                    }),
             ]);
     }
 
@@ -97,7 +147,7 @@ class SeoPageResource extends Resource
 
     public static function canCreate(): bool
     {
-        return false;
+        return self::permissionChecker()->currentCan(AdminPermissionKey::ContentSeoUpdate);
     }
 
     public static function canEdit(Model $record): bool
@@ -107,7 +157,9 @@ class SeoPageResource extends Resource
 
     public static function canDelete(Model $record): bool
     {
-        return false;
+        return $record instanceof SeoPage
+            && $record->source === SeoPageSource::Manual
+            && self::permissionChecker()->currentCan(AdminPermissionKey::ContentSeoUpdate);
     }
 
     /** @return array<string, PageRegistration> */
@@ -115,6 +167,7 @@ class SeoPageResource extends Resource
     {
         return [
             'index' => ListSeoPages::route('/'),
+            'create' => CreateSeoPage::route('/create'),
             'edit' => EditSeoPage::route('/{record}/edit'),
         ];
     }
@@ -176,5 +229,13 @@ class SeoPageResource extends Resource
     private static function permissionChecker(): AdminPermissionChecker
     {
         return app(AdminPermissionChecker::class);
+    }
+
+    private static function actor(): AdminUser
+    {
+        $actor = Filament::auth()->user();
+        abort_unless($actor instanceof AdminUser, 403);
+
+        return $actor;
     }
 }

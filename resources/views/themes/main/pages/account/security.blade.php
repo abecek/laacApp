@@ -36,6 +36,9 @@
                     Change Password
                 </a>
                 <div class="rounded border border-stone-700 p-3 text-stone-400">
+                    Change Email placeholder
+                </div>
+                <div class="rounded border border-stone-700 p-3 text-stone-400">
                     2FA placeholder
                 </div>
             </div>

@@ -33,6 +33,7 @@ class AdminActivityContextSanitizer
         'content_type',
         'locales',
         'seo_page_key',
+        'seo_page_path',
     ];
 
     /**

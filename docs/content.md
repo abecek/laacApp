@@ -191,8 +191,8 @@ Filament exposes four permission-protected areas under the stable configured adm
 - **Content Entries** manages News and Changelog drafts, scheduling, publishing, localized EN/PL/BR copy, rich text,
   per-translation SEO data, soft deletion, and restoration;
 - **Content Categories** manages localized categories scoped permanently to News or Changelog;
-- **SEO Pages** edits indexability and localized title/description for code-owned system routes without allowing route
-  keys or paths to be changed;
+- **SEO Pages** edits indexability and localized title/description for code-owned system routes and registers manual
+  existing public paths. Seeded identity cannot be deleted; manual records can be deleted with confirmation;
 - **SEO Catalog** is a read-only inventory of currently indexable canonical URLs that a future sitemap job will consume.
 
 An empty optional locale tab does not create a translation. A started translation must contain both title and slug.
@@ -204,7 +204,8 @@ locale tab and always edits the body belonging to that tab.
 
 ## SEO Registry
 
-System pages that are not CMS records live in `seo_pages` with per-locale metadata in `seo_page_translations`.
+System pages and manually registered paths that are not CMS records live in `seo_pages` with per-locale metadata in
+`seo_page_translations`.
 `SeoPageSeeder` registers these stable keys:
 
 ```text
@@ -217,12 +218,21 @@ public.server-rules
 The seeder is idempotent. It may repair a technical route name but does not overwrite editorial indexability or SEO
 copy. `DatabaseSeeder` runs this safe system seeder; `ContentDemoSeeder` remains local/testing-only and manual.
 
+Admins with `content.seo.update` can use **Add new** to register an existing default-locale path such as `/downloads`.
+The operation stores `source=manual`, a unique technical key and a unique normalized path; it never creates the public
+page or route. Locale-prefixed catalog URLs are derived from that path, so keep the record non-indexable until the base
+and intended localized routes are real. Manual key/path identity is immutable after creation. Unlike seeded records,
+manual records expose **Delete**, which opens a confirmation modal and removes their translations through the database
+foreign key. System records deliberately expose no delete action: deactivate them instead, because the seeder owns
+their identity. Manual SEO metadata is catalog data; the referenced public implementation remains responsible for
+rendering its own matching metadata until it is integrated as a code-owned route or CMS Page.
+
 `SeoPageCatalog` combines:
 
-- active/indexable system routes;
+- active/indexable system routes and manually registered paths;
 - effectively published, indexable content translations.
 
-Each result contains its source, locale, canonical URL, real language alternates, SEO title/description, and `lastmod`
+Each result contains its source, locale, canonical URL, language alternates, SEO title/description, and `lastmod`
 source timestamp. The SEO Catalog admin page displays the same results in a searchable, sortable, filterable,
 paginated Filament table. Deactivating a system SEO record or changing it to `noindex` removes it from that catalog and
 makes the corresponding public route emit `noindex, nofollow` without canonical or language-alternate links. The route

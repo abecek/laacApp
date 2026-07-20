@@ -117,10 +117,12 @@ class ContentLocalizationFoundationTest extends TestCase
             'is_indexable' => false,
         ]);
 
-        $contentPages = collect(app(SeoPageCatalog::class)->indexablePages())
-            ->where('source', 'content')
-            ->values();
+        $catalogPages = collect(app(SeoPageCatalog::class)->indexablePages());
+        $systemPages = $catalogPages->where('source', 'system')->values();
+        $contentPages = $catalogPages->where('source', 'content')->values();
 
+        $this->assertCount(13, $catalogPages);
+        $this->assertCount(12, $systemPages);
         $this->assertCount(1, $contentPages);
         $this->assertSame('en', $contentPages->first()->locale);
         $this->assertSame(['en'], array_keys($contentPages->first()->alternates));

@@ -17,7 +17,9 @@ final readonly class SeoPageCatalog
     public function indexablePages(): iterable
     {
         foreach ($this->providers as $provider) {
-            yield from $provider->indexablePages();
+            foreach ($provider->indexablePages() as $page) {
+                yield $page;
+            }
         }
     }
 }

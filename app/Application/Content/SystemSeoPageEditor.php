@@ -77,7 +77,7 @@ final readonly class SystemSeoPageEditor
         $rules = [
             'is_active' => ['required', 'boolean'],
             'is_indexable' => ['required', 'boolean'],
-            'translations' => ['required', 'array'],
+            'translations' => ['required', 'array:'.implode(',', $this->locales->codes())],
         ];
 
         foreach ($this->locales->codes() as $locale) {

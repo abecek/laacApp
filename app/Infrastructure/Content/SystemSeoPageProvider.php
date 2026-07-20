@@ -8,9 +8,12 @@ use App\Application\Content\Data\SeoPageData;
 use App\Application\Content\SeoPageProviderInterface;
 use App\Application\Localization\PublicLocaleRegistry;
 use App\Application\Localization\PublicLocalizedUrlGenerator;
+use App\Domain\Content\SeoPageSource;
 use App\Models\Content\SeoPage;
 use App\Models\Content\SeoPageTranslation;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Routing\UrlGenerator;
 
 /** @SuppressWarnings("PHPMD.StaticAccess") */
 final readonly class SystemSeoPageProvider implements SeoPageProviderInterface
@@ -19,6 +22,7 @@ final readonly class SystemSeoPageProvider implements SeoPageProviderInterface
         private SeoPage $seoPage,
         private PublicLocaleRegistry $locales,
         private PublicLocalizedUrlGenerator $urls,
+        private UrlGenerator $baseUrls,
     ) {}
 
     public function indexablePages(): iterable
@@ -27,29 +31,31 @@ final readonly class SystemSeoPageProvider implements SeoPageProviderInterface
             ->with('translations')
             ->where('is_active', true)
             ->where('is_indexable', true)
-            ->whereNotNull('route_name')
+            ->where(function (Builder $query): void {
+                $query->whereNotNull('route_name')->orWhereNotNull('path');
+            })
             ->orderBy('key')
             ->get();
 
         foreach ($pages as $page) {
-            $alternates = $this->alternates((string) $page->route_name);
+            $alternates = $this->alternates($page);
+            $fallback = $page->translations->firstWhere('locale', $this->locales->fallback());
 
             foreach ($this->locales->codes() as $locale) {
-                $translation = $page->translations->firstWhere('locale', $locale)
-                    ?? $page->translations->firstWhere('locale', $this->locales->fallback());
+                $translation = $page->translations->firstWhere('locale', $locale) ?? $fallback;
 
                 if (! $translation instanceof SeoPageTranslation) {
                     continue;
                 }
 
                 yield new SeoPageData(
-                    source: 'system',
+                    source: $page->source->value,
                     sourceId: (string) $page->key,
                     locale: $locale,
                     canonicalUrl: $alternates[$locale],
                     alternates: $alternates,
-                    seoTitle: (string) ($translation->seo_title ?: $page->key),
-                    metaDescription: $translation->meta_description,
+                    seoTitle: (string) ($translation->seo_title ?: $fallback?->seo_title ?: $page->key),
+                    metaDescription: $translation->meta_description ?: $fallback?->meta_description,
                     lastModifiedAt: max(
                         CarbonImmutable::instance($page->updated_at),
                         CarbonImmutable::instance($translation->updated_at),
@@ -60,12 +66,20 @@ final readonly class SystemSeoPageProvider implements SeoPageProviderInterface
     }
 
     /** @return array<string, string> */
-    private function alternates(string $routeName): array
+    private function alternates(SeoPage $page): array
     {
         $alternates = [];
 
         foreach ($this->locales->codes() as $locale) {
-            $alternates[$locale] = $this->urls->forRoute($routeName, [], $locale);
+            if ($page->source === SeoPageSource::System && $page->route_name !== null) {
+                $alternates[$locale] = $this->urls->forRoute($page->route_name, [], $locale);
+
+                continue;
+            }
+
+            $path = '/'.ltrim((string) $page->path, '/');
+            $localizedPath = $this->locales->isDefault($locale) ? $path : "/{$locale}{$path}";
+            $alternates[$locale] = $this->baseUrls->to($localizedPath);
         }
 
         return $alternates;

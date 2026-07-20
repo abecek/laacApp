@@ -173,10 +173,6 @@
             </label>
         </div>
 
-        <div class="rounded border border-stone-700 bg-stone-950/70 p-3 text-sm text-stone-400">
-            CAPTCHA will be connected before public registration is enabled for production traffic.
-        </div>
-
         @if ($requiredAgreements !== [])
             <section class="space-y-3">
                 <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">
@@ -278,6 +274,10 @@
                 @endforeach
             </section>
         @endif
+
+        <div class="rounded border border-stone-700 bg-stone-950/70 p-3 text-sm text-stone-400">
+            CAPTCHA will be connected before public registration is enabled for production traffic.
+        </div>
 
         <div class="flex items-center gap-3">
             <button

@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Tests\Feature\Admin;
 
 use App\Application\Content\ContentEntryEditor;
+use App\Application\Content\SeoPageCatalog as SeoPageCatalogReader;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Content\ContentBodyFormat;
 use App\Domain\Content\ContentStatus;
 use App\Domain\Content\ContentType;
+use App\Domain\Content\SeoPageSource;
 use App\Filament\Forms\Components\RichEditor\Actions\EditContentImageAction;
 use App\Filament\Forms\Components\RichEditor\Actions\EditHtmlSourceAction;
 use App\Filament\Pages\SeoCatalog;
@@ -18,7 +20,9 @@ use App\Filament\Resources\ContentCategories\Pages\CreateContentCategory;
 use App\Filament\Resources\ContentEntries\Pages\CreateContentEntry;
 use App\Filament\Resources\ContentEntries\Pages\EditContentEntry;
 use App\Filament\Resources\ContentEntries\Pages\ListContentEntries;
+use App\Filament\Resources\SeoPages\Pages\CreateSeoPage;
 use App\Filament\Resources\SeoPages\Pages\EditSeoPage;
+use App\Filament\Resources\SeoPages\Pages\ListSeoPages;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
@@ -522,6 +526,109 @@ class ContentEditorResourceTest extends TestCase
             ->assertOk()
             ->assertSee('<title>Najnowsze wiadomości LAAC</title>', false)
             ->assertSee('<meta name="description" content="News description">', false);
+    }
+
+    public function test_admin_can_create_and_confirm_deletion_of_a_manual_seo_page(): void
+    {
+        $this->seed(SeoPageSeeder::class);
+        $admin = $this->superAdmin();
+        $this->actingAs($admin, 'admin');
+
+        Livewire::test(ListSeoPages::class)
+            ->assertActionVisible('create');
+
+        Livewire::test(CreateSeoPage::class)
+            ->fillForm([
+                'key' => 'public.downloads',
+                'path' => '/downloads/',
+                'is_active' => true,
+                'is_indexable' => true,
+                'translations' => [
+                    'en' => ['seo_title' => 'Downloads', 'meta_description' => 'Download game files.'],
+                    'pl' => ['seo_title' => 'Pliki do pobrania', 'meta_description' => null],
+                    'br' => ['seo_title' => null, 'meta_description' => null],
+                ],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $manual = SeoPage::query()->where('key', 'public.downloads')->firstOrFail();
+        $system = SeoPage::query()->where('key', 'public.home')->firstOrFail();
+
+        $this->assertSame(SeoPageSource::Manual, $manual->source);
+        $this->assertSame('/downloads', $manual->path);
+        $this->assertNull($manual->route_name);
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $admin->getKey(),
+            'activity_type' => AdminUserActivityType::SeoPageCreated->value,
+            'target_type' => 'seo_page',
+            'target_id' => $manual->getKey(),
+        ], 'app');
+
+        $manualUrls = collect(app(SeoPageCatalogReader::class)->indexablePages())
+            ->where('sourceId', 'public.downloads')
+            ->map(fn ($page): string => (string) parse_url($page->canonicalUrl, PHP_URL_PATH))
+            ->values()
+            ->all();
+        $this->assertEqualsCanonicalizing([
+            '/downloads',
+            '/pl/downloads',
+            '/br/downloads',
+        ], $manualUrls);
+
+        Livewire::test(ListSeoPages::class)
+            ->assertTableActionHidden('delete', $system)
+            ->assertTableActionVisible('delete', $manual)
+            ->assertTableActionExists(
+                'delete',
+                fn (Action $action): bool => $action->isConfirmationRequired(),
+                $manual,
+            )
+            ->mountTableAction('delete', $manual)
+            ->assertActionMounted()
+            ->callMountedTableAction();
+
+        $this->assertDatabaseMissing('seo_pages', ['id' => $manual->getKey()], 'app');
+        $this->assertDatabaseHas('seo_pages', ['id' => $system->getKey()], 'app');
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'actor_admin_user_id' => $admin->getKey(),
+            'activity_type' => AdminUserActivityType::SeoPageDeleted->value,
+            'target_type' => 'seo_page',
+            'target_id' => $manual->getKey(),
+        ], 'app');
+    }
+
+    public function test_manual_seo_page_rejects_external_and_duplicate_paths(): void
+    {
+        $this->actingAs($this->superAdmin(), 'admin');
+        $data = [
+            'key' => 'public.downloads',
+            'path' => 'https://example.com/downloads',
+            'is_active' => true,
+            'is_indexable' => false,
+            'translations' => [
+                'en' => ['seo_title' => 'Downloads', 'meta_description' => null],
+                'pl' => ['seo_title' => null, 'meta_description' => null],
+                'br' => ['seo_title' => null, 'meta_description' => null],
+            ],
+        ];
+
+        Livewire::test(CreateSeoPage::class)
+            ->fillForm($data)
+            ->call('create')
+            ->assertHasFormErrors(['path']);
+
+        $data['path'] = '/downloads';
+        Livewire::test(CreateSeoPage::class)
+            ->fillForm($data)
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $data['key'] = 'public.client-downloads';
+        Livewire::test(CreateSeoPage::class)
+            ->fillForm($data)
+            ->call('create')
+            ->assertHasFormErrors(['path']);
     }
 
     public function test_system_seo_visibility_settings_control_catalog_and_public_robots(): void

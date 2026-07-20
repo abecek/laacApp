@@ -434,20 +434,23 @@ Granular permissions are:
 - `content.view`, `content.create`, and `content.update` for ordinary editorial work;
 - `content.publish` for publication-status or publication-time changes;
 - `content.delete` for soft deletion and restoration;
-- `content.seo.view` and `content.seo.update` for system SEO records and the catalog.
+- `content.seo.view` and `content.seo.update` for system/manual SEO records and the catalog.
 
 System SEO route identity is code-owned: admins may edit activation, indexability, and localized title/description, but
-cannot create, delete, or rename the seeded route record. Public system-page titles and descriptions resolve the current
-locale and then fall back to the configured fallback locale. Deactivated or non-indexable system SEO records keep their
-public route available but emit `noindex, nofollow` without canonical or language-alternate links. The SEO Catalog lists
-only active/indexable system routes and effectively published/indexable real content translations in a searchable,
-sortable, filterable, paginated native Filament table; it is the future sitemap input, not an XML generator. Empty
-localized system SEO fields remain real fallbacks rather than copied overrides, and the form identifies the current
-configured fallback value.
+cannot create, delete, or rename a seeded route record. The **Add new** action instead creates a `manual` registry entry
+for an already existing default-language public path. It does not create a controller, route, CMS page, or redirect.
+Manual paths are immutable after creation, derive non-default URLs through the standard locale prefix, and may be
+deleted through a confirmation modal. Keep them non-indexable until every intended localized route exists. Public
+system-page titles and descriptions resolve the current locale and then fall back to the configured fallback locale.
+Deactivated or non-indexable system SEO records keep their public route available but emit `noindex, nofollow` without
+canonical or language-alternate links. The SEO Catalog lists active/indexable system/manual paths and effectively
+published/indexable real content translations in a searchable, sortable, filterable, paginated native Filament table;
+it is the future sitemap input, not an XML generator. Empty localized system SEO fields remain real fallbacks rather
+than copied overrides, and the form identifies the current configured fallback value.
 
 Content changes create semantic admin activity events for entry/category create, update, status change, delete, restore,
-and system SEO update. Audit context contains identifiers, content type, locales, status transitions, and changed field
-names only. It never stores article bodies or other raw editor payloads.
+system/manual SEO update, and manual SEO create/delete. Audit context contains identifiers, paths, content type, locales,
+status transitions, and changed field names only. It never stores article bodies or other raw editor payloads.
 
 Milestone 9.1.4 keeps Excerpt as a plain-text editor and persistence field for archive cards and SEO fallback. The
 featured homepage news no longer displays that excerpt: it derives a sanitized rich preview from the first complete

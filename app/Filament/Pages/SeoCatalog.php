@@ -74,6 +74,7 @@ class SeoCatalog extends Page implements HasTable
             ->filters([
                 SelectFilter::make('source')->options([
                     'system' => 'System pages',
+                    'manual' => 'Manual paths',
                     'content' => 'CMS content',
                 ]),
                 SelectFilter::make('locale')->options($this->localeOptions()),

@@ -31,6 +31,10 @@
             @enderror
         </label>
 
+        <div class="rounded border border-stone-700 bg-stone-950/70 p-3 text-sm text-stone-400">
+            CAPTCHA will be connected before public registration is enabled for production traffic.
+        </div>
+
         <div class="flex items-center gap-3">
             <button
                 class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950

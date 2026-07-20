@@ -232,8 +232,9 @@ UI and database content may still use fallback copy until their owning milestone
 
 The Content context stores language-independent `content_entries` separately from entry/category translations. Public
 reads resolve the requested locale, persisted base locale, and configured fallback in that order while retaining the
-difference between real translations and displayed fallback copy. `SeoPageCatalog` aggregates seeded system routes and
-published/indexable content translations into canonical URL records with real alternates and update timestamps. This
+difference between real translations and displayed fallback copy. `SeoPageCatalog` aggregates seeded system routes,
+manually registered existing paths, and published/indexable content translations into canonical URL records with
+alternates and update timestamps. This
 catalog is the source contract for the future sitemap generator and Milestone 9.1 exposes it through a read-only SEO
 Catalog admin page. Sitemap XML generation and scheduling remain deferred.
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Application\Auth\AdminAuthConfiguration;
 use App\Application\Auth\PublicAuthConfiguration;
 use App\Application\Content\ContentMediaConfiguration;
+use App\Application\Content\ContentPublicationConfiguration;
 use App\Application\Content\SitemapConfiguration;
 use App\Application\Support\SupportConfiguration;
 use Illuminate\Foundation\Inspiring;
@@ -19,6 +20,7 @@ $supportConfig = app(SupportConfiguration::class);
 $authConfig = app(PublicAuthConfiguration::class);
 $adminAuthConfig = app(AdminAuthConfiguration::class);
 $contentMediaConfig = app(ContentMediaConfiguration::class);
+$contentPublicationConfig = app(ContentPublicationConfiguration::class);
 $sitemapConfig = app(SitemapConfiguration::class);
 
 Schedule::command('accounts:activate-pending-recovery-keys')
@@ -52,6 +54,12 @@ if ($supportConfig->attachmentRetentionEnabled()) {
 if ($contentMediaConfig->orphanCleanupEnabled()) {
     Schedule::command('content:media:delete-orphans')
         ->cron($contentMediaConfig->orphanCleanupSchedule())
+        ->withoutOverlapping();
+}
+
+if ($contentPublicationConfig->enabled()) {
+    Schedule::command('content:publish-due')
+        ->cron($contentPublicationConfig->schedule())
         ->withoutOverlapping();
 }
 

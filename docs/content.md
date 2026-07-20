@@ -89,18 +89,30 @@ Admin write actions validate transitions through `ContentPublicationPolicy`. Pub
 `content.update` without changing publication timing. Once an entry is effectively public, its localized slugs stay
 locked until a future slug history and redirect mechanism is implemented.
 
-### TODO: Scheduled Publication Normalization
+### Scheduled Publication Normalization
 
-A future content-operations milestone should add an idempotent, bounded `content:publish-due` command and run it through
-Laravel Scheduler, normally once per minute. The command should change entries whose status is `scheduled` and whose
-`published_at` is due to the stored `published` status. It must be safe under concurrent or repeated execution and emit
-exactly one publication event per transition.
+The idempotent, bounded `content:publish-due` command changes entries whose status is `scheduled` and whose
+`published_at` is due to the stored `published` status. Laravel Scheduler runs it without overlapping every ten minutes
+by default. Each candidate is locked and rechecked in its own transaction, so concurrent or repeated runs cannot
+repeat a transition. Every successful transition emits one `ContentEntryPublished` application event.
 
 Public visibility must continue to use the current effective-publication rule and treat due `scheduled` entries as
 visible even if the scheduler is delayed or unavailable. The command therefore normalizes persisted workflow state; it
 must not become a prerequisite for timely public availability. Publication events may later drive side effects such as
 sitemap refreshes, cache invalidation, webhooks, Discord announcements, or queued notifications. Public `GET`/`HEAD`
 requests must never perform this status mutation.
+
+The operational defaults are:
+
+```dotenv
+CONTENT_PUBLISH_DUE_ENABLED=true
+CONTENT_PUBLISH_DUE_SCHEDULE="*/10 * * * *"
+CONTENT_PUBLISH_DUE_BATCH_SIZE=100
+```
+
+Operators may run `bin/artisan content:publish-due` manually. Per-entry transitions and failures, batch summaries, and
+command-level failures are written to `storage/logs/content-operations.log`; no content body or localized copy is
+included in the log context.
 
 ## Body Formats
 

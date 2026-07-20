@@ -5,11 +5,47 @@ declare(strict_types=1);
 namespace App\Application\Content;
 
 use App\Application\Content\Data\SitemapGenerationResultData;
+use App\Application\Content\Events\ContentEntryPublished;
 use App\Application\Logging\Abstracts\DomainActivityLogger;
 use Throwable;
 
 class ContentOperationsLogger extends DomainActivityLogger
 {
+    public function dueContentPublished(ContentEntryPublished $event): void
+    {
+        $this->info('content_publication.due_entry_published', [
+            'contentEntryId' => $event->contentEntryId,
+            'contentType' => $event->type->value,
+            'publishedAt' => $event->publishedAt->toIso8601String(),
+            'normalizedAt' => $event->normalizedAt->toIso8601String(),
+        ]);
+    }
+
+    public function dueContentPublicationFailed(int $contentEntryId, Throwable $exception): void
+    {
+        $this->error('content_publication.due_entry_failed', [
+            'contentEntryId' => $contentEntryId,
+            'exceptionClass' => get_class($exception),
+            'exceptionMessage' => $exception->getMessage(),
+        ]);
+    }
+
+    /**
+     * @param  array{processed: int, published: int, skipped: int, failed: int}  $summary
+     */
+    public function dueContentPublicationBatchFinished(array $summary): void
+    {
+        $this->info('content_publication.due_batch_finished', $summary);
+    }
+
+    public function dueContentPublicationCommandFailed(Throwable $exception): void
+    {
+        $this->error('content_publication.due_command_failed', [
+            'exceptionClass' => get_class($exception),
+            'exceptionMessage' => $exception->getMessage(),
+        ]);
+    }
+
     /** Record a sitemap publication summary without logging catalog content. */
     public function sitemapGenerated(SitemapGenerationResultData $result): void
     {

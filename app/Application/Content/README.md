@@ -27,3 +27,8 @@ archives and SEO fallback.
 after the complete document passes same-origin and single-file protocol limits. Duplicate canonical URLs are emitted
 once, localized alternatives include real HTML language codes plus `x-default`, and failures leave the previous file
 untouched. The command and scheduled runs share `ContentOperationsLogger`.
+
+`PublishDueContent` normalizes due scheduled entries to the explicit Published status in a bounded batch. It locks and
+rechecks each candidate transactionally, preserves the editorial publication timestamp, emits
+`ContentEntryPublished` once per successful transition, and records transitions, failures, and batch summaries through
+`ContentOperationsLogger`. Public visibility remains based on the time-aware `effectivelyPublished` scope.

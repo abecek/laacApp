@@ -10,6 +10,12 @@ return [
         'changelog_per_page' => env('CONTENT_CHANGELOG_PER_PAGE', 10),
     ],
 
+    'publication' => [
+        'enabled' => env('CONTENT_PUBLISH_DUE_ENABLED', true),
+        'schedule' => env('CONTENT_PUBLISH_DUE_SCHEDULE', '*/10 * * * *'),
+        'batch_size' => env('CONTENT_PUBLISH_DUE_BATCH_SIZE', 100),
+    ],
+
     'sitemap' => [
         'enabled' => env('CONTENT_SITEMAP_ENABLED', true),
         'schedule' => env('CONTENT_SITEMAP_SCHEDULE', '0 2 * * *'),

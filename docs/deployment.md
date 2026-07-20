@@ -27,6 +27,11 @@ The scheduler needs a single cron entry:
 * * * * * cd /path/to/laacApp && php artisan schedule:run >> /dev/null 2>&1
 ```
 
+Due scheduled content is normalized to the explicit `published` state every ten minutes by default. Configure it with
+`CONTENT_PUBLISH_DUE_ENABLED`, `CONTENT_PUBLISH_DUE_SCHEDULE`, and `CONTENT_PUBLISH_DUE_BATCH_SIZE`. Public reads remain
+time-aware, so a delayed scheduler does not delay visibility. The non-overlapping task writes transition, failure, and
+batch-summary events to `storage/logs/content-operations.log`.
+
 The sitemap task is enabled by default and runs nightly according to `CONTENT_SITEMAP_SCHEDULE` (`0 2 * * *` by
 default). The scheduler user must be able to create temporary files in `public/` and atomically replace
 `public/sitemap.xml`. Run an initial generation during deployment after migrations and required seeders:

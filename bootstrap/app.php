@@ -7,6 +7,7 @@ use App\Console\Commands\Account\ActivatePendingRecoveryKeyChangesCommand;
 use App\Console\Commands\Admin\CreateAdminUserCommand;
 use App\Console\Commands\Content\DeleteOrphanedContentMediaCommand;
 use App\Console\Commands\Content\GenerateSitemapCommand;
+use App\Console\Commands\Content\PublishDueContentCommand;
 use App\Console\Commands\Support\ApplySupportAttachmentRetentionCommand;
 use App\Console\Commands\Support\AutoCloseResolvedSupportTicketsCommand;
 use App\Http\Middleware\AssignCorrelationId;
@@ -31,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
         CreateAdminUserCommand::class,
         DeleteOrphanedContentMediaCommand::class,
         GenerateSitemapCommand::class,
+        PublishDueContentCommand::class,
         AutoCloseResolvedSupportTicketsCommand::class,
         ApplySupportAttachmentRetentionCommand::class,
     ])

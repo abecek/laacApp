@@ -17,6 +17,7 @@ The current application includes:
 - localized News/Changelog CMS editing with publication workflow, sanitized rich text, managed image uploads, preview,
   SEO metadata, a sitemap-ready page catalog, and scheduled atomic XML sitemap generation;
 - scheduled recovery-key activation, login-history retention, support auto-close, and attachment retention;
+- scheduled, idempotent normalization of due CMS entries with content-operations logging;
 - separate `app` and `game` database connections. Real TFS provisioning and game-account synchronization remain
   intentionally deferred.
 

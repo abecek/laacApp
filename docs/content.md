@@ -89,6 +89,19 @@ Admin write actions validate transitions through `ContentPublicationPolicy`. Pub
 `content.update` without changing publication timing. Once an entry is effectively public, its localized slugs stay
 locked until a future slug history and redirect mechanism is implemented.
 
+### TODO: Scheduled Publication Normalization
+
+A future content-operations milestone should add an idempotent, bounded `content:publish-due` command and run it through
+Laravel Scheduler, normally once per minute. The command should change entries whose status is `scheduled` and whose
+`published_at` is due to the stored `published` status. It must be safe under concurrent or repeated execution and emit
+exactly one publication event per transition.
+
+Public visibility must continue to use the current effective-publication rule and treat due `scheduled` entries as
+visible even if the scheduler is delayed or unavailable. The command therefore normalizes persisted workflow state; it
+must not become a prerequisite for timely public availability. Publication events may later drive side effects such as
+sitemap refreshes, cache invalidation, webhooks, Discord announcements, or queued notifications. Public `GET`/`HEAD`
+requests must never perform this status mutation.
+
 ## Body Formats
 
 Existing migrated content remains escaped plain text. Content saved through the Filament RichEditor is sanitized on

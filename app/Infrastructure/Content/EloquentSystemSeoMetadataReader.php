@@ -18,19 +18,20 @@ final readonly class EloquentSystemSeoMetadataReader implements SystemSeoMetadat
         $page = SeoPage::query()
             ->with('translations')
             ->where('route_name', $routeName)
-            ->where('is_active', true)
             ->first();
 
         if (! $page instanceof SeoPage) {
-            return new PublicSeoMetadataData(null, null);
+            return new PublicSeoMetadataData(null, null, null, null);
         }
 
         $translation = $page->translations->firstWhere('locale', $locale);
         $fallback = $page->translations->firstWhere('locale', $this->locales->fallback());
 
         return new PublicSeoMetadataData(
-            $translation?->seo_title ?: $fallback?->seo_title,
-            $translation?->meta_description ?: $fallback?->meta_description,
+            $page->is_active ? $translation?->seo_title ?: $fallback?->seo_title : null,
+            $page->is_active ? $translation?->meta_description ?: $fallback?->meta_description : null,
+            $page->is_active,
+            $page->is_indexable,
         );
     }
 }

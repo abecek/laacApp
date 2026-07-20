@@ -37,6 +37,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class ContentEditorResourceTest extends TestCase
@@ -352,6 +353,34 @@ class ContentEditorResourceTest extends TestCase
             ->assertHasFormErrors(['published_at']);
     }
 
+    public function test_changing_publication_time_requires_publish_permission(): void
+    {
+        $data = $this->entryData();
+        $data['status'] = ContentStatus::Scheduled->value;
+        $data['published_at'] = now()->addDay()->format('Y-m-d H:i:s');
+        $entry = app(ContentEntryEditor::class)->save($this->superAdmin(), null, $data);
+        $editor = $this->app->make(ContentEntryEditor::class);
+        $updater = $this->adminWithPermissions([AdminPermissionKey::ContentUpdate]);
+
+        $data['published_at'] = $entry->published_at?->format('Y-m-d H:i:s');
+        $data['translations']['en']['body'] = '<p>An ordinary editorial update.</p>';
+        $entry = $editor->save($updater, $entry, $data);
+
+        $this->assertStringContainsString(
+            'ordinary editorial update',
+            (string) $entry->translations->firstWhere('locale', 'en')?->body,
+        );
+
+        $data['published_at'] = now()->subMinute()->format('Y-m-d H:i:s');
+
+        try {
+            $editor->save($updater, $entry, $data);
+            $this->fail('Changing the publication time without content.publish should be forbidden.');
+        } catch (HttpException $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+    }
+
     public function test_categories_are_localized_and_must_match_entry_type(): void
     {
         $admin = $this->superAdmin();
@@ -495,8 +524,9 @@ class ContentEditorResourceTest extends TestCase
             ->assertSee('<meta name="description" content="News description">', false);
     }
 
-    public function test_system_noindex_setting_removes_page_from_searchable_seo_catalog(): void
+    public function test_system_seo_visibility_settings_control_catalog_and_public_robots(): void
     {
+        $this->withoutVite();
         $this->seed(SeoPageSeeder::class);
         $admin = $this->superAdmin();
         $this->actingAs($admin, 'admin');
@@ -527,6 +557,36 @@ class ContentEditorResourceTest extends TestCase
         assert($catalogPage instanceof SeoCatalog);
 
         $this->assertCount(0, $catalogPage->getTableRecords());
+        $this->get('/news')
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertSee('<meta name="robots" content="noindex, nofollow">', false)
+            ->assertDontSee('rel="canonical"', false)
+            ->assertDontSee('hreflang=', false);
+
+        $page->refresh();
+
+        Livewire::test(EditSeoPage::class, ['record' => $page->getKey()])
+            ->fillForm([
+                'is_active' => false,
+                'is_indexable' => true,
+                'translations' => $page->translations
+                    ->mapWithKeys(fn ($translation): array => [
+                        $translation->locale => [
+                            'seo_title' => $translation->seo_title,
+                            'meta_description' => $translation->meta_description,
+                        ],
+                    ])
+                    ->all(),
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->get('/news')
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertSee('<meta name="robots" content="noindex, nofollow">', false)
+            ->assertDontSee('rel="canonical"', false);
     }
 
     /** @return array<string, mixed> */

@@ -51,7 +51,7 @@ final readonly class ContentEntryEditor
      */
     public function save(AdminUser $actor, ?ContentEntry $entry, array $data): ContentEntry
     {
-        $this->authorizeSave($actor, $entry, $data);
+        $this->authorizeSave($actor, $entry);
         $validated = $this->validate($data);
         $type = ContentType::from($validated['type']);
         $status = ContentStatus::from($validated['status']);
@@ -61,6 +61,7 @@ final readonly class ContentEntryEditor
             $publishedAt = CarbonImmutable::now();
         }
 
+        $this->authorizePublicationChange($actor, $entry, $status, $publishedAt);
         $this->assertTypeStaysStable($entry, $type);
         $this->assertPublicationState($status, $publishedAt);
         $this->assertCategoryMatches($validated['category_id'] ?? null, $type);
@@ -144,21 +145,40 @@ final readonly class ContentEntryEditor
         );
     }
 
-    /** @param array<string, mixed> $data */
-    private function authorizeSave(AdminUser $actor, ?ContentEntry $entry, array $data): void
+    private function authorizeSave(AdminUser $actor, ?ContentEntry $entry): void
     {
         $this->assertPermission(
             $actor,
             $entry instanceof ContentEntry ? AdminPermissionKey::ContentUpdate : AdminPermissionKey::ContentCreate,
         );
+    }
 
-        $newStatus = $data['status'] ?? ContentStatus::Draft->value;
-        $oldStatus = $entry?->getRawOriginal('status');
+    private function authorizePublicationChange(
+        AdminUser $actor,
+        ?ContentEntry $entry,
+        ContentStatus $status,
+        ?CarbonImmutable $publishedAt,
+    ): void {
+        if (! $entry instanceof ContentEntry) {
+            if ($status !== ContentStatus::Draft || $publishedAt !== null) {
+                $this->assertPermission($actor, AdminPermissionKey::ContentPublish);
+            }
 
-        if (($entry === null && $newStatus !== ContentStatus::Draft->value)
-            || ($entry instanceof ContentEntry && $newStatus !== $oldStatus)) {
+            return;
+        }
+
+        if ($entry->status !== $status || ! $this->publicationDatesMatch($entry->published_at, $publishedAt)) {
             $this->assertPermission($actor, AdminPermissionKey::ContentPublish);
         }
+    }
+
+    private function publicationDatesMatch(?CarbonImmutable $current, ?CarbonImmutable $requested): bool
+    {
+        if ($current === null || $requested === null) {
+            return $current === $requested;
+        }
+
+        return $current->equalTo($requested);
     }
 
     private function assertPermission(AdminUser $actor, AdminPermissionKey $permission): void

@@ -5,7 +5,7 @@
 @endphp
 
 @if ($body !== null && $body !== '')
-    <div @class([
+    <div @isset($id) id="{{ $id }}" @endisset @class([
         'mt-6 rounded border border-stone-800 bg-stone-950/30 p-4 text-sm leading-7 text-stone-300',
         'whitespace-pre-line' => $bodyFormat === \App\Domain\Content\ContentBodyFormat::PlainText,
         'laac-rich-content' => $bodyFormat === \App\Domain\Content\ContentBodyFormat::Html,

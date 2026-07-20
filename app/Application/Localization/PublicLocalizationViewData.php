@@ -26,11 +26,13 @@ final readonly class PublicLocalizationViewData
      */
     public function forRequest(Request $request, string $activeLocale): array
     {
-        $isIndexable = $this->isIndexableRequest($request);
         $routeName = $this->baseRouteName($request);
         $seo = is_string($routeName)
             ? $this->seoMetadata->forRoute($routeName, $activeLocale)
             : null;
+        $isIndexable = $this->isIndexableRequest($request)
+            && ($seo === null || ($seo->isActive ?? true))
+            && ($seo === null || ($seo->isIndexable ?? true));
 
         return [
             'active' => [

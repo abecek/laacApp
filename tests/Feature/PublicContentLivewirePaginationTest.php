@@ -36,6 +36,7 @@ class PublicContentLivewirePaginationTest extends TestCase
     {
         config([
             'content.public.homepage_news_limit' => 1,
+            'content.public.homepage_featured_preview_blocks' => 2,
         ]);
 
         $this->createPublishedPost(
@@ -43,7 +44,8 @@ class PublicContentLivewirePaginationTest extends TestCase
             'Homepage Featured News',
             'homepage-featured-news',
             1,
-            'Visible featured body opening. '.str_repeat('Preview text. ', 5).'Hidden ending after preview limit.',
+            "Visible first featured block.\n\nVisible second featured block.\n\n"
+                ."Hidden third featured block.\n\nHidden ending after preview blocks.",
         );
         $this->createPublishedPost(
             ContentType::News,
@@ -55,33 +57,68 @@ class PublicContentLivewirePaginationTest extends TestCase
 
         Livewire::test(HomepageNewsList::class)
             ->assertSee('Homepage Featured News')
-            ->assertSee('See More')
+            ->assertSee('Visible first featured block.')
+            ->assertSee('Visible second featured block.')
+            ->assertDontSee('Hidden third featured block.')
+            ->assertDontSee('Homepage Featured News excerpt.')
+            ->assertSee('Show More')
             ->assertSet('isNewsExpanded', false)
             ->call('toggleFeaturedNews')
             ->assertSet('isNewsExpanded', true)
+            ->assertSee('Hidden third featured block.')
+            ->assertSee('Hidden ending after preview blocks.')
+            ->assertSee('Show Less')
             ->call('toggleFeaturedNews')
             ->assertSet('isNewsExpanded', false)
+            ->assertDontSee('Hidden third featured block.')
             ->call('nextPage')
             ->assertSee('Second Homepage News')
-            ->assertDontSee('See More');
+            ->assertDontSee('Show More');
     }
 
     public function test_homepage_featured_news_renders_complete_safe_rich_html(): void
     {
+        config(['content.public.homepage_featured_preview_blocks' => 2]);
         $entry = $this->createPublishedPost(
             ContentType::News,
             'Rich Homepage News',
             'rich-homepage-news',
             1,
-            '<h2>Maintenance completed</h2><ul><li>New hunting area</li></ul><script>alert(1)</script>',
+            '<h2>Maintenance completed</h2><p>Servers are online.</p>'
+                .'<ul><li>New hunting area</li></ul><p>Hidden rich ending.</p><script>alert(1)</script>',
         );
         $entry->translations()->update(['body_format' => 'html']);
 
         Livewire::test(HomepageNewsList::class)
             ->assertSeeHtml('<h2>Maintenance completed</h2>')
-            ->assertSeeHtml('<li>New hunting area</li>')
+            ->assertSeeHtml('<p>Servers are online.</p>')
+            ->assertDontSee('New hunting area')
+            ->assertDontSee('Hidden rich ending.')
             ->assertDontSee('<script', false)
-            ->assertSee('See More');
+            ->assertSee('Show More')
+            ->call('toggleFeaturedNews')
+            ->assertSeeHtml('<li>New hunting area</li>')
+            ->assertSee('Hidden rich ending.')
+            ->assertDontSee('<script', false);
+    }
+
+    public function test_short_featured_news_renders_body_without_expand_control(): void
+    {
+        config(['content.public.homepage_featured_preview_blocks' => 3]);
+        $entry = $this->createPublishedPost(
+            ContentType::News,
+            'Short Homepage News',
+            'short-homepage-news',
+            1,
+            '<h2>Short update</h2><p>Everything fits in the preview.</p>',
+        );
+        $entry->translations()->update(['body_format' => 'html']);
+
+        Livewire::test(HomepageNewsList::class)
+            ->assertSeeHtml('<h2>Short update</h2>')
+            ->assertSeeHtml('<p>Everything fits in the preview.</p>')
+            ->assertDontSee('Show More')
+            ->assertDontSee('Show Less');
     }
 
     public function test_news_archive_pagination_updates_inside_livewire_component(): void

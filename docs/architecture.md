@@ -243,7 +243,13 @@ sanitization, publication policy, soft deletion/restoration, and safe semantic a
 shared renderer. Content images are stored through an explicitly configured public filesystem disk; stable managed
 paths remain in sanitized HTML while delivery URLs are regenerated from the active disk configuration. Temporary signed
 previews require the admin guard and content permission, use the public theme, and are always excluded from indexing.
-Seeded system-route identity remains code-owned even when admins edit its localized SEO copy.
+Seeded system-route identity remains code-owned even when admins edit its localized SEO copy. System SEO activation and
+indexability combine with the configured route allowlist to control public robots, canonical links, language alternates,
+and SEO Catalog eligibility without removing the underlying route.
+
+The homepage featured-news adapter derives a bounded preview from complete sanitized Body blocks. Full Body markup and
+its below-preview media enter the response only after an explicit Livewire expansion. Excerpt remains plain persistence
+for list summaries and SEO fallback; the preview layer does not mutate or duplicate stored editorial content.
 
 Filament/admin routes, activation links, health checks, and framework endpoints stay outside public locale prefixes.
 Public locale cookies do not set the admin panel language. Future admin localization remains account-preference based

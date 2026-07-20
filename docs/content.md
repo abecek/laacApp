@@ -84,9 +84,10 @@ Selecting `published` with an empty publication time sets it to the current time
 must use `scheduled`; a scheduled entry still requires an explicit publication time.
 
 Admin write actions validate transitions through `ContentPublicationPolicy`. Public queries use the shared
-`effectivelyPublished` persistence scope. Changing a draft to `published` or `scheduled` requires the separate
-`content.publish` permission. Once an entry is effectively public, its localized slugs stay locked until a future slug
-history and redirect mechanism is implemented.
+`effectivelyPublished` persistence scope. Creating a non-draft entry, changing publication status, or changing
+`published_at` requires the separate `content.publish` permission. Ordinary copy edits may still be saved through
+`content.update` without changing publication timing. Once an entry is effectively public, its localized slugs stay
+locked until a future slug history and redirect mechanism is implemented.
 
 ## Body Formats
 
@@ -99,8 +100,11 @@ the server and stored as HTML:
 
 The rich editor supports headings, lists, quotes, code, links, horizontal rules, managed images, and controlled text alignment. Only
 the `text-align` values emitted by the editor are retained from inline styles; unrelated CSS and event attributes are
-discarded. Public CSS supplies explicit typography for this sanitized markup. The featured homepage item shows its
-plain excerpt while collapsed and the complete rendered body while expanded, so HTML is never truncated inside a tag.
+discarded. Public CSS supplies explicit typography for this sanitized markup. Milestone 9.1.4 makes the featured
+homepage item derive its collapsed rich preview directly from Body. The preview keeps the first configured number of
+complete top-level HTML blocks or plain-text paragraphs, so it never truncates inside a tag. The complete body is not
+included in the homepage response until **Show More** is used, avoiding downloads for images hidden below the preview.
+Short bodies render in full without an unnecessary expand control.
 
 Milestone 9.1.2 adds **Edit HTML source** as a native RichEditor toolbar action. It opens the current Tiptap document in
 a monospaced modal and applies edited markup back to that same editor state; it does not maintain a second body field.
@@ -162,10 +166,11 @@ The `public` disk requires `bin/artisan storage:link` for the default local file
 configured disk durable across releases. Do not point the content directory at support attachments or another domain's
 files.
 
-Removing or replacing an image does not delete its old file during the editor request. A separate bounded cleanup scans
-all saved translation bodies and deletes only managed files with no reference older than the grace period. References
-owned by soft-deleted entries count as live, preserving media for restoration. Recently abandoned uploads are protected
-by the same grace period. Cleanup is intentionally opt-in:
+Removing or replacing an image does not delete its old file during the editor request. A separate cleanup scans all
+saved translation bodies and deletes only managed files with no reference older than the grace period. References owned
+by soft-deleted entries count as live, preserving media for restoration. Recently abandoned uploads are protected by
+the same grace period. The configured batch size bounds deletions per run, not the number of translations or storage
+files scanned; large media libraries therefore still require operational monitoring. Cleanup is intentionally opt-in:
 
 ```dotenv
 CONTENT_MEDIA_ORPHAN_CLEANUP_ENABLED=false
@@ -181,7 +186,7 @@ period non-trivial, verify backups/storage lifecycle independently, and test con
 
 ## Admin Editor
 
-Filament exposes three permission-protected areas under the stable configured admin path:
+Filament exposes four permission-protected areas under the stable configured admin path:
 
 - **Content Entries** manages News and Changelog drafts, scheduling, publishing, localized EN/PL/BR copy, rich text,
   per-translation SEO data, soft deletion, and restoration;
@@ -219,8 +224,10 @@ copy. `DatabaseSeeder` runs this safe system seeder; `ContentDemoSeeder` remains
 
 Each result contains its source, locale, canonical URL, real language alternates, SEO title/description, and `lastmod`
 source timestamp. The SEO Catalog admin page displays the same results in a searchable, sortable, filterable,
-paginated Filament table. Changing a system page or translation to `noindex` removes it from that catalog. No XML is
-generated yet; a future sitemap command and cron will serialize this catalog.
+paginated Filament table. Deactivating a system SEO record or changing it to `noindex` removes it from that catalog and
+makes the corresponding public route emit `noindex, nofollow` without canonical or language-alternate links. The route
+itself remains available because route identity is code-owned. No XML is generated yet; a future sitemap command and
+cron will serialize this catalog.
 
 `noindex` content is not eligible for the sitemap. The admin UI should normally present indexing as one coherent
 decision instead of allowing `noindex` content to remain in the sitemap.
@@ -244,25 +251,21 @@ Pagination remains controlled by:
 
 ```dotenv
 CONTENT_HOMEPAGE_NEWS_LIMIT=5
+CONTENT_HOMEPAGE_FEATURED_PREVIEW_BLOCKS=3
 CONTENT_NEWS_PER_PAGE=10
 CONTENT_CHANGELOG_PER_PAGE=10
 ```
 
+The featured preview block count is clamped between 1 and 10. Excerpt remains a plain-text persistence and editor field
+for archive summaries, detail-page introductions, and the meta-description fallback. It intentionally remains part of
+the content model; only the featured homepage preview is derived directly from Body.
+
 Locales come from the central `PUBLIC_LOCALES`, `PUBLIC_DEFAULT_LOCALE`, and `PUBLIC_FALLBACK_LOCALE` configuration.
 Content does not introduce a second competing locale configuration.
 
-## Deferred Milestones
-
-The following editor extension is provisionally planned before the Server Rules migration:
-
-- **Milestone 9.1.4 — Limited Rich Excerpts:** replace the plain excerpt input with a deliberately restricted rich-text
-  editor. Excerpts may support basic inline emphasis and links, but must not become a second full article body. Public
-  lists must render them through a dedicated sanitizer/renderer, while SEO descriptions must always receive normalized
-  plain text with markup removed. Length validation must apply to the normalized textual value rather than raw HTML.
-
 The current CMS deliberately does not add:
 
-- rich-text excerpts;
+- rich-text excerpts; excerpt remains plain text while the homepage preview is derived from Body;
 - public CMS Page routes;
 - slug history and redirects;
 - sitemap XML, filesystem writes, or scheduler configuration;

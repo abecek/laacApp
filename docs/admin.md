@@ -432,27 +432,33 @@ runs in bounded non-overlapping batches and writes operational events to `storag
 Granular permissions are:
 
 - `content.view`, `content.create`, and `content.update` for ordinary editorial work;
-- `content.publish` for publication-state changes;
+- `content.publish` for publication-status or publication-time changes;
 - `content.delete` for soft deletion and restoration;
 - `content.seo.view` and `content.seo.update` for system SEO records and the catalog.
 
 System SEO route identity is code-owned: admins may edit activation, indexability, and localized title/description, but
 cannot create, delete, or rename the seeded route record. Public system-page titles and descriptions resolve the current
-locale and then fall back to the configured fallback locale. The SEO Catalog lists only active/indexable system routes
-and effectively published/indexable real content translations in a searchable, sortable, filterable, paginated native
-Filament table; it is the future sitemap input, not an XML generator. Empty localized system SEO fields remain real
-fallbacks rather than copied overrides, and the form identifies the current configured fallback value.
+locale and then fall back to the configured fallback locale. Deactivated or non-indexable system SEO records keep their
+public route available but emit `noindex, nofollow` without canonical or language-alternate links. The SEO Catalog lists
+only active/indexable system routes and effectively published/indexable real content translations in a searchable,
+sortable, filterable, paginated native Filament table; it is the future sitemap input, not an XML generator. Empty
+localized system SEO fields remain real fallbacks rather than copied overrides, and the form identifies the current
+configured fallback value.
 
 Content changes create semantic admin activity events for entry/category create, update, status change, delete, restore,
 and system SEO update. Audit context contains identifiers, content type, locales, status transitions, and changed field
 names only. It never stores article bodies or other raw editor payloads.
 
+Milestone 9.1.4 keeps Excerpt as a plain-text editor and persistence field for archive cards and SEO fallback. The
+featured homepage news no longer displays that excerpt: it derives a sanitized rich preview from the first complete
+Body blocks and sends/renders the remaining body only after **Show More**. This avoids maintaining two rich versions
+of the same article. Excerpt intentionally remains available for the other list cards, detail-page introduction, and
+SEO fallback.
+
 ## Deferred Work
 
 The current admin panel still defers:
 
-- provisional Milestone 9.1.4 limited rich excerpts. This should expose only a reduced formatting toolbar and must
-  continue producing normalized plain text for SEO description fallback and length validation,
 - game database or TFS administration,
 - settings UI,
 - email template editing,

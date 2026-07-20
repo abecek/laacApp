@@ -16,4 +16,8 @@ sanitization, then modifies the existing RichEditor state without bypassing save
 Content media configuration and HTML normalization keep image references scoped to one managed public directory,
 regenerate their delivery URLs from stable `data-id` paths, and remove unmanaged image markup. Orphan cleanup scans
 all saved translations, including translations owned by soft-deleted entries, before deleting an aged unreferenced
-file in bounded batches.
+file. The configured batch size bounds deletions, while reference and storage scans still cover the complete managed
+content set.
+`ContentBodyPreviewRenderer` builds the homepage featured-news teaser from complete sanitized Body blocks. It keeps the
+full body out of the initial response when more blocks exist, while the ordinary plain excerpt remains available to
+archives and SEO fallback.

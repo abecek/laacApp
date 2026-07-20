@@ -6,6 +6,7 @@ namespace App\Application\Content;
 
 use App\Domain\Content\ContentBodyFormat;
 use Illuminate\Support\HtmlString;
+use Throwable;
 
 final readonly class ContentBodyRenderer
 {
@@ -15,6 +16,8 @@ final readonly class ContentBodyRenderer
 
     /**
      * Return render-ready markup while keeping both legacy plain text and editor HTML safe.
+     *
+     * @throws Throwable
      */
     public function render(?string $body, ContentBodyFormat $format): HtmlString
     {

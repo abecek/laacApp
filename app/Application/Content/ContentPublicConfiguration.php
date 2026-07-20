@@ -12,6 +12,10 @@ final readonly class ContentPublicConfiguration
 
     private const int MAX_PUBLIC_POSTS = 25;
 
+    private const int MIN_FEATURED_PREVIEW_BLOCKS = 1;
+
+    private const int MAX_FEATURED_PREVIEW_BLOCKS = 10;
+
     public function __construct(
         private ConfigRepository $config,
     ) {}
@@ -26,6 +30,19 @@ final readonly class ContentPublicConfiguration
             5,
             self::MIN_PUBLIC_POSTS,
             self::MAX_PUBLIC_POSTS,
+        );
+    }
+
+    /**
+     * Return the number of complete body blocks shown in the collapsed featured-news preview.
+     */
+    public function homepageFeaturedPreviewBlocks(): int
+    {
+        return $this->normalizedInteger(
+            'content.public.homepage_featured_preview_blocks',
+            3,
+            self::MIN_FEATURED_PREVIEW_BLOCKS,
+            self::MAX_FEATURED_PREVIEW_BLOCKS,
         );
     }
 

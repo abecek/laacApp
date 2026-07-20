@@ -8,9 +8,9 @@ use App\Application\Content\Data\SeoPageData;
 use App\Application\Localization\PublicLocaleRegistry;
 use DOMDocument;
 use DOMElement;
+use DOMException;
 use LengthException;
 use UnexpectedValueException;
-use DOMException;
 
 final readonly class SitemapXmlRenderer
 {
@@ -32,6 +32,7 @@ final readonly class SitemapXmlRenderer
      *
      * @param  iterable<SeoPageData>  $pages
      * @return array{xml: string, url_count: int, duplicate_count: int}
+     *
      * @throws DOMException
      */
     public function render(iterable $pages): array

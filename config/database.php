@@ -59,7 +59,7 @@ return [
             'url' => env('GAME_DB_URL'),
             'host' => env('GAME_DB_HOST', '127.0.0.1'),
             'port' => env('GAME_DB_PORT', '3306'),
-            'database' => env('GAME_DB_DATABASE', 'tfs15downgrade860'),
+            'database' => env('GAME_DB_DATABASE', 'tfs'),
             'username' => env('GAME_DB_USERNAME', 'tfs'),
             'password' => env('GAME_DB_PASSWORD', ''),
             'unix_socket' => env('GAME_DB_SOCKET', ''),

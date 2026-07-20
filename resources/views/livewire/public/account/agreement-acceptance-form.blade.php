@@ -178,9 +178,11 @@
                 </div>
 
                 <div class="max-h-[60vh] overflow-y-auto p-4">
-                    <div class="whitespace-pre-line text-sm leading-6 text-stone-300">
-                        {{ $openAgreement->body }}
-                    </div>
+                    @include('themes.main.partials.content.body', [
+                        'body' => $openAgreement->body,
+                        'bodyFormat' => $openAgreement->bodyFormat,
+                        'emptyMessage' => 'Agreement content is empty.',
+                    ])
                 </div>
             </div>
         </div>

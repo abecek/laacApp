@@ -156,10 +156,14 @@ class PublicLoginPageTest extends TestCase
 
         $newServerRulesVersion = $oldServerRulesVersion->agreement->versions()->create([
             'version' => '2.0',
-            'title' => 'Server Rules',
-            'body' => 'Updated required rules.',
             'status' => 'active',
             'published_at' => now(),
+        ]);
+        $newServerRulesVersion->translations()->create([
+            'locale' => 'en',
+            'title' => 'Server Rules',
+            'body' => '<p>Updated required rules.</p>',
+            'body_format' => 'html',
         ]);
 
         $loginComponent = Livewire::test(LoginForm::class)

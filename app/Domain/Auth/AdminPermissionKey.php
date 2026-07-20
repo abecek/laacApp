@@ -36,4 +36,9 @@ enum AdminPermissionKey: string
     case ContentDelete = 'content.delete';
     case ContentSeoView = 'content.seo.view';
     case ContentSeoUpdate = 'content.seo.update';
+    case AgreementsView = 'agreements.view';
+    case AgreementsCreate = 'agreements.create';
+    case AgreementsUpdate = 'agreements.update';
+    case AgreementsPublishedUpdate = 'agreements.published.update';
+    case AgreementsPublish = 'agreements.publish';
 }

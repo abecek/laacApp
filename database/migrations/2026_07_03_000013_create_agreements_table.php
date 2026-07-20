@@ -23,9 +23,9 @@ return new class extends Migration
         Schema::create('agreements', function (Blueprint $table): void {
             $table->id();
             $table->string('key', 128)->unique();
-            $table->string('title');
             $table->string('requirement', 32)->default(AgreementRequirement::Required->value)->index();
             $table->string('status', 32)->default(AgreementStatus::Active->value)->index();
+            $table->string('base_locale', 16)->default('en');
             $table->unsignedInteger('sort_order')->default(0);
             $table->timestamps();
         });

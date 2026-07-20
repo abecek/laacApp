@@ -31,8 +31,10 @@ Current consent behavior includes:
 - login blocking when the current required version has not been accepted;
 - authenticated agreement review and mutable optional preferences.
 
-Language-aware agreement content, rich editing, Filament agreement management, and admin acceptance-history browsing
-remain deferred. See [consent.md](consent.md).
+Server Rules has real EN/PL/BR translations, sanitized rich text, signed admin preview, and permission-protected
+Filament draft/publish management. Public rendering, registration, login gates, and account modals all resolve the same
+current localized version. Its SEO catalog entries and sitemap alternatives are emitted only for translations that
+actually exist. Admin acceptance-history browsing remains deferred. See [consent.md](consent.md).
 
 ## Support
 

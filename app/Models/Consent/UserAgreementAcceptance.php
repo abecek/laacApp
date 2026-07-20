@@ -23,6 +23,7 @@ class UserAgreementAcceptance extends Model
         'agreement_id',
         'agreement_version_id',
         'accepted_at',
+        'presented_locale',
         'ip_address',
         'user_agent',
     ];

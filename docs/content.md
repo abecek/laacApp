@@ -131,6 +131,12 @@ complete top-level HTML blocks or plain-text paragraphs, so it never truncates i
 included in the homepage response until **Show More** is used, avoiding downloads for images hidden below the preview.
 Short bodies render in full without an unnecessary expand control.
 
+Livewire represents RichEditor HTML as a nested Tiptap document while editing. `LIVEWIRE_MAX_NESTING_DEPTH` defaults to
+`20`, retaining a finite payload guard while allowing legitimate nested lists and inline node attributes. If a document
+still exceeds that limit, the central exception handler keeps persisted content unchanged, returns a safe operator
+message instead of a debug exception, and writes `content_editor.payload_nesting_rejected` to the content operations
+log without recording the property path, editor body, or request payload.
+
 Milestone 9.1.2 adds **Edit HTML source** as a native RichEditor toolbar action. It opens the current Tiptap document in
 a monospaced modal and applies edited markup back to that same editor state; it does not maintain a second body field.
 Applying source validates element names against the central `ContentHtmlPolicy`; unsupported tags are reported on the
@@ -219,6 +225,10 @@ Filament exposes four permission-protected areas under the stable configured adm
 - **SEO Pages** edits indexability and localized title/description for code-owned system routes and registers manual
   existing public paths. Seeded identity cannot be deleted; manual records can be deleted with confirmation;
 - **SEO Catalog** is the read-only inventory of currently indexable canonical URLs consumed by sitemap generation.
+
+The separate **Agreements** resource reuses the same rich editor, HTML policy, sanitizer, renderer, and managed-media
+infrastructure while retaining its own versioning, acceptance, publishing permissions, and audit model. The shared
+editor factory requires each caller to enable or disable image uploads explicitly.
 
 An empty optional locale tab does not create a translation. A started translation must contain both title and slug.
 Entry/category type cannot be changed after creation. Preview links are temporary signed admin URLs, require
@@ -319,8 +329,7 @@ The current CMS deliberately does not add:
 - rich-text excerpts; excerpt remains plain text while the homepage preview is derived from Body;
 - public CMS Page routes;
 - slug history and redirects;
-- sitemap indexes and automatic splitting beyond the single-file protocol limits;
-- agreement/Server Rules migration.
+- sitemap indexes and automatic splitting beyond the single-file protocol limits.
 
-Those concerns belong to later CMS Page, large-sitemap, and Server Rules milestones. Server Rules may reuse the body
-editor/renderer, but agreement versions retain their dedicated acceptance and versioning domain.
+Those concerns belong to later CMS Page and large-sitemap milestones. Server Rules already reuses the body
+editor/renderer while agreement versions retain their dedicated acceptance and versioning domain.

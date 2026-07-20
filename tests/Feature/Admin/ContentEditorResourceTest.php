@@ -38,8 +38,11 @@ use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\RichEditor\RichEditorTool;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Livewire\Exceptions\MaxNestingDepthExceededException;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
@@ -137,6 +140,7 @@ class ContentEditorResourceTest extends TestCase
             ->mountAction(EditHtmlSourceAction::NAME, [
                 'html' => '<p>Safe body</p>',
                 'locale' => 'en',
+                'statePath' => 'translations.en.body',
             ])
             ->assertActionMounted(EditHtmlSourceAction::NAME)
             ->assertActionDataSet([
@@ -182,6 +186,7 @@ class ContentEditorResourceTest extends TestCase
             ->mountAction(EditHtmlSourceAction::NAME, [
                 'html' => $body,
                 'locale' => 'en',
+                'statePath' => 'translations.en.body',
             ])
             ->assertActionMounted(EditHtmlSourceAction::NAME)
             ->setActionData(['html' => '<p>Edited from the existing entry page</p>'])
@@ -192,6 +197,50 @@ class ContentEditorResourceTest extends TestCase
                     'Edited from the existing entry page',
                 ),
             ]);
+    }
+
+    public function test_editor_handles_a_document_beyond_the_configured_nesting_limit(): void
+    {
+        $logPath = storage_path('logs/testing-content-editor-payload.log');
+        config([
+            'livewire.payload.max_nesting_depth' => 10,
+            'logging.channels.content_operations.path' => $logPath,
+        ]);
+        Log::forgetChannel('content_operations');
+
+        if (file_exists($logPath)) {
+            unlink($logPath);
+        }
+
+        try {
+            Route::post('/testing/livewire-depth-error', static function (): never {
+                throw new MaxNestingDepthExceededException(
+                    'data.translations.en.body.content.20.content.1.content.1.attrs',
+                    10,
+                );
+            })->name('testing.livewire-depth-error');
+
+            $this->withHeader('X-Livewire', 'true')
+                ->post('/testing/livewire-depth-error')
+                ->assertUnprocessable()
+                ->assertSee('Content is nested too deeply')
+                ->assertSee('Your saved content was not changed.')
+                ->assertSee('id="close-livewire-error"', escape: false)
+                ->assertSee("window.parent.document.getElementById('livewire-error')", escape: false)
+                ->assertSee("window.parent.document.documentElement.classList.contains('dark')", escape: false)
+                ->assertDontSee('Property path');
+
+            $logContents = (string) file_get_contents($logPath);
+            $this->assertStringContainsString('content_editor.payload_nesting_rejected', $logContents);
+            $this->assertStringContainsString('testing.livewire-depth-error', $logContents);
+            $this->assertStringNotContainsString('data.translations.en.body', $logContents);
+        } finally {
+            Log::forgetChannel('content_operations');
+
+            if (file_exists($logPath)) {
+                unlink($logPath);
+            }
+        }
     }
 
     public function test_body_editor_uploads_a_valid_image_and_persists_its_managed_reference(): void
@@ -229,6 +278,7 @@ class ContentEditorResourceTest extends TestCase
             ->mountAction(EditContentImageAction::NAME, [
                 'editorSelection' => ['type' => 'text', 'anchor' => 1, 'head' => 1],
                 'locale' => 'en',
+                'statePath' => 'translations.en.body',
             ])
             ->assertActionMounted(EditContentImageAction::NAME)
             ->setActionData([
@@ -294,6 +344,7 @@ class ContentEditorResourceTest extends TestCase
             ->mountAction(EditContentImageAction::NAME, [
                 'editorSelection' => ['type' => 'text', 'anchor' => 1, 'head' => 1],
                 'locale' => 'en',
+                'statePath' => 'translations.en.body',
             ])
             ->setActionData([
                 'file' => UploadedFile::fake()->create('unsafe.svg', 10, 'image/svg+xml'),

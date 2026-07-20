@@ -5,16 +5,29 @@ declare(strict_types=1);
 namespace App\Application\Consent;
 
 use App\Application\Consent\Data\RequiredAgreementData;
+use App\Application\Localization\PublicLocaleRegistry;
 use App\Domain\Consent\AgreementRequirement;
 use App\Domain\Consent\AgreementStatus;
 use App\Models\Consent\Agreement;
 use App\Models\Consent\AgreementVersion;
+use App\Models\Consent\AgreementVersionTranslation;
 use App\Models\User;
+use Illuminate\Contracts\Translation\Translator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use LogicException;
 
+/**
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 class RequiredAgreementResolver
 {
+    public function __construct(
+        private readonly PublicLocaleRegistry $locales,
+        private readonly Translator $translator,
+    ) {}
+
     /**
      * Resolve all currently required agreement versions that authenticated users must accept.
      *
@@ -51,11 +64,11 @@ class RequiredAgreementResolver
     /**
      * Resolve the current required version for a known agreement key, such as Server Rules.
      */
-    public function currentVersionForKey(string $agreementKey): ?RequiredAgreementData
+    public function currentVersionForKey(string $agreementKey, ?string $locale = null): ?RequiredAgreementData
     {
         foreach ($this->currentVersionModels() as $agreementVersion) {
             if ($agreementVersion->agreement->key === $agreementKey) {
-                return $this->agreementData($agreementVersion);
+                return $this->dataForVersion($agreementVersion, $locale);
             }
         }
 
@@ -166,6 +179,7 @@ class RequiredAgreementResolver
             ->with([
                 'versions' => function (Relation $versionsQuery): void {
                     $versionsQuery
+                        ->with('translations')
                         ->where('status', AgreementStatus::Active->value)
                         ->where(function (Builder $publishedQuery): void {
                             $publishedQuery
@@ -224,7 +238,7 @@ class RequiredAgreementResolver
     {
         return array_map(
             fn (AgreementVersion $agreementVersion): RequiredAgreementData => (
-                $this->agreementData($agreementVersion)
+                $this->dataForVersion($agreementVersion)
             ),
             $agreementVersions,
         );
@@ -233,19 +247,43 @@ class RequiredAgreementResolver
     /**
      * Convert the current agreement version model into a read-only payload safe for Blade views.
      */
-    private function agreementData(AgreementVersion $agreementVersion): RequiredAgreementData
-    {
+    public function dataForVersion(
+        AgreementVersion $agreementVersion,
+        ?string $locale = null,
+    ): RequiredAgreementData {
+        $agreementVersion->loadMissing(['agreement', 'translations']);
         /** @var Agreement $agreement */
         $agreement = $agreementVersion->agreement;
+        $requestedLocale = $this->requestedLocale($locale);
+        $translation = $agreementVersion->translations->firstWhere('locale', $requestedLocale)
+            ?? $agreementVersion->translations->firstWhere('locale', $agreement->base_locale)
+            ?? $agreementVersion->translations->firstWhere('locale', $this->locales->fallback())
+            ?? $agreementVersion->translations->first();
+
+        if (! $translation instanceof AgreementVersionTranslation) {
+            throw new LogicException("Agreement version {$agreementVersion->id} has no translations.");
+        }
 
         return new RequiredAgreementData(
             (int) $agreement->id,
             (int) $agreementVersion->id,
             (string) $agreement->key,
-            (string) $agreementVersion->title,
+            $translation->title,
             (string) $agreementVersion->version,
-            (string) $agreementVersion->body,
+            $translation->body,
             (string) $agreement->getRawOriginal('requirement'),
+            $translation->body_format,
+            $requestedLocale,
+            $translation->locale,
+            $translation->locale !== $requestedLocale,
         );
+    }
+
+    /** Resolve an enabled requested locale while keeping non-HTTP callers deterministic. */
+    private function requestedLocale(?string $locale): string
+    {
+        $requestedLocale = $locale ?? $this->translator->getLocale();
+
+        return $this->locales->supports($requestedLocale) ? $requestedLocale : $this->locales->default();
     }
 }

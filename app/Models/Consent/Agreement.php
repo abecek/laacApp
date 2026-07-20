@@ -6,9 +6,22 @@ namespace App\Models\Consent;
 
 use App\Domain\Consent\AgreementRequirement;
 use App\Domain\Consent\AgreementStatus;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $id
+ * @property string $key
+ * @property AgreementRequirement $requirement
+ * @property AgreementStatus $status
+ * @property string $base_locale
+ * @property int $sort_order
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read Collection<int, AgreementVersion> $versions
+ */
 class Agreement extends Model
 {
     /**
@@ -21,9 +34,9 @@ class Agreement extends Model
      */
     protected $fillable = [
         'key',
-        'title',
         'requirement',
         'status',
+        'base_locale',
         'sort_order',
     ];
 

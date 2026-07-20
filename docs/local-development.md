@@ -25,6 +25,17 @@ bin/artisan storage:link
 
 Open http://localhost:8080 after the containers are running.
 
+Because Milestone 9.2 intentionally replaces the pre-production agreement schema without preserving disposable local
+acceptance data, reset an existing development database with the project wrappers:
+
+```bash
+bin/artisan migrate:fresh
+bin/artisan db:seed
+```
+
+This destroys application-database data. Run the manual demo seeders separately when wanted; `migrate:fresh --seed`
+does not include them.
+
 Generate or refresh the local sitemap with:
 
 ```bash

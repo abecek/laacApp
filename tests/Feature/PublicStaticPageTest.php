@@ -37,8 +37,25 @@ class PublicStaticPageTest extends TestCase
         $this->get(route('server.rules'))
             ->assertOk()
             ->assertSee('Version 2.0')
-            ->assertSee('Version 2.0 adds a local test note')
-            ->assertDontSee('This placeholder text is versioned');
+            ->assertSee('Updated local Server Rules preview')
+            ->assertDontSee('Respect other players and staff members');
+    }
+
+    public function test_server_rules_page_uses_real_localized_agreement_content(): void
+    {
+        $this->withoutVite();
+        $this->seed(AgreementSeeder::class);
+
+        $this->get('/pl/server-rules')
+            ->assertOk()
+            ->assertSee('Regulamin serwera')
+            ->assertSee('Uczciwa gra')
+            ->assertDontSee('Fair play');
+
+        $this->get('/br/server-rules')
+            ->assertOk()
+            ->assertSee('Regras do servidor')
+            ->assertSee('Jogo justo');
     }
 
     public function test_support_page_renders_public_ticket_form(): void

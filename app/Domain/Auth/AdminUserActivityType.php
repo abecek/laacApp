@@ -46,4 +46,7 @@ enum AdminUserActivityType: string
     case SeoPageCreated = 'seo_page.created';
     case SeoPageUpdated = 'seo_page.updated';
     case SeoPageDeleted = 'seo_page.deleted';
+    case AgreementVersionCreated = 'agreement_version.created';
+    case AgreementVersionUpdated = 'agreement_version.updated';
+    case AgreementVersionPublished = 'agreement_version.published';
 }

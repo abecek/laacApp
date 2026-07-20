@@ -24,6 +24,7 @@ return new class extends Migration
             $table->foreignId('agreement_id')->constrained('agreements')->cascadeOnDelete();
             $table->foreignId('agreement_version_id')->constrained('agreement_versions')->cascadeOnDelete();
             $table->timestamp('accepted_at');
+            $table->string('presented_locale', 16)->nullable();
             $table->string('ip_address', 45)->nullable();
             $table->text('user_agent')->nullable();
             $table->timestamps();

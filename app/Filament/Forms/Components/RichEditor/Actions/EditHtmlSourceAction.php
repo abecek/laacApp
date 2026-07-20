@@ -6,7 +6,7 @@ namespace App\Filament\Forms\Components\RichEditor\Actions;
 
 use App\Application\Content\ContentHtmlPolicy;
 use App\Application\Content\Rules\AllowedContentHtml;
-use App\Filament\Forms\Components\RichEditor\LocalizedContentBodyEditorResolver;
+use App\Filament\Forms\Components\RichEditor\RichEditorResolver;
 use Filament\Actions\Action;
 use Filament\Forms\Components\RichEditor\RichEditorTool;
 use Filament\Forms\Components\Textarea;
@@ -19,7 +19,7 @@ final class EditHtmlSourceAction
 {
     public const string NAME = 'editHtmlSource';
 
-    public static function tool(string $locale): RichEditorTool
+    public static function tool(string $locale, string $statePath): RichEditorTool
     {
         return RichEditorTool::make(self::NAME)
             ->label('Edit HTML source')
@@ -28,7 +28,8 @@ final class EditHtmlSourceAction
             ->jsHandler(
                 '$wire.mountAction('.Js::from(self::NAME)->toHtml().', {'
                 .' editorSelection, html: $getEditor()?.getHTML() ?? \'\','
-                .' locale: '.Js::from($locale)->toHtml()
+                .' locale: '.Js::from($locale)->toHtml().','
+                .' statePath: '.Js::from($statePath)->toHtml()
                 .' })',
             );
     }
@@ -63,7 +64,7 @@ final class EditHtmlSourceAction
             ->action(function (array $arguments, array $data, HasSchemas $livewire): void {
                 $html = is_string($data['html'] ?? null) ? $data['html'] : '';
 
-                app(LocalizedContentBodyEditorResolver::class)->resolve($livewire, $arguments)->state($html);
+                app(RichEditorResolver::class)->resolve($livewire, $arguments)->state($html);
             });
     }
 }

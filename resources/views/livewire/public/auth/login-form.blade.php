@@ -152,9 +152,11 @@
                                 </div>
 
                                 <div class="mt-4 max-h-64 overflow-y-auto rounded border border-stone-800 bg-stone-950 p-3">
-                                    <div class="whitespace-pre-line text-sm leading-6 text-stone-300">
-                                        {{ $agreement->body }}
-                                    </div>
+                                    @include('themes.main.partials.content.body', [
+                                        'body' => $agreement->body,
+                                        'bodyFormat' => $agreement->bodyFormat,
+                                        'emptyMessage' => 'Agreement content is empty.',
+                                    ])
                                 </div>
 
                                 <label class="mt-4 flex gap-3 text-sm text-stone-300">

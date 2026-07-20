@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Application\Content\ContentOperationsLogger;
 use App\Application\Content\Exceptions\PublicPostNotFoundException;
 use App\Console\Commands\Account\ActivatePendingRecoveryKeyChangesCommand;
 use App\Console\Commands\Admin\CreateAdminUserCommand;
@@ -18,7 +19,9 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Session\Middleware\AuthenticateSession;
+use Livewire\Exceptions\MaxNestingDepthExceededException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -60,6 +63,28 @@ return Application::configure(basePath: dirname(__DIR__))
                 $exception,
             ),
         );
+
+        $exceptions->report(function (MaxNestingDepthExceededException $exception): bool {
+            $routeName = request()->route()?->getName();
+            app(ContentOperationsLogger::class)->richEditorPayloadNestingRejected(
+                is_string($routeName) ? $routeName : 'livewire.update',
+                (int) config('livewire.payload.max_nesting_depth'),
+            );
+
+            // The operational logger intentionally replaces the default report, which contains the full property path.
+            return false;
+        });
+
+        $exceptions->render(function (
+            MaxNestingDepthExceededException $exception,
+            Request $request,
+        ): ?Response {
+            if (! $request->hasHeader('X-Livewire')) {
+                return null;
+            }
+
+            return response()->view('errors.livewire-payload-too-deep', status: 422);
+        });
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*'),

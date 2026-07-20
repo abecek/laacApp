@@ -11,6 +11,7 @@ use App\Domain\Content\ContentType;
 use App\Infrastructure\Content\EloquentPublicPostReader;
 use App\Models\Content\ContentEntry;
 use App\Models\Content\SeoPage;
+use Database\Seeders\AgreementSeeder;
 use Database\Seeders\SeoPageSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -107,6 +108,7 @@ class ContentLocalizationFoundationTest extends TestCase
     public function test_seo_catalog_exposes_real_indexable_translations_without_fallback_urls(): void
     {
         $this->seed(SeoPageSeeder::class);
+        $this->seed(AgreementSeeder::class);
         $entry = $this->publishedEntry('English SEO title', 'english-seo');
         $entry->translations()->create([
             'locale' => 'pl',
@@ -119,10 +121,12 @@ class ContentLocalizationFoundationTest extends TestCase
 
         $catalogPages = collect(app(SeoPageCatalog::class)->indexablePages());
         $systemPages = $catalogPages->where('source', 'system')->values();
+        $agreementPages = $catalogPages->where('source', 'agreement')->values();
         $contentPages = $catalogPages->where('source', 'content')->values();
 
         $this->assertCount(13, $catalogPages);
-        $this->assertCount(12, $systemPages);
+        $this->assertCount(9, $systemPages);
+        $this->assertCount(3, $agreementPages);
         $this->assertCount(1, $contentPages);
         $this->assertSame('en', $contentPages->first()->locale);
         $this->assertSame(['en'], array_keys($contentPages->first()->alternates));

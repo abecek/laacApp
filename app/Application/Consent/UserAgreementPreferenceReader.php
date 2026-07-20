@@ -100,6 +100,7 @@ class UserAgreementPreferenceReader
     ): AgreementPreferenceItemData {
         /** @var Agreement $agreement */
         $agreement = $agreementVersion->agreement;
+        $content = $this->agreementResolver->dataForVersion($agreementVersion);
         $agreementVersionId = (int) $agreementVersion->id;
         $isAccepted = $prefsByVersionId[$agreementVersionId]
             ?? in_array($agreementVersionId, $acceptedVersionIds, true);
@@ -108,11 +109,15 @@ class UserAgreementPreferenceReader
             (int) $agreement->id,
             $agreementVersionId,
             (string) $agreement->key,
-            (string) $agreementVersion->title,
+            $content->title,
             (string) $agreementVersion->version,
-            (string) $agreementVersion->body,
+            $content->body,
             (string) $agreement->getRawOriginal('requirement'),
             $isAccepted,
+            $content->bodyFormat,
+            $content->requestedLocale,
+            $content->resolvedLocale,
+            $content->isFallback,
         );
     }
 }

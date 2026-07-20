@@ -91,6 +91,11 @@ The initial stable permission keys are:
 - `content.delete`
 - `content.seo.view`
 - `content.seo.update`
+- `agreements.view`
+- `agreements.create`
+- `agreements.update`
+- `agreements.published.update`
+- `agreements.publish`
 
 `super_admin` bypasses granular permission checks in application helpers. It grants every current and future
 permission by role key, without requiring matching rows in `admin_permission_admin_role`. Future milestones should keep
@@ -458,6 +463,24 @@ previous sitemap.
 Content changes create semantic admin activity events for entry/category create, update, status change, delete, restore,
 system/manual SEO update, and manual SEO create/delete. Audit context contains identifiers, paths, content type, locales,
 status transitions, and changed field names only. It never stores article bodies or other raw editor payloads.
+
+## Agreement Administration
+
+Milestone 9.2 adds **Agreements** under the Content navigation group. It creates localized versions for an existing
+logical agreement and keeps drafts editable. Publishing activates the version immediately and is guarded independently
+from draft editing. Published translations remain read-only for normal editors, but an admin with the elevated
+`agreements.published.update` permission may correct them in place; version identity and publication state remain fixed.
+
+The resource reuses the central Content RichEditor configuration, including HTML source editing, sanitization,
+validation, rendering, and managed image uploads. Image availability is an explicit factory argument rather than an
+implicit global choice. Signed ten-minute previews require `agreements.view`, render the selected real translation in
+the public theme, and send `noindex, nofollow` in both HTML and HTTP headers.
+
+Granular permissions are `agreements.view`, `agreements.create`, `agreements.update`,
+`agreements.published.update`, and `agreements.publish`.
+Create/update/publish operations record semantic admin activity containing agreement/version identifiers and locale
+names only; raw titles and bodies are excluded. Public Server Rules, registration, login gates, account agreement
+screens, SEO catalog, and sitemap all resolve the same published agreement version.
 
 Milestone 9.1.4 keeps Excerpt as a plain-text editor and persistence field for archive cards and SEO fallback. The
 featured homepage news no longer displays that excerpt: it derives a sanitized rich preview from the first complete

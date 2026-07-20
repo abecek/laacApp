@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Domain\Consent\AgreementKey;
 use App\Domain\Content\ContentBodyFormat;
+use App\Models\Consent\Agreement;
 use App\Models\Content\ContentEntry;
+use Database\Seeders\AgreementSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
@@ -85,5 +88,31 @@ class ContentMediaCleanupTest extends TestCase
 
         Storage::disk('public')->assertExists('content/media/unreferenced.png');
         $this->assertStringContainsString('scanned 0 files', Artisan::output());
+    }
+
+    public function test_agreement_translations_protect_managed_media_for_future_gallery_aggregation(): void
+    {
+        Storage::fake('public');
+        $this->seed(AgreementSeeder::class);
+        config([
+            'content.media.orphan_cleanup.enabled' => true,
+            'content.media.orphan_cleanup.grace_seconds' => 3_600,
+        ]);
+        $path = 'content/media/agreement-rules.webp';
+        $version = Agreement::query()
+            ->where('key', AgreementKey::SERVER_RULES)
+            ->firstOrFail()
+            ->versions()
+            ->firstOrFail();
+        $version->translations()->where('locale', 'en')->update([
+            'body' => '<p>Rules</p><img src="/storage/content/media/agreement-rules.webp" '
+                .'data-id="content/media/agreement-rules.webp" alt="Rules">',
+        ]);
+        Storage::disk('public')->put($path, 'image');
+        touch(Storage::disk('public')->path($path), now()->subHours(2)->getTimestamp());
+
+        Artisan::call('content:media:delete-orphans');
+
+        Storage::disk('public')->assertExists($path);
     }
 }

@@ -184,6 +184,31 @@ class AdminPermissionSeeder extends Seeder
                 'name' => 'Update CMS SEO pages',
                 'description' => 'Allows an admin to update safe system-page SEO metadata.',
             ],
+            [
+                'key' => AdminPermissionKey::AgreementsView->value,
+                'name' => 'View agreements',
+                'description' => 'Allows an admin to inspect agreements, versions, translations, and previews.',
+            ],
+            [
+                'key' => AdminPermissionKey::AgreementsCreate->value,
+                'name' => 'Create agreement versions',
+                'description' => 'Allows an admin to create new draft agreement versions.',
+            ],
+            [
+                'key' => AdminPermissionKey::AgreementsUpdate->value,
+                'name' => 'Update agreement versions',
+                'description' => 'Allows an admin to update draft agreement versions and translations.',
+            ],
+            [
+                'key' => AdminPermissionKey::AgreementsPublishedUpdate->value,
+                'name' => 'Update published agreement versions',
+                'description' => 'Allows an admin to edit translations of agreement versions already in public use.',
+            ],
+            [
+                'key' => AdminPermissionKey::AgreementsPublish->value,
+                'name' => 'Publish agreement versions',
+                'description' => 'Allows an admin to activate agreement versions that may affect account access.',
+            ],
         ];
     }
 }

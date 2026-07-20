@@ -34,6 +34,8 @@ class AdminActivityContextSanitizer
         'locales',
         'seo_page_key',
         'seo_page_path',
+        'agreement_key',
+        'agreement_version',
     ];
 
     /**

@@ -18,7 +18,7 @@ class SystemStatus extends Page
 
     protected static string|UnitEnum|null $navigationGroup = 'System';
 
-    protected static ?int $navigationSort = 20;
+    protected static ?int $navigationSort = 10;
 
     protected static string $routePath = '/system-status';
 

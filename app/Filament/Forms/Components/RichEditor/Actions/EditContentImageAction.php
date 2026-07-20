@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Forms\Components\RichEditor\Actions;
 
 use App\Application\Content\ContentMediaConfiguration;
-use App\Filament\Forms\Components\RichEditor\LocalizedContentBodyEditorResolver;
+use App\Filament\Forms\Components\RichEditor\RichEditorResolver;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor\EditorCommand;
@@ -27,7 +27,7 @@ final class EditContentImageAction
 {
     public const string NAME = 'editContentImage';
 
-    public static function tool(string $locale): RichEditorTool
+    public static function tool(string $locale, string $statePath): RichEditorTool
     {
         return RichEditorTool::make(self::NAME)
             ->label('Insert or edit image')
@@ -38,7 +38,8 @@ final class EditContentImageAction
                 .' editorSelection, alt: $getEditor()?.getAttributes(\'image\')?.alt ?? null,'
                 .' id: $getEditor()?.getAttributes(\'image\')?.id ?? null,'
                 .' src: $getEditor()?.getAttributes(\'image\')?.src ?? null,'
-                .' locale: '.Js::from($locale)->toHtml()
+                .' locale: '.Js::from($locale)->toHtml().','
+                .' statePath: '.Js::from($statePath)->toHtml()
                 .' })',
             );
     }
@@ -80,7 +81,7 @@ final class EditContentImageAction
                     ->maxLength(255),
             ])
             ->action(function (array $arguments, array $data, HasSchemas $livewire): void {
-                $editor = app(LocalizedContentBodyEditorResolver::class)->resolve($livewire, $arguments);
+                $editor = app(RichEditorResolver::class)->resolve($livewire, $arguments);
                 $file = $data['file'] ?? null;
 
                 if ($file instanceof TemporaryUploadedFile) {

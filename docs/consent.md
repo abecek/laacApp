@@ -2,7 +2,8 @@
 
 Milestone 5.7 introduced the first versioned consent foundation for public account flows. Milestone 5.8 extends that
 foundation with modal review enforcement, required/optional grouping, and server-selected acceptance persistence.
-Milestone 5.8.1 adds account-side agreement review and optional agreement preferences.
+Milestone 5.8.1 adds account-side agreement review and optional agreement preferences. Milestone 9.2 adds localized,
+sanitized rich-text agreement versions and their permission-protected Filament publishing workflow.
 
 ## Data Model
 
@@ -11,7 +12,8 @@ Consent data belongs to the Laravel application database. It must not read from 
 The app database stores:
 
 - `agreements` - logical agreement records, such as `server_rules`.
-- `agreement_versions` - versioned agreement text that users accept.
+- `agreement_versions` - immutable-on-publication version identity and lifecycle state.
+- `agreement_version_translations` - localized title, sanitized HTML body, and body format for an exact version.
 - `user_agreement_acceptances` - audit records linking a user to the exact agreement version accepted.
 - `user_agreement_preferences` - current mutable state for optional agreement choices.
 
@@ -44,7 +46,9 @@ version, treat the current optional preference as disabled unless a specific fut
 ## Registration
 
 The public registration form renders current agreement versions grouped as required and optional. Each agreement has a
-`Read` action that opens a modal with the escaped plain-text agreement body.
+`Read` action that opens a modal rendered through the shared sanitized content-body renderer. Locale resolution tries
+the requested locale, the agreement base locale, the global fallback locale, and finally the first stored translation.
+Acceptance records retain the exact version and the locale presented at acceptance time.
 
 Required agreement checkboxes are disabled until the user opens the matching modal. Opening the modal records the
 version ID in Livewire's viewed state. Submitting registration requires every server-selected current required version
@@ -86,15 +90,20 @@ history from `user_agreement_acceptances`.
 The backend accepts preference updates only for server-selected current optional agreement versions. Submitted IDs are
 not trusted as proof that a version is optional or current.
 
-## Future Work
+## Agreement Administration
 
-Future milestones should add:
+The Filament **Agreements** resource creates and edits draft versions in EN/PL/BR. It reuses the central rich-text
+editor, HTML policy, sanitizer, validation rule, and public renderer used by CMS content. The editor factory requires an
+explicit `allowImageUploads` argument, so future consumers choose deliberately whether managed uploads are available.
+Server Rules enables uploads.
 
-- language-aware agreement content,
-- Filament resources for agreement/version management,
-- admin-controlled activation and publishing,
-- acceptance history review in admin,
-- clearer account-status or restriction handling if a user refuses required agreements.
+Publishing requires `agreements.publish` and records an audit event. Published content is read-only by default;
+`agreements.published.update` separately authorizes audited in-place corrections while keeping version identity and
+publication state unchanged. Draft creation/update and publishing use separate permissions. Preview links are signed,
+authenticated, permission checked, rendered through the public theme, and always `noindex, nofollow`. Audit context
+contains identifiers and locales, never agreement HTML.
 
-This milestone does not add rich editing, uploads, admin UI, long-term auditing of modal views without acceptance, or
-game database synchronization.
+Managed-media cleanup obtains protected paths through an aggregate reference catalog. Agreement translations and CMS
+content are sources today; a future Media Gallery can contribute another source so gallery-owned files remain protected
+even before they are embedded. Long-term auditing of modal views without acceptance, admin acceptance-history browsing,
+account restriction policy after refusal, and game-database synchronization remain deferred.

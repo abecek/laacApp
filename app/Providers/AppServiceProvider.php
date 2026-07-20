@@ -7,12 +7,17 @@ namespace App\Providers;
 use App\Application\Account\Events\PublicUserRegistered;
 use App\Application\Auth\Listeners\RecordAdminUserLoginEvent;
 use App\Application\Auth\Listeners\SendPublicUserEmailVerificationListener;
+use App\Application\Content\ContentMediaConfiguration;
+use App\Application\Content\ManagedMediaReferenceCatalog;
 use App\Application\Content\PublicPostReaderInterface;
 use App\Application\Content\SeoPageCatalog;
 use App\Application\Content\SystemSeoMetadataReaderInterface;
 use App\Domain\GameAccount\GameAccountProvisionerInterface;
 use App\Domain\Theme\ThemeViewResolverInterface;
 use App\Http\Middleware\SetPublicLocale;
+use App\Infrastructure\Content\AgreementMediaReferenceSource;
+use App\Infrastructure\Content\AgreementSeoPageProvider;
+use App\Infrastructure\Content\ContentEntryMediaReferenceSource;
 use App\Infrastructure\Content\ContentSeoPageProvider;
 use App\Infrastructure\Content\EloquentPublicPostReader;
 use App\Infrastructure\Content\EloquentSystemSeoMetadataReader;
@@ -39,8 +44,15 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(CorrelationContext::class);
         $this->app->bind(PublicPostReaderInterface::class, EloquentPublicPostReader::class);
         $this->app->bind(SystemSeoMetadataReaderInterface::class, EloquentSystemSeoMetadataReader::class);
+        $this->app->bind(ManagedMediaReferenceCatalog::class, fn (): ManagedMediaReferenceCatalog => (
+            new ManagedMediaReferenceCatalog([
+                $this->app->make(ContentEntryMediaReferenceSource::class),
+                $this->app->make(AgreementMediaReferenceSource::class),
+            ], $this->app->make(ContentMediaConfiguration::class))
+        ));
         $this->app->bind(SeoPageCatalog::class, fn (): SeoPageCatalog => new SeoPageCatalog([
             $this->app->make(SystemSeoPageProvider::class),
+            $this->app->make(AgreementSeoPageProvider::class),
             $this->app->make(ContentSeoPageProvider::class),
         ]));
         $this->app->bind(GameAccountProvisionerInterface::class, NullGameAccountProvisioner::class);

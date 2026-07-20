@@ -23,8 +23,6 @@ return new class extends Migration
             $table->id();
             $table->foreignId('agreement_id')->constrained('agreements')->cascadeOnDelete();
             $table->string('version', 64);
-            $table->string('title');
-            $table->longText('body');
             $table->string('status', 32)->default(AgreementStatus::Active->value)->index();
             $table->timestamp('published_at')->nullable()->index();
             $table->timestamps();

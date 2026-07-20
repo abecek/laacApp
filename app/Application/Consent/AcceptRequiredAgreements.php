@@ -8,6 +8,7 @@ use App\Application\Account\AccountActivityLogger;
 use App\Domain\Consent\AgreementRequirement;
 use App\Models\Consent\AgreementVersion;
 use App\Models\User;
+use Illuminate\Contracts\Translation\Translator;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Validation\ValidationException;
 
@@ -20,6 +21,7 @@ class AcceptRequiredAgreements
         private readonly RequiredAgreementResolver $agreementResolver,
         private readonly DatabaseManager $databaseManager,
         private readonly AccountActivityLogger $accountLogger,
+        private readonly Translator $translator,
     ) {}
 
     /**
@@ -151,6 +153,7 @@ class AcceptRequiredAgreements
                     [
                         'agreement_id' => (int) $agreementVersion->agreement_id,
                         'accepted_at' => now(),
+                        'presented_locale' => $this->translator->getLocale(),
                         'ip_address' => $ipAddress,
                         'user_agent' => $userAgent,
                     ],

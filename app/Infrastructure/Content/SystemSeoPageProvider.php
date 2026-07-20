@@ -31,6 +31,7 @@ final readonly class SystemSeoPageProvider implements SeoPageProviderInterface
             ->with('translations')
             ->where('is_active', true)
             ->where('is_indexable', true)
+            ->where('key', '!=', 'public.server-rules')
             ->where(function (Builder $query): void {
                 $query->whereNotNull('route_name')->orWhereNotNull('path');
             })

@@ -5,10 +5,23 @@ declare(strict_types=1);
 namespace App\Models\Consent;
 
 use App\Domain\Consent\AgreementStatus;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $id
+ * @property int $agreement_id
+ * @property string $version
+ * @property AgreementStatus $status
+ * @property Carbon|null $published_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read Agreement $agreement
+ * @property-read Collection<int, AgreementVersionTranslation> $translations
+ */
 class AgreementVersion extends Model
 {
     /**
@@ -22,8 +35,6 @@ class AgreementVersion extends Model
     protected $fillable = [
         'agreement_id',
         'version',
-        'title',
-        'body',
         'status',
         'published_at',
     ];
@@ -46,6 +57,12 @@ class AgreementVersion extends Model
     public function acceptances(): HasMany
     {
         return $this->hasMany(UserAgreementAcceptance::class);
+    }
+
+    /** @return HasMany<AgreementVersionTranslation, $this> */
+    public function translations(): HasMany
+    {
+        return $this->hasMany(AgreementVersionTranslation::class);
     }
 
     /**

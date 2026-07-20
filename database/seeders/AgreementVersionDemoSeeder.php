@@ -7,6 +7,7 @@ namespace Database\Seeders;
 use App\Domain\Consent\AgreementKey;
 use App\Domain\Consent\AgreementRequirement;
 use App\Domain\Consent\AgreementStatus;
+use App\Domain\Content\ContentBodyFormat;
 use App\Models\Consent\Agreement;
 use Illuminate\Database\Seeder;
 
@@ -22,38 +23,38 @@ class AgreementVersionDemoSeeder extends Seeder
         $serverRules = Agreement::query()->updateOrCreate(
             ['key' => AgreementKey::SERVER_RULES],
             [
-                'title' => 'Server Rules',
                 'requirement' => AgreementRequirement::Required,
                 'status' => AgreementStatus::Active,
+                'base_locale' => 'en',
                 'sort_order' => 10,
             ],
         );
 
-        $serverRules->versions()->updateOrCreate(
+        $version = $serverRules->versions()->updateOrCreate(
             ['version' => '2.0'],
             [
-                'title' => 'Server Rules',
-                'body' => $this->serverRulesBody(),
                 'status' => AgreementStatus::Active,
                 'published_at' => self::SERVER_RULES_V2_PUBLISHED_AT,
             ],
         );
+
+        foreach ($this->translations() as $locale => $translation) {
+            $version->translations()->updateOrCreate(
+                ['locale' => $locale],
+                [...$translation, 'body_format' => ContentBodyFormat::Html],
+            );
+        }
     }
 
     /**
      * Provide visibly changed local rules text so manual testing can distinguish v2 from v1.
      */
-    private function serverRulesBody(): string
+    private function translations(): array
     {
-        return <<<'RULES'
-Respect other players and staff members.
-Do not use automation, bots, macros, or external tools that give unfair advantage.
-Do not exploit bugs or intentionally destabilize the game world.
-Do not impersonate staff members or mislead other players about official decisions.
-Keep account credentials private and report suspicious account activity to support.
-
-Version 2.0 adds a local test note: players must review updated rules before accessing account pages.
-This text is intentionally different from version 1.0 so the agreement update flow is easy to verify.
-RULES;
+        return [
+            'en' => ['title' => 'Server Rules v2', 'body' => '<p>Updated local Server Rules preview.</p>'],
+            'pl' => ['title' => 'Regulamin serwera v2', 'body' => '<p>Zaktualizowany regulamin testowy.</p>'],
+            'br' => ['title' => 'Regras do servidor v2', 'body' => '<p>Regras locais atualizadas.</p>'],
+        ];
     }
 }

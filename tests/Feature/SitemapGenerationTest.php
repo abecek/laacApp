@@ -11,6 +11,7 @@ use App\Domain\Content\SeoPageSource;
 use App\Models\Content\ContentEntry;
 use App\Models\Content\SeoPage;
 use Carbon\CarbonImmutable;
+use Database\Seeders\AgreementSeeder;
 use Database\Seeders\SeoPageSeeder;
 use DOMDocument;
 use DOMXPath;
@@ -54,6 +55,7 @@ class SitemapGenerationTest extends TestCase
     public function test_command_atomically_generates_localized_sitemap_from_indexable_catalog(): void
     {
         $this->seed(SeoPageSeeder::class);
+        $this->seed(AgreementSeeder::class);
         SeoPage::query()->where('key', 'public.news.index')->update(['is_indexable' => false]);
         $published = ContentEntry::factory()->published()->create(['title' => 'Sitemap news', 'slug' => 'sitemap-news']);
         ContentEntry::factory()->draft()->create(['title' => 'Hidden draft', 'slug' => 'hidden-draft']);

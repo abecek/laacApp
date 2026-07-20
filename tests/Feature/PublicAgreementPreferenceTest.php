@@ -153,10 +153,14 @@ class PublicAgreementPreferenceTest extends TestCase
         /** @var AgreementVersion $oldOptionalVersion */
         $oldOptionalVersion = $optionalAgreement->versions()->create([
             'version' => '0.9',
-            'title' => 'Community Updates',
-            'body' => 'Old optional agreement text.',
             'status' => 'active',
             'published_at' => '2025-12-31 00:00:00',
+        ]);
+        $oldOptionalVersion->translations()->create([
+            'locale' => 'en',
+            'title' => 'Community Updates',
+            'body' => '<p>Old optional agreement text.</p>',
+            'body_format' => 'html',
         ]);
 
         $this->expectException(ValidationException::class);

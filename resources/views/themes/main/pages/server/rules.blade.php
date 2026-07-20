@@ -21,9 +21,11 @@
                 Version {{ $serverRulesAgreement->version }}
             </p>
 
-            <div class="whitespace-pre-line">
-                {{ $serverRulesAgreement->body }}
-            </div>
+            @include('themes.main.partials.content.body', [
+                'body' => $serverRulesAgreement->body,
+                'bodyFormat' => $serverRulesAgreement->bodyFormat,
+                'emptyMessage' => 'Server rules content is empty.',
+            ])
         </article>
     @endif
 </section>

@@ -43,7 +43,9 @@ provider, with the path resolved from `ADMIN_PANEL_PATH`. The admin dashboard li
 Admin ACL is custom app-database state under `admin_roles`, `admin_permissions`, and their pivot tables. Implemented
 Filament resources manage admin users, roles, read-only permissions, public-user moderation, support tickets, localized
 News/Changelog content, content categories, and SEO metadata/catalog administration. Their mutating actions delegate to
-application services instead of holding domain workflows in Filament classes. Settings and game-database resources
+application services instead of holding domain workflows in Filament classes. The Agreements resource manages
+localized rich-text drafts and immutable published versions through the Consent application layer; it shares the CMS
+editor/rendering/media primitives without moving acceptance ownership into Content. Settings and game-database resources
 remain deferred. See `docs/admin.md` and `docs/content.md` for the current panel, ACL, and CMS administration.
 
 ## Public Controller Structure

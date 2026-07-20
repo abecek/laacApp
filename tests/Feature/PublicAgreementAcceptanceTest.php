@@ -179,12 +179,16 @@ class PublicAgreementAcceptanceTest extends TestCase
 
         /** @var Agreement $serverRules */
         $serverRules = Agreement::query()->where('key', AgreementKey::SERVER_RULES)->firstOrFail();
-        $serverRules->versions()->create([
+        $newVersion = $serverRules->versions()->create([
             'version' => '1.1',
-            'title' => 'Server Rules',
-            'body' => 'Updated server rules placeholder.',
             'status' => 'active',
             'published_at' => now(),
+        ]);
+        $newVersion->translations()->create([
+            'locale' => 'en',
+            'title' => 'Server Rules',
+            'body' => '<p>Updated server rules placeholder.</p>',
+            'body_format' => 'html',
         ]);
 
         $missingAgreements = $this->app->make(RequiredAgreementResolver::class)->missingForUser($user);
@@ -283,10 +287,14 @@ class PublicAgreementAcceptanceTest extends TestCase
         /** @var AgreementVersion $serverRulesVersion */
         $serverRulesVersion = $serverRules->versions()->create([
             'version' => $version,
-            'title' => 'Server Rules',
-            'body' => 'Updated server rules placeholder.',
             'status' => 'active',
             'published_at' => now(),
+        ]);
+        $serverRulesVersion->translations()->create([
+            'locale' => 'en',
+            'title' => 'Server Rules',
+            'body' => '<p>Updated server rules placeholder.</p>',
+            'body_format' => 'html',
         ]);
 
         return $serverRulesVersion;
@@ -299,19 +307,23 @@ class PublicAgreementAcceptanceTest extends TestCase
     {
         $optionalAgreement = Agreement::query()->create([
             'key' => 'optional_marketing',
-            'title' => 'Optional Agreement',
             'requirement' => AgreementRequirement::Optional,
             'status' => AgreementStatus::Active,
+            'base_locale' => 'en',
             'sort_order' => 20,
         ]);
 
         /** @var AgreementVersion $optionalVersion */
         $optionalVersion = $optionalAgreement->versions()->create([
             'version' => '1.0',
-            'title' => 'Optional Agreement',
-            'body' => 'Optional agreement placeholder.',
             'status' => AgreementStatus::Active,
             'published_at' => now(),
+        ]);
+        $optionalVersion->translations()->create([
+            'locale' => 'en',
+            'title' => 'Optional Agreement',
+            'body' => '<p>Optional agreement placeholder.</p>',
+            'body_format' => 'html',
         ]);
 
         return $optionalVersion;

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Application\Consent\Data;
 
+use App\Domain\Content\ContentBodyFormat;
+
+/** @SuppressWarnings("PHPMD.ExcessiveParameterList") */
 final readonly class RequiredAgreementData
 {
     public function __construct(
@@ -14,5 +17,9 @@ final readonly class RequiredAgreementData
         public string $version,
         public string $body,
         public string $requirement,
+        public ContentBodyFormat $bodyFormat,
+        public string $requestedLocale,
+        public string $resolvedLocale,
+        public bool $isFallback,
     ) {}
 }

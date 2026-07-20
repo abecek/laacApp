@@ -47,7 +47,7 @@ class SeoPageResource extends Resource
 
     protected static ?string $navigationLabel = 'SEO Pages';
 
-    protected static ?int $navigationSort = 40;
+    protected static ?int $navigationSort = 50;
 
     public static function form(Schema $schema): Schema
     {

@@ -9,8 +9,18 @@ use App\Application\Content\Events\ContentEntryPublished;
 use App\Application\Logging\Abstracts\DomainActivityLogger;
 use Throwable;
 
+/** @SuppressWarnings("PHPMD.TooManyPublicMethods") */
 class ContentOperationsLogger extends DomainActivityLogger
 {
+    /** Log rejected editor structure without recording its body or full Livewire payload. */
+    public function richEditorPayloadNestingRejected(string $requestRoute, int $maxDepth): void
+    {
+        $this->error('content_editor.payload_nesting_rejected', [
+            'requestRoute' => $requestRoute,
+            'maxDepth' => $maxDepth,
+        ]);
+    }
+
     public function dueContentPublished(ContentEntryPublished $event): void
     {
         $this->info('content_publication.due_entry_published', [

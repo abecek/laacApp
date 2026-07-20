@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Application\Content;
 
-use App\Models\Content\ContentEntryTranslation;
 use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
 use RuntimeException;
 use Throwable;
@@ -13,7 +12,7 @@ class DeleteOrphanedContentMedia
 {
     public function __construct(
         private readonly ContentMediaConfiguration $mediaConfig,
-        private readonly ContentMediaReferenceExtractor $referenceExtractor,
+        private readonly ManagedMediaReferenceCatalog $referenceCatalog,
         private readonly FilesystemFactory $filesystems,
         private readonly ContentOperationsLogger $logger,
     ) {}
@@ -41,7 +40,7 @@ class DeleteOrphanedContentMedia
             return $summary;
         }
 
-        $referencedPaths = $this->referencedPaths();
+        $referencedPaths = $this->referenceCatalog->protectedPaths();
         $disk = $this->filesystems->disk($this->mediaConfig->disk());
         $cutoffTimestamp = now()->subSeconds($this->mediaConfig->orphanGraceSeconds())->getTimestamp();
 
@@ -80,31 +79,5 @@ class DeleteOrphanedContentMedia
         $this->logger->orphanCleanupBatchFinished($summary);
 
         return $summary;
-    }
-
-    /**
-     * @return array<string, true>
-     *
-     * @throws Throwable
-     */
-    private function referencedPaths(): array
-    {
-        $paths = [];
-
-        ContentEntryTranslation::query()
-            ->whereNotNull('body')
-            ->select(['id', 'body'])
-            ->orderBy('id')
-            ->chunkById(200, function ($translations) use (&$paths): void {
-                foreach ($translations as $translation) {
-                    foreach ($this->referenceExtractor->fromHtml($translation->body) as $path) {
-                        if ($this->mediaConfig->managesPath($path)) {
-                            $paths[$path] = true;
-                        }
-                    }
-                }
-            });
-
-        return $paths;
     }
 }

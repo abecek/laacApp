@@ -9,29 +9,25 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Contracts\HasSchemas;
 use LogicException;
 
-final readonly class LocalizedContentBodyEditorResolver
+final readonly class RichEditorResolver
 {
-    /**
-     * @param  array<string, mixed>  $arguments
-     *
-     * @throws LogicException
-     */
+    /** Resolve the editor targeted by a mounted tool action without assuming a domain-specific form structure. */
     public function resolve(HasSchemas $livewire, array $arguments): RichEditor
     {
-        $locale = $arguments['locale'] ?? null;
+        $statePath = $arguments['statePath'] ?? null;
 
-        if (! is_string($locale) || $locale === '') {
-            throw new LogicException('The localized content body action requires a locale.');
+        if (! is_string($statePath) || $statePath === '') {
+            throw new LogicException('The rich-text action requires an editor state path.');
         }
 
         $component = $livewire->getSchema('form')?->getComponent(
             fn (Component $component): bool => $component instanceof RichEditor
-                && $component->getStatePath() === "data.translations.{$locale}.body",
+                && $component->getStatePath() === "data.{$statePath}",
             withHidden: true,
         );
 
         if (! $component instanceof RichEditor) {
-            throw new LogicException("The {$locale} content body editor could not be resolved.");
+            throw new LogicException("The [{$statePath}] rich-text editor could not be resolved.");
         }
 
         return $component;

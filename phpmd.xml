@@ -5,7 +5,7 @@
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://pmd.sf.net/ruleset/1.0.0 https://pmd.sourceforge.io/ruleset_xml_schema.xsd"
 >
-    <description>Baseline PHPMD rules for the Laravel Open Tibia account maker.</description>
+    <description>Baseline PHPMD rules for the Laravel generic account maker.</description>
 
     <rule ref="rulesets/cleancode.xml" />
     <rule ref="rulesets/codesize.xml" />

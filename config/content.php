@@ -10,6 +10,13 @@ return [
         'changelog_per_page' => env('CONTENT_CHANGELOG_PER_PAGE', 10),
     ],
 
+    'sitemap' => [
+        'enabled' => env('CONTENT_SITEMAP_ENABLED', true),
+        'schedule' => env('CONTENT_SITEMAP_SCHEDULE', '0 2 * * *'),
+        // Internal path override exists for automated tests; deployments publish the fixed public URL.
+        'output_path' => public_path('sitemap.xml'),
+    ],
+
     'media' => [
         'enabled' => env('CONTENT_MEDIA_ENABLED', true),
         'disk' => env('CONTENT_MEDIA_DISK', 'public'),

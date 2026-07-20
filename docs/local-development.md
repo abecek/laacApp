@@ -25,6 +25,15 @@ bin/artisan storage:link
 
 Open http://localhost:8080 after the containers are running.
 
+Generate or refresh the local sitemap with:
+
+```bash
+bin/artisan seo:sitemap:generate
+```
+
+The generated `public/sitemap.xml` is runtime output and is ignored by Git. Laravel Scheduler regenerates it nightly
+when `CONTENT_SITEMAP_ENABLED=true`; use `bin/artisan schedule:run` to exercise due tasks locally.
+
 The storage link exposes CMS media kept on the `public` filesystem disk under `/storage`. Running the command again is
 not required while the link exists.
 

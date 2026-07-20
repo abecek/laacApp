@@ -1,6 +1,6 @@
 # Architecture
 
-This project is a Laravel modular monolith for an Open Tibia account maker and web portal. The codebase is organized by both layer and business context so that future modules can grow without moving business rules into UI classes or persistence models.
+This project is a Laravel modular monolith for an generic account maker and web portal. The codebase is organized by both layer and business context so that future modules can grow without moving business rules into UI classes or persistence models.
 
 ## Layers
 
@@ -101,7 +101,7 @@ storage paths, and operational logs.
 
 The `app` connection is the default Laravel application database. Laravel migrations manage this database only.
 
-The `game` connection points to the TFS/Open Tibia database. Game database access must always use the configured `game` connection and must never hardcode credentials.
+The `game` connection points to the TFS database. Game database access must always use the configured `game` connection and must never hardcode credentials.
 
 Future game database checks and upgrades should use dedicated commands and patch directories such as `database/game/schema`, `database/game/patches`, and `database/game/seeds`. Normal Laravel migrations must not silently alter the game database.
 
@@ -234,9 +234,12 @@ The Content context stores language-independent `content_entries` separately fro
 reads resolve the requested locale, persisted base locale, and configured fallback in that order while retaining the
 difference between real translations and displayed fallback copy. `SeoPageCatalog` aggregates seeded system routes,
 manually registered existing paths, and published/indexable content translations into canonical URL records with
-alternates and update timestamps. This
-catalog is the source contract for the future sitemap generator and Milestone 9.1 exposes it through a read-only SEO
-Catalog admin page. Sitemap XML generation and scheduling remain deferred.
+alternates and update timestamps. The read-only SEO Catalog admin page and `seo:sitemap:generate` consume this same
+contract. Sitemap publication uses a temporary file in `public/` followed by an atomic rename, so an incomplete or
+invalid run cannot replace the previous `public/sitemap.xml`. Generated URLs must share the configured `APP_URL`
+origin; duplicate canonicals are collapsed and the single-file URL/size limits fail closed pending a future sitemap
+index implementation. Laravel Scheduler runs the command in a non-overlapping task with an environment-configurable
+nightly cron expression.
 
 Filament Content Entries, Content Categories, and SEO Pages resources remain UI adapters. Their writes delegate to
 application editors that own granular admin authorization, validation, application-database transactions, rich-HTML

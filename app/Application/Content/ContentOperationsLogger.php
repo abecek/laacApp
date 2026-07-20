@@ -4,11 +4,31 @@ declare(strict_types=1);
 
 namespace App\Application\Content;
 
+use App\Application\Content\Data\SitemapGenerationResultData;
 use App\Application\Logging\Abstracts\DomainActivityLogger;
 use Throwable;
 
 class ContentOperationsLogger extends DomainActivityLogger
 {
+    /** Record a sitemap publication summary without logging catalog content. */
+    public function sitemapGenerated(SitemapGenerationResultData $result): void
+    {
+        $this->info('content_sitemap.generated', [
+            'urlCount' => $result->urlCount,
+            'duplicateCount' => $result->duplicateCount,
+            'byteCount' => $result->byteCount,
+        ]);
+    }
+
+    /** Record the failure type and message for operator diagnosis. */
+    public function sitemapGenerationFailed(Throwable $exception): void
+    {
+        $this->error('content_sitemap.generation_failed', [
+            'exceptionClass' => get_class($exception),
+            'exceptionMessage' => $exception->getMessage(),
+        ]);
+    }
+
     /**
      * @param  array{scanned: int, referenced: int, fresh: int, deleted: int, failed: int}  $summary
      */

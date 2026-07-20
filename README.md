@@ -1,6 +1,6 @@
 # LAAC Account Maker
 
-LAAC is a Laravel-based Open Tibia account maker and web portal. It is built as a modular monolith with Laravel,
+LAAC is a Laravel-based generic account maker and web portal. It is built as a modular monolith with Laravel,
 Livewire, Filament, Tailwind CSS, MariaDB, Redis, and Mailpit.
 
 The current application includes:
@@ -15,7 +15,7 @@ The current application includes:
 - manual public-account suspension with isolated external-security-reporter support access;
 - public `en`/`pl`/`br` locale routing, a persistent language switcher, and canonical language metadata;
 - localized News/Changelog CMS editing with publication workflow, sanitized rich text, managed image uploads, preview,
-  SEO metadata, and a sitemap-ready page catalog;
+  SEO metadata, a sitemap-ready page catalog, and scheduled atomic XML sitemap generation;
 - scheduled recovery-key activation, login-history retention, support auto-close, and attachment retention;
 - separate `app` and `game` database connections. Real TFS provisioning and game-account synchronization remain
   intentionally deferred.

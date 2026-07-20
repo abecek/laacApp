@@ -2,10 +2,9 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "laac/account-maker",
     "type": "project",
-    "description": "Laravel Open Tibia account maker and web portal.",
+    "description": "Laravel generic account maker and web portal.",
     "keywords": [
         "laravel",
-        "open-tibia",
         "account-maker"
     ],
     "license": "MIT",

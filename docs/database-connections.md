@@ -22,7 +22,7 @@ Laravel migrations must target this connection.
 
 ## Game Database
 
-The `game` connection points to the TFS/Open Tibia database. Normal Laravel migrations must not manage the game database. Future schema checks and safe upgrades will live in a dedicated game database subsystem.
+The `game` connection points to the TFS database. Normal Laravel migrations must not manage the game database. Future schema checks and safe upgrades will live in a dedicated game database subsystem.
 
 Local defaults:
 

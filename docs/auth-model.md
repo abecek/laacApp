@@ -340,7 +340,7 @@ Public users include recovery-key columns:
 - `recovery_key_last_used_at`
 - `recovery_key_revoked_at`
 
-Milestone 8.0 adds the first Tibia-style public recovery-key lifecycle. Recovery keys are separate from email password
+Milestone 8.0 adds the first public recovery-key lifecycle. Recovery keys are separate from email password
 reset links and are not verified by any public or guest recovery flow yet.
 
 The public account security page is available at `/account/security`. It requires the public `web` guard and the

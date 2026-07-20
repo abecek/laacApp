@@ -30,9 +30,10 @@ bin/format
 
 The current PHPUnit suite includes feature coverage for public authentication, recovery keys, consent, support,
 content, admin ACL/resources, scheduler operations, and activity logging. Unit tests cover admin-path normalization,
-public-content configuration bounds, sanitized Body previews, managed-media normalization, theme fallback and path
-safety, and security-ticket domain rules. Default-configuration tests explicitly isolate themselves from local `.env`
-overrides.
+public-content configuration bounds, sanitized Body previews, managed-media normalization, sitemap configuration,
+theme fallback and path safety, and security-ticket domain rules. Sitemap feature coverage verifies catalog filtering,
+localized XML, atomic replacement, same-origin failure handling, and `robots.txt` discovery. Default-configuration tests
+explicitly isolate themselves from local `.env` overrides.
 
 PHP classes, tests, configuration files, and project scripts have a hard 120-character line-length limit. Blade files
 may exceed it only where the longer line is a deliberate readability exception.

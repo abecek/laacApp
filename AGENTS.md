@@ -1,6 +1,6 @@
 # Project instructions
 
-This repository contains a Laravel + Livewire + Filament Open Tibia Account Maker / Web Portal.
+This repository contains a Laravel + Livewire + Filament Account Maker / Web Portal.
 
 ## Main principles
 
@@ -29,7 +29,7 @@ This repository contains a Laravel + Livewire + Filament Open Tibia Account Make
 - Use MariaDB 10.6.x locally.
 - Use two database connections:
   - `app` for Laravel application data
-  - `game` for TFS/Open Tibia database data
+  - `game` for TFS database data
 - Use Redis for cache and queue.
 - Use Mailpit locally.
 - Use Laravel Mail/Notifications, not PHPMailer directly.

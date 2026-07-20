@@ -27,6 +27,17 @@ The scheduler needs a single cron entry:
 * * * * * cd /path/to/laacApp && php artisan schedule:run >> /dev/null 2>&1
 ```
 
+The sitemap task is enabled by default and runs nightly according to `CONTENT_SITEMAP_SCHEDULE` (`0 2 * * *` by
+default). The scheduler user must be able to create temporary files in `public/` and atomically replace
+`public/sitemap.xml`. Run an initial generation during deployment after migrations and required seeders:
+
+```bash
+php artisan seo:sitemap:generate
+```
+
+Set `CONTENT_SITEMAP_ENABLED=false` only when another deployment process owns sitemap publication. This removes the
+scheduled task and the sitemap declaration from dynamic `robots.txt`, while preserving manual command access.
+
 CMS media uses the explicitly configured public filesystem disk. Deployments must make that disk durable across
 releases and ensure its public URL is served. The default local driver stores files below `storage/app/public`, exposed
 through `public/storage`; object-storage deployments may instead point `CONTENT_MEDIA_DISK` at a public disk.

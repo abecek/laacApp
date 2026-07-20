@@ -9,7 +9,7 @@ final readonly class RecoveryKeyGenerator
     private const string ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
     /**
-     * Generate a human-readable Tibia-style recovery key without visually ambiguous characters.
+     * Generate a human-readable recovery key without visually ambiguous characters.
      */
     public function generate(): string
     {

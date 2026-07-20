@@ -37,6 +37,7 @@ use App\Http\Controllers\Public\Content\PublicChangelogShowController;
 use App\Http\Controllers\Public\Content\PublicHomeController;
 use App\Http\Controllers\Public\Content\PublicNewsIndexController;
 use App\Http\Controllers\Public\Content\PublicNewsShowController;
+use App\Http\Controllers\Public\Content\PublicRobotsController;
 use App\Http\Controllers\Public\Localization\PublicLocaleSwitchController;
 use App\Http\Controllers\Public\Server\PublicServerRulesController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportAttachmentPreviewController;
@@ -48,6 +49,8 @@ use Illuminate\Support\Facades\Route;
 
 $adminPanelPath = app(AdminPanelPath::class)->path();
 $publicLocalePattern = app(PublicLocaleRegistry::class)->routePattern();
+
+Route::get('/robots.txt', PublicRobotsController::class)->name('robots');
 
 $registerPublicRoutes = static function (): void {
     // Public static pages.

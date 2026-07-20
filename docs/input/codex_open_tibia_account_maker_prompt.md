@@ -101,7 +101,7 @@ The local environment should contain services similar to:
 - `app` or `php-fpm` — PHP 8.4 / PHP-FPM application container
 - `nginx` — web server
 - `app-db` — MariaDB 10.6.x for Laravel application database
-- `game-db` — MariaDB 10.6.x for local Open Tibia / TFS database copy
+- `game-db` — MariaDB 10.6.x for local TFS database copy
 - `redis` — cache, queue, optional session storage
 - `mailpit` — local SMTP/email catcher
 - `node` or npm tooling through the app container — Vite/Tailwind build
@@ -147,7 +147,7 @@ Do not assume production Docker unless explicitly requested later.
 The application must use two separate database connections:
 
 1. `app` — Laravel application database.
-2. `game` — Open Tibia / TFS game database.
+2. `game` — TFS game database.
 
 The application database is responsible for:
 

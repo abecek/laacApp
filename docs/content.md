@@ -193,7 +193,7 @@ Filament exposes four permission-protected areas under the stable configured adm
 - **Content Categories** manages localized categories scoped permanently to News or Changelog;
 - **SEO Pages** edits indexability and localized title/description for code-owned system routes and registers manual
   existing public paths. Seeded identity cannot be deleted; manual records can be deleted with confirmation;
-- **SEO Catalog** is a read-only inventory of currently indexable canonical URLs that a future sitemap job will consume.
+- **SEO Catalog** is the read-only inventory of currently indexable canonical URLs consumed by sitemap generation.
 
 An empty optional locale tab does not create a translation. A started translation must contain both title and slug.
 Entry/category type cannot be changed after creation. Preview links are temporary signed admin URLs, require
@@ -236,8 +236,24 @@ Each result contains its source, locale, canonical URL, language alternates, SEO
 source timestamp. The SEO Catalog admin page displays the same results in a searchable, sortable, filterable,
 paginated Filament table. Deactivating a system SEO record or changing it to `noindex` removes it from that catalog and
 makes the corresponding public route emit `noindex, nofollow` without canonical or language-alternate links. The route
-itself remains available because route identity is code-owned. No XML is generated yet; a future sitemap command and
-cron will serialize this catalog.
+itself remains available because route identity is code-owned.
+
+`bin/artisan seo:sitemap:generate` serializes the catalog to `public/sitemap.xml`. Every URL contains `lastmod` and its
+available `xhtml:link` language alternatives, using configured HTML language codes and `x-default`. Publication is
+atomic: the complete XML is validated and written beside the destination before rename, and failure leaves the prior
+file untouched. The renderer rejects URLs outside the configured `APP_URL` origin, skips duplicate canonical URLs, and
+fails rather than publishing a document beyond the 50,000 URL or 50 MiB single-sitemap limits. `robots.txt` advertises
+the absolute sitemap URL while generation is enabled.
+
+Laravel Scheduler runs the command without overlapping. Generation is enabled by default and scheduled nightly:
+
+```dotenv
+CONTENT_SITEMAP_ENABLED=true
+CONTENT_SITEMAP_SCHEDULE="0 2 * * *"
+```
+
+The cron expression uses the Laravel scheduler/application timezone. Operators may run the command manually even when
+scheduled generation is disabled. Summary counts and failures are written to `storage/logs/content-operations.log`.
 
 `noindex` content is not eligible for the sitemap. The admin UI should normally present indexing as one coherent
 decision instead of allowing `noindex` content to remain in the sitemap.
@@ -278,8 +294,8 @@ The current CMS deliberately does not add:
 - rich-text excerpts; excerpt remains plain text while the homepage preview is derived from Body;
 - public CMS Page routes;
 - slug history and redirects;
-- sitemap XML, filesystem writes, or scheduler configuration;
+- sitemap indexes and automatic splitting beyond the single-file protocol limits;
 - agreement/Server Rules migration.
 
-Those concerns belong to later CMS Page, sitemap, and Server Rules milestones. Server Rules may reuse the body
+Those concerns belong to later CMS Page, large-sitemap, and Server Rules milestones. Server Rules may reuse the body
 editor/renderer, but agreement versions retain their dedicated acceptance and versioning domain.

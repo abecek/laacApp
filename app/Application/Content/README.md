@@ -4,8 +4,8 @@ This context contains localized public news/changelog read use cases, DTOs, read
 pagination configuration. Public DTOs expose the requested/resolved locale, fallback state, real translation slugs,
 SEO metadata, indexability, and translation update time without leaking Eloquent models.
 
-`SeoPageCatalog` aggregates system-route and CMS-content providers into the read contract intended for the future SEO
-admin inventory and sitemap generator. It exposes only canonical, indexable, actually translated URLs; a displayed
+`SeoPageCatalog` aggregates system-route and CMS-content providers into the read contract shared by the SEO admin
+inventory and sitemap generator. It exposes only canonical, indexable, actually translated URLs; a displayed
 fallback does not create a synthetic sitemap locale. `ContentEntryEditor`, `ContentCategoryEditor`, and
 `SystemSeoPageEditor` and `ManualSeoPageEditor` own permission checks, validation, transactions, sanitization, and safe
 audit events for the
@@ -22,3 +22,8 @@ content set.
 `ContentBodyPreviewRenderer` builds the homepage featured-news teaser from complete sanitized Body blocks. It keeps the
 full body out of the initial response when more blocks exist, while the ordinary plain excerpt remains available to
 archives and SEO fallback.
+
+`GenerateSitemap` renders the catalog through `SitemapXmlRenderer` and atomically publishes `public/sitemap.xml` only
+after the complete document passes same-origin and single-file protocol limits. Duplicate canonical URLs are emitted
+once, localized alternatives include real HTML language codes plus `x-default`, and failures leave the previous file
+untouched. The command and scheduled runs share `ContentOperationsLogger`.

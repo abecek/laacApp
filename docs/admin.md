@@ -445,8 +445,15 @@ system-page titles and descriptions resolve the current locale and then fall bac
 Deactivated or non-indexable system SEO records keep their public route available but emit `noindex, nofollow` without
 canonical or language-alternate links. The SEO Catalog lists active/indexable system/manual paths and effectively
 published/indexable real content translations in a searchable, sortable, filterable, paginated native Filament table;
-it is the future sitemap input, not an XML generator. Empty localized system SEO fields remain real fallbacks rather
-than copied overrides, and the form identifies the current configured fallback value.
+it is also the source of the scheduled XML sitemap generator. Empty localized system SEO fields remain real fallbacks
+rather than copied overrides, and the form identifies the current configured fallback value.
+
+Milestone 9.1.6 adds `seo:sitemap:generate` and enables its non-overlapping Laravel Scheduler task by default at 02:00
+each night. `CONTENT_SITEMAP_SCHEDULE` accepts the operational cron expression and `CONTENT_SITEMAP_ENABLED` controls
+both scheduled generation and sitemap discovery in `robots.txt`; disabling scheduling does not prevent an operator from
+running the command manually. The command writes `public/sitemap.xml` atomically from the catalog, skips duplicate
+canonical URLs, and records summaries/failures in `storage/logs/content-operations.log`. A failed run preserves the
+previous sitemap.
 
 Content changes create semantic admin activity events for entry/category create, update, status change, delete, restore,
 system/manual SEO update, and manual SEO create/delete. Audit context contains identifiers, paths, content type, locales,

@@ -175,6 +175,31 @@ class AdminPermissionSeeder extends Seeder
                 'description' => 'Allows an admin to soft-delete and restore CMS entries and categories.',
             ],
             [
+                'key' => AdminPermissionKey::ContentPagesView->value,
+                'name' => 'View CMS pages',
+                'description' => 'Allows an admin to list, inspect, and preview CMS pages.',
+            ],
+            [
+                'key' => AdminPermissionKey::ContentPagesCreate->value,
+                'name' => 'Create CMS pages',
+                'description' => 'Allows an admin to create CMS page drafts and translations.',
+            ],
+            [
+                'key' => AdminPermissionKey::ContentPagesUpdate->value,
+                'name' => 'Update CMS pages',
+                'description' => 'Allows an admin to update CMS page content, translations, and SEO metadata.',
+            ],
+            [
+                'key' => AdminPermissionKey::ContentPagesPublish->value,
+                'name' => 'Publish CMS pages',
+                'description' => 'Allows an admin to publish, schedule, or unpublish CMS pages.',
+            ],
+            [
+                'key' => AdminPermissionKey::ContentPagesDelete->value,
+                'name' => 'Delete CMS pages',
+                'description' => 'Allows an admin to soft-delete and restore CMS pages.',
+            ],
+            [
                 'key' => AdminPermissionKey::ContentSeoView->value,
                 'name' => 'View CMS SEO pages',
                 'description' => 'Allows an admin to inspect the system and content SEO registry.',

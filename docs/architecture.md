@@ -250,13 +250,15 @@ application editors that own granular admin authorization, validation, applicati
 sanitization, publication policy, soft deletion/restoration, and safe semantic audit events. Public HTML goes through a
 shared renderer. Content images are stored through an explicitly configured public filesystem disk; stable managed
 paths remain in sanitized HTML while delivery URLs are regenerated from the active disk configuration. Temporary signed
-previews require the admin guard and content permission, use the public theme, and are always excluded from indexing.
+previews require the admin guard and the scope-specific `content.view` or `content.pages.view` permission, use the public
+theme, and are always excluded from indexing.
 Seeded system-route identity remains code-owned even when admins edit its localized SEO copy. System SEO activation and
 indexability combine with the configured route allowlist to control public robots, canonical links, language alternates,
 and SEO Catalog eligibility without removing the underlying route.
 
-CMS Pages reuse `content_entries` with `ContentType::Page` but have a scoped editor that forbids categories and prevents
-the post editor from accepting Page records. Public routes use `/pages/{slug}` and `/{locale}/pages/{slug}`. Navigation
+CMS Pages reuse `content_entries` with `ContentType::Page` but have a scoped editor that forbids categories, prevents
+the post editor from accepting Page records, and selects the dedicated `content.pages.*` permission family. Public
+routes use `/pages/{slug}` and `/{locale}/pages/{slug}`. Navigation
 regions/items/translations and announcements/translations are separate Content persistence models. Their public readers
 resolve visibility and URL rules before Blade, so templates only render prepared data. Navigation caching is split by
 locale and guest/authenticated audience and invalidated by editor writes, reordering, CMS Page changes, and scheduled

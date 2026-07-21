@@ -78,7 +78,7 @@ final readonly class ContentEntryEditor
         array $data,
         ContentEditorScope $scope,
     ): ContentEntry {
-        $this->authorizeSave($actor, $entry);
+        $this->authorizeSave($actor, $entry, $scope);
         $validated = $this->validate($data, $scope);
         $type = ContentType::from($validated['type']);
         $status = ContentStatus::from($validated['status']);
@@ -88,7 +88,7 @@ final readonly class ContentEntryEditor
             $publishedAt = CarbonImmutable::now();
         }
 
-        $this->authorizePublicationChange($actor, $entry, $status, $publishedAt);
+        $this->authorizePublicationChange($actor, $entry, $status, $publishedAt, $scope);
         $this->assertTypeStaysStable($entry, $type);
         $this->assertPublicationState($status, $publishedAt);
         $this->assertCategoryMatches($validated['category_id'] ?? null, $type);
@@ -148,7 +148,9 @@ final readonly class ContentEntryEditor
 
     public function delete(AdminUser $actor, ContentEntry $entry): void
     {
-        $this->assertPermission($actor, AdminPermissionKey::ContentDelete);
+        $this->assertPermission($actor, $entry->type === ContentType::Page
+            ? AdminPermissionKey::ContentPagesDelete
+            : AdminPermissionKey::ContentDelete);
         $entry->delete();
         $this->activity->record(
             $actor,
@@ -161,7 +163,9 @@ final readonly class ContentEntryEditor
 
     public function restore(AdminUser $actor, ContentEntry $entry): void
     {
-        $this->assertPermission($actor, AdminPermissionKey::ContentDelete);
+        $this->assertPermission($actor, $entry->type === ContentType::Page
+            ? AdminPermissionKey::ContentPagesDelete
+            : AdminPermissionKey::ContentDelete);
         $entry->restore();
         $this->activity->record(
             $actor,
@@ -172,12 +176,20 @@ final readonly class ContentEntryEditor
         );
     }
 
-    private function authorizeSave(AdminUser $actor, ?ContentEntry $entry): void
-    {
-        $this->assertPermission(
-            $actor,
-            $entry instanceof ContentEntry ? AdminPermissionKey::ContentUpdate : AdminPermissionKey::ContentCreate,
-        );
+    private function authorizeSave(
+        AdminUser $actor,
+        ?ContentEntry $entry,
+        ContentEditorScope $scope,
+    ): void {
+        $permission = match ($scope) {
+            ContentEditorScope::Pages => $entry instanceof ContentEntry
+                ? AdminPermissionKey::ContentPagesUpdate
+                : AdminPermissionKey::ContentPagesCreate,
+            ContentEditorScope::Posts => $entry instanceof ContentEntry
+                ? AdminPermissionKey::ContentUpdate
+                : AdminPermissionKey::ContentCreate,
+        };
+        $this->assertPermission($actor, $permission);
     }
 
     private function authorizePublicationChange(
@@ -185,17 +197,22 @@ final readonly class ContentEntryEditor
         ?ContentEntry $entry,
         ContentStatus $status,
         ?CarbonImmutable $publishedAt,
+        ContentEditorScope $scope,
     ): void {
+        $permission = $scope === ContentEditorScope::Pages
+            ? AdminPermissionKey::ContentPagesPublish
+            : AdminPermissionKey::ContentPublish;
+
         if (! $entry instanceof ContentEntry) {
             if ($status !== ContentStatus::Draft || $publishedAt !== null) {
-                $this->assertPermission($actor, AdminPermissionKey::ContentPublish);
+                $this->assertPermission($actor, $permission);
             }
 
             return;
         }
 
         if ($entry->status !== $status || ! $this->publicationDatesMatch($entry->published_at, $publishedAt)) {
-            $this->assertPermission($actor, AdminPermissionKey::ContentPublish);
+            $this->assertPermission($actor, $permission);
         }
     }
 

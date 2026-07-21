@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Admin;
 
 use App\Application\Content\AnnouncementEditor;
+use App\Application\Content\CmsPageEditor;
 use App\Application\Content\NavigationItemEditor;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
@@ -15,6 +16,7 @@ use App\Domain\Content\ContentType;
 use App\Domain\Content\NavigationAudience;
 use App\Domain\Content\NavigationLinkType;
 use App\Filament\Resources\Announcements\Pages\ListAnnouncements;
+use App\Filament\Resources\CmsPages\CmsPageResource;
 use App\Filament\Resources\CmsPages\Pages\CreateCmsPage;
 use App\Filament\Resources\CmsPages\Pages\ListCmsPages;
 use App\Filament\Resources\NavigationItems\Pages\ListNavigationItems;
@@ -29,12 +31,13 @@ use Database\Seeders\AdminRoleSeeder;
 use Database\Seeders\NavigationMenuSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
-class Milestone93ContentManagementTest extends TestCase
+class AdminContentManagementTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -51,9 +54,14 @@ class Milestone93ContentManagementTest extends TestCase
         );
     }
 
-    public function test_milestone_permissions_and_navigation_regions_are_seeded_idempotently(): void
+    public function test_content_management_permissions_and_navigation_regions_are_seeded_idempotently(): void
     {
         foreach ([
+            AdminPermissionKey::ContentPagesView,
+            AdminPermissionKey::ContentPagesCreate,
+            AdminPermissionKey::ContentPagesUpdate,
+            AdminPermissionKey::ContentPagesPublish,
+            AdminPermissionKey::ContentPagesDelete,
             AdminPermissionKey::NavigationView,
             AdminPermissionKey::NavigationUpdate,
             AdminPermissionKey::AnnouncementsView,
@@ -93,6 +101,82 @@ class Milestone93ContentManagementTest extends TestCase
         $audit = AdminUserActivityEvent::query()->latest('id')->firstOrFail();
         $this->assertSame(AdminUserActivityType::ContentEntryCreated, $audit->activity_type);
         $this->assertStringNotContainsString('Visible page body', (string) json_encode($audit->context));
+    }
+
+    public function test_cms_page_permissions_are_separate_from_news_and_changelog_permissions(): void
+    {
+        $editor = app(CmsPageEditor::class);
+        $data = $this->pageData();
+        $contentAdmin = $this->adminWithPermissions([
+            AdminPermissionKey::ContentView,
+            AdminPermissionKey::ContentCreate,
+            AdminPermissionKey::ContentUpdate,
+            AdminPermissionKey::ContentPublish,
+            AdminPermissionKey::ContentDelete,
+        ]);
+
+        try {
+            $editor->save($contentAdmin, null, $data);
+            $this->fail('General content permissions created a CMS Page.');
+        } catch (HttpException $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+
+        $creator = $this->adminWithPermissions([AdminPermissionKey::ContentPagesCreate]);
+        $page = $editor->save($creator, null, $data);
+        $this->assertSame(ContentStatus::Draft, $page->status);
+
+        try {
+            $editor->delete($contentAdmin, $page);
+            $this->fail('General content permissions deleted a CMS Page.');
+        } catch (HttpException $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+
+        $updater = $this->adminWithPermissions([AdminPermissionKey::ContentPagesUpdate]);
+        $data['translations']['en']['body'] = '<p>Updated CMS Page.</p>';
+        $page = $editor->save($updater, $page, $data);
+        $this->assertStringContainsString('Updated CMS Page', (string) $page->translations->sole()->body);
+
+        $data['status'] = ContentStatus::Published->value;
+        try {
+            $editor->save($updater, $page, $data);
+            $this->fail('A CMS Page was published without its dedicated publish permission.');
+        } catch (HttpException $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+
+        $publisher = $this->adminWithPermissions([
+            AdminPermissionKey::ContentPagesUpdate,
+            AdminPermissionKey::ContentPagesPublish,
+        ]);
+        $page = $editor->save($publisher, $page, $data);
+        $this->assertSame(ContentStatus::Published, $page->status);
+
+        $deleter = $this->adminWithPermissions([AdminPermissionKey::ContentPagesDelete]);
+        $editor->delete($deleter, $page);
+        $this->assertSoftDeleted($page);
+    }
+
+    public function test_cms_page_resource_and_preview_require_dedicated_view_permission(): void
+    {
+        $page = app(CmsPageEditor::class)->save($this->admin, null, $this->pageData());
+        $contentViewer = $this->adminWithPermissions([AdminPermissionKey::ContentView]);
+        $this->actingAs($contentViewer, 'admin');
+        $this->assertFalse(CmsPageResource::canAccess());
+
+        $previewUrl = URL::temporarySignedRoute(
+            'admin.content.preview',
+            now()->addMinutes(10),
+            ['entry' => $page->getKey(), 'locale' => 'en'],
+        );
+        $this->get($previewUrl)->assertForbidden();
+
+        $pageViewer = $this->adminWithPermissions([AdminPermissionKey::ContentPagesView]);
+        $this->actingAs($pageViewer, 'admin');
+        $this->assertTrue(CmsPageResource::canAccess());
+        $this->withoutVite();
+        $this->get($previewUrl)->assertOk();
     }
 
     public function test_navigation_editor_validates_targets_groups_and_records_safe_audit(): void
@@ -250,8 +334,8 @@ class Milestone93ContentManagementTest extends TestCase
     private function adminWithPermissions(array $permissions): AdminUser
     {
         $role = AdminRole::query()->create([
-            'key' => 'milestone-93-'.str()->random(8),
-            'name' => 'Milestone 9.3 test role',
+            'key' => 'content-management-'.str()->random(8),
+            'name' => 'Admin content management test role',
         ]);
         $role->permissions()->attach(AdminPermission::query()
             ->whereIn('key', array_map(

@@ -108,7 +108,7 @@ class CmsPageResource extends Resource
 
     public static function canAccess(): bool
     {
-        return self::checker()->currentCan(AdminPermissionKey::ContentView);
+        return self::checker()->currentCan(AdminPermissionKey::ContentPagesView);
     }
 
     public static function canViewAny(): bool
@@ -123,17 +123,17 @@ class CmsPageResource extends Resource
 
     public static function canCreate(): bool
     {
-        return self::checker()->currentCan(AdminPermissionKey::ContentCreate);
+        return self::checker()->currentCan(AdminPermissionKey::ContentPagesCreate);
     }
 
     public static function canEdit(Model $record): bool
     {
-        return self::checker()->currentCan(AdminPermissionKey::ContentUpdate);
+        return self::checker()->currentCan(AdminPermissionKey::ContentPagesUpdate);
     }
 
     public static function canDelete(Model $record): bool
     {
-        return self::checker()->currentCan(AdminPermissionKey::ContentDelete);
+        return self::checker()->currentCan(AdminPermissionKey::ContentPagesDelete);
     }
 
     public static function canRestore(Model $record): bool
@@ -143,7 +143,7 @@ class CmsPageResource extends Resource
 
     public static function canPublish(): bool
     {
-        return self::checker()->currentCan(AdminPermissionKey::ContentPublish);
+        return self::checker()->currentCan(AdminPermissionKey::ContentPagesPublish);
     }
 
     /** @return array<string, PageRegistration> */

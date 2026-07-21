@@ -253,10 +253,13 @@ by the scheduler. A dismissible banner can be closed for the current page view.
 
 An empty optional locale tab does not create a translation. A started translation must contain both title and slug.
 Entry/category type cannot be changed after creation. Preview links are temporary signed admin URLs, require
-`content.view`, follow the translation tab currently selected in the editor, render the real public theme, and always
-send both HTML and HTTP `noindex, nofollow` directives. The rich editor has a larger vertically resizable editing area;
-excerpt and SEO fields explain their public fallback behavior. Its source action is available independently in every
-locale tab and always edits the body belonging to that tab.
+`content.view` for News/Changelog or `content.pages.view` for CMS Pages, follow the translation tab currently selected
+in the editor, render the real public theme, and always send both HTML and HTTP `noindex, nofollow` directives. The rich
+editor has a larger vertically resizable editing area; excerpt and SEO fields explain their public fallback behavior.
+Its source action is available independently in every locale tab and always edits the body belonging to that tab.
+
+Milestone 9.3.1 gives CMS Pages their own `content.pages.view/create/update/publish/delete` permission family. General
+`content.*` permissions continue to protect News, Changelog, and categories and do not grant CMS Page access.
 
 ## SEO Registry
 

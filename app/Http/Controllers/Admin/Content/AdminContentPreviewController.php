@@ -9,6 +9,7 @@ use App\Application\Content\ContentEntryPreviewFactory;
 use App\Application\Localization\PublicLocaleRegistry;
 use App\Application\Theme\ResolveThemeView;
 use App\Domain\Auth\AdminPermissionKey;
+use App\Domain\Content\ContentType;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
 use App\Models\Content\ContentEntry;
 use Illuminate\Http\Response;
@@ -26,7 +27,10 @@ final class AdminContentPreviewController extends PublicThemeController
         ContentEntryPreviewFactory $previews,
         ResolveThemeView $themeViews,
     ): Response {
-        abort_unless($permissions->currentCan(AdminPermissionKey::ContentView), 403);
+        $permission = $entry->type === ContentType::Page
+            ? AdminPermissionKey::ContentPagesView
+            : AdminPermissionKey::ContentView;
+        abort_unless($permissions->currentCan($permission), 403);
 
         try {
             $post = $previews->make($entry, $locale);

@@ -89,6 +89,11 @@ The initial stable permission keys are:
 - `content.update`
 - `content.publish`
 - `content.delete`
+- `content.pages.view`
+- `content.pages.create`
+- `content.pages.update`
+- `content.pages.publish`
+- `content.pages.delete`
 - `content.seo.view`
 - `content.seo.update`
 - `agreements.view`
@@ -96,6 +101,13 @@ The initial stable permission keys are:
 - `agreements.update`
 - `agreements.published.update`
 - `agreements.publish`
+- `navigation.view`
+- `navigation.update`
+- `announcements.view`
+- `announcements.create`
+- `announcements.update`
+- `announcements.publish`
+- `announcements.delete`
 
 `super_admin` bypasses granular permission checks in application helpers. It grants every current and future
 permission by role key, without requiring matching rows in `admin_permission_admin_role`. Future milestones should keep
@@ -464,11 +476,12 @@ Content changes create semantic admin activity events for entry/category create,
 system/manual SEO update, and manual SEO create/delete. Audit context contains identifiers, paths, content type, locales,
 status transitions, and changed field names only. It never stores article bodies or other raw editor payloads.
 
-Milestone 9.3 adds **CMS Pages**, **Navigation**, and **Announcements** to the Content group. CMS Pages deliberately
-reuse `content.view/create/update/publish/delete`, because they share the same content aggregate and publication
-boundary; the separate resource prevents accidental Page creation through the News/Changelog workflow. Navigation uses
-`navigation.view` and `navigation.update`. Announcements use `announcements.view/create/update/publish/delete`, with
-activation requiring the dedicated publish permission.
+Milestone 9.3 adds **CMS Pages**, **Navigation**, and **Announcements** to the Content group. Milestone 9.3.1 separates
+CMS Page administration from News/Changelog with
+`content.pages.view/create/update/publish/delete`; the shared editor selects the permission family from its explicit
+scope, and Page preview requires `content.pages.view`. Navigation uses `navigation.view` and `navigation.update`.
+Announcements use `announcements.view/create/update/publish/delete`, with activation requiring the dedicated publish
+permission.
 
 Navigation supports drag-and-drop ordering, one-level groups, localized labels, audience selection, allowlisted system
 routes, CMS Page targets, and safe HTTP(S) external URLs. Reordering and CRUD operations invalidate public navigation

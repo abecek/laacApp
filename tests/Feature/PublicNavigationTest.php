@@ -1,0 +1,174 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Application\Content\NavigationItemEditor;
+use App\Domain\Auth\AdminRoleKey;
+use App\Domain\Content\ContentBodyFormat;
+use App\Domain\Content\ContentStatus;
+use App\Domain\Content\ContentType;
+use App\Domain\Content\NavigationAudience;
+use App\Domain\Content\NavigationLinkType;
+use App\Models\AdminUser;
+use App\Models\Auth\AdminRole;
+use App\Models\Content\ContentEntry;
+use App\Models\Content\NavigationItem;
+use App\Models\Content\NavigationMenu;
+use App\Models\User;
+use Database\Seeders\AdminRoleSeeder;
+use Database\Seeders\NavigationMenuSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Tests\TestCase;
+
+class PublicNavigationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(NavigationMenuSeeder::class);
+        $this->withoutVite();
+    }
+
+    public function test_navigation_respects_order_grouping_locales_audience_and_safe_new_tabs(): void
+    {
+        $menu = NavigationMenu::query()->where('key', 'topbar')->firstOrFail();
+        $parent = $this->item($menu, 'home', NavigationAudience::Everyone, 20, 'Community', 'Społeczność');
+        $child = $this->item($menu, 'news.index', NavigationAudience::Everyone, 10, 'News', 'Aktualności');
+        $child->update(['parent_id' => $parent->getKey()]);
+        $this->item($menu, 'register.show', NavigationAudience::Guest, 10, 'Join', 'Dołącz');
+        $this->item($menu, 'account.dashboard', NavigationAudience::Authenticated, 30, 'Account', 'Konto');
+
+        $external = NavigationItem::query()->create([
+            'key' => 'topbar.forum',
+            'navigation_menu_id' => $menu->getKey(),
+            'link_type' => NavigationLinkType::ExternalUrl,
+            'external_url' => 'https://example.com/community',
+            'audience' => NavigationAudience::Everyone,
+            'open_in_new_tab' => true,
+            'is_active' => true,
+            'sort_order' => 40,
+        ]);
+        $external->translations()->create(['locale' => 'en', 'label' => 'Forum']);
+
+        Cache::clear();
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSeeInOrder(['Join', 'Community', 'News', 'Forum'])
+            ->assertDontSee('>Account</a>', false)
+            ->assertSee('target="_blank" rel="noopener noreferrer"', false);
+
+        $this->get(route('localized.home', ['locale' => 'pl']))
+            ->assertOk()
+            ->assertSee('Społeczność')
+            ->assertSee('Aktualności');
+
+        $this->actingAs(User::factory()->create());
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Account')
+            ->assertDontSee('>Join</a>', false);
+    }
+
+    public function test_navigation_hides_draft_cms_pages_and_uses_the_real_localized_slug(): void
+    {
+        $menu = NavigationMenu::query()->where('key', 'sidebar')->firstOrFail();
+        $page = ContentEntry::query()->create([
+            'type' => ContentType::Page,
+            'status' => ContentStatus::Draft,
+            'base_locale' => 'en',
+            'title' => 'About',
+            'slug' => 'about',
+            'body' => '<p>About page</p>',
+        ]);
+        $page->translations()->create([
+            'locale' => 'pl',
+            'route_scope' => ContentType::Page->value,
+            'title' => 'O nas',
+            'slug' => 'o-nas',
+            'body' => '<p>O nas</p>',
+            'body_format' => ContentBodyFormat::Html,
+            'is_indexable' => true,
+        ]);
+        $item = NavigationItem::query()->create([
+            'key' => 'sidebar.about',
+            'navigation_menu_id' => $menu->getKey(),
+            'link_type' => NavigationLinkType::CmsPage,
+            'content_entry_id' => $page->getKey(),
+            'audience' => NavigationAudience::Everyone,
+            'is_active' => true,
+            'sort_order' => 10,
+        ]);
+        $item->translations()->createMany([
+            ['locale' => 'en', 'label' => 'About page'],
+            ['locale' => 'pl', 'label' => 'O nas'],
+        ]);
+
+        Cache::clear();
+        $this->get(route('home'))->assertDontSee('About page');
+
+        $page->update(['status' => ContentStatus::Published, 'published_at' => now()->subMinute()]);
+        Cache::clear();
+        $this->get(route('localized.home', ['locale' => 'pl']))
+            ->assertOk()
+            ->assertSee('O nas')
+            ->assertSee('/pl/pages/o-nas', false);
+    }
+
+    public function test_editor_invalidates_cached_navigation_after_a_change(): void
+    {
+        $menu = NavigationMenu::query()->where('key', 'footer')->firstOrFail();
+        $this->get(route('home'))->assertDontSee('Fresh cached link');
+        $this->seed(AdminRoleSeeder::class);
+        $admin = AdminUser::factory()->create();
+        $admin->roles()->attach(
+            AdminRole::query()->where('key', AdminRoleKey::SuperAdmin->value)->valueOrFail('id'),
+        );
+
+        app(NavigationItemEditor::class)->save($admin, null, [
+            'navigation_menu_id' => $menu->getKey(),
+            'key' => 'footer.cached-link',
+            'parent_id' => null,
+            'link_type' => NavigationLinkType::SystemRoute->value,
+            'content_entry_id' => null,
+            'route_name' => 'home',
+            'external_url' => null,
+            'audience' => NavigationAudience::Everyone->value,
+            'open_in_new_tab' => false,
+            'is_active' => true,
+            'sort_order' => 1,
+            'translations' => ['en' => ['label' => 'Fresh cached link']],
+        ]);
+
+        $this->get(route('home'))->assertSee('Fresh cached link');
+    }
+
+    private function item(
+        NavigationMenu $menu,
+        string $routeName,
+        NavigationAudience $audience,
+        int $order,
+        string $englishLabel,
+        string $polishLabel,
+    ): NavigationItem {
+        $item = NavigationItem::query()->create([
+            'key' => 'test.'.strtolower(str()->random(8)),
+            'navigation_menu_id' => $menu->getKey(),
+            'link_type' => NavigationLinkType::SystemRoute,
+            'route_name' => $routeName,
+            'audience' => $audience,
+            'is_active' => true,
+            'sort_order' => $order,
+        ]);
+        $item->translations()->createMany([
+            ['locale' => 'en', 'label' => $englishLabel],
+            ['locale' => 'pl', 'label' => $polishLabel],
+        ]);
+
+        return $item;
+    }
+}

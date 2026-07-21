@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Localization;
 
+use App\Application\Content\ContentMetaDescription;
 use App\Application\Content\Data\PublicPostDetailData;
 use App\Application\Content\SystemSeoMetadataReaderInterface;
 use Illuminate\Contracts\Config\Repository;
@@ -17,6 +18,7 @@ final readonly class PublicLocalizationViewData
         private PublicLocalizedUrlGenerator $urls,
         private Repository $config,
         private SystemSeoMetadataReaderInterface $seoMetadata,
+        private ContentMetaDescription $descriptions,
     ) {}
 
     /**
@@ -76,13 +78,25 @@ final readonly class PublicLocalizationViewData
         $viewData['alternates'] = $content->localization->seo->isIndexable
             ? $this->contentAlternates($request, $content)
             : [];
-        $viewData['robots'] = $content->localization->isFallback
-            ? 'noindex, follow'
-            : ($content->localization->seo->isIndexable ? null : 'noindex, follow');
+        $viewData['robots'] = $this->contentRobots($content);
         $viewData['seo_title'] = $content->localization->seo->title ?: $content->title;
-        $viewData['meta_description'] = $content->localization->seo->description ?: $content->excerpt;
+        $viewData['meta_description'] = $this->contentDescription($content);
 
         return $viewData;
+    }
+
+    private function contentRobots(PublicPostDetailData $content): ?string
+    {
+        return $content->localization->isFallback || ! $content->localization->seo->isIndexable
+            ? 'noindex, follow'
+            : null;
+    }
+
+    private function contentDescription(PublicPostDetailData $content): ?string
+    {
+        return $content->localization->seo->description
+            ?: $content->excerpt
+            ?: $this->descriptions->fromBody($content->body);
     }
 
     /**

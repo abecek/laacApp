@@ -3,6 +3,36 @@
         {{ __('Navigation') }}
     </h2>
     <div class="mt-4 space-y-5 text-sm text-stone-300">
+        @if ($publicNavigation['sidebar'] ?? [])
+            <ul class="space-y-2">
+                @foreach ($publicNavigation['sidebar'] as $item)
+                    <li>
+                        <a
+                            class="font-semibold text-stone-100 hover:text-amber-300"
+                            href="{{ $item['url'] }}"
+                            @if ($item['new_tab']) target="_blank" rel="noopener noreferrer" @endif
+                        >
+                            {{ $item['label'] }}
+                        </a>
+                        @if ($item['children'])
+                            <ul class="mt-2 space-y-2 border-l border-stone-700 pl-3">
+                                @foreach ($item['children'] as $child)
+                                    <li>
+                                        <a
+                                            class="hover:text-amber-300"
+                                            href="{{ $child['url'] }}"
+                                            @if ($child['new_tab']) target="_blank" rel="noopener noreferrer" @endif
+                                        >
+                                            {{ $child['label'] }}
+                                        </a>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+        @else
         <div>
             <h3 class="font-semibold text-stone-100">{{ __('Content') }}</h3>
             <ul class="mt-2 space-y-2">
@@ -30,5 +60,6 @@
                 <li><a class="hover:text-amber-300" href="#">{{ __('FAQ') }}</a></li>
             </ul>
         </div>
+        @endif
     </div>
 </section>

@@ -1,5 +1,5 @@
 @php
-    /** @var array{header: string, stickyTopbar: string, leftSidebar: string, rightSidebar: string, footer: string} $partialViews */
+    /** @var array{header: string, stickyTopbar: string, announcement: string, leftSidebar: string, rightSidebar: string, footer: string} $partialViews */
     /** @var string|null $pageView */
 @endphp
 
@@ -33,6 +33,7 @@
         <div class="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(120,113,108,0.25),_transparent_34rem)]">
             @include($partialViews['header'])
             @include($partialViews['stickyTopbar'])
+            @include($partialViews['announcement'])
 
             <main class="mx-auto grid w-full max-w-7xl gap-5 px-4 py-6 lg:grid-cols-[17rem_minmax(0,1fr)_18rem]">
                 <aside class="order-1 space-y-4 lg:sticky lg:top-20 lg:self-start">

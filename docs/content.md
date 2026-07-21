@@ -217,11 +217,15 @@ period non-trivial, verify backups/storage lifecycle independently, and test con
 
 ## Admin Editor
 
-Filament exposes four permission-protected areas under the stable configured admin path:
+Filament exposes these permission-protected areas under the stable configured admin path:
 
 - **Content Entries** manages News and Changelog drafts, scheduling, publishing, localized EN/PL/BR copy, rich text,
   per-translation SEO data, soft deletion, and restoration;
 - **Content Categories** manages localized categories scoped permanently to News or Changelog;
+- **CMS Pages** manages category-free pages with their own list and form while reusing publication, rich text,
+  managed-media, preview, localization, SEO, and audit infrastructure;
+- **Navigation** manages localized topbar, sidebar, and footer items;
+- **Announcements** manages localized global plain-text banners and their visibility windows;
 - **SEO Pages** edits indexability and localized title/description for code-owned system routes and registers manual
   existing public paths. Seeded identity cannot be deleted; manual records can be deleted with confirmation;
 - **SEO Catalog** is the read-only inventory of currently indexable canonical URLs consumed by sitemap generation.
@@ -229,6 +233,23 @@ Filament exposes four permission-protected areas under the stable configured adm
 The separate **Agreements** resource reuses the same rich editor, HTML policy, sanitizer, renderer, and managed-media
 infrastructure while retaining its own versioning, acceptance, publishing permissions, and audit model. The shared
 editor factory requires each caller to enable or disable image uploads explicitly.
+
+CMS Pages use `/pages/{slug}` for the default locale and `/{locale}/pages/{slug}` otherwise. This explicit prefix
+keeps system routes unambiguous. Pages have no category or excerpt. If their SEO description is empty, a bounded
+plain-text description is derived from sanitized Body content. Draft and future pages fail closed with `404`; locale
+fallback, canonical URLs, real `hreflang` alternatives, SEO Catalog entries, and sitemap inclusion follow the same
+rules as other localized content. Effectively published slugs remain locked until redirect history is implemented.
+
+Navigation has stable seeded regions (`topbar`, `sidebar`, and `footer`) and stable technical keys for items. It
+supports one child level, ordering,
+everyone/guest/authenticated audiences, system routes from `config/navigation.php`, CMS Page references by ID, and
+HTTP(S) external URLs. Public read models are cached per locale and audience. Editing/reordering navigation or changing
+a CMS Page invalidates that cache; due scheduled Page publication does so through the publication event listener.
+External new-tab links always render with `noopener noreferrer`. Empty regions retain the theme's fallback navigation.
+
+Announcements contain localized plain-text title/message/link labels, an `info`, `success`, `warning`, or `danger`
+tone, an optional HTTP(S) URL, and optional start/end timestamps. Visibility is evaluated on every request rather than
+by the scheduler. A dismissible banner can be closed for the current page view.
 
 An empty optional locale tab does not create a translation. A started translation must contain both title and slug.
 Entry/category type cannot be changed after creation. Preview links are temporary signed admin URLs, require
@@ -327,9 +348,8 @@ Content does not introduce a second competing locale configuration.
 The current CMS deliberately does not add:
 
 - rich-text excerpts; excerpt remains plain text while the homepage preview is derived from Body;
-- public CMS Page routes;
 - slug history and redirects;
 - sitemap indexes and automatic splitting beyond the single-file protocol limits.
 
-Those concerns belong to later CMS Page and large-sitemap milestones. Server Rules already reuses the body
+Those concerns belong to later content-history and large-sitemap milestones. Server Rules already reuses the body
 editor/renderer while agreement versions retain their dedicated acceptance and versioning domain.

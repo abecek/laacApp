@@ -10,6 +10,7 @@ use App\Application\Localization\PublicLocaleRegistry;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Content\ContentBodyFormat;
+use App\Domain\Content\ContentEditorScope;
 use App\Domain\Content\ContentPublicationPolicy;
 use App\Domain\Content\ContentStatus;
 use App\Domain\Content\ContentType;
@@ -51,8 +52,34 @@ final readonly class ContentEntryEditor
      */
     public function save(AdminUser $actor, ?ContentEntry $entry, array $data): ContentEntry
     {
+        return $this->saveInScope($actor, $entry, $data, ContentEditorScope::Posts);
+    }
+
+    /**
+     * Persist one CMS Page through the shared content aggregate.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws Throwable
+     */
+    public function savePage(AdminUser $actor, ?ContentEntry $entry, array $data): ContentEntry
+    {
+        return $this->saveInScope($actor, $entry, $data, ContentEditorScope::Pages);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     *
+     * @throws Throwable
+     */
+    private function saveInScope(
+        AdminUser $actor,
+        ?ContentEntry $entry,
+        array $data,
+        ContentEditorScope $scope,
+    ): ContentEntry {
         $this->authorizeSave($actor, $entry);
-        $validated = $this->validate($data);
+        $validated = $this->validate($data, $scope);
         $type = ContentType::from($validated['type']);
         $status = ContentStatus::from($validated['status']);
         $publishedAt = $this->publishedAt($validated['published_at'] ?? null);
@@ -190,10 +217,12 @@ final readonly class ContentEntryEditor
      * @param  array<string, mixed>  $data
      * @return array{type: string, status: string, base_locale: string, category_id?: int|null, published_at?: mixed, translations: array<string, array<string, mixed>>}
      */
-    private function validate(array $data): array
+    private function validate(array $data, ContentEditorScope $scope): array
     {
         $rules = [
-            'type' => ['required', Rule::enum(ContentType::class), Rule::notIn([ContentType::Page->value])],
+            'type' => $scope === ContentEditorScope::Pages
+                ? ['required', Rule::in([ContentType::Page->value])]
+                : ['required', Rule::enum(ContentType::class), Rule::notIn([ContentType::Page->value])],
             'status' => ['required', Rule::enum(ContentStatus::class)],
             'base_locale' => ['required', Rule::in($this->locales->codes())],
             'category_id' => ['nullable', 'integer'],

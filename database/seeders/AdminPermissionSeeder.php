@@ -209,6 +209,41 @@ class AdminPermissionSeeder extends Seeder
                 'name' => 'Publish agreement versions',
                 'description' => 'Allows an admin to activate agreement versions that may affect account access.',
             ],
+            [
+                'key' => AdminPermissionKey::NavigationView->value,
+                'name' => 'View navigation',
+                'description' => 'Allows an admin to inspect public navigation menus and items.',
+            ],
+            [
+                'key' => AdminPermissionKey::NavigationUpdate->value,
+                'name' => 'Update navigation',
+                'description' => 'Allows an admin to create, update, order, and delete public navigation items.',
+            ],
+            [
+                'key' => AdminPermissionKey::AnnouncementsView->value,
+                'name' => 'View announcements',
+                'description' => 'Allows an admin to inspect global public announcements.',
+            ],
+            [
+                'key' => AdminPermissionKey::AnnouncementsCreate->value,
+                'name' => 'Create announcements',
+                'description' => 'Allows an admin to create inactive global announcements.',
+            ],
+            [
+                'key' => AdminPermissionKey::AnnouncementsUpdate->value,
+                'name' => 'Update announcements',
+                'description' => 'Allows an admin to update announcement copy and lifecycle settings.',
+            ],
+            [
+                'key' => AdminPermissionKey::AnnouncementsPublish->value,
+                'name' => 'Publish announcements',
+                'description' => 'Allows an admin to activate global announcements.',
+            ],
+            [
+                'key' => AdminPermissionKey::AnnouncementsDelete->value,
+                'name' => 'Delete announcements',
+                'description' => 'Allows an admin to permanently delete global announcements.',
+            ],
         ];
     }
 }

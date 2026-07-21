@@ -35,6 +35,7 @@ use App\Http\Controllers\Public\Auth\PublicRegisterController;
 use App\Http\Controllers\Public\Auth\RecoveryEmailReportController;
 use App\Http\Controllers\Public\Content\PublicChangelogIndexController;
 use App\Http\Controllers\Public\Content\PublicChangelogShowController;
+use App\Http\Controllers\Public\Content\PublicCmsPageController;
 use App\Http\Controllers\Public\Content\PublicHomeController;
 use App\Http\Controllers\Public\Content\PublicNewsIndexController;
 use App\Http\Controllers\Public\Content\PublicNewsShowController;
@@ -196,6 +197,10 @@ $registerPublicRoutes = static function (): void {
     )
         ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
         ->name('account.support.show');
+
+    Route::get('/pages/{slug}', PublicCmsPageController::class)
+        ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')
+        ->name('pages.show');
 };
 
 Route::middleware(SetPublicLocale::class)

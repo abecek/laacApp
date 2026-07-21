@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Application\Content\Data\SeoPageData;
 use App\Application\Content\SeoPageCatalog;
 use App\Application\Content\SeoPageProviderInterface;
+use App\Domain\Content\ContentType;
 use App\Domain\Content\SeoPageSource;
 use App\Models\Content\ContentEntry;
 use App\Models\Content\SeoPage;
@@ -58,6 +59,11 @@ class SitemapGenerationTest extends TestCase
         $this->seed(AgreementSeeder::class);
         SeoPage::query()->where('key', 'public.news.index')->update(['is_indexable' => false]);
         $published = ContentEntry::factory()->published()->create(['title' => 'Sitemap news', 'slug' => 'sitemap-news']);
+        $cmsPage = ContentEntry::factory()->published()->create([
+            'type' => ContentType::Page,
+            'title' => 'Sitemap page',
+            'slug' => 'sitemap-page',
+        ]);
         ContentEntry::factory()->draft()->create(['title' => 'Hidden draft', 'slug' => 'hidden-draft']);
         $manual = SeoPage::query()->create([
             'key' => 'public.downloads',
@@ -75,7 +81,7 @@ class SitemapGenerationTest extends TestCase
         file_put_contents($this->sitemapPath, 'stale sitemap');
 
         $this->assertSame(0, Artisan::call('seo:sitemap:generate'));
-        $this->assertStringContainsString('13 URLs', Artisan::output());
+        $this->assertStringContainsString('14 URLs', Artisan::output());
         $this->assertFileExists($this->sitemapPath);
         $this->assertSame([], glob($this->temporaryDirectory.'/.sitemap-*') ?: []);
 
@@ -85,8 +91,8 @@ class SitemapGenerationTest extends TestCase
         $xpath->registerNamespace('sm', 'http://www.sitemaps.org/schemas/sitemap/0.9');
         $xpath->registerNamespace('xhtml', 'http://www.w3.org/1999/xhtml');
 
-        $this->assertSame(13, $this->queryLength($xpath, '/sm:urlset/sm:url'));
-        $this->assertSame(13, $this->queryLength($xpath, '/sm:urlset/sm:url/sm:lastmod'));
+        $this->assertSame(14, $this->queryLength($xpath, '/sm:urlset/sm:url'));
+        $this->assertSame(14, $this->queryLength($xpath, '/sm:urlset/sm:url/sm:lastmod'));
         $locations = [];
 
         foreach ($xpath->query('/sm:urlset/sm:url/sm:loc') ?: [] as $location) {
@@ -94,6 +100,7 @@ class SitemapGenerationTest extends TestCase
         }
 
         $this->assertContains(url("/news/{$published->slug}"), $locations);
+        $this->assertContains(url("/pages/{$cmsPage->slug}"), $locations);
         $this->assertNotContains(url('/news'), $locations);
         $this->assertFalse(collect($locations)->contains(
             fn (string $location): bool => str_contains($location, '/hidden-draft'),

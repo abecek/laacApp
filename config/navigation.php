@@ -1,0 +1,8 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'system_routes' => ['home', 'news.index', 'changelog.index', 'server.rules', 'support.index', 'login.show', 'register.show', 'account.dashboard', 'account.support.index'],
+    'menus' => ['topbar' => 'Top bar', 'sidebar' => 'Sidebar', 'footer' => 'Footer'],
+];

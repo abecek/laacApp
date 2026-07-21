@@ -30,6 +30,12 @@ final readonly class ShowPublicPost
         return $this->findPublishedPost(ContentType::Changelog, $slug);
     }
 
+    /** Resolve one published CMS Page through the same localized public-content reader. */
+    public function page(string $slug): PublicPostDetailData
+    {
+        return $this->findPublishedPost(ContentType::Page, $slug);
+    }
+
     /**
      * Keep not-found decisions in the application layer instead of controllers or Blade views.
      */

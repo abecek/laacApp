@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Domain\Content\ContentBodyFormat;
 use App\Domain\Content\ContentType;
 use App\Models\Content\ContentEntry;
 use Carbon\CarbonInterface;
@@ -159,6 +160,59 @@ class PublicContentPageTest extends TestCase
 
         $response->assertOk();
         $response->assertSee(route('changelog.index'), false);
+    }
+
+    public function test_cms_page_route_renders_only_published_page_content(): void
+    {
+        $this->withoutVite();
+
+        $this->createPublicPost(ContentType::Page, 'About LAAC', 'about-laac', body: '<b>Safe text</b>');
+        $this->createPublicPost(
+            ContentType::Page,
+            'Draft page',
+            'draft-page',
+            ContentEntry::STATUS_DRAFT,
+        );
+
+        $this->get(route('pages.show', 'about-laac'))
+            ->assertOk()
+            ->assertSee('About LAAC')
+            ->assertSee('&lt;b&gt;Safe text&lt;/b&gt;', false)
+            ->assertDontSee('<b>Safe text</b>', false);
+
+        $this->get(route('pages.show', 'draft-page'))->assertNotFound();
+        $this->get(route('pages.show', 'missing-page'))->assertNotFound();
+    }
+
+    public function test_cms_page_uses_localized_slugs_and_derives_missing_seo_description_from_body(): void
+    {
+        $this->withoutVite();
+        $page = $this->createPublicPost(
+            ContentType::Page,
+            'About LAAC',
+            'about-laac',
+            body: '<p>Learn more about this server and its community.</p>',
+        );
+        $page->translations()->where('locale', 'en')->update([
+            'excerpt' => null,
+            'body_format' => ContentBodyFormat::Html->value,
+        ]);
+        $page->translations()->create([
+            'locale' => 'pl',
+            'route_scope' => ContentType::Page->value,
+            'title' => 'O LAAC',
+            'slug' => 'o-laac',
+            'body' => '<p>Dowiedz się więcej o tym serwerze.</p>',
+            'body_format' => ContentBodyFormat::Html,
+            'is_indexable' => true,
+        ]);
+
+        $this->get(route('localized.pages.show', ['locale' => 'pl', 'slug' => 'o-laac']))
+            ->assertOk()
+            ->assertSee('O LAAC')
+            ->assertSee('<meta name="description" content="Dowiedz się więcej o tym serwerze.">', false)
+            ->assertSee(route('localized.pages.show', ['locale' => 'pl', 'slug' => 'o-laac']), false)
+            ->assertSee(route('pages.show', ['slug' => 'about-laac']), false);
     }
 
     /**

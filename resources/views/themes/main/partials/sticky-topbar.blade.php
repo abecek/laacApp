@@ -1,12 +1,41 @@
 <nav class="sticky top-0 z-30 border-b border-stone-700 bg-stone-900/95 shadow-lg shadow-black/20 backdrop-blur">
     <div class="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
         <div class="flex flex-wrap items-center gap-3 font-medium text-stone-200">
+            @if ($publicNavigation['topbar'] ?? [])
+                @foreach ($publicNavigation['topbar'] as $item)
+                    @if ($item['children'])
+                        <details class="group relative">
+                            <summary class="cursor-pointer list-none hover:text-amber-300">{{ $item['label'] }}</summary>
+                            <div class="absolute left-0 mt-2 min-w-48 rounded border border-stone-700 bg-stone-950 p-2 shadow-xl">
+                                @foreach ($item['children'] as $child)
+                                    <a
+                                        class="block rounded px-2 py-1 hover:bg-stone-800 hover:text-amber-300"
+                                        href="{{ $child['url'] }}"
+                                        @if ($child['new_tab']) target="_blank" rel="noopener noreferrer" @endif
+                                    >
+                                        {{ $child['label'] }}
+                                    </a>
+                                @endforeach
+                            </div>
+                        </details>
+                    @else
+                        <a
+                            class="hover:text-amber-300"
+                            href="{{ $item['url'] }}"
+                            @if ($item['new_tab']) target="_blank" rel="noopener noreferrer" @endif
+                        >
+                            {{ $item['label'] }}
+                        </a>
+                    @endif
+                @endforeach
+            @else
             <a class="hover:text-amber-300" href="{{ public_route('home') }}">{{ __('Home') }}</a>
             <a class="hover:text-amber-300" href="#">{{ __('Downloads') }}</a>
             <a class="hover:text-amber-300" href="#">{{ __('Community') }}</a>
             <a class="hover:text-amber-300" href="{{ auth()->check() ? public_route('account.support.index') : public_route('support.index') }}">
                 {{ __('Support') }}
             </a>
+            @endif
         </div>
 
         <div class="flex flex-wrap items-center gap-3">

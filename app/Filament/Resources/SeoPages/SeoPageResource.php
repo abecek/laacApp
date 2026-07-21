@@ -47,7 +47,7 @@ class SeoPageResource extends Resource
 
     protected static ?string $navigationLabel = 'SEO Pages';
 
-    protected static ?int $navigationSort = 50;
+    protected static ?int $navigationSort = 70;
 
     public static function form(Schema $schema): Schema
     {
@@ -77,7 +77,9 @@ class SeoPageResource extends Resource
                     TextInput::make('path')
                         ->label('Existing public path')
                         ->placeholder('/downloads')
-                        ->helperText('Registers an existing default-language path. It does not create a page or route.')
+                        ->helperText(
+                            'Registers an existing default-language path. It does not create a page or route.'
+                        )
                         ->required(fn (?SeoPage $record): bool => $record === null)
                         ->maxLength(255)
                         ->regex('/^\/[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*\/?$/')
@@ -89,7 +91,9 @@ class SeoPageResource extends Resource
                     Toggle::make('is_active')->default(true)->required(),
                     Toggle::make('is_indexable')
                         ->default(false)
-                        ->helperText('Enable only after the public path and all intended localized variants exist.')
+                        ->helperText(
+                            'Enable only after the public path and all intended localized variants exist.'
+                        )
                         ->required(),
                 ]),
             Tabs::make('SEO translations')
@@ -121,7 +125,10 @@ class SeoPageResource extends Resource
                     ->visible(fn (SeoPage $record): bool => self::canDelete($record))
                     ->requiresConfirmation()
                     ->modalHeading('Delete manual SEO page?')
-                    ->modalDescription('This removes the registry metadata and all of its translations. The public route itself is not deleted.')
+                    ->modalDescription(
+                        'This removes the registry metadata and all of its translations. '.
+                        'The public route itself is not deleted.'
+                    )
                     ->using(function (SeoPage $record): bool {
                         app(ManualSeoPageEditor::class)->delete(self::actor(), $record);
 

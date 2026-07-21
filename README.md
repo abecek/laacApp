@@ -14,8 +14,9 @@ The current application includes:
 - admin management for admin users, roles, permissions, public-user moderation, and support tickets;
 - manual public-account suspension with isolated external-security-reporter support access;
 - public `en`/`pl`/`br` locale routing, a persistent language switcher, and canonical language metadata;
-- localized News/Changelog CMS editing with publication workflow, sanitized rich text, managed image uploads, preview,
-  SEO metadata, a sitemap-ready page catalog, and scheduled atomic XML sitemap generation;
+- localized News/Changelog and CMS Page editing with publication workflow, sanitized rich text, managed image uploads,
+  preview, SEO metadata, and scheduled atomic XML sitemap generation;
+- database-managed topbar/sidebar/footer navigation and time-boxed localized announcement banners;
 - localized, versioned Server Rules with shared sanitized rich-text rendering, managed images, admin preview, publishing,
   SEO/sitemap integration, dedicated permissions, and audit events;
 - scheduled recovery-key activation, login-history retention, support auto-close, and attachment retention;

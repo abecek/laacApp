@@ -464,6 +464,18 @@ Content changes create semantic admin activity events for entry/category create,
 system/manual SEO update, and manual SEO create/delete. Audit context contains identifiers, paths, content type, locales,
 status transitions, and changed field names only. It never stores article bodies or other raw editor payloads.
 
+Milestone 9.3 adds **CMS Pages**, **Navigation**, and **Announcements** to the Content group. CMS Pages deliberately
+reuse `content.view/create/update/publish/delete`, because they share the same content aggregate and publication
+boundary; the separate resource prevents accidental Page creation through the News/Changelog workflow. Navigation uses
+`navigation.view` and `navigation.update`. Announcements use `announcements.view/create/update/publish/delete`, with
+activation requiring the dedicated publish permission.
+
+Navigation supports drag-and-drop ordering, one-level groups, localized labels, audience selection, allowlisted system
+routes, CMS Page targets, and safe HTTP(S) external URLs. Reordering and CRUD operations invalidate public navigation
+cache and write semantic audit events. Announcement creation/update/deletion and activation are also audited without
+copying messages or external URLs into audit context. `NavigationMenuSeeder` idempotently creates the `topbar`,
+`sidebar`, and `footer` regions and does not overwrite existing region names or editor-managed items.
+
 ## Agreement Administration
 
 Milestone 9.2 adds **Agreements** under the Content navigation group. It creates localized versions for an existing

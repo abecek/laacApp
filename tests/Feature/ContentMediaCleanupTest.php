@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Domain\Consent\AgreementKey;
 use App\Domain\Content\ContentBodyFormat;
+use App\Domain\Content\ContentType;
 use App\Models\Consent\Agreement;
 use App\Models\Content\ContentEntry;
 use Database\Seeders\AgreementSeeder;
@@ -71,6 +72,29 @@ class ContentMediaCleanupTest extends TestCase
             'body_format' => ContentBodyFormat::Html->value,
         ]);
         $entry->delete();
+        Storage::disk('public')->put($path, 'image');
+        touch(Storage::disk('public')->path($path), now()->subHours(2)->getTimestamp());
+
+        Artisan::call('content:media:delete-orphans');
+
+        Storage::disk('public')->assertExists($path);
+    }
+
+    public function test_cms_pages_protect_managed_media_from_orphan_cleanup(): void
+    {
+        Storage::fake('public');
+        config([
+            'content.media.orphan_cleanup.enabled' => true,
+            'content.media.orphan_cleanup.grace_seconds' => 3_600,
+        ]);
+        $path = 'content/media/about-page.webp';
+        $page = ContentEntry::factory()->create(['type' => ContentType::Page]);
+        $page->translations()->where('locale', 'en')->update([
+            'route_scope' => ContentType::Page->value,
+            'body' => '<img src="/storage/content/media/about-page.webp" '
+                .'data-id="content/media/about-page.webp" alt="About">',
+            'body_format' => ContentBodyFormat::Html->value,
+        ]);
         Storage::disk('public')->put($path, 'image');
         touch(Storage::disk('public')->path($path), now()->subHours(2)->getTimestamp());
 

@@ -34,7 +34,7 @@ class SeoCatalog extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'SEO Catalog';
 
-    protected static ?int $navigationSort = 40;
+    protected static ?int $navigationSort = 60;
 
     public static function canAccess(): bool
     {

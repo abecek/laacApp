@@ -41,4 +41,11 @@ enum AdminPermissionKey: string
     case AgreementsUpdate = 'agreements.update';
     case AgreementsPublishedUpdate = 'agreements.published.update';
     case AgreementsPublish = 'agreements.publish';
+    case NavigationView = 'navigation.view';
+    case NavigationUpdate = 'navigation.update';
+    case AnnouncementsView = 'announcements.view';
+    case AnnouncementsCreate = 'announcements.create';
+    case AnnouncementsUpdate = 'announcements.update';
+    case AnnouncementsPublish = 'announcements.publish';
+    case AnnouncementsDelete = 'announcements.delete';
 }

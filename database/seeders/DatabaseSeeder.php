@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
             AdminUserSeeder::class,
             AgreementSeeder::class,
             SeoPageSeeder::class,
+            NavigationMenuSeeder::class,
         ]);
 
         $this->seedLocalTestUser();

@@ -57,7 +57,7 @@ The current public controller groups are:
 - `Public/Abstracts` for shared abstract controller base classes such as `PublicThemeController`.
 - `Public/Account` for authenticated account dashboard and account management entry points.
 - `Public/Auth` for login, logout, registration, email verification, and guest password flows.
-- `Public/Content` for homepage, news, and changelog entry points.
+- `Public/Content` for homepage, news, changelog, and CMS Page entry points.
 - `Public/Server` for public server pages such as server rules, future highscores, characters, guilds, and server info.
 - `Public/Support` for the public support form, tokenized guest/security threads, and protected attachment previews.
 
@@ -244,7 +244,8 @@ origin; duplicate canonicals are collapsed and the single-file URL/size limits f
 index implementation. Laravel Scheduler runs the command in a non-overlapping task with an environment-configurable
 nightly cron expression.
 
-Filament Content Entries, Content Categories, and SEO Pages resources remain UI adapters. Their writes delegate to
+Filament Content Entries, CMS Pages, Content Categories, Navigation, Announcements, and SEO Pages remain UI adapters.
+Their writes delegate to
 application editors that own granular admin authorization, validation, application-database transactions, rich-HTML
 sanitization, publication policy, soft deletion/restoration, and safe semantic audit events. Public HTML goes through a
 shared renderer. Content images are stored through an explicitly configured public filesystem disk; stable managed
@@ -253,6 +254,13 @@ previews require the admin guard and content permission, use the public theme, a
 Seeded system-route identity remains code-owned even when admins edit its localized SEO copy. System SEO activation and
 indexability combine with the configured route allowlist to control public robots, canonical links, language alternates,
 and SEO Catalog eligibility without removing the underlying route.
+
+CMS Pages reuse `content_entries` with `ContentType::Page` but have a scoped editor that forbids categories and prevents
+the post editor from accepting Page records. Public routes use `/pages/{slug}` and `/{locale}/pages/{slug}`. Navigation
+regions/items/translations and announcements/translations are separate Content persistence models. Their public readers
+resolve visibility and URL rules before Blade, so templates only render prepared data. Navigation caching is split by
+locale and guest/authenticated audience and invalidated by editor writes, reordering, CMS Page changes, and scheduled
+Page publication events. Announcement time windows are read directly and require no scheduler transition.
 
 The homepage featured-news adapter derives a bounded preview from complete sanitized Body blocks. Full Body markup and
 its below-preview media enter the response only after an explicit Livewire expansion. Excerpt remains plain persistence

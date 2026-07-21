@@ -8,6 +8,8 @@ use App\Application\Account\Events\PublicUserRegistered;
 use App\Application\Auth\Listeners\RecordAdminUserLoginEvent;
 use App\Application\Auth\Listeners\SendPublicUserEmailVerificationListener;
 use App\Application\Content\ContentMediaConfiguration;
+use App\Application\Content\Events\ContentEntryPublished;
+use App\Application\Content\Listeners\InvalidateNavigationCache;
 use App\Application\Content\ManagedMediaReferenceCatalog;
 use App\Application\Content\PublicPostReaderInterface;
 use App\Application\Content\SeoPageCatalog;
@@ -68,5 +70,6 @@ class AppServiceProvider extends ServiceProvider
 
         $events->listen(PublicUserRegistered::class, SendPublicUserEmailVerificationListener::class);
         $events->listen(Login::class, RecordAdminUserLoginEvent::class);
+        $events->listen(ContentEntryPublished::class, InvalidateNavigationCache::class);
     }
 }

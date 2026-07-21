@@ -36,6 +36,10 @@ class AdminActivityContextSanitizer
         'seo_page_path',
         'agreement_key',
         'agreement_version',
+        'menu_key',
+        'link_type',
+        'audience',
+        'announcement_tone',
     ];
 
     /**

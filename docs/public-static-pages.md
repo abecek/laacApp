@@ -7,6 +7,7 @@ placeholders, but both now participate in implemented application workflows.
 
 - `server.rules` renders `/server-rules`, `/pl/server-rules`, or `/br/server-rules`.
 - `support.index` renders `/support`, `/pl/support`, or `/br/support`.
+- CMS Pages render `/pages/{slug}`, `/pl/pages/{slug}`, or `/br/pages/{slug}` with locale-specific slugs.
 
 Both entry pages are public and do not require authentication. The configured default locale is unprefixed. Explicit
 non-default prefixes set the active Laravel locale and refresh the language preference cookie. Cookie-based automatic
@@ -16,6 +17,11 @@ The shared public layout translates its navigation shell and emits canonical/`hr
 Server Rules is an indexable system page. Support is an interactive workflow rather than an SEO destination, so its
 form, tokenized threads, and attachment previews emit `noindex, nofollow`. Agreement and support content itself remains
 subject to each owning context's translation/fallback support.
+
+Published CMS Pages use the same sanitized renderer and localization/SEO rules as News and Changelog. Draft and future
+pages return `404`; fallback copy emits `noindex, follow` and points at the real translated canonical. Real indexable
+translations participate in the shared SEO Catalog and sitemap. The layout also consumes database-managed navigation
+regions and at most one currently visible localized announcement banner.
 
 ## Server Rules
 

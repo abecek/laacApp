@@ -46,6 +46,7 @@ return [
         'news.show',
         'changelog.index',
         'changelog.show',
+        'pages.show',
     ],
 
     // Public routes are noindex by default. Add only durable, public SEO destinations here
@@ -57,5 +58,6 @@ return [
         'news.show',
         'changelog.index',
         'changelog.show',
+        'pages.show',
     ],
 ];

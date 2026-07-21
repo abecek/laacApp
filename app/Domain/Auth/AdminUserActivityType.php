@@ -49,4 +49,12 @@ enum AdminUserActivityType: string
     case AgreementVersionCreated = 'agreement_version.created';
     case AgreementVersionUpdated = 'agreement_version.updated';
     case AgreementVersionPublished = 'agreement_version.published';
+    case NavigationItemCreated = 'navigation_item.created';
+    case NavigationItemUpdated = 'navigation_item.updated';
+    case NavigationItemDeleted = 'navigation_item.deleted';
+    case NavigationItemsReordered = 'navigation_items.reordered';
+    case AnnouncementCreated = 'announcement.created';
+    case AnnouncementUpdated = 'announcement.updated';
+    case AnnouncementActivated = 'announcement.activated';
+    case AnnouncementDeleted = 'announcement.deleted';
 }

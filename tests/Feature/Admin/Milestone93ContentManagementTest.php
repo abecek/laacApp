@@ -1,0 +1,267 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Admin;
+
+use App\Application\Content\AnnouncementEditor;
+use App\Application\Content\NavigationItemEditor;
+use App\Domain\Auth\AdminPermissionKey;
+use App\Domain\Auth\AdminRoleKey;
+use App\Domain\Auth\AdminUserActivityType;
+use App\Domain\Content\AnnouncementTone;
+use App\Domain\Content\ContentStatus;
+use App\Domain\Content\ContentType;
+use App\Domain\Content\NavigationAudience;
+use App\Domain\Content\NavigationLinkType;
+use App\Filament\Resources\Announcements\Pages\ListAnnouncements;
+use App\Filament\Resources\CmsPages\Pages\CreateCmsPage;
+use App\Filament\Resources\CmsPages\Pages\ListCmsPages;
+use App\Filament\Resources\NavigationItems\Pages\ListNavigationItems;
+use App\Models\AdminUser;
+use App\Models\Auth\AdminPermission;
+use App\Models\Auth\AdminRole;
+use App\Models\Auth\AdminUserActivityEvent;
+use App\Models\Content\ContentEntry;
+use App\Models\Content\NavigationItem;
+use App\Models\Content\NavigationMenu;
+use Database\Seeders\AdminRoleSeeder;
+use Database\Seeders\NavigationMenuSeeder;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\TestCase;
+
+class Milestone93ContentManagementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private AdminUser $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed([AdminRoleSeeder::class, NavigationMenuSeeder::class]);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->admin = AdminUser::factory()->create();
+        $this->admin->roles()->attach(
+            AdminRole::query()->where('key', AdminRoleKey::SuperAdmin->value)->valueOrFail('id'),
+        );
+    }
+
+    public function test_milestone_permissions_and_navigation_regions_are_seeded_idempotently(): void
+    {
+        foreach ([
+            AdminPermissionKey::NavigationView,
+            AdminPermissionKey::NavigationUpdate,
+            AdminPermissionKey::AnnouncementsView,
+            AdminPermissionKey::AnnouncementsCreate,
+            AdminPermissionKey::AnnouncementsUpdate,
+            AdminPermissionKey::AnnouncementsPublish,
+            AdminPermissionKey::AnnouncementsDelete,
+        ] as $permission) {
+            $this->assertDatabaseHas('admin_permissions', ['key' => $permission->value], 'app');
+        }
+
+        $this->seed(NavigationMenuSeeder::class);
+        $this->assertSame(3, NavigationMenu::query()->count());
+
+        $this->actingAs($this->admin, 'admin');
+        Livewire::test(ListCmsPages::class)->assertOk();
+        Livewire::test(ListNavigationItems::class)->assertOk();
+        Livewire::test(ListAnnouncements::class)->assertOk();
+    }
+
+    public function test_filament_creates_a_sanitized_cms_page_with_safe_audit_context(): void
+    {
+        $this->actingAs($this->admin, 'admin');
+
+        Livewire::test(CreateCmsPage::class)
+            ->fillForm($this->pageData())
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $page = ContentEntry::query()->with('translations')->sole();
+        $translation = $page->translations->sole();
+        $this->assertSame(ContentType::Page, $page->type);
+        $this->assertNull($page->category_id);
+        $this->assertStringContainsString('<p>Visible page body</p>', (string) $translation->body);
+        $this->assertStringNotContainsString('<script', (string) $translation->body);
+
+        $audit = AdminUserActivityEvent::query()->latest('id')->firstOrFail();
+        $this->assertSame(AdminUserActivityType::ContentEntryCreated, $audit->activity_type);
+        $this->assertStringNotContainsString('Visible page body', (string) json_encode($audit->context));
+    }
+
+    public function test_navigation_editor_validates_targets_groups_and_records_safe_audit(): void
+    {
+        $menu = NavigationMenu::query()->where('key', 'topbar')->firstOrFail();
+        $editor = app(NavigationItemEditor::class);
+        $parent = $editor->save($this->admin, null, $this->navigationData($menu, [
+            'route_name' => 'home',
+            'translations' => ['en' => ['label' => 'Start']],
+        ]));
+
+        $child = $editor->save($this->admin, null, $this->navigationData($menu, [
+            'parent_id' => $parent->getKey(),
+            'route_name' => 'news.index',
+            'translations' => ['en' => ['label' => 'News']],
+        ]));
+        $this->assertSame($parent->getKey(), $child->parent_id);
+
+        try {
+            $editor->save($this->admin, null, $this->navigationData($menu, [
+                'link_type' => NavigationLinkType::ExternalUrl->value,
+                'route_name' => null,
+                'external_url' => 'javascript:alert(1)',
+            ]));
+            $this->fail('An unsafe external URL was accepted.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('external_url', $exception->errors());
+        }
+
+        $audit = AdminUserActivityEvent::query()
+            ->where('activity_type', AdminUserActivityType::NavigationItemCreated->value)
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertStringNotContainsString('javascript:', (string) json_encode($audit->context));
+    }
+
+    public function test_navigation_table_reordering_is_authorized_audited_and_persisted(): void
+    {
+        $menu = NavigationMenu::query()->where('key', 'footer')->firstOrFail();
+        $editor = app(NavigationItemEditor::class);
+        $first = $editor->save($this->admin, null, $this->navigationData($menu, [
+            'route_name' => 'home',
+            'sort_order' => 1,
+            'translations' => ['en' => ['label' => 'First']],
+        ]));
+        $second = $editor->save($this->admin, null, $this->navigationData($menu, [
+            'route_name' => 'news.index',
+            'sort_order' => 2,
+            'translations' => ['en' => ['label' => 'Second']],
+        ]));
+        $this->actingAs($this->admin, 'admin');
+
+        Livewire::test(ListNavigationItems::class)
+            ->call('reorderTable', [$second->getKey(), $first->getKey()]);
+
+        $this->assertSame(1, $second->fresh()->sort_order);
+        $this->assertSame(2, $first->fresh()->sort_order);
+        $this->assertDatabaseHas('admin_user_activity_events', [
+            'activity_type' => AdminUserActivityType::NavigationItemsReordered->value,
+            'target_type' => 'navigation_menu',
+        ], 'app');
+    }
+
+    public function test_announcement_editor_enforces_publish_permission_and_time_window(): void
+    {
+        $data = [
+            'tone' => AnnouncementTone::Warning->value,
+            'external_url' => 'https://example.com/status',
+            'is_dismissible' => true,
+            'is_active' => true,
+            'starts_at' => now()->subMinute(),
+            'ends_at' => now()->addHour(),
+            'translations' => ['en' => [
+                'title' => 'Maintenance',
+                'message' => 'A short maintenance window is planned.',
+                'link_label' => 'Details',
+            ]],
+        ];
+        $limitedAdmin = $this->adminWithPermissions([
+            AdminPermissionKey::AnnouncementsCreate,
+            AdminPermissionKey::AnnouncementsUpdate,
+        ]);
+        $this->expectPublishForbidden($limitedAdmin, $data);
+
+        $announcement = app(AnnouncementEditor::class)->save($this->admin, null, $data);
+
+        $this->withoutVite();
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Maintenance')
+            ->assertSee('A short maintenance window is planned.')
+            ->assertSee('https://example.com/status', false);
+
+        $announcement->update(['ends_at' => now()->subSecond()]);
+        $this->get(route('home'))->assertDontSee('A short maintenance window is planned.');
+    }
+
+    /** @param array<string, mixed> $data */
+    private function expectPublishForbidden(AdminUser $admin, array $data): void
+    {
+        try {
+            app(AnnouncementEditor::class)->save($admin, null, $data);
+            $this->fail('An announcement was activated without publish permission.');
+        } catch (HttpException $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function pageData(): array
+    {
+        return [
+            'status' => ContentStatus::Draft->value,
+            'base_locale' => 'en',
+            'published_at' => null,
+            'translations' => [
+                'en' => [
+                    'title' => 'About LAAC',
+                    'slug' => 'about-laac',
+                    'body' => '<p>Visible page body</p><script>alert(1)</script>',
+                    'seo_title' => null,
+                    'meta_description' => null,
+                    'is_indexable' => true,
+                ],
+                'pl' => [],
+                'br' => [],
+            ],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function navigationData(NavigationMenu $menu, array $overrides = []): array
+    {
+        return [
+            'key' => 'test.item.'.strtolower(str()->random(8)),
+            'navigation_menu_id' => $menu->getKey(),
+            'parent_id' => null,
+            'link_type' => NavigationLinkType::SystemRoute->value,
+            'content_entry_id' => null,
+            'route_name' => 'home',
+            'external_url' => null,
+            'audience' => NavigationAudience::Everyone->value,
+            'open_in_new_tab' => false,
+            'is_active' => true,
+            'sort_order' => NavigationItem::query()->count(),
+            'translations' => ['en' => ['label' => 'Navigation item']],
+            ...$overrides,
+        ];
+    }
+
+    /** @param list<AdminPermissionKey> $permissions */
+    private function adminWithPermissions(array $permissions): AdminUser
+    {
+        $role = AdminRole::query()->create([
+            'key' => 'milestone-93-'.str()->random(8),
+            'name' => 'Milestone 9.3 test role',
+        ]);
+        $role->permissions()->attach(AdminPermission::query()
+            ->whereIn('key', array_map(
+                fn (AdminPermissionKey $permission): string => $permission->value,
+                $permissions,
+            ))
+            ->pluck('id'));
+        $admin = AdminUser::factory()->create();
+        $admin->roles()->attach($role);
+
+        return $admin;
+    }
+}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Content;
 
+use App\Application\Content\ContentMetaDescription;
 use App\Application\Content\Data\SeoPageData;
 use App\Application\Content\SeoPageProviderInterface;
 use App\Application\Localization\PublicLocaleRegistry;
@@ -12,7 +13,6 @@ use App\Domain\Content\ContentType;
 use App\Models\Content\ContentEntry;
 use App\Models\Content\ContentEntryTranslation;
 use Carbon\CarbonImmutable;
-use LogicException;
 
 /** @SuppressWarnings("PHPMD.StaticAccess") */
 final readonly class ContentSeoPageProvider implements SeoPageProviderInterface
@@ -21,6 +21,7 @@ final readonly class ContentSeoPageProvider implements SeoPageProviderInterface
         private ContentEntry $contentEntry,
         private PublicLocaleRegistry $locales,
         private PublicLocalizedUrlGenerator $urls,
+        private ContentMetaDescription $descriptions,
     ) {}
 
     public function indexablePages(): iterable
@@ -28,7 +29,7 @@ final readonly class ContentSeoPageProvider implements SeoPageProviderInterface
         $entries = $this->contentEntry->newQuery()
             ->with('translations')
             ->effectivelyPublished()
-            ->whereIn('type', [ContentType::News->value, ContentType::Changelog->value])
+            ->whereIn('type', [ContentType::News->value, ContentType::Changelog->value, ContentType::Page->value])
             ->orderBy('id')
             ->get();
 
@@ -54,7 +55,9 @@ final readonly class ContentSeoPageProvider implements SeoPageProviderInterface
                     canonicalUrl: $alternates[$translation->locale],
                     alternates: $alternates,
                     seoTitle: (string) ($translation->seo_title ?: $translation->title),
-                    metaDescription: $translation->meta_description ?: $translation->excerpt,
+                    metaDescription: $translation->meta_description
+                        ?: $translation->excerpt
+                        ?: $this->descriptions->fromBody($translation->body),
                     lastModifiedAt: max(
                         CarbonImmutable::instance($entry->updated_at),
                         CarbonImmutable::instance($translation->updated_at),
@@ -69,7 +72,7 @@ final readonly class ContentSeoPageProvider implements SeoPageProviderInterface
         return match (ContentType::from((string) $entry->getRawOriginal('type'))) {
             ContentType::News => 'news.show',
             ContentType::Changelog => 'changelog.show',
-            default => throw new LogicException('Only routed public post types can provide SEO pages.'),
+            ContentType::Page => 'pages.show',
         };
     }
 }

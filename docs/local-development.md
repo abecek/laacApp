@@ -57,6 +57,7 @@ production-safe, idempotent seeders required for a functional installation. It c
 - an initial admin identity only when all `ADMIN_SEED_*` values are explicitly configured;
 - the base Server Rules agreement;
 - the stable system-page SEO registry;
+- stable `topbar`, `sidebar`, and `footer` navigation regions without editor-managed items;
 - the deterministic public test user only in `local` and `testing` environments.
 
 When adding a new seeder, classify it before merging:

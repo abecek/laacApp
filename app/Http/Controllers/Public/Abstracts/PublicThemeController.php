@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Public\Abstracts;
 
+use App\Application\Content\PublicAnnouncementReader;
+use App\Application\Content\PublicNavigationReader;
 use App\Application\Theme\ResolveThemeView;
 use App\Http\Controllers\Abstracts\Controller;
 use Illuminate\Contracts\View\View;
@@ -55,10 +57,13 @@ abstract class PublicThemeController extends Controller
     {
         return [
             ...$viewData,
+            'publicNavigation' => app(PublicNavigationReader::class)->menus(auth()->check()),
+            'publicAnnouncement' => app(PublicAnnouncementReader::class)->current(),
             'pageView' => $themeViews->page($pageName),
             'partialViews' => [
                 'header' => $themeViews->partial('header'),
                 'stickyTopbar' => $themeViews->partial('sticky-topbar'),
+                'announcement' => $themeViews->partial('announcement'),
                 'leftSidebar' => $themeViews->partial('left-sidebar'),
                 'rightSidebar' => $themeViews->partial('right-sidebar'),
                 'footer' => $themeViews->partial('footer'),

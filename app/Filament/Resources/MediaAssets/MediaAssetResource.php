@@ -6,6 +6,7 @@ namespace App\Filament\Resources\MediaAssets;
 
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Content\ContentMediaConfiguration;
+use App\Application\Content\Data\MediaAssetUsageData;
 use App\Application\Content\MediaAssetEditor;
 use App\Application\Content\MediaAssetUrlGenerator;
 use App\Application\Content\MediaAssetUsageCatalog;
@@ -13,6 +14,7 @@ use App\Domain\Auth\AdminPermissionKey;
 use App\Filament\Resources\MediaAssets\Pages\CreateMediaAsset;
 use App\Filament\Resources\MediaAssets\Pages\EditMediaAsset;
 use App\Filament\Resources\MediaAssets\Pages\ListMediaAssets;
+use App\Filament\Resources\MediaAssets\Support\MediaAssetDetailsViewData;
 use App\Models\AdminUser;
 use App\Models\Content\MediaAsset;
 use Filament\Actions\DeleteAction;
@@ -23,6 +25,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Resources\Pages\PageRegistration;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -31,6 +34,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Validation\ValidationException;
 use UnitEnum;
 
 /**
@@ -51,6 +55,10 @@ class MediaAssetResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
+            View::make('filament.resources.media-assets.details')
+                ->viewData(fn (MediaAsset $record): array => app(MediaAssetDetailsViewData::class)->for($record))
+                ->visibleOn('edit')
+                ->columnSpanFull(),
             Section::make('Image')->schema([
                 FileUpload::make('upload')
                     ->image()
@@ -99,8 +107,16 @@ class MediaAssetResource extends Resource
                 ),
                 DeleteAction::make()
                     ->visible(fn (MediaAsset $record): bool => ! $record->trashed() && self::canDelete($record))
-                    ->using(function (MediaAsset $record): bool {
-                        app(MediaAssetEditor::class)->delete(self::actor(), $record);
+                    ->using(function (MediaAsset $record, DeleteAction $action): bool {
+                        try {
+                            app(MediaAssetEditor::class)->delete(self::actor(), $record);
+                        } catch (ValidationException $exception) {
+                            $action
+                                ->failureNotificationTitle('Image could not be deleted')
+                                ->failureNotificationBody(self::deleteFailureBody($record, $exception));
+
+                            return false;
+                        }
 
                         return true;
                     }),
@@ -165,5 +181,35 @@ class MediaAssetResource extends Resource
         abort_unless($actor instanceof AdminUser, 403);
 
         return $actor;
+    }
+
+    private static function deleteFailureBody(
+        MediaAsset $record,
+        ValidationException $exception,
+    ): ?string {
+        $message = collect($exception->errors())->flatten()->first();
+        $usages = app(MediaAssetUsageCatalog::class)->usages($record);
+
+        if ($usages === []) {
+            return is_string($message) ? $message : null;
+        }
+
+        $usageCount = count($usages);
+        $labels = array_map(
+            static fn (MediaAssetUsageData $usage): string => $usage->label,
+            array_slice($usages, 0, 3),
+        );
+        $details = sprintf(
+            'Usages: %d. %s: %s.',
+            $usageCount,
+            $usageCount > 3 ? 'First 3 usages' : 'Used by',
+            implode('; ', $labels),
+        );
+
+        if ($usageCount > 3) {
+            $details .= sprintf(' %d more not shown.', $usageCount - 3);
+        }
+
+        return is_string($message) ? $message.' '.$details : $details;
     }
 }

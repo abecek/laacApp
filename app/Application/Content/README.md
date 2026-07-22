@@ -19,7 +19,10 @@ HTML normalization resolves delivery URLs through Laravel Filesystem and still a
 `MediaAssetUsageCatalog` aggregates domain-specific usage sources, so future editorial consumers can participate in
 deletion protection without changing library code. Cleanup purges retired unused assets after the grace period and
 continues scanning aged unreferenced legacy files. The configured batch size bounds deletions, while usage and storage
-scans still cover the complete managed content set.
+scans still cover the complete managed content set. Milestone 9.4.1 reuses the same catalog for admin inspection and
+blocked-delete feedback. Filament-specific destination URLs are resolved by its presentation adapter rather than being
+added to `MediaAssetUsageData`, preserving the application contract for future non-Filament consumers.
+
 `ContentBodyPreviewRenderer` builds the homepage featured-news teaser from complete sanitized Body blocks. It keeps the
 full body out of the initial response when more blocks exist, while the ordinary plain excerpt remains available to
 archives and SEO fallback.

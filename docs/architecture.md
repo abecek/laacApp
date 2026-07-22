@@ -252,9 +252,12 @@ shared renderer. Content HTML stores immutable Media Library UUIDs. Asset and va
 and path separately, and delivery URLs are regenerated through the recorded Laravel Filesystem adapter. This permits
 future storage relocation without rewriting documents. An aggregate usage-source contract lets future editorial domains
 participate in deletion protection without coupling the library to a fixed consumer list. Legacy managed paths remain
-supported during the transition. Temporary signed
-previews require the admin guard and the scope-specific `content.view` or `content.pages.view` permission, use the public
-theme, and are always excluded from indexing.
+supported during the transition. Milestone 9.4.1 keeps Filament routing out of that application contract: a Media
+Library presentation adapter maps known usage source IDs to permission-aware resource edit URLs, while unknown or
+unauthorized usages remain visible without links. The asset details view reads the same catalog used by deletion
+protection and displays the original, generated variants, storage metadata, and the complete reference set. Temporary
+signed previews require the admin guard and the scope-specific `content.view` or `content.pages.view` permission, use the
+public theme, and are always excluded from indexing.
 Seeded system-route identity remains code-owned even when admins edit its localized SEO copy. System SEO activation and
 indexability combine with the configured route allowlist to control public robots, canonical links, language alternates,
 and SEO Catalog eligibility without removing the underlying route.

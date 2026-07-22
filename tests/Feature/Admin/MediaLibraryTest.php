@@ -11,8 +11,11 @@ use App\Application\Content\StoreMediaAsset;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Content\ContentBodyFormat;
+use App\Filament\Resources\ContentEntries\ContentEntryResource;
 use App\Filament\Resources\MediaAssets\MediaAssetResource;
 use App\Filament\Resources\MediaAssets\Pages\CreateMediaAsset;
+use App\Filament\Resources\MediaAssets\Pages\EditMediaAsset;
+use App\Filament\Resources\MediaAssets\Pages\ListMediaAssets;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
@@ -20,6 +23,7 @@ use App\Models\Content\ContentEntry;
 use App\Models\Content\MediaAsset;
 use Database\Seeders\AdminRoleSeeder;
 use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
@@ -84,6 +88,33 @@ class MediaLibraryTest extends TestCase
         Storage::disk($asset->variants->sole()->disk)->assertExists($asset->variants->sole()->path);
     }
 
+    public function test_edit_page_shows_asset_representations_and_linked_usages(): void
+    {
+        $admin = $this->superAdmin();
+        $this->actingAs($admin, 'admin');
+        $asset = app(StoreMediaAsset::class)->store(
+            $admin,
+            UploadedFile::fake()->image('details.png', 900, 600),
+            'Detailed image',
+        );
+        $entry = ContentEntry::factory()->create();
+        $entry->translations()->where('locale', 'en')->firstOrFail()->update([
+            'body' => '<img src="unused" data-id="'.$asset->uuid.'" alt="Used">',
+            'body_format' => ContentBodyFormat::Html->value,
+        ]);
+
+        Livewire::test(EditMediaAsset::class, ['record' => $asset->getRouteKey()])
+            ->assertSee('Full-size preview')
+            ->assertSee('Asset details')
+            ->assertSee('Representations')
+            ->assertSee('Original')
+            ->assertSee('Thumbnail')
+            ->assertSee($asset->uuid)
+            ->assertSee('Usages (1)')
+            ->assertSee("news #{$entry->getKey()} (en)")
+            ->assertSee(ContentEntryResource::getUrl('edit', ['record' => $entry]), false);
+    }
+
     public function test_stable_uuid_keeps_content_independent_from_storage_location(): void
     {
         Storage::fake('remote-media');
@@ -140,6 +171,57 @@ class MediaLibraryTest extends TestCase
         $asset->refresh();
         $this->assertNotNull($asset->purged_at);
         Storage::disk($asset->disk)->assertMissing($asset->path);
+    }
+
+    public function test_table_delete_reports_used_asset_and_remains_usable_for_an_unnamed_asset(): void
+    {
+        $admin = $this->superAdmin();
+        $this->actingAs($admin, 'admin');
+        $usedAsset = app(StoreMediaAsset::class)->store(
+            $admin,
+            UploadedFile::fake()->image('used-unnamed.png', 320, 200),
+        );
+        $unusedAsset = app(StoreMediaAsset::class)->store(
+            $admin,
+            UploadedFile::fake()->image('unused-unnamed.png', 320, 200),
+        );
+        $usageLabels = [];
+
+        foreach (range(1, 4) as $index) {
+            $entry = ContentEntry::factory()->create();
+            $entry->translations()->where('locale', 'en')->firstOrFail()->update([
+                'body' => '<img src="unused" data-id="'.$usedAsset->uuid.'" alt="Used '.$index.'">',
+                'body_format' => ContentBodyFormat::Html->value,
+            ]);
+            $usageLabels[] = sprintf('%s #%d (en)', $entry->type->value, $entry->getKey());
+        }
+
+        $failureBody = sprintf(
+            'This image is still used by saved content and cannot be deleted. '
+            .'Usages: 4. First 3 usages: %s. 1 more not shown.',
+            implode('; ', array_slice($usageLabels, 0, 3)),
+        );
+
+        $component = Livewire::test(ListMediaAssets::class)
+            ->mountTableAction('delete', $usedAsset)
+            ->callMountedTableAction()
+            ->assertActionNotMounted()
+            ->assertNotified(
+                Notification::make()
+                    ->danger()
+                    ->title('Image could not be deleted')
+                    ->body($failureBody)
+                    ->persistent(),
+            );
+
+        $this->assertNull($usedAsset->fresh()?->deleted_at);
+
+        $component
+            ->mountTableAction('delete', $unusedAsset)
+            ->callMountedTableAction()
+            ->assertActionNotMounted();
+
+        $this->assertNotNull($unusedAsset->fresh()?->deleted_at);
     }
 
     public function test_upload_requires_dedicated_permission(): void

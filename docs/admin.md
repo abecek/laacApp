@@ -449,6 +449,14 @@ storage details. Uploads are decoded, re-encoded, dimension-limited, and given a
 any registered content usage exists; otherwise it soft-deletes the asset and the scheduled cleanup performs physical
 purging after the grace period. Support attachments remain separate.
 
+Milestone 9.4.1 extends the asset edit screen with the full original preview, every recorded generated representation,
+storage and checksum metadata, uploader/timestamps, and a usage grid. Usage cards link to the corresponding
+News/Changelog, CMS Page, or Agreement edit screen only when the current administrator may edit that target; otherwise
+the reference remains visible without an actionable link. A blocked delete now closes the confirmation action cleanly
+and displays a persistent error notification containing the total usage count, labels for the first three references,
+and the number of additional references. An unnamed unused asset remains deletable, and a failed delete does not poison
+later table actions.
+
 Granular permissions are:
 
 - `content.view`, `content.create`, and `content.update` for ordinary editorial work;

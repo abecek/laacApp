@@ -217,7 +217,17 @@ Removing an image from one document does not delete its library asset. Library d
 usage source for references and refuses to retire an asset that is still used. An unused asset is soft-deleted and can
 be restored during the grace period; physical originals and variants are purged later. The same cleanup also retains
 the legacy path scanner for pre-library uploads. Library-owned files, including soft-deleted but not yet purged assets,
-are protected from that scanner. Cleanup is intentionally opt-in:
+are protected from that scanner.
+
+Milestone 9.4.1 makes these references inspectable from the Media Library asset edit screen. The screen renders the
+full original plus every current variant and exposes dimensions, byte size, MIME type, disk, path, and SHA-256 metadata.
+Its usage grid lists every reference returned by `MediaAssetUsageCatalog` and resolves known sources to permission-aware
+Filament edit links for News, Changelog, CMS Pages, and Agreements. Unknown or inaccessible consumers still appear as
+plain usage cards, so adding a future usage source does not make deletion protection or inspection silently incomplete.
+When deletion is blocked, the admin notification reports the complete usage count, the first three usage labels, and
+the remaining count instead of attaching an invisible validation error to the confirmation modal.
+
+Cleanup is intentionally opt-in:
 
 ```dotenv
 CONTENT_MEDIA_ORPHAN_CLEANUP_ENABLED=false

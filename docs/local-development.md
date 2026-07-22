@@ -46,7 +46,9 @@ The generated `public/sitemap.xml` is runtime output and is ignored by Git. Lara
 when `CONTENT_SITEMAP_ENABLED=true`; use `bin/artisan schedule:run` to exercise due tasks locally.
 
 The storage link exposes CMS media kept on the `public` filesystem disk under `/storage`. Running the command again is
-not required while the link exists.
+not required while the link exists. Media Library uploads are stored locally by default and can be managed under the
+Filament Content group. To exercise retirement and legacy-orphan cleanup manually, enable
+`CONTENT_MEDIA_ORPHAN_CLEANUP_ENABLED` and run `bin/artisan content:media:cleanup`.
 
 ## Database Seeding Policy
 

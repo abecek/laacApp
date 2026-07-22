@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Filament\Forms\Components\RichEditor;
 
+use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Content\ContentMediaConfiguration;
+use App\Application\Content\MediaAssetUrlGenerator;
+use App\Domain\Auth\AdminPermissionKey;
 use App\Filament\Forms\Components\RichEditor\Actions\EditContentImageAction;
 use App\Filament\Forms\Components\RichEditor\Actions\EditHtmlSourceAction;
 use Filament\Forms\Components\RichEditor;
-use Illuminate\Support\Facades\Storage;
 
 /** @SuppressWarnings("PHPMD.StaticAccess") */
 final class RichTextEditorFactory
@@ -17,7 +19,10 @@ final class RichTextEditorFactory
     public static function make(string $statePath, string $locale, bool $allowImageUploads): RichEditor
     {
         $mediaConfig = app(ContentMediaConfiguration::class);
-        $uploadsEnabled = $allowImageUploads && $mediaConfig->enabled();
+        $permissions = app(AdminPermissionChecker::class);
+        $hasMediaAccess = $permissions->currentCan(AdminPermissionKey::ContentMediaView)
+            || $permissions->currentCan(AdminPermissionKey::ContentMediaUpload);
+        $uploadsEnabled = $allowImageUploads && $mediaConfig->enabled() && $hasMediaAccess;
         $tools = [EditHtmlSourceAction::tool($locale, $statePath)];
         $imageTools = [];
 
@@ -38,14 +43,13 @@ final class RichTextEditorFactory
             ->fileAttachmentsAcceptedFileTypes($mediaConfig->acceptedMimeTypes())
             ->fileAttachmentsMaxSize($mediaConfig->maxFileSizeKilobytes())
             ->getFileAttachmentUrlUsing(
-                fn (mixed $file): ?string => is_string($file) && $mediaConfig->managesPath($file)
-                    ? Storage::disk($mediaConfig->disk())->url($file)
+                fn (mixed $file): ?string => is_string($file)
+                    ? app(MediaAssetUrlGenerator::class)->forIdentifier($file)
                     : null,
             )
             ->preventFileAttachmentPathTampering(
                 $uploadsEnabled,
-                fn (string $file): bool => $mediaConfig->managesPath($file)
-                    && Storage::disk($mediaConfig->disk())->exists($file),
+                fn (string $file): bool => app(MediaAssetUrlGenerator::class)->forIdentifier($file) !== null,
             )
             ->toolbarButtons([
                 ['bold', 'italic', 'underline', 'strike', 'link'],

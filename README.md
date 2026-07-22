@@ -14,7 +14,7 @@ The current application includes:
 - admin management for admin users, roles, permissions, public-user moderation, and support tickets;
 - manual public-account suspension with isolated external-security-reporter support access;
 - public `en`/`pl`/`br` locale routing, a persistent language switcher, and canonical language metadata;
-- localized News/Changelog and CMS Page editing with publication workflow, sanitized rich text, managed image uploads,
+- localized News/Changelog and CMS Page editing with publication workflow, sanitized rich text, a reusable storage-neutral Media Library,
   preview, SEO metadata, and scheduled atomic XML sitemap generation;
 - database-managed topbar/sidebar/footer navigation and time-boxed localized announcement banners;
 - localized, versioned Server Rules with shared sanitized rich-text rendering, managed images, admin preview, publishing,
@@ -26,6 +26,41 @@ The current application includes:
 
 The project currently uses Laravel 12.x, PHP 8.4 in the local container, Livewire 4, and Filament 5. Laravel 12 remains
 the selected baseline because the quality-tool dependency set is not yet compatible with Laravel 13's Symfony 8 chain.
+
+## Requirements
+
+The recommended development environment is Docker Desktop with WSL2 on Windows, or Docker Engine on Linux. The
+project command wrappers require a POSIX-compatible shell and Docker Compose v2 (`docker compose`). With Docker, PHP,
+Composer, Node.js, the databases, Redis, nginx, and Mailpit are supplied by the project containers and do not need to
+be installed separately on the host.
+
+The containerized stack currently targets:
+
+- PHP `^8.4.1` (PHP 8.4 FPM in the supplied image);
+- Composer 2;
+- Node.js 22 and npm for frontend development and production asset builds;
+- MariaDB 10.6 for both the application and local game databases;
+- Redis 8 for sessions, cache, and queues;
+- nginx 1.29 as the local web server;
+- Mailpit 1.27 as the local SMTP catcher.
+
+A non-Docker PHP installation must provide the extensions required by Laravel and the locked dependency set:
+
+- `ctype`, `filter`, `hash`, `mbstring`, `openssl`, `session`, and `tokenizer`;
+- `intl`, `fileinfo`, `PDO`, and `pdo_mysql`;
+- `redis` when using the default Redis session, cache, and queue configuration;
+- `gd` with JPEG, PNG, and WebP support for Media Library validation, re-encoding, and thumbnails;
+- `dom`, `libxml`, `xml`, `xmlreader`, `xmlwriter`, and `zip` for the complete development and quality-tool suite.
+
+The supplied PHP image additionally enables `bcmath` and OPcache. Xdebug is included for local debugging but is
+disabled by default and is not an application runtime requirement. Native deployments must also provide a writable
+Laravel `storage/` and `bootstrap/cache/`, durable storage for the configured media disks, and a scheduler/queue setup
+appropriate to the selected configuration. The exact PHP platform requirements of an installed dependency set can be
+verified with:
+
+```bash
+bin/composer check-platform-reqs
+```
 
 ## Local Services
 

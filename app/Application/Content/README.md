@@ -14,11 +14,12 @@ Rich HTML rendering keeps editor formatting explicit and safe, publication error
 feedback, and the admin SEO catalog exposes the same indexable provider output through a native Filament table. The
 Filament source editor validates tags through the same explicit HTML policy that configures application-level
 sanitization, then modifies the existing RichEditor state without bypassing save-time defense in depth.
-Content media configuration and HTML normalization keep image references scoped to one managed public directory,
-regenerate their delivery URLs from stable `data-id` paths, and remove unmanaged image markup. Orphan cleanup scans
-all saved translations, including translations owned by soft-deleted entries, before deleting an aged unreferenced
-file. The configured batch size bounds deletions, while reference and storage scans still cover the complete managed
-content set.
+The Media Library stores immutable asset UUIDs in HTML and keeps disk/path metadata replaceable per asset and variant.
+HTML normalization resolves delivery URLs through Laravel Filesystem and still accepts legacy managed-path references.
+`MediaAssetUsageCatalog` aggregates domain-specific usage sources, so future editorial consumers can participate in
+deletion protection without changing library code. Cleanup purges retired unused assets after the grace period and
+continues scanning aged unreferenced legacy files. The configured batch size bounds deletions, while usage and storage
+scans still cover the complete managed content set.
 `ContentBodyPreviewRenderer` builds the homepage featured-news teaser from complete sanitized Body blocks. It keeps the
 full body out of the initial response when more blocks exist, while the ordinary plain excerpt remains available to
 archives and SEO fallback.

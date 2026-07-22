@@ -16,6 +16,18 @@ final readonly class ContentMediaConfiguration
 
     private const int MAX_MAX_FILE_SIZE_KB = 10_240;
 
+    private const int MIN_IMAGE_DIMENSION = 1;
+
+    private const int MAX_IMAGE_DIMENSION = 20_000;
+
+    private const int MIN_IMAGE_PIXELS = 1;
+
+    private const int MAX_IMAGE_PIXELS = 100_000_000;
+
+    private const int MIN_THUMBNAIL_SIZE = 64;
+
+    private const int MAX_THUMBNAIL_SIZE = 2_000;
+
     private const int MIN_ORPHAN_GRACE_SECONDS = 3_600;
 
     private const int MAX_ORPHAN_GRACE_SECONDS = 2_592_000;
@@ -66,6 +78,46 @@ final readonly class ContentMediaConfiguration
             5_120,
             self::MIN_MAX_FILE_SIZE_KB,
             self::MAX_MAX_FILE_SIZE_KB,
+        );
+    }
+
+    public function maxWidth(): int
+    {
+        return $this->normalizedInteger(
+            'content.media.max_width',
+            12_000,
+            self::MIN_IMAGE_DIMENSION,
+            self::MAX_IMAGE_DIMENSION,
+        );
+    }
+
+    public function maxHeight(): int
+    {
+        return $this->normalizedInteger(
+            'content.media.max_height',
+            12_000,
+            self::MIN_IMAGE_DIMENSION,
+            self::MAX_IMAGE_DIMENSION,
+        );
+    }
+
+    public function maxPixels(): int
+    {
+        return $this->normalizedInteger(
+            'content.media.max_pixels',
+            40_000_000,
+            self::MIN_IMAGE_PIXELS,
+            self::MAX_IMAGE_PIXELS,
+        );
+    }
+
+    public function thumbnailMaxSize(): int
+    {
+        return $this->normalizedInteger(
+            'content.media.thumbnail_max_size',
+            480,
+            self::MIN_THUMBNAIL_SIZE,
+            self::MAX_THUMBNAIL_SIZE,
         );
     }
 

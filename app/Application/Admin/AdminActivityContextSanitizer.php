@@ -40,6 +40,11 @@ class AdminActivityContextSanitizer
         'link_type',
         'audience',
         'announcement_tone',
+        'media_mime_type',
+        'media_width',
+        'media_height',
+        'media_size_bytes',
+        'usage_count',
     ];
 
     /**

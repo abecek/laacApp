@@ -48,7 +48,7 @@ class ContentMediaCleanupTest extends TestCase
         touch(Storage::disk('public')->path($orphanedPath), now()->subHours(2)->getTimestamp());
         touch(Storage::disk('public')->path($outsidePath), now()->subHours(2)->getTimestamp());
 
-        $this->assertSame(0, Artisan::call('content:media:delete-orphans'));
+        $this->assertSame(0, Artisan::call('content:media:cleanup'));
 
         Storage::disk('public')->assertExists($referencedPath);
         Storage::disk('public')->assertMissing($orphanedPath);
@@ -75,7 +75,7 @@ class ContentMediaCleanupTest extends TestCase
         Storage::disk('public')->put($path, 'image');
         touch(Storage::disk('public')->path($path), now()->subHours(2)->getTimestamp());
 
-        Artisan::call('content:media:delete-orphans');
+        Artisan::call('content:media:cleanup');
 
         Storage::disk('public')->assertExists($path);
     }
@@ -98,7 +98,7 @@ class ContentMediaCleanupTest extends TestCase
         Storage::disk('public')->put($path, 'image');
         touch(Storage::disk('public')->path($path), now()->subHours(2)->getTimestamp());
 
-        Artisan::call('content:media:delete-orphans');
+        Artisan::call('content:media:cleanup');
 
         Storage::disk('public')->assertExists($path);
     }
@@ -108,7 +108,7 @@ class ContentMediaCleanupTest extends TestCase
         Storage::fake('public');
         Storage::disk('public')->put('content/media/unreferenced.png', 'image');
 
-        Artisan::call('content:media:delete-orphans');
+        Artisan::call('content:media:cleanup');
 
         Storage::disk('public')->assertExists('content/media/unreferenced.png');
         $this->assertStringContainsString('scanned 0 files', Artisan::output());
@@ -135,7 +135,7 @@ class ContentMediaCleanupTest extends TestCase
         Storage::disk('public')->put($path, 'image');
         touch(Storage::disk('public')->path($path), now()->subHours(2)->getTimestamp());
 
-        Artisan::call('content:media:delete-orphans');
+        Artisan::call('content:media:cleanup');
 
         Storage::disk('public')->assertExists($path);
     }

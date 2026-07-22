@@ -244,12 +244,15 @@ origin; duplicate canonicals are collapsed and the single-file URL/size limits f
 index implementation. Laravel Scheduler runs the command in a non-overlapping task with an environment-configurable
 nightly cron expression.
 
-Filament Content Entries, CMS Pages, Content Categories, Navigation, Announcements, and SEO Pages remain UI adapters.
+Filament Content Entries, CMS Pages, Content Categories, Navigation, Announcements, Media Library, and SEO Pages remain UI adapters.
 Their writes delegate to
 application editors that own granular admin authorization, validation, application-database transactions, rich-HTML
 sanitization, publication policy, soft deletion/restoration, and safe semantic audit events. Public HTML goes through a
-shared renderer. Content images are stored through an explicitly configured public filesystem disk; stable managed
-paths remain in sanitized HTML while delivery URLs are regenerated from the active disk configuration. Temporary signed
+shared renderer. Content HTML stores immutable Media Library UUIDs. Asset and variant records store their current disk
+and path separately, and delivery URLs are regenerated through the recorded Laravel Filesystem adapter. This permits
+future storage relocation without rewriting documents. An aggregate usage-source contract lets future editorial domains
+participate in deletion protection without coupling the library to a fixed consumer list. Legacy managed paths remain
+supported during the transition. Temporary signed
 previews require the admin guard and the scope-specific `content.view` or `content.pages.view` permission, use the public
 theme, and are always excluded from indexing.
 Seeded system-route identity remains code-owned even when admins edit its localized SEO copy. System SEO activation and

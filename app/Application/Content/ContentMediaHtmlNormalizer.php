@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace App\Application\Content;
 
-use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
 use Throwable;
 
 final readonly class ContentMediaHtmlNormalizer
 {
     public function __construct(
-        private ContentMediaConfiguration $mediaConfig,
-        private FilesystemFactory $filesystems,
+        private MediaAssetUrlGenerator $urls,
     ) {}
 
     /**
@@ -27,12 +25,17 @@ final readonly class ContentMediaHtmlNormalizer
                 $tag = $matches[0];
                 $path = $this->dataId($tag);
 
-                if ($path === null || ! $this->mediaConfig->managesPath($path)) {
+                if ($path === null) {
+                    return '';
+                }
+
+                $url = $this->urls->forIdentifier($path);
+
+                if ($url === null) {
                     return '';
                 }
 
                 $tagWithoutSource = preg_replace('/\s+src\s*=\s*(["\']).*?\1/i', '', $tag) ?? $tag;
-                $url = $this->filesystems->disk($this->mediaConfig->disk())->url($path);
                 $escapedUrl = htmlspecialchars($url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
                 return preg_replace('/^<img\b/i', '<img src="'.$escapedUrl.'"', $tagWithoutSource, 1) ?? '';

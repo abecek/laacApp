@@ -103,7 +103,8 @@ publication state unchanged. Draft creation/update and publishing use separate p
 authenticated, permission checked, rendered through the public theme, and always `noindex, nofollow`. Audit context
 contains identifiers and locales, never agreement HTML.
 
-Managed-media cleanup obtains protected paths through an aggregate reference catalog. Agreement translations and CMS
-content are sources today; a future Media Gallery can contribute another source so gallery-owned files remain protected
-even before they are embedded. Long-term auditing of modal views without acceptance, admin acceptance-history browsing,
-account restriction policy after refusal, and game-database synchronization remain deferred.
+Agreement translations participate in the central Media Library usage catalog. The library can add future content
+domains through the same usage-source contract, and refuses deletion while any registered source references an asset.
+It is an administrative asset inventory, not a public gallery. Long-term auditing of modal views without acceptance,
+admin acceptance-history browsing, account restriction policy after refusal, and game-database synchronization remain
+deferred.

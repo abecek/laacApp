@@ -29,6 +29,10 @@ return [
         'directory' => env('CONTENT_MEDIA_DIRECTORY', 'content/media'),
         'accepted_mime_types' => ['image/jpeg', 'image/png', 'image/webp'],
         'max_file_size_kb' => env('CONTENT_MEDIA_MAX_FILE_SIZE_KB', 5120),
+        'max_width' => env('CONTENT_MEDIA_MAX_WIDTH', 12000),
+        'max_height' => env('CONTENT_MEDIA_MAX_HEIGHT', 12000),
+        'max_pixels' => env('CONTENT_MEDIA_MAX_PIXELS', 40000000),
+        'thumbnail_max_size' => env('CONTENT_MEDIA_THUMBNAIL_MAX_SIZE', 480),
         'orphan_cleanup' => [
             'enabled' => env('CONTENT_MEDIA_ORPHAN_CLEANUP_ENABLED', false),
             'schedule' => env('CONTENT_MEDIA_ORPHAN_CLEANUP_SCHEDULE', '30 3 * * *'),

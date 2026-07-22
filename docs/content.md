@@ -177,12 +177,24 @@ audit context.
 
 ## Content Media
 
-Milestone 9.1.3 adds an **Insert or edit image** action to each localized Body editor. It requires the existing content
-create/update permission, accepts JPEG, PNG, and WebP files, rejects SVG and other types, enforces the configured size
-limit, and requires alternative text. Filament keeps a selected file temporary until the ordinary entry Save/Create
-action succeeds. The final filename is randomized and the saved HTML keeps a stable `data-id` path below the dedicated
-managed directory; the active filesystem disk generates the public URL. Public rendering remains responsive through
-the theme's `.laac-rich-content img` rules.
+Milestone 9.4 introduces the central **Media Library** for reusable editorial images. News, Changelog, CMS Pages, and
+Agreements are its first consumers, not a closed allowlist. A new consumer implements `MediaAssetUsageSource` and is
+registered in `MediaAssetUsageCatalog`; storage, deletion safety, and the RichEditor do not need domain-specific
+branches. Support ticket attachments remain a separate private retention domain and are not Media Library assets.
+
+The RichEditor action can select an existing library image or upload a new JPEG, PNG, or WebP file when the current
+admin has the corresponding media permission. Uploads are decoded and re-encoded through GD to validate their actual
+format, remove embedded metadata, enforce byte/dimension/pixel limits, and create a bounded thumbnail. SVG and arbitrary
+files are rejected. Alternative text remains required per use; the optional library display name describes the asset,
+not its presentation in an individual document.
+
+Saved HTML embeds the immutable asset UUID in `data-id`, never a filesystem path. `media_assets` and
+`media_asset_variants` retain the current disk and path separately. Rendering resolves the UUID and generates a URL
+through the recorded Laravel Filesystem disk, so copying an asset to S3, another server, or another compatible storage
+adapter and updating its storage metadata does not require rewriting saved content. The default is local storage, but
+the model supports different disks per asset and variant. Provider-specific credentials and public URL behavior belong
+to Laravel filesystem disk configuration. Legacy path-based `data-id` values remain readable; no migration of disposable
+development uploads is required.
 
 The default storage configuration is:
 
@@ -191,17 +203,21 @@ CONTENT_MEDIA_ENABLED=true
 CONTENT_MEDIA_DISK=public
 CONTENT_MEDIA_DIRECTORY=content/media
 CONTENT_MEDIA_MAX_FILE_SIZE_KB=5120
+CONTENT_MEDIA_MAX_WIDTH=12000
+CONTENT_MEDIA_MAX_HEIGHT=12000
+CONTENT_MEDIA_MAX_PIXELS=40000000
+CONTENT_MEDIA_THUMBNAIL_MAX_SIZE=480
 ```
 
 The `public` disk requires `bin/artisan storage:link` for the default local filesystem driver. Production must keep the
 configured disk durable across releases. Do not point the content directory at support attachments or another domain's
 files.
 
-Removing or replacing an image does not delete its old file during the editor request. A separate cleanup scans all
-saved translation bodies and deletes only managed files with no reference older than the grace period. References owned
-by soft-deleted entries count as live, preserving media for restoration. Recently abandoned uploads are protected by
-the same grace period. The configured batch size bounds deletions per run, not the number of translations or storage
-files scanned; large media libraries therefore still require operational monitoring. Cleanup is intentionally opt-in:
+Removing an image from one document does not delete its library asset. Library deletion first asks every registered
+usage source for references and refuses to retire an asset that is still used. An unused asset is soft-deleted and can
+be restored during the grace period; physical originals and variants are purged later. The same cleanup also retains
+the legacy path scanner for pre-library uploads. Library-owned files, including soft-deleted but not yet purged assets,
+are protected from that scanner. Cleanup is intentionally opt-in:
 
 ```dotenv
 CONTENT_MEDIA_ORPHAN_CLEANUP_ENABLED=false
@@ -210,10 +226,11 @@ CONTENT_MEDIA_ORPHAN_GRACE_SECONDS=86400
 CONTENT_MEDIA_ORPHAN_CLEANUP_BATCH_SIZE=100
 ```
 
-When enabled, Laravel Scheduler runs `content:media:delete-orphans` without overlapping. The command can also be run
-through `bin/artisan content:media:delete-orphans`; it is a no-op while disabled. Batch summaries, deleted paths, and
-failures go to `storage/logs/content-operations.log`. Because cleanup deletes public files permanently, keep the grace
-period non-trivial, verify backups/storage lifecycle independently, and test configuration changes before enabling it.
+When enabled, Laravel Scheduler runs `content:media:cleanup` without overlapping. The command can also be run through
+`bin/artisan content:media:cleanup`; it is a no-op while disabled. Library purge summaries, legacy orphan summaries,
+deleted paths, and failures go to `storage/logs/content-operations.log`. Because cleanup deletes public files
+permanently, keep the grace period non-trivial, verify backups/storage lifecycle independently, and test configuration
+or disk migrations before enabling it.
 
 ## Admin Editor
 
@@ -226,6 +243,7 @@ Filament exposes these permission-protected areas under the stable configured ad
   managed-media, preview, localization, SEO, and audit infrastructure;
 - **Navigation** manages localized topbar, sidebar, and footer items;
 - **Announcements** manages localized global plain-text banners and their visibility windows;
+- **Media Library** uploads, previews, renames, retires, and restores reusable editorial images;
 - **SEO Pages** edits indexability and localized title/description for code-owned system routes and registers manual
   existing public paths. Seeded identity cannot be deleted; manual records can be deleted with confirmation;
 - **SEO Catalog** is the read-only inventory of currently indexable canonical URLs consumed by sitemap generation.
@@ -233,6 +251,10 @@ Filament exposes these permission-protected areas under the stable configured ad
 The separate **Agreements** resource reuses the same rich editor, HTML policy, sanitizer, renderer, and managed-media
 infrastructure while retaining its own versioning, acceptance, publishing permissions, and audit model. The shared
 editor factory requires each caller to enable or disable image uploads explicitly.
+
+Media Library access uses `content.media.view/upload/update/delete`. These permissions are independent from permissions
+of the consuming content type: for example, editing News does not by itself authorize creating a new library asset.
+There is no `/gallery` route, public browsing catalog, or public-user upload flow in this milestone.
 
 CMS Pages use `/pages/{slug}` for the default locale and `/{locale}/pages/{slug}` otherwise. This explicit prefix
 keeps system routes unambiguous. Pages have no category or excerpt. If their SEO description is empty, a bounded

@@ -43,9 +43,12 @@ php artisan seo:sitemap:generate
 Set `CONTENT_SITEMAP_ENABLED=false` only when another deployment process owns sitemap publication. This removes the
 scheduled task and the sitemap declaration from dynamic `robots.txt`, while preserving manual command access.
 
-CMS media uses the explicitly configured public filesystem disk. Deployments must make that disk durable across
-releases and ensure its public URL is served. The default local driver stores files below `storage/app/public`, exposed
-through `public/storage`; object-storage deployments may instead point `CONTENT_MEDIA_DISK` at a public disk.
+Media Library assets use explicitly recorded Laravel Filesystem disks. Deployments must make those disks durable across
+releases and ensure each adapter can generate a public URL. The default local driver stores files below
+`storage/app/public`, exposed through `public/storage`; object-storage deployments may point `CONTENT_MEDIA_DISK` at an
+S3-compatible or custom public disk. Saved content contains an asset UUID instead of its storage path, so a relocation
+process can copy originals/variants and update their disk/path metadata without rewriting content. Keep the old storage
+available until that process has been verified, and do not enable physical cleanup during a migration.
 
 Game database credentials should be configured through environment variables and may point to a separate MariaDB server.
 

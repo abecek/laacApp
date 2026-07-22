@@ -105,6 +105,35 @@ class ContentOperationsLogger extends DomainActivityLogger
         ]);
     }
 
+    public function mediaAssetStorageFailed(string $disk, Throwable $exception): void
+    {
+        $this->error('content_media.asset_storage_failed', [
+            'disk' => $disk,
+            'exceptionClass' => get_class($exception),
+            'exceptionMessage' => $exception->getMessage(),
+        ]);
+    }
+
+    public function mediaAssetPurged(int $mediaAssetId): void
+    {
+        $this->info('content_media.asset_purged', ['mediaAssetId' => $mediaAssetId]);
+    }
+
+    public function mediaAssetPurgeFailed(int $mediaAssetId, Throwable $exception): void
+    {
+        $this->error('content_media.asset_purge_failed', [
+            'mediaAssetId' => $mediaAssetId,
+            'exceptionClass' => get_class($exception),
+            'exceptionMessage' => $exception->getMessage(),
+        ]);
+    }
+
+    /** @param array{processed:int,purged:int,referenced:int,failed:int} $summary */
+    public function mediaAssetPurgeBatchFinished(array $summary): void
+    {
+        $this->info('content_media.asset_purge_batch_finished', $summary);
+    }
+
     protected function channelName(): string
     {
         return 'content_operations';

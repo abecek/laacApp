@@ -29,6 +29,7 @@ use App\Models\Auth\AdminRole;
 use App\Models\Auth\AdminUserActivityEvent;
 use App\Models\Content\ContentCategory;
 use App\Models\Content\ContentEntry;
+use App\Models\Content\MediaAsset;
 use App\Models\Content\SeoPage;
 use Database\Seeders\AdminRoleSeeder;
 use Database\Seeders\SeoPageSeeder;
@@ -283,20 +284,16 @@ class ContentEditorResourceTest extends TestCase
             ->assertActionMounted(EditContentImageAction::NAME)
             ->setActionData([
                 'file' => UploadedFile::fake()->image('release-map.jpg', 640, 360),
+                'display_name' => 'Release map',
                 'alt' => 'Map showing the new release area',
             ])
             ->callMountedAction()
             ->assertHasNoActionErrors()
             ->assertDispatched('run-rich-editor-commands');
 
-        $attachments = data_get(
-            $component->get('componentFileAttachments'),
-            'data.translations.en.body',
-        );
-        $this->assertIsArray($attachments);
-        $this->assertCount(1, $attachments);
-        $temporaryId = array_key_first($attachments);
-        $this->assertIsString($temporaryId);
+        $asset = MediaAsset::query()->with('variants')->sole();
+        $this->assertSame('Release map', $asset->display_name);
+        $this->assertCount(1, $asset->variants);
         $component->set('data.translations.en.body', [
             'type' => 'doc',
             'content' => [
@@ -307,8 +304,8 @@ class ContentEditorResourceTest extends TestCase
                 [
                     'type' => 'image',
                     'attrs' => [
-                        'id' => $temporaryId,
-                        'src' => 'temporary-upload-url',
+                        'id' => $asset->uuid,
+                        'src' => Storage::disk($asset->disk)->url($asset->path),
                         'alt' => 'Map showing the new release area',
                     ],
                 ],
@@ -318,20 +315,19 @@ class ContentEditorResourceTest extends TestCase
         $component->call('create')->assertHasNoFormErrors();
 
         $files = Storage::disk('public')->allFiles('content/media');
-        $this->assertCount(1, $files);
-        $this->assertNotSame('release-map.jpg', basename($files[0]));
+        $this->assertCount(2, $files);
 
         $entry = ContentEntry::query()->with('translations')->sole();
         $body = (string) $entry->translations->firstWhere('locale', 'en')?->body;
 
         $this->assertStringContainsString('<img', $body);
         $this->assertStringContainsString('alt="Map showing the new release area"', $body);
-        $this->assertStringContainsString('data-id="'.$files[0].'"', $body);
-        $this->assertStringContainsString('/storage/'.$files[0], $body);
+        $this->assertStringContainsString('data-id="'.$asset->uuid.'"', $body);
+        $this->assertStringContainsString('/storage/'.$asset->path, $body);
         $this->get('/news/editor-created-news')
             ->assertOk()
             ->assertSee('alt="Map showing the new release area"', false)
-            ->assertSee('/storage/'.$files[0], false);
+            ->assertSee('/storage/'.$asset->path, false);
     }
 
     public function test_body_editor_rejects_unsupported_image_uploads_with_action_feedback(): void

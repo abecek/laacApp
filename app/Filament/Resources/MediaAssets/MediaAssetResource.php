@@ -1,0 +1,169 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\MediaAssets;
+
+use App\Application\Admin\AdminPermissionChecker;
+use App\Application\Content\ContentMediaConfiguration;
+use App\Application\Content\MediaAssetEditor;
+use App\Application\Content\MediaAssetUrlGenerator;
+use App\Application\Content\MediaAssetUsageCatalog;
+use App\Domain\Auth\AdminPermissionKey;
+use App\Filament\Resources\MediaAssets\Pages\CreateMediaAsset;
+use App\Filament\Resources\MediaAssets\Pages\EditMediaAsset;
+use App\Filament\Resources\MediaAssets\Pages\ListMediaAssets;
+use App\Models\AdminUser;
+use App\Models\Content\MediaAsset;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\RestoreAction;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\TextInput;
+use Filament\Resources\Pages\PageRegistration;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\ImageColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+use UnitEnum;
+
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ * @SuppressWarnings("PHPMD.UnusedFormalParameter")
+ */
+class MediaAssetResource extends Resource
+{
+    protected static ?string $model = MediaAsset::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Content';
+
+    protected static ?int $navigationSort = 60;
+
+    protected static ?string $navigationLabel = 'Media Library';
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make('Image')->schema([
+                FileUpload::make('upload')
+                    ->image()
+                    ->acceptedFileTypes(app(ContentMediaConfiguration::class)->acceptedMimeTypes())
+                    ->maxSize(app(ContentMediaConfiguration::class)->maxFileSizeKilobytes())
+                    ->storeFiles(false)
+                    ->required()
+                    ->visibleOn('create'),
+                TextInput::make('display_name')->label('Display name')->maxLength(255),
+            ]),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query
+                ->withoutGlobalScopes([SoftDeletingScope::class])
+                ->with(['uploader', 'variants']))
+            ->defaultSort('id', 'desc')
+            ->columns([
+                ImageColumn::make('thumbnail')->label('Preview')
+                    ->getStateUsing(fn (MediaAsset $record): ?string => app(MediaAssetUrlGenerator::class)
+                        ->forAsset($record, 'thumbnail'))
+                    ->square()->imageSize(64),
+                TextColumn::make('display_name')->label('Name')
+                    ->searchable()
+                    ->placeholder('Untitled image'),
+                TextColumn::make('mime_type')->label('Type')->badge(),
+                TextColumn::make('dimensions')->getStateUsing(
+                    fn (MediaAsset $record): string => "{$record->width} × {$record->height}",
+                ),
+                TextColumn::make('size_bytes')->label('Size')->formatStateUsing(
+                    fn (int $state): string => number_format($state / 1024, 1).' KB',
+                ),
+                TextColumn::make('usage_count')->label('Uses')->getStateUsing(
+                    fn (MediaAsset $record): int => app(MediaAssetUsageCatalog::class)->count($record),
+                ),
+                TextColumn::make('uploader.nickname')->label('Uploaded by')->placeholder('System'),
+                TextColumn::make('created_at')->dateTime()->sortable(),
+            ])
+            ->filters([TrashedFilter::make()])
+            ->recordActions([
+                EditAction::make()->visible(
+                    fn (MediaAsset $record): bool => ! $record->trashed() && self::canEdit($record),
+                ),
+                DeleteAction::make()
+                    ->visible(fn (MediaAsset $record): bool => ! $record->trashed() && self::canDelete($record))
+                    ->using(function (MediaAsset $record): bool {
+                        app(MediaAssetEditor::class)->delete(self::actor(), $record);
+
+                        return true;
+                    }),
+                RestoreAction::make()
+                    ->visible(fn (MediaAsset $record): bool => $record->trashed() && self::canDelete($record))
+                    ->using(function (MediaAsset $record): bool {
+                        app(MediaAssetEditor::class)->restore(self::actor(), $record);
+
+                        return true;
+                    }),
+            ]);
+    }
+
+    public static function canAccess(): bool
+    {
+        return self::permissions()->currentCan(AdminPermissionKey::ContentMediaView);
+    }
+
+    public static function canViewAny(): bool
+    {
+        return self::canAccess();
+    }
+
+    public static function canView(Model $record): bool
+    {
+        return self::canAccess();
+    }
+
+    public static function canCreate(): bool
+    {
+        return self::permissions()->currentCan(AdminPermissionKey::ContentMediaUpload);
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return self::permissions()->currentCan(AdminPermissionKey::ContentMediaUpdate);
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return self::permissions()->currentCan(AdminPermissionKey::ContentMediaDelete);
+    }
+
+    /** @return array<string, PageRegistration> */
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListMediaAssets::route('/'),
+            'create' => CreateMediaAsset::route('/create'),
+            'edit' => EditMediaAsset::route('/{record}/edit'),
+        ];
+    }
+
+    private static function permissions(): AdminPermissionChecker
+    {
+        return app(AdminPermissionChecker::class);
+    }
+
+    private static function actor(): AdminUser
+    {
+        $actor = self::permissions()->currentAdminUser();
+        abort_unless($actor instanceof AdminUser, 403);
+
+        return $actor;
+    }
+}

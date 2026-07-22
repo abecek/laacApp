@@ -200,6 +200,26 @@ class AdminPermissionSeeder extends Seeder
                 'description' => 'Allows an admin to soft-delete and restore CMS pages.',
             ],
             [
+                'key' => AdminPermissionKey::ContentMediaView->value,
+                'name' => 'View media library',
+                'description' => 'Allows an admin to browse reusable public editorial images and their usage.',
+            ],
+            [
+                'key' => AdminPermissionKey::ContentMediaUpload->value,
+                'name' => 'Upload media library images',
+                'description' => 'Allows an admin to upload validated public editorial images.',
+            ],
+            [
+                'key' => AdminPermissionKey::ContentMediaUpdate->value,
+                'name' => 'Update media library images',
+                'description' => 'Allows an admin to update non-file media library metadata.',
+            ],
+            [
+                'key' => AdminPermissionKey::ContentMediaDelete->value,
+                'name' => 'Delete media library images',
+                'description' => 'Allows an admin to retire and restore unused media library images.',
+            ],
+            [
                 'key' => AdminPermissionKey::ContentSeoView->value,
                 'name' => 'View CMS SEO pages',
                 'description' => 'Allows an admin to inspect the system and content SEO registry.',

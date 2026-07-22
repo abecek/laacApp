@@ -11,6 +11,7 @@ use App\Application\Content\ContentMediaConfiguration;
 use App\Application\Content\Events\ContentEntryPublished;
 use App\Application\Content\Listeners\InvalidateNavigationCache;
 use App\Application\Content\ManagedMediaReferenceCatalog;
+use App\Application\Content\MediaAssetUsageCatalog;
 use App\Application\Content\PublicPostReaderInterface;
 use App\Application\Content\SeoPageCatalog;
 use App\Application\Content\SystemSeoMetadataReaderInterface;
@@ -18,11 +19,14 @@ use App\Domain\GameAccount\GameAccountProvisionerInterface;
 use App\Domain\Theme\ThemeViewResolverInterface;
 use App\Http\Middleware\SetPublicLocale;
 use App\Infrastructure\Content\AgreementMediaReferenceSource;
+use App\Infrastructure\Content\AgreementMediaUsageSource;
 use App\Infrastructure\Content\AgreementSeoPageProvider;
 use App\Infrastructure\Content\ContentEntryMediaReferenceSource;
+use App\Infrastructure\Content\ContentEntryMediaUsageSource;
 use App\Infrastructure\Content\ContentSeoPageProvider;
 use App\Infrastructure\Content\EloquentPublicPostReader;
 use App\Infrastructure\Content\EloquentSystemSeoMetadataReader;
+use App\Infrastructure\Content\MediaLibraryReferenceSource;
 use App\Infrastructure\Content\SystemSeoPageProvider;
 use App\Infrastructure\GameAccount\NullGameAccountProvisioner;
 use App\Infrastructure\Theme\BladeThemeViewResolver;
@@ -50,7 +54,14 @@ class AppServiceProvider extends ServiceProvider
             new ManagedMediaReferenceCatalog([
                 $this->app->make(ContentEntryMediaReferenceSource::class),
                 $this->app->make(AgreementMediaReferenceSource::class),
+                $this->app->make(MediaLibraryReferenceSource::class),
             ], $this->app->make(ContentMediaConfiguration::class))
+        ));
+        $this->app->bind(MediaAssetUsageCatalog::class, fn (): MediaAssetUsageCatalog => (
+            new MediaAssetUsageCatalog([
+                $this->app->make(ContentEntryMediaUsageSource::class),
+                $this->app->make(AgreementMediaUsageSource::class),
+            ])
         ));
         $this->app->bind(SeoPageCatalog::class, fn (): SeoPageCatalog => new SeoPageCatalog([
             $this->app->make(SystemSeoPageProvider::class),

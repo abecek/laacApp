@@ -6,20 +6,23 @@ namespace App\Console\Commands\Content;
 
 use App\Application\Content\ContentOperationsLogger;
 use App\Application\Content\DeleteOrphanedContentMedia;
+use App\Application\Content\PurgeDeletedMediaAssets;
 use Illuminate\Console\Command;
 use Throwable;
 
-class DeleteOrphanedContentMediaCommand extends Command
+class CleanupContentMediaCommand extends Command
 {
-    protected $signature = 'content:media:delete-orphans';
+    protected $signature = 'content:media:cleanup';
 
-    protected $description = 'Delete one batch of old CMS media files that are not referenced by saved content.';
+    protected $description = 'Purge retired library assets and delete legacy CMS media that is no longer referenced.';
 
     public function handle(
+        PurgeDeletedMediaAssets $purge,
         DeleteOrphanedContentMedia $cleanup,
         ContentOperationsLogger $logger,
     ): int {
         try {
+            $purgeSummary = $purge->applyBatch();
             $summary = $cleanup->applyBatch();
         } catch (Throwable $exception) {
             $logger->orphanCleanupCommandFailed($exception);
@@ -29,7 +32,14 @@ class DeleteOrphanedContentMediaCommand extends Command
         }
 
         $this->info(sprintf(
-            'Content media cleanup scanned %d files: %d referenced, %d fresh, %d deleted, %d failed.',
+            'Media library purge processed %d assets: %d purged, %d still referenced, %d failed.',
+            $purgeSummary['processed'],
+            $purgeSummary['purged'],
+            $purgeSummary['referenced'],
+            $purgeSummary['failed'],
+        ));
+        $this->info(sprintf(
+            'Legacy media cleanup scanned %d files: %d referenced, %d fresh, %d deleted, %d failed.',
             $summary['scanned'],
             $summary['referenced'],
             $summary['fresh'],

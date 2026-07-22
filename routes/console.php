@@ -52,7 +52,7 @@ if ($supportConfig->attachmentRetentionEnabled()) {
 }
 
 if ($contentMediaConfig->orphanCleanupEnabled()) {
-    Schedule::command('content:media:delete-orphans')
+    Schedule::command('content:media:cleanup')
         ->cron($contentMediaConfig->orphanCleanupSchedule())
         ->withoutOverlapping();
 }

@@ -94,6 +94,10 @@ The initial stable permission keys are:
 - `content.pages.update`
 - `content.pages.publish`
 - `content.pages.delete`
+- `content.media.view`
+- `content.media.upload`
+- `content.media.update`
+- `content.media.delete`
 - `content.seo.view`
 - `content.seo.update`
 - `agreements.view`
@@ -439,18 +443,19 @@ content permissions, publication validation, sanitization, or the rule excluding
 The complete tag, attribute, style, URL-scheme, and maintenance rules are documented under **HTML Source Policy** in
 `docs/content.md`.
 
-Milestone 9.1.3 adds an **Insert or edit image** action to each localized Body editor. It accepts validated JPEG, PNG,
-and WebP uploads, requires alternative text, and stores randomized files on the configured public content-media disk.
-The editor never exposes an arbitrary storage path input. Managed image URLs are regenerated during sanitization, and
-unmanaged/external image markup is discarded. Removing an image makes its file eligible for the separate opt-in orphan
-cleanup only after the configured grace period; soft-deleted entries continue retaining their referenced files. Cleanup
-runs in bounded non-overlapping batches and writes operational events to `storage/logs/content-operations.log`.
+Milestone 9.4 adds **Media Library** as the central reusable image inventory. RichEditor consumers select an existing
+asset or create one if authorized. Content stores a stable UUID while disk/path and generated URLs remain replaceable
+storage details. Uploads are decoded, re-encoded, dimension-limited, and given a thumbnail. Deletion is refused while
+any registered content usage exists; otherwise it soft-deletes the asset and the scheduled cleanup performs physical
+purging after the grace period. Support attachments remain separate.
 
 Granular permissions are:
 
 - `content.view`, `content.create`, and `content.update` for ordinary editorial work;
 - `content.publish` for publication-status or publication-time changes;
 - `content.delete` for soft deletion and restoration;
+- `content.media.view`, `content.media.upload`, `content.media.update`, and `content.media.delete` for browsing,
+  creating, renaming, and retiring/restoring library assets;
 - `content.seo.view` and `content.seo.update` for system/manual SEO records and the catalog.
 
 System SEO route identity is code-owned: admins may edit activation, indexability, and localized title/description, but

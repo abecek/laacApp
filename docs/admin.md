@@ -457,13 +457,26 @@ and displays a persistent error notification containing the total usage count, l
 and the number of additional references. An unnamed unused asset remains deletable, and a failed delete does not poison
 later table actions.
 
+Milestone 9.4.2 adds internal Media Albums. One asset may belong to multiple albums, and deleting an album removes only
+its memberships. Administrators can assign albums during upload or asset editing, filter the library by an album or the
+virtual **Unfiled** group, and narrow results by display name, MIME type, or upload date. Bulk actions add or remove the
+selected active assets from one album without replacing their other memberships. Album management and membership
+changes use `content.media.update`; upload-time assignment of existing albums uses `content.media.upload`. Album
+creation, rename, deletion, single-asset synchronization, and bulk membership changes create semantic audit events
+containing identifiers and counts rather than names, file metadata, or complete ID lists.
+The album edit screen also embeds a paginated tile manager: attached images are shown with thumbnails and can be
+removed without deleting their library records. Its header CTA opens a modal containing a separately paginated,
+searchable thumbnail grid of active unattached assets, including unnamed images with an `Image #ID` fallback. Search
+accepts display names, numeric IDs, and UUIDs. Administrators without `content.media.update` see the attached grid
+read-only.
+
 Granular permissions are:
 
 - `content.view`, `content.create`, and `content.update` for ordinary editorial work;
 - `content.publish` for publication-status or publication-time changes;
 - `content.delete` for soft deletion and restoration;
 - `content.media.view`, `content.media.upload`, `content.media.update`, and `content.media.delete` for browsing,
-  creating, renaming, and retiring/restoring library assets;
+  creating, organizing, renaming, and retiring/restoring library assets;
 - `content.seo.view` and `content.seo.update` for system/manual SEO records and the catalog.
 
 System SEO route identity is code-owned: admins may edit activation, indexability, and localized title/description, but

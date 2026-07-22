@@ -244,8 +244,8 @@ origin; duplicate canonicals are collapsed and the single-file URL/size limits f
 index implementation. Laravel Scheduler runs the command in a non-overlapping task with an environment-configurable
 nightly cron expression.
 
-Filament Content Entries, CMS Pages, Content Categories, Navigation, Announcements, Media Library, and SEO Pages remain UI adapters.
-Their writes delegate to
+Filament Content Entries, CMS Pages, Content Categories, Navigation, Announcements, Media Library, Media Albums, and SEO
+Pages remain UI adapters. Their writes delegate to
 application editors that own granular admin authorization, validation, application-database transactions, rich-HTML
 sanitization, publication policy, soft deletion/restoration, and safe semantic audit events. Public HTML goes through a
 shared renderer. Content HTML stores immutable Media Library UUIDs. Asset and variant records store their current disk
@@ -258,6 +258,14 @@ unauthorized usages remain visible without links. The asset details view reads t
 protection and displays the original, generated variants, storage metadata, and the complete reference set. Temporary
 signed previews require the admin guard and the scope-specific `content.view` or `content.pages.view` permission, use the
 public theme, and are always excluded from indexing.
+
+Media Albums are storage-independent organizational metadata backed by a many-to-many pivot. `MediaAlbumEditor` owns
+album lifecycle and membership changes, including idempotent bulk operations, permission enforcement, transactions,
+and compact semantic audit. Cascading an album removes pivot records only; deleting or purging an asset may cascade its
+memberships without affecting other album contents. **Unfiled** is a query scope for missing relationships, not a
+persistent album. Album membership does not participate in media usage discovery or deletion protection because it is
+organization rather than published content usage.
+
 Seeded system-route identity remains code-owned even when admins edit its localized SEO copy. System SEO activation and
 indexability combine with the configured route allowlist to control public robots, canonical links, language alternates,
 and SEO Catalog eligibility without removing the underlying route.

@@ -14,6 +14,7 @@ use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
 use Illuminate\Contracts\Validation\Factory as ValidatorFactory;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Throwable;
@@ -38,23 +39,18 @@ final readonly class StoreMediaAsset
     /**
      * Persist one sanitized editorial image and its thumbnail on the configured Laravel filesystem disk.
      *
+     * @param  array<int, mixed>  $albumIds
+     *
      * @throws Throwable
      */
-    public function store(AdminUser $actor, UploadedFile $upload, ?string $displayName = null): MediaAsset
-    {
+    public function store(
+        AdminUser $actor,
+        UploadedFile $upload,
+        ?string $displayName = null,
+        array $albumIds = [],
+    ): MediaAsset {
         abort_unless($this->permissions->can($actor, AdminPermissionKey::ContentMediaUpload), 403);
-        $validated = $this->validator->make([
-            'upload' => $upload,
-            'display_name' => $displayName,
-        ], [
-            'upload' => [
-                'required',
-                'file',
-                'max:'.$this->configuration->maxFileSizeKilobytes(),
-                'mimetypes:'.implode(',', $this->configuration->acceptedMimeTypes()),
-            ],
-            'display_name' => ['nullable', 'string', 'max:255'],
-        ])->validate();
+        $validated = $this->validateInput($upload, $displayName, $albumIds);
         $processed = $this->processor->process($upload);
         $uuid = (string) Str::orderedUuid();
         $diskName = $this->configuration->disk();
@@ -110,8 +106,9 @@ final readonly class StoreMediaAsset
                     'height' => $processed->thumbnailHeight,
                     'checksum_sha256' => hash('sha256', $processed->thumbnailContents),
                 ]);
+                $asset->albums()->sync($validated['album_ids']);
 
-                return $asset->fresh('variants') ?? $asset;
+                return $asset->fresh(['albums', 'variants']) ?? $asset;
             });
         } catch (Throwable $exception) {
             foreach ($storedPaths as $storedPath) {
@@ -132,10 +129,34 @@ final readonly class StoreMediaAsset
                 'media_width' => $asset->width,
                 'media_height' => $asset->height,
                 'media_size_bytes' => $asset->size_bytes,
+                'album_count' => count($validated['album_ids']),
             ],
         );
 
         return $asset;
+    }
+
+    /**
+     * @param  array<int, mixed>  $albumIds
+     * @return array<string, mixed>
+     */
+    private function validateInput(UploadedFile $upload, ?string $displayName, array $albumIds): array
+    {
+        return $this->validator->make([
+            'upload' => $upload,
+            'display_name' => $displayName,
+            'album_ids' => $albumIds,
+        ], [
+            'upload' => [
+                'required',
+                'file',
+                'max:'.$this->configuration->maxFileSizeKilobytes(),
+                'mimetypes:'.implode(',', $this->configuration->acceptedMimeTypes()),
+            ],
+            'display_name' => ['nullable', 'string', 'max:255'],
+            'album_ids' => ['array'],
+            'album_ids.*' => ['integer', 'distinct', Rule::exists('app.media_albums', 'id')],
+        ])->validate();
     }
 
     private function nullableString(mixed $value): ?string

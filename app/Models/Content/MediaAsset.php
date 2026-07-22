@@ -8,6 +8,7 @@ use App\Models\AdminUser;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
@@ -32,6 +33,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $purged_at
  * @property Carbon|null $deleted_at
  * @property-read AdminUser|null $uploader
+ * @property-read Collection<int, MediaAlbum> $albums
  * @property-read Collection<int, MediaAssetVariant> $variants
  */
 class MediaAsset extends Model
@@ -56,6 +58,12 @@ class MediaAsset extends Model
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(AdminUser::class, 'uploaded_by_admin_user_id');
+    }
+
+    /** @return BelongsToMany<MediaAlbum, $this> */
+    public function albums(): BelongsToMany
+    {
+        return $this->belongsToMany(MediaAlbum::class, 'media_album_asset')->withTimestamps();
     }
 
     /** @return HasMany<MediaAssetVariant, $this> */

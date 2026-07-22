@@ -7,6 +7,7 @@ namespace App\Filament\Resources\MediaAssets;
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Content\ContentMediaConfiguration;
 use App\Application\Content\Data\MediaAssetUsageData;
+use App\Application\Content\MediaAlbumEditor;
 use App\Application\Content\MediaAssetEditor;
 use App\Application\Content\MediaAssetUrlGenerator;
 use App\Application\Content\MediaAssetUsageCatalog;
@@ -16,12 +17,17 @@ use App\Filament\Resources\MediaAssets\Pages\EditMediaAsset;
 use App\Filament\Resources\MediaAssets\Pages\ListMediaAssets;
 use App\Filament\Resources\MediaAssets\Support\MediaAssetDetailsViewData;
 use App\Models\AdminUser;
+use App\Models\Content\MediaAlbum;
 use App\Models\Content\MediaAsset;
+use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\RestoreAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\PageRegistration;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -29,9 +35,12 @@ use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Validation\ValidationException;
@@ -68,6 +77,12 @@ class MediaAssetResource extends Resource
                     ->required()
                     ->visibleOn('create'),
                 TextInput::make('display_name')->label('Display name')->maxLength(255),
+                Select::make('album_ids')
+                    ->label('Albums')
+                    ->options(fn (): array => self::albumOptions())
+                    ->multiple()
+                    ->searchable()
+                    ->preload(),
             ]),
         ]);
     }
@@ -77,7 +92,7 @@ class MediaAssetResource extends Resource
         return $table
             ->modifyQueryUsing(fn (Builder $query): Builder => $query
                 ->withoutGlobalScopes([SoftDeletingScope::class])
-                ->with(['uploader', 'variants']))
+                ->with(['albums', 'uploader', 'variants']))
             ->defaultSort('id', 'desc')
             ->columns([
                 ImageColumn::make('thumbnail')->label('Preview')
@@ -87,6 +102,7 @@ class MediaAssetResource extends Resource
                 TextColumn::make('display_name')->label('Name')
                     ->searchable()
                     ->placeholder('Untitled image'),
+                TextColumn::make('albums.name')->label('Albums')->badge()->placeholder('Unfiled'),
                 TextColumn::make('mime_type')->label('Type')->badge(),
                 TextColumn::make('dimensions')->getStateUsing(
                     fn (MediaAsset $record): string => "{$record->width} × {$record->height}",
@@ -100,7 +116,19 @@ class MediaAssetResource extends Resource
                 TextColumn::make('uploader.nickname')->label('Uploaded by')->placeholder('System'),
                 TextColumn::make('created_at')->dateTime()->sortable(),
             ])
-            ->filters([TrashedFilter::make()])
+            ->filters([
+                SelectFilter::make('albums')
+                    ->relationship('albums', 'name', hasEmptyOption: true)
+                    ->emptyRelationshipOptionLabel('Unfiled')
+                    ->searchable()
+                    ->preload(),
+                SelectFilter::make('mime_type')->label('Type')->options(fn (): array => self::mimeTypeOptions()),
+                Filter::make('created_at')->schema([
+                    DatePicker::make('created_from')->label('Uploaded from'),
+                    DatePicker::make('created_until')->label('Uploaded until'),
+                ])->query(fn (Builder $query, array $data): Builder => self::applyCreatedAtFilter($query, $data)),
+                TrashedFilter::make(),
+            ])
             ->recordActions([
                 EditAction::make()->visible(
                     fn (MediaAsset $record): bool => ! $record->trashed() && self::canEdit($record),
@@ -127,6 +155,10 @@ class MediaAssetResource extends Resource
 
                         return true;
                     }),
+            ])
+            ->toolbarActions([
+                self::albumBulkAction('add_to_album', true),
+                self::albumBulkAction('remove_from_album', false),
             ]);
     }
 
@@ -173,6 +205,72 @@ class MediaAssetResource extends Resource
     private static function permissions(): AdminPermissionChecker
     {
         return app(AdminPermissionChecker::class);
+    }
+
+    /** @return array<int, string> */
+    private static function albumOptions(): array
+    {
+        return MediaAlbum::query()->orderBy('name')->pluck('name', 'id')->all();
+    }
+
+    /** @return array<string, string> */
+    private static function mimeTypeOptions(): array
+    {
+        return MediaAsset::query()
+            ->withoutGlobalScopes([SoftDeletingScope::class])
+            ->distinct()
+            ->orderBy('mime_type')
+            ->pluck('mime_type', 'mime_type')
+            ->all();
+    }
+
+    /** @param array<string, mixed> $data */
+    private static function applyCreatedAtFilter(Builder $query, array $data): Builder
+    {
+        return $query
+            ->when(
+                $data['created_from'] ?? null,
+                fn (Builder $query, mixed $date): Builder => $query->whereDate('created_at', '>=', $date),
+            )
+            ->when(
+                $data['created_until'] ?? null,
+                fn (Builder $query, mixed $date): Builder => $query->whereDate('created_at', '<=', $date),
+            );
+    }
+
+    private static function albumBulkAction(string $name, bool $add): BulkAction
+    {
+        return BulkAction::make($name)
+            ->label($add ? 'Add to album' : 'Remove from album')
+            ->visible(fn (): bool => self::permissions()->currentCan(AdminPermissionKey::ContentMediaUpdate))
+            ->schema([
+                Select::make('album_id')->label('Album')->options(fn (): array => self::albumOptions())
+                    ->searchable()->preload()->required(),
+            ])
+            ->action(function (Collection $records, array $data) use ($add): void {
+                $album = MediaAlbum::query()->findOrFail($data['album_id']);
+                $assetIds = $records
+                    ->filter(fn (Model $record): bool => $record instanceof MediaAsset && ! $record->trashed())
+                    ->map(fn (Model $record): int => (int) $record->getKey())
+                    ->values()
+                    ->all();
+                $editor = app(MediaAlbumEditor::class);
+                $changed = $add
+                    ? $editor->addAssets(self::actor(), $album, $assetIds)
+                    : $editor->removeAssets(self::actor(), $album, $assetIds);
+
+                Notification::make()
+                    ->success()
+                    ->title(sprintf(
+                        '%d %s %s %s',
+                        $changed,
+                        $changed === 1 ? 'asset' : 'assets',
+                        $add ? 'added to' : 'removed from',
+                        $album->name,
+                    ))
+                    ->send();
+            })
+            ->deselectRecordsAfterCompletion();
     }
 
     private static function actor(): AdminUser

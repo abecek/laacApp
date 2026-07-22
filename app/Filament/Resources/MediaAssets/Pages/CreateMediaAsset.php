@@ -32,6 +32,7 @@ class CreateMediaAsset extends CreateRecord
             $actor,
             $upload,
             is_string($data['display_name'] ?? null) ? $data['display_name'] : null,
+            is_array($data['album_ids'] ?? null) ? $data['album_ids'] : [],
         );
     }
 }

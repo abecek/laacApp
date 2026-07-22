@@ -15,8 +15,8 @@ The current application includes:
 - manual public-account suspension with isolated external-security-reporter support access;
 - public `en`/`pl`/`br` locale routing, a persistent language switcher, and canonical language metadata;
 - localized News/Changelog and CMS Page editing with publication workflow, sanitized rich text, a reusable
-  storage-neutral Media Library with asset/variant inspection and linked usage discovery, preview, SEO metadata, and
-  scheduled atomic XML sitemap generation;
+  storage-neutral Media Library with reusable albums, asset/variant inspection, linked usage discovery, preview, SEO
+  metadata, and scheduled atomic XML sitemap generation;
 - database-managed topbar/sidebar/footer navigation and time-boxed localized announcement banners;
 - localized, versioned Server Rules with shared sanitized rich-text rendering, managed images, admin preview, publishing,
   SEO/sitemap integration, dedicated permissions, and audit events;

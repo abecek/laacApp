@@ -11,40 +11,54 @@ use App\Domain\Auth\AdminUserActivityType;
 use App\Models\AdminUser;
 use App\Models\Content\MediaAsset;
 use Illuminate\Contracts\Validation\Factory;
+use Illuminate\Database\DatabaseManager;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /** @SuppressWarnings("PHPMD.StaticAccess") */
 final readonly class MediaAssetEditor
 {
     public function __construct(
         private Factory $validator,
+        private DatabaseManager $database,
         private AdminPermissionChecker $permissions,
+        private MediaAlbumEditor $albums,
         private MediaAssetUsageCatalog $usage,
         private RecordAdminUserActivity $activity,
     ) {}
 
     /** Update non-storage editorial metadata without changing the stable asset identity. */
+    /** @throws Throwable */
     public function update(AdminUser $actor, MediaAsset $asset, array $data): MediaAsset
     {
         abort_unless($this->permissions->can($actor, AdminPermissionKey::ContentMediaUpdate), 403);
         $validated = $this->validator->make($data, [
             'display_name' => ['nullable', 'string', 'max:255'],
+            'album_ids' => ['sometimes', 'array'],
         ])->validate();
-        $asset->update([
-            'display_name' => is_string($validated['display_name'] ?? null)
-                && trim($validated['display_name']) !== ''
-                ? trim($validated['display_name'])
-                : null,
-        ]);
-        $this->activity->record(
-            $actor,
-            AdminUserActivityType::MediaAssetUpdated,
-            'media_asset',
-            $asset->getKey(),
-            ['changed_fields' => ['display_name']],
-        );
 
-        return $asset->fresh('variants') ?? $asset;
+        return $this->database->connection('app')->transaction(function () use ($actor, $asset, $validated): MediaAsset {
+            $asset->update([
+                'display_name' => is_string($validated['display_name'] ?? null)
+                    && trim($validated['display_name']) !== ''
+                    ? trim($validated['display_name'])
+                    : null,
+            ]);
+            if (array_key_exists('album_ids', $validated)) {
+                $this->albums->syncAsset($actor, $asset, $validated['album_ids']);
+            }
+            $this->activity->record(
+                $actor,
+                AdminUserActivityType::MediaAssetUpdated,
+                'media_asset',
+                $asset->getKey(),
+                ['changed_fields' => array_key_exists('album_ids', $validated)
+                    ? ['display_name', 'albums']
+                    : ['display_name']],
+            );
+
+            return $asset->fresh(['albums', 'variants']) ?? $asset;
+        });
     }
 
     /** Retire an unused asset while leaving physical deletion to the scheduled cleanup. */

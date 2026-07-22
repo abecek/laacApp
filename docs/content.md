@@ -227,6 +227,19 @@ plain usage cards, so adding a future usage source does not make deletion protec
 When deletion is blocked, the admin notification reports the complete usage count, the first three usage labels, and
 the remaining count instead of attaching an invisible validation error to the confirmation modal.
 
+Milestone 9.4.2 adds reusable internal albums through `media_albums` and the `media_album_asset` many-to-many relation.
+Albums organize the library only: they do not change asset UUIDs, storage paths, delivery URLs, content usages, cleanup,
+or public visibility. An asset may belong to several albums, and deleting an album cascades only its pivot rows. The
+Media Library form assigns existing albums during upload and editing; its table exposes album badges, display-name
+search, MIME and upload-date filters, a searchable album filter, and the virtual **Unfiled** option for assets without
+memberships. Bulk add/remove operations target one album at a time, are idempotent, skip retired assets, and preserve
+all unrelated memberships. A separate **Media Albums** resource provides name search, asset counts, creation, rename,
+and deletion.
+The album edit page presents current memberships as paginated thumbnail tiles. Its header action opens a modal with a
+separately paginated, searchable grid of unattached active assets; unnamed assets use their numeric ID as a visible
+fallback. Add/remove operations update only the pivot relation, reuse `MediaAlbumEditor`, and keep the underlying asset,
+variants, storage objects, and published-content usages unchanged.
+
 Cleanup is intentionally opt-in:
 
 ```dotenv
@@ -253,7 +266,8 @@ Filament exposes these permission-protected areas under the stable configured ad
   managed-media, preview, localization, SEO, and audit infrastructure;
 - **Navigation** manages localized topbar, sidebar, and footer items;
 - **Announcements** manages localized global plain-text banners and their visibility windows;
-- **Media Library** uploads, previews, renames, retires, and restores reusable editorial images;
+- **Media Library** uploads, previews, organizes into reusable albums, renames, retires, and restores editorial images;
+- **Media Albums** creates, renames, counts, and removes internal asset groupings without deleting their images;
 - **SEO Pages** edits indexability and localized title/description for code-owned system routes and registers manual
   existing public paths. Seeded identity cannot be deleted; manual records can be deleted with confirmation;
 - **SEO Catalog** is the read-only inventory of currently indexable canonical URLs consumed by sitemap generation.
@@ -264,6 +278,8 @@ editor factory requires each caller to enable or disable image uploads explicitl
 
 Media Library access uses `content.media.view/upload/update/delete`. These permissions are independent from permissions
 of the consuming content type: for example, editing News does not by itself authorize creating a new library asset.
+Album browsing follows `content.media.view`; album CRUD, asset membership editing, and bulk organization use
+`content.media.update`. An administrator with upload permission may assign existing albums while creating an asset.
 There is no `/gallery` route, public browsing catalog, or public-user upload flow in this milestone.
 
 CMS Pages use `/pages/{slug}` for the default locale and `/{locale}/pages/{slug}` otherwise. This explicit prefix

@@ -45,6 +45,8 @@ class AdminActivityContextSanitizer
         'media_height',
         'media_size_bytes',
         'usage_count',
+        'album_count',
+        'affected_asset_count',
     ];
 
     /**

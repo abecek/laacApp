@@ -47,6 +47,12 @@ enum AdminUserActivityType: string
     case MediaAssetUpdated = 'media_asset.updated';
     case MediaAssetDeleted = 'media_asset.deleted';
     case MediaAssetRestored = 'media_asset.restored';
+    case MediaAssetAlbumsSynced = 'media_asset.albums_synced';
+    case MediaAlbumCreated = 'media_album.created';
+    case MediaAlbumRenamed = 'media_album.renamed';
+    case MediaAlbumDeleted = 'media_album.deleted';
+    case MediaAlbumAssetsAdded = 'media_album.assets_added';
+    case MediaAlbumAssetsRemoved = 'media_album.assets_removed';
     case SeoPageCreated = 'seo_page.created';
     case SeoPageUpdated = 'seo_page.updated';
     case SeoPageDeleted = 'seo_page.deleted';

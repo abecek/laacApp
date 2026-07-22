@@ -23,6 +23,13 @@ scans still cover the complete managed content set. Milestone 9.4.1 reuses the s
 blocked-delete feedback. Filament-specific destination URLs are resolved by its presentation adapter rather than being
 added to `MediaAssetUsageData`, preserving the application contract for future non-Filament consumers.
 
+Milestone 9.4.2 adds `MediaAlbumEditor` as the authorization, validation, transaction, and audit boundary for internal
+album lifecycle and asset membership changes. Albums remain storage- and usage-neutral many-to-many organization.
+Upload may attach existing albums under upload permission, while later synchronization and bulk add/remove require
+media update permission. Bulk audit records retain only their album target and affected count.
+The album edit UI is a nested Livewire adapter with paginated attached/available thumbnail grids; it delegates every
+membership mutation to `MediaAlbumEditor` and exposes read-only membership tiles to view-only administrators.
+
 `ContentBodyPreviewRenderer` builds the homepage featured-news teaser from complete sanitized Body blocks. It keeps the
 full body out of the initial response when more blocks exist, while the ordinary plain excerpt remains available to
 archives and SEO fallback.

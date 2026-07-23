@@ -31,9 +31,10 @@ the selected baseline because the quality-tool dependency set is not yet compati
 ## Requirements
 
 The recommended development environment is Docker Desktop with WSL2 on Windows, or Docker Engine on Linux. The
-project command wrappers require a POSIX-compatible shell and Docker Compose v2 (`docker compose`). With Docker, PHP,
-Composer, Node.js, the databases, Redis, nginx, and Mailpit are supplied by the project containers and do not need to
-be installed separately on the host.
+project command wrappers require a POSIX-compatible shell and Docker Compose v2 (`docker compose`). On Windows, the
+first interactive start lets the user either trust the project-local development CA in their Current User certificate
+store or continue with browser certificate warnings. With Docker, PHP, Composer, Node.js, the databases, Redis, nginx,
+OpenSSL, and Mailpit are supplied by the project containers and do not need to be installed separately on the host.
 
 The containerized stack currently targets:
 
@@ -65,7 +66,8 @@ bin/composer check-platform-reqs
 
 ## Local Services
 
-- Application: http://localhost:8080
+- Application: https://laac.test
+- Vite development server: https://laac.test:5173
 - Mailpit UI: http://localhost:8025
 - App database host port: `33061`
 - Game database host port: `33062`
@@ -75,8 +77,15 @@ Redis is the default local session, cache, and queue backend. Mail delivery is c
 
 ## Quick Start
 
+Add this line to `C:\Windows\System32\drivers\etc\hosts` from an editor running as Administrator:
+
+```text
+127.0.0.1 laac.test
+```
+
+Then start the project:
+
 ```bash
-cp .env.example .env
 bin/up --build
 bin/composer install
 bin/artisan key:generate
@@ -86,7 +95,10 @@ bin/npm install
 bin/build
 ```
 
-Open http://localhost:8080 after the containers are ready.
+`bin/up` creates `.env` when missing and generates and reuses a project-local CA and TLS certificate. On the first
+interactive WSL start, choose whether Windows should trust that CA. Skipping trust is remembered and leaves the
+browser certificate warning in place; `bin/https trust` can change that decision later. Open https://laac.test after
+the containers are ready. The Windows hosts entry is intentionally left as the only manual host configuration.
 
 Public URLs use no prefix for the configured default locale and `/pl` or `/br`-style prefixes for other enabled
 locales. See [Architecture](docs/architecture.md#public-i18n-routing) for configuration and redirect rules.

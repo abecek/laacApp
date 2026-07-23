@@ -22,6 +22,17 @@ Character, Guild, House, Server, Configuration, and GameDatabase remain structur
 News and Changelog currently share the Content read model and public application services rather than having separate
 business workflows in their placeholder context directories.
 
+## Local HTTPS Boundary
+
+The Docker development origin is `https://laac.test`. Nginx terminates TLS, redirects port 80 to the canonical HTTPS
+origin, and forwards the secure request state to PHP-FPM. A one-shot Compose tool owns local CA and leaf-certificate
+generation; `bin/up` invokes it before starting long-running services. Generated keys stay in the ignored
+`.docker/local-tls/` directory. Only the public CA and combined trust bundle are mounted into application tooling, while
+Nginx receives the leaf key needed for TLS termination. Containers resolve `laac.test` through a Docker network alias;
+the Windows browser relies on the documented manual hosts entry. Interactive WSL startup requires an explicit choice
+before importing the public CA into the Windows Current User trust store; skipping that choice is persisted locally,
+and non-interactive startup never changes host trust.
+
 ## UI And HTTP Rules
 
 Livewire is the public UI layer. Livewire components should validate UI input, call application use cases, and render state. They must not contain business workflows.

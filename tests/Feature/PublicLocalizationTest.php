@@ -26,11 +26,11 @@ class PublicLocalizationTest extends TestCase
         $this->get('/news')
             ->assertOk()
             ->assertSee('<html lang="en">', false)
-            ->assertSee('href="http://localhost:8080/news"', false)
-            ->assertSee('rel="canonical" href="http://localhost:8080/news"', false)
-            ->assertSee('hreflang="pl" href="http://localhost:8080/pl/news"', false)
-            ->assertSee('hreflang="pt-BR" href="http://localhost:8080/br/news"', false)
-            ->assertSee('hreflang="x-default" href="http://localhost:8080/news"', false);
+            ->assertSee('href="https://laac.test/news"', false)
+            ->assertSee('rel="canonical" href="https://laac.test/news"', false)
+            ->assertSee('hreflang="pl" href="https://laac.test/pl/news"', false)
+            ->assertSee('hreflang="pt-BR" href="https://laac.test/br/news"', false)
+            ->assertSee('hreflang="x-default" href="https://laac.test/news"', false);
     }
 
     public function test_non_default_url_sets_locale_cookie_and_localizes_shared_navigation(): void
@@ -42,8 +42,8 @@ class PublicLocalizationTest extends TestCase
             ->assertCookie('laac_locale', 'pl')
             ->assertSee('<html lang="pl">', false)
             ->assertSee('Aktualności')
-            ->assertSee('href="http://localhost:8080/pl/changelog"', false)
-            ->assertSee('action="http://localhost:8080/language/en"', false)
+            ->assertSee('href="https://laac.test/pl/changelog"', false)
+            ->assertSee('action="https://laac.test/language/en"', false)
             ->assertSee('value="/news"', false);
     }
 
@@ -56,7 +56,7 @@ class PublicLocalizationTest extends TestCase
             ->assertCookie('laac_locale', 'br')
             ->assertSee('<html lang="pt-BR">', false)
             ->assertSee('Regras do servidor')
-            ->assertSee('href="http://localhost:8080/br/news"', false);
+            ->assertSee('href="https://laac.test/br/news"', false);
     }
 
     public function test_localized_detail_route_preserves_controller_parameters_and_localized_links(): void
@@ -76,8 +76,8 @@ class PublicLocalizationTest extends TestCase
         $this->get('/pl/news/localized-route-binding')
             ->assertOk()
             ->assertSee('Localized route binding')
-            ->assertSee('href="http://localhost:8080/pl/news"', false)
-            ->assertSee('rel="canonical" href="http://localhost:8080/news/localized-route-binding"', false)
+            ->assertSee('href="https://laac.test/pl/news"', false)
+            ->assertSee('rel="canonical" href="https://laac.test/news/localized-route-binding"', false)
             ->assertSee('<meta name="robots" content="noindex, follow">', false)
             ->assertDontSee('hreflang="pl"', false);
     }
@@ -86,7 +86,7 @@ class PublicLocalizationTest extends TestCase
     {
         $this->get('/en/news?page=2')
             ->assertMovedPermanently()
-            ->assertRedirect('http://localhost:8080/news?page=2')
+            ->assertRedirect('https://laac.test/news?page=2')
             ->assertCookie('laac_locale', 'en');
     }
 
@@ -97,7 +97,7 @@ class PublicLocalizationTest extends TestCase
         $this->withCookie('laac_locale', 'br')
             ->get('/news?page=2')
             ->assertFound()
-            ->assertRedirect('http://localhost:8080/br/news?page=2');
+            ->assertRedirect('https://laac.test/br/news?page=2');
 
         $this->withCookie('laac_locale', 'br')
             ->get('/login')
@@ -133,7 +133,7 @@ class PublicLocalizationTest extends TestCase
 
         $this->get('/pl/login')
             ->assertOk()
-            ->assertSee('action="http://localhost:8080/language/en"', false);
+            ->assertSee('action="https://laac.test/language/en"', false);
 
         $this->get('/br/account')
             ->assertRedirectContains('/br/login');
@@ -157,7 +157,7 @@ class PublicLocalizationTest extends TestCase
             ->assertSee('Klucz odzyskiwania')
             ->assertSee('Niewygenerowany')
             ->assertSee('Aktywne')
-            ->assertSee('href="http://localhost:8080/pl/account/profile"', false)
+            ->assertSee('href="https://laac.test/pl/account/profile"', false)
             ->assertDontSee('Public account overview');
 
         $this->get('/br/account')
@@ -166,7 +166,7 @@ class PublicLocalizationTest extends TestCase
             ->assertSee('Chave de recuperação')
             ->assertSee('Não gerada')
             ->assertSee('Ativa')
-            ->assertSee('href="http://localhost:8080/br/account/profile"', false)
+            ->assertSee('href="https://laac.test/br/account/profile"', false)
             ->assertDontSee('Public account overview');
     }
 
@@ -241,7 +241,7 @@ class PublicLocalizationTest extends TestCase
 
         $this->get('/pl/news')
             ->assertMovedPermanently()
-            ->assertRedirect('http://localhost:8080/news');
+            ->assertRedirect('https://laac.test/news');
 
         $this->get('/en/news')
             ->assertOk()

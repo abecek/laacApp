@@ -83,7 +83,22 @@ Run the frontend production build with `npm run build`.
 bin/up
 ```
 
-Start all services in detached mode.
+Prepare local HTTPS and start all services in detached mode. Missing `.env` and local certificates are created
+automatically. On the first interactive WSL start, choose whether to trust the project CA for the current Windows user
+or continue with browser warnings. A skipped choice is remembered locally. Non-interactive starts never modify the
+Windows trust store. The wrapper finishes by checking `https://laac.test` through Docker's internal DNS.
+
+```bash
+bin/https status
+bin/https trust
+bin/https verify
+bin/https regenerate --force
+```
+
+Inspect the local certificate, install the previously skipped CA into the Windows Current User trust store, verify the
+running HTTPS endpoint, or explicitly replace the project CA and leaf certificate. Normal starts use
+`bin/https ensure` internally and retain the current CA. Regeneration may require removing the previous LAAC CA from
+the Windows certificate store.
 
 ```bash
 bin/start

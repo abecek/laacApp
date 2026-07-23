@@ -1,0 +1,266 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CERTIFICATE_DIRECTORY="${PROJECT_ROOT}/.docker/local-tls"
+CA_CERTIFICATE="${CERTIFICATE_DIRECTORY}/ca.crt"
+WINDOWS_TRUST_SCRIPT="${PROJECT_ROOT}/docker/tls/trust-windows.ps1"
+TRUST_SKIPPED_MARKER="${CERTIFICATE_DIRECTORY}/host-trust-skipped"
+DOMAIN=laac.test
+
+cd "${PROJECT_ROOT}"
+
+build_tls_tool() {
+    docker compose --profile tools build tls-init
+}
+
+run_tls_tool() {
+    docker compose --profile tools run --rm --no-deps \
+        --user "$(id -u):$(id -g)" \
+        tls-init "$@"
+}
+
+is_wsl() {
+    grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null
+}
+
+windows_trust_tools_are_available() {
+    if ! command -v powershell.exe >/dev/null 2>&1 || ! command -v wslpath >/dev/null 2>&1; then
+        return 1
+    fi
+}
+
+windows_ca_is_trusted() {
+    powershell.exe -NoProfile -ExecutionPolicy Bypass \
+        -File "$(wslpath -w "${WINDOWS_TRUST_SCRIPT}")" \
+        -CertificatePath "$(wslpath -w "${CA_CERTIFICATE}")" \
+        -Mode Status >/dev/null 2>&1
+}
+
+trust_on_windows() {
+    powershell.exe -NoProfile -ExecutionPolicy Bypass \
+        -File "$(wslpath -w "${WINDOWS_TRUST_SCRIPT}")" \
+        -CertificatePath "$(wslpath -w "${CA_CERTIFICATE}")"
+    rm -f "${TRUST_SKIPPED_MARKER}"
+}
+
+skip_windows_trust() {
+    : > "${TRUST_SKIPPED_MARKER}"
+    echo "Continuing without Windows CA trust. The browser will show a certificate warning."
+    echo "Run bin/https trust later to trust the local CA."
+}
+
+choose_windows_trust() {
+    local choice
+
+    if ! is_wsl; then
+        echo "Host CA trust was not changed automatically outside WSL."
+        echo "Import ${CA_CERTIFICATE} into the browser or current user's trusted root store if wanted."
+
+        return
+    fi
+
+    if ! windows_trust_tools_are_available; then
+        echo "Unable to access Windows PowerShell from WSL." >&2
+        echo "Continuing without changing the Windows certificate store." >&2
+
+        return
+    fi
+
+    if windows_ca_is_trusted; then
+        rm -f "${TRUST_SKIPPED_MARKER}"
+        echo "LAAC local CA is already trusted by the current Windows user."
+
+        return
+    fi
+
+    if [[ -f "${TRUST_SKIPPED_MARKER}" ]]; then
+        echo "Windows CA trust was skipped previously. Run bin/https trust to enable it."
+
+        return
+    fi
+
+    if [[ ! -t 0 ]]; then
+        echo "Non-interactive start: Windows CA trust was not changed."
+        echo "Run bin/https trust later to trust the local CA."
+
+        return
+    fi
+
+    echo
+    echo "The LAAC development CA is not trusted by Windows."
+    echo "Trusting it removes browser warnings but lets this local CA sign certificates trusted by your Windows user."
+    echo "  1) Trust the CA for the current Windows user"
+    echo "  2) Continue without trust and accept browser warnings"
+
+    while true; do
+        read -r -p "Choose [1/2] (default: 2): " choice
+
+        case "${choice}" in
+            1)
+                trust_on_windows
+
+                return
+                ;;
+            2|'')
+                skip_windows_trust
+
+                return
+                ;;
+            *)
+                echo "Enter 1 or 2."
+                ;;
+        esac
+    done
+}
+
+show_windows_trust_status() {
+    if ! is_wsl; then
+        echo "Host trust status is only detected automatically from WSL."
+
+        return
+    fi
+
+    if ! windows_trust_tools_are_available; then
+        echo "Unable to inspect the Windows certificate store from WSL." >&2
+
+        return
+    fi
+
+    if ! powershell.exe -NoProfile -ExecutionPolicy Bypass \
+        -File "$(wslpath -w "${WINDOWS_TRUST_SCRIPT}")" \
+        -CertificatePath "$(wslpath -w "${CA_CERTIFICATE}")" \
+        -Mode Status; then
+        if [[ -f "${TRUST_SKIPPED_MARKER}" ]]; then
+            echo "Windows CA trust was intentionally skipped for this project." >&2
+        fi
+
+        echo "Run bin/https trust to install the local CA." >&2
+    fi
+}
+
+show_hosts_instruction() {
+    echo
+    echo "Windows hosts entry (run your editor as Administrator):"
+    echo "  127.0.0.1 ${DOMAIN}"
+    echo "File: C:\\Windows\\System32\\drivers\\etc\\hosts"
+}
+
+configure_environment() {
+    local environment_file="${PROJECT_ROOT}/.env"
+
+    if [[ ! -f "${environment_file}" ]]; then
+        cp "${PROJECT_ROOT}/.env.example" "${environment_file}"
+        echo "Created .env from .env.example."
+
+        return
+    fi
+
+    if grep -qx 'APP_URL=http://localhost:8080' "${environment_file}"; then
+        sed -i 's#^APP_URL=http://localhost:8080$#APP_URL=https://laac.test#' "${environment_file}"
+        echo "Updated the legacy APP_URL in .env to https://laac.test."
+    fi
+
+    if grep -qx 'PHP_IDE_CONFIG=serverName=localhost' "${environment_file}"; then
+        sed -i 's#^PHP_IDE_CONFIG=serverName=localhost$#PHP_IDE_CONFIG=serverName=laac.test#' "${environment_file}"
+    fi
+
+    if ! grep -q '^SESSION_SECURE_COOKIE=' "${environment_file}"; then
+        printf '\nSESSION_SECURE_COOKIE=true\n' >> "${environment_file}"
+        echo "Enabled secure session cookies in .env."
+    fi
+
+    if ! grep -qx 'APP_URL=https://laac.test' "${environment_file}"; then
+        echo "Warning: APP_URL in .env is not https://laac.test." >&2
+    fi
+
+    if grep -qx 'SESSION_SECURE_COOKIE=false' "${environment_file}"; then
+        echo "Warning: SESSION_SECURE_COOKIE=false disables HTTPS-only session cookies." >&2
+    fi
+}
+
+remove_empty_directory_collisions() {
+    local certificate_path
+    local certificate_paths=(
+        "${CERTIFICATE_DIRECTORY}/ca.key"
+        "${CERTIFICATE_DIRECTORY}/ca.crt"
+        "${CERTIFICATE_DIRECTORY}/ca.srl"
+        "${CERTIFICATE_DIRECTORY}/laac.test.key"
+        "${CERTIFICATE_DIRECTORY}/laac.test.crt"
+        "${CERTIFICATE_DIRECTORY}/ca-bundle.crt"
+    )
+
+    for certificate_path in "${certificate_paths[@]}"; do
+        if [[ -d "${certificate_path}" ]]; then
+            if ! rmdir "${certificate_path}"; then
+                echo "Expected a TLS file but found a non-empty directory: ${certificate_path}" >&2
+                exit 1
+            fi
+
+            echo "Removed an empty Docker bind-mount directory at ${certificate_path}."
+        fi
+    done
+}
+
+ensure_certificates() {
+    configure_environment
+    mkdir -p "${CERTIFICATE_DIRECTORY}"
+    remove_empty_directory_collisions
+    build_tls_tool
+    run_tls_tool ensure
+    choose_windows_trust
+    show_hosts_instruction
+}
+
+verify_https() {
+    if ! run_tls_tool verify; then
+        echo "Check bin/logs nginx for the service startup error." >&2
+        exit 1
+    fi
+}
+
+case "${1:-ensure}" in
+    ensure)
+        ensure_certificates
+        ;;
+    trust)
+        if [[ ! -f "${CA_CERTIFICATE}" ]]; then
+            echo "The local CA is missing. Run bin/https ensure first." >&2
+            exit 1
+        fi
+
+        if ! is_wsl || ! windows_trust_tools_are_available; then
+            echo "Automatic Windows trust installation is available only from WSL with PowerShell access." >&2
+            exit 1
+        fi
+
+        trust_on_windows
+        ;;
+    status)
+        build_tls_tool
+        run_tls_tool status
+        show_windows_trust_status
+        show_hosts_instruction
+        ;;
+    regenerate)
+        if [[ "${2:-}" != "--force" ]]; then
+            echo "Regeneration replaces the trusted local CA." >&2
+            echo "Run bin/https regenerate --force to continue." >&2
+            exit 2
+        fi
+
+        mkdir -p "${CERTIFICATE_DIRECTORY}"
+        remove_empty_directory_collisions
+        build_tls_tool
+        run_tls_tool regenerate
+        choose_windows_trust
+        show_hosts_instruction
+        ;;
+    verify)
+        verify_https
+        ;;
+    *)
+        echo "Usage: bin/https {ensure|status|trust|verify|regenerate --force}" >&2
+        exit 2
+        ;;
+esac

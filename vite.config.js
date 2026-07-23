@@ -2,8 +2,9 @@ import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import tailwindcss from '@tailwindcss/vite';
+import { readFileSync } from 'node:fs';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
     plugins: [
         laravel({
             input: [
@@ -21,8 +22,23 @@ export default defineConfig({
         tailwindcss(),
     ],
     server: {
+        host: '0.0.0.0',
+        port: 5173,
+        strictPort: true,
+        https: command === 'serve'
+            ? {
+                cert: readFileSync('/var/www/html/.docker/local-tls/laac.test.crt'),
+                key: readFileSync('/var/www/html/.docker/local-tls/laac.test.key'),
+            }
+            : undefined,
+        hmr: command === 'serve'
+            ? {
+                host: 'laac.test',
+                protocol: 'wss',
+            }
+            : undefined,
         watch: {
             ignored: ['**/storage/framework/views/**'],
         },
     },
-});
+}));

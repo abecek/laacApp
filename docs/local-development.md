@@ -4,17 +4,27 @@ The local environment is designed for Windows with WSL2, Docker Desktop, and the
 
 ## Services
 
-- `nginx`: serves Laravel from `public/` on http://localhost:8080.
+- `nginx`: serves Laravel from `public/` on https://laac.test and redirects local HTTP traffic to HTTPS.
 - `php-fpm`: PHP 8.4 FPM application container with Composer, Redis extension, and Xdebug installed.
 - `app-db`: MariaDB 10.6 for Laravel application data.
 - `game-db`: MariaDB 10.6 for the local TFS game database.
 - `redis`: cache, queue, and session backend.
 - `mailpit`: local SMTP catcher and email UI.
+- `node`: frontend build tooling with HTTPS/WSS Vite development server support on `laac.test:5173`.
 
 ## First Run
 
+Before the first start on Windows, add the following entry to
+`C:\Windows\System32\drivers\etc\hosts` from an editor running as Administrator:
+
+```text
+127.0.0.1 laac.test
+```
+
+The project intentionally prints this entry instead of changing the Windows hosts file. Docker containers resolve
+`laac.test` through the Compose network alias and do not need their own hosts entries.
+
 ```bash
-cp .env.example .env
 bin/up --build
 bin/composer install
 bin/artisan key:generate
@@ -23,7 +33,29 @@ bin/artisan db:seed
 bin/artisan storage:link
 ```
 
-Open http://localhost:8080 after the containers are running.
+Open https://laac.test after the containers are running. `bin/up` creates `.env` from `.env.example` when needed,
+generates the local CA and `laac.test` certificate in the ignored `.docker/local-tls/` directory, and asks on the first
+interactive WSL start whether that CA should be trusted in the Windows Current User certificate store. Choosing trust
+may display a Windows security confirmation. Choosing to continue without trust is remembered locally and leaves the
+normal browser certificate warning in place. Non-interactive starts never modify the Windows trust store. The CA
+private key remains local and is neither committed nor mounted into application containers.
+
+The process is idempotent: ordinary starts reuse the current CA and certificate. The leaf certificate is renewed when
+it has less than 30 days remaining. A skipped trust decision can be changed later without regenerating certificates.
+Diagnose or manage HTTPS with:
+
+```bash
+bin/https status
+bin/https trust
+bin/https verify
+bin/https regenerate --force
+```
+
+Native Linux environments do not receive silent system trust-store changes. Import `.docker/local-tls/ca.crt` into
+the current user's browser or OS trust store. The PHP and Node containers receive the local CA automatically without
+disabling TLS verification. `bin/https regenerate --force` creates a new CA, so the old CA may need to be removed from
+the host trust store manually. On Windows, open `certmgr.msc`, select `Trusted Root Certification Authorities` ->
+`Certificates`, and remove the certificate named `LAAC Local Development CA` when the project CA is no longer needed.
 
 Because Milestone 9.2 intentionally replaces the pre-production agreement schema without preserving disposable local
 acceptance data, reset an existing development database with the project wrappers:
@@ -92,10 +124,10 @@ To enable it for the running PHP-FPM container, set this in `.env` and recreate 
 XDEBUG_MODE=debug,develop
 XDEBUG_CLIENT_HOST=host.docker.internal
 XDEBUG_CLIENT_PORT=9003
-PHP_IDE_CONFIG=serverName=localhost
+PHP_IDE_CONFIG=serverName=laac.test
 ```
 
-In PhpStorm, configure a PHP server named `localhost` with path mapping from the project root to `/var/www/html`.
+In PhpStorm, configure a PHP server named `laac.test` with path mapping from the project root to `/var/www/html`.
 
 For convenience, the project also ships a small wrapper:
 
@@ -115,7 +147,7 @@ Unlike `bin/restart`, the wrapper recreates `php-fpm`, which is required for Doc
 XDEBUG_CLIENT_HOST=host.docker.internal
 XDEBUG_CLIENT_PORT=9003
 XDEBUG_MODE=off
-PHP_IDE_CONFIG=serverName=localhost
+PHP_IDE_CONFIG=serverName=laac.test
 ```
 
 2. Enable Xdebug only when needed:
@@ -128,9 +160,9 @@ bin/xdebug on
 - add a Docker Compose CLI interpreter using the `php-fpm` service
 
 4. In `Settings` -> `PHP` -> `Servers`, add one server:
-- `Name`: `localhost`
-- `Host`: `localhost`
-- `Port`: `8080`
+- `Name`: `laac.test`
+- `Host`: `laac.test`
+- `Port`: `443`
 - `Debugger`: `Xdebug`
 - enable `Use path mappings`
 - map the project root to `/var/www/html`

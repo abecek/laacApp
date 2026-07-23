@@ -108,11 +108,11 @@ class ContentDemoSeederTest extends TestCase
             ->assertSee('value="/pl/news/witaj-na-demonstracyjnym-serwerze-laac"', false)
             ->assertSee('value="/br/news/bem-vindo-ao-servidor-de-demonstracao-laac"', false)
             ->assertSee(
-                'hreflang="pl" href="http://localhost:8080/pl/news/witaj-na-demonstracyjnym-serwerze-laac"',
+                'hreflang="pl" href="https://laac.test/pl/news/witaj-na-demonstracyjnym-serwerze-laac"',
                 false,
             )
             ->assertSee(
-                'hreflang="pt-BR" href="http://localhost:8080/br/news/bem-vindo-ao-servidor-de-demonstracao-laac"',
+                'hreflang="pt-BR" href="https://laac.test/br/news/bem-vindo-ao-servidor-de-demonstracao-laac"',
                 false,
             );
     }
@@ -123,11 +123,11 @@ class ContentDemoSeederTest extends TestCase
 
         $this->get('/pl/news/welcome-to-the-laac-demo-server')
             ->assertMovedPermanently()
-            ->assertRedirect('http://localhost:8080/pl/news/witaj-na-demonstracyjnym-serwerze-laac');
+            ->assertRedirect('https://laac.test/pl/news/witaj-na-demonstracyjnym-serwerze-laac');
 
         $this->get('/changelog/poczatkowy-fundament-publicznych-tresci')
             ->assertMovedPermanently()
-            ->assertRedirect('http://localhost:8080/changelog/initial-public-content-foundation');
+            ->assertRedirect('https://laac.test/changelog/initial-public-content-foundation');
     }
 
     public function test_seeded_english_only_content_still_exercises_localized_fallback(): void
@@ -141,7 +141,7 @@ class ContentDemoSeederTest extends TestCase
             ->assertSee('Announcements')
             ->assertSee('<meta name="robots" content="noindex, follow">', false)
             ->assertSee(
-                'rel="canonical" href="http://localhost:8080/news/client-download-preparation"',
+                'rel="canonical" href="https://laac.test/news/client-download-preparation"',
                 false,
             )
             ->assertDontSee('hreflang="pl"', false);

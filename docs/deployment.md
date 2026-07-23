@@ -2,6 +2,11 @@
 
 Production is assumed to run on Ubuntu with Nginx, PHP-FPM, Redis, and MariaDB. Production Docker is not assumed at this stage.
 
+The CA and certificate under `.docker/local-tls/` belong exclusively to local development. They must not be copied to
+a server or used as production TLS configuration. Production certificates should be provisioned by the deployment
+platform or a public ACME provider, and production `APP_URL` and `SESSION_SECURE_COOKIE` must describe that HTTPS
+origin.
+
 Typical deployment commands:
 
 ```bash

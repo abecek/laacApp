@@ -14,3 +14,4 @@ storage/logs/*
 bootstrap/cache/*
 public/build
 public/hot
+.docker/local-tls

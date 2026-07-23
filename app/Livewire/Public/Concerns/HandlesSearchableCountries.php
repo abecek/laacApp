@@ -17,6 +17,7 @@ trait HandlesSearchableCountries
 
         $this->countryCode = $countryCode;
         $this->restoreCountrySearch();
+        $this->afterCountrySelected($countryCode);
     }
 
     /**
@@ -83,4 +84,9 @@ trait HandlesSearchableCountries
      * @return array<string, string>
      */
     abstract private function countryOptions(): array;
+
+    /**
+     * Allow each form to decide how country selection affects its other fields.
+     */
+    abstract protected function afterCountrySelected(string $countryCode): void;
 }

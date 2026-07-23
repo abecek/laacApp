@@ -4,8 +4,19 @@ declare(strict_types=1);
 
 namespace App\Application\Auth\Validation;
 
+use App\Application\Auth\PublicPhoneCatalog;
+use App\Application\Auth\PublicPhoneConfiguration;
+use App\Application\Auth\PublicPhoneNumberNormalizer;
+use Illuminate\Validation\Rules\In;
+
 class PublicAccountFieldRules
 {
+    public function __construct(
+        private readonly PublicPhoneCatalog $phoneCatalog,
+        private readonly PublicPhoneConfiguration $phoneConfiguration,
+        private readonly PublicPhoneNumberNormalizer $phoneNormalizer,
+    ) {}
+
     /**
      * Build country validation from the shared country catalog used by public account forms.
      *
@@ -39,31 +50,38 @@ class PublicAccountFieldRules
     /**
      * Validate optional phone prefixes without implying that phone numbers are required.
      *
-     * @return list<string>
+     * @return list<string|\Stringable>
      */
     public function phoneCountryCodeRules(): array
     {
         return [
             'nullable',
+            'exclude_without:phone_number',
             'required_with:phone_number',
             'string',
             'max:8',
             'regex:/^\+[1-9][0-9]{0,6}$/',
+            new In(array_keys($this->phoneCountryCodeOptions())),
         ];
     }
 
     /**
-     * Allow simple phone number storage while rejecting markup and unexpected control characters.
+     * Allow common formatting while checking global, prefix-specific, and numbering-plan limits.
      *
-     * @return list<string>
+     * @return list<string|PossiblePublicPhoneNumber>
      */
-    public function phoneNumberRules(): array
+    public function phoneNumberRules(?string $phoneCountryCode = null): array
     {
         return [
             'nullable',
             'string',
             'max:32',
             'regex:/^[0-9 .()-]+$/',
+            new PossiblePublicPhoneNumber(
+                $phoneCountryCode,
+                $this->phoneConfiguration,
+                $this->phoneNormalizer,
+            ),
         ];
     }
 
@@ -98,16 +116,18 @@ class PublicAccountFieldRules
     }
 
     /**
-     * Provide the current public phone prefix choices until dialing metadata becomes configurable.
-     *
      * @return array<string, string>
      */
     public function phoneCountryCodeOptions(): array
     {
-        return [
-            '+44' => 'United Kingdom +44',
-            '+48' => 'Poland +48',
-            '+55' => 'Brazil +55',
-        ];
+        return $this->phoneCatalog->prefixOptions();
+    }
+
+    /**
+     * Resolve the suggested phone prefix independently from later manual selection.
+     */
+    public function phoneCountryCodeForCountry(string $countryCode): ?string
+    {
+        return $this->phoneCatalog->prefixForCountry($countryCode);
     }
 }

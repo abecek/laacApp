@@ -146,6 +146,75 @@ class PublicRegistrationPageTest extends TestCase
         $this->assertSame('US', $user->getRawOriginal('country_code'));
     }
 
+    public function test_country_selection_suggests_phone_prefix_without_preventing_manual_override(): void
+    {
+        Livewire::test(RegistrationForm::class)
+            ->assertSet('countryCode', 'GB')
+            ->assertSet('phoneCountryCode', '+44')
+            ->call('selectCountry', 'PL')
+            ->assertSet('phoneCountryCode', '+48')
+            ->set('phoneCountryCode', '+49')
+            ->assertSet('countryCode', 'PL')
+            ->assertSet('phoneCountryCode', '+49')
+            ->call('selectCountry', 'BR')
+            ->assertSet('phoneCountryCode', '+55');
+    }
+
+    public function test_registration_can_store_phone_prefix_independent_from_profile_country(): void
+    {
+        $this->seed(AgreementSeeder::class);
+        $serverRulesVersion = $this->serverRulesVersion();
+
+        Livewire::test(RegistrationForm::class)
+            ->set('nickname', 'GermanPhoneKnight')
+            ->set('email', 'german-phone-knight@example.com')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->set('passwordConfirmation', 'CorrectHorseBatteryStaple123!')
+            ->call('selectCountry', 'PL')
+            ->set('gender', 'male')
+            ->set('phoneCountryCode', '+49')
+            ->set('phoneNumber', '151 23456789')
+            ->set('viewedAgreementIds', [$serverRulesVersion->id])
+            ->set('acceptedAgreementIds', [$serverRulesVersion->id])
+            ->call('register')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'german-phone-knight@example.com',
+            'country_code' => 'PL',
+            'phone_country_code' => '+49',
+            'phone_number' => '151 23456789',
+            'phone_e164' => '+4915123456789',
+        ]);
+    }
+
+    public function test_suggested_prefix_is_not_stored_without_a_phone_number(): void
+    {
+        $this->seed(AgreementSeeder::class);
+        $serverRulesVersion = $this->serverRulesVersion();
+
+        Livewire::test(RegistrationForm::class)
+            ->set('nickname', 'NoPhoneKnight')
+            ->set('email', 'no-phone-knight@example.com')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->set('passwordConfirmation', 'CorrectHorseBatteryStaple123!')
+            ->call('selectCountry', 'MX')
+            ->assertSet('phoneCountryCode', '+52')
+            ->set('gender', 'male')
+            ->set('viewedAgreementIds', [$serverRulesVersion->id])
+            ->set('acceptedAgreementIds', [$serverRulesVersion->id])
+            ->call('register')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'no-phone-knight@example.com',
+            'country_code' => 'MX',
+            'phone_country_code' => null,
+            'phone_number' => null,
+            'phone_e164' => null,
+        ]);
+    }
+
     public function test_registration_form_shows_validation_errors_for_duplicate_identity(): void
     {
         User::factory()->create([

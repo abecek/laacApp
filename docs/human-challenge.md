@@ -91,6 +91,12 @@ form-specific action, and the response hostname. Tokens are never stored or logg
 failures are recorded in `storage/logs/security-operations.log` with the purpose, safe response metadata, and correlation
 ID; secrets and submitted tokens are excluded.
 
+Turnstile still processes browser and request signals through Cloudflare even when it does not require an interactive
+challenge. The standard LAAC integration does not enable Turnstile pre-clearance and therefore does not intentionally
+request its optional `cf_clearance` cookie. A production operator must nevertheless disclose Turnstile and Cloudflare
+processing in the site's privacy information. The complete pre-production cookie and privacy checklist is maintained
+in [Deployment Notes](deployment.md#pre-production-privacy-and-cookie-todo).
+
 ### Security operations logging
 
 Successful challenge verification is not logged. A missing or empty token is rejected locally as a validation error and
@@ -116,8 +122,11 @@ on an artificially high severity threshold. After changing either logging settin
 configuration, run `bin/artisan config:clear`.
 
 The browser widget uses explicit rendering because several protected forms are Livewire components. It uses responsive
-layout and Cloudflare's automatic light/dark theme selection. A consumed, expired, or rejected widget is reset before
-the user retries.
+layout and Cloudflare's automatic light/dark theme selection. Its language follows the active LAAC application locale
+instead of the visitor's browser location or language preference. The current locale mapping is `en` to `en`, `pl` to
+`pl`, and `br` to Cloudflare's Brazilian Portuguese code `pt-br`; an unmapped locale safely falls back to English.
+Update `human-challenge.turnstile.language_map` whenever another LAAC locale is introduced. A consumed, expired, or
+rejected widget is reset before the user retries.
 
 ## Future CAPTCHA Adapter
 
@@ -125,3 +134,15 @@ The application layer depends on `HumanChallengeVerifierInterface`, while the cu
 `CloudflareTurnstileVerifier`. A future CAPTCHA implementation should add its own adapter and provider-specific public
 configuration without leaking vendor response formats into registration or support code. Until that work exists, the
 `captcha` mode remains deliberately non-functional and clearly labels its placeholders as inactive.
+
+Optional future TODO:
+
+- add Google reCAPTCHA v2 Checkbox as an alternative deployment provider if community or operator demand justifies the
+  additional integration and maintenance cost;
+- keep it optional rather than making it a prerequisite for Game DB integration or production deployment;
+- route it through the existing provider-neutral boundary, protected-purpose allowlist, hostname validation, timeout
+  handling, token reset behavior, security operations logging, and public/admin light/dark presentation;
+- use dedicated development and production keys and Google's official v2 test keys for automated and local testing;
+- prefer canonical underscore-based purpose/action identifiers that remain valid for both Turnstile and future Google
+  integrations;
+- document Google-specific cookies, quotas, configuration, and operational trade-offs before enabling the provider.

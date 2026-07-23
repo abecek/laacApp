@@ -6,6 +6,7 @@ namespace App\Application\Account;
 
 use App\Application\Account\Data\RegisterPublicUserData;
 use App\Application\Account\Events\PublicUserRegistered;
+use App\Application\Auth\PublicPhoneNumberNormalizer;
 use App\Application\Auth\Validation\PublicUserRegistrationValidator;
 use App\Application\Consent\AcceptRequiredAgreements;
 use App\Domain\Auth\PublicUserStatus;
@@ -34,6 +35,7 @@ class RegisterPublicUser
         private readonly Dispatcher $events,
         private readonly AccountActivityLogger $accountLogger,
         private readonly AcceptRequiredAgreements $agreementAccepter,
+        private readonly PublicPhoneNumberNormalizer $phoneNormalizer,
     ) {}
 
     /**
@@ -70,6 +72,7 @@ class RegisterPublicUser
                 'gender' => $registrationData->gender,
                 'phone_country_code' => $registrationData->phoneCountryCode,
                 'phone_number' => $registrationData->phoneNumber,
+                'phone_e164' => $registrationData->phoneE164,
                 'tfs_account_id' => $tfsAccountId,
             ]),
         );
@@ -94,18 +97,24 @@ class RegisterPublicUser
      */
     private function registrationDataFromValidatedInput(array $validatedInput): RegisterPublicUserData
     {
+        $phone = $this->phoneNormalizer->normalize(
+            is_string($validatedInput['phone_country_code'] ?? null)
+                ? $validatedInput['phone_country_code']
+                : null,
+            is_string($validatedInput['phone_number'] ?? null)
+                ? $validatedInput['phone_number']
+                : null,
+        );
+
         return new RegisterPublicUserData(
             (string) $validatedInput['nickname'],
             (string) $validatedInput['email'],
             (string) $validatedInput['password'],
             (string) $validatedInput['country_code'],
             (string) $validatedInput['gender'],
-            isset($validatedInput['phone_country_code']) ?
-                (string) $validatedInput['phone_country_code']
-                : null,
-            isset($validatedInput['phone_number']) ?
-                (string) $validatedInput['phone_number']
-                : null,
+            $phone === null ? null : (string) $validatedInput['phone_country_code'],
+            $phone?->displayNumber,
+            $phone?->e164,
         );
     }
 

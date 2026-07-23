@@ -17,5 +17,6 @@ readonly class RegisterPublicUserData
         public string $gender,
         public ?string $phoneCountryCode,
         public ?string $phoneNumber,
+        public ?string $phoneE164,
     ) {}
 }

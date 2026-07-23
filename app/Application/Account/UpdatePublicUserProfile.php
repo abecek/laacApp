@@ -6,6 +6,7 @@ namespace App\Application\Account;
 
 use App\Application\Account\Data\PublicUserProfileUpdateData;
 use App\Application\Account\Validation\PublicUserProfileUpdateValidator;
+use App\Application\Auth\PublicPhoneNumberNormalizer;
 use App\Models\User;
 
 class UpdatePublicUserProfile
@@ -16,6 +17,7 @@ class UpdatePublicUserProfile
     public function __construct(
         private readonly PublicUserProfileUpdateValidator $validator,
         private readonly AccountActivityLogger $accountLogger,
+        private readonly PublicPhoneNumberNormalizer $phoneNormalizer,
     ) {}
 
     /**
@@ -26,11 +28,16 @@ class UpdatePublicUserProfile
     public function update(User $user, array $input): User
     {
         $validatedInput = $this->validator->validate($input);
+        $phone = $this->phoneNormalizer->normalize(
+            $validatedInput['phone_country_code'] ?? null,
+            $validatedInput['phone_number'] ?? null,
+        );
         $profileData = new PublicUserProfileUpdateData(
             countryCode: $validatedInput['country_code'],
             gender: $validatedInput['gender'],
-            phoneCountryCode: $validatedInput['phone_country_code'] ?? null,
-            phoneNumber: $validatedInput['phone_number'] ?? null,
+            phoneCountryCode: $phone === null ? null : $validatedInput['phone_country_code'],
+            phoneNumber: $phone?->displayNumber,
+            phoneE164: $phone?->e164,
         );
 
         $updateAttributes = $profileData->toUpdateAttributes();

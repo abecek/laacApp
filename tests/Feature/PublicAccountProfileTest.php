@@ -98,6 +98,7 @@ class PublicAccountProfileTest extends TestCase
         $this->assertSame('female', $user->getRawOriginal('gender'));
         $this->assertSame('+48', $user->getRawOriginal('phone_country_code'));
         $this->assertSame('555 123 456', $user->getRawOriginal('phone_number'));
+        $this->assertSame('+48555123456', $user->getRawOriginal('phone_e164'));
     }
 
     public function test_profile_update_rejects_invalid_country_and_gender(): void
@@ -141,6 +142,7 @@ class PublicAccountProfileTest extends TestCase
         $this->assertSame(77, $user->getRawOriginal('tfs_account_id'));
         $this->assertSame('PL', $user->getRawOriginal('country_code'));
         $this->assertSame('female', $user->getRawOriginal('gender'));
+        $this->assertSame('+48600700800', $user->getRawOriginal('phone_e164'));
     }
 
     public function test_profile_update_logs_changed_field_names_without_phone_values(): void
@@ -164,8 +166,32 @@ class PublicAccountProfileTest extends TestCase
         $this->assertStringContainsString('public_user.profile_updated', $logContents);
         $this->assertStringContainsString('changedFields', $logContents);
         $this->assertStringContainsString('phone_number', $logContents);
+        $this->assertStringContainsString('phone_e164', $logContents);
         $this->assertStringNotContainsString('999 888 777', $logContents);
+        $this->assertStringNotContainsString('+48999888777', $logContents);
         $this->assertStringNotContainsString('+48', $logContents);
+    }
+
+    public function test_removing_a_phone_clears_both_stored_representations(): void
+    {
+        $user = $this->activeUser([
+            'phone_country_code' => '+1',
+            'phone_number' => '(212) 555-0123',
+            'phone_e164' => '+12125550123',
+        ]);
+
+        $this->app->make(UpdatePublicUserProfile::class)->update($user, [
+            'country_code' => 'US',
+            'gender' => 'male',
+            'phone_country_code' => null,
+            'phone_number' => null,
+        ]);
+
+        $user->refresh();
+
+        $this->assertNull($user->getRawOriginal('phone_country_code'));
+        $this->assertNull($user->getRawOriginal('phone_number'));
+        $this->assertNull($user->getRawOriginal('phone_e164'));
     }
 
     public function test_account_dashboard_links_to_profile_and_change_password(): void

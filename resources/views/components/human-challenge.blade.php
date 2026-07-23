@@ -14,6 +14,8 @@
         ? $purpose
         : \App\Domain\Security\HumanChallengePurpose::from((string) $purpose);
     $isProtected = $purposeConfiguration->protects($challengePurpose);
+    $turnstileLanguage = app(\App\Application\Security\TurnstileWidgetLanguage::class)
+        ->resolve(app()->getLocale());
 @endphp
 
 @if ($isProtected && $provider === \App\Domain\Security\HumanChallengeProvider::Captcha)
@@ -44,6 +46,7 @@
         x-data="humanChallengeWidget({
             siteKey: @js($configuration->siteKey()),
             action: @js($challengePurpose->value),
+            language: @js($turnstileLanguage),
         })"
         x-on:human-challenge-reset.window="resetFor($event.detail.purpose)"
     >

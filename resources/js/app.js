@@ -39,7 +39,7 @@ const loadTurnstile = () => {
     return turnstileScriptPromise;
 };
 
-window.humanChallengeWidget = ({ siteKey, action }) => ({
+window.humanChallengeWidget = ({ siteKey, action, language }) => ({
     action,
     loadFailed: false,
     widgetId: null,
@@ -51,6 +51,7 @@ window.humanChallengeWidget = ({ siteKey, action }) => ({
             this.widgetId = turnstile.render(this.$refs.widget, {
                 sitekey: siteKey,
                 action,
+                language,
                 theme: 'auto',
                 size: 'flexible',
                 callback: (token) => this.writeToken(token),

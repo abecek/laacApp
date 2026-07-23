@@ -36,6 +36,7 @@ use App\Support\Correlation\CorrelationContext;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\ServiceProvider;
+use libphonenumber\PhoneNumberUtil;
 use Livewire\Livewire;
 
 /**
@@ -50,6 +51,10 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(CorrelationContext::class);
+        $this->app->singleton(
+            PhoneNumberUtil::class,
+            static fn (): PhoneNumberUtil => PhoneNumberUtil::getInstance(),
+        );
         $this->app->bind(PublicPostReaderInterface::class, EloquentPublicPostReader::class);
         $this->app->bind(SystemSeoMetadataReaderInterface::class, EloquentSystemSeoMetadataReader::class);
         $this->app->bind(ManagedMediaReferenceCatalog::class, fn (): ManagedMediaReferenceCatalog => (

@@ -112,6 +112,73 @@ class AuthValidationTest extends TestCase
         ]);
     }
 
+    public function test_phone_validation_uses_global_rules_when_no_prefix_override_exists(): void
+    {
+        config()->set([
+            'accounts.phone.global_rules.minimum_national_digits' => 6,
+            'accounts.phone.global_rules.maximum_national_digits' => 12,
+            'accounts.phone.global_rules.maximum_total_digits' => 15,
+            'accounts.phone.global_rules.use_numbering_plan_metadata' => false,
+            'accounts.phone.prefix_rules' => [],
+        ]);
+
+        try {
+            $this->publicUserValidator()->validate($this->registrationInput([
+                'phone_country_code' => '+48',
+                'phone_number' => '12345',
+            ]));
+            $this->fail('The global minimum should reject a short national number.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('phone_number', $exception->errors());
+        }
+
+        $validatedInput = $this->publicUserValidator()->validate($this->registrationInput([
+            'phone_country_code' => '+48',
+            'phone_number' => '123456',
+        ]));
+
+        $this->assertSame('123456', $validatedInput['phone_number']);
+    }
+
+    public function test_phone_validation_can_override_global_rules_by_prefix(): void
+    {
+        config()->set([
+            'accounts.phone.global_rules.minimum_national_digits' => 8,
+            'accounts.phone.global_rules.maximum_national_digits' => 14,
+            'accounts.phone.global_rules.use_numbering_plan_metadata' => false,
+            'accounts.phone.prefix_rules.+48' => [
+                'minimum_national_digits' => 5,
+                'maximum_national_digits' => 5,
+            ],
+        ]);
+
+        $validatedInput = $this->publicUserValidator()->validate($this->registrationInput([
+            'phone_country_code' => '+48',
+            'phone_number' => '12345',
+        ]));
+
+        $this->assertSame('+48', $validatedInput['phone_country_code']);
+        $this->assertSame('12345', $validatedInput['phone_number']);
+    }
+
+    public function test_phone_validation_rejects_unknown_prefix_and_impossible_number_length(): void
+    {
+        foreach ([
+            ['phone_country_code' => '+999999', 'phone_number' => '123456789'],
+            ['phone_country_code' => '+48', 'phone_number' => '123'],
+        ] as $phoneInput) {
+            try {
+                $this->publicUserValidator()->validate($this->registrationInput($phoneInput));
+                $this->fail('Unknown prefixes and impossible phone lengths should be rejected.');
+            } catch (ValidationException $exception) {
+                $this->assertTrue(
+                    isset($exception->errors()['phone_country_code'])
+                    || isset($exception->errors()['phone_number']),
+                );
+            }
+        }
+    }
+
     public function test_admin_user_creation_validator_accepts_safe_creation_statuses(): void
     {
         $validatedInput = $this->adminUserValidator()->validate([
@@ -151,6 +218,24 @@ class AuthValidationTest extends TestCase
     private function publicUserValidator(): PublicUserRegistrationValidator
     {
         return $this->app->make(PublicUserRegistrationValidator::class);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function registrationInput(array $overrides = []): array
+    {
+        return array_replace([
+            'nickname' => 'PhoneValidationKnight',
+            'email' => 'phone-validation@example.com',
+            'password' => 'CorrectHorseBatteryStaple123!',
+            'password_confirmation' => 'CorrectHorseBatteryStaple123!',
+            'country_code' => 'PL',
+            'gender' => 'male',
+            'viewed_agreement_versions' => [1],
+            'accepted_agreement_versions' => [1],
+        ], $overrides);
     }
 
     /**

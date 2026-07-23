@@ -31,7 +31,7 @@ Public users keep the base Laravel identity fields and add account-maker metadat
 - `status`
 - `country_code`
 - `gender`
-- optional phone country code and phone number
+- optional phone country code, user-facing phone number, and canonical E.164 representation
 - nullable `tfs_account_id`
 - 2FA preparation columns
 - recovery-key preparation columns
@@ -141,6 +141,7 @@ limited to public profile metadata:
 - `gender`
 - optional `phone_country_code`
 - optional `phone_number`
+- derived, indexed, and non-unique `phone_e164`
 
 Profile update requests must not accept or mutate `nickname`, `email`, password fields, or TFS/game database mapping
 fields. The profile DTO intentionally contains only mutable profile fields so identity and authentication values cannot

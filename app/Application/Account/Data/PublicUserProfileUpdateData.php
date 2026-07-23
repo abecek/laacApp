@@ -14,6 +14,7 @@ final readonly class PublicUserProfileUpdateData
         public string $gender,
         public ?string $phoneCountryCode,
         public ?string $phoneNumber,
+        public ?string $phoneE164,
     ) {}
 
     /**
@@ -28,6 +29,7 @@ final readonly class PublicUserProfileUpdateData
             'gender' => $this->gender,
             'phone_country_code' => $this->phoneCountryCode,
             'phone_number' => $this->phoneNumber,
+            'phone_e164' => $this->phoneE164,
         ];
     }
 }

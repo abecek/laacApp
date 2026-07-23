@@ -79,6 +79,7 @@ final class RegistrationForm extends Component
     public function mount(): void
     {
         $this->restoreCountrySearch();
+        $this->phoneCountryCode = $this->fieldRules->phoneCountryCodeForCountry($this->countryCode);
     }
 
     /**
@@ -170,7 +171,7 @@ final class RegistrationForm extends Component
         $this->countryCode = 'GB';
         $this->restoreCountrySearch();
         $this->gender = '';
-        $this->phoneCountryCode = null;
+        $this->phoneCountryCode = $this->fieldRules->phoneCountryCodeForCountry($this->countryCode);
         $this->phoneNumber = null;
         $this->viewedAgreementIds = [];
         $this->acceptedAgreementIds = [];
@@ -228,5 +229,13 @@ final class RegistrationForm extends Component
     private function phoneCountryCodeOptions(): array
     {
         return $this->fieldRules->phoneCountryCodeOptions();
+    }
+
+    /**
+     * Suggest the selected country's prefix while keeping the prefix field editable afterwards.
+     */
+    protected function afterCountrySelected(string $countryCode): void
+    {
+        $this->phoneCountryCode = $this->fieldRules->phoneCountryCodeForCountry($countryCode);
     }
 }

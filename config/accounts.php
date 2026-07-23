@@ -20,6 +20,29 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Public Phone Numbers
+    |--------------------------------------------------------------------------
+    |
+    | Global rules provide safe defaults for every calling code. Prefix rules
+    | are optional overrides keyed by a calling code, not by profile country.
+    |
+    */
+
+    'phone' => [
+        'global_rules' => [
+            'minimum_national_digits' => env('ACCOUNTS_PHONE_MINIMUM_NATIONAL_DIGITS', 4),
+            'maximum_national_digits' => env('ACCOUNTS_PHONE_MAXIMUM_NATIONAL_DIGITS', 14),
+            'maximum_total_digits' => env('ACCOUNTS_PHONE_MAXIMUM_TOTAL_DIGITS', 15),
+            'use_numbering_plan_metadata' => env('ACCOUNTS_PHONE_USE_NUMBERING_PLAN_METADATA', true),
+        ],
+        'prefix_rules' => [
+            // Example:
+            // '+48' => ['minimum_national_digits' => 9, 'maximum_national_digits' => 9],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Email Verification
     |--------------------------------------------------------------------------
     |

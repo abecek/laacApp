@@ -113,4 +113,14 @@ final class ProfileForm extends Component
     {
         return $this->fieldRules->countryOptions();
     }
+
+    /**
+     * Suggest a prefix only for profiles that do not already contain a phone number.
+     */
+    protected function afterCountrySelected(string $countryCode): void
+    {
+        if ($this->phoneNumber === null || trim($this->phoneNumber) === '') {
+            $this->phoneCountryCode = $this->fieldRules->phoneCountryCodeForCountry($countryCode);
+        }
+    }
 }

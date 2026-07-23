@@ -100,7 +100,8 @@ class AdminLoginPageTest extends TestCase
         Livewire::test(AdminLogin::class)
             ->assertSee('humanChallengeWidget')
             ->assertSee('public-admin-login-site-key')
-            ->assertSee('admin-login');
+            ->assertSee('admin-login')
+            ->assertSee("language: 'en'", false);
     }
 
     public function test_protected_admin_login_requires_and_verifies_turnstile_before_authentication(): void

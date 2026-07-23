@@ -36,5 +36,11 @@ return [
         ))),
         'connect_timeout_seconds' => env('TURNSTILE_CONNECT_TIMEOUT_SECONDS', 2),
         'timeout_seconds' => env('TURNSTILE_TIMEOUT_SECONDS', 5),
+        'language_fallback' => 'en',
+        'language_map' => [
+            'en' => 'en',
+            'pl' => 'pl',
+            'br' => 'pt-br',
+        ],
     ],
 ];

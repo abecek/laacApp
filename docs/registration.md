@@ -33,6 +33,8 @@ because 2FA, full recovery-key account recovery, and real TFS provisioning are n
 - `/forgot-password` provides a neutral guest password reset request form.
 - `/reset-password/{user}/{token}` shows a reset form and only changes the password on POST.
 - `/account/security` provides recovery-key status, generation, delayed change requests, and recent login activity.
+- Selecting a country during registration suggests its international calling prefix without coupling the stored phone
+  prefix to the profile country. The visitor may choose another prefix before submitting.
 
 ## Form Fields
 
@@ -46,6 +48,51 @@ The current form collects:
 - gender
 - optional phone prefix
 - optional phone number
+
+Phone prefixes are generated for the configured ISO country catalog from `giggsey/libphonenumber-for-php-lite`.
+Selecting a country suggests its calling code, while the prefix remains a separate editable select. This supports cases
+such as a Polish profile using a German phone number. A suggested prefix is discarded when no phone number is submitted.
+
+Phone validation deliberately checks whether a number is possible rather than whether it is assigned or reachable. It
+allows digits, spaces, dots, parentheses, and hyphens in the national number. Validation is based on the selected phone
+prefix, never directly on the profile country.
+
+Successful registration and profile updates preserve the trimmed, user-facing value in `phone_number` while also
+storing a derived canonical value in the indexed, nullable `phone_e164` column. For example, prefix `+1` with
+`(212) 555-0123` is stored as both `(212) 555-0123` and `+12125550123`. E.164 is intended for exact lookup, comparison,
+and future messaging integrations. It is deliberately not unique while phone ownership is not verified. Removing a
+phone clears the prefix and both representations. The migration backfills E.164 for existing numbers that can be
+parsed safely and leaves unparseable legacy values as `NULL`.
+
+Global fallback rules apply without any per-country setup:
+
+```dotenv
+ACCOUNTS_PHONE_MINIMUM_NATIONAL_DIGITS=4
+ACCOUNTS_PHONE_MAXIMUM_NATIONAL_DIGITS=14
+ACCOUNTS_PHONE_MAXIMUM_TOTAL_DIGITS=15
+ACCOUNTS_PHONE_USE_NUMBERING_PLAN_METADATA=true
+```
+
+The total digit limit includes the international calling code and defaults to the E.164 maximum of 15 digits. When
+metadata checks are enabled, libphonenumber adds its lenient `isPossibleNumber` length check for the selected calling
+plan; it does not require the number to match an allocated subscriber range.
+
+Deployments that need an exception may add an optional entry to `accounts.phone.prefix_rules`. Missing values continue
+to inherit the global defaults:
+
+```php
+'prefix_rules' => [
+    '+48' => [
+        'minimum_national_digits' => 9,
+        'maximum_national_digits' => 9,
+        'use_numbering_plan_metadata' => true,
+    ],
+],
+```
+
+Prefix overrides are deployment configuration and are not currently editable through the admin panel. They are kept
+separate from country selection so future database-managed settings can expose the same policy without changing the
+validation contract.
 
 Human-challenge rendering follows `HUMAN_CHALLENGE_PROVIDER`. `disabled` shows nothing, `turnstile` provides an active
 widget with mandatory server verification, and `captcha` shows an explicitly inactive placeholder because CAPTCHA is

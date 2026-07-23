@@ -57,6 +57,37 @@ available until that process has been verified, and do not enable physical clean
 
 Game database credentials should be configured through environment variables and may point to a separate MariaDB server.
 
+## Pre-production Privacy and Cookie TODO
+
+LAAC does not currently need a consent-management popup solely because it uses cookies. The current application
+inventory is limited to:
+
+- the Laravel session cookie required for authentication, request state, and security;
+- the encrypted `laac_locale` preference cookie, stored after the visitor selects a public language;
+- Cloudflare Turnstile on configured protected forms. The standard integration processes browser and request signals,
+  but LAAC does not enable Turnstile pre-clearance, which is the optional mode that issues the `cf_clearance` cookie.
+
+These uses are intended to provide functionality or security requested by the visitor rather than analytics,
+advertising, or cross-site profiling. Before the first public production deployment:
+
+1. Perform a final browser-storage and third-party-script audit against the actual production build.
+2. Publish accessible Privacy Policy and Cookie Policy CMS pages and link them from the public footer.
+3. Document each cookie or equivalent storage mechanism, including its provider, purpose, lifetime, scope, and whether
+   it is essential.
+4. Describe Turnstile processing, Cloudflare's role, the applicable lawful basis, relevant international data-transfer
+   information, and links to Cloudflare's current privacy documentation.
+5. Confirm that the locale cookie is created only as a consequence of an explicit language choice and remains limited
+   to that preference.
+6. Obtain deployment-specific legal review where required; this documentation records the technical inventory and is
+   not legal advice.
+
+Do not add a cosmetic `Accept all` popup while only essential or explicitly requested functionality is present. If a
+future milestone introduces optional analytics, advertising, tracking, or another provider that uses non-essential
+storage, re-audit the site and implement prior consent. Such scripts and storage must remain blocked until consent is
+given, refusal must be as accessible as acceptance, and consent withdrawal must be available. The decision must be
+revisited when implementing the optional reCAPTCHA adapter because its provider-specific cookies and processing may
+differ from Turnstile.
+
 ## Public Locale Configuration
 
 Public localization uses:

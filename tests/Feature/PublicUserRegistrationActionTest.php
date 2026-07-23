@@ -36,10 +36,22 @@ class PublicUserRegistrationActionTest extends TestCase
         $this->assertSame('male', $user->getAttribute('gender'));
         $this->assertSame('+48', $user->getAttribute('phone_country_code'));
         $this->assertSame('123456789', $user->getAttribute('phone_number'));
+        $this->assertSame('+48123456789', $user->getAttribute('phone_e164'));
         $this->assertNull($user->getAttribute('tfs_account_id'));
         $this->assertTrue(Hash::check('CorrectHorseBatteryStaple123!', $user->password));
 
         Event::assertDispatched(PublicUserRegistered::class);
+    }
+
+    public function test_it_preserves_phone_formatting_and_stores_a_canonical_e164_number(): void
+    {
+        $user = $this->registerPublicUser()->register($this->validRegistrationInput([
+            'phone_country_code' => '+1',
+            'phone_number' => ' (212) 555-0123 ',
+        ]));
+
+        $this->assertSame('(212) 555-0123', $user->getAttribute('phone_number'));
+        $this->assertSame('+12125550123', $user->getAttribute('phone_e164'));
     }
 
     public function test_default_game_account_provisioner_does_not_touch_the_game_database(): void

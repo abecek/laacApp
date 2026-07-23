@@ -28,6 +28,7 @@ class AccountAuthModelTest extends TestCase
             'gender',
             'phone_country_code',
             'phone_number',
+            'phone_e164',
             'tfs_account_id',
             'two_factor_enabled_at',
             'two_factor_confirmed_at',

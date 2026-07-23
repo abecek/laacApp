@@ -53,6 +53,33 @@ class HumanChallengeTest extends TestCase
             ->assertDontSee('private-secret-key');
     }
 
+    public function test_turnstile_widget_uses_the_active_application_locale_instead_of_browser_detection(): void
+    {
+        $this->configureTurnstile();
+
+        foreach ([
+            'en' => 'en',
+            'pl' => 'pl',
+            'br' => 'pt-br',
+        ] as $applicationLocale => $turnstileLanguage) {
+            app()->setLocale($applicationLocale);
+
+            $this->blade(
+                '<x-human-challenge :purpose="\App\Domain\Security\HumanChallengePurpose::Registration" />',
+            )->assertSee("language: '{$turnstileLanguage}'", false);
+        }
+    }
+
+    public function test_turnstile_widget_uses_safe_fallback_for_an_unmapped_application_locale(): void
+    {
+        $this->configureTurnstile();
+        app()->setLocale('de');
+
+        $this->blade(
+            '<x-human-challenge :purpose="\App\Domain\Security\HumanChallengePurpose::Registration" />',
+        )->assertSee("language: 'en'", false);
+    }
+
     public function test_protected_purpose_allowlist_controls_both_widget_and_backend_enforcement(): void
     {
         $this->configureTurnstile();

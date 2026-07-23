@@ -56,6 +56,10 @@ A non-Docker PHP installation must provide the extensions required by Laravel an
 - `gd` with JPEG, PNG, and WebP support for Media Library validation, re-encoding, and thumbnails;
 - `dom`, `libxml`, `xml`, `xmlreader`, `xmlwriter`, and `zip` for the complete development and quality-tool suite.
 
+International phone-prefix metadata and lenient possible-length validation are supplied by the Composer-installed
+`giggsey/libphonenumber-for-php-lite` package; it does not require an additional native extension beyond the listed
+PHP requirements.
+
 The supplied PHP image additionally enables `bcmath` and OPcache. Xdebug is included for local debugging but is
 disabled by default and is not an application runtime requirement. Native deployments must also provide a writable
 Laravel `storage/` and `bootstrap/cache/`, durable storage for the configured media disks, and a scheduler/queue setup

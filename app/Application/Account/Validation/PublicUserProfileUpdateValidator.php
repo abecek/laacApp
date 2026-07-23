@@ -32,7 +32,9 @@ class PublicUserProfileUpdateValidator
             'country_code' => $this->fieldRules->countryRules(),
             'gender' => $this->fieldRules->genderRules(),
             'phone_country_code' => $this->fieldRules->phoneCountryCodeRules(),
-            'phone_number' => $this->fieldRules->phoneNumberRules(),
+            'phone_number' => $this->fieldRules->phoneNumberRules(
+                is_string($input['phone_country_code'] ?? null) ? $input['phone_country_code'] : null,
+            ),
         ])->validate();
     }
 }

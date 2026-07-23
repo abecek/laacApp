@@ -142,11 +142,11 @@
             </label>
         </div>
 
-        <div class="grid gap-4 md:grid-cols-[12rem_minmax(0,1fr)]">
-            <label class="block text-sm">
+        <div class="grid gap-4 md:grid-cols-2">
+            <label class="block min-w-0 text-sm">
                 <span class="font-semibold text-stone-200">Phone Prefix</span>
                 <select
-                    class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
+                    class="mt-2 w-full max-w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
                         outline-none transition focus:border-amber-300"
                     wire:model="phoneCountryCode"
                 >
@@ -158,9 +158,12 @@
                 @error('phone_country_code')
                     <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
                 @enderror
+                <span class="mt-2 block text-xs text-stone-500">
+                    Suggested from Country. You can select a different prefix.
+                </span>
             </label>
 
-            <label class="block text-sm">
+            <label class="block min-w-0 text-sm">
                 <span class="font-semibold text-stone-200">Phone Number</span>
                 <input
                     class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100

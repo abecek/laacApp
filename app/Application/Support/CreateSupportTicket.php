@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Application\Support;
 
+use App\Application\Security\VerifyHumanChallenge;
 use App\Application\Support\Data\CreateSupportTicketData;
+use App\Domain\Security\HumanChallengePurpose;
 use App\Domain\Support\SupportMessageAuthorType;
 use App\Domain\Support\SupportTicketStatus;
 use App\Models\Support\SupportTicket;
@@ -20,7 +22,7 @@ class CreateSupportTicket
 {
     public function __construct(
         private readonly SupportTicketCreationValidator $validator,
-        private readonly SupportCaptchaPlaceholderValidator $captchaValidator,
+        private readonly VerifyHumanChallenge $challengeVerifier,
         private readonly SupportRateLimiter $rateLimiter,
         private readonly StoreSupportAttachments $attachmentStore,
         private readonly DatabaseManager $database,
@@ -34,8 +36,13 @@ class CreateSupportTicket
     public function create(CreateSupportTicketData $data): SupportTicket
     {
         $this->validator->validate($data);
-        $this->captchaValidator->validate($data);
         $this->rateLimiter->ensureTicketCreationIsAllowed($data);
+        $this->challengeVerifier->verify(
+            $data->humanChallengeToken,
+            $data->publicUser === null
+                ? HumanChallengePurpose::SupportTicketCreateGuest
+                : HumanChallengePurpose::SupportTicketCreateAccount,
+        );
 
         $storedFiles = [];
 

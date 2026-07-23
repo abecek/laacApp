@@ -30,7 +30,8 @@ class PublicRegistrationPageTest extends TestCase
         $response->assertOk();
         $response->assertSee('Create Account');
         $response->assertSee('Nickname');
-        $response->assertSee('CAPTCHA will be connected');
+        $response->assertDontSee('CAPTCHA Placeholder');
+        $response->assertDontSee('challenges.cloudflare.com');
         $response->assertSee('I accept Server Rules');
         $response->assertSee('Server Rules');
         $response->assertSee('Read Server Rules');
@@ -95,6 +96,29 @@ class PublicRegistrationPageTest extends TestCase
         $this->assertSame('PL', $user->getRawOriginal('country_code'));
         $this->assertSame('male', $user->getRawOriginal('gender'));
         $this->assertTrue(Hash::check('CorrectHorseBatteryStaple123!', $user->password));
+    }
+
+    public function test_registration_persists_the_canonical_nickname(): void
+    {
+        $this->seed(AgreementSeeder::class);
+        $serverRulesVersion = $this->serverRulesVersion();
+
+        Livewire::test(RegistrationForm::class)
+            ->set('nickname', '  lowerKnight  ')
+            ->set('email', 'canonical-nickname@example.com')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->set('passwordConfirmation', 'CorrectHorseBatteryStaple123!')
+            ->set('countryCode', 'PL')
+            ->set('gender', 'male')
+            ->set('viewedAgreementIds', [$serverRulesVersion->id])
+            ->set('acceptedAgreementIds', [$serverRulesVersion->id])
+            ->call('register')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'canonical-nickname@example.com',
+            'nickname' => 'LowerKnight',
+        ]);
     }
 
     public function test_registration_form_accepts_searchable_country_selection(): void

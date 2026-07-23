@@ -40,7 +40,10 @@ class AdminPanelProvider extends PanelProvider
             ->authGuard('admin')
             ->login(AdminLogin::class)
             ->favicon(asset('admin-favicon.svg'))
-            ->viteTheme('resources/css/filament/admin/theme.css')
+            ->viteTheme([
+                'resources/css/filament/admin/theme.css',
+                'resources/js/app.js',
+            ])
             ->colors([
                 'primary' => Color::Amber,
             ])

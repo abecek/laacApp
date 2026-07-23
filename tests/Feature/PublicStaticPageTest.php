@@ -66,7 +66,7 @@ class PublicStaticPageTest extends TestCase
             ->assertOk()
             ->assertSee('Support')
             ->assertSee('Create Ticket')
-            ->assertSee('CAPTCHA Placeholder')
+            ->assertDontSee('CAPTCHA Placeholder')
             ->assertSee('Optional Game Position');
     }
 

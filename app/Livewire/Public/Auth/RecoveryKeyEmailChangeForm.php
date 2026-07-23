@@ -6,6 +6,9 @@ namespace App\Livewire\Public\Auth;
 
 use App\Application\Account\ChangeEmailWithRecoveryKey;
 use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
+use App\Application\Security\VerifyHumanChallenge;
+use App\Domain\Security\HumanChallengePurpose;
+use App\Livewire\Concerns\HandlesHumanChallenge;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
@@ -13,6 +16,8 @@ use Throwable;
 
 class RecoveryKeyEmailChangeForm extends Component
 {
+    use HandlesHumanChallenge;
+
     public string $recoveryKey = '';
 
     public string $newEmail = '';
@@ -31,7 +36,7 @@ class RecoveryKeyEmailChangeForm extends Component
     /**
      * Change the account email after validating the recovery key.
      */
-    public function submit(ChangeEmailWithRecoveryKey $changeEmail): void
+    public function submit(ChangeEmailWithRecoveryKey $changeEmail, VerifyHumanChallenge $challengeVerifier): void
     {
         $this->resetErrorBag();
         $this->resetValidation();
@@ -45,6 +50,7 @@ class RecoveryKeyEmailChangeForm extends Component
         }
 
         try {
+            $this->verifyHumanChallenge($challengeVerifier, HumanChallengePurpose::RecoveryKeyEmailChange);
             $changeEmail->change(
                 $this->recoveryKey,
                 $this->newEmail,

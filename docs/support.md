@@ -13,7 +13,7 @@ Milestone 7.0 includes:
 - optional in-ticket game position context as `x`, `y`, and `z`,
 - image uploads for authenticated users only,
 - backend ticket creation rate limiting,
-- a CAPTCHA placeholder boundary for future provider integration,
+- a shared human-challenge boundary, extended with Cloudflare Turnstile in Milestone 9.6,
 - a protected Filament resource for listing, viewing, and changing support ticket status.
 
 Milestone 7.0 intentionally does not include:
@@ -173,8 +173,9 @@ The ticket creation flow uses:
 - `App\Application\Support\SupportTicketCreationValidator`
 - `App\Application\Support\SupportRateLimiter`
 
-CAPTCHA is intentionally represented as a placeholder boundary in Milestone 7.0. The backend rate limiter must protect
-ticket creation regardless of whether CAPTCHA is enabled later.
+Milestone 9.6 routes ticket creation and public or guest replies through the shared human-challenge boundary. Turnstile
+is server-verified when selected. `disabled` removes the section, while the unimplemented `captcha` mode retains an
+explicitly inactive placeholder. The backend rate limiter remains active in every mode.
 
 ## Rate Limiting
 
@@ -196,7 +197,6 @@ SUPPORT_TICKET_ATTACHMENT_DISK=local
 SUPPORT_TICKET_ATTACHMENT_DIRECTORY=support/attachments
 SUPPORT_TICKET_ATTACHMENT_MAX_FILES=3
 SUPPORT_TICKET_ATTACHMENT_MAX_FILE_SIZE_KB=4096
-SUPPORT_TICKET_CAPTCHA_ENABLED=false
 SUPPORT_TICKET_PUBLIC_THREAD_SHOW_ADMIN_NICKNAME=true
 SUPPORT_TICKET_PUBLIC_THREAD_MAX_CONSECUTIVE_PUBLIC_REPLIES=3
 SUPPORT_TICKET_GUEST_THREAD_TOKEN_TTL_MINUTES=4320

@@ -8,9 +8,9 @@ return [
     | Public Support Tickets
     |--------------------------------------------------------------------------
     |
-    | Ticket creation is protected by backend rate limiting and later may be
-    | guarded by a real CAPTCHA provider. Guest ticketing stays available, but
-    | attachments are restricted to authenticated public users only.
+    | Ticket creation is protected by backend rate limiting and the shared
+    | human-challenge provider. Guest ticketing stays available, but attachments
+    | are restricted to authenticated public users only.
     |
     */
 
@@ -38,10 +38,6 @@ return [
                 'support/attachments-archive',
             ),
         ],
-    ],
-
-    'captcha' => [
-        'enabled' => env('SUPPORT_TICKET_CAPTCHA_ENABLED', false),
     ],
 
     'public_thread' => [

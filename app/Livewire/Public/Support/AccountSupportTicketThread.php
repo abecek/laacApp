@@ -32,7 +32,7 @@ final class AccountSupportTicketThread extends Component
      */
     public array $attachmentFiles = [];
 
-    public string $captchaResponse = '';
+    public string $humanChallengeToken = '';
 
     public ?string $statusMessage = null;
 
@@ -69,6 +69,7 @@ final class AccountSupportTicketThread extends Component
                 attachmentFiles: $this->attachmentFiles,
                 publicUser: $user,
                 ipAddress: request()->ip(),
+                humanChallengeToken: $this->humanChallengeToken,
             ));
         } catch (ValidationException $exception) {
             $this->setErrorBag($exception->validator->errors());
@@ -86,6 +87,9 @@ final class AccountSupportTicketThread extends Component
             $this->dispatch('account-support-thread-feedback');
 
             return;
+        } finally {
+            $this->humanChallengeToken = '';
+            $this->dispatch('human-challenge-reset', purpose: 'support-ticket-reply-account');
         }
 
         $this->replyBody = '';
@@ -207,7 +211,6 @@ final class AccountSupportTicketThread extends Component
             'allowsAttachments' => $supportConfig->attachmentsEnabled(),
             'attachmentMaxFiles' => $supportConfig->attachmentMaxFiles(),
             'attachmentMaxFileSizeKilobytes' => $supportConfig->attachmentMaxFileSizeKilobytes(),
-            'captchaEnabled' => $supportConfig->captchaEnabled(),
             'canReply' => ! $ticket->status->blocksReplies(),
             'showAdminNickname' => $supportConfig->publicThreadShowsAdminNickname(),
             'editableMessageId' => $this->editableMessageId($ticket, $supportConfig),

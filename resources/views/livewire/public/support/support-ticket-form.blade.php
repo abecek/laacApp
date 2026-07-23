@@ -3,7 +3,6 @@
     /** @var int $attachmentMaxFiles */
     /** @var int $attachmentMaxFileSizeKilobytes */
     /** @var array<string, string> $categoryOptions */
-    /** @var bool $captchaEnabled */
     /** @var bool $isAuthenticatedUser */
 @endphp
 
@@ -27,7 +26,8 @@
                             {{ $ticketReference }}
                         </a>
                     @else
-                        <span class="font-semibold">{{ $ticketReference }}</span>
+                        <span class="font-semibold">{{ $ticketReference }}</span><br>
+                        Please save this reference number. You may need it when contacting Support about this request.
                     @endif
                 </p>
             @endif
@@ -230,20 +230,12 @@
             @enderror
         </div>
 
-        <div class="rounded border border-dashed border-stone-700 bg-stone-950/60 p-4 text-sm text-stone-400">
-            <h2 class="font-semibold text-stone-200">CAPTCHA Placeholder</h2>
-            <p class="mt-2">
-                CAPTCHA integration is prepared at the backend boundary. Rate limiting protects ticket creation even
-                before a provider is enabled.
-            </p>
-
-            @if ($captchaEnabled)
-                <input type="hidden" wire:model="captchaResponse">
-                @error('captchaResponse')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
-                @enderror
-            @endif
-        </div>
+        <x-human-challenge
+            :purpose="$isAuthenticatedUser
+                ? \App\Domain\Security\HumanChallengePurpose::SupportTicketCreateAccount
+                : \App\Domain\Security\HumanChallengePurpose::SupportTicketCreateGuest"
+            livewire
+        />
 
         <div class="flex items-center gap-3">
             <button

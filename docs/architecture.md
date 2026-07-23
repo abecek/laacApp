@@ -307,3 +307,11 @@ and keeps stable admin URLs, as documented in `docs/admin.md`.
 ## Configuration
 
 The Configuration context will manage non-secret application settings in the `app` database in a later milestone. Credentials, SMTP passwords, database passwords, API keys, and other secrets must remain in environment variables and must not be moved into the database or admin UI.
+
+## Human Challenge Boundary
+
+Public and admin anti-bot checks use a provider-neutral Security boundary. Form code supplies only a token and a typed purpose to
+`VerifyHumanChallenge`; infrastructure owns vendor communication. The current Turnstile adapter validates Cloudflare's
+result, action, and hostname server-side. `disabled` is an explicit bypass and renders no UI. `captcha` reserves a future
+adapter and currently renders inactive placeholders only. Provider secrets remain environment-only, and operational
+logs must never contain challenge tokens or secrets. See `docs/human-challenge.md`.

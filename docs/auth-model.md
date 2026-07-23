@@ -9,8 +9,8 @@ email confirmation, and guest password reset. Milestone 5.7/5.8 adds public `Ser
 Milestone 5.9/5.10 added versioned required agreement storage and the post-login agreement gate. Milestone 5.8 extended
 that foundation with modal review enforcement and required/optional agreement grouping. Later milestones added the
 Filament admin boundary, support ticket handling, recovery-key lifecycle and emergency email change, security reports,
-external-security-reporter isolation, and manual suspension. Active CAPTCHA, 2FA, automatic security holds, and real
-TFS account synchronization are still not implemented.
+external-security-reporter isolation, manual suspension, and optional Cloudflare Turnstile. CAPTCHA, 2FA, automatic
+security holds, and real TFS account synchronization are still not implemented.
 
 ## Identity Boundaries
 
@@ -571,7 +571,7 @@ in the inventory because their confidentiality depends on protecting and safely 
 
 The current auth foundation does not include:
 
-- active CAPTCHA integration
+- a CAPTCHA provider adapter; Turnstile is available through the shared human-challenge boundary
 - 2FA enrollment or challenge screens
 - recovery-key password reset or full account takeover recovery beyond delayed key rotation and emergency email change
 - automatic temporary account restrictions after security reports beyond manual admin suspension

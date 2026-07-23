@@ -10,7 +10,10 @@ use App\Application\Auth\PublicAuthRateLimiter;
 use App\Application\Auth\Validation\PublicAccountFieldRules;
 use App\Application\Consent\Data\RequiredAgreementData;
 use App\Application\Consent\RequiredAgreementResolver;
+use App\Application\Security\VerifyHumanChallenge;
 use App\Domain\Consent\AgreementKey;
+use App\Domain\Security\HumanChallengePurpose;
+use App\Livewire\Concerns\HandlesHumanChallenge;
 use App\Livewire\Public\Concerns\HandlesSearchableCountries;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
@@ -20,6 +23,7 @@ use Livewire\Component;
  */
 final class RegistrationForm extends Component
 {
+    use HandlesHumanChallenge;
     use HandlesSearchableCountries;
 
     public string $nickname = '';
@@ -119,8 +123,11 @@ final class RegistrationForm extends Component
     /**
      * Submit the form through the application registration action, leaving email activation for later.
      */
-    public function register(RegisterPublicUser $registerPublicUser, PublicAuthRateLimiter $rateLimiter): void
-    {
+    public function register(
+        RegisterPublicUser $registerPublicUser,
+        PublicAuthRateLimiter $rateLimiter,
+        VerifyHumanChallenge $challengeVerifier,
+    ): void {
         $this->rateLimitMessage = null;
 
         try {
@@ -130,6 +137,8 @@ final class RegistrationForm extends Component
 
             return;
         }
+
+        $this->verifyHumanChallenge($challengeVerifier, HumanChallengePurpose::Registration);
 
         $registerPublicUser->register([
             'nickname' => $this->nickname,

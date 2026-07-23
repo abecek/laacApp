@@ -7,6 +7,12 @@ use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
 use Monolog\Processor\PsrLogMessageProcessor;
 
+$securityOperationsLoggingEnabled = filter_var(
+    env('SECURITY_OPERATIONS_LOG_ENABLED', true),
+    FILTER_VALIDATE_BOOL,
+    FILTER_NULL_ON_FAILURE,
+) ?? true;
+
 return [
 
     /*
@@ -37,6 +43,8 @@ return [
         'channel' => env('LOG_DEPRECATIONS_CHANNEL', 'null'),
         'trace' => env('LOG_DEPRECATIONS_TRACE', false),
     ],
+
+    'security_operations_enabled' => $securityOperationsLoggingEnabled,
 
     /*
     |--------------------------------------------------------------------------
@@ -101,6 +109,16 @@ return [
             'path' => storage_path('logs/content-operations.log'),
             'level' => env('CONTENT_OPERATIONS_LOG_LEVEL', 'info'),
             'replace_placeholders' => true,
+        ],
+
+        'security_operations' => $securityOperationsLoggingEnabled ? [
+            'driver' => 'single',
+            'path' => storage_path('logs/security-operations.log'),
+            'level' => env('SECURITY_OPERATIONS_LOG_LEVEL', 'warning'),
+            'replace_placeholders' => true,
+        ] : [
+            'driver' => 'monolog',
+            'handler' => NullHandler::class,
         ],
 
         'slack' => [

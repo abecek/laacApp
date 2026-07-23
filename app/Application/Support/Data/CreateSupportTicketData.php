@@ -21,7 +21,7 @@ final readonly class CreateSupportTicketData
         public ?int $gamePositionY,
         public ?int $gamePositionZ,
         public array $attachmentFiles,
-        public ?string $captchaResponse,
+        public ?string $humanChallengeToken,
         public ?string $ipAddress,
         public ?string $userAgent,
     ) {}

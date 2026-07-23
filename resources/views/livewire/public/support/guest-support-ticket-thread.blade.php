@@ -1,7 +1,6 @@
 @php
     /** @var \App\Models\Support\SupportTicket $ticket */
     /** @var bool $canReply */
-    /** @var bool $captchaEnabled */
     /** @var bool $showAdminNickname */
     /** @var string $threadToken */
     $replyBlockedStatusLabel = \Illuminate\Support\Str::headline($ticket->status->value);
@@ -115,20 +114,10 @@
                 @enderror
             </label>
 
-            <div class="rounded border border-dashed border-stone-700 bg-stone-950/60 p-4 text-sm text-stone-400">
-                <h3 class="font-semibold text-stone-200">CAPTCHA Placeholder</h3>
-                <p class="mt-2">
-                    CAPTCHA integration is prepared at the backend boundary. Rate limiting protects ticket replies even
-                    before a provider is enabled.
-                </p>
-
-                @if ($captchaEnabled)
-                    <input type="hidden" wire:model="captchaResponse">
-                    @error('captchaResponse')
-                        <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
-                    @enderror
-                @endif
-            </div>
+            <x-human-challenge
+                :purpose="\App\Domain\Security\HumanChallengePurpose::SupportTicketReplyGuest"
+                livewire
+            />
 
             <button
                 class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"

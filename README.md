@@ -22,6 +22,8 @@ The current application includes:
   SEO/sitemap integration, dedicated permissions, and audit events;
 - scheduled recovery-key activation, login-history retention, support auto-close, and attachment retention;
 - scheduled, idempotent normalization of due CMS entries with content-operations logging;
+- provider-neutral human challenges with disabled, future-CAPTCHA placeholder, and server-verified Cloudflare Turnstile
+  modes;
 - separate `app` and `game` database connections. Real TFS provisioning and game-account synchronization remain
   intentionally deferred.
 
@@ -74,6 +76,10 @@ bin/composer check-platform-reqs
 - Redis host port: `6379`
 
 Redis is the default local session, cache, and queue backend. Mail delivery is captured by Mailpit.
+
+Human challenges default to `disabled`. Set `HUMAN_CHALLENGE_PROVIDER=turnstile` and configure the Turnstile keys and
+hostname allowlist to enable active protection. The `captcha` option only renders development placeholders because a
+CAPTCHA adapter is not implemented yet. See [Human Challenge Providers](docs/human-challenge.md).
 
 ## Quick Start
 

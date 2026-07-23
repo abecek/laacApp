@@ -15,6 +15,9 @@ use App\Application\Auth\PublicAuthConfiguration;
 use App\Application\Consent\AcceptRequiredAgreements;
 use App\Application\Consent\Data\RequiredAgreementData;
 use App\Application\Consent\RequiredAgreementResolver;
+use App\Application\Security\VerifyHumanChallenge;
+use App\Domain\Security\HumanChallengePurpose;
+use App\Livewire\Concerns\HandlesHumanChallenge;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
@@ -24,6 +27,8 @@ use Livewire\Component;
  */
 final class LoginForm extends Component
 {
+    use HandlesHumanChallenge;
+
     public string $identifier = '';
 
     public string $password = '';
@@ -91,8 +96,10 @@ final class LoginForm extends Component
     /**
      * Authenticate through the application action and redirect after the session is regenerated.
      */
-    public function login(LoginPublicUser $loginPublicUser): void
-    {
+    public function login(
+        LoginPublicUser $loginPublicUser,
+        VerifyHumanChallenge $challengeVerifier,
+    ): void {
         $this->errorMessage = null;
         $this->needsActivation = false;
         $this->needsAgreements = false;
@@ -104,6 +111,8 @@ final class LoginForm extends Component
             'identifier' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string', 'max:255'],
         ]);
+
+        $this->verifyHumanChallenge($challengeVerifier, HumanChallengePurpose::Login);
 
         try {
             $loginPublicUser->login(

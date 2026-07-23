@@ -56,13 +56,7 @@
             @enderror
         </label>
 
-        <div class="rounded border border-dashed border-stone-700 bg-stone-950/60 p-4 text-sm text-stone-400">
-            <h2 class="font-semibold text-stone-200">CAPTCHA Placeholder</h2>
-            <p class="mt-2">
-                CAPTCHA integration will be added before this recovery flow is exposed broadly. Rate limiting protects
-                submissions until a provider is enabled.
-            </p>
-        </div>
+        <x-human-challenge :purpose="\App\Domain\Security\HumanChallengePurpose::RecoveryKeyEmailChange" livewire />
 
         <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
             <a class="text-sm font-medium text-amber-300 transition hover:text-amber-200" href="{{ public_route('login.show') }}">

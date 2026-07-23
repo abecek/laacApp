@@ -49,7 +49,8 @@ class PublicRecoveryKeyEmailChangeTest extends TestCase
             ->assertDontSee('Account email or nickname')
             ->assertSee('maxlength="29"', false)
             ->assertSee('Recovery key')
-            ->assertSee('CAPTCHA Placeholder');
+            ->assertDontSee('CAPTCHA Placeholder')
+            ->assertDontSee('challenges.cloudflare.com');
     }
 
     public function test_recovery_key_can_change_email_without_creating_security_ticket(): void

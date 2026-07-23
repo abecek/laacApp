@@ -41,7 +41,7 @@ final class SupportTicketForm extends Component
      */
     public array $attachmentFiles = [];
 
-    public string $captchaResponse = '';
+    public string $humanChallengeToken = '';
 
     public ?string $statusMessage = null;
 
@@ -77,7 +77,6 @@ final class SupportTicketForm extends Component
             'attachmentMaxFiles' => $supportConfig->attachmentMaxFiles(),
             'attachmentMaxFileSizeKilobytes' => $supportConfig->attachmentMaxFileSizeKilobytes(),
             'categoryOptions' => $this->categoryOptions(),
-            'captchaEnabled' => $supportConfig->captchaEnabled(),
             'isAuthenticatedUser' => $this->isAccountMode() && auth()->check(),
         ]);
     }
@@ -111,6 +110,8 @@ final class SupportTicketForm extends Component
             $this->dispatch('support-ticket-feedback');
 
             return;
+        } finally {
+            $this->resetHumanChallenge('support-ticket-create-'.$this->mode);
         }
 
         $this->finishSuccessfulSubmission($ticket);
@@ -166,7 +167,6 @@ final class SupportTicketForm extends Component
         $this->gamePositionY = '';
         $this->gamePositionZ = '';
         $this->attachmentFiles = [];
-        $this->captchaResponse = '';
         $this->category = SupportTicketCategoryKey::General->value;
 
         if (! $this->isAccountMode()) {
@@ -194,7 +194,7 @@ final class SupportTicketForm extends Component
             gamePositionY: $this->nullableInteger($this->gamePositionY),
             gamePositionZ: $this->nullableInteger($this->gamePositionZ),
             attachmentFiles: $this->attachmentFiles,
-            captchaResponse: $this->emptyToNull($this->captchaResponse),
+            humanChallengeToken: $this->emptyToNull($this->humanChallengeToken),
             ipAddress: request()->ip(),
             userAgent: request()->userAgent(),
         );
@@ -215,6 +215,12 @@ final class SupportTicketForm extends Component
     private function isAccountMode(): bool
     {
         return $this->mode === 'account';
+    }
+
+    private function resetHumanChallenge(string $purpose): void
+    {
+        $this->humanChallengeToken = '';
+        $this->dispatch('human-challenge-reset', purpose: $purpose);
     }
 
     private function emptyToNull(string $value): ?string

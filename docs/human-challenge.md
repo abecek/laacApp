@@ -1,0 +1,127 @@
+# Human Challenge Providers
+
+Milestone 9.6 adds a provider-neutral human-challenge boundary and a complete Cloudflare Turnstile integration. The
+same boundary protects public and admin login, registration, password-reset requests, verification-email resends,
+recovery-key email changes, support ticket creation, and public or guest support replies.
+
+## Provider Selection
+
+Choose one global mode with `HUMAN_CHALLENGE_PROVIDER`:
+
+- `disabled` renders no challenge section and intentionally skips challenge verification;
+- `turnstile` renders Cloudflare Turnstile and requires successful server-side verification;
+- `captcha` keeps the existing CAPTCHA placeholders visible for future provider development.
+
+`captcha` is not an active security control. No CAPTCHA provider or server-side CAPTCHA verification is implemented yet.
+Use `disabled` if placeholders should not be rendered, or `turnstile` when active bot protection is required. Backend
+rate limits remain active independently of the selected mode.
+
+## Turnstile Configuration
+
+```dotenv
+HUMAN_CHALLENGE_PROVIDER=turnstile
+HUMAN_CHALLENGE_PROTECTED_PURPOSES=admin-login,login,registration,password-reset-request,email-verification-resend,recovery-key-email-change,support-ticket-create-guest,support-ticket-reply-guest
+TURNSTILE_TESTING_ENABLED=false
+TURNSTILE_SITEVERIFY_URL=https://challenges.cloudflare.com/turnstile/v0/siteverify
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+TURNSTILE_ALLOWED_HOSTNAMES=laac.test
+TURNSTILE_CONNECT_TIMEOUT_SECONDS=2
+TURNSTILE_TIMEOUT_SECONDS=5
+SECURITY_OPERATIONS_LOG_ENABLED=true
+SECURITY_OPERATIONS_LOG_LEVEL=warning
+```
+
+`HUMAN_CHALLENGE_PROTECTED_PURPOSES` is the comma-separated allowlist used by both widget rendering and server-side
+enforcement. Supported values are:
+
+- `admin-login`
+- `login`
+- `registration`
+- `password-reset-request`
+- `email-verification-resend`
+- `recovery-key-email-change`
+- `support-ticket-create-guest`
+- `support-ticket-create-account`
+- `support-ticket-reply-guest`
+- `support-ticket-reply-account`
+
+The default protects both login boundaries plus anonymous and sensitive account-recovery operations. The admin login
+keeps Filament's existing rate limit and requires the challenge only for the initial credential step, not again during
+a subsequent multi-factor challenge. Authenticated support creation and replies remain protected by authentication,
+authorization, and support rate limits, so their two purposes are available but disabled by default. Add either value
+to the allowlist when a deployment wants Turnstile there as well. An empty value disables challenge rendering and
+enforcement for every purpose without changing the selected provider.
+
+### Cloudflare dashboard setup
+
+1. Open **Turnstile** in the Cloudflare dashboard and select **Add widget**.
+2. Enter a descriptive name and choose **Managed** mode.
+3. Add the hostname that serves LAAC, for example `laac.test` locally and the real domain in production. Enter only the
+   hostname, without `https://`, a port, or a path.
+4. Create the widget and copy its **Site Key** to `TURNSTILE_SITE_KEY` and **Secret Key** to
+   `TURNSTILE_SECRET_KEY`.
+5. Put the same permitted hostnames in the comma-separated `TURNSTILE_ALLOWED_HOSTNAMES` value, enable
+   `HUMAN_CHALLENGE_PROVIDER=turnstile`, and clear a deployed Laravel configuration cache if one is used.
+
+Use separate widgets and keys for development, staging, and production. The Siteverify URL normally stays at its
+default; `TURNSTILE_SITEVERIFY_URL` exists for controlled infrastructure overrides and must remain a valid HTTPS URL.
+
+### Local development with Cloudflare test keys
+
+Cloudflare does not need to accept `laac.test` in Hostname Management when its official test keys are used. Configure:
+
+```dotenv
+HUMAN_CHALLENGE_PROVIDER=turnstile
+TURNSTILE_TESTING_ENABLED=true
+TURNSTILE_SITE_KEY=1x00000000000000000000AA
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+TURNSTILE_ALLOWED_HOSTNAMES=laac.test
+```
+
+Testing mode accepts only a successful Siteverify response explicitly marked by Cloudflare as produced with a testing
+key. It is rejected outside Laravel's `local` and `testing` environments. Never enable it or use test keys in staging or
+production; they provide predictable test behavior, not bot protection.
+
+`TURNSTILE_ALLOWED_HOSTNAMES` is a server-side allowlist and must match the hostname returned by Cloudflare. Do not
+commit production keys. Cloudflare's documented test keys may be used locally and in automated environments.
+
+Turnstile tokens are verified against Cloudflare Siteverify for every protected submission. LAAC checks `success`, the
+form-specific action, and the response hostname. Tokens are never stored or logged. Provider rejection and availability
+failures are recorded in `storage/logs/security-operations.log` with the purpose, safe response metadata, and correlation
+ID; secrets and submitted tokens are excluded.
+
+### Security operations logging
+
+Successful challenge verification is not logged. A missing or empty token is rejected locally as a validation error and
+is not logged either. The security operations channel records only:
+
+- provider rejection as `warning`, including the purpose and safe response metadata;
+- provider unavailability or an invalid provider response as `error`, including the purpose and exception class.
+
+`SECURITY_OPERATIONS_LOG_LEVEL` is the minimum Monolog severity written to
+`storage/logs/security-operations.log`. Supported levels, from least to most severe, are `debug`, `info`, `notice`,
+`warning`, `error`, `critical`, `alert`, and `emergency`. The default `warning` records both rejection and availability
+failures. Setting the level to `error` suppresses ordinary rejected challenges while retaining provider failures.
+
+Set the explicit switch to disable the entire channel:
+
+```dotenv
+SECURITY_OPERATIONS_LOG_ENABLED=false
+```
+
+When disabled, LAAC routes the `security_operations` channel to a null handler. No records from this channel are written,
+and `SECURITY_OPERATIONS_LOG_LEVEL` is ignored. Use this switch instead of unsupported values such as `off` or relying
+on an artificially high severity threshold. After changing either logging setting in an environment with cached Laravel
+configuration, run `bin/artisan config:clear`.
+
+The browser widget uses explicit rendering because several protected forms are Livewire components. It uses responsive
+layout and Cloudflare's automatic light/dark theme selection. A consumed, expired, or rejected widget is reset before
+the user retries.
+
+## Future CAPTCHA Adapter
+
+The application layer depends on `HumanChallengeVerifierInterface`, while the current infrastructure adapter is
+`CloudflareTurnstileVerifier`. A future CAPTCHA implementation should add its own adapter and provider-specific public
+configuration without leaking vendor response formats into registration or support code. Until that work exists, the
+`captcha` mode remains deliberately non-functional and clearly labels its placeholders as inactive.

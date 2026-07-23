@@ -30,6 +30,13 @@ The path resolver trims whitespace, removes leading and trailing slashes, falls 
 accepts only a single path segment containing letters, numbers, underscores, or dashes. A hidden admin path is only a
 convenience and obscurity layer. Real access control comes from the admin guard, admin status, and ACL checks.
 
+The shared human-challenge boundary also supports the `admin-login` purpose, enabled in the default protected-purpose
+allowlist. With `HUMAN_CHALLENGE_PROVIDER=turnstile`, the Filament credential form requires server-verified Turnstile
+before checking the admin password. Filament's existing five-attempt login limiter remains active independently. The
+challenge is not requested a second time when a valid credential flow advances to a configured MFA step. Removing
+`admin-login` from `HUMAN_CHALLENGE_PROTECTED_PURPOSES` disables only this challenge and does not weaken the remaining
+admin authentication checks.
+
 Filament also registers the panel root, such as `/admin` or `/secretAdmin`. LAAC treats the dashboard URL as
 `/{ADMIN_PANEL_PATH}/dashboard` and leaves the root redirect behavior to Filament.
 

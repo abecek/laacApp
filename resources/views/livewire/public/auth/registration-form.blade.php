@@ -59,6 +59,8 @@
                         outline-none transition focus:border-amber-300"
                     type="text"
                     wire:model="nickname"
+                    x-on:input.capture="normalizeNicknameInput($el)"
+                    x-on:blur.capture="normalizeNicknameInput($el, true)"
                     autocomplete="username"
                 >
                 @error('nickname')
@@ -275,9 +277,7 @@
             </section>
         @endif
 
-        <div class="rounded border border-stone-700 bg-stone-950/70 p-3 text-sm text-stone-400">
-            CAPTCHA will be connected before public registration is enabled for production traffic.
-        </div>
+        <x-human-challenge :purpose="\App\Domain\Security\HumanChallengePurpose::Registration" livewire />
 
         <div class="flex items-center gap-3">
             <button

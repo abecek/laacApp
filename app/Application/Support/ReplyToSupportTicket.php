@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Application\Support;
 
 use App\Application\Admin\RecordAdminUserActivity;
+use App\Application\Security\VerifyHumanChallenge;
 use App\Application\Support\Data\ReplyToSupportTicketData;
 use App\Application\Support\Data\StoredSupportAttachmentData;
 use App\Domain\Auth\AdminUserActivityType;
+use App\Domain\Security\HumanChallengePurpose;
 use App\Domain\Support\SupportMessageAuthorType;
 use App\Domain\Support\SupportTicketEmailDeliveryStatus;
 use App\Domain\Support\SupportTicketPublicAccessMode;
@@ -35,6 +37,7 @@ class ReplyToSupportTicket
         private readonly StoreSupportAttachments $attachmentStore,
         private readonly SupportTicketNotificationSender $notificationSender,
         private readonly DatabaseManager $database,
+        private readonly VerifyHumanChallenge $challengeVerifier,
     ) {}
 
     /**
@@ -48,6 +51,15 @@ class ReplyToSupportTicket
     public function reply(ReplyToSupportTicketData $data): SupportTicketMessage
     {
         $this->validate($data);
+
+        if ($data->adminUser === null) {
+            $this->challengeVerifier->verify(
+                $data->humanChallengeToken,
+                $data->publicUser === null
+                    ? HumanChallengePurpose::SupportTicketReplyGuest
+                    : HumanChallengePurpose::SupportTicketReplyAccount,
+            );
+        }
 
         if ($data->publicUser !== null) {
             return $this->replyAsPublicUser($data);

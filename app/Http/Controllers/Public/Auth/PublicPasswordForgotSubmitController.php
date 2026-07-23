@@ -7,6 +7,8 @@ namespace App\Http\Controllers\Public\Auth;
 use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
 use App\Application\Auth\PublicAuthRateLimiter;
 use App\Application\Auth\RequestPublicUserPasswordReset;
+use App\Application\Security\VerifyHumanChallenge;
+use App\Domain\Security\HumanChallengePurpose;
 use App\Http\Controllers\Abstracts\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,9 +26,11 @@ final class PublicPasswordForgotSubmitController extends Controller
         Request $request,
         PublicAuthRateLimiter $rateLimiter,
         RequestPublicUserPasswordReset $passwordReset,
+        VerifyHumanChallenge $challengeVerifier,
     ): RedirectResponse {
         $validatedInput = Validator::make($request->all(), [
             'email' => ['required', 'string', 'email:rfc', 'max:255'],
+            'humanChallengeToken' => ['nullable', 'string', 'max:2048'],
         ])->validate();
 
         try {
@@ -34,6 +38,11 @@ final class PublicPasswordForgotSubmitController extends Controller
         } catch (PublicAuthRateLimitExceededException $exception) {
             return back()->withErrors(['email' => $exception->getMessage()])->withInput();
         }
+
+        $challengeVerifier->verify(
+            $validatedInput['humanChallengeToken'] ?? null,
+            HumanChallengePurpose::PasswordResetRequest,
+        );
 
         $message = $passwordReset->request((string) $validatedInput['email']);
 

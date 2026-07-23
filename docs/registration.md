@@ -4,8 +4,8 @@ Milestone 5.2 connects the public registration backend foundation to the public 
 Milestone 5.3 adds email verification, neutral resend, and backend rate limiting. Milestone 5.4 adds login/logout.
 Milestone 5.5 adds the public account dashboard and password management foundation. Milestone 8.0 adds the authenticated
 account security page and the first recovery-key lifecycle. Milestone 8.2 adds emergency email change with a recovery
-key. It is still not a complete production auth system because CAPTCHA, 2FA, full recovery-key account recovery, and
-real TFS provisioning are not implemented yet.
+key. Milestone 9.6 adds optional Cloudflare Turnstile protection. It is still not a complete production auth system
+because 2FA, full recovery-key account recovery, and real TFS provisioning are not implemented yet.
 
 ## Implemented
 
@@ -47,7 +47,9 @@ The current form collects:
 - optional phone prefix
 - optional phone number
 
-CAPTCHA is shown as a placeholder message only. It is not active yet.
+Human-challenge rendering follows `HUMAN_CHALLENGE_PROVIDER`. `disabled` shows nothing, `turnstile` provides an active
+widget with mandatory server verification, and `captcha` shows an explicitly inactive placeholder because CAPTCHA is
+not implemented yet. See `docs/human-challenge.md`.
 
 ## Agreement Acceptance
 
@@ -114,7 +116,7 @@ is not touched.
 
 ## Not Implemented Yet
 
-- CAPTCHA integration
+- CAPTCHA provider integration; Turnstile is implemented separately through the shared human-challenge boundary
 - real TFS account provisioning
 - 2FA enrollment
 - full recovery-key account recovery beyond emergency email change

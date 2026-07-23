@@ -40,6 +40,41 @@ class AuthValidationTest extends TestCase
         $this->assertArrayNotHasKey('password_confirmation', $validatedInput);
     }
 
+    public function test_public_user_registration_normalizes_nickname_before_unique_validation(): void
+    {
+        User::factory()->create(['nickname' => 'TakenKnight']);
+
+        try {
+            $this->publicUserValidator()->validate([
+                'nickname' => '  takenKnight  ',
+                'email' => 'normalized-nickname@example.com',
+                'password' => 'CorrectHorseBatteryStaple123!',
+                'password_confirmation' => 'CorrectHorseBatteryStaple123!',
+                'country_code' => 'PL',
+                'gender' => 'male',
+                'viewed_agreement_versions' => [1],
+                'accepted_agreement_versions' => [1],
+            ]);
+
+            $this->fail('The canonical duplicate nickname should be rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('nickname', $exception->errors());
+        }
+
+        $validatedInput = $this->publicUserValidator()->validate([
+            'nickname' => '  freshKnight  ',
+            'email' => 'fresh-nickname@example.com',
+            'password' => 'CorrectHorseBatteryStaple123!',
+            'password_confirmation' => 'CorrectHorseBatteryStaple123!',
+            'country_code' => 'PL',
+            'gender' => 'male',
+            'viewed_agreement_versions' => [1],
+            'accepted_agreement_versions' => [1],
+        ]);
+
+        $this->assertSame('FreshKnight', $validatedInput['nickname']);
+    }
+
     public function test_public_user_registration_validator_rejects_duplicate_identity_and_invalid_profile(): void
     {
         User::factory()->create([

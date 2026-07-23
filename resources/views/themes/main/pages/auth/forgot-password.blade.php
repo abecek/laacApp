@@ -52,16 +52,20 @@
             @enderror
         </label>
 
-        <div class="rounded border border-stone-700 bg-stone-950/70 p-3 text-sm text-stone-400">
-            CAPTCHA will be connected before public registration is enabled for production traffic.
-        </div>
+        <x-human-challenge :purpose="\App\Domain\Security\HumanChallengePurpose::PasswordResetRequest" />
 
-        <button
-            class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
-                transition hover:bg-amber-300"
-            type="submit"
-        >
-            Send Reset Link
-        </button>
+        <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <a class="text-sm font-medium text-amber-300 transition hover:text-amber-200" href="{{ public_route('login.show') }}">
+                Back
+            </a>
+
+            <button
+                class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
+                    transition hover:bg-amber-300"
+                type="submit"
+            >
+                Send Reset Link
+            </button>
+        </div>
     </form>
 </section>

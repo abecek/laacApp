@@ -24,5 +24,6 @@ final readonly class ReplyToSupportTicketData
         public ?User $publicUser = null,
         public ?AdminUser $adminUser = null,
         public ?string $ipAddress = null,
+        public ?string $humanChallengeToken = null,
     ) {}
 }

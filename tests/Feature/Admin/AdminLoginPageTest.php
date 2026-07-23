@@ -17,6 +17,7 @@ use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -91,6 +92,62 @@ class AdminLoginPageTest extends TestCase
         $this->assertAuthenticatedAs($adminUser, 'admin');
     }
 
+    public function test_admin_login_renders_turnstile_when_its_purpose_is_protected(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->configureAdminLoginTurnstile();
+
+        Livewire::test(AdminLogin::class)
+            ->assertSee('humanChallengeWidget')
+            ->assertSee('public-admin-login-site-key')
+            ->assertSee('admin-login');
+    }
+
+    public function test_protected_admin_login_requires_and_verifies_turnstile_before_authentication(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->seed(AdminRoleSeeder::class);
+        $this->configureAdminLoginTurnstile();
+
+        $adminUser = AdminUser::factory()->create([
+            'email' => 'turnstile-admin@example.com',
+            'password' => Hash::make('CorrectHorseBatteryStaple123!'),
+        ]);
+        $adminUser->roles()->attach($this->superAdminRole());
+
+        Livewire::test(AdminLogin::class)
+            ->fillForm([
+                'email' => 'turnstile-admin@example.com',
+                'password' => 'CorrectHorseBatteryStaple123!',
+            ])
+            ->call('authenticate')
+            ->assertHasErrors(['humanChallengeToken']);
+
+        $this->assertGuest('admin');
+
+        Http::fake([
+            'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response([
+                'success' => true,
+                'action' => 'admin-login',
+                'hostname' => 'laac.test',
+            ]),
+        ]);
+
+        Livewire::test(AdminLogin::class)
+            ->fillForm([
+                'email' => 'turnstile-admin@example.com',
+                'password' => 'CorrectHorseBatteryStaple123!',
+            ])
+            ->set('humanChallengeToken', 'admin-login-token')
+            ->call('authenticate')
+            ->assertHasNoErrors()
+            ->assertSet('humanChallengeToken', '')
+            ->assertRedirect('/admin/dashboard');
+
+        $this->assertAuthenticatedAs($adminUser, 'admin');
+        Http::assertSentCount(1);
+    }
+
     public function test_admin_login_response_ignores_panel_root_intended_url(): void
     {
         Filament::setCurrentPanel(Filament::getPanel('admin'));
@@ -162,5 +219,16 @@ class AdminLoginPageTest extends TestCase
         $request->session()->put('url.intended', $intendedUrl);
 
         return $request;
+    }
+
+    private function configureAdminLoginTurnstile(): void
+    {
+        config()->set([
+            'human-challenge.provider' => 'turnstile',
+            'human-challenge.protected_purposes' => ['admin-login'],
+            'human-challenge.turnstile.site_key' => 'public-admin-login-site-key',
+            'human-challenge.turnstile.secret_key' => 'private-admin-login-secret-key',
+            'human-challenge.turnstile.allowed_hostnames' => ['laac.test'],
+        ]);
     }
 }

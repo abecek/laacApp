@@ -8,9 +8,9 @@ return [
     | Public Registration
     |--------------------------------------------------------------------------
     |
-    | Public registration is rate limited at the backend boundary. CAPTCHA is
-    | still planned separately, but the rate limiter must protect the action
-    | regardless of frontend behavior.
+    | Public registration is rate limited at the backend boundary. The shared
+    | human-challenge provider can additionally enforce Turnstile, but the rate
+    | limiter must protect the action regardless of frontend behavior.
     |
     */
 

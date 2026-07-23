@@ -85,6 +85,16 @@ class PublicPasswordManagementTest extends TestCase
             ->assertSee(route('account.security'), false);
     }
 
+    public function test_forgot_password_page_has_back_link_to_login(): void
+    {
+        $this->withoutVite();
+
+        $this->get(route('password.request'))
+            ->assertOk()
+            ->assertSee('Back')
+            ->assertSee(route('login.show'), false);
+    }
+
     public function test_password_change_request_sends_confirmation_and_does_not_change_password_immediately(): void
     {
         Notification::fake();

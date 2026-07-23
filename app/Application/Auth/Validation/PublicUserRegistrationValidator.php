@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Auth\Validation;
 
+use App\Application\Auth\PublicNicknameNormalizer;
 use Illuminate\Contracts\Validation\Factory as ValidationFactory;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -16,6 +17,7 @@ class PublicUserRegistrationValidator
     public function __construct(
         private readonly ValidationFactory $validationFactory,
         private readonly PublicAccountFieldRules $fieldRules,
+        private readonly PublicNicknameNormalizer $nicknameNormalizer,
     ) {}
 
     /**
@@ -28,6 +30,10 @@ class PublicUserRegistrationValidator
      */
     public function validate(array $input): array
     {
+        if (is_string($input['nickname'] ?? null)) {
+            $input['nickname'] = $this->nicknameNormalizer->normalize($input['nickname']);
+        }
+
         $validatedInput = $this->validationFactory->make($input, [
             'nickname' => [
                 'required',

@@ -154,14 +154,6 @@ final readonly class SupportConfiguration
     }
 
     /**
-     * Decide whether the future CAPTCHA boundary should actively validate a submitted token.
-     */
-    public function captchaEnabled(): bool
-    {
-        return (bool) $this->config->get('support.captcha.enabled', false);
-    }
-
-    /**
      * Decide whether authenticated public users should see the replying admin nickname in support threads.
      */
     public function publicThreadShowsAdminNickname(): bool

@@ -16,6 +16,7 @@ use App\Application\Content\PublicPostReaderInterface;
 use App\Application\Content\SeoPageCatalog;
 use App\Application\Content\SystemSeoMetadataReaderInterface;
 use App\Domain\GameAccount\GameAccountProvisionerInterface;
+use App\Domain\Security\HumanChallengeVerifierInterface;
 use App\Domain\Theme\ThemeViewResolverInterface;
 use App\Http\Middleware\SetPublicLocale;
 use App\Infrastructure\Content\AgreementMediaReferenceSource;
@@ -29,6 +30,7 @@ use App\Infrastructure\Content\EloquentSystemSeoMetadataReader;
 use App\Infrastructure\Content\MediaLibraryReferenceSource;
 use App\Infrastructure\Content\SystemSeoPageProvider;
 use App\Infrastructure\GameAccount\NullGameAccountProvisioner;
+use App\Infrastructure\Security\CloudflareTurnstileVerifier;
 use App\Infrastructure\Theme\BladeThemeViewResolver;
 use App\Support\Correlation\CorrelationContext;
 use Illuminate\Auth\Events\Login;
@@ -69,6 +71,7 @@ class AppServiceProvider extends ServiceProvider
             $this->app->make(ContentSeoPageProvider::class),
         ]));
         $this->app->bind(GameAccountProvisionerInterface::class, NullGameAccountProvisioner::class);
+        $this->app->bind(HumanChallengeVerifierInterface::class, CloudflareTurnstileVerifier::class);
         $this->app->bind(ThemeViewResolverInterface::class, BladeThemeViewResolver::class);
     }
 

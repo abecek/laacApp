@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Filament\Auth;
 
 use App\Application\Admin\AdminActivityLogger;
+use App\Application\Security\VerifyHumanChallenge;
 use App\Domain\Auth\AdminUserStatus;
+use App\Domain\Security\HumanChallengePurpose;
+use App\Livewire\Concerns\HandlesHumanChallenge;
 use App\Models\AdminUser;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
@@ -27,10 +30,19 @@ use Throwable;
  */
 class AdminLogin extends Login
 {
+    use HandlesHumanChallenge;
+
     /**
      * @var array{status: 'danger'|'success', message: string}|null
      */
     public ?array $activationFeedback = null;
+
+    private VerifyHumanChallenge $challengeVerifier;
+
+    public function boot(VerifyHumanChallenge $challengeVerifier): void
+    {
+        $this->challengeVerifier = $challengeVerifier;
+    }
 
     public function mount(): void
     {
@@ -69,12 +81,32 @@ class AdminLogin extends Login
     }
 
     /**
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    public function form(Schema $schema): Schema
+    {
+        $schema = parent::form($schema);
+
+        return $schema
+            ->components([
+                ...$schema->getComponents(),
+                View::make('filament.theme.admin.auth.human-challenge'),
+            ]);
+    }
+
+    /**
      * Authenticate admins while surfacing a specific message for pending activation identities.
      *
      * @throws Throwable
      */
     public function authenticate(): ?LoginResponse
     {
+        $data = $this->form->getState();
+
+        if (blank($this->userUndertakingMultiFactorAuthentication)) {
+            $this->verifyHumanChallenge($this->challengeVerifier, HumanChallengePurpose::AdminLogin);
+        }
+
         try {
             $this->rateLimit(5);
         } catch (TooManyRequestsException $exception) {
@@ -83,7 +115,6 @@ class AdminLogin extends Login
             return null;
         }
 
-        $data = $this->form->getState();
         $credentials = $this->getCredentialsFromFormData($data);
         $remember = $data['remember'] ?? false;
         $timeboxDuration = (int) config('auth.timebox_duration', 200_000);

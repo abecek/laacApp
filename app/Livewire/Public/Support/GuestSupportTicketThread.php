@@ -25,7 +25,7 @@ final class GuestSupportTicketThread extends Component
 
     public string $replyBody = '';
 
-    public string $captchaResponse = '';
+    public string $humanChallengeToken = '';
 
     public ?string $statusMessage = null;
 
@@ -48,6 +48,7 @@ final class GuestSupportTicketThread extends Component
                 ticket: $this->ticket(),
                 body: $this->replyBody,
                 ipAddress: request()->ip(),
+                humanChallengeToken: $this->humanChallengeToken,
             ));
         } catch (ValidationException $exception) {
             $this->setErrorBag($exception->validator->errors());
@@ -65,6 +66,9 @@ final class GuestSupportTicketThread extends Component
             $this->dispatch('guest-support-thread-feedback');
 
             return;
+        } finally {
+            $this->humanChallengeToken = '';
+            $this->dispatch('human-challenge-reset', purpose: 'support-ticket-reply-guest');
         }
 
         $this->replyBody = '';
@@ -85,7 +89,6 @@ final class GuestSupportTicketThread extends Component
         return view('livewire.public.support.guest-support-ticket-thread', [
             'ticket' => $ticket,
             'canReply' => ! $ticket->status->blocksReplies(),
-            'captchaEnabled' => $supportConfig->captchaEnabled(),
             'showAdminNickname' => $supportConfig->publicThreadShowsAdminNickname(),
             'threadToken' => $this->threadToken,
         ]);

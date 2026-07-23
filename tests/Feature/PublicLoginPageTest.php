@@ -15,6 +15,7 @@ use Database\Seeders\AgreementSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -64,6 +65,56 @@ class PublicLoginPageTest extends TestCase
         $this->assertDatabaseHas('users_login_events', [
             'user_id' => $user->getKey(),
         ]);
+    }
+
+    public function test_login_page_renders_turnstile_when_login_is_protected(): void
+    {
+        $this->withoutVite();
+        $this->configureLoginTurnstile();
+
+        $this->get(route('login.show'))
+            ->assertOk()
+            ->assertSee('humanChallengeWidget')
+            ->assertSee('public-login-site-key')
+            ->assertSee('login');
+    }
+
+    public function test_protected_login_requires_and_verifies_turnstile_before_authentication(): void
+    {
+        $user = $this->activeUser([
+            'email' => 'turnstile-login@example.com',
+        ]);
+        $this->configureLoginTurnstile();
+
+        Livewire::test(LoginForm::class)
+            ->set('identifier', 'turnstile-login@example.com')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->call('login')
+            ->assertHasErrors(['humanChallengeToken']);
+
+        $this->assertGuest();
+        $this->assertDatabaseMissing('users_login_events', [
+            'user_id' => $user->getKey(),
+        ]);
+
+        Http::fake([
+            'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response([
+                'success' => true,
+                'action' => 'login',
+                'hostname' => 'laac.test',
+            ]),
+        ]);
+
+        Livewire::test(LoginForm::class)
+            ->set('identifier', 'turnstile-login@example.com')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->set('humanChallengeToken', 'login-token')
+            ->call('login')
+            ->assertRedirect(route('account.dashboard'))
+            ->assertSet('humanChallengeToken', '');
+
+        $this->assertAuthenticatedAs($user);
+        Http::assertSentCount(1);
     }
 
     public function test_public_session_configuration_is_normalized(): void
@@ -421,6 +472,17 @@ class PublicLoginPageTest extends TestCase
             'password' => Hash::make('CorrectHorseBatteryStaple123!'),
             'status' => PublicUserStatus::Active,
             ...$overrides,
+        ]);
+    }
+
+    private function configureLoginTurnstile(): void
+    {
+        config()->set([
+            'human-challenge.provider' => 'turnstile',
+            'human-challenge.protected_purposes' => ['login'],
+            'human-challenge.turnstile.site_key' => 'public-login-site-key',
+            'human-challenge.turnstile.secret_key' => 'private-login-secret-key',
+            'human-challenge.turnstile.allowed_hostnames' => ['laac.test'],
         ]);
     }
 }

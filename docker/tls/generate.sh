@@ -116,18 +116,25 @@ verify_https() {
     attempt=1
 
     while [ "${attempt}" -le 15 ]; do
-        if curl --fail --silent --show-error \
+        if curl --fail --silent \
             --cacert "${CA_CERTIFICATE}" \
-            "https://${DOMAIN}/__laac/health" >/dev/null; then
+            "https://${DOMAIN}/__laac/health" >/dev/null 2>&1; then
             echo "HTTPS health check passed for https://${DOMAIN}."
 
             return
+        fi
+
+        if [ "${attempt}" -eq 1 ]; then
+            echo "Waiting for Nginx and PHP-FPM to become ready..."
         fi
 
         attempt=$((attempt + 1))
         sleep 2
     done
 
+    curl --fail --silent --show-error \
+        --cacert "${CA_CERTIFICATE}" \
+        "https://${DOMAIN}/__laac/health" >/dev/null || true
     echo "HTTPS did not become ready at https://${DOMAIN}." >&2
     exit 1
 }

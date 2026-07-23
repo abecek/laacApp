@@ -28,7 +28,7 @@ services:
         aliases:
           - laac.test
     healthcheck:
-      test: ["CMD", "wget", "--no-check-certificate", "--spider", "--quiet", "https://localhost/__laac/health"]
+      test: ["CMD", "wget", "--no-check-certificate", "--spider", "--quiet", "https://127.0.0.1/__laac/health"]
       interval: 10s
       timeout: 5s
       retries: 6

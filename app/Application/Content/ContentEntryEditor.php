@@ -137,6 +137,7 @@ final readonly class ContentEntryEditor
             }
 
             $entry->translations()->whereNotIn('locale', $keptLocales)->delete();
+            $entry->touch();
 
             return $entry->fresh(['translations', 'category.translations']) ?? $entry;
         });

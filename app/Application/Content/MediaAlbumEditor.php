@@ -92,6 +92,7 @@ final readonly class MediaAlbumEditor
         }
 
         $asset->albums()->sync($validatedIds);
+        $asset->touch();
         $this->activity->record(
             $actor,
             AdminUserActivityType::MediaAssetAlbumsSynced,
@@ -193,6 +194,7 @@ final readonly class MediaAlbumEditor
         });
 
         if ($changed > 0) {
+            $album->touch();
             $this->activity->record(
                 $actor,
                 $add ? AdminUserActivityType::MediaAlbumAssetsAdded : AdminUserActivityType::MediaAlbumAssetsRemoved,

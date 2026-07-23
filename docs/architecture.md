@@ -266,6 +266,13 @@ memberships without affecting other album contents. **Unfiled** is a query scope
 persistent album. Album membership does not participate in media usage discovery or deletion protection because it is
 organization rather than published content usage.
 
+The visual media picker is a reusable Filament field backed by `MediaAssetPickerCatalog`. Search terms, album scope,
+and page number are sent to small renderless server calls; only 48 read-only tile records enter the browser at once,
+instead of nesting the complete Media Library inside RichEditor state. The persisted field value remains the stable
+asset UUID. A selected-asset lookup is independent from the paginated query, while tile URLs are emitted only when a
+thumbnail variant exists. Upload remains a separate `StoreMediaAsset` write path and therefore keeps validation,
+storage abstraction, album assignment, permission checks, audit, and failure logging centralized.
+
 Seeded system-route identity remains code-owned even when admins edit its localized SEO copy. System SEO activation and
 indexability combine with the configured route allowlist to control public robots, canonical links, language alternates,
 and SEO Catalog eligibility without removing the underlying route.

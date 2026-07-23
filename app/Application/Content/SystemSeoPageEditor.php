@@ -50,6 +50,8 @@ final readonly class SystemSeoPageEditor
                 ])->save();
             }
 
+            $page->touch();
+
             return $page->fresh('translations') ?? $page;
         });
 

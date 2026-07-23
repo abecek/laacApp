@@ -44,6 +44,7 @@ final readonly class NavigationItemEditor
         $this->assertParent($validated, $item);
         $item = $this->persistItem($item, $validated, $type);
         $locales = $this->syncTranslations($item, $validated['translations']);
+        $item->touch();
         $this->recordSave($actor, $item, $validated, $type, $locales);
         $this->cache->clear();
 

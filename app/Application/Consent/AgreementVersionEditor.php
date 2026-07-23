@@ -88,6 +88,8 @@ final readonly class AgreementVersionEditor
             }
 
             $version->translations()->whereNotIn('locale', $keptLocales)->delete();
+            $version->touch();
+            $agreement->touch();
 
             return $version->fresh(['agreement', 'translations']) ?? $version;
         });
@@ -126,6 +128,7 @@ final readonly class AgreementVersionEditor
             'status' => AgreementStatus::Active,
             'published_at' => now(),
         ])->save();
+        $version->agreement->touch();
 
         $this->activity->record(
             $actor,

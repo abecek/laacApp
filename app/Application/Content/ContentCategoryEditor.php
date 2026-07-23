@@ -81,6 +81,7 @@ final readonly class ContentCategoryEditor
             }
 
             $category->translations()->whereNotIn('locale', $keptLocales)->delete();
+            $category->touch();
 
             return $category->fresh('translations') ?? $category;
         });

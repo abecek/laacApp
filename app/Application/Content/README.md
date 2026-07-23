@@ -30,6 +30,12 @@ media update permission. Bulk audit records retain only their album target and a
 The album edit UI is a nested Livewire adapter with paginated attached/available thumbnail grids; it delegates every
 membership mutation to `MediaAlbumEditor` and exposes read-only membership tiles to view-only administrators.
 
+Milestone 9.4.3 adds `MediaAssetPickerCatalog` as the reusable read boundary for visual asset selection. It performs
+debounced search, album/Unfiled filtering, and fixed-size server pagination without copying the catalog into the rich
+editor's Livewire payload. The picker receives thumbnail URLs only, keeps the selected UUID independent from the
+current result page, and leaves per-use alternative text outside library metadata. New uploads still pass through
+`StoreMediaAsset`, may receive album memberships, and are persisted only when the editor action is submitted.
+
 `ContentBodyPreviewRenderer` builds the homepage featured-news teaser from complete sanitized Body blocks. It keeps the
 full body out of the initial response when more blocks exist, while the ordinary plain excerpt remains available to
 archives and SEO fallback.

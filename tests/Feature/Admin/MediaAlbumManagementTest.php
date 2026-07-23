@@ -206,6 +206,30 @@ class MediaAlbumManagementTest extends TestCase
         $this->assertSame(['affected_asset_count' => 2], $removed->context);
     }
 
+    public function test_membership_changes_touch_album_and_asset_timestamps(): void
+    {
+        try {
+            Carbon::setTestNow('2026-07-23 14:00:00');
+            $admin = $this->superAdmin();
+            $album = MediaAlbum::query()->create(['name' => 'Timestamped album']);
+            $first = $this->storeAsset($admin, 'first-timestamp.png', 'First timestamp');
+            $second = $this->storeAsset($admin, 'second-timestamp.png', 'Second timestamp');
+            $albumTimestamp = $album->updated_at;
+            $assetTimestamp = $second->updated_at;
+            $editor = app(MediaAlbumEditor::class);
+
+            Carbon::setTestNow('2026-07-23 14:01:00');
+            $editor->addAssets($admin, $album, [(int) $first->getKey()]);
+            $this->assertTrue($album->refresh()->updated_at->greaterThan($albumTimestamp));
+
+            Carbon::setTestNow('2026-07-23 14:02:00');
+            $editor->syncAsset($admin, $second, [(int) $album->getKey()]);
+            $this->assertTrue($second->refresh()->updated_at->greaterThan($assetTimestamp));
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
     public function test_album_mutation_requires_media_update_permission(): void
     {
         $admin = $this->adminWithPermissions([AdminPermissionKey::ContentMediaView]);

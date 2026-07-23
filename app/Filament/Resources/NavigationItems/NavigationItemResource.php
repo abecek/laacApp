@@ -50,7 +50,7 @@ class NavigationItemResource extends Resource
 
     protected static ?string $navigationLabel = 'Navigation';
 
-    protected static ?int $navigationSort = 40;
+    protected static ?int $navigationSort = 30;
 
     public static function form(Schema $schema): Schema
     {

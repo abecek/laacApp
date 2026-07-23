@@ -240,6 +240,20 @@ separately paginated, searchable grid of unattached active assets; unnamed asset
 fallback. Add/remove operations update only the pivot relation, reuse `MediaAlbumEditor`, and keep the underlying asset,
 variants, storage objects, and published-content usages unchanged.
 
+Milestone 9.4.3 replaces the RichEditor library dropdown with a reusable visual picker in a wide modal. The picker
+shows 48 thumbnail-only tiles per page, uses a 300 ms debounced server-side search across display name, numeric ID, and
+UUID, and filters by a real album or the virtual **Unfiled** group. There is no fixed "most recent assets" ceiling.
+Unnamed images use `Image #ID`; full labels, dimensions, and MIME type remain available in the tile tooltip. The
+current UUID is presented separately and remains selected when search, filtering, or pagination moves it outside the
+visible result set.
+
+The modal separates existing-library selection from new upload. Uploads may receive a display name and album
+memberships and become the inserted selection only when the action is submitted, so cancelling the modal does not
+leave an orphaned asset. Alternative text remains a required per-document field outside both library name and album
+metadata. The grid supports keyboard selection and focus movement, responsive column counts, and Filament light/dark
+colors. Browsing and uploading continue to use `content.media.view` and `content.media.upload`; no picker-specific ACL
+or database schema was added.
+
 Cleanup is intentionally opt-in:
 
 ```dotenv

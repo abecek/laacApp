@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Admin;
 
+use App\Application\Content\ContentCategoryEditor;
 use App\Application\Content\ContentEntryEditor;
 use App\Application\Content\SeoPageCatalog as SeoPageCatalogReader;
+use App\Application\Content\SystemSeoPageEditor;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\AdminUserActivityType;
@@ -29,6 +31,7 @@ use App\Models\Auth\AdminRole;
 use App\Models\Auth\AdminUserActivityEvent;
 use App\Models\Content\ContentCategory;
 use App\Models\Content\ContentEntry;
+use App\Models\Content\MediaAlbum;
 use App\Models\Content\MediaAsset;
 use App\Models\Content\SeoPage;
 use Database\Seeders\AdminRoleSeeder;
@@ -39,6 +42,7 @@ use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\RichEditor\RichEditorTool;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -113,6 +117,35 @@ class ContentEditorResourceTest extends TestCase
         $audit = AdminUserActivityEvent::query()->latest('id')->firstOrFail();
         $this->assertStringNotContainsString('Safe body', (string) json_encode($audit->context));
         $this->get('/news/editor-created-news')->assertNotFound();
+    }
+
+    public function test_editing_news_and_changelog_content_updates_parent_timestamp(): void
+    {
+        $admin = $this->superAdmin();
+        $editor = app(ContentEntryEditor::class);
+
+        try {
+            foreach ([ContentType::News, ContentType::Changelog] as $index => $type) {
+                $createdAt = Carbon::parse('2026-07-23 11:00:00')->addMinutes($index * 10);
+                Carbon::setTestNow($createdAt);
+                $data = $this->entryData();
+                $data['type'] = $type->value;
+                $entry = $editor->save($admin, null, $data);
+                $originalTimestamp = $entry->updated_at;
+                Carbon::setTestNow($createdAt->copy()->addMinutes(5));
+                $data['translations']['en']['body'] = '<p>Updated localized content</p>';
+
+                $saved = $editor->save($admin, $entry, $data);
+
+                $this->assertTrue($saved->updated_at->greaterThan($originalTimestamp));
+                $this->assertSame(
+                    Carbon::now()->format('Y-m-d H:i:s'),
+                    $saved->updated_at->format('Y-m-d H:i:s'),
+                );
+            }
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_body_editor_exposes_source_action_and_applies_html_to_the_same_editor(): void
@@ -249,6 +282,7 @@ class ContentEditorResourceTest extends TestCase
         $this->withoutVite();
         Storage::fake('public');
         $this->actingAs($this->superAdmin(), 'admin');
+        $album = MediaAlbum::query()->create(['name' => 'Rich Editor uploads']);
         $data = $this->entryData();
         $data['status'] = ContentStatus::Published->value;
         $data['published_at'] = now()->subMinute()->format('Y-m-d H:i:s');
@@ -285,6 +319,8 @@ class ContentEditorResourceTest extends TestCase
             ->setActionData([
                 'file' => UploadedFile::fake()->image('release-map.jpg', 640, 360),
                 'display_name' => 'Release map',
+                'album_ids' => [$album->getKey()],
+                'selection_mode' => 'upload',
                 'alt' => 'Map showing the new release area',
             ])
             ->callMountedAction()
@@ -294,6 +330,7 @@ class ContentEditorResourceTest extends TestCase
         $asset = MediaAsset::query()->with('variants')->sole();
         $this->assertSame('Release map', $asset->display_name);
         $this->assertCount(1, $asset->variants);
+        $this->assertTrue($asset->albums()->whereKey($album)->exists());
         $component->set('data.translations.en.body', [
             'type' => 'doc',
             'content' => [
@@ -463,6 +500,50 @@ class ContentEditorResourceTest extends TestCase
             ->fillForm($entryData)
             ->call('create')
             ->assertHasFormErrors(['category_id']);
+    }
+
+    public function test_translation_edits_touch_category_and_seo_parent_records(): void
+    {
+        $admin = $this->superAdmin();
+
+        try {
+            Carbon::setTestNow('2026-07-23 13:00:00');
+            $categoryData = [
+                'type' => ContentType::News->value,
+                'is_active' => true,
+                'sort_order' => 10,
+                'translations' => [
+                    'en' => ['title' => 'Events', 'slug' => 'events', 'description' => 'Initial'],
+                    'pl' => ['title' => null, 'slug' => null, 'description' => null],
+                    'br' => ['title' => null, 'slug' => null, 'description' => null],
+                ],
+            ];
+            $categoryEditor = app(ContentCategoryEditor::class);
+            $category = $categoryEditor->save($admin, null, $categoryData);
+            $categoryTimestamp = $category->updated_at;
+            Carbon::setTestNow('2026-07-23 13:01:00');
+            $categoryData['translations']['en']['description'] = 'Updated description';
+            $category = $categoryEditor->save($admin, $category, $categoryData);
+            $this->assertTrue($category->updated_at->greaterThan($categoryTimestamp));
+
+            Carbon::setTestNow('2026-07-23 13:10:00');
+            $this->seed(SeoPageSeeder::class);
+            $page = SeoPage::query()->where('key', 'public.home')->firstOrFail();
+            $pageTimestamp = $page->updated_at;
+            Carbon::setTestNow('2026-07-23 13:11:00');
+            $page = app(SystemSeoPageEditor::class)->update($admin, $page, [
+                'is_active' => $page->is_active,
+                'is_indexable' => $page->is_indexable,
+                'translations' => [
+                    'en' => ['seo_title' => 'Updated home SEO', 'meta_description' => null],
+                    'pl' => ['seo_title' => null, 'meta_description' => null],
+                    'br' => ['seo_title' => null, 'meta_description' => null],
+                ],
+            ]);
+            $this->assertTrue($page->updated_at->greaterThan($pageTimestamp));
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_signed_preview_requires_admin_permission_and_is_never_indexable(): void

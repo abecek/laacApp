@@ -27,6 +27,7 @@ use Filament\Facades\Filament;
 use Filament\Forms\Components\RichEditor;
 use Filament\Schemas\Components\Component;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -113,6 +114,35 @@ class AgreementManagementTest extends TestCase
             'activity_type' => AdminUserActivityType::AgreementVersionUpdated->value,
             'target_id' => $version->getKey(),
         ], 'app');
+    }
+
+    public function test_editing_version_content_touches_version_and_parent_agreement(): void
+    {
+        Carbon::setTestNow('2026-07-23 10:00:00');
+
+        try {
+            $admin = $this->superAdmin();
+            $editor = app(AgreementVersionEditor::class);
+            $version = $editor->save($admin, null, $this->versionData());
+            $agreement = $version->agreement;
+            $originalVersionTimestamp = $version->updated_at;
+            $originalAgreementTimestamp = $agreement->updated_at;
+            Carbon::setTestNow('2026-07-23 10:05:00');
+            $data = $this->versionData();
+            $data['translations']['en']['body'] = '<p>Timestamp regression fix</p>';
+
+            $saved = $editor->save($admin, $version, $data);
+
+            $this->assertTrue($saved->updated_at->greaterThan($originalVersionTimestamp));
+            $this->assertTrue($agreement->refresh()->updated_at->greaterThan($originalAgreementTimestamp));
+            $this->assertSame('2026-07-23 10:05:00', $saved->updated_at->format('Y-m-d H:i:s'));
+            $this->assertSame(
+                '2026-07-23 10:05:00',
+                $agreement->updated_at->format('Y-m-d H:i:s'),
+            );
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_published_agreement_edit_requires_its_dedicated_permission(): void

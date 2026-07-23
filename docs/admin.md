@@ -470,6 +470,17 @@ searchable thumbnail grid of active unattached assets, including unnamed images 
 accepts display names, numeric IDs, and UUIDs. Administrators without `content.media.update` see the attached grid
 read-only.
 
+Milestone 9.4.3 replaces the RichEditor **Media Library image** dropdown with a wide visual picker. It searches on the
+server as the administrator types, filters by album or **Unfiled**, and paginates 48 compact thumbnail tiles at a time
+without a 500-asset cutoff. The selected image is shown in a persistent summary even when it is outside the current
+result page. Tiles expose their full name and image metadata in a tooltip and can be selected with mouse, touch, Enter,
+Space, or arrow-key focus movement. Only thumbnail variants are requested by the catalog.
+
+The adjacent **Upload new** tab creates the reusable asset only after **Insert image** / **Apply image changes** is
+submitted, can assign albums immediately, and automatically uses that new asset in the edited document. Cancelling
+does not persist the temporary upload. Alternative text is still mandatory for each individual RichEditor use and is
+not derived from the optional library display name.
+
 Granular permissions are:
 
 - `content.view`, `content.create`, and `content.update` for ordinary editorial work;

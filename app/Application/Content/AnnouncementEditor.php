@@ -44,6 +44,7 @@ final readonly class AnnouncementEditor
         $announcement ??= new Announcement;
         $announcement->fill($validated)->save();
         $savedLocales = $this->syncTranslations($announcement, $validated['translations']);
+        $announcement->touch();
         $this->recordSave($actor, $announcement, $validated, $savedLocales, $activates);
 
         return $announcement->fresh('translations') ?? $announcement;

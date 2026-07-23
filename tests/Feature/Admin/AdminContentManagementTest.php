@@ -31,6 +31,7 @@ use Database\Seeders\AdminRoleSeeder;
 use Database\Seeders\NavigationMenuSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -177,6 +178,56 @@ class AdminContentManagementTest extends TestCase
         $this->assertTrue(CmsPageResource::canAccess());
         $this->withoutVite();
         $this->get($previewUrl)->assertOk();
+    }
+
+    public function test_translation_edits_touch_cms_navigation_and_announcement_records(): void
+    {
+        try {
+            Carbon::setTestNow('2026-07-23 12:00:00');
+            $pageData = $this->pageData();
+            $pageEditor = app(CmsPageEditor::class);
+            $page = $pageEditor->save($this->admin, null, $pageData);
+            $pageTimestamp = $page->updated_at;
+            Carbon::setTestNow('2026-07-23 12:01:00');
+            $pageData['translations']['en']['body'] = '<p>Updated CMS body</p>';
+            $page = $pageEditor->save($this->admin, $page, $pageData);
+            $this->assertTrue($page->updated_at->greaterThan($pageTimestamp));
+
+            Carbon::setTestNow('2026-07-23 12:10:00');
+            $menu = NavigationMenu::query()->where('key', 'topbar')->firstOrFail();
+            $navigationData = $this->navigationData($menu);
+            $navigationEditor = app(NavigationItemEditor::class);
+            $item = $navigationEditor->save($this->admin, null, $navigationData);
+            $itemTimestamp = $item->updated_at;
+            Carbon::setTestNow('2026-07-23 12:11:00');
+            $navigationData['translations']['en']['label'] = 'Updated label';
+            $item = $navigationEditor->save($this->admin, $item, $navigationData);
+            $this->assertTrue($item->updated_at->greaterThan($itemTimestamp));
+
+            Carbon::setTestNow('2026-07-23 12:20:00');
+            $announcementData = [
+                'tone' => AnnouncementTone::Info->value,
+                'external_url' => null,
+                'is_dismissible' => true,
+                'is_active' => false,
+                'starts_at' => null,
+                'ends_at' => null,
+                'translations' => ['en' => [
+                    'title' => 'Status',
+                    'message' => 'Initial message',
+                    'link_label' => null,
+                ]],
+            ];
+            $announcementEditor = app(AnnouncementEditor::class);
+            $announcement = $announcementEditor->save($this->admin, null, $announcementData);
+            $announcementTimestamp = $announcement->updated_at;
+            Carbon::setTestNow('2026-07-23 12:21:00');
+            $announcementData['translations']['en']['message'] = 'Updated message';
+            $announcement = $announcementEditor->save($this->admin, $announcement, $announcementData);
+            $this->assertTrue($announcement->updated_at->greaterThan($announcementTimestamp));
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_navigation_editor_validates_targets_groups_and_records_safe_audit(): void

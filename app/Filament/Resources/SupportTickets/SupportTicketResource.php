@@ -229,6 +229,7 @@ class SupportTicketResource extends Resource
             'password_security' => 'Password security',
             'recovery_key_change_security' => 'Recovery key change security',
             'recovery_key_email_change_security' => 'Recovery key email change security',
+            'email_change_security' => 'Email change security',
         ];
     }
 

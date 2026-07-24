@@ -15,6 +15,7 @@ return [
                 'registration',
                 'password-reset-request',
                 'email-verification-resend',
+                'email-change-request',
                 'recovery-key-email-change',
                 'support-ticket-create-guest',
                 'support-ticket-reply-guest',

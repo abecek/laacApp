@@ -63,6 +63,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Authenticated Email Change
+    |--------------------------------------------------------------------------
+    |
+    | The current address remains active until the new mailbox confirms a
+    | one-time request. The cooldown starts only after successful confirmation.
+    |
+    */
+
+    'email_change' => [
+        'enabled' => env('ACCOUNTS_EMAIL_CHANGE_ENABLED', true),
+        'cooldown_days' => env('ACCOUNTS_EMAIL_CHANGE_COOLDOWN_DAYS', 30),
+        'token_ttl_minutes' => env('ACCOUNTS_EMAIL_CHANGE_TOKEN_TTL_MINUTES', 60),
+        'request_limit_per_period' => env('ACCOUNTS_EMAIL_CHANGE_REQUEST_LIMIT_PER_PERIOD', 3),
+        'request_decay_seconds' => env('ACCOUNTS_EMAIL_CHANGE_REQUEST_DECAY_SECONDS', 3600),
+        'confirm_limit_per_period' => env('ACCOUNTS_EMAIL_CHANGE_CONFIRM_LIMIT_PER_PERIOD', 5),
+        'confirm_decay_seconds' => env('ACCOUNTS_EMAIL_CHANGE_CONFIRM_DECAY_SECONDS', 900),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Public Login
     |--------------------------------------------------------------------------
     |

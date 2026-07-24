@@ -1,5 +1,6 @@
 @php
     /** @var \App\Models\User $user */
+    /** @var \App\Models\Auth\UserEmailChangeRequest|null $pendingEmailChange */
     /** @var \App\Models\Auth\UserRecoveryKeyChangeRequest|null $pendingRecoveryKeyChange */
 
     $hasActiveRecoveryKey = $user->getRawOriginal('recovery_key_hash') !== null
@@ -35,6 +36,23 @@
                     <dt class="text-stone-400">{{ __('Email') }}</dt>
                     <dd class="text-right text-stone-100">{{ $user->email }}</dd>
                 </div>
+                @if ($pendingEmailChange !== null)
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-stone-400">{{ __('Email change') }}</dt>
+                        <dd class="text-right text-stone-100">{{ __('Change pending') }}</dd>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-stone-400">{{ __('New email') }}</dt>
+                        <dd class="text-right text-stone-100">
+                            <span class="block">{{ $pendingEmailChange->new_email }}</span>
+                            <span class="block text-stone-400">
+                                {{ __('Confirmation expires at :date', [
+                                    'date' => $pendingEmailChange->expires_at->format('Y-m-d H:i:s T'),
+                                ]) }}
+                            </span>
+                        </dd>
+                    </div>
+                @endif
                 <div class="flex justify-between gap-4">
                     <dt class="text-stone-400">{{ __('Status') }}</dt>
                     <dd class="text-right text-stone-100">

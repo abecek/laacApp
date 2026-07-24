@@ -24,6 +24,10 @@ class EnsurePublicUserIsActive
         'recovery-key.change.report.store',
         'recovery-key.email-change.report.show',
         'recovery-key.email-change.report.store',
+        'account.email.confirm.show',
+        'account.email.confirm',
+        'account.email.security.show',
+        'account.email.security.store',
         'support.thread.show',
         'support.thread.attachments.preview',
     ];

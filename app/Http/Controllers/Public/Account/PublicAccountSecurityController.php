@@ -8,9 +8,9 @@ use App\Application\Auth\PublicAuthConfiguration;
 use App\Application\Theme\ResolveThemeView;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
+use App\Models\Auth\UserEmailChangeHistory;
 use App\Models\Auth\UserLoginEvent;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
-use App\Models\Auth\UserRecoveryKeyEmailChange;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -36,9 +36,10 @@ final class PublicAccountSecurityController extends PublicThemeController
             'pendingRecoveryKeyChange' => $this->pendingRecoveryKeyChange($user),
             'loginEvents' => $this->loginEvents($user, $authConfig),
             'recoveryKeyChangeRequests' => $this->recoveryKeyChangeRequests($user),
-            'recoveryKeyEmailChanges' => $this->recoveryKeyEmailChanges($user),
+            'emailChangeHistory' => $this->emailChangeHistory($user),
             'loginHistoryEnabled' => $authConfig->publicLoginHistoryEnabled(),
             'recoveryKeyChangeMode' => $authConfig->recoveryKeyChangeMode(),
+            'emailChangeEnabled' => $authConfig->emailChangeEnabled(),
         ]);
     }
 
@@ -93,15 +94,15 @@ final class PublicAccountSecurityController extends PublicThemeController
     }
 
     /**
-     * @return LengthAwarePaginator<int, UserRecoveryKeyEmailChange>
+     * @return LengthAwarePaginator<int, UserEmailChangeHistory>
      */
-    private function recoveryKeyEmailChanges(User $user): LengthAwarePaginator
+    private function emailChangeHistory(User $user): LengthAwarePaginator
     {
-        return UserRecoveryKeyEmailChange::query()
+        return UserEmailChangeHistory::query()
             ->where('user_id', $user->getKey())
-            ->latest('changed_at')
-            ->paginate(self::ACTIVITY_PAGE_SIZE, ['*'], 'recovery_key_email_changes_page')
+            ->latest('requested_at')
+            ->paginate(self::ACTIVITY_PAGE_SIZE, ['*'], 'email_changes_page')
             ->withQueryString()
-            ->fragment('recovery-key-email-changes');
+            ->fragment('email-change-history');
     }
 }

@@ -9,8 +9,10 @@ use App\Application\Account\Notifications\RecoveryKeyEmailChangedOldNotification
 use App\Application\Auth\PublicAuthConfiguration;
 use App\Application\Auth\PublicAuthRateLimiter;
 use App\Application\Auth\SendPublicUserEmailVerification;
+use App\Domain\Account\EmailChangeRequestStatus;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\PublicUserStatus;
+use App\Models\Auth\UserEmailChangeRequest;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\Auth\UserRecoveryKeyEmailChange;
 use App\Models\User;
@@ -90,6 +92,14 @@ final readonly class ChangeEmailWithRecoveryKey
                     'email_verified_at' => null,
                     'recovery_key_last_used_at' => $changedAt,
                 ])->save();
+
+                UserEmailChangeRequest::query()
+                    ->where('user_id', $user->getKey())
+                    ->where('status', EmailChangeRequestStatus::Pending)
+                    ->update([
+                        'status' => EmailChangeRequestStatus::Cancelled,
+                        'cancelled_at' => $changedAt,
+                    ]);
 
                 return UserRecoveryKeyEmailChange::query()->create([
                     'user_id' => $user->getKey(),

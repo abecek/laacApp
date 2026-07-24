@@ -6,6 +6,8 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Domain\Auth\PublicUserStatus;
+use App\Models\Auth\UserEmailChangeHistory;
+use App\Models\Auth\UserEmailChangeRequest;
 use App\Models\Auth\UserEmailVerificationToken;
 use App\Models\Auth\UserLoginEvent;
 use App\Models\Auth\UserPasswordChangeToken;
@@ -148,6 +150,26 @@ class User extends Authenticatable
     public function recoveryKeyEmailChanges(): HasMany
     {
         return $this->hasMany(UserRecoveryKeyEmailChange::class);
+    }
+
+    /**
+     * Link authenticated email-change requests without exposing their tokens.
+     *
+     * @return HasMany<UserEmailChangeRequest, $this>
+     */
+    public function emailChangeRequests(): HasMany
+    {
+        return $this->hasMany(UserEmailChangeRequest::class);
+    }
+
+    /**
+     * Read authenticated and recovery-key email changes through one derived history.
+     *
+     * @return HasMany<UserEmailChangeHistory, $this>
+     */
+    public function emailChangeHistory(): HasMany
+    {
+        return $this->hasMany(UserEmailChangeHistory::class);
     }
 
     /**

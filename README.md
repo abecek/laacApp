@@ -6,7 +6,8 @@ Livewire, Filament, Tailwind CSS, MariaDB, Redis, and Mailpit.
 The current application includes:
 
 - a public theme with homepage, news, changelog, registration, authentication, account, and support pages;
-- email verification, password change/reset, required agreements, and optional agreement preferences;
+- email verification, authenticated email change, password change/reset, required agreements, and optional agreement
+  preferences;
 - recovery-key generation, delayed rotation, emergency email change, and dedicated security-report flows;
 - public and guest support threads, image attachments, admin replies, internal notes, assignment, duplicate linking,
   auto-close, and attachment retention;

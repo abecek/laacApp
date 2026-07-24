@@ -9,6 +9,7 @@ use App\Application\Support\SupportGuestThreadAccessManager;
 use App\Domain\Support\SupportTicketCategoryKey;
 use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Domain\Support\SupportTicketStatus;
+use App\Models\Auth\UserEmailChangeRequest;
 use App\Models\Auth\UserRecoveryKeyEmailChange;
 use App\Models\Support\SupportTicket;
 use App\Models\User;
@@ -29,24 +30,13 @@ class SendPublicUserSuspendedNotice
             $emailChange = $this->latestOpenRecoveryKeyEmailChangeReport($user);
 
             if ($emailChange === null || ! $emailChange->supportTicket instanceof SupportTicket) {
+                $this->sendAuthenticatedEmailChangeReporterNotice($user);
+
                 return;
             }
 
-            if (strtolower($emailChange->old_email) === strtolower((string) $user->email)) {
-                return;
-            }
-
-            $guestLink = $this->guestLinks->issueExternalAccessForTicket($emailChange->supportTicket);
-
-            Notification::route('mail', $emailChange->old_email)->notify(
-                new PublicUserSuspendedNotice(
-                    $user,
-                    route('support.thread.show', [
-                        'ticket' => $emailChange->supportTicket,
-                        'token' => $guestLink->rawToken,
-                    ]),
-                ),
-            );
+            $this->sendExternalReporterNotice($user, $emailChange->old_email, $emailChange->supportTicket);
+            $this->sendAuthenticatedEmailChangeReporterNotice($user);
         } catch (Throwable $exception) {
             report($exception);
         }
@@ -74,5 +64,51 @@ class SendPublicUserSuspendedNotice
             ->first();
 
         return $emailChange;
+    }
+
+    private function sendAuthenticatedEmailChangeReporterNotice(User $user): void
+    {
+        /** @var UserEmailChangeRequest|null $changeRequest */
+        $changeRequest = UserEmailChangeRequest::query()
+            ->with('supportTicket')
+            ->where('user_id', $user->getKey())
+            ->whereNotNull('support_ticket_id')
+            ->whereHas('supportTicket', function ($query): void {
+                $query
+                    ->where('category', SupportTicketCategoryKey::EmailChangeSecurity->value)
+                    ->where('public_access_mode', SupportTicketPublicAccessMode::ExternalSecurityReporter->value)
+                    ->whereIn('status', [
+                        SupportTicketStatus::Open->value,
+                        SupportTicketStatus::WaitingAdmin->value,
+                        SupportTicketStatus::WaitingUser->value,
+                    ]);
+            })
+            ->latest('reported_at')
+            ->first();
+
+        if ($changeRequest === null || ! $changeRequest->supportTicket instanceof SupportTicket) {
+            return;
+        }
+
+        $this->sendExternalReporterNotice($user, $changeRequest->old_email, $changeRequest->supportTicket);
+    }
+
+    private function sendExternalReporterNotice(User $user, string $email, SupportTicket $ticket): void
+    {
+        if (strtolower($email) === strtolower((string) $user->email)) {
+            return;
+        }
+
+        $guestLink = $this->guestLinks->issueExternalAccessForTicket($ticket);
+
+        Notification::route('mail', $email)->notify(
+            new PublicUserSuspendedNotice(
+                $user,
+                route('support.thread.show', [
+                    'ticket' => $ticket,
+                    'token' => $guestLink->rawToken,
+                ]),
+            ),
+        );
     }
 }

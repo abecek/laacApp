@@ -74,6 +74,11 @@ The current public controller groups are:
 
 When moving or adding a controller, keep the file path, PHP namespace, and `routes/web.php` import aligned. Routes may remain thin and named exactly as before while pointing at the new namespaced class.
 
+Authenticated email changes follow the same thin-boundary rule: Livewire creates a pending request through the Auth
+application service, tokenized controllers only render on GET and delegate mutations on POST, and the app database
+stores token hashes rather than raw URL tokens. A separate old-mailbox security token can cancel a pending request or
+open an isolated external support report after confirmation.
+
 ## PHPDoc Convention
 
 Native PHP parameter types and return types are required whenever possible. PHPDoc should complement those native types instead of repeating them.

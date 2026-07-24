@@ -411,6 +411,9 @@ The Public Users resource is intentionally constrained:
 - admins can filter by status, country, email verification state, and creation date,
 - admins can see latest public login time, recovery-key generated state, required agreement acceptances, and optional
   agreement preferences,
+- admins can inspect one read-only **Email Change History** relation combining account-action and recovery-key changes,
+  with their method, lifecycle status, addresses, timestamps, and security ticket but without token hashes or encrypted
+  security tokens,
 - admins can change only the public `status` field,
 - admins need `public.users.status.suspend` to move an account into `suspended`,
 - admins can resend activation emails for users still waiting for email verification,
@@ -424,9 +427,10 @@ logged as an activity event.
 
 Milestone 8.5 isolates compromised-account reporter access from the current account session. When an admin moves a
 public user into `suspended`, the application sends a suspension notice to the account's current
-email address. If there is an open recovery-key email-change security report for that user, the previous mailbox also
-receives a suspension notice with a tokenized link to the external security reporter support thread. This keeps the
-reporting mailbox in the loop without exposing that thread through the potentially compromised account session.
+email address. If there is an open recovery-key or authenticated email-change security report for that user, the
+previous mailbox also receives a suspension notice with a tokenized link to the external security reporter support
+thread. This keeps the reporting mailbox in the loop without exposing that thread through the potentially compromised
+account session.
 
 ## Content And SEO Administration
 

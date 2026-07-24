@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Public\Account;
 
 use App\Application\Theme\ResolveThemeView;
+use App\Domain\Account\EmailChangeRequestStatus;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
+use App\Models\Auth\UserEmailChangeRequest;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
@@ -24,8 +26,24 @@ final class PublicAccountDashboardController extends PublicThemeController
 
         return $this->renderThemePage($themeViews, 'account.dashboard', [
             'user' => $user,
+            'pendingEmailChange' => $this->pendingEmailChange($user),
             'pendingRecoveryKeyChange' => $this->pendingRecoveryKeyChange($user),
         ]);
+    }
+
+    /**
+     * Resolve an unexpired authenticated email change for compact identity status.
+     */
+    private function pendingEmailChange(User $user): ?UserEmailChangeRequest
+    {
+        /** @var UserEmailChangeRequest|null $changeRequest */
+        $changeRequest = $user->emailChangeRequests()
+            ->where('status', EmailChangeRequestStatus::Pending->value)
+            ->where('expires_at', '>', now())
+            ->latest('requested_at')
+            ->first();
+
+        return $changeRequest;
     }
 
     /**

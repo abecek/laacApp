@@ -99,6 +99,34 @@ class PublicAuthRateLimiter
     }
 
     /**
+     * Count authenticated email-change requests for the current user and source.
+     *
+     * @throws PublicAuthRateLimitExceededException
+     */
+    public function hitEmailChangeRequest(int $userId, ?string $ipAddress): void
+    {
+        $this->hit(
+            $this->emailChangeRequestKey($userId, $ipAddress),
+            $this->authConfig->emailChangeRequestLimitPerPeriod(),
+            $this->authConfig->emailChangeRequestDecaySeconds(),
+        );
+    }
+
+    /**
+     * Count email-change confirmation submits without storing the raw token in cache.
+     *
+     * @throws PublicAuthRateLimitExceededException
+     */
+    public function hitEmailChangeConfirm(?string $ipAddress, int $requestId, string $rawToken): void
+    {
+        $this->hit(
+            $this->emailChangeConfirmKey($ipAddress, $requestId, $rawToken),
+            $this->authConfig->emailChangeConfirmLimitPerPeriod(),
+            $this->authConfig->emailChangeConfirmDecaySeconds(),
+        );
+    }
+
+    /**
      * Count password change confirmation submits for a source, user, and raw URL token.
      *
      * @throws PublicAuthRateLimitExceededException
@@ -208,6 +236,27 @@ class PublicAuthRateLimiter
     private function passwordChangeKey(int $userId, ?string $ipAddress): string
     {
         return sprintf('public-auth:password-change:%d:%s', $userId, $ipAddress ?: 'unknown');
+    }
+
+    /**
+     * Build an authenticated email-change limiter key without including either mailbox.
+     */
+    private function emailChangeRequestKey(int $userId, ?string $ipAddress): string
+    {
+        return sprintf('public-auth:email-change:%d:%s', $userId, $ipAddress ?: 'unknown');
+    }
+
+    /**
+     * Build a confirmation key from the request identity and a raw-token hash.
+     */
+    private function emailChangeConfirmKey(?string $ipAddress, int $requestId, string $rawToken): string
+    {
+        return sprintf(
+            'public-auth:email-change-confirm:%s:%d:%s',
+            $ipAddress ?: 'unknown',
+            $requestId,
+            hash('sha256', $rawToken),
+        );
     }
 
     /**

@@ -12,9 +12,9 @@ use App\Domain\Consent\AgreementRequirement;
 use App\Filament\Resources\PublicUsers\Pages\EditPublicUser;
 use App\Filament\Resources\PublicUsers\Pages\ListPublicUsers;
 use App\Filament\Resources\PublicUsers\Pages\ViewPublicUser;
+use App\Filament\Resources\PublicUsers\RelationManagers\EmailChangeHistoryRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\LoginEventsRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\RecoveryKeyChangeRequestsRelationManager;
-use App\Filament\Resources\PublicUsers\RelationManagers\RecoveryKeyEmailChangesRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\SupportTicketsRelationManager;
 use App\Models\User;
 use Filament\Actions\EditAction;
@@ -239,8 +239,8 @@ class PublicUserResource extends Resource
         return [
             RelationGroup::make('Account Activity', [
                 LoginEventsRelationManager::class,
+                EmailChangeHistoryRelationManager::class,
                 RecoveryKeyChangeRequestsRelationManager::class,
-                RecoveryKeyEmailChangesRelationManager::class,
                 SupportTicketsRelationManager::class,
             ]),
         ];

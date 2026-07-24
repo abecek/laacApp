@@ -59,7 +59,7 @@ class SupportGuestThreadAccessManager
             $ticket->contact_email === ''
         ) {
             throw ValidationException::withMessages([
-                'ticket' => 'External thread access may only be issued for recovery-key security tickets.',
+                'ticket' => 'External thread access may only be issued for supported account-security tickets.',
             ]);
         }
 

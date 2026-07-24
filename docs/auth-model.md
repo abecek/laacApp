@@ -346,7 +346,53 @@ reset links and are not verified by any public or guest recovery flow yet.
 
 The public account security page is available at `/account/security`. It requires the public `web` guard and the
 required-agreement gate. The page shows recovery-key status, pending delayed-change status, recent login history, and a
-password-management link. 2FA remains intentionally out of scope for this milestone.
+password-management link. It also links to the authenticated email-change workflow described below. 2FA remains
+intentionally out of scope for this milestone.
+
+## Authenticated Email Change
+
+Milestone 9.6.2 adds `/account/security/email` for active authenticated users. The feature is controlled by:
+
+```dotenv
+ACCOUNTS_EMAIL_CHANGE_ENABLED=true
+ACCOUNTS_EMAIL_CHANGE_COOLDOWN_DAYS=30
+ACCOUNTS_EMAIL_CHANGE_TOKEN_TTL_MINUTES=60
+ACCOUNTS_EMAIL_CHANGE_REQUEST_LIMIT_PER_PERIOD=3
+ACCOUNTS_EMAIL_CHANGE_REQUEST_DECAY_SECONDS=3600
+ACCOUNTS_EMAIL_CHANGE_CONFIRM_LIMIT_PER_PERIOD=5
+ACCOUNTS_EMAIL_CHANGE_CONFIRM_DECAY_SECONDS=900
+```
+
+Setting `ACCOUNTS_EMAIL_CHANGE_ENABLED=false` removes the self-service link and rejects direct backend requests.
+`ACCOUNTS_EMAIL_CHANGE_COOLDOWN_DAYS` accepts `0` to disable the post-confirmation waiting period. Request and
+confirmation throttles remain separate so repeated token guesses cannot consume the normal form limit.
+
+The authenticated form requires the current password, a unique new address and, by default, the configured human
+challenge purpose `email-change-request`. A successful request:
+
+- keeps `users.email` unchanged;
+- stores one pending `user_email_change_requests` row with SHA-256 confirmation and security token hashes;
+- encrypts the security token needed to keep the old-mailbox report link usable after confirmation;
+- sends a confirmation link to the new mailbox and a separate security link to the old mailbox;
+- invalidates other public web sessions while keeping the requesting session usable;
+- expires the request after the configured TTL.
+
+Email links never mutate state on GET. The new-mailbox page requires POST before it changes the account email. A
+successful confirmation locks the request and user, rechecks address availability, lowercases the address, marks it
+verified, rotates the remember token, revokes active verification tokens, and sends completion notices to both
+mailboxes. Replayed, expired, conflicting, or otherwise stale requests cannot change the user.
+
+Before confirmation, the old-mailbox security link cancels the pending request. After confirmation, it opens an
+external-security-reporter support flow backed by the `email_change_security` category. Recovery-key emergency email
+change also cancels a pending authenticated request so an older confirmation link cannot overwrite the recovered
+address. Account activity logs contain request/user IDs, status and timestamps only; they exclude old and new
+addresses, current passwords, raw tokens, hashes, and ciphertext.
+
+The public `/account/security` page and the Public Users admin detail expose one derived **Email Change History** read
+model. It combines authenticated requests and completed recovery-key changes without duplicating their source rows.
+The method column distinguishes `Account action` from `Recovery key`; common lifecycle, address, timestamp, reporting,
+and support-ticket fields remain visible in one paginated grid. External security reporter tickets are linked only in
+the admin grid because the current public account session is intentionally not authorized to open those threads.
 
 The user-facing recovery key format is:
 
@@ -512,6 +558,7 @@ The account activity log records events such as:
 - delayed recovery-key activation
 - recovery-key security report creation
 - admin cancellation of a pending recovery-key change
+- authenticated email-change request, confirmation, cancellation, and security reporting
 
 Account activity logs must never include plaintext passwords, raw email/password tokens, token hashes, 2FA secrets, or
 recovery keys. Neutral public flows such as forgot-password and activation resend may log hashed lookup identifiers

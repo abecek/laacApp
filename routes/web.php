@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\Support\AdminSupportTicketAttachmentPreviewContro
 use App\Http\Controllers\Public\Account\PublicAccountAgreementAcceptController;
 use App\Http\Controllers\Public\Account\PublicAccountAgreementController;
 use App\Http\Controllers\Public\Account\PublicAccountDashboardController;
+use App\Http\Controllers\Public\Account\PublicAccountEmailController;
 use App\Http\Controllers\Public\Account\PublicAccountPasswordController;
 use App\Http\Controllers\Public\Account\PublicAccountProfileController;
 use App\Http\Controllers\Public\Account\PublicAccountSecurityController;
@@ -22,6 +23,9 @@ use App\Http\Controllers\Public\Account\PublicAgreementPreferenceController;
 use App\Http\Controllers\Public\Account\PublicPasswordChangeController;
 use App\Http\Controllers\Public\Account\PublicPasswordChangeShowController;
 use App\Http\Controllers\Public\Account\PublicRecoveryKeyChangeReportController;
+use App\Http\Controllers\Public\Auth\PublicEmailChangeConfirmController;
+use App\Http\Controllers\Public\Auth\PublicEmailChangeConfirmShowController;
+use App\Http\Controllers\Public\Auth\PublicEmailChangeSecurityController;
 use App\Http\Controllers\Public\Auth\PublicEmailVerificationController;
 use App\Http\Controllers\Public\Auth\PublicEmailVerificationResendController;
 use App\Http\Controllers\Public\Auth\PublicLoginController;
@@ -137,6 +141,26 @@ $registerPublicRoutes = static function (): void {
         PublicPasswordChangeController::class,
     )
         ->name('account.password.confirm');
+    Route::get(
+        '/account/email-change/{emailChangeRequest}/confirm/{token}',
+        PublicEmailChangeConfirmShowController::class,
+    )
+        ->name('account.email.confirm.show');
+    Route::post(
+        '/account/email-change/{emailChangeRequest}/confirm/{token}',
+        PublicEmailChangeConfirmController::class,
+    )
+        ->name('account.email.confirm');
+    Route::get(
+        '/account/email-change/{emailChangeRequest}/security/{token}',
+        [PublicEmailChangeSecurityController::class, 'show'],
+    )
+        ->name('account.email.security.show');
+    Route::post(
+        '/account/email-change/{emailChangeRequest}/security/{token}',
+        [PublicEmailChangeSecurityController::class, 'store'],
+    )
+        ->name('account.email.security.store');
     Route::get('/verify-email/resend', PublicEmailVerificationResendController::class)
         ->middleware('guest')
         ->name('verification.resend.show');
@@ -153,6 +177,9 @@ $registerPublicRoutes = static function (): void {
     Route::get('/account/password', PublicAccountPasswordController::class)
         ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
         ->name('account.password.edit');
+    Route::get('/account/security/email', PublicAccountEmailController::class)
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->name('account.email.edit');
     Route::get('/account/security', PublicAccountSecurityController::class)
         ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
         ->name('account.security');

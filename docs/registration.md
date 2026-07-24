@@ -4,8 +4,9 @@ Milestone 5.2 connects the public registration backend foundation to the public 
 Milestone 5.3 adds email verification, neutral resend, and backend rate limiting. Milestone 5.4 adds login/logout.
 Milestone 5.5 adds the public account dashboard and password management foundation. Milestone 8.0 adds the authenticated
 account security page and the first recovery-key lifecycle. Milestone 8.2 adds emergency email change with a recovery
-key. Milestone 9.6 adds optional Cloudflare Turnstile protection. It is still not a complete production auth system
-because 2FA, full recovery-key account recovery, and real TFS provisioning are not implemented yet.
+key. Milestone 9.6 adds optional Cloudflare Turnstile protection, and Milestone 9.6.2 adds authenticated email change.
+It is still not a complete production auth system because 2FA, full recovery-key account recovery, and real TFS
+provisioning are not implemented yet.
 
 ## Implemented
 
@@ -33,6 +34,8 @@ because 2FA, full recovery-key account recovery, and real TFS provisioning are n
 - `/forgot-password` provides a neutral guest password reset request form.
 - `/reset-password/{user}/{token}` shows a reset form and only changes the password on POST.
 - `/account/security` provides recovery-key status, generation, delayed change requests, and recent login activity.
+- `/account/security/email` provides a current-password-protected email-change request without changing the active
+  address until the new mailbox confirms it.
 - Selecting a country during registration suggests its international calling prefix without coupling the stored phone
   prefix to the profile country. The visitor may choose another prefix before submitting.
 

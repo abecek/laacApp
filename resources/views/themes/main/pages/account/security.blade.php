@@ -1,7 +1,8 @@
 @php
     /** @var \Illuminate\Pagination\LengthAwarePaginator<int, \App\Models\Auth\UserRecoveryKeyChangeRequest> $recoveryKeyChangeRequests */
-    /** @var \Illuminate\Pagination\LengthAwarePaginator<int, \App\Models\Auth\UserRecoveryKeyEmailChange> $recoveryKeyEmailChanges */
+    /** @var \Illuminate\Pagination\LengthAwarePaginator<int, \App\Models\Auth\UserEmailChangeHistory> $emailChangeHistory */
     /** @var \Illuminate\Pagination\LengthAwarePaginator<int, \App\Models\Auth\UserLoginEvent> $loginEvents */
+    /** @var bool $emailChangeEnabled */
 @endphp
 
 <section class="space-y-6">
@@ -35,9 +36,15 @@
                 >
                     Change Password
                 </a>
-                <div class="rounded border border-stone-700 p-3 text-stone-400">
-                    Change Email placeholder
-                </div>
+                @if ($emailChangeEnabled)
+                    <a
+                        class="block rounded border border-stone-700 p-3 text-stone-300 hover:border-amber-300
+                            hover:text-amber-300"
+                        href="{{ public_route('account.email.edit') }}"
+                    >
+                        Change Email
+                    </a>
+                @endif
                 <div class="rounded border border-stone-700 p-3 text-stone-400">
                     2FA placeholder
                 </div>
@@ -135,26 +142,35 @@
         @endif
     </div>
 
-    <div id="recovery-key-email-changes" class="scroll-mt-6 rounded border border-stone-700 bg-stone-900/80 p-4">
-        <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">Recovery Key Email Changes</h2>
+    <div id="email-change-history" class="scroll-mt-6 rounded border border-stone-700 bg-stone-900/80 p-4">
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">Email Change History</h2>
 
-        @if ($recoveryKeyEmailChanges->isEmpty())
-            <p class="mt-4 text-sm text-stone-400">No recovery key email changes have been recorded yet.</p>
+        @if ($emailChangeHistory->isEmpty())
+            <p class="mt-4 text-sm text-stone-400">No email changes have been recorded yet.</p>
         @else
             <div class="theme-scrollbar mt-4 overflow-x-auto">
                 <table class="w-full min-w-full text-left text-sm">
                     <thead class="text-stone-400">
                     <tr>
+                        <th class="border-b border-stone-700 py-2 pr-4 font-medium">Method</th>
+                        <th class="border-b border-stone-700 py-2 pr-4 font-medium">Status</th>
                         <th class="border-b border-stone-700 py-2 pr-4 font-medium">Previous email</th>
                         <th class="border-b border-stone-700 py-2 pr-4 font-medium">New email</th>
+                        <th class="border-b border-stone-700 py-2 pr-4 font-medium">Requested at</th>
                         <th class="border-b border-stone-700 py-2 pr-4 font-medium">Changed at</th>
                         <th class="border-b border-stone-700 py-2 pr-4 font-medium">Reported at</th>
-                        <th class="border-b border-stone-700 py-2 font-medium">Security ticket</th>
+                        <th class="border-b border-stone-700 py-2 font-medium">Security report</th>
                     </tr>
                     </thead>
                     <tbody class="text-stone-200">
-                    @foreach ($recoveryKeyEmailChanges as $emailChange)
+                    @foreach ($emailChangeHistory as $emailChange)
                         <tr>
+                            <td class="border-b border-stone-800 py-2 pr-4">
+                                {{ $emailChange->method->label() }}
+                            </td>
+                            <td class="border-b border-stone-800 py-2 pr-4">
+                                {{ ucfirst(str_replace('_', ' ', $emailChange->status)) }}
+                            </td>
                             <td class="border-b border-stone-800 py-2 pr-4">
                                 {{ $emailChange->old_email }}
                             </td>
@@ -162,7 +178,10 @@
                                 {{ $emailChange->new_email }}
                             </td>
                             <td class="border-b border-stone-800 py-2 pr-4">
-                                {{ $emailChange->changed_at?->format('Y-m-d H:i:s T') }}
+                                {{ $emailChange->requested_at->format('Y-m-d H:i:s T') }}
+                            </td>
+                            <td class="border-b border-stone-800 py-2 pr-4">
+                                {{ $emailChange->changed_at?->format('Y-m-d H:i:s T') ?? 'None' }}
                             </td>
                             <td class="border-b border-stone-800 py-2 pr-4">
                                 {{ $emailChange->reported_at?->format('Y-m-d H:i:s T') ?? 'None' }}
@@ -171,12 +190,7 @@
                                 @if ($emailChange->support_ticket_id === null)
                                     None
                                 @else
-                                    <a
-                                        class="font-medium text-amber-300 transition hover:text-amber-200"
-                                        href="{{ public_route('account.support.show', $emailChange->support_ticket_id) }}"
-                                    >
-                                        #{{ $emailChange->support_ticket_id }}
-                                    </a>
+                                    External report #{{ $emailChange->support_ticket_id }}
                                 @endif
                             </td>
                         </tr>
@@ -186,7 +200,7 @@
             </div>
 
             <div class="mt-4">
-                {{ $recoveryKeyEmailChanges->links('themes.main.pagination.simple') }}
+                {{ $emailChangeHistory->links('themes.main.pagination.simple') }}
             </div>
         @endif
     </div>

@@ -9,12 +9,17 @@ use Illuminate\Contracts\Config\Repository as ConfigRepository;
 /**
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
  * @SuppressWarnings("PHPMD.TooManyMethods")
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
 final readonly class PublicAuthConfiguration
 {
     private const int MIN_TOKEN_TTL_MINUTES = 5;
 
     private const int MAX_TOKEN_TTL_MINUTES = 10_080;
+
+    private const int MIN_EMAIL_CHANGE_COOLDOWN_DAYS = 0;
+
+    private const int MAX_EMAIL_CHANGE_COOLDOWN_DAYS = 3650;
 
     private const int MIN_RATE_LIMIT = 1;
 
@@ -139,6 +144,92 @@ final readonly class PublicAuthConfiguration
             60,
             self::MIN_COOLDOWN_SECONDS,
             self::MAX_COOLDOWN_SECONDS,
+        );
+    }
+
+    /**
+     * Decide whether authenticated public users may request a standard email change.
+     */
+    public function emailChangeEnabled(): bool
+    {
+        return (bool) $this->config->get('accounts.email_change.enabled', true);
+    }
+
+    /**
+     * Return the cooldown measured from the last confirmed standard email change.
+     */
+    public function emailChangeCooldownDays(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.email_change.cooldown_days',
+            30,
+            self::MIN_EMAIL_CHANGE_COOLDOWN_DAYS,
+            self::MAX_EMAIL_CHANGE_COOLDOWN_DAYS,
+        );
+    }
+
+    /**
+     * Return how long the new mailbox may confirm an authenticated change request.
+     */
+    public function emailChangeTokenTtlMinutes(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.email_change.token_ttl_minutes',
+            60,
+            self::MIN_TOKEN_TTL_MINUTES,
+            self::MAX_TOKEN_TTL_MINUTES,
+        );
+    }
+
+    /**
+     * Return the maximum authenticated email-change requests per configured period.
+     */
+    public function emailChangeRequestLimitPerPeriod(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.email_change.request_limit_per_period',
+            3,
+            self::MIN_RATE_LIMIT,
+            self::MAX_RATE_LIMIT,
+        );
+    }
+
+    /**
+     * Return how long authenticated email-change request attempts remain counted.
+     */
+    public function emailChangeRequestDecaySeconds(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.email_change.request_decay_seconds',
+            3600,
+            self::MIN_RATE_LIMIT_DECAY_SECONDS,
+            self::MAX_RATE_LIMIT_DECAY_SECONDS,
+        );
+    }
+
+    /**
+     * Return the maximum confirmation submits per source and one-time token.
+     */
+    public function emailChangeConfirmLimitPerPeriod(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.email_change.confirm_limit_per_period',
+            5,
+            self::MIN_RATE_LIMIT,
+            self::MAX_RATE_LIMIT,
+        );
+    }
+
+    /**
+     * Return how long authenticated email-change confirmation attempts remain counted.
+     */
+    public function emailChangeConfirmDecaySeconds(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.email_change.confirm_decay_seconds',
+            900,
+            self::MIN_RATE_LIMIT_DECAY_SECONDS,
+            self::MAX_RATE_LIMIT_DECAY_SECONDS,
         );
     }
 

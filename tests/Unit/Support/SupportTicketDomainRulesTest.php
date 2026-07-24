@@ -33,6 +33,7 @@ class SupportTicketDomainRulesTest extends TestCase
         $allowedCategories = [
             SupportTicketCategoryKey::RecoveryKeyChangeSecurity,
             SupportTicketCategoryKey::RecoveryKeyEmailChangeSecurity,
+            SupportTicketCategoryKey::EmailChangeSecurity,
         ];
 
         foreach (SupportTicketCategoryKey::cases() as $category) {

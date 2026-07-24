@@ -11,6 +11,7 @@ enum HumanChallengePurpose: string
     case Registration = 'registration';
     case PasswordResetRequest = 'password-reset-request';
     case EmailVerificationResend = 'email-verification-resend';
+    case EmailChangeRequest = 'email-change-request';
     case RecoveryKeyEmailChange = 'recovery-key-email-change';
     case SupportTicketCreateGuest = 'support-ticket-create-guest';
     case SupportTicketCreateAccount = 'support-ticket-create-account';

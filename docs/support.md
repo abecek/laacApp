@@ -133,11 +133,13 @@ Public category options exposed on `/support` are:
 - `account_access`
 - `email_verification`
 
-The `password_security`, `recovery_key_change_security`, and `recovery_key_email_change_security` categories exist in
-code for dedicated security flows, but the generic public `/support` form does not expose them. Milestone 8.0 uses
-`recovery_key_change_security` for recovery-key "This was not me" reports created either from the authenticated account
-security page or from tokenized recovery-key change notification links. Milestone 8.2 uses
-`recovery_key_email_change_security` for recovery-key email changes reported through the old mailbox.
+The `password_security`, `recovery_key_change_security`, `recovery_key_email_change_security`, and
+`email_change_security` categories exist in code for dedicated security flows, but the generic public `/support` form
+does not expose them. Milestone 8.0 uses `recovery_key_change_security` for recovery-key "This was not me" reports
+created either from the authenticated account security page or from tokenized recovery-key change notification links.
+Milestone 8.2 uses `recovery_key_email_change_security` for recovery-key email changes reported through the old
+mailbox. Milestone 9.6.2 uses `email_change_security` when the old mailbox reports an already confirmed authenticated
+email change.
 
 Ticket creation and reply rules:
 
@@ -331,6 +333,12 @@ unauthorized email change without logging in with the now changed account email.
 that reporter thread from `/account/support`. The first ticket message includes the old and new email addresses in
 plain text for admin review, plus the public user ID, nickname, timestamp, IP address, and user agent. It must not
 include recovery keys, recovery-key hashes, passwords, URL tokens, or session data.
+
+Milestone 9.6.2 applies the same external reporter boundary to authenticated email changes. Before confirmation, the
+old mailbox security link cancels the pending request without changing the current address. After confirmation, the
+same link creates or reuses an `email_change_security` ticket and opens its tokenized external thread. The support
+message contains the affected user and request identifiers plus the old and new addresses needed for admin review, but
+never contains the confirmation token, security token, token hashes, current password, or session data.
 
 ## Compromised Account Reports
 

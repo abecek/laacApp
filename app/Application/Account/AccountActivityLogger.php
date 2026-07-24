@@ -6,6 +6,7 @@ namespace App\Application\Account;
 
 use App\Application\Logging\Abstracts\DomainActivityLogger;
 use App\Models\AdminUser;
+use App\Models\Auth\UserEmailChangeRequest;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\Support\SupportTicket;
 use App\Models\User;
@@ -317,6 +318,72 @@ class AccountActivityLogger extends DomainActivityLogger
             'oldEmail' => $oldEmail,
             'changedAt' => $changedAt->toDateTimeString(),
             'ipAddress' => $ipAddress,
+        ]);
+    }
+
+    /**
+     * Record an authenticated email-change request without logging either mailbox or token material.
+     */
+    public function emailChangeRequested(User $user, UserEmailChangeRequest $changeRequest): void
+    {
+        $this->info('public_user.email_change_requested', [
+            'userId' => $user->getKey(),
+            'emailChangeRequestId' => $changeRequest->getKey(),
+            'requestedAt' => $changeRequest->requested_at->toDateTimeString(),
+            'expiresAt' => $changeRequest->expires_at->toDateTimeString(),
+        ]);
+    }
+
+    /**
+     * Record confirmed identity movement without including old or new email values.
+     */
+    public function emailChangeConfirmed(User $user, UserEmailChangeRequest $changeRequest): void
+    {
+        $this->info('public_user.email_change_confirmed', [
+            'userId' => $user->getKey(),
+            'emailChangeRequestId' => $changeRequest->getKey(),
+            'confirmedAt' => $changeRequest->confirmed_at?->toDateTimeString(),
+        ]);
+    }
+
+    /**
+     * Record unexpected confirmation failures without writing tokenized request URLs.
+     */
+    public function emailChangeConfirmationFailed(
+        UserEmailChangeRequest $changeRequest,
+        Throwable $exception,
+    ): void {
+        $this->error('public_user.email_change_confirmation_failed', [
+            'userId' => $changeRequest->user_id,
+            'emailChangeRequestId' => $changeRequest->getKey(),
+            ...$this->exceptionContext($exception),
+        ]);
+    }
+
+    /**
+     * Record cancellation without exposing security-link material.
+     */
+    public function emailChangeCancelled(User $user, UserEmailChangeRequest $changeRequest): void
+    {
+        $this->info('public_user.email_change_cancelled', [
+            'userId' => $user->getKey(),
+            'emailChangeRequestId' => $changeRequest->getKey(),
+            'cancelledAt' => $changeRequest->cancelled_at?->toDateTimeString(),
+        ]);
+    }
+
+    /**
+     * Record the support ticket created after an old-mailbox security report.
+     */
+    public function emailChangeReported(
+        User $user,
+        UserEmailChangeRequest $changeRequest,
+        SupportTicket $ticket,
+    ): void {
+        $this->info('public_user.email_change_reported', [
+            'userId' => $user->getKey(),
+            'emailChangeRequestId' => $changeRequest->getKey(),
+            'supportTicketId' => $ticket->getKey(),
         ]);
     }
 

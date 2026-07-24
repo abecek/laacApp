@@ -2,7 +2,7 @@
 
 Milestone 9.6 adds a provider-neutral human-challenge boundary and a complete Cloudflare Turnstile integration. The
 same boundary protects public and admin login, registration, password-reset requests, verification-email resends,
-recovery-key email changes, support ticket creation, and public or guest support replies.
+authenticated and recovery-key email changes, support ticket creation, and public or guest support replies.
 
 ## Provider Selection
 
@@ -20,7 +20,7 @@ rate limits remain active independently of the selected mode.
 
 ```dotenv
 HUMAN_CHALLENGE_PROVIDER=turnstile
-HUMAN_CHALLENGE_PROTECTED_PURPOSES=admin-login,login,registration,password-reset-request,email-verification-resend,recovery-key-email-change,support-ticket-create-guest,support-ticket-reply-guest
+HUMAN_CHALLENGE_PROTECTED_PURPOSES=admin-login,login,registration,password-reset-request,email-verification-resend,email-change-request,recovery-key-email-change,support-ticket-create-guest,support-ticket-reply-guest
 TURNSTILE_TESTING_ENABLED=false
 TURNSTILE_SITEVERIFY_URL=https://challenges.cloudflare.com/turnstile/v0/siteverify
 TURNSTILE_SITE_KEY=
@@ -40,6 +40,7 @@ enforcement. Supported values are:
 - `registration`
 - `password-reset-request`
 - `email-verification-resend`
+- `email-change-request`
 - `recovery-key-email-change`
 - `support-ticket-create-guest`
 - `support-ticket-create-account`

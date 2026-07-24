@@ -6,6 +6,7 @@ namespace Tests\Feature\Admin;
 
 use App\Application\Admin\Notifications\PublicUserSuspendedNotice;
 use App\Application\Auth\Notifications\PublicUserEmailVerificationNotification;
+use App\Domain\Account\EmailChangeRequestStatus;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
@@ -19,14 +20,16 @@ use App\Filament\Resources\PublicUsers\Pages\EditPublicUser;
 use App\Filament\Resources\PublicUsers\Pages\ListPublicUsers;
 use App\Filament\Resources\PublicUsers\Pages\ViewPublicUser;
 use App\Filament\Resources\PublicUsers\PublicUserResource;
+use App\Filament\Resources\PublicUsers\RelationManagers\EmailChangeHistoryRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\LoginEventsRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\RecoveryKeyChangeRequestsRelationManager;
-use App\Filament\Resources\PublicUsers\RelationManagers\RecoveryKeyEmailChangesRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\SupportTicketsRelationManager;
 use App\Filament\Resources\SupportTickets\SupportTicketResource;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
+use App\Models\Auth\UserEmailChangeHistory;
+use App\Models\Auth\UserEmailChangeRequest;
 use App\Models\Auth\UserEmailVerificationToken;
 use App\Models\Auth\UserLoginEvent;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
@@ -474,6 +477,18 @@ class PublicUserResourceTest extends TestCase
             'report_token_hash' => hash('sha256', 'other-admin-report-token'),
             'changed_at' => now(),
         ]);
+        UserEmailChangeRequest::query()->create([
+            'user_id' => $publicUser->getKey(),
+            'old_email' => 'old-account-action@example.com',
+            'new_email' => 'new-account-action@example.com',
+            'confirmation_token_hash' => hash('sha256', 'admin-confirmation-token'),
+            'security_token_hash' => hash('sha256', 'admin-security-token'),
+            'security_token_ciphertext' => 'encrypted-security-token',
+            'status' => EmailChangeRequestStatus::Confirmed,
+            'requested_at' => now()->subMinutes(2),
+            'expires_at' => now()->addHour(),
+            'confirmed_at' => now()->subMinute(),
+        ]);
 
         $supportTickets = collect(range(1, 6))
             ->map(fn (int $index): SupportTicket => SupportTicket::factory()->create([
@@ -498,6 +513,10 @@ class PublicUserResourceTest extends TestCase
             'support_ticket_id' => $emailChangeSecurityTicket->getKey(),
             'reported_at' => now(),
         ])->save();
+        $emailChangeHistory = UserEmailChangeHistory::query()
+            ->where('user_id', $publicUser->getKey())
+            ->latest('requested_at')
+            ->get();
 
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         $this->actingAs($adminUser, 'admin');
@@ -506,7 +525,7 @@ class PublicUserResourceTest extends TestCase
             ->assertOk()
             ->assertSee('User Login Events')
             ->assertSee('Recovery Key Change Requests')
-            ->assertSee('Recovery Key Email Changes')
+            ->assertSee('Email Change History')
             ->assertSee('Support Tickets');
 
         Livewire::test(LoginEventsRelationManager::class, [
@@ -530,16 +549,18 @@ class PublicUserResourceTest extends TestCase
             ->assertCanSeeTableRecords($recoveryKeyChanges->sortBy('requested_at')->take(5), inOrder: true)
             ->assertCanNotSeeTableRecords([$recoveryKeyChanges->sortByDesc('requested_at')->first()]);
 
-        Livewire::test(RecoveryKeyEmailChangesRelationManager::class, [
+        Livewire::test(EmailChangeHistoryRelationManager::class, [
             'ownerRecord' => $publicUser,
             'pageClass' => ViewPublicUser::class,
         ])
-            ->assertCanSeeTableRecords($recoveryKeyEmailChanges->sortByDesc('changed_at')->take(5), inOrder: true)
-            ->assertCanNotSeeTableRecords([$recoveryKeyEmailChanges->sortBy('changed_at')->first()])
+            ->assertCanSeeTableRecords($emailChangeHistory->take(5), inOrder: true)
+            ->assertCanNotSeeTableRecords([$emailChangeHistory->last()])
+            ->assertSee('Account action')
+            ->assertSee('Recovery key')
             ->assertSee(SupportTicketResource::getUrl('view', ['record' => $emailChangeSecurityTicket]), false)
-            ->sortTable('changed_at', 'asc')
-            ->assertCanSeeTableRecords($recoveryKeyEmailChanges->sortBy('changed_at')->take(5), inOrder: true)
-            ->assertCanNotSeeTableRecords([$recoveryKeyEmailChanges->sortByDesc('changed_at')->first()]);
+            ->sortTable('requested_at', 'asc')
+            ->assertCanSeeTableRecords($emailChangeHistory->sortBy('requested_at')->take(5), inOrder: true)
+            ->assertCanNotSeeTableRecords([$emailChangeHistory->sortByDesc('requested_at')->first()]);
 
         Livewire::test(SupportTicketsRelationManager::class, [
             'ownerRecord' => $publicUser,

@@ -112,7 +112,7 @@ browser certificate warning in place; `bin/https trust` can change that decision
 the containers are ready. The Windows hosts entry is intentionally left as the only manual host configuration.
 
 Public URLs use no prefix for the configured default locale and `/pl` or `/br`-style prefixes for other enabled
-locales. See [Architecture](docs/architecture.md#public-i18n-routing) for configuration and redirect rules.
+locales. See [Internationalization](docs/i18n.md) for configuration and redirect rules.
 
 ## Quality Checks
 
@@ -137,13 +137,17 @@ Agreement demo data and the first admin identity are created separately. See [do
 
 - [Local development](docs/local-development.md)
 - [Architecture](docs/architecture.md)
+- [Security model](docs/security.md)
+- [Logging](docs/logging.md)
 - [Database connections](docs/database-connections.md)
 - [Public authentication and recovery](docs/auth-model.md)
 - [Admin panel and ACL](docs/admin.md)
 - [Support](docs/support.md)
 - [Content](docs/content.md)
+- [Internationalization and locale routing](docs/i18n.md)
 - [Consent and agreements](docs/consent.md)
 - [Theme system](docs/theme-system.md)
+- [Human challenge providers](docs/human-challenge.md)
 - [Deployment](docs/deployment.md)
 - [Code quality](docs/quality.md)
 - [Functional testing scenarios](docs/functional-testing.md)

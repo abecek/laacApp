@@ -1,0 +1,233 @@
+# Security Model
+
+This document collects the security-relevant rules that individual feature documents apply, so the overall posture can
+be reviewed in one place. Feature behavior stays in [Auth model](auth-model.md), [Support](support.md),
+[Content](content.md), [Admin](admin.md), and [Human challenge](human-challenge.md).
+
+## Identity Boundaries
+
+Two Laravel guards separate two populations that never share an account record:
+
+- `web` — public users in `users`, subject to required-agreement gating and status checks;
+- `admin` — administrators in `admin_users`, with custom role/permission ACL and a separate Filament panel.
+
+`EnsurePublicUserIsActive` runs on the `web` stack and revokes access for non-active public accounts on the next
+request. `AuthenticateSession` invalidates other sessions when credentials change.
+
+## Credential Storage
+
+Passwords use Laravel hashing with `BCRYPT_ROUNDS=12`. Recovery keys are also bcrypt-hashed, never stored or logged in
+plaintext.
+
+Sensitive attributes are excluded from serialization on every relevant model. On `User`: `password`, `remember_token`,
+`two_factor_secret`, `two_factor_recovery_codes`, `recovery_key_hash`. Token models hide their hash columns the same
+way.
+
+Recovery keys are formatted `XXXX-XXXX-XXXX-XXXX-XXXX-XXXX` from the reduced alphabet `A-Z2-9`, which excludes
+visually ambiguous characters.
+
+## Token Policy
+
+Every emailed or tokenized link follows the same rules:
+
+- the raw token appears only in the URL sent to the recipient; the database stores a **SHA-256 hash**;
+- comparisons use `hash_equals` against the stored hash, never a plain `===` or a database `where` on a raw value;
+- links never mutate state on `GET`. A tokenized controller renders on `GET` and requires `POST` to act;
+- tokens carry an explicit TTL and are single-purpose; confirmation invalidates competing tokens;
+- only the reusable old-mailbox security token is encrypted rather than hashed, because it must be re-presented.
+
+Current TTLs:
+
+```dotenv
+ACCOUNTS_EMAIL_VERIFICATION_TOKEN_TTL_MINUTES=1440
+ACCOUNTS_EMAIL_CHANGE_TOKEN_TTL_MINUTES=60
+ACCOUNTS_PASSWORD_CHANGE_TOKEN_TTL_MINUTES=60
+ACCOUNTS_PASSWORD_RESET_TOKEN_TTL_MINUTES=60
+SUPPORT_TICKET_GUEST_THREAD_TOKEN_TTL_MINUTES=4320
+```
+
+A successful email change locks the request and user rows, rechecks address availability, rotates the remember token,
+and revokes active email-verification, password-reset, and password-change tokens. Replayed, expired, conflicting, or
+stale requests cannot change the user.
+
+## Rate Limiting
+
+Every unauthenticated or security-sensitive entry point is limited. Limits are configuration, not constants:
+
+| Flow                          | Default                                  |
+| ----------------------------- | ---------------------------------------- |
+| Registration                  | 5 / minute                               |
+| Verification resend           | 3 / minute                               |
+| Password reset request        | 3 / minute; submit 5 / 300 s             |
+| Password change               | 3 / minute; confirm 5 / 300 s            |
+| Recovery-key email change     | 5 / 900 s per IP + key hash              |
+| Recovery-key email change     | 10 / 3600 s per source IP                |
+| Support ticket creation       | 1 / 900 s                                |
+
+The recovery-key flow applies the **global source-IP limiter before** the IP-and-key-hash limiter, so rotating the
+submitted key cannot bypass throttling.
+
+Rate limiting keys on the client IP. See [Reverse Proxy Trust](#reverse-proxy-trust) — without trusted-proxy
+configuration in production, every request appears to come from the proxy and these per-IP limiters degrade into single
+global limiters.
+
+## Human Challenge
+
+Anti-bot verification uses a provider-neutral boundary: form code supplies a token and a typed
+`HumanChallengePurpose`, and infrastructure owns vendor communication. Modes are `disabled` (explicit bypass, renders no
+UI), `captcha` (reserved, renders inactive placeholders only), and `turnstile`.
+
+The Turnstile adapter validates Cloudflare's result, action, and hostname **server-side** against
+`TURNSTILE_ALLOWED_HOSTNAMES`, with explicit connect/read timeouts. Protected purposes are configured through
+`HUMAN_CHALLENGE_PROTECTED_PURPOSES` and currently cover admin login, public login, registration, password reset,
+verification resend, email change, recovery-key email change, and guest support create/reply.
+
+Provider secrets are environment-only. Challenge tokens and secrets must never appear in logs.
+
+## Session and Cookies
+
+```dotenv
+SESSION_SECURE_COOKIE=true
+SESSION_HTTP_ONLY=true
+SESSION_SAME_SITE=lax
+SESSION_ENCRYPT=false
+```
+
+Sessions live in Redis. The public locale preference cookie is encrypted, HTTP-only, and `SameSite=Lax`.
+
+CSRF protection is Laravel's default with **no exemptions** — there is no route or middleware group excluded from token
+verification. The Filament panel declares its own middleware stack and registers `VerifyCsrfToken` explicitly, so the
+admin boundary is covered by the same protection rather than inheriting it implicitly.
+
+## Authorization
+
+**Admin.** Every Filament resource gates `canAccess`, `canViewAny`, `canView`, `canCreate`, `canEdit`, `canDelete`, and
+where applicable `canRestore`/`canPublish` through `AdminPermissionChecker` against an `AdminPermissionKey`. Panel
+access alone never authorizes an operation. Permission families are deliberately separated — for example
+`content.pages.*` does not grant general `content.*` access, and `content.media.*` is independent of the consuming
+content type.
+
+**Public.** Ownership is rechecked in the application layer, not inferred from a route parameter. Tokenized resources
+verify the parent relationship before the token: the guest attachment preview asserts
+`attachment.support_ticket_id === ticket.id` before resolving the access token, and account actions compare
+`user_id` against the authenticated user and `abort(404)` on mismatch.
+
+External-security-reporter support threads are deliberately isolated: they are reachable through their tokenized link
+but are not listed in the account holder's `/account/support` area.
+
+## Input and Output Handling
+
+**SQL.** There is no raw SQL in `app/`. No `DB::raw`, `whereRaw`, `selectRaw`, `orderByRaw`, `DB::statement`, or
+`DB::select` call exists; all access goes through Eloquent and the query builder.
+
+**HTML output.** Blade auto-escaping is used everywhere except one deliberate location — the shared content body
+partial — which renders only through `ContentBodyRenderer`. Editor HTML passes through `ContentHtmlSanitizer`, built on
+Symfony's `HtmlSanitizer` with an allowlist policy: explicit elements and attributes, restricted link and media
+schemes, a dedicated `style` attribute sanitizer limited to text alignment, forced `rel="noopener noreferrer"` on
+anchors, and a maximum input length. Capability changes belong in `ContentHtmlPolicy` and its tests, never in a
+resource, rule, renderer, or template.
+
+**Uploads.** Two separate domains with separate rules:
+
+- *Media Library* accepts `image/jpeg`, `image/png`, `image/webp` only. Files are decoded and re-encoded through GD to
+  validate the real format, strip embedded metadata, and enforce byte, dimension, and pixel ceilings. SVG and arbitrary
+  files are rejected.
+- *Support attachments* accept JPEG, PNG, WebP, and GIF, validated by both `mimes` and `mimetypes`, with per-file size
+  and per-message count limits, stored on a private disk.
+
+**Attachment delivery.** `SupportAttachmentPreviewResponseFactory` re-verifies that file content matches the declared
+MIME type before streaming, then sends `X-Content-Type-Options: nosniff`,
+`Cache-Control: private, no-store, max-age=0`, and a `Content-Disposition` filename stripped of `"`, `\r`, and `\n` to
+prevent header injection.
+
+**Redirects.** Post-login redirect targets are validated on both sides: `safeRedirectUrl()` for public login and
+`isAllowedIntendedUrl()` for the admin panel. Unsafe, external, or loop-forming targets fall back to a safe default.
+
+## Secrets Management
+
+`.env` is git-ignored; only `.env.example` is tracked. `.docker/local-tls/`, `storage/*.key`, and `auth.json` are
+ignored. The local development CA and leaf certificate are local-only and must never be copied to a server.
+
+Credentials, SMTP and database passwords, and API keys stay in environment variables. They must not move into the app
+database or the admin UI when the Configuration context lands.
+
+## Logging and Audit
+
+Passwords, hashes, raw tokens, ciphertext, API keys, database credentials, and session identifiers never reach a log.
+The database-backed admin audit trail stores **hashed** IP address and user agent, and its context payload is filtered
+by an explicit allowlist plus a forbidden-substring check. See [Logging](logging.md).
+
+Note the asymmetry: `admin_user_activity_events` hashes IP and user agent, while public `user_login_events` stores
+`ip_address` and `user_agent` in plaintext because the account holder is shown their own login history. Public login
+history is retention-limited to `ACCOUNTS_PUBLIC_LOGIN_HISTORY_RETENTION_DAYS=30`.
+
+## Known Gaps and Hardening Backlog
+
+These are accepted, documented gaps rather than oversights. They are listed here so a production deployment review has
+one checklist.
+
+### Reverse Proxy Trust
+
+No trusted-proxy configuration exists in `bootstrap/app.php`. Production runs Nginx in front of PHP-FPM, frequently
+behind a CDN, so without it:
+
+- `$request->ip()` returns the proxy address for every request, collapsing all per-IP rate limiters into one global
+  limiter that a single client can exhaust for everyone;
+- `user_login_events.ip_address` and admin audit IP hashes record a useless constant;
+- HTTPS detection depends on `X-Forwarded-Proto` being honored.
+
+Configure `$middleware->trustProxies()` with the actual proxy ranges before exposing the application publicly. This is
+the highest-priority item in this list.
+
+### Missing Response Security Headers
+
+Neither the application nor the Nginx configuration emits `Content-Security-Policy`, `Strict-Transport-Security`,
+`X-Frame-Options`/`frame-ancestors`, or `Referrer-Policy`. For a CMS that renders sanitized editor HTML, CSP is the
+natural second layer beneath `ContentHtmlSanitizer`.
+
+### Recovery-Key Lookup Cost
+
+`RequestEmailChangeWithRecoveryKey::findEligibleUserByRecoveryKey()` identifies the account by cursoring every active
+user holding a recovery key and running a bcrypt `check` against each one. On failure it additionally scans all pending
+recovery-key change requests.
+
+This is correct and leaks nothing, but the cost is `O(users) x bcrypt(12)`. At a few hundred accounts a single
+submission occupies a PHP-FPM worker for seconds; the flow becomes unusable at scale and is a denial-of-service vector
+even within the configured rate limits.
+
+The fix is the already-planned pepper/HMAC work: store an indexed deterministic HMAC of the recovery key alongside the
+bcrypt hash, look the user up by that value, and keep bcrypt for the final verification.
+
+### Deferred by Design
+
+- application-level pepper/HMAC hardening for deterministic token and identifier hashes;
+- 2FA enrollment and challenge screens (columns exist on both user tables; no package selected);
+- `SESSION_ENCRYPT=false` — session payloads sit in Redis unencrypted;
+- shared session cookie across the `web` and `admin` guards. The guards separate identities, but a single browser
+  holding both logins uses one session cookie, so invalidating the public session can also drop an admin login. The
+  planned direction is a dedicated admin domain with its own cookie, Redis namespace, and lifetime rules;
+- a restricted account-hold state weaker than `suspended`, for "this was not me" reports;
+- automatic temporary restrictions after security reports, beyond manual admin suspension;
+- game-server kick integration for restricted accounts;
+- real TFS account creation and password synchronization;
+- database-backed `login.failed` and `access.denied` events with throttling or deduplication.
+
+## Production Checklist
+
+Verify before exposing an installation publicly:
+
+```dotenv
+APP_ENV=production
+APP_DEBUG=false
+SESSION_SECURE_COOKIE=true
+```
+
+- `APP_KEY` generated and backed up — losing it makes encrypted columns unrecoverable;
+- trusted proxies configured (see above);
+- response security headers added at the web-server layer;
+- `HUMAN_CHALLENGE_PROVIDER=turnstile` with real keys and a correct hostname allowlist;
+- `TURNSTILE_TESTING_ENABLED=false`;
+- log rotation configured for `storage/logs/`, with `accounts.log`, `admin.log`, and `security-operations.log` treated
+  as security records;
+- media and attachment disks durable across releases and excluded from public listing;
+- `.env` permissions restricted, and the local development CA absent from the server.

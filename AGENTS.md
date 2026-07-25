@@ -14,9 +14,18 @@ This repository contains a Laravel + Livewire + Filament Account Maker / Web Por
 ## Architecture rules
 
 - Use a modular monolith organized by business context under `app/Domain`, `app/Application`, and `app/Infrastructure`.
-- `app/Domain` contains business rules, value objects, domain services, and domain contracts.
-- `app/Application` contains use cases, actions, DTOs, and application services that coordinate domain behavior.
-- `app/Infrastructure` contains adapters for databases, TFS/game DB access, filesystem, mail, logging, theme resolving, and other external systems.
+- `app/Domain` contains context enums, domain contracts (interfaces), and pure policies that are functions of their
+  input. It currently holds no value objects or domain services, and it must not depend on any other layer.
+- `app/Application` contains use cases, actions, DTOs, and application services. It owns orchestration, validation,
+  persistence coordination, and side effects, and is deliberately where most business logic lives.
+- Do not create an empty `app/Domain` or `app/Infrastructure` subdirectory just to mirror an application context that
+  has no domain types or adapters yet.
+- When an application class passes roughly 300 lines or mixes several unrelated rules, extract a policy or value object
+  into `app/Domain` instead of adding another private method.
+- `app/Infrastructure` contains adapters for external systems such as TFS/game DB access, human-challenge providers, and
+  theme resolving.
+- `app/Models` holds Eloquent persistence models beside the layers, not inside them. This is a deliberate Laravel
+  concession; keep context subdirectory names aligned with `app/Application` so the pairing stays obvious.
 - `app/Support` contains shared infrastructure-neutral utilities only.
 - Keep Eloquent models focused on persistence concerns such as relationships, casts, scopes, and simple accessors.
 - Store non-secret application configuration in the app database in future milestones; credentials and secrets must remain in `.env`.
@@ -59,3 +68,6 @@ This repository contains a Laravel + Livewire + Filament Account Maker / Web Por
   `AGENTS.md` file when working rules changed.
 - Remove stale "future milestone" wording when a feature has been implemented, and document newly introduced commands,
   configuration keys, permissions, activity events, routes, schedulers, and operational logs.
+- Write reference documentation in present tense describing the current state. Do not phrase it as a changelog: the git
+  history records when a feature arrived, so prefer "X works as follows" over "Milestone N adds X".
+- When a milestone touches a document that still contains milestone narration, clean the sections it touches.

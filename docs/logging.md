@@ -1,0 +1,155 @@
+# Logging
+
+Operational logging is a first-class subsystem, not scattered `Log::` calls. Application workflows write through
+context-specific loggers that share one prefix format, one correlation source, and one set of secret-handling rules.
+
+## Principles
+
+- A workflow logs through its context logger, never through the `Log` facade directly.
+- Every entry carries the OS process ID and the request correlation ID.
+- Log messages are stable, machine-greppable event names, not prose.
+- Passwords, hashes, raw tokens, ciphertext, API keys, database credentials, and session identifiers never reach a log.
+- User-supplied identifiers used in rejected or neutral lookups are hashed before they are written.
+
+## Channels
+
+Each context owns a `single`-driver channel with its own file and independently configurable level.
+
+| Channel               | File                                    | Default level | Written by                        |
+| --------------------- | --------------------------------------- | ------------- | --------------------------------- |
+| `accounts`            | `storage/logs/accounts.log`             | `info`        | `AccountActivityLogger`           |
+| `admin`               | `storage/logs/admin.log`                | `info`        | `AdminActivityLogger`             |
+| `support_operations`  | `storage/logs/support-operations.log`   | `info`        | `SupportOperationsLogger`         |
+| `content_operations`  | `storage/logs/content-operations.log`   | `info`        | `ContentOperationsLogger`         |
+| `security_operations` | `storage/logs/security-operations.log`  | `warning`     | `HumanChallengeOperationsLogger`  |
+
+```dotenv
+ACCOUNTS_LOG_LEVEL=info
+ADMIN_LOG_LEVEL=info
+SUPPORT_OPERATIONS_LOG_LEVEL=info
+CONTENT_OPERATIONS_LOG_LEVEL=info
+SECURITY_OPERATIONS_LOG_ENABLED=true
+SECURITY_OPERATIONS_LOG_LEVEL=warning
+```
+
+`SECURITY_OPERATIONS_LOG_ENABLED=false` swaps the channel for a null Monolog handler rather than removing the calls, so
+disabling the file never changes application control flow.
+
+Laravel's own `LOG_CHANNEL`/`LOG_STACK` remain separate and handle framework and exception logging.
+
+## Correlation
+
+`AssignCorrelationId` middleware resolves a correlation ID per HTTP request:
+
+- a trusted inbound `X-Correlation-Id` header is reused when it matches `^[A-Za-z0-9._:-]{8,128}$`;
+- otherwise a new ULID is generated;
+- the value is exposed through `CorrelationContext`, set as the `correlationId` request attribute, and echoed in the
+  `X-Correlation-Id` response header;
+- the context is cleared in a `finally` block so a long-running PHP worker cannot leak the previous request's ID.
+
+The pattern deliberately rejects empty, oversized, and path-like header values so an attacker cannot inject log
+structure or filesystem-looking values through the header.
+
+The correlation ID is **not** the OS process ID. Both are logged, and confusing them defeats the purpose of tracing a
+single request across channels.
+
+## Entry Format
+
+`DomainActivityLogger` is the shared base. Concrete loggers supply only a channel name and a logger name; the base owns
+formatting.
+
+```text
+ACCOUNTS_LOGGER[pid: 1234, correlationId: 01JB…, userId: 42]: public_user.login_succeeded
+```
+
+The prefix contains `pid`, `correlationId`, and — when resolvable — `userId`, followed by any additional context key
+ending in `Id`. Identifier-like scalars are promoted into the prefix; every other context value stays in the structured
+JSON context alongside an `event` key holding the event name. `userId` resolves from the authenticated guard first and
+falls back to an explicit `userId` context value, so scheduler and command-driven events remain attributable.
+
+`hashIdentifier()` produces a lowercased, trimmed SHA-256 digest for identifiers that must be correlated but not
+stored — for example the submitted address of a login attempt against a non-existent account.
+
+## Event Catalog
+
+Event names are `context.subject_action`. The current set:
+
+**`accounts`** — `public_user.registered`, `.login_succeeded`, `.login_rejected`, `.logout`, `.profile_updated`,
+`.email_verified`, `.email_verification_sent`, `.email_verification_resend_requested`, `.password_change_requested`,
+`.password_changed`, `.password_reset_requested`, `.password_reset_completed`, `.email_change_requested`,
+`.email_change_confirmed`, `.email_change_cancelled`, `.email_change_reported`, `.recovery_key_generated`,
+`.recovery_key_change_requested`, `.recovery_key_change_activated`, `.recovery_key_change_cancelled`,
+`.recovery_key_change_reported_not_requested`, `.recovery_key_change_activation_batch_finished`,
+`.required_agreements_accepted`, `.optional_agreement_preference_updated`. Error level:
+`.email_change_confirmation_failed`, `.email_change_notification_failed`, `.password_change_confirmation_failed`,
+`.password_reset_page_failed`, `.recovery_key_change_activation_failed`.
+
+**`admin`** — `admin_user.created`, `.updated`, `.activated`, `.activation_failed`, `.activation_email_sent`,
+`.activation_email_resent`, `.login_succeeded`, `.roles_updated`, `.access_denied`; `admin_role.created`, `.updated`,
+`.deleted`, `.permissions_updated`.
+
+**`support_operations`** — `support_tickets.auto_close_resolved_ticket_closed`,
+`.auto_close_resolved_batch_finished`, `.attachment_retention_applied`, `.attachment_retention_batch_finished`. Error
+level: `.auto_close_resolved_ticket_failed`, `.auto_close_resolved_command_failed`, `.attachment_retention_failed`,
+`.attachment_retention_file_missing`, `.attachment_retention_command_failed`.
+
+**`content_operations`** — `content_publication.due_entry_published`, `.due_batch_finished`;
+`content_sitemap.generated`; `content_media.orphan_deleted`, `.orphan_cleanup_batch_finished`, `.asset_purged`,
+`.asset_purge_batch_finished`. Error level: `content_publication.due_entry_failed`, `.due_command_failed`,
+`content_sitemap.generation_failed`, `content_media.asset_storage_failed`, `.asset_purge_failed`,
+`.orphan_deletion_failed`, `.orphan_cleanup_command_failed`, `content_editor.payload_nesting_rejected`.
+
+**`security_operations`** — human-challenge rejection (`warning`) and provider-unavailable (`error`) entries carrying
+purpose, provider error codes, response action, and hostname. Challenge tokens and provider secrets are never included.
+
+## Database-Backed Admin Audit
+
+File logs are for operators; the admin panel additionally records an immutable audit trail in
+`admin_user_activity_events` through `RecordAdminUserActivity`. Each row holds the actor, a typed
+`AdminUserActivityType`, an optional polymorphic target, sanitized context, and **hashed** `ip_address_hash` /
+`user_agent_hash` rather than raw values.
+
+`AdminActivityContextSanitizer` enforces the context payload with two independent gates:
+
+1. an explicit allowlist of permitted keys (`changed_fields`, `from_status`/`to_status`, `role_keys`, `reason`,
+   `target_public_user_id`, media metadata, and similar);
+2. a forbidden-substring check on key names (`email`, `password`, `remember_token`, `secret`, `token`, `two_factor`)
+   that rejects a key even if a future allowlist entry is too broad.
+
+Values must be scalars or flat scalar lists. Nested arrays, models, and full payloads are dropped rather than
+truncated. Content bodies are explicitly excluded from audit context.
+
+When adding an audit event, add the key to the allowlist deliberately and keep the payload small enough to read in a
+grid column.
+
+## Adding a Logger
+
+1. Extend `DomainActivityLogger` in the owning context under `app/Application/<Context>/`.
+2. Implement `channelName()` and `loggerName()`; add the channel to `config/logging.php` with its own level variable.
+3. Add one method per event with a stable `context.subject_action` name and a typed signature — callers must not build
+   context arrays inline.
+4. Document the channel, file, and events in this file.
+5. Verify no argument can carry a secret; hash identifiers that need correlation without storage.
+
+## Retention and Operations
+
+Log files are `single`-driver and are not rotated by the application. Production must supply rotation (logrotate or the
+platform's equivalent) and treat `accounts.log`, `admin.log`, and `security-operations.log` as security-relevant
+records with appropriate access control and backup policy.
+
+Application-level retention exists for database records rather than files:
+
+```dotenv
+ACCOUNTS_PUBLIC_LOGIN_HISTORY_RETENTION_DAYS=30
+ACCOUNTS_ADMIN_LOGIN_HISTORY_RETENTION_DAYS=30
+```
+
+Scheduled tasks that write operational summaries are documented in [Deployment](deployment.md).
+
+## Deferred Work
+
+- game-facing channels for players, guilds, game database, and mail;
+- correlation propagation into queued jobs;
+- database-backed log profiles and a read-only admin activity browser UI;
+- database-backed `login.failed` and `access.denied` events with throttling or deduplication;
+- structured JSON output for log shipping.

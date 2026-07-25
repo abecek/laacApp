@@ -98,6 +98,11 @@ identifier.
 Successful login regenerates the session when a session store is available. Logout is handled through a POST route,
 invalidates the session, and regenerates the CSRF token.
 
+Each successful public login also stores the user's current `auth_session_version` in server-side session state.
+Security-sensitive identity changes increment the database value. A stale version is logged out by middleware on its
+next request, independently of whether sessions use Redis, the database, or another Laravel session driver. Sessions
+created before this field existed are treated as version zero.
+
 Public web session lifetime is configurable through the account-level session settings:
 
 ```dotenv
@@ -374,13 +379,17 @@ challenge purpose `email-change-request`. A successful request:
 - stores one pending `user_email_change_requests` row with SHA-256 confirmation and security token hashes;
 - encrypts the security token needed to keep the old-mailbox report link usable after confirmation;
 - sends a confirmation link to the new mailbox and a separate security link to the old mailbox;
-- invalidates other public web sessions while keeping the requesting session usable;
+- cancels the request if either initial notification cannot be delivered, making any partially delivered link unusable;
 - expires the request after the configured TTL.
 
 Email links never mutate state on GET. The new-mailbox page requires POST before it changes the account email. A
 successful confirmation locks the request and user, rechecks address availability, lowercases the address, marks it
-verified, rotates the remember token, revokes active verification tokens, and sends completion notices to both
-mailboxes. Replayed, expired, conflicting, or otherwise stale requests cannot change the user.
+verified, rotates the remember token, increments `auth_session_version`, and revokes active email-verification,
+password-reset, and password-change tokens. The confirming browser is logged out immediately when it belongs to the
+changed account; every other session is logged out on its next request. This applies to both authenticated and
+Recovery Key email changes. Completion-notice delivery failures are logged without turning an already committed
+identity change into a false failure response. Replayed, expired, conflicting, or otherwise stale requests cannot
+change the user.
 
 Before confirmation, the old-mailbox security link cancels the pending request. After confirmation, it opens an
 external-security-reporter support flow backed by the `email_change_security` category. Recovery-key emergency email
@@ -389,7 +398,8 @@ address. Account activity logs contain request/user IDs, status and timestamps o
 addresses, current passwords, raw tokens, hashes, and ciphertext.
 
 The public `/account/security` page and the Public Users admin detail expose one derived **Email Change History** read
-model. It combines authenticated requests and completed recovery-key changes without duplicating their source rows.
+model. Both authenticated and recovery-key requests use `user_email_change_requests`; the legacy
+`user_recovery_key_email_changes` table is removed.
 The method column distinguishes `Account action` from `Recovery key`; common lifecycle, address, timestamp, reporting,
 and support-ticket fields remain visible in one paginated grid. External security reporter tickets are linked only in
 the admin grid because the current public account session is intentionally not authorized to open those threads.
@@ -421,6 +431,8 @@ ACCOUNTS_RECOVERY_KEY_CHANGE_SCHEDULE="*/15 * * * *"
 ACCOUNTS_RECOVERY_KEY_CHANGE_BATCH_SIZE=100
 ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_RATE_LIMIT_PER_PERIOD=5
 ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_RATE_LIMIT_DECAY_SECONDS=900
+ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_SOURCE_RATE_LIMIT_PER_PERIOD=10
+ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_SOURCE_RATE_LIMIT_DECAY_SECONDS=3600
 ```
 
 `ACCOUNTS_RECOVERY_KEY_CHANGE_MODE` supports:
@@ -460,26 +472,26 @@ pending changes from the public-user admin detail page or the dedicated support 
 `cancelled` and are ignored by the scheduler. If the report arrives after activation, the ticket remains available for
 admin review but there is no pending change to stop.
 
-Milestone 8.2 adds recovery-key email-change recovery from `/recovery-key/change-email`, linked from the login page.
-The public form asks for the recovery key and the new email address. The action:
+Recovery-key email recovery starts at `/recovery-key/change-email`, linked from the login page. The public form asks
+for the recovery key and new email address. A valid recovery key authorizes a pending request; it does not immediately
+replace the account identity. The action:
 
-- compares the submitted recovery key against the stored hash only,
-- rejects another successful recovery-key email change while `ACCOUNTS_RECOVERY_KEY_USAGE_COOLDOWN_DAYS` has not elapsed
-  since `recovery_key_last_used_at`,
-- changes `users.email` immediately,
-- clears `email_verified_at` so the new mailbox must verify the account before login,
-- updates `recovery_key_last_used_at`,
-- stores a `user_recovery_key_email_changes` event with a hashed report token,
-- sends a security notice to both the old and new email addresses,
-- sends the normal email-verification link to the new address,
-- sends the old mailbox a "This was not me" link for a confirmation page.
+- applies a global source-IP limiter before the IP-and-key-hash limiter, preventing key rotation from bypassing
+  throttling;
+- compares the submitted recovery key against the stored hash and repeats eligibility, cooldown, current-address, and
+  uniqueness checks after locking the user row;
+- keeps `users.email` and `email_verified_at` unchanged until the new mailbox explicitly confirms by POST;
+- stores a pending `user_email_change_requests` row with `method = recovery_key`;
+- sends the common confirmation link to the new mailbox and security link to the old mailbox;
+- cancels the new pending request if initial notification delivery fails and restores any still-valid request that
+  this recovery attempt superseded, so a failed submit cannot leave hidden or unintentionally cancelled state;
+- sets `recovery_key_last_used_at` only when confirmation successfully changes the identity;
+- keeps the active Recovery Key reusable after the configured cooldown.
 
-The recovery-key email-change flow does not create a support ticket automatically. If the old mailbox owner confirms
-the "This was not me" action, the app creates a `recovery_key_email_change_security` support ticket, links it to the
-email-change event, and redirects the reporter to a tokenized support-thread link so the report can be continued even
-when the old email can no longer be used to log in. Reopening the same report link redirects to the existing ticket
-instead of creating another one. These tickets are external-security-reporter threads and are not listed in the
-current account holder's `/account/support` area.
+Before confirmation, the old-mailbox action cancels the request. After confirmation it creates a
+`recovery_key_email_change_security` support ticket and redirects the reporter to a tokenized support thread. Ticket
+creation locks and rechecks the request, so concurrent submits reuse the one linked ticket. These
+external-security-reporter threads are not listed in the current account holder's `/account/support` area.
 
 The recovery-key email-change support ticket intentionally contains the old and new email addresses in plain text for
 admin review. It must not contain raw recovery keys, recovery-key hashes, passwords, URL tokens, or session data.

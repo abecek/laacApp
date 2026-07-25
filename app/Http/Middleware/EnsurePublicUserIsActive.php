@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Application\Auth\LoginPublicUser;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Closure;
@@ -22,8 +23,6 @@ class EnsurePublicUserIsActive
     private const array SESSION_INDEPENDENT_TOKEN_ROUTES = [
         'recovery-key.change.report.show',
         'recovery-key.change.report.store',
-        'recovery-key.email-change.report.show',
-        'recovery-key.email-change.report.store',
         'account.email.confirm.show',
         'account.email.confirm',
         'account.email.security.show',
@@ -47,7 +46,13 @@ class EnsurePublicUserIsActive
         $guard = $this->authFactory->guard('web');
         $user = $guard->user();
 
-        if (! $user instanceof User || $this->canKeepPublicSession($user)) {
+        if (! $user instanceof User) {
+            return $next($request);
+        }
+
+        $logoutMessage = $this->logoutMessage($user);
+
+        if ($this->canKeepPublicSession($user) && $this->hasCurrentSessionVersion($request, $user)) {
             return $next($request);
         }
 
@@ -61,7 +66,7 @@ class EnsurePublicUserIsActive
                 return $next($request);
             }
 
-            $request->session()->flash('error', $this->logoutMessage($user));
+            $request->session()->flash('error', $logoutMessage);
         }
 
         if ($this->isSessionIndependentTokenRoute($request)) {
@@ -85,12 +90,29 @@ class EnsurePublicUserIsActive
             && $user->getRawOriginal('email_verified_at') !== null;
     }
 
+    /**
+     * Treat pre-versioning sessions as generation zero so a later identity change still expires them.
+     */
+    private function hasCurrentSessionVersion(Request $request, User $user): bool
+    {
+        if (! $request->hasSession()) {
+            return false;
+        }
+
+        return (int) $request->session()->get(LoginPublicUser::SESSION_VERSION_KEY, 0)
+            === (int) $user->auth_session_version;
+    }
+
     private function logoutMessage(User $user): string
     {
         if ($user->getRawOriginal('status') === PublicUserStatus::Suspended->value) {
             return 'Your account is suspended. Please contact support if you believe this is a mistake.';
         }
 
-        return 'Your account can no longer use authenticated account pages.';
+        if (! $this->canKeepPublicSession($user)) {
+            return 'Your account can no longer use authenticated account pages.';
+        }
+
+        return 'Your account identity changed. Log in again with your current email address.';
     }
 }

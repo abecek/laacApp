@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Application\Auth\LoginPublicUser;
 use App\Application\Auth\PublicAuthConfiguration;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\Consent\AgreementKey;
@@ -62,6 +63,7 @@ class PublicLoginPageTest extends TestCase
             ->assertRedirect(route('account.dashboard'));
 
         $this->assertAuthenticatedAs($user);
+        $this->assertSame(0, session(LoginPublicUser::SESSION_VERSION_KEY));
         $this->assertDatabaseHas('users_login_events', [
             'user_id' => $user->getKey(),
         ]);

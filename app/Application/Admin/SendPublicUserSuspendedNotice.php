@@ -10,7 +10,6 @@ use App\Domain\Support\SupportTicketCategoryKey;
 use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Domain\Support\SupportTicketStatus;
 use App\Models\Auth\UserEmailChangeRequest;
-use App\Models\Auth\UserRecoveryKeyEmailChange;
 use App\Models\Support\SupportTicket;
 use App\Models\User;
 use Illuminate\Support\Facades\Notification;
@@ -27,46 +26,13 @@ class SendPublicUserSuspendedNotice
         try {
             $user->notify(new PublicUserSuspendedNotice($user));
 
-            $emailChange = $this->latestOpenRecoveryKeyEmailChangeReport($user);
-
-            if ($emailChange === null || ! $emailChange->supportTicket instanceof SupportTicket) {
-                $this->sendAuthenticatedEmailChangeReporterNotice($user);
-
-                return;
-            }
-
-            $this->sendExternalReporterNotice($user, $emailChange->old_email, $emailChange->supportTicket);
-            $this->sendAuthenticatedEmailChangeReporterNotice($user);
+            $this->sendEmailChangeReporterNotice($user);
         } catch (Throwable $exception) {
             report($exception);
         }
     }
 
-    private function latestOpenRecoveryKeyEmailChangeReport(User $user): ?UserRecoveryKeyEmailChange
-    {
-        /** @var UserRecoveryKeyEmailChange|null $emailChange */
-        $emailChange = UserRecoveryKeyEmailChange::query()
-            ->with('supportTicket')
-            ->where('user_id', $user->getKey())
-            ->whereNotNull('support_ticket_id')
-            ->whereHas('supportTicket', function ($query): void {
-                $query
-                    ->where('category', SupportTicketCategoryKey::RecoveryKeyEmailChangeSecurity->value)
-                    ->where('public_access_mode', SupportTicketPublicAccessMode::ExternalSecurityReporter->value)
-                    ->whereIn('status', [
-                        SupportTicketStatus::Open->value,
-                        SupportTicketStatus::WaitingAdmin->value,
-                        SupportTicketStatus::WaitingUser->value,
-                    ]);
-            })
-            ->latest('reported_at')
-            ->latest('changed_at')
-            ->first();
-
-        return $emailChange;
-    }
-
-    private function sendAuthenticatedEmailChangeReporterNotice(User $user): void
+    private function sendEmailChangeReporterNotice(User $user): void
     {
         /** @var UserEmailChangeRequest|null $changeRequest */
         $changeRequest = UserEmailChangeRequest::query()
@@ -75,7 +41,10 @@ class SendPublicUserSuspendedNotice
             ->whereNotNull('support_ticket_id')
             ->whereHas('supportTicket', function ($query): void {
                 $query
-                    ->where('category', SupportTicketCategoryKey::EmailChangeSecurity->value)
+                    ->whereIn('category', [
+                        SupportTicketCategoryKey::EmailChangeSecurity->value,
+                        SupportTicketCategoryKey::RecoveryKeyEmailChangeSecurity->value,
+                    ])
                     ->where('public_access_mode', SupportTicketPublicAccessMode::ExternalSecurityReporter->value)
                     ->whereIn('status', [
                         SupportTicketStatus::Open->value,

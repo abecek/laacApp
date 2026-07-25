@@ -11,6 +11,7 @@ use App\Models\Auth\AdminUserActivityEvent;
 use App\Models\Auth\UserLoginEvent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -23,6 +24,7 @@ class AccountAuthModelTest extends TestCase
         $schema = Schema::connection('app');
 
         $this->assertTrue($schema->hasColumns('users', [
+            'auth_session_version',
             'status',
             'country_code',
             'gender',
@@ -92,6 +94,27 @@ class AccountAuthModelTest extends TestCase
 
         $this->assertFalse($schema->hasColumn('admin_user_activity_events', 'logged_in_at'));
         $this->assertFalse($schema->hasColumn('admin_user_activity_events', 'updated_at'));
+    }
+
+    public function test_email_change_methods_share_one_request_table_without_legacy_storage(): void
+    {
+        $schema = Schema::connection('app');
+
+        $this->assertTrue($schema->hasColumns('user_email_change_requests', [
+            'user_id',
+            'method',
+            'old_email',
+            'new_email',
+            'status',
+            'requested_at',
+            'expires_at',
+            'confirmed_at',
+            'cancelled_at',
+            'support_ticket_id',
+            'reported_at',
+        ]));
+        $this->assertSame(0, DB::connection('app')->table('user_email_change_history')->count());
+        $this->assertFalse($schema->hasTable('user_recovery_key_email_changes'));
     }
 
     public function test_models_use_the_application_database_connection(): void

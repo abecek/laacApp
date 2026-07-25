@@ -4,19 +4,23 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Application\Account\ChangeEmailWithRecoveryKey;
+use App\Application\Account\RequestEmailChangeWithRecoveryKey;
 use App\Application\Auth\ConfirmPublicUserEmailChange;
+use App\Application\Auth\LoginPublicUser;
 use App\Application\Auth\Notifications\PublicEmailChangeConfirmationNotification;
 use App\Application\Auth\Notifications\PublicEmailChangedNewNotification;
 use App\Application\Auth\Notifications\PublicEmailChangedOldNotification;
 use App\Application\Auth\Notifications\PublicEmailChangeSecurityNotification;
 use App\Application\Auth\RequestPublicUserEmailChange;
+use App\Domain\Account\EmailChangeMethod;
 use App\Domain\Account\EmailChangeRequestStatus;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\Support\SupportTicketCategoryKey;
 use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Livewire\Public\Account\EmailChangeForm;
 use App\Models\Auth\UserEmailChangeRequest;
+use App\Models\Auth\UserPasswordChangeToken;
+use App\Models\Auth\UserPasswordResetToken;
 use App\Models\Support\SupportTicket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -27,6 +31,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use RuntimeException;
 use Tests\TestCase;
 
 class PublicEmailChangeTest extends TestCase
@@ -107,6 +112,7 @@ class PublicEmailChangeTest extends TestCase
 
         $this->assertSame('current@example.com', $user->email);
         $this->assertNotNull($user->email_verified_at);
+        $this->assertSame(EmailChangeMethod::AccountAction, $changeRequest->method);
         $this->assertSame(EmailChangeRequestStatus::Pending, $changeRequest->status);
         $this->assertSame('new@example.com', $changeRequest->new_email);
         $this->assertSame(64, strlen($changeRequest->confirmation_token_hash));
@@ -120,6 +126,26 @@ class PublicEmailChangeTest extends TestCase
             ->assertSee('Account action')
             ->assertSee('Pending')
             ->assertSee('new@example.com');
+    }
+
+    public function test_initial_notification_failure_cancels_request_without_changing_identity(): void
+    {
+        $user = $this->activeUser(['email' => 'delivery-current@example.com']);
+        Notification::shouldReceive('send')
+            ->once()
+            ->andThrow(new RuntimeException('Simulated mail transport failure.'));
+
+        try {
+            $this->createRequest($user, 'delivery-new@example.com');
+            $this->fail('A failed initial notification must fail the request action.');
+        } catch (RuntimeException) {
+            // Expected: the UI can report that no usable request was created.
+        }
+
+        $request = UserEmailChangeRequest::query()->sole();
+        $this->assertSame('delivery-current@example.com', $user->refresh()->email);
+        $this->assertSame(EmailChangeRequestStatus::Cancelled, $request->status);
+        $this->assertNotNull($request->cancelled_at);
     }
 
     public function test_account_dashboard_shows_only_an_unexpired_pending_email_change(): void
@@ -177,12 +203,15 @@ class PublicEmailChangeTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_successful_request_rehashes_password_to_expire_other_sessions(): void
+    public function test_pending_request_does_not_expire_sessions_before_confirmation(): void
     {
         Notification::fake();
         $user = $this->activeUser();
         $oldPasswordHash = (string) $user->password;
-        $this->actingAs($user);
+        $this->withSession([
+            LoginPublicUser::SESSION_VERSION_KEY => 0,
+            'password_hash_web' => $oldPasswordHash,
+        ])->actingAs($user);
 
         Livewire::test(EmailChangeForm::class)
             ->set('newEmail', 'session-change@example.com')
@@ -192,13 +221,10 @@ class PublicEmailChangeTest extends TestCase
             ->assertHasNoErrors();
 
         $newPasswordHash = (string) $user->refresh()->password;
-        $this->assertNotSame($oldPasswordHash, $newPasswordHash);
+        $this->assertSame($oldPasswordHash, $newPasswordHash);
         $this->assertTrue(Hash::check('CurrentPassword123!', $newPasswordHash));
 
-        $this->withSession(['password_hash_web' => $oldPasswordHash])
-            ->actingAs($user)
-            ->get(route('account.dashboard'))
-            ->assertRedirect(route('login.show', ['redirect' => route('account.dashboard')]));
+        $this->get(route('account.dashboard'))->assertOk();
     }
 
     public function test_request_rejects_wrong_password_existing_email_and_another_pending_request(): void
@@ -236,6 +262,17 @@ class PublicEmailChangeTest extends TestCase
     {
         Notification::fake();
         $user = $this->activeUser(['email' => 'old@example.com']);
+        UserPasswordResetToken::query()->create([
+            'user_id' => $user->getKey(),
+            'token_hash' => hash('sha256', 'active-reset'),
+            'expires_at' => now()->addHour(),
+        ]);
+        UserPasswordChangeToken::query()->create([
+            'user_id' => $user->getKey(),
+            'token_hash' => hash('sha256', 'active-change'),
+            'new_password_hash' => Hash::make('ReplacementPassword123!'),
+            'expires_at' => now()->addHour(),
+        ]);
         $createdRequest = $this->createRequest($user, 'verified-new@example.com');
 
         $this->get(route('account.email.confirm.show', [
@@ -248,6 +285,11 @@ class PublicEmailChangeTest extends TestCase
         $this->assertSame('old@example.com', $user->refresh()->email);
         $this->assertSame(EmailChangeRequestStatus::Pending, $createdRequest->request->refresh()->status);
 
+        $this->withSession([
+            LoginPublicUser::SESSION_VERSION_KEY => 0,
+            'password_hash_web' => (string) $user->password,
+        ])->actingAs($user);
+
         $this->post(route('account.email.confirm', [
             $createdRequest->request,
             $createdRequest->confirmationToken,
@@ -255,12 +297,59 @@ class PublicEmailChangeTest extends TestCase
             ->assertOk()
             ->assertSee('account email has been changed and verified');
 
+        $this->assertGuest();
         $this->assertSame('verified-new@example.com', $user->refresh()->email);
+        $this->assertSame(1, $user->auth_session_version);
         $this->assertNotNull($user->email_verified_at);
         $this->assertSame(EmailChangeRequestStatus::Confirmed, $createdRequest->request->refresh()->status);
         $this->assertNotNull($createdRequest->request->confirmed_at);
+        $this->assertNotNull(UserPasswordResetToken::query()->sole()->revoked_at);
+        $this->assertNotNull(UserPasswordChangeToken::query()->sole()->revoked_at);
         Notification::assertSentTo($user, PublicEmailChangedNewNotification::class);
         Notification::assertSentOnDemand(PublicEmailChangedOldNotification::class);
+    }
+
+    public function test_email_confirmation_expires_another_stale_public_session(): void
+    {
+        Notification::fake();
+        $user = $this->activeUser(['email' => 'stale-email-session@example.com']);
+        $createdRequest = $this->createRequest($user, 'current-email-session@example.com');
+
+        app(ConfirmPublicUserEmailChange::class)->confirm(
+            $createdRequest->request,
+            $createdRequest->confirmationToken,
+        );
+
+        $this->withSession([
+            LoginPublicUser::SESSION_VERSION_KEY => 0,
+            'password_hash_web' => (string) $user->password,
+        ])->actingAs($user->refresh())
+            ->get(route('account.dashboard'))
+            ->assertRedirect(route('login.show'))
+            ->assertSessionHas(
+                'error',
+                'Your account identity changed. Log in again with your current email address.',
+            );
+
+        $this->assertGuest();
+    }
+
+    public function test_completion_notification_failure_does_not_turn_committed_change_into_failure(): void
+    {
+        Notification::fake();
+        $user = $this->activeUser(['email' => 'notice-old@example.com']);
+        $createdRequest = $this->createRequest($user, 'notice-new@example.com');
+        Notification::shouldReceive('send')
+            ->once()
+            ->andThrow(new RuntimeException('Simulated completion notice failure.'));
+
+        $confirmedUser = app(ConfirmPublicUserEmailChange::class)->confirm(
+            $createdRequest->request,
+            $createdRequest->confirmationToken,
+        );
+
+        $this->assertSame('notice-new@example.com', $confirmedUser->email);
+        $this->assertSame(EmailChangeRequestStatus::Confirmed, $createdRequest->request->refresh()->status);
     }
 
     public function test_expired_replayed_and_conflicting_confirmation_are_rejected(): void
@@ -357,16 +446,24 @@ class PublicEmailChangeTest extends TestCase
         ]);
         $pending = $this->createRequest($user, 'pending-standard@example.com');
 
-        app(ChangeEmailWithRecoveryKey::class)->change(
+        $recoveryRequest = app(RequestEmailChangeWithRecoveryKey::class)->request(
             $recoveryKey,
             'recovery-new@example.com',
             '127.0.0.1',
             'Feature Test Browser',
         );
 
-        $this->assertSame('recovery-new@example.com', $user->refresh()->email);
         $this->assertSame(EmailChangeRequestStatus::Cancelled, $pending->request->refresh()->status);
         $this->assertNotNull($pending->request->cancelled_at);
+        $this->assertSame('recovery-old@example.com', $user->refresh()->email);
+        $this->assertSame(EmailChangeMethod::RecoveryKey, $recoveryRequest->request->method);
+
+        app(ConfirmPublicUserEmailChange::class)->confirm(
+            $recoveryRequest->request,
+            $recoveryRequest->confirmationToken,
+        );
+
+        $this->assertSame('recovery-new@example.com', $user->refresh()->email);
     }
 
     public function test_logs_exclude_email_addresses_passwords_and_tokens(): void

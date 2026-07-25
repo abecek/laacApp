@@ -326,13 +326,12 @@ payloads, or session data. Admins may use the public-user admin detail page or e
 pending recovery-key change after review. Activated changes can still be reviewed through the ticket, but cannot be
 stopped as a pending process.
 
-Milestone 8.2 adds `recovery_key_email_change_security` tickets for recovery-key email-change recovery. These tickets
-are linked to the public user, use `public_access_mode = external_security_reporter`, and use the old email as the
-ticket contact address. The old mailbox receives a tokenized support-thread URL, allowing the recipient to report an
-unauthorized email change without logging in with the now changed account email. The current account holder cannot see
-that reporter thread from `/account/support`. The first ticket message includes the old and new email addresses in
-plain text for admin review, plus the public user ID, nickname, timestamp, IP address, and user agent. It must not
-include recovery keys, recovery-key hashes, passwords, URL tokens, or session data.
+`recovery_key_email_change_security` tickets cover confirmed recovery-key email changes. Before confirmation, the old
+mailbox security link cancels the common pending request. After confirmation, it creates an
+`external_security_reporter` ticket using the old email as its contact address. Request-row locking and a second
+`support_ticket_id` check make concurrent report submits idempotent. The first message includes the old and new
+addresses, public user ID, nickname, timestamps, IP address, and user agent, but never recovery keys, hashes,
+passwords, URL tokens, or session data.
 
 Milestone 9.6.2 applies the same external reporter boundary to authenticated email changes. Before confirmation, the
 old mailbox security link cancels the pending request without changing the current address. After confirmation, the
@@ -350,7 +349,7 @@ access.
 The intended compromised-account flow is:
 
 - a recovery-key change request or activation email includes a tokenized `This was not me` link,
-- a recovery-key email-change notice sent to the old mailbox includes a tokenized `This was not me` link,
+- a pending recovery-key email-change security notice includes a tokenized `This was not me` link,
 - opening that link does not require login and shows a confirmation page,
 - confirming the report creates a dedicated security ticket linked to the public user,
 - the ticket uses `public_access_mode = external_security_reporter`,

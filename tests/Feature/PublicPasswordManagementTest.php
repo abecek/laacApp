@@ -264,7 +264,7 @@ class PublicPasswordManagementTest extends TestCase
         Notification::assertNotSentTo($bannedUser, PublicUserPasswordResetNotification::class);
     }
 
-    public function test_forgot_password_explains_active_unverified_email_after_recovery_key_change(): void
+    public function test_forgot_password_explains_active_unverified_email_state(): void
     {
         Notification::fake();
 

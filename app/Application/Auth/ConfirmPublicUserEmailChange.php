@@ -9,9 +9,12 @@ use App\Application\Auth\Exceptions\EmailChangeTokenExpiredException;
 use App\Application\Auth\Exceptions\EmailChangeTokenInvalidException;
 use App\Application\Auth\Notifications\PublicEmailChangedNewNotification;
 use App\Application\Auth\Notifications\PublicEmailChangedOldNotification;
+use App\Domain\Account\EmailChangeMethod;
 use App\Domain\Account\EmailChangeRequestStatus;
 use App\Models\Auth\UserEmailChangeRequest;
 use App\Models\Auth\UserEmailVerificationToken;
+use App\Models\Auth\UserPasswordChangeToken;
+use App\Models\Auth\UserPasswordResetToken;
 use App\Models\User;
 use Illuminate\Contracts\Encryption\Encrypter;
 use Illuminate\Database\DatabaseManager;
@@ -49,6 +52,14 @@ final readonly class ConfirmPublicUserEmailChange
     }
 
     /**
+     * Record an unexpected controller-level confirmation failure without exposing token material.
+     */
+    public function recordFailure(UserEmailChangeRequest $changeRequest, Throwable $exception): void
+    {
+        $this->accountLogger->emailChangeConfirmationFailed($changeRequest, $exception);
+    }
+
+    /**
      * Atomically move the verified identity to the new mailbox and consume the request.
      *
      * @throws EmailChangeTokenExpiredException
@@ -79,6 +90,10 @@ final readonly class ConfirmPublicUserEmailChange
                     'email' => strtolower($lockedRequest->new_email),
                     'email_verified_at' => now(),
                     'remember_token' => Str::random(60),
+                    'auth_session_version' => ((int) $lockedUser->auth_session_version) + 1,
+                    'recovery_key_last_used_at' => $lockedRequest->method === EmailChangeMethod::RecoveryKey
+                        ? now()
+                        : $lockedUser->getAttribute('recovery_key_last_used_at'),
                 ])->save();
 
                 $lockedRequest->forceFill([
@@ -92,19 +107,43 @@ final readonly class ConfirmPublicUserEmailChange
                     ->whereNull('revoked_at')
                     ->update(['revoked_at' => now()]);
 
+                UserPasswordResetToken::query()
+                    ->where('user_id', $lockedUser->getKey())
+                    ->whereNull('used_at')
+                    ->whereNull('revoked_at')
+                    ->update(['revoked_at' => now()]);
+
+                UserPasswordChangeToken::query()
+                    ->where('user_id', $lockedUser->getKey())
+                    ->whereNull('used_at')
+                    ->whereNull('revoked_at')
+                    ->update(['revoked_at' => now()]);
+
                 return $lockedUser->refresh();
             },
         );
 
         $changeRequest->refresh();
-        $securityToken = $this->encrypter->decryptString($changeRequest->security_token_ciphertext);
-        Notification::route('mail', $changeRequest->old_email)->notify(
-            new PublicEmailChangedOldNotification($user, $changeRequest, $securityToken),
-        );
-        $user->notify(new PublicEmailChangedNewNotification);
         $this->accountLogger->emailChangeConfirmed($user, $changeRequest);
+        $this->sendConfirmationNotices($user, $changeRequest);
 
         return $user;
+    }
+
+    /**
+     * Keep a completed identity change successful even when a follow-up notice temporarily fails.
+     */
+    private function sendConfirmationNotices(User $user, UserEmailChangeRequest $changeRequest): void
+    {
+        try {
+            $securityToken = $this->encrypter->decryptString($changeRequest->security_token_ciphertext);
+            Notification::route('mail', $changeRequest->old_email)->notify(
+                new PublicEmailChangedOldNotification($user, $changeRequest, $securityToken),
+            );
+            $user->notify(new PublicEmailChangedNewNotification);
+        } catch (Throwable $exception) {
+            $this->accountLogger->emailChangeNotificationFailed($user, $changeRequest, $exception);
+        }
     }
 
     private function ensureTokenMatches(UserEmailChangeRequest $changeRequest, string $rawToken): void

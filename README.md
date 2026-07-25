@@ -146,6 +146,7 @@ Agreement demo data and the first admin identity are created separately. See [do
 - [Theme system](docs/theme-system.md)
 - [Deployment](docs/deployment.md)
 - [Code quality](docs/quality.md)
+- [Functional testing scenarios](docs/functional-testing.md)
 
 The original project brief is retained under `docs/input/` as historical input. It is not the source of truth for the
 current implementation.

@@ -9,6 +9,7 @@ use App\Application\Auth\Data\CreatedEmailChangeRequestData;
 use App\Application\Auth\Exceptions\CurrentPasswordInvalidException;
 use App\Application\Auth\Notifications\PublicEmailChangeConfirmationNotification;
 use App\Application\Auth\Notifications\PublicEmailChangeSecurityNotification;
+use App\Domain\Account\EmailChangeMethod;
 use App\Domain\Account\EmailChangeRequestStatus;
 use App\Models\Auth\UserEmailChangeRequest;
 use App\Models\User;
@@ -64,6 +65,7 @@ final readonly class RequestPublicUserEmailChange
         $changeRequest = $this->database->connection('app')->transaction(
             function () use (
                 $user,
+                $currentPassword,
                 $normalizedEmail,
                 $confirmationToken,
                 $securityToken,
@@ -73,11 +75,15 @@ final readonly class RequestPublicUserEmailChange
             ): UserEmailChangeRequest {
                 /** @var User $lockedUser */
                 $lockedUser = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+                $this->ensureCurrentPassword($lockedUser, $currentPassword);
+                $this->validateNewEmail($lockedUser, $normalizedEmail);
+                $this->ensureCooldownElapsed($lockedUser);
                 $this->expireStaleRequests($lockedUser);
                 $this->ensureNoPendingRequest($lockedUser);
 
                 return UserEmailChangeRequest::query()->create([
                     'user_id' => $lockedUser->getKey(),
+                    'method' => EmailChangeMethod::AccountAction,
                     'old_email' => strtolower((string) $lockedUser->email),
                     'new_email' => $normalizedEmail,
                     'confirmation_token_hash' => $this->hashToken($confirmationToken),
@@ -96,12 +102,20 @@ final readonly class RequestPublicUserEmailChange
             },
         );
 
-        Notification::route('mail', $normalizedEmail)->notify(
-            new PublicEmailChangeConfirmationNotification($changeRequest, $confirmationToken, $expiresAt),
-        );
-        Notification::route('mail', (string) $user->email)->notify(
-            new PublicEmailChangeSecurityNotification($user, $changeRequest, $securityToken, $expiresAt),
-        );
+        try {
+            Notification::route('mail', $normalizedEmail)->notify(
+                new PublicEmailChangeConfirmationNotification($changeRequest, $confirmationToken, $expiresAt),
+            );
+            Notification::route('mail', (string) $user->email)->notify(
+                new PublicEmailChangeSecurityNotification($user, $changeRequest, $securityToken, $expiresAt),
+            );
+        } catch (Throwable $exception) {
+            $this->cancelAfterDeliveryFailure($changeRequest);
+            $this->accountLogger->emailChangeNotificationFailed($user, $changeRequest, $exception);
+
+            throw $exception;
+        }
+
         $this->accountLogger->emailChangeRequested($user, $changeRequest);
 
         return new CreatedEmailChangeRequestData(
@@ -161,6 +175,7 @@ final readonly class RequestPublicUserEmailChange
         /** @var UserEmailChangeRequest|null $lastChange */
         $lastChange = UserEmailChangeRequest::query()
             ->where('user_id', $user->getKey())
+            ->where('method', EmailChangeMethod::AccountAction)
             ->where('status', EmailChangeRequestStatus::Confirmed)
             ->latest('confirmed_at')
             ->first();
@@ -205,5 +220,18 @@ final readonly class RequestPublicUserEmailChange
     private function hashToken(string $token): string
     {
         return hash('sha256', $token);
+    }
+
+    private function cancelAfterDeliveryFailure(UserEmailChangeRequest $changeRequest): void
+    {
+        UserEmailChangeRequest::query()
+            ->whereKey($changeRequest->getKey())
+            ->where('status', EmailChangeRequestStatus::Pending)
+            ->update([
+                'status' => EmailChangeRequestStatus::Cancelled,
+                'cancelled_at' => now(),
+            ]);
+
+        $changeRequest->refresh();
     }
 }

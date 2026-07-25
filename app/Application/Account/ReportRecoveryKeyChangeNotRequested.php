@@ -41,11 +41,7 @@ final readonly class ReportRecoveryKeyChangeNotRequested
         UserRecoveryKeyChangeRequest $changeRequest,
         SupportTicketPublicAccessMode $accessMode = SupportTicketPublicAccessMode::AccountUser,
     ): SupportTicket {
-        if ((int) $changeRequest->user_id !== (int) $user->getKey()) {
-            throw ValidationException::withMessages([
-                'recoveryKey' => 'This recovery key change request does not belong to your account.',
-            ]);
-        }
+        $this->ensureOwnedBy($user, $changeRequest);
 
         if ($changeRequest->cancellation_support_ticket_id !== null) {
             $existingOpenTicket = $this->existingOpenTicket($changeRequest, $accessMode);
@@ -55,53 +51,16 @@ final readonly class ReportRecoveryKeyChangeNotRequested
             }
         }
 
-        if (! $this->canBeReported($changeRequest)) {
-            throw ValidationException::withMessages([
-                'recoveryKey' => 'Only pending or activated recovery key changes can be reported.',
-            ]);
-        }
+        $this->ensureCanBeReported($changeRequest);
 
         /** @var SupportTicket $ticket */
         $ticket = $this->database->connection('app')->transaction(
-            function () use ($user, $changeRequest, $accessMode): SupportTicket {
-                $isExternalSecurityReporter = $accessMode === SupportTicketPublicAccessMode::ExternalSecurityReporter;
-
-                $ticket = SupportTicket::query()->create([
-                    'public_user_id' => $user->getKey(),
-                    'public_access_mode' => $accessMode,
-                    'assigned_admin_user_id' => null,
-                    'category' => SupportTicketCategoryKey::RecoveryKeyChangeSecurity,
-                    'status' => SupportTicketStatus::WaitingAdmin,
-                    'priority' => null,
-                    'subject' => 'Recovery key change was not requested by account owner',
-                    'contact_email' => $user->email,
-                    'contact_email_hash' => hash('sha256', strtolower((string) $user->email)),
-                    'game_position_x' => null,
-                    'game_position_y' => null,
-                    'game_position_z' => null,
-                    'last_public_reply_at' => now(),
-                    'last_admin_reply_at' => null,
-                    'last_activity_at' => now(),
-                ]);
-
-                SupportTicketMessage::query()->create([
-                    'support_ticket_id' => $ticket->getKey(),
-                    'author_type' => $isExternalSecurityReporter
-                        ? SupportMessageAuthorType::ExternalSecurityReporter
-                        : SupportMessageAuthorType::PublicUser,
-                    'author_public_user_id' => $isExternalSecurityReporter ? null : $user->getKey(),
-                    'author_admin_user_id' => null,
-                    'body' => $this->messageBody($changeRequest),
-                    'is_internal_note' => false,
-                ]);
-
-                $changeRequest->forceFill([
-                    'cancellation_support_ticket_id' => $ticket->getKey(),
-                ])->save();
-
-                return $ticket->load(['firstMessage', 'publicUser']);
-            }
+            fn (): SupportTicket => $this->createOrReuseLockedTicket($user, $changeRequest, $accessMode),
         );
+
+        if (! $ticket->wasRecentlyCreated) {
+            return $ticket;
+        }
 
         $this->accountLogger->recoveryKeyChangeReportedNotRequested($user, $changeRequest, $ticket);
 
@@ -110,6 +69,102 @@ final readonly class ReportRecoveryKeyChangeNotRequested
         }
 
         return $ticket;
+    }
+
+    /**
+     * Serialize report creation on the source request so parallel submits cannot create duplicate tickets.
+     */
+    private function createOrReuseLockedTicket(
+        User $user,
+        UserRecoveryKeyChangeRequest $changeRequest,
+        SupportTicketPublicAccessMode $accessMode,
+    ): SupportTicket {
+        /** @var UserRecoveryKeyChangeRequest $lockedRequest */
+        $lockedRequest = UserRecoveryKeyChangeRequest::query()
+            ->whereKey($changeRequest->getKey())
+            ->lockForUpdate()
+            ->firstOrFail();
+        $this->ensureOwnedBy($user, $lockedRequest);
+
+        $existingOpenTicket = $this->existingOpenTicket($lockedRequest, $accessMode);
+
+        if ($existingOpenTicket !== null) {
+            return $existingOpenTicket;
+        }
+
+        $this->ensureCanBeReported($lockedRequest);
+
+        return $this->createTicket($user, $lockedRequest, $accessMode);
+    }
+
+    /**
+     * Persist the ticket, its safe first message, and the source-request link in one transaction.
+     */
+    private function createTicket(
+        User $user,
+        UserRecoveryKeyChangeRequest $changeRequest,
+        SupportTicketPublicAccessMode $accessMode,
+    ): SupportTicket {
+        $isExternalReporter = $accessMode === SupportTicketPublicAccessMode::ExternalSecurityReporter;
+
+        $ticket = SupportTicket::query()->create([
+            'public_user_id' => $user->getKey(),
+            'public_access_mode' => $accessMode,
+            'assigned_admin_user_id' => null,
+            'category' => SupportTicketCategoryKey::RecoveryKeyChangeSecurity,
+            'status' => SupportTicketStatus::WaitingAdmin,
+            'priority' => null,
+            'subject' => 'Recovery key change was not requested by account owner',
+            'contact_email' => $user->email,
+            'contact_email_hash' => hash('sha256', strtolower((string) $user->email)),
+            'game_position_x' => null,
+            'game_position_y' => null,
+            'game_position_z' => null,
+            'last_public_reply_at' => now(),
+            'last_admin_reply_at' => null,
+            'last_activity_at' => now(),
+        ]);
+
+        SupportTicketMessage::query()->create([
+            'support_ticket_id' => $ticket->getKey(),
+            'author_type' => $isExternalReporter
+                ? SupportMessageAuthorType::ExternalSecurityReporter
+                : SupportMessageAuthorType::PublicUser,
+            'author_public_user_id' => $isExternalReporter ? null : $user->getKey(),
+            'author_admin_user_id' => null,
+            'body' => $this->messageBody($changeRequest),
+            'is_internal_note' => false,
+        ]);
+
+        $changeRequest->forceFill([
+            'cancellation_support_ticket_id' => $ticket->getKey(),
+        ])->save();
+
+        return $ticket->load(['firstMessage', 'publicUser']);
+    }
+
+    /**
+     * Reject cross-account report attempts before ticket state can be inspected or changed.
+     */
+    private function ensureOwnedBy(User $user, UserRecoveryKeyChangeRequest $changeRequest): void
+    {
+        if ((int) $changeRequest->user_id !== (int) $user->getKey()) {
+            throw ValidationException::withMessages([
+                'recoveryKey' => 'This recovery key change request does not belong to your account.',
+            ]);
+        }
+    }
+
+    /**
+     * Allow reports only while the recovery-key change remains operationally relevant.
+     */
+    private function ensureCanBeReported(UserRecoveryKeyChangeRequest $changeRequest): void
+    {
+        if (! $this->canBeReported($changeRequest)) {
+            throw ValidationException::withMessages([
+                'recoveryKey' => 'Only pending or activated recovery key changes can be reported.',
+            ]);
+        }
     }
 
     /**

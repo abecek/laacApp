@@ -596,6 +596,32 @@ final readonly class PublicAuthConfiguration
     }
 
     /**
+     * Return the global source-IP limit that cannot be bypassed by rotating recovery keys.
+     */
+    public function recoveryKeyEmailChangeSourceRateLimitPerPeriod(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.recovery_key.email_change_source_rate_limit_per_period',
+            10,
+            self::MIN_RATE_LIMIT,
+            self::MAX_RATE_LIMIT,
+        );
+    }
+
+    /**
+     * Return how long all recovery attempts from one source remain counted.
+     */
+    public function recoveryKeyEmailChangeSourceRateLimitDecaySeconds(): int
+    {
+        return $this->normalizedInteger(
+            'accounts.recovery_key.email_change_source_rate_limit_decay_seconds',
+            3600,
+            self::MIN_RATE_LIMIT_DECAY_SECONDS,
+            self::MAX_RATE_LIMIT_DECAY_SECONDS,
+        );
+    }
+
+    /**
      * Normalize numeric auth configuration so invalid environment values cannot weaken protection.
      */
     private function normalizedInteger(string $configKey, int $defaultValue, int $minimumValue, int $maximumValue): int

@@ -11,6 +11,8 @@ use App\Application\Account\Notifications\PublicRecoveryKeyChangeCancelledNotifi
 use App\Application\Account\Notifications\PublicRecoveryKeyChangeRequestedNotification;
 use App\Application\Account\Notifications\PublicRecoveryKeyGeneratedNotification;
 use App\Application\Support\Notifications\PublicTicketCreatedNotification;
+use App\Domain\Account\EmailChangeMethod;
+use App\Domain\Account\EmailChangeRequestStatus;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Auth\AdminUserStatus;
@@ -20,9 +22,9 @@ use App\Domain\Support\SupportTicketPublicAccessMode;
 use App\Domain\Support\SupportTicketStatus;
 use App\Livewire\Public\Account\SecurityRecoveryKeyForm;
 use App\Models\AdminUser;
+use App\Models\Auth\UserEmailChangeRequest;
 use App\Models\Auth\UserLoginEvent;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
-use App\Models\Auth\UserRecoveryKeyEmailChange;
 use App\Models\Support\SupportTicket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -101,29 +103,41 @@ class PublicAccountSecurityTest extends TestCase
         ]);
 
         $emailChanges = collect(range(1, 6))
-            ->map(fn (int $index): UserRecoveryKeyEmailChange => UserRecoveryKeyEmailChange::query()->create([
+            ->map(fn (int $index): UserEmailChangeRequest => UserEmailChangeRequest::query()->create([
                 'user_id' => $user->getKey(),
+                'method' => EmailChangeMethod::RecoveryKey,
                 'old_email' => "old-security-email-{$index}@example.com",
                 'new_email' => "new-security-email-{$index}@example.com",
-                'report_token_hash' => hash('sha256', "report-token-{$index}"),
-                'changed_at' => now()->subMinutes(10 - $index),
+                'confirmation_token_hash' => hash('sha256', "confirmation-token-{$index}"),
+                'security_token_hash' => hash('sha256', "security-token-{$index}"),
+                'security_token_ciphertext' => "encrypted-token-{$index}",
+                'status' => EmailChangeRequestStatus::Confirmed,
+                'requested_at' => now()->subMinutes(11 - $index),
+                'expires_at' => now()->addHour(),
+                'confirmed_at' => now()->subMinutes(10 - $index),
                 'ip_address' => "10.9.1.{$index}",
                 'user_agent' => "Recovery Email Browser {$index}",
             ]));
-        UserRecoveryKeyEmailChange::query()->create([
+        UserEmailChangeRequest::query()->create([
             'user_id' => $otherUser->getKey(),
+            'method' => EmailChangeMethod::RecoveryKey,
             'old_email' => 'other-old-security-email@example.com',
             'new_email' => 'other-new-security-email@example.com',
-            'report_token_hash' => hash('sha256', 'other-report-token'),
-            'changed_at' => now(),
+            'confirmation_token_hash' => hash('sha256', 'other-confirmation-token'),
+            'security_token_hash' => hash('sha256', 'other-security-token'),
+            'security_token_ciphertext' => 'other-encrypted-token',
+            'status' => EmailChangeRequestStatus::Confirmed,
+            'requested_at' => now()->subMinute(),
+            'expires_at' => now()->addHour(),
+            'confirmed_at' => now(),
         ]);
 
         $oldestLoginEvent = $loginEvents->sortBy('logged_in_at')->firstOrFail();
         $latestLoginEvent = $loginEvents->sortByDesc('logged_in_at')->firstOrFail();
         $oldestChangeRequest = $changeRequests->sortBy('requested_at')->firstOrFail();
         $latestChangeRequest = $changeRequests->sortByDesc('requested_at')->firstOrFail();
-        $oldestEmailChange = $emailChanges->sortBy('changed_at')->firstOrFail();
-        $latestEmailChange = $emailChanges->sortByDesc('changed_at')->firstOrFail();
+        $oldestEmailChange = $emailChanges->sortBy('confirmed_at')->firstOrFail();
+        $latestEmailChange = $emailChanges->sortByDesc('confirmed_at')->firstOrFail();
         $securityTicket = SupportTicket::factory()->create([
             'public_user_id' => $user->getKey(),
             'subject' => 'Recovery key email change security ticket',

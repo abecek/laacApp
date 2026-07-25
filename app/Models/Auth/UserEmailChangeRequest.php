@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models\Auth;
 
+use App\Domain\Account\EmailChangeMethod;
 use App\Domain\Account\EmailChangeRequestStatus;
 use App\Models\Support\SupportTicket;
 use App\Models\User;
@@ -14,6 +15,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int $user_id
+ * @property EmailChangeMethod $method
  * @property string $old_email
  * @property string $new_email
  * @property string $confirmation_token_hash
@@ -38,6 +40,7 @@ class UserEmailChangeRequest extends Model
      */
     protected $fillable = [
         'user_id',
+        'method',
         'old_email',
         'new_email',
         'confirmation_token_hash',
@@ -93,6 +96,7 @@ class UserEmailChangeRequest extends Model
     protected function casts(): array
     {
         return [
+            'method' => EmailChangeMethod::class,
             'status' => EmailChangeRequestStatus::class,
             'requested_at' => 'datetime',
             'expires_at' => 'datetime',

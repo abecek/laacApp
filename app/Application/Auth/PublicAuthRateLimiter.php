@@ -176,6 +176,11 @@ class PublicAuthRateLimiter
     public function hitRecoveryKeyEmailChange(?string $ipAddress, string $recoveryKey): void
     {
         $this->hit(
+            $this->recoveryKeyEmailChangeSourceKey($ipAddress),
+            $this->authConfig->recoveryKeyEmailChangeSourceRateLimitPerPeriod(),
+            $this->authConfig->recoveryKeyEmailChangeSourceRateLimitDecaySeconds(),
+        );
+        $this->hit(
             $this->recoveryKeyEmailChangeKey($ipAddress, $recoveryKey),
             $this->authConfig->recoveryKeyEmailChangeRateLimitPerPeriod(),
             $this->authConfig->recoveryKeyEmailChangeRateLimitDecaySeconds(),
@@ -307,5 +312,13 @@ class PublicAuthRateLimiter
             $ipAddress ?: 'unknown',
             hash('sha256', strtoupper(trim($recoveryKey))),
         );
+    }
+
+    /**
+     * Prevent recovery-key enumeration by rotating submitted keys from one network source.
+     */
+    private function recoveryKeyEmailChangeSourceKey(?string $ipAddress): string
+    {
+        return 'public-auth:recovery-key-email-change-source:'.($ipAddress ?: 'unknown');
     }
 }

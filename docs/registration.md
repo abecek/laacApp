@@ -35,7 +35,11 @@ provisioning are not implemented yet.
 - `/reset-password/{user}/{token}` shows a reset form and only changes the password on POST.
 - `/account/security` provides recovery-key status, generation, delayed change requests, and recent login activity.
 - `/account/security/email` provides a current-password-protected email-change request without changing the active
-  address until the new mailbox confirms it.
+  address until the new mailbox confirms it. Confirmation invalidates every existing public session and requires a
+  fresh login with the new address.
+- `/recovery-key/change-email` uses the same pending confirmation model for guests who prove possession of the active
+  reusable Recovery Key; the current verified address remains active until confirmation, which also invalidates every
+  existing public session.
 - Selecting a country during registration suggests its international calling prefix without coupling the stored phone
   prefix to the profile country. The visitor may choose another prefix before submitting.
 

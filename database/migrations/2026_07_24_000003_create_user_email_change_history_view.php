@@ -10,7 +10,7 @@ return new class extends Migration
     protected $connection = 'app';
 
     /**
-     * Expose both email-change mechanisms through one read-only history.
+     * Expose email-change requests through one read-only history.
      */
     public function up(): void
     {
@@ -30,26 +30,11 @@ return new class extends Migration
                 reported_at,
                 support_ticket_id
             FROM user_email_change_requests
-            UNION ALL
-            SELECT
-                id * 2 + 1 AS id,
-                user_id,
-                'recovery_key' AS method,
-                old_email,
-                new_email,
-                'completed' AS status,
-                changed_at AS requested_at,
-                NULL AS expires_at,
-                changed_at,
-                NULL AS cancelled_at,
-                reported_at,
-                support_ticket_id
-            FROM user_recovery_key_email_changes
             SQL);
     }
 
     /**
-     * Remove only the derived history view, never either source table.
+     * Remove only the derived history view, never its request source.
      */
     public function down(): void
     {

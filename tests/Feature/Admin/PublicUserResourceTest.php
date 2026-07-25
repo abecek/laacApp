@@ -6,6 +6,7 @@ namespace Tests\Feature\Admin;
 
 use App\Application\Admin\Notifications\PublicUserSuspendedNotice;
 use App\Application\Auth\Notifications\PublicUserEmailVerificationNotification;
+use App\Domain\Account\EmailChangeMethod;
 use App\Domain\Account\EmailChangeRequestStatus;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminPermissionKey;
@@ -33,7 +34,6 @@ use App\Models\Auth\UserEmailChangeRequest;
 use App\Models\Auth\UserEmailVerificationToken;
 use App\Models\Auth\UserLoginEvent;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
-use App\Models\Auth\UserRecoveryKeyEmailChange;
 use App\Models\Consent\Agreement;
 use App\Models\Support\SupportTicket;
 use App\Models\User;
@@ -204,12 +204,18 @@ class PublicUserResourceTest extends TestCase
             'status' => SupportTicketStatus::WaitingAdmin,
             'contact_email' => 'old-mailbox-owner@example.com',
         ]);
-        UserRecoveryKeyEmailChange::query()->create([
+        UserEmailChangeRequest::query()->create([
             'user_id' => $publicUser->getKey(),
+            'method' => EmailChangeMethod::RecoveryKey,
             'old_email' => 'old-mailbox-owner@example.com',
             'new_email' => 'new-mailbox-owner@example.com',
-            'report_token_hash' => hash('sha256', 'mailbox-report-token'),
-            'changed_at' => now()->subMinutes(10),
+            'confirmation_token_hash' => hash('sha256', 'mailbox-confirmation-token'),
+            'security_token_hash' => hash('sha256', 'mailbox-security-token'),
+            'security_token_ciphertext' => 'mailbox-encrypted-token',
+            'status' => EmailChangeRequestStatus::Confirmed,
+            'requested_at' => now()->subMinutes(11),
+            'expires_at' => now()->addHour(),
+            'confirmed_at' => now()->subMinutes(10),
             'support_ticket_id' => $ticket->getKey(),
             'reported_at' => now()->subMinutes(5),
         ]);
@@ -460,25 +466,38 @@ class PublicUserResourceTest extends TestCase
             'activates_at' => now()->addDay(),
         ]);
 
-        $recoveryKeyEmailChanges = collect(range(1, 6))
-            ->map(fn (int $index): UserRecoveryKeyEmailChange => UserRecoveryKeyEmailChange::query()->create([
+        $recoveryEmailRequests = collect(range(1, 6))
+            ->map(fn (int $index): UserEmailChangeRequest => UserEmailChangeRequest::query()->create([
                 'user_id' => $publicUser->getKey(),
+                'method' => EmailChangeMethod::RecoveryKey,
                 'old_email' => "old-admin-recovery-email-{$index}@example.com",
                 'new_email' => "new-admin-recovery-email-{$index}@example.com",
-                'report_token_hash' => hash('sha256', "admin-report-token-{$index}"),
-                'changed_at' => now()->subMinutes(10 - $index),
+                'confirmation_token_hash' => hash('sha256', "admin-confirmation-token-{$index}"),
+                'security_token_hash' => hash('sha256', "admin-security-token-{$index}"),
+                'security_token_ciphertext' => "admin-encrypted-token-{$index}",
+                'status' => EmailChangeRequestStatus::Confirmed,
+                'requested_at' => now()->subMinutes(11 - $index),
+                'expires_at' => now()->addHour(),
+                'confirmed_at' => now()->subMinutes(10 - $index),
                 'ip_address' => "10.10.1.{$index}",
                 'user_agent' => "Admin Recovery Email Browser {$index}",
             ]));
-        UserRecoveryKeyEmailChange::query()->create([
+        UserEmailChangeRequest::query()->create([
             'user_id' => $otherUser->getKey(),
+            'method' => EmailChangeMethod::RecoveryKey,
             'old_email' => 'other-old-admin-recovery-email@example.com',
             'new_email' => 'other-new-admin-recovery-email@example.com',
-            'report_token_hash' => hash('sha256', 'other-admin-report-token'),
-            'changed_at' => now(),
+            'confirmation_token_hash' => hash('sha256', 'other-admin-confirmation-token'),
+            'security_token_hash' => hash('sha256', 'other-admin-security-token'),
+            'security_token_ciphertext' => 'other-admin-encrypted-token',
+            'status' => EmailChangeRequestStatus::Confirmed,
+            'requested_at' => now()->subMinute(),
+            'expires_at' => now()->addHour(),
+            'confirmed_at' => now(),
         ]);
         UserEmailChangeRequest::query()->create([
             'user_id' => $publicUser->getKey(),
+            'method' => EmailChangeMethod::AccountAction,
             'old_email' => 'old-account-action@example.com',
             'new_email' => 'new-account-action@example.com',
             'confirmation_token_hash' => hash('sha256', 'admin-confirmation-token'),
@@ -508,8 +527,8 @@ class PublicUserResourceTest extends TestCase
         ])->save();
         $emailChangeSecurityTicket = $supportTickets->last();
         $this->assertInstanceOf(SupportTicket::class, $emailChangeSecurityTicket);
-        $latestRecoveryKeyEmailChange = $recoveryKeyEmailChanges->sortByDesc('changed_at')->firstOrFail();
-        $latestRecoveryKeyEmailChange->forceFill([
+        $latestRecoveryEmailRequest = $recoveryEmailRequests->sortByDesc('confirmed_at')->firstOrFail();
+        $latestRecoveryEmailRequest->forceFill([
             'support_ticket_id' => $emailChangeSecurityTicket->getKey(),
             'reported_at' => now(),
         ])->save();

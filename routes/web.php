@@ -36,7 +36,6 @@ use App\Http\Controllers\Public\Auth\PublicPasswordResetController;
 use App\Http\Controllers\Public\Auth\PublicPasswordResetShowController;
 use App\Http\Controllers\Public\Auth\PublicRecoveryKeyEmailChangeController;
 use App\Http\Controllers\Public\Auth\PublicRegisterController;
-use App\Http\Controllers\Public\Auth\RecoveryEmailReportController;
 use App\Http\Controllers\Public\Content\PublicChangelogIndexController;
 use App\Http\Controllers\Public\Content\PublicChangelogShowController;
 use App\Http\Controllers\Public\Content\PublicCmsPageController;
@@ -109,16 +108,6 @@ $registerPublicRoutes = static function (): void {
     Route::get('/recovery-key/change-email', PublicRecoveryKeyEmailChangeController::class)
         ->middleware('guest')
         ->name('recovery-key.email-change.show');
-    Route::get(
-        '/recovery-key/email-change/{emailChange}/report/{token}',
-        [RecoveryEmailReportController::class, 'show'],
-    )
-        ->name('recovery-key.email-change.report.show');
-    Route::post(
-        '/recovery-key/email-change/{emailChange}/report/{token}',
-        [RecoveryEmailReportController::class, 'store'],
-    )
-        ->name('recovery-key.email-change.report.store');
     Route::get(
         '/recovery-key/change/{changeRequest}/report/{token}',
         [PublicRecoveryKeyChangeReportController::class, 'showWithToken'],

@@ -216,5 +216,13 @@ return [
             'ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_RATE_LIMIT_DECAY_SECONDS',
             900,
         ),
+        'email_change_source_rate_limit_per_period' => env(
+            'ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_SOURCE_RATE_LIMIT_PER_PERIOD',
+            10,
+        ),
+        'email_change_source_rate_limit_decay_seconds' => env(
+            'ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_SOURCE_RATE_LIMIT_DECAY_SECONDS',
+            3600,
+        ),
     ],
 ];

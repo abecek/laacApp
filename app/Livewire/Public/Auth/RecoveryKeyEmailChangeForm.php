@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Public\Auth;
 
-use App\Application\Account\ChangeEmailWithRecoveryKey;
+use App\Application\Account\RequestEmailChangeWithRecoveryKey;
 use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
 use App\Application\Security\VerifyHumanChallenge;
 use App\Domain\Security\HumanChallengePurpose;
@@ -34,9 +34,9 @@ class RecoveryKeyEmailChangeForm extends Component
     }
 
     /**
-     * Change the account email after validating the recovery key.
+     * Request new-mailbox confirmation after validating the recovery key.
      */
-    public function submit(ChangeEmailWithRecoveryKey $changeEmail, VerifyHumanChallenge $challengeVerifier): void
+    public function submit(RequestEmailChangeWithRecoveryKey $changeEmail, VerifyHumanChallenge $challengeVerifier): void
     {
         $this->resetErrorBag();
         $this->resetValidation();
@@ -51,7 +51,7 @@ class RecoveryKeyEmailChangeForm extends Component
 
         try {
             $this->verifyHumanChallenge($challengeVerifier, HumanChallengePurpose::RecoveryKeyEmailChange);
-            $changeEmail->change(
+            $changeEmail->request(
                 $this->recoveryKey,
                 $this->newEmail,
                 request()->ip(),
@@ -74,6 +74,6 @@ class RecoveryKeyEmailChangeForm extends Component
         $this->recoveryKey = '';
         $this->newEmail = '';
         $this->newEmailConfirmation = '';
-        $this->statusMessage = 'Email address changed. Check the new mailbox for a verification link.';
+        $this->statusMessage = 'Confirmation sent. Your current email remains active until the new mailbox confirms.';
     }
 }

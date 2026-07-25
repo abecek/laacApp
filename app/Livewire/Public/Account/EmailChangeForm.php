@@ -17,8 +17,6 @@ use App\Domain\Security\HumanChallengePurpose;
 use App\Livewire\Concerns\HandlesHumanChallenge;
 use App\Models\Auth\UserEmailChangeRequest;
 use App\Models\User;
-use Illuminate\Auth\SessionGuard;
-use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -64,7 +62,6 @@ final class EmailChangeForm extends Component
         PublicAuthRateLimiter $rateLimiter,
         RequestPublicUserEmailChange $emailChange,
         VerifyHumanChallenge $challengeVerifier,
-        AuthFactory $authFactory,
     ): void {
         $this->resetFeedback();
 
@@ -85,11 +82,6 @@ final class EmailChangeForm extends Component
                 request()->ip(),
                 request()->userAgent(),
             );
-            $guard = $authFactory->guard('web');
-
-            if ($guard instanceof SessionGuard) {
-                $guard->logoutOtherDevices((string) $validatedInput['currentPassword']);
-            }
         } catch (
             PublicAuthRateLimitExceededException|CurrentPasswordInvalidException|ValidationException $exception
         ) {

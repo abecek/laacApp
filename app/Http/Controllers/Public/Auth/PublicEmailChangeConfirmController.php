@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Public\Auth;
 
-use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\ConfirmPublicUserEmailChange;
 use App\Application\Auth\Exceptions\EmailChangeTokenExpiredException;
 use App\Application\Auth\Exceptions\EmailChangeTokenInvalidException;
 use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
+use App\Application\Auth\LogoutCurrentPublicUserSession;
 use App\Application\Auth\PublicAuthRateLimiter;
 use App\Application\Theme\ResolveThemeView;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
@@ -30,14 +30,15 @@ final class PublicEmailChangeConfirmController extends PublicThemeController
         ResolveThemeView $themeViews,
         PublicAuthRateLimiter $rateLimiter,
         ConfirmPublicUserEmailChange $emailChange,
-        AccountActivityLogger $activityLogger,
+        LogoutCurrentPublicUserSession $logoutCurrentSession,
     ): View {
         $errorMessage = null;
         $isConfirmed = false;
 
         try {
             $rateLimiter->hitEmailChangeConfirm($request->ip(), (int) $emailChangeRequest->getKey(), $token);
-            $emailChange->confirm($emailChangeRequest, $token);
+            $confirmedUser = $emailChange->confirm($emailChangeRequest, $token);
+            $logoutCurrentSession->logoutIfAuthenticatedAs($confirmedUser, $request);
             $isConfirmed = true;
         } catch (
             PublicAuthRateLimitExceededException
@@ -47,7 +48,7 @@ final class PublicEmailChangeConfirmController extends PublicThemeController
         ) {
             $errorMessage = $exception->getMessage();
         } catch (Throwable $exception) {
-            $activityLogger->emailChangeConfirmationFailed($emailChangeRequest, $exception);
+            $emailChange->recordFailure($emailChangeRequest, $exception);
             $errorMessage = 'Unable to confirm the email change right now.';
         }
 

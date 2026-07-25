@@ -13,7 +13,6 @@ use App\Models\Auth\UserLoginEvent;
 use App\Models\Auth\UserPasswordChangeToken;
 use App\Models\Auth\UserPasswordResetToken;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
-use App\Models\Auth\UserRecoveryKeyEmailChange;
 use App\Models\Consent\UserAgreementAcceptance;
 use App\Models\Consent\UserAgreementPreference;
 use App\Models\Support\SupportTicket;
@@ -143,16 +142,6 @@ class User extends Authenticatable
     }
 
     /**
-     * Link recovery-key email changes performed for this public account.
-     *
-     * @return HasMany<UserRecoveryKeyEmailChange, $this>
-     */
-    public function recoveryKeyEmailChanges(): HasMany
-    {
-        return $this->hasMany(UserRecoveryKeyEmailChange::class);
-    }
-
-    /**
      * Link authenticated email-change requests without exposing their tokens.
      *
      * @return HasMany<UserEmailChangeRequest, $this>
@@ -230,6 +219,7 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
+            'auth_session_version' => 'integer',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'status' => PublicUserStatus::class,

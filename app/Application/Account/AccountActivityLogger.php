@@ -305,23 +305,6 @@ class AccountActivityLogger extends DomainActivityLogger
     }
 
     /**
-     * Record an email change authorized by a recovery key without logging recovery-key material.
-     */
-    public function recoveryKeyEmailChanged(
-        User $user,
-        string $oldEmail,
-        Carbon $changedAt,
-        ?string $ipAddress,
-    ): void {
-        $this->info('public_user.recovery_key_email_changed', [
-            ...$this->userContext($user),
-            'oldEmail' => $oldEmail,
-            'changedAt' => $changedAt->toDateTimeString(),
-            'ipAddress' => $ipAddress,
-        ]);
-    }
-
-    /**
      * Record an authenticated email-change request without logging either mailbox or token material.
      */
     public function emailChangeRequested(User $user, UserEmailChangeRequest $changeRequest): void
@@ -357,6 +340,23 @@ class AccountActivityLogger extends DomainActivityLogger
             'userId' => $changeRequest->user_id,
             'emailChangeRequestId' => $changeRequest->getKey(),
             ...$this->exceptionContext($exception),
+        ]);
+    }
+
+    /**
+     * Record notification delivery failures without exposing mailbox addresses or one-time tokens.
+     */
+    public function emailChangeNotificationFailed(
+        User $user,
+        UserEmailChangeRequest $changeRequest,
+        Throwable $exception,
+    ): void {
+        $this->error('public_user.email_change_notification_failed', [
+            'userId' => $user->getKey(),
+            'emailChangeRequestId' => $changeRequest->getKey(),
+            'method' => $changeRequest->method->value,
+            'status' => $changeRequest->status->value,
+            'exceptionClass' => $exception::class,
         ]);
     }
 

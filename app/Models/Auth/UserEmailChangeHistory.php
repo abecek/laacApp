@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * Read-only union of authenticated and recovery-key email-change records.
+ * Read-only projection of authenticated and recovery-key email-change requests.
  *
  * @property int $id
  * @property int $user_id

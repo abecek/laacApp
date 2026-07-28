@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Filament\Auth;
 
 use App\Application\Admin\AdminActivityLogger;
+use App\Application\Auth\AuthSessionVersion;
+use App\Application\Auth\EndGuardSession;
+use App\Application\Auth\RotateSessionIdentity;
 use App\Application\Security\VerifyHumanChallenge;
 use App\Domain\Auth\AdminUserStatus;
 use App\Domain\Security\HumanChallengePurpose;
@@ -21,6 +24,7 @@ use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Timebox;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -58,7 +62,6 @@ class AdminLogin extends Login
                 return;
             }
 
-            $authGuard->logout();
             $this->clearSession($session);
         }
 
@@ -131,7 +134,11 @@ class AdminLogin extends Login
 
         $this->attemptPanelLogin($authGuard, $credentials, $remember, $user);
 
-        session()->regenerate();
+        app(RotateSessionIdentity::class)->afterIdentityChange(app(Session::class), 'admin');
+
+        if ($user instanceof AdminUser) {
+            session()->put(AuthSessionVersion::ADMIN_SESSION_KEY, (int) $user->auth_session_version);
+        }
 
         return app(AdminLoginResponse::class);
     }
@@ -340,16 +347,20 @@ class AdminLogin extends Login
     }
 
     /**
-     * Reset the session after removing an authenticated admin who still cannot use the panel.
+     * Remove an authenticated admin who still cannot use the panel, without touching a public login.
+     *
+     * The panel shares one session cookie with the public site, so this ends only the `admin` guard instead of
+     * flushing the whole session.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
      */
     private function clearSession(?object $session): void
     {
-        if ($session === null) {
+        if (! $session instanceof Session) {
             return;
         }
 
-        $session->invalidate();
-        $session->regenerateToken();
+        app(EndGuardSession::class)->end('admin', $session);
     }
 
     /**

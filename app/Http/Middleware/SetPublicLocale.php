@@ -39,17 +39,31 @@ final readonly class SetPublicLocale
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if ($this->livewire->isLivewireRequest()) {
+        $route = $request->route();
+
+        if ($this->isLivewireComponentUpdate($route)) {
             return $this->handleLivewireRequest($request, $next);
         }
-
-        $route = $request->route();
 
         if (! $route instanceof Route) {
             return $next($request);
         }
 
         return $this->handlePublicRoute($request, $route, $next);
+    }
+
+    /**
+     * Distinguish a Livewire component update from a full page load performed by Livewire navigation.
+     *
+     * `LivewireManager::isLivewireRequest()` only checks for the `X-Livewire` header, which Livewire also sends when
+     * it fetches a whole document for `wire:navigate` or when following a redirect. Those responses render the public
+     * layout and therefore still need the localized view data that the component-update path deliberately skips.
+     */
+    private function isLivewireComponentUpdate(?Route $route): bool
+    {
+        return $this->livewire->isLivewireRequest()
+            && $route instanceof Route
+            && $route->named('*livewire.update');
     }
 
     private function handlePublicRoute(Request $request, Route $route, Closure $next): Response

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Application\Account\RequestEmailChangeWithRecoveryKey;
+use App\Application\Auth\AuthSessionVersion;
 use App\Application\Auth\ConfirmPublicUserEmailChange;
-use App\Application\Auth\LoginPublicUser;
 use App\Application\Auth\Notifications\PublicEmailChangeConfirmationNotification;
 use App\Application\Auth\Notifications\PublicEmailChangedNewNotification;
 use App\Application\Auth\Notifications\PublicEmailChangedOldNotification;
@@ -209,7 +209,7 @@ class PublicEmailChangeTest extends TestCase
         $user = $this->activeUser();
         $oldPasswordHash = (string) $user->password;
         $this->withSession([
-            LoginPublicUser::SESSION_VERSION_KEY => 0,
+            AuthSessionVersion::PUBLIC_SESSION_KEY => 0,
             'password_hash_web' => $oldPasswordHash,
         ])->actingAs($user);
 
@@ -286,7 +286,7 @@ class PublicEmailChangeTest extends TestCase
         $this->assertSame(EmailChangeRequestStatus::Pending, $createdRequest->request->refresh()->status);
 
         $this->withSession([
-            LoginPublicUser::SESSION_VERSION_KEY => 0,
+            AuthSessionVersion::PUBLIC_SESSION_KEY => 0,
             'password_hash_web' => (string) $user->password,
         ])->actingAs($user);
 
@@ -321,7 +321,7 @@ class PublicEmailChangeTest extends TestCase
         );
 
         $this->withSession([
-            LoginPublicUser::SESSION_VERSION_KEY => 0,
+            AuthSessionVersion::PUBLIC_SESSION_KEY => 0,
             'password_hash_web' => (string) $user->password,
         ])->actingAs($user->refresh())
             ->get(route('account.dashboard'))

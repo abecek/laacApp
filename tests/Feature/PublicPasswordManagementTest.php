@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Application\Auth\AuthSessionVersion;
+use App\Application\Auth\ConfirmPublicUserPasswordChange;
 use App\Application\Auth\CreatePasswordChangeToken;
 use App\Application\Auth\CreatePasswordResetToken;
 use App\Application\Auth\Notifications\PublicPasswordChangeConfirmNotification;
@@ -15,6 +17,7 @@ use App\Domain\Auth\PublicUserStatus;
 use App\Livewire\Public\Auth\PasswordChangeForm;
 use App\Models\Auth\UserPasswordChangeToken;
 use App\Models\User;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -217,14 +220,41 @@ class PublicPasswordManagementTest extends TestCase
             Hash::make('ChangedPassword123!'),
         );
 
-        $this->withSession(['password_hash_web' => $oldPasswordHash])
-            ->actingAs($user)
+        $this->withSession([
+            'login_web_'.sha1(SessionGuard::class) => $user->getKey(),
+            AuthSessionVersion::PUBLIC_SESSION_KEY => (int) $user->auth_session_version,
+            'password_hash_web' => $oldPasswordHash,
+        ])
             ->post(route('account.password.confirm', [$user, $createdToken->rawToken]))
             ->assertOk();
 
         $this->get(route('account.dashboard'))
             ->assertOk()
             ->assertSee('current-session-change@example.com');
+    }
+
+    public function test_other_sessions_are_logged_out_after_confirmed_password_change(): void
+    {
+        $user = $this->activeUser(['email' => 'other-session-change@example.com']);
+        $oldPasswordHash = (string) $user->password;
+        $staleSession = [
+            'login_web_'.sha1(SessionGuard::class) => $user->getKey(),
+            AuthSessionVersion::PUBLIC_SESSION_KEY => (int) $user->auth_session_version,
+            'password_hash_web' => $oldPasswordHash,
+        ];
+        $createdToken = $this->app->make(CreatePasswordChangeToken::class)->create(
+            $user,
+            Hash::make('ChangedPassword123!'),
+        );
+
+        $this->app->make(ConfirmPublicUserPasswordChange::class)
+            ->confirm($user, $createdToken->rawToken, request());
+
+        $this->withSession($staleSession)
+            ->get(route('account.dashboard'))
+            ->assertRedirect(route('login.show', ['redirect' => route('account.dashboard')]));
+
+        $this->assertSame(1, (int) $user->refresh()->auth_session_version);
     }
 
     public function test_stale_sessions_are_logged_out_after_password_change(): void

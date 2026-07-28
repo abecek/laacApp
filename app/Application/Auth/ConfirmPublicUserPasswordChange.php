@@ -13,8 +13,12 @@ use App\Models\Auth\UserPasswordResetToken;
 use App\Models\User;
 use DateTimeImmutable;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Http\Request;
 use Throwable;
 
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 class ConfirmPublicUserPasswordChange
 {
     /**
@@ -24,6 +28,7 @@ class ConfirmPublicUserPasswordChange
         private readonly CreatePasswordChangeToken $createToken,
         private readonly DatabaseManager $databaseManager,
         private readonly AccountActivityLogger $accountLogger,
+        private readonly RetainCurrentGuardSession $retainCurrentSession,
     ) {}
 
     /**
@@ -47,7 +52,7 @@ class ConfirmPublicUserPasswordChange
      * @throws \DateMalformedStringException
      * @throws Throwable
      */
-    public function confirm(User $user, string $rawToken): void
+    public function confirm(User $user, string $rawToken, Request $request): void
     {
         $token = $this->findToken($user, $rawToken);
         $this->ensureNotExpired($token);
@@ -55,7 +60,12 @@ class ConfirmPublicUserPasswordChange
         $this->databaseManager->connection('app')->transaction(function () use ($user, $token): void {
             $token->forceFill(['used_at' => now()])->save();
 
-            $user->forceFill(['password' => $token->new_password_hash])->save();
+            // Bumping the generation revokes every other session explicitly, instead of relying only on the
+            // framework's implicit password-hash comparison staying in the middleware stack.
+            $user->forceFill([
+                'password' => $token->new_password_hash,
+                'auth_session_version' => ((int) $user->auth_session_version) + 1,
+            ])->save();
 
             UserPasswordResetToken::query()
                 ->where('user_id', $user->getKey())
@@ -65,7 +75,11 @@ class ConfirmPublicUserPasswordChange
                 ->update(['revoked_at' => now()]);
         });
 
-        $this->accountLogger->passwordChanged($user->refresh());
+        $user->refresh();
+
+        $this->retainCurrentSession->afterCredentialChange('web', $user, $request);
+
+        $this->accountLogger->passwordChanged($user);
         $user->notify(new PublicPasswordChangedNotification);
     }
 

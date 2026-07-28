@@ -83,7 +83,8 @@ class AccountActivityLoggingTest extends TestCase
             Hash::make('ChangedPassword123!'),
         );
 
-        $this->app->make(ConfirmPublicUserPasswordChange::class)->confirm($user, $passwordChangeToken->rawToken);
+        $this->app->make(ConfirmPublicUserPasswordChange::class)
+            ->confirm($user, $passwordChangeToken->rawToken, request());
         $this->app->make(RequestPublicUserPasswordReset::class)->request('logging-reset@example.com');
 
         $passwordResetToken = $this->app->make(CreatePasswordResetToken::class)->create($user->refresh());

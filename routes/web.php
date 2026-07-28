@@ -48,14 +48,14 @@ use App\Http\Controllers\Public\Server\PublicServerRulesController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportAttachmentPreviewController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportShowController;
 use App\Http\Controllers\Public\Support\PublicSupportController;
+use App\Http\Middleware\AuthenticatePublicSession;
+use App\Http\Middleware\EnsurePublicUserIsActive;
 use App\Http\Middleware\EnsureRequiredAgreementsAccepted;
 use App\Http\Middleware\SetPublicLocale;
 use Illuminate\Support\Facades\Route;
 
 $adminPanelPath = app(AdminPanelPath::class)->path();
 $publicLocalePattern = app(PublicLocaleRegistry::class)->routePattern();
-
-Route::get('/robots.txt', PublicRobotsController::class)->name('robots');
 
 $registerPublicRoutes = static function (): void {
     // Public static pages.
@@ -219,18 +219,25 @@ $registerPublicRoutes = static function (): void {
         ->name('pages.show');
 };
 
-Route::middleware(SetPublicLocale::class)
-    ->group($registerPublicRoutes);
+Route::middleware([
+    AuthenticatePublicSession::class,
+    EnsurePublicUserIsActive::class,
+])->group(function () use ($publicLocalePattern, $registerPublicRoutes): void {
+    Route::get('/robots.txt', PublicRobotsController::class)->name('robots');
 
-Route::prefix('{locale}')
-    ->where(['locale' => $publicLocalePattern])
-    ->name('localized.')
-    ->middleware(SetPublicLocale::class)
-    ->group($registerPublicRoutes);
+    Route::middleware(SetPublicLocale::class)
+        ->group($registerPublicRoutes);
 
-Route::post('/language/{locale}', PublicLocaleSwitchController::class)
-    ->where(['locale' => $publicLocalePattern])
-    ->name('locale.switch');
+    Route::prefix('{locale}')
+        ->where(['locale' => $publicLocalePattern])
+        ->name('localized.')
+        ->middleware(SetPublicLocale::class)
+        ->group($registerPublicRoutes);
+
+    Route::post('/language/{locale}', PublicLocaleSwitchController::class)
+        ->where(['locale' => $publicLocalePattern])
+        ->name('locale.switch');
+});
 
 // Admin activation and support attachment preview.
 Route::get(

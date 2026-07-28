@@ -23,8 +23,6 @@ use LogicException;
  */
 class LoginPublicUser
 {
-    public const string SESSION_VERSION_KEY = 'public_auth_session_version';
-
     /**
      * Coordinate public login without exposing auth internals to Livewire or controllers.
      */
@@ -82,7 +80,7 @@ class LoginPublicUser
         }
 
         $this->webGuard()->login($user);
-        session()->put(self::SESSION_VERSION_KEY, (int) $user->auth_session_version);
+        session()->put(AuthSessionVersion::PUBLIC_SESSION_KEY, (int) $user->auth_session_version);
         $this->rateLimiter->clearFailedLoginAttempts($ipAddress, $identifier);
         $this->loginEvents->record($user, $ipAddress, $userAgent);
         $this->accountLogger->publicLoginSucceeded($user, $ipAddress);

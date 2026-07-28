@@ -38,7 +38,7 @@ final class PublicPasswordChangeController extends PublicThemeController
 
         try {
             $rateLimiter->hitPasswordChangeConfirm($request->ip(), (int) $user->getKey(), $token);
-            $passwordChange->confirm($user, $token);
+            $passwordChange->confirm($user, $token, $request);
             $isConfirmed = true;
         } catch (
             PublicAuthRateLimitExceededException|PasswordTokenExpiredException|PasswordTokenInvalidException $exception

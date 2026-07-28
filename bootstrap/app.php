@@ -12,7 +12,6 @@ use App\Console\Commands\Content\PublishDueContentCommand;
 use App\Console\Commands\Support\ApplySupportAttachmentRetentionCommand;
 use App\Console\Commands\Support\AutoCloseResolvedSupportTicketsCommand;
 use App\Http\Middleware\AssignCorrelationId;
-use App\Http\Middleware\EnsurePublicUserIsActive;
 use App\Http\Middleware\SetPublicLocale;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
@@ -20,7 +19,6 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Session\Middleware\AuthenticateSession;
 use Livewire\Exceptions\MaxNestingDepthExceededException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -51,8 +49,6 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             AssignCorrelationId::class,
-            AuthenticateSession::class,
-            EnsurePublicUserIsActive::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

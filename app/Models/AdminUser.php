@@ -168,7 +168,7 @@ class AdminUser extends Authenticatable implements FilamentUser, HasName
     }
 
     /**
-     * Cast status and optional 2FA state into application-friendly types.
+     * Cast status, session generation, and optional 2FA state into application-friendly types.
      *
      * @return array<string, string>
      */
@@ -178,6 +178,7 @@ class AdminUser extends Authenticatable implements FilamentUser, HasName
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'status' => AdminUserStatus::class,
+            'auth_session_version' => 'integer',
             'two_factor_enabled_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
             'two_factor_recovery_codes' => 'array',

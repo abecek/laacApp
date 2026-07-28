@@ -18,6 +18,9 @@ use App\Application\Content\SystemSeoMetadataReaderInterface;
 use App\Domain\GameAccount\GameAccountProvisionerInterface;
 use App\Domain\Security\HumanChallengeVerifierInterface;
 use App\Domain\Theme\ThemeViewResolverInterface;
+use App\Filament\Auth\AdminLogoutController;
+use App\Http\Middleware\AuthenticatePublicSession;
+use App\Http\Middleware\EnsurePublicUserIsActive;
 use App\Http\Middleware\SetPublicLocale;
 use App\Infrastructure\Content\AgreementMediaReferenceSource;
 use App\Infrastructure\Content\AgreementMediaUsageSource;
@@ -33,6 +36,7 @@ use App\Infrastructure\GameAccount\NullGameAccountProvisioner;
 use App\Infrastructure\Security\CloudflareTurnstileVerifier;
 use App\Infrastructure\Theme\BladeThemeViewResolver;
 use App\Support\Correlation\CorrelationContext;
+use Filament\Auth\Http\Controllers\LogoutController as FilamentLogoutController;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\ServiceProvider;
@@ -55,6 +59,9 @@ class AppServiceProvider extends ServiceProvider
             PhoneNumberUtil::class,
             static fn (): PhoneNumberUtil => PhoneNumberUtil::getInstance(),
         );
+        // Filament's logout controller flushes the whole session, which would also end a concurrent public login
+        // in the shared session cookie. Swap it for the guard-scoped one.
+        $this->app->bind(FilamentLogoutController::class, AdminLogoutController::class);
         $this->app->bind(PublicPostReaderInterface::class, EloquentPublicPostReader::class);
         $this->app->bind(SystemSeoMetadataReaderInterface::class, EloquentSystemSeoMetadataReader::class);
         $this->app->bind(ManagedMediaReferenceCatalog::class, fn (): ManagedMediaReferenceCatalog => (
@@ -85,7 +92,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(Dispatcher $events): void
     {
-        Livewire::addPersistentMiddleware([SetPublicLocale::class]);
+        Livewire::addPersistentMiddleware([
+            AuthenticatePublicSession::class,
+            EnsurePublicUserIsActive::class,
+            SetPublicLocale::class,
+        ]);
 
         $events->listen(PublicUserRegistered::class, SendPublicUserEmailVerificationListener::class);
         $events->listen(Login::class, RecordAdminUserLoginEvent::class);

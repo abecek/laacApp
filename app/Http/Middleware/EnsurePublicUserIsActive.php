@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
-use App\Application\Auth\LoginPublicUser;
+use App\Application\Auth\AuthSessionVersion;
+use App\Application\Auth\EndGuardSession;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Closure;
@@ -36,6 +37,7 @@ class EnsurePublicUserIsActive
      */
     public function __construct(
         private readonly AuthFactory $authFactory,
+        private readonly EndGuardSession $endGuardSession,
     ) {}
 
     /**
@@ -56,22 +58,21 @@ class EnsurePublicUserIsActive
             return $next($request);
         }
 
-        $guard->logout();
+        if (! $request->hasSession()) {
+            $guard->logout();
 
-        if ($request->hasSession()) {
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-
-            if ($this->isSessionIndependentTokenRoute($request)) {
-                return $next($request);
-            }
-
-            $request->session()->flash('error', $logoutMessage);
+            return $this->isSessionIndependentTokenRoute($request)
+                ? $next($request)
+                : new RedirectResponse(public_route('login.show'));
         }
+
+        $this->endGuardSession->end('web', $request->session());
 
         if ($this->isSessionIndependentTokenRoute($request)) {
             return $next($request);
         }
+
+        $request->session()->flash('error', $logoutMessage);
 
         return new RedirectResponse(public_route('login.show'));
     }
@@ -99,7 +100,7 @@ class EnsurePublicUserIsActive
             return false;
         }
 
-        return (int) $request->session()->get(LoginPublicUser::SESSION_VERSION_KEY, 0)
+        return (int) $request->session()->get(AuthSessionVersion::PUBLIC_SESSION_KEY, 0)
             === (int) $user->auth_session_version;
     }
 

@@ -11,8 +11,12 @@ Two Laravel guards separate two populations that never share an account record:
 - `web` — public users in `users`, subject to required-agreement gating and status checks;
 - `admin` — administrators in `admin_users`, with custom role/permission ACL and a separate Filament panel.
 
-`EnsurePublicUserIsActive` runs on the `web` stack and revokes access for non-active public accounts on the next
+`EnsurePublicUserIsActive` runs on public routes and revokes access for non-active public accounts on the next
 request. `AuthenticateSession` invalidates other sessions when credentials change.
+
+Both identities share one session cookie because the panel is served from the same origin, so ending one login is
+guard-scoped rather than a session flush, and each guard carries its own `auth_session_version` for server-side
+revocation. See [Guard-Scoped Sessions](auth-model.md#guard-scoped-sessions).
 
 ## Credential Storage
 
@@ -203,9 +207,9 @@ bcrypt hash, look the user up by that value, and keep bcrypt for the final verif
 - application-level pepper/HMAC hardening for deterministic token and identifier hashes;
 - 2FA enrollment and challenge screens (columns exist on both user tables; no package selected);
 - `SESSION_ENCRYPT=false` — session payloads sit in Redis unencrypted;
-- shared session cookie across the `web` and `admin` guards. The guards separate identities, but a single browser
-  holding both logins uses one session cookie, so invalidating the public session can also drop an admin login. The
-  planned direction is a dedicated admin domain with its own cookie, Redis namespace, and lifetime rules;
+- one session expiry window shared by both identities, because they share a session cookie. Guard-scoped invalidation
+  is implemented; independent lifetimes need a dedicated admin origin. See
+  [Admin Session Isolation TODO](admin.md#admin-session-isolation-todo);
 - a restricted account-hold state weaker than `suspended`, for "this was not me" reports;
 - automatic temporary restrictions after security reports, beyond manual admin suspension;
 - game-server kick integration for restricted accounts;

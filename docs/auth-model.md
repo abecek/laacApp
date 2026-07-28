@@ -24,6 +24,61 @@ The public `users.tfs_account_id` column is a nullable mapping to `game.accounts
 as `int(11)`, so the Laravel-side mapping uses a nullable signed integer. There is no foreign key because the target
 table lives on a separate database connection.
 
+## Guard-Scoped Sessions
+
+The public site and the admin panel are served from the same origin and therefore share one Laravel session cookie.
+Ending one identity must never end the other, so no authentication flow may call `Session::invalidate()` or
+`Session::flush()`: both would drop the concurrent login stored in the same session bag.
+
+`EndGuardSession` is the single way to end a login. It logs the named guard out, forgets only that guard's session
+keys, and then rotates the session id and CSRF token. Rotating instead of flushing preserves fixation protection while
+leaving the other guard untouched. `password_hash_*` is part of the removed set on purpose: `AuthenticateSession`
+compares that value on the next request, so a leftover entry would immediately log out the next login made with a
+changed password.
+
+Session keys owned by an authentication guard are registered in `AuthSessionVersion`, and `GuardSessionKeys` resolves
+them per guard. Add future guard-specific keys, such as pending multi-factor challenge markers, there rather than
+inlining string literals.
+
+`RotateSessionIdentity` owns session rotation for every login and logout. `Session::regenerate()` rotates the session
+id **and** the CSRF token together, which is correct for a session holding one identity but wrong here: rotating the
+token expires every page the other identity has already rendered, so the other side answers a `419 Page Expired`
+instead of continuing to work. The session id is therefore always rotated, which is what defeats session fixation,
+while the CSRF token is rotated only when no other guard is left signed in and there is no pre-authentication token
+left to protect.
+
+This does not remove every shared-cookie rough edge. A page rendered **before** the first identity signs in still
+holds a token from the pre-login session, so leaving an admin login form open, signing in on the public site, and
+only then submitting that form still produces one `419`. Reloading resolves it. Eliminating that case requires a
+separate origin; see [Admin Session Isolation TODO](admin.md#admin-session-isolation-todo).
+
+`AuthenticatePublicSession` and `AuthenticateAdminSession` extend the framework and Filament session-authentication
+middleware and replace the whole-session flush with the same guard-scoped cleanup. `AdminLogoutController` replaces
+Filament's logout controller for the same reason and is bound over it in the container.
+
+`url.intended` is shared session state as well. A public guest redirect stores it, so `AdminLoginResponse` accepts an
+intended destination only when it lies inside the panel path; otherwise an administrator who signs in would be sent
+to a public page they are not authenticated for. The public login clears the key for the mirror case.
+
+Both `users` and `admin_users` carry an `auth_session_version` counter. Its value is stored in the session at login
+and compared on later requests by `EnsurePublicUserIsActive` and `EnsureAdminSessionIsCurrent`. Incrementing the
+column revokes that identity's sessions on every device without reaching into the session driver, and a session
+without a recorded generation counts as generation zero so existing sessions survive a deployment. Confirmed email
+changes and confirmed password changes both increment it.
+
+The counter deliberately duplicates what `AuthenticateSession` already achieves through the stored password hash.
+That framework check is implicit and silently stops protecting anything if the middleware ever leaves the stack,
+whereas the generation counter is explicit application state with its own coverage.
+
+A session that performs a credential change must survive it, while every other session is revoked.
+`RetainCurrentGuardSession` does that by pointing the guard at the updated identity and writing the new generation
+into the acting session. Replacing the guard's user is required rather than cosmetic: `AuthenticateSession` rewrites
+the stored password hash after the response from the instance the guard holds, and an action that loaded its own
+model through route binding would otherwise leave the guard carrying the pre-change password.
+
+One consequence remains unsolved on a shared cookie: both identities share a single session expiry window. See
+[Admin Session Isolation TODO](admin.md#admin-session-isolation-todo).
+
 ## Public Users
 
 Public users keep the base Laravel identity fields and add account-maker metadata:

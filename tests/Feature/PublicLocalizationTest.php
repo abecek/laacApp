@@ -191,6 +191,18 @@ class PublicLocalizationTest extends TestCase
         $this->assertContains(SetPublicLocale::class, Livewire::getPersistentMiddleware());
     }
 
+    public function test_livewire_navigation_page_loads_still_receive_localized_view_data(): void
+    {
+        $this->withoutVite();
+
+        // Livewire sends `X-Livewire` for whole-document fetches too, such as `wire:navigate` and redirects it
+        // follows. Those render the public layout, so skipping the localized view data breaks the shared topbar.
+        $this->withHeaders(['X-Livewire' => '1'])
+            ->get(route('login.show'))
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+
     public function test_non_indexable_routes_do_not_render_canonical_or_language_alternates(): void
     {
         $this->withoutVite();

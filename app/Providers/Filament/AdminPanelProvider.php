@@ -7,8 +7,9 @@ namespace App\Providers\Filament;
 use App\Application\Admin\AdminPanelPath;
 use App\Filament\Auth\AdminLogin;
 use App\Filament\Pages\AdminDashboard;
+use App\Http\Middleware\AuthenticateAdminSession;
+use App\Http\Middleware\EnsureAdminSessionIsCurrent;
 use Filament\Http\Middleware\Authenticate;
-use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
@@ -61,7 +62,7 @@ class AdminPanelProvider extends PanelProvider
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,
-                AuthenticateSession::class,
+                AuthenticateAdminSession::class,
                 ShareErrorsFromSession::class,
                 VerifyCsrfToken::class,
                 SubstituteBindings::class,
@@ -70,6 +71,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
+                EnsureAdminSessionIsCurrent::class,
             ]);
     }
 }

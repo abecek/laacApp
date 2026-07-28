@@ -12,6 +12,7 @@ use App\Application\Auth\Exceptions\PublicLoginSuspendedException;
 use App\Application\Auth\LoginPublicUser;
 use App\Application\Auth\PendingLoginAgreementSession;
 use App\Application\Auth\PublicAuthConfiguration;
+use App\Application\Auth\RotateSessionIdentity;
 use App\Application\Consent\AcceptRequiredAgreements;
 use App\Application\Consent\Data\RequiredAgreementData;
 use App\Application\Consent\RequiredAgreementResolver;
@@ -99,6 +100,7 @@ final class LoginForm extends Component
     public function login(
         LoginPublicUser $loginPublicUser,
         VerifyHumanChallenge $challengeVerifier,
+        RotateSessionIdentity $sessionRotator,
     ): void {
         $this->errorMessage = null;
         $this->needsActivation = false;
@@ -144,7 +146,7 @@ final class LoginForm extends Component
         }
 
         if (request()->hasSession()) {
-            request()->session()->regenerate();
+            $sessionRotator->afterIdentityChange(request()->session(), 'web');
         }
 
         $this->redirect($this->postLoginRedirectUrl(), navigate: true);

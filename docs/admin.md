@@ -581,14 +581,8 @@ The current admin panel still defers:
 - public user moderation actions beyond status changes,
 - public user moderation hardening such as explicit status transition rules, required moderation reasons for sensitive
   statuses, and richer audit context,
-- long-term public/admin session isolation. The `web` and `admin` guards currently separate identities and
-  authentication rules, but they still use the same Laravel session cookie when both logins exist in one browser.
-  Invalidating the public session can therefore also remove an admin login stored in that shared session. A future
-  infrastructure milestone should consider a dedicated admin domain, such as `admin.example.com`, a separate admin
-  session cookie and Redis namespace, independent session lifetime and invalidation rules, and Filament/Livewire/CSRF
-  compatibility. This would let public password or status changes revoke only public access, let admin sessions use a
-  shorter and stricter security policy, and prevent public-account security flows from affecting an administrator
-  working in the same browser. This is intentionally deferred and is not part of Milestone 8.5.2,
+- transport-level public/admin session isolation, which would also allow an independent admin session lifetime; see
+  [Admin Session Isolation TODO](#admin-session-isolation-todo),
 - a richer account security hold model for "This was not me" style reports. The current `suspended` status blocks
   public web login and invalidates active sessions on the next request. A later model may need a separate restricted
   state where the user can still log in but cannot change account data, create or delete game characters, request
@@ -599,3 +593,33 @@ The current admin panel still defers:
 - database-backed `access.denied` activity events with throttling or deduplication,
 - database-backed `login.failed` activity events with throttling or deduplication,
 - business dashboard widgets.
+
+## Admin Session Isolation TODO
+
+The `web` and `admin` guards separate identities, providers, and authentication rules, but the panel is served from the
+same origin as the public site and therefore shares **one Laravel session cookie** with it. Two levels of isolation are
+distinguished deliberately.
+
+**Guard-scoped invalidation** is solvable on the shared cookie and is **implemented**. A public-side event (logout,
+suspension, password change, email change) no longer terminates an admin login in the same browser, and the reverse
+holds too. Each guard versions its own sessions and whole-session destruction was replaced with guard-scoped logout.
+See [Guard-Scoped Sessions](auth-model.md#guard-scoped-sessions).
+
+**Transport-level isolation** is not solvable on the shared cookie and remains open. It requires serving the panel from
+a dedicated admin origin, for example `admin.example.com`, which would then allow:
+
+- a separate admin session cookie, so the two identities never share cookie state at all;
+- an independent, shorter and stricter admin session lifetime, which is impossible while one cookie carries both;
+- a separate Redis session namespace and a separate CSRF token;
+- a reduced blast radius for any future public-side session defect.
+
+Known costs to weigh before committing:
+
+- a wildcard or SAN certificate and an extra local hosts entry plus Compose network alias;
+- `ADMIN_PANEL_PATH` largely loses its meaning and admin URL generation must be reviewed;
+- Livewire currently registers a **single global update endpoint** shared by public components and the Filament panel,
+  so cookie scoping by path is not a viable substitute for a separate origin;
+- Filament, Livewire, and CSRF behavior across origins must be verified, including activation links and attachment
+  previews, which must stay on the admin origin.
+
+This is intentionally deferred. Until it lands, accept that public and admin sessions share one expiry window.

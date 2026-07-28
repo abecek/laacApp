@@ -13,6 +13,7 @@ final readonly class LogoutCurrentPublicUserSession
 {
     public function __construct(
         private AuthFactory $authFactory,
+        private EndGuardSession $endGuardSession,
     ) {}
 
     /**
@@ -31,8 +32,6 @@ final readonly class LogoutCurrentPublicUserSession
             return;
         }
 
-        $guard->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        $this->endGuardSession->end('web', $request->session());
     }
 }

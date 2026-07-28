@@ -220,6 +220,9 @@ Milestone 7.x adds the support admin resource:
 - `/admin/support-tickets/{record}/edit`
 - `/{ADMIN_PANEL_PATH}/support-attachments/{attachment}/preview`
 
+The attachment preview uses the configured panel path and enforces the same guard-scoped password-hash and
+session-version checks as Filament requests.
+
 The resource manages application-database support tickets only. It does not read from the TFS/game database, moderate
 characters, attach files to game data, or apply the future password-security auto-suspension flow from the generic
 support form.

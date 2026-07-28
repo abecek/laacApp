@@ -8,7 +8,9 @@ use App\Application\Auth\AuthSessionVersion;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\PublicUserStatus;
 use App\Filament\Auth\AdminLoginResponse;
+use App\Http\Middleware\AuthenticateAdminSession;
 use App\Http\Middleware\AuthenticatePublicSession;
+use App\Http\Middleware\EnsureAdminSessionIsCurrent;
 use App\Http\Middleware\EnsurePublicUserIsActive;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminRole;
@@ -125,6 +127,30 @@ class GuardSessionIsolationTest extends TestCase
     {
         $this->assertContains(AuthenticatePublicSession::class, Livewire::getPersistentMiddleware());
         $this->assertContains(EnsurePublicUserIsActive::class, Livewire::getPersistentMiddleware());
+    }
+
+    public function test_admin_session_middleware_are_persisted_for_livewire_updates(): void
+    {
+        $this->assertContains(AuthenticateAdminSession::class, Livewire::getPersistentMiddleware());
+        $this->assertContains(EnsureAdminSessionIsCurrent::class, Livewire::getPersistentMiddleware());
+    }
+
+    public function test_non_filament_admin_routes_enforce_the_admin_session_middleware(): void
+    {
+        foreach ([
+            'admin.support-attachments.preview',
+            'admin.content.preview',
+            'admin.agreements.preview',
+        ] as $routeName) {
+            $route = $this->app['router']->getRoutes()->getByName($routeName);
+
+            $this->assertNotNull($route);
+
+            $middleware = $this->app['router']->gatherRouteMiddleware($route);
+
+            $this->assertContains(AuthenticateAdminSession::class, $middleware);
+            $this->assertContains(EnsureAdminSessionIsCurrent::class, $middleware);
+        }
     }
 
     public function test_admin_session_version_bump_ends_only_the_admin_session(): void

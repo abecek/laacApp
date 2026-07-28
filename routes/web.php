@@ -48,7 +48,9 @@ use App\Http\Controllers\Public\Server\PublicServerRulesController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportAttachmentPreviewController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportShowController;
 use App\Http\Controllers\Public\Support\PublicSupportController;
+use App\Http\Middleware\AuthenticateAdminSession;
 use App\Http\Middleware\AuthenticatePublicSession;
+use App\Http\Middleware\EnsureAdminSessionIsCurrent;
 use App\Http\Middleware\EnsurePublicUserIsActive;
 use App\Http\Middleware\EnsureRequiredAgreementsAccepted;
 use App\Http\Middleware\SetPublicLocale;
@@ -245,21 +247,27 @@ Route::get(
     AdminActivationController::class,
 )
     ->name('admin.activation.activate');
-Route::get(
-    '/'.$adminPanelPath.'/support-attachments/{attachment}/preview',
-    AdminSupportTicketAttachmentPreviewController::class,
-)
-    ->middleware('auth:admin')
-    ->name('admin.support-attachments.preview');
-Route::get(
-    '/'.$adminPanelPath.'/content-preview/{entry}/{locale}',
-    AdminContentPreviewController::class,
-)
-    ->middleware(['auth:admin', 'signed'])
-    ->name('admin.content.preview');
-Route::get(
-    '/'.$adminPanelPath.'/agreement-preview/{version}/{locale}',
-    AdminAgreementPreviewController::class,
-)
-    ->middleware(['auth:admin', 'signed'])
-    ->name('admin.agreements.preview');
+
+Route::middleware([
+    AuthenticateAdminSession::class,
+    'auth:admin',
+    EnsureAdminSessionIsCurrent::class,
+])->group(function () use ($adminPanelPath): void {
+    Route::get(
+        '/'.$adminPanelPath.'/support-attachments/{attachment}/preview',
+        AdminSupportTicketAttachmentPreviewController::class,
+    )
+        ->name('admin.support-attachments.preview');
+    Route::get(
+        '/'.$adminPanelPath.'/content-preview/{entry}/{locale}',
+        AdminContentPreviewController::class,
+    )
+        ->middleware('signed')
+        ->name('admin.content.preview');
+    Route::get(
+        '/'.$adminPanelPath.'/agreement-preview/{version}/{locale}',
+        AdminAgreementPreviewController::class,
+    )
+        ->middleware('signed')
+        ->name('admin.agreements.preview');
+});

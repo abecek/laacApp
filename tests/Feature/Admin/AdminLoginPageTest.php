@@ -164,6 +164,49 @@ class AdminLoginPageTest extends TestCase
         $this->assertStringEndsWith('/admin/dashboard', $response->getTargetUrl());
     }
 
+    public function test_admin_login_response_rejects_external_and_ambiguous_intended_urls(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $panelPath = (string) parse_url((string) Filament::getPanel('admin')->getUrl(), PHP_URL_PATH);
+
+        foreach ([
+            'https://attacker.example'.$panelPath.'/admin-users',
+            '//attacker.example'.$panelPath.'/admin-users',
+            '/\\attacker.example'.$panelPath.'/admin-users',
+            'https://laac.test.attacker.example'.$panelPath.'/admin-users',
+            'https://laac.test@attacker.example'.$panelPath.'/admin-users',
+            'javascript:alert(1)',
+            $panelPath.'/%2e%2e/account',
+        ] as $intendedUrl) {
+            $response = app(AdminLoginResponse::class)
+                ->toResponse($this->requestWithIntendedUrl($intendedUrl));
+            $responsePath = (string) parse_url($response->getTargetUrl(), PHP_URL_PATH);
+
+            $this->assertStringNotContainsString('attacker.example', $response->getTargetUrl());
+            $this->assertStringNotContainsString('javascript:', $response->getTargetUrl());
+            $this->assertTrue(
+                $responsePath === $panelPath || str_starts_with($responsePath, rtrim($panelPath, '/').'/'),
+            );
+        }
+    }
+
+    public function test_admin_login_response_accepts_only_local_destinations_inside_the_current_panel(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $panelUrl = (string) Filament::getPanel('admin')->getUrl();
+        $panelPath = (string) parse_url($panelUrl, PHP_URL_PATH);
+        $localDestination = $panelPath.'/admin-users?tableSearch=test';
+
+        $relativeResponse = app(AdminLoginResponse::class)
+            ->toResponse($this->requestWithIntendedUrl($localDestination));
+        $absoluteResponse = app(AdminLoginResponse::class)
+            ->toResponse($this->requestWithIntendedUrl($panelUrl.'/admin-users?tableSearch=test'));
+        $expectedDestination = $panelUrl.'/admin-users?tableSearch=test';
+
+        $this->assertSame($expectedDestination, $relativeResponse->getTargetUrl());
+        $this->assertSame($expectedDestination, $absoluteResponse->getTargetUrl());
+    }
+
     public function test_active_admin_without_dashboard_permission_redirects_to_first_reachable_admin_page(): void
     {
         Filament::setCurrentPanel(Filament::getPanel('admin'));

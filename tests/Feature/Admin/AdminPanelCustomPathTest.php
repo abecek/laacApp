@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Admin;
 
+use App\Filament\Auth\AdminLoginResponse;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Tests\TestCase;
@@ -65,6 +68,27 @@ class AdminPanelCustomPathTest extends TestCase
 
         $this->get('/admin/login')
             ->assertNotFound();
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function test_admin_login_redirect_uses_the_configured_panel_path(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $panelUrl = (string) Filament::getPanel('admin')->getUrl();
+        $request = Request::create('/secretAdmin/login', 'POST');
+        $request->setLaravelSession(app('session.store'));
+        $request->session()->put(
+            'url.intended',
+            $panelUrl.'/admin-users?tableSearch=configured',
+        );
+
+        $response = app(AdminLoginResponse::class)->toResponse($request);
+
+        $this->assertSame(
+            $panelUrl.'/admin-users?tableSearch=configured',
+            $response->getTargetUrl(),
+        );
     }
 
     /**

@@ -72,6 +72,10 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
                 EnsureAdminSessionIsCurrent::class,
+            ])
+            ->persistentMiddleware([
+                AuthenticateAdminSession::class,
+                EnsureAdminSessionIsCurrent::class,
             ]);
     }
 }

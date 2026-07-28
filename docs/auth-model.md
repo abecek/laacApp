@@ -54,17 +54,20 @@ separate origin; see [Admin Session Isolation TODO](admin.md#admin-session-isola
 
 `AuthenticatePublicSession` and `AuthenticateAdminSession` extend the framework and Filament session-authentication
 middleware and replace the whole-session flush with the same guard-scoped cleanup. `AdminLogoutController` replaces
-Filament's logout controller for the same reason and is bound over it in the container.
+Filament's logout controller for the same reason and is bound over it in the container. The admin session middleware
+is persisted for Livewire updates and also protects authenticated admin preview and attachment routes outside the
+Filament route group.
 
 `url.intended` is shared session state as well. A public guest redirect stores it, so `AdminLoginResponse` accepts an
-intended destination only when it lies inside the panel path; otherwise an administrator who signs in would be sent
-to a public page they are not authenticated for. The public login clears the key for the mirror case.
+intended destination only when it has the panel origin and lies inside the configured panel path. Accepted absolute
+URLs are converted to root-relative redirects so an external origin is never forwarded to the client. The public
+login clears the key for the mirror case.
 
-Both `users` and `admin_users` carry an `auth_session_version` counter. Its value is stored in the session at login
-and compared on later requests by `EnsurePublicUserIsActive` and `EnsureAdminSessionIsCurrent`. Incrementing the
-column revokes that identity's sessions on every device without reaching into the session driver, and a session
-without a recorded generation counts as generation zero so existing sessions survive a deployment. Confirmed email
-changes and confirmed password changes both increment it.
+Both `users` and `admin_users` carry an `auth_session_version` counter. Its value is stored in the session at login and
+compared on later page, Livewire, and auxiliary admin requests by `EnsurePublicUserIsActive` and
+`EnsureAdminSessionIsCurrent`. Incrementing the column revokes that identity's sessions on every device without
+reaching into the session driver, and a session without a recorded generation counts as generation zero so existing
+sessions survive a deployment. Confirmed email changes and confirmed password changes both increment it.
 
 The counter deliberately duplicates what `AuthenticateSession` already achieves through the stored password hash.
 That framework check is implicit and silently stops protecting anything if the middleware ever leaves the stack,

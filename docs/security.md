@@ -16,7 +16,8 @@ request. `AuthenticateSession` invalidates other sessions when credentials chang
 
 Both identities share one session cookie because the panel is served from the same origin, so ending one login is
 guard-scoped rather than a session flush, and each guard carries its own `auth_session_version` for server-side
-revocation. See [Guard-Scoped Sessions](auth-model.md#guard-scoped-sessions).
+revocation. Session freshness is enforced on normal pages, Livewire updates, and authenticated admin endpoints outside
+the Filament route group. See [Guard-Scoped Sessions](auth-model.md#guard-scoped-sessions).
 
 ## Credential Storage
 

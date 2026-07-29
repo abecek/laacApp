@@ -166,29 +166,29 @@ Note the asymmetry: `admin_user_activity_events` hashes IP and user agent, while
 `ip_address` and `user_agent` in plaintext because the account holder is shown their own login history. Public login
 history is retention-limited to `ACCOUNTS_PUBLIC_LOGIN_HISTORY_RETENTION_DAYS=30`.
 
-## Known Gaps and Hardening Backlog
+## Production Hardening Status and Backlog
 
-These are accepted, documented gaps rather than oversights. They are listed here so a production deployment review has
-one checklist.
+Implemented request/edge controls and accepted remaining gaps are kept together here so a production deployment review
+has one checklist.
 
-### Reverse Proxy Trust
+### Request Origin Trust
 
-No trusted-proxy configuration exists in `bootstrap/app.php`. Production runs Nginx in front of PHP-FPM, frequently
-behind a CDN, so without it:
+Trusted proxy and host validation is fail-closed and deployment-configurable. No forwarded request metadata is trusted
+by default. A deployment behind Cloudflare, another CDN, or a load balancer lists only the immediate proxy IPs/CIDRs;
+direct Nginx deployments keep the list empty. Wildcards and malformed values fail during application bootstrap.
 
-- `$request->ip()` returns the proxy address for every request, collapsing all per-IP rate limiters into one global
-  limiter that a single client can exhaust for everyone;
-- `user_login_events.ip_address` and admin audit IP hashes record a useless constant;
-- HTTPS detection depends on `X-Forwarded-Proto` being honored.
+This boundary protects every existing consumer of `$request->ip()`, including authentication and support rate limits,
+login history, consent records, protected-form submissions, operational logs, and admin audit hashes. Deployment
+profiles and spoofing checks are documented in [Deployment](deployment.md#request-origin-trust).
 
-Configure `$middleware->trustProxies()` with the actual proxy ranges before exposing the application publicly. This is
-the highest-priority item in this list.
+### Response Security Headers
 
-### Missing Response Security Headers
+The supplied Nginx HTTPS server emits HSTS, `X-Content-Type-Options`, `X-Frame-Options: SAMEORIGIN`, and a strict
+cross-origin referrer policy. Production operators copy or centrally reproduce those headers at their HTTPS edge.
 
-Neither the application nor the Nginx configuration emits `Content-Security-Policy`, `Strict-Transport-Security`,
-`X-Frame-Options`/`frame-ancestors`, or `Referrer-Policy`. For a CMS that renders sanitized editor HTML, CSP is the
-natural second layer beneath `ContentHtmlSanitizer`.
+An enforced Content Security Policy remains open because it must account for Filament, Livewire, Turnstile, QR data
+images, recovery-code downloads, and configurable Media Library origins. Report-only verification and the enforce
+cutover are tracked in [Near-Term Roadmap](roadmap.md#971--content-security-policy).
 
 ### Recovery-Key Lookup Cost
 
@@ -206,6 +206,7 @@ bcrypt hash, look the user up by that value, and keep bcrypt for the final verif
 ### Deferred by Design
 
 - application-level pepper/HMAC hardening for deterministic token and identifier hashes;
+- enforced Content Security Policy after browser-level report-only verification;
 - 2FA enrollment and challenge screens (columns exist on both user tables; no package selected);
 - `SESSION_ENCRYPT=false` — session payloads sit in Redis unencrypted;
 - one session expiry window shared by both identities, because they share a session cookie. Guard-scoped invalidation
@@ -225,11 +226,14 @@ Verify before exposing an installation publicly:
 APP_ENV=production
 APP_DEBUG=false
 SESSION_SECURE_COOKIE=true
+TRUSTED_PROXIES=
+TRUSTED_PROXY_HEADERS=x-forwarded
 ```
 
-- `APP_KEY` generated and backed up — losing it makes encrypted columns unrecoverable;
-- trusted proxies configured (see above);
-- response security headers added at the web-server layer;
+- `APP_KEY` generated, separately backed up, and restore-tested — losing it makes encrypted data unrecoverable;
+- direct/CDN/load-balancer topology tested, with only immediate proxies trusted and forged forwarded headers rejected;
+- `APP_URL` and optional `TRUSTED_HOSTS` restricted to the deployment's real HTTP hosts;
+- baseline response security headers verified on the final HTTPS response;
 - `HUMAN_CHALLENGE_PROVIDER=turnstile` with real keys and a correct hostname allowlist;
 - `TURNSTILE_TESTING_ENABLED=false`;
 - log rotation configured for `storage/logs/`, with `accounts.log`, `admin.log`, and `security-operations.log` treated

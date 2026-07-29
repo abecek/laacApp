@@ -15,4 +15,21 @@ class LocalHttpsConfigurationTest extends TestCase
         $this->assertTrue((bool) config('session.secure'));
         $this->assertSame('https://laac.test', route('home'));
     }
+
+    public function test_supplied_nginx_https_server_emits_the_baseline_security_headers(): void
+    {
+        $nginxConfiguration = file_get_contents(base_path('docker/nginx/default.conf'));
+
+        $this->assertIsString($nginxConfiguration);
+        $this->assertStringContainsString(
+            'add_header Strict-Transport-Security "max-age=31536000" always;',
+            $nginxConfiguration,
+        );
+        $this->assertStringContainsString('add_header X-Content-Type-Options "nosniff" always;', $nginxConfiguration);
+        $this->assertStringContainsString('add_header X-Frame-Options "SAMEORIGIN" always;', $nginxConfiguration);
+        $this->assertStringContainsString(
+            'add_header Referrer-Policy "strict-origin-when-cross-origin" always;',
+            $nginxConfiguration,
+        );
+    }
 }

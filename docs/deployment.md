@@ -57,6 +57,142 @@ available until that process has been verified, and do not enable physical clean
 
 Game database credentials should be configured through environment variables and may point to a separate MariaDB server.
 
+## Request Origin Trust
+
+LAAC supports direct Nginx deployments and deployments where a CDN or load balancer is the immediate public edge.
+Forwarded request metadata is ignored unless the immediate proxy is explicitly trusted.
+
+### Direct Nginx
+
+For:
+
+```text
+Internet -> Nginx -> PHP-FPM
+```
+
+leave the proxy list empty:
+
+```dotenv
+TRUSTED_PROXIES=
+TRUSTED_PROXY_HEADERS=x-forwarded
+```
+
+Nginx passes its client address to PHP-FPM as `REMOTE_ADDR`. A client-supplied `X-Forwarded-For` is not trusted, so it
+cannot bypass per-IP limits or poison login/audit addresses.
+
+### Cloudflare or another CDN/load balancer
+
+For:
+
+```text
+Internet -> Cloudflare/CDN/LB -> Nginx -> PHP-FPM
+```
+
+set `TRUSTED_PROXIES` to a comma-separated list containing only the immediate provider's current IPv4/IPv6 addresses or
+CIDR ranges:
+
+```dotenv
+TRUSTED_PROXIES=192.0.2.0/24,2001:db8:1234::/48
+TRUSTED_PROXY_HEADERS=x-forwarded
+```
+
+The example ranges are documentation-only and must not be copied into production. Obtain the real ranges from the
+provider, keep them current, and prevent direct access to the origin whenever possible. LAAC rejects wildcard,
+hostname, malformed, and `REMOTE_ADDR` proxy entries so an accidentally broad setting cannot silently trust arbitrary
+clients.
+
+Supported header conventions are:
+
+- `x-forwarded` for Cloudflare and conventional reverse proxies;
+- `forwarded` for RFC 7239 `Forwarded`;
+- `aws-elb` for the Symfony/Laravel AWS ELB header set.
+
+If Nginx's `real_ip` module already validates the CDN ranges and replaces `$remote_addr` with the original client,
+leave `TRUSTED_PROXIES` empty in Laravel. Do not restore the client address independently at both layers without testing
+the complete chain.
+
+`APP_URL` is always an allowed HTTP host. Additional exact host aliases can be configured without schemes or ports:
+
+```dotenv
+TRUSTED_HOSTS=www.example.com
+TRUSTED_HOSTS_INCLUDE_SUBDOMAINS=false
+```
+
+Subdomains are opt-in. Invalid hosts and proxy ranges fail during application bootstrap instead of weakening request
+validation. Rebuild the configuration cache and restart PHP-FPM/queue workers after changing any of these values.
+
+### Proxy verification
+
+Before exposing an installation:
+
+1. confirm that a direct request records the real client IP;
+2. confirm that a request through every supported CDN/LB records the same IP;
+3. send a forged `X-Forwarded-For` directly to the origin and confirm it is ignored;
+4. verify HTTPS URL generation and secure cookies through the proxy;
+5. verify login, registration, support, agreement, and audit records from two independent client addresses.
+
+## Baseline Response Security Headers
+
+The supplied HTTPS Nginx server emits:
+
+```nginx
+add_header Strict-Transport-Security "max-age=31536000" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-Frame-Options "SAMEORIGIN" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+```
+
+Copy these directives into the production HTTPS `server` block. Do not emit HSTS from a plaintext HTTP virtual host.
+Do not add `preload` or `includeSubDomains` until every affected hostname is permanently HTTPS-capable. When a CDN
+owns response headers, configure the policy in one layer and verify the final response rather than publishing
+conflicting values.
+
+Content Security Policy is intentionally tracked separately in [Near-Term Roadmap](roadmap.md#971--content-security-policy).
+The baseline headers do not claim CSP protection.
+
+## APP_KEY Backup, Restore, and Rotation
+
+`APP_KEY` is not replaceable application configuration. It is a deployment secret required to decrypt or validate:
+
+- Laravel-encrypted cookies and framework payloads;
+- active encrypted guest support-thread tokens;
+- encrypted recovery-key security-report tokens;
+- encrypted Filament action and authentication state;
+- future encrypted TOTP secrets.
+
+`SESSION_ENCRYPT=false` means the Redis session payload itself is not encrypted, but it does not remove the application's
+dependency on `APP_KEY`. A database or Redis backup without the matching key is not a complete recoverable backup.
+
+For every production installation:
+
+1. generate a unique key on the deployment, never in source control or an example environment file;
+2. store an exact backup in a deployment secret manager or offline encrypted recovery store, separately from the
+   database backup;
+3. restrict access and audit reads or replacements through the secret-management platform;
+4. perform a restore drill in an isolated environment using copies of the database, Redis data when relevant, and
+   storage disks;
+5. verify decryption of representative long-lived records rather than treating a successful application boot as proof
+   of recovery.
+
+For a planned rotation:
+
+1. take recoverable backups of the current environment, application database, and durable storage;
+2. preserve the old `APP_KEY` exactly;
+3. generate a new key and make it the active `APP_KEY`;
+4. add the old key to the comma-separated `APP_PREVIOUS_KEYS` list;
+5. rebuild the configuration cache and restart PHP-FPM, queue workers, and scheduler processes as one controlled
+   deployment;
+6. verify authentication, locale cookies, guest support links, recovery report links, and encrypted records;
+7. keep every previous key until all data and cookies encrypted with it have been re-encrypted or have expired.
+
+Laravel can decrypt with `APP_PREVIOUS_KEYS`, but reading a value does not automatically rewrite every stored
+ciphertext. LAAC does not currently provide a bulk re-encryption command, so do not remove a previous key merely because
+the deployment smoke test passed.
+
+If the active key is lost, restore the exact backed-up value before attempting a rotation. Generating a replacement
+first invalidates cookies and makes database ciphertext unreadable. Without any recoverable old key, affected guest
+links and report tokens cannot be restored; future TOTP users would require a controlled 2FA recovery/reset path.
+
 ## Pre-production Privacy and Cookie TODO
 
 LAAC does not currently need a consent-management popup solely because it uses cookies. The current application

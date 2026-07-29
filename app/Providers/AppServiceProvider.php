@@ -15,6 +15,7 @@ use App\Application\Content\MediaAssetUsageCatalog;
 use App\Application\Content\PublicPostReaderInterface;
 use App\Application\Content\SeoPageCatalog;
 use App\Application\Content\SystemSeoMetadataReaderInterface;
+use App\Application\Security\HttpRequestTrustConfiguration;
 use App\Domain\GameAccount\GameAccountProvisionerInterface;
 use App\Domain\Security\HumanChallengeVerifierInterface;
 use App\Domain\Theme\ThemeViewResolverInterface;
@@ -90,8 +91,10 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Bootstrap any application services.
      */
-    public function boot(Dispatcher $events): void
+    public function boot(Dispatcher $events, HttpRequestTrustConfiguration $requestTrust): void
     {
+        $requestTrust->ensureIsValid();
+
         Livewire::addPersistentMiddleware([
             AuthenticatePublicSession::class,
             EnsurePublicUserIsActive::class,

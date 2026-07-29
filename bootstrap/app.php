@@ -4,19 +4,22 @@ declare(strict_types=1);
 
 use App\Application\Content\ContentOperationsLogger;
 use App\Application\Content\Exceptions\PublicPostNotFoundException;
+use App\Application\Security\HttpRequestTrustConfiguration;
 use App\Console\Commands\Account\ActivatePendingRecoveryKeyChangesCommand;
 use App\Console\Commands\Admin\CreateAdminUserCommand;
-use App\Console\Commands\Content\DeleteOrphanedContentMediaCommand;
+use App\Console\Commands\Content\CleanupContentMediaCommand;
 use App\Console\Commands\Content\GenerateSitemapCommand;
 use App\Console\Commands\Content\PublishDueContentCommand;
 use App\Console\Commands\Support\ApplySupportAttachmentRetentionCommand;
 use App\Console\Commands\Support\AutoCloseResolvedSupportTicketsCommand;
 use App\Http\Middleware\AssignCorrelationId;
 use App\Http\Middleware\SetPublicLocale;
+use App\Http\Middleware\TrustConfiguredProxies;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Livewire\Exceptions\MaxNestingDepthExceededException;
@@ -31,13 +34,19 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withCommands([
         ActivatePendingRecoveryKeyChangesCommand::class,
         CreateAdminUserCommand::class,
-        DeleteOrphanedContentMediaCommand::class,
+        CleanupContentMediaCommand::class,
         GenerateSitemapCommand::class,
         PublishDueContentCommand::class,
         AutoCloseResolvedSupportTicketsCommand::class,
         ApplySupportAttachmentRetentionCommand::class,
     ])
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trustHosts(
+            at: static fn (): array => app(HttpRequestTrustConfiguration::class)->trustedHostPatterns(),
+            subdomains: false,
+        );
+        $middleware->replace(TrustProxies::class, TrustConfiguredProxies::class);
+
         $middleware->prependToPriorityList(AuthenticatesRequests::class, SetPublicLocale::class);
 
         $middleware->redirectUsersTo(fn (Request $request): string => public_route('home'));

@@ -149,6 +149,7 @@ Agreement demo data and the first admin identity are created separately. See [do
 - [Theme system](docs/theme-system.md)
 - [Human challenge providers](docs/human-challenge.md)
 - [Deployment](docs/deployment.md)
+- [Near-term roadmap](docs/roadmap.md)
 - [Code quality](docs/quality.md)
 - [Functional testing scenarios](docs/functional-testing.md)
 

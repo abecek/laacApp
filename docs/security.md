@@ -100,9 +100,12 @@ SESSION_ENCRYPT=false
 
 Sessions live in Redis. The public locale preference cookie is encrypted, HTTP-only, and `SameSite=Lax`.
 
-CSRF protection is Laravel's default with **no exemptions** — there is no route or middleware group excluded from token
-verification. The Filament panel declares its own middleware stack and registers `VerifyCsrfToken` explicitly, so the
-admin boundary is covered by the same protection rather than inheriting it implicitly.
+CSRF protection is Laravel's default for every stateful route. When CSP reporting is enabled, the anonymous
+`/__laac/csp-report` endpoint is the sole exception: browser reporting requests cannot carry an application CSRF token,
+the route has no session/cookie middleware, and it performs no state change. It accepts only bounded diagnostic JSON
+behind a per-IP limiter. Disabling reporting removes the route and its reporting headers. The Filament panel declares
+its own middleware stack and registers `VerifyCsrfToken` explicitly, so the admin boundary is covered by the same
+protection rather than inheriting it implicitly.
 
 ## Authorization
 
@@ -186,9 +189,13 @@ profiles and spoofing checks are documented in [Deployment](deployment.md#reques
 The supplied Nginx HTTPS server emits HSTS, `X-Content-Type-Options`, `X-Frame-Options: SAMEORIGIN`, and a strict
 cross-origin referrer policy. Production operators copy or centrally reproduce those headers at their HTTPS edge.
 
-An enforced Content Security Policy remains open because it must account for Filament, Livewire, Turnstile, QR data
-images, recovery-code downloads, and configurable Media Library origins. Report-only verification and the enforce
-cutover are tracked in [Near-Term Roadmap](roadmap.md#971--content-security-policy).
+Application middleware emits a nonce-based CSP for public and Filament HTML. It has distinct local/production policies,
+contains built-in Turnstile and browser-preview capabilities, and accepts validated deployment-specific origins.
+Sanitized violation reports are size/rate limited, rejected above 16 KiB by the supplied Nginx edge, written to a
+bounded-retention daily log, and never retain full URLs or script samples. Reporting can be disabled with no remaining
+route. The example environment remains `report-only`; this observes violations but does not block XSS. Existing complex
+Alpine expressions must be moved to CSP-safe registered components, Filament's vendor inline scripts must be resolved,
+and the full browser checklist must pass before production enforcement. See [Content Security Policy](csp.md).
 
 ### Recovery-Key Lookup Cost
 
@@ -206,7 +213,7 @@ bcrypt hash, look the user up by that value, and keep bcrypt for the final verif
 ### Deferred by Design
 
 - application-level pepper/HMAC hardening for deterministic token and identifier hashes;
-- enforced Content Security Policy after browser-level report-only verification;
+- enforced Content Security Policy after browser-level report-only verification and Filament inline-script resolution;
 - 2FA enrollment and challenge screens (columns exist on both user tables; no package selected);
 - `SESSION_ENCRYPT=false` — session payloads sit in Redis unencrypted;
 - one session expiry window shared by both identities, because they share a session cookie. Guard-scoped invalidation
@@ -222,21 +229,30 @@ bcrypt hash, look the user up by that value, and keep bcrypt for the final verif
 
 Verify before exposing an installation publicly:
 
+Complete and record the environment-dependent scenarios in
+[Pre-Production Security Validation](pre-production-security-validation.md). Those CDN, firewall, restore, persistent
+logging, production-build CSP, and enforcement checks cannot be replaced by local Docker results.
+
 ```dotenv
 APP_ENV=production
 APP_DEBUG=false
 SESSION_SECURE_COOKIE=true
 TRUSTED_PROXIES=
 TRUSTED_PROXY_HEADERS=x-forwarded
+CSP_MODE=report-only
+CSP_REPORTING_ENABLED=true
+SECURITY_OPERATIONS_LOG_RETENTION_DAYS=14
 ```
 
 - `APP_KEY` generated, separately backed up, and restore-tested — losing it makes encrypted data unrecoverable;
 - direct/CDN/load-balancer topology tested, with only immediate proxies trusted and forged forwarded headers rejected;
 - `APP_URL` and optional `TRUSTED_HOSTS` restricted to the deployment's real HTTP hosts;
 - baseline response security headers verified on the final HTTPS response;
+- CSP owned by the application only, deployment origins minimized, reports monitored, and enforcement deferred until
+  the complete browser checklist is clean;
 - `HUMAN_CHALLENGE_PROVIDER=turnstile` with real keys and a correct hostname allowlist;
 - `TURNSTILE_TESTING_ENABLED=false`;
-- log rotation configured for `storage/logs/`, with `accounts.log`, `admin.log`, and `security-operations.log` treated
-  as security records;
+- external rotation configured for remaining `single` logs, application daily retention verified for
+  `security-operations-*.log`, and all security records protected from unauthorized access;
 - media and attachment disks durable across releases and excluded from public listing;
 - `.env` permissions restricted, and the local development CA absent from the server.

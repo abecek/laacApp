@@ -31,5 +31,12 @@ class LocalHttpsConfigurationTest extends TestCase
             'add_header Referrer-Policy "strict-origin-when-cross-origin" always;',
             $nginxConfiguration,
         );
+        $this->assertStringNotContainsString('Content-Security-Policy', $nginxConfiguration);
+        $this->assertMatchesRegularExpression(
+            '#location = /__laac/csp-report \{[^}]*client_max_body_size 16k;[^}]*'
+            .'fastcgi_param SCRIPT_FILENAME \$realpath_root/index\.php;[^}]*\}#s',
+            $nginxConfiguration,
+        );
+        $this->assertStringContainsString('client_max_body_size 32m;', $nginxConfiguration);
     }
 }

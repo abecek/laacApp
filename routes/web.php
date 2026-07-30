@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Application\Admin\AdminPanelPath;
 use App\Application\Localization\PublicLocaleRegistry;
+use App\Application\Security\ContentSecurityPolicyConfiguration;
 use App\Http\Controllers\Admin\AdminActivationController;
 use App\Http\Controllers\Admin\Consent\AdminAgreementPreviewController;
 use App\Http\Controllers\Admin\Content\AdminContentPreviewController;
@@ -48,16 +49,36 @@ use App\Http\Controllers\Public\Server\PublicServerRulesController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportAttachmentPreviewController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportShowController;
 use App\Http\Controllers\Public\Support\PublicSupportController;
+use App\Http\Controllers\Security\CspViolationReportController;
 use App\Http\Middleware\AuthenticateAdminSession;
 use App\Http\Middleware\AuthenticatePublicSession;
 use App\Http\Middleware\EnsureAdminSessionIsCurrent;
 use App\Http\Middleware\EnsurePublicUserIsActive;
 use App\Http\Middleware\EnsureRequiredAgreementsAccepted;
 use App\Http\Middleware\SetPublicLocale;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 $adminPanelPath = app(AdminPanelPath::class)->path();
 $publicLocalePattern = app(PublicLocaleRegistry::class)->routePattern();
+$cspConfiguration = app(ContentSecurityPolicyConfiguration::class);
+
+if ($cspConfiguration->reportingEnabled()) {
+    Route::post($cspConfiguration->reportEndpointPath(), CspViolationReportController::class)
+        ->middleware('throttle:csp-reports')
+        ->withoutMiddleware([
+            EncryptCookies::class,
+            AddQueuedCookiesToResponse::class,
+            StartSession::class,
+            ShareErrorsFromSession::class,
+            ValidateCsrfToken::class,
+        ])
+        ->name('security.csp.report');
+}
 
 $registerPublicRoutes = static function (): void {
     // Public static pages.

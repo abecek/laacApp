@@ -7,6 +7,7 @@ namespace App\Providers\Filament;
 use App\Application\Admin\AdminPanelPath;
 use App\Filament\Auth\AdminLogin;
 use App\Filament\Pages\AdminDashboard;
+use App\Http\Middleware\AddContentSecurityPolicy;
 use App\Http\Middleware\AuthenticateAdminSession;
 use App\Http\Middleware\EnsureAdminSessionIsCurrent;
 use Filament\Http\Middleware\Authenticate;
@@ -68,6 +69,7 @@ class AdminPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
+                AddContentSecurityPolicy::class,
             ])
             ->authMiddleware([
                 Authenticate::class,

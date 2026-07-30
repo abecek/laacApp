@@ -89,8 +89,8 @@ commit production keys. Cloudflare's documented test keys may be used locally an
 
 Turnstile tokens are verified against Cloudflare Siteverify for every protected submission. LAAC checks `success`, the
 form-specific action, and the response hostname. Tokens are never stored or logged. Provider rejection and availability
-failures are recorded in `storage/logs/security-operations.log` with the purpose, safe response metadata, and correlation
-ID; secrets and submitted tokens are excluded.
+failures are recorded in the current `storage/logs/security-operations-YYYY-MM-DD.log` with the purpose, safe response
+metadata, and correlation ID; secrets and submitted tokens are excluded.
 
 Turnstile still processes browser and request signals through Cloudflare even when it does not require an interactive
 challenge. The standard LAAC integration does not enable Turnstile pre-clearance and therefore does not intentionally
@@ -107,9 +107,12 @@ is not logged either. The security operations channel records only:
 - provider unavailability or an invalid provider response as `error`, including the purpose and exception class.
 
 `SECURITY_OPERATIONS_LOG_LEVEL` is the minimum Monolog severity written to
-`storage/logs/security-operations.log`. Supported levels, from least to most severe, are `debug`, `info`, `notice`,
-`warning`, `error`, `critical`, `alert`, and `emergency`. The default `warning` records both rejection and availability
-failures. Setting the level to `error` suppresses ordinary rejected challenges while retaining provider failures.
+the dated `storage/logs/security-operations-YYYY-MM-DD.log`. Supported levels, from least to most severe, are `debug`,
+`info`, `notice`, `warning`, `error`, `critical`, `alert`, and `emergency`. The default `warning` records both rejection
+and availability failures. Setting the level to `error` suppresses ordinary rejected challenges while retaining
+provider failures.
+
+`SECURITY_OPERATIONS_LOG_RETENTION_DAYS=14` controls daily retention and accepts values from 1 to 3650 days.
 
 Set the explicit switch to disable the entire channel:
 

@@ -9,7 +9,7 @@
     $systemAuthorType = \App\Domain\Support\SupportMessageAuthorType::System->value;
 @endphp
 
-<style>
+<style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
     .laac-support-conversation {
         display: flex;
         flex-direction: column;

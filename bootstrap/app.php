@@ -12,6 +12,7 @@ use App\Console\Commands\Content\GenerateSitemapCommand;
 use App\Console\Commands\Content\PublishDueContentCommand;
 use App\Console\Commands\Support\ApplySupportAttachmentRetentionCommand;
 use App\Console\Commands\Support\AutoCloseResolvedSupportTicketsCommand;
+use App\Http\Middleware\AddContentSecurityPolicy;
 use App\Http\Middleware\AssignCorrelationId;
 use App\Http\Middleware\SetPublicLocale;
 use App\Http\Middleware\TrustConfiguredProxies;
@@ -58,6 +59,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             AssignCorrelationId::class,
+            AddContentSecurityPolicy::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

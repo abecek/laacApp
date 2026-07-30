@@ -4,13 +4,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Content is nested too deeply</title>
-    <script>
+    <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         document.documentElement.classList.toggle(
             'dark',
             window.parent.document.documentElement.classList.contains('dark'),
         );
     </script>
-    <style>
+    <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         :root {
             color-scheme: light;
             --page-background: #f4f4f5;
@@ -77,7 +77,7 @@
     <p>Simplify nested lists or quotes, then try again. Your saved content was not changed.</p>
     <button id="close-livewire-error" type="button">Close</button>
 </main>
-<script>
+<script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
     document.getElementById('close-livewire-error')?.addEventListener('click', () => {
         const modal = window.parent.document.getElementById('livewire-error');
 

@@ -13,15 +13,16 @@ context-specific loggers that share one prefix format, one correlation source, a
 
 ## Channels
 
-Each context owns a `single`-driver channel with its own file and independently configurable level.
+Each context owns a dedicated channel with an independently configurable level. Security operations rotate daily
+because their anonymous CSP input creates a different capacity risk; the remaining context channels use `single`.
 
-| Channel               | File                                    | Default level | Written by                        |
-| --------------------- | --------------------------------------- | ------------- | --------------------------------- |
-| `accounts`            | `storage/logs/accounts.log`             | `info`        | `AccountActivityLogger`           |
-| `admin`               | `storage/logs/admin.log`                | `info`        | `AdminActivityLogger`             |
-| `support_operations`  | `storage/logs/support-operations.log`   | `info`        | `SupportOperationsLogger`         |
-| `content_operations`  | `storage/logs/content-operations.log`   | `info`        | `ContentOperationsLogger`         |
-| `security_operations` | `storage/logs/security-operations.log`  | `warning`     | `HumanChallengeOperationsLogger`  |
+| Channel               | File                                               | Driver   | Default level | Written by                     |
+| --------------------- | -------------------------------------------------- | -------- | ------------- | ------------------------------ |
+| `accounts`            | `storage/logs/accounts.log`                        | `single` | `info`        | `AccountActivityLogger`        |
+| `admin`               | `storage/logs/admin.log`                           | `single` | `info`        | `AdminActivityLogger`          |
+| `support_operations`  | `storage/logs/support-operations.log`              | `single` | `info`        | `SupportOperationsLogger`      |
+| `content_operations`  | `storage/logs/content-operations.log`              | `single` | `info`        | `ContentOperationsLogger`      |
+| `security_operations` | `storage/logs/security-operations-YYYY-MM-DD.log`  | `daily`  | `warning`     | Human-challenge and CSP loggers |
 
 ```dotenv
 ACCOUNTS_LOG_LEVEL=info
@@ -30,10 +31,14 @@ SUPPORT_OPERATIONS_LOG_LEVEL=info
 CONTENT_OPERATIONS_LOG_LEVEL=info
 SECURITY_OPERATIONS_LOG_ENABLED=true
 SECURITY_OPERATIONS_LOG_LEVEL=warning
+SECURITY_OPERATIONS_LOG_RETENTION_DAYS=14
 ```
 
 `SECURITY_OPERATIONS_LOG_ENABLED=false` swaps the channel for a null Monolog handler rather than removing the calls, so
 disabling the file never changes application control flow.
+
+`SECURITY_OPERATIONS_LOG_RETENTION_DAYS` accepts an integer from 1 to 3650 and defaults to 14. Invalid retention fails
+application bootstrap instead of silently leaving anonymous-input logs unbounded.
 
 Laravel's own `LOG_CHANNEL`/`LOG_STACK` remain separate and handle framework and exception logging.
 
@@ -100,7 +105,10 @@ level: `.auto_close_resolved_ticket_failed`, `.auto_close_resolved_command_faile
 `.orphan_deletion_failed`, `.orphan_cleanup_command_failed`, `content_editor.payload_nesting_rejected`.
 
 **`security_operations`** — human-challenge rejection (`warning`) and provider-unavailable (`error`) entries carrying
-purpose, provider error codes, response action, and hostname. Challenge tokens and provider secrets are never included.
+purpose, provider error codes, response action, and hostname. It also records sanitized CSP violation batches at
+`warning`: directive names, origins, disposition, status, and bounded line/column numbers only. Challenge tokens,
+provider secrets, full CSP document/source/blocked URLs, paths, queries, referrers, original policies, and script
+samples are never included.
 
 ## Database-Backed Admin Audit
 
@@ -133,9 +141,12 @@ grid column.
 
 ## Retention and Operations
 
-Log files are `single`-driver and are not rotated by the application. Production must supply rotation (logrotate or the
-platform's equivalent) and treat `accounts.log`, `admin.log`, and `security-operations.log` as security-relevant
-records with appropriate access control and backup policy.
+The application rotates `security_operations` daily and removes dated files beyond its configured retention. A legacy
+`storage/logs/security-operations.log` created before this change is not deleted automatically. Production must still
+monitor available disk capacity and apply appropriate access control and backup policy to security logs.
+
+The other context files use `single` and require production rotation through logrotate or the platform equivalent.
+Treat `accounts.log`, `admin.log`, and all `security-operations-*.log` files as security-relevant records.
 
 Application-level retention exists for database records rather than files:
 

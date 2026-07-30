@@ -53,7 +53,7 @@
                     {{ $optionValue === $selectedValue ? 'bg-stone-800 text-amber-300' : '' }}"
                 type="button"
                 wire:mousedown="{{ $selectAction }}(@js($optionValue))"
-                onmouseup="this.blur()"
+                x-on:mouseup="$el.blur()"
             >
                 <span>{{ $optionLabel }}</span>
                 <span class="text-xs text-stone-500">{{ $optionValue }}</span>

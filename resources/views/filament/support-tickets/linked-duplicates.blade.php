@@ -4,7 +4,7 @@
     $linkedDuplicates = $record->linkedDuplicateTickets();
 @endphp
 
-<style>
+<style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
     .laac-support-linked-duplicates {
         border: 1px solid var(--gray-700);
         border-radius: 0.75rem;

@@ -15,7 +15,9 @@ use App\Application\Content\MediaAssetUsageCatalog;
 use App\Application\Content\PublicPostReaderInterface;
 use App\Application\Content\SeoPageCatalog;
 use App\Application\Content\SystemSeoMetadataReaderInterface;
+use App\Application\Security\ContentSecurityPolicyConfiguration;
 use App\Application\Security\HttpRequestTrustConfiguration;
+use App\Application\Security\SecurityOperationsLogConfiguration;
 use App\Domain\GameAccount\GameAccountProvisionerInterface;
 use App\Domain\Security\HumanChallengeVerifierInterface;
 use App\Domain\Theme\ThemeViewResolverInterface;
@@ -39,7 +41,10 @@ use App\Infrastructure\Theme\BladeThemeViewResolver;
 use App\Support\Correlation\CorrelationContext;
 use Filament\Auth\Http\Controllers\LogoutController as FilamentLogoutController;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use libphonenumber\PhoneNumberUtil;
 use Livewire\Livewire;
@@ -91,9 +96,22 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Bootstrap any application services.
      */
-    public function boot(Dispatcher $events, HttpRequestTrustConfiguration $requestTrust): void
-    {
+    public function boot(
+        Dispatcher $events,
+        HttpRequestTrustConfiguration $requestTrust,
+        ContentSecurityPolicyConfiguration $cspConfiguration,
+        SecurityOperationsLogConfiguration $securityLogConfig,
+    ): void {
         $requestTrust->ensureIsValid();
+        $cspConfiguration->ensureIsValid();
+        $securityLogConfig->ensureIsValid();
+
+        RateLimiter::for(
+            'csp-reports',
+            static fn (Request $request): Limit => Limit::perMinute(
+                $cspConfiguration->reportRateLimitPerMinute(),
+            )->by($request->ip() ?? 'unknown'),
+        );
 
         Livewire::addPersistentMiddleware([
             AuthenticatePublicSession::class,

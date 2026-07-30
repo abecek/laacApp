@@ -12,6 +12,7 @@ $securityOperationsLoggingEnabled = filter_var(
     FILTER_VALIDATE_BOOL,
     FILTER_NULL_ON_FAILURE,
 ) ?? true;
+$securityOperationsLogRetentionDays = env('SECURITY_OPERATIONS_LOG_RETENTION_DAYS', 14);
 
 return [
 
@@ -45,6 +46,7 @@ return [
     ],
 
     'security_operations_enabled' => $securityOperationsLoggingEnabled,
+    'security_operations_log_retention_days' => $securityOperationsLogRetentionDays,
 
     /*
     |--------------------------------------------------------------------------
@@ -112,9 +114,10 @@ return [
         ],
 
         'security_operations' => $securityOperationsLoggingEnabled ? [
-            'driver' => 'single',
+            'driver' => 'daily',
             'path' => storage_path('logs/security-operations.log'),
             'level' => env('SECURITY_OPERATIONS_LOG_LEVEL', 'warning'),
+            'days' => (int) $securityOperationsLogRetentionDays,
             'replace_placeholders' => true,
         ] : [
             'driver' => 'monolog',

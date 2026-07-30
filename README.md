@@ -25,6 +25,8 @@ The current application includes:
 - scheduled, idempotent normalization of due CMS entries with content-operations logging;
 - provider-neutral human challenges with disabled, future-CAPTCHA placeholder, and server-verified Cloudflare Turnstile
   modes;
+- nonce-based Content Security Policy in report-only or enforced mode, with sanitized, rate-limited browser violation
+  reporting;
 - separate `app` and `game` database connections. Real TFS provisioning and game-account synchronization remain
   intentionally deferred.
 

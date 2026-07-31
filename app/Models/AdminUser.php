@@ -13,6 +13,8 @@ use App\Models\Auth\AdminRole;
 use App\Models\Auth\AdminUserActivationToken;
 use App\Models\Auth\AdminUserActivityEvent;
 use Database\Factories\AdminUserFactory;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasName;
 use Filament\Panel;
@@ -22,11 +24,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use SensitiveParameter;
 
 /**
  * Admin identity for future back-office authentication, separate from public users.
  */
-class AdminUser extends Authenticatable implements FilamentUser, HasName
+class AdminUser extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery, HasName
 {
     /** @use HasFactory<AdminUserFactory> */
     use HasFactory, Notifiable;
@@ -125,6 +128,69 @@ class AdminUser extends Authenticatable implements FilamentUser, HasName
     }
 
     /**
+     * Return the decrypted TOTP secret consumed by Filament's authenticator-app provider.
+     */
+    public function getAppAuthenticationSecret(): ?string
+    {
+        return $this->two_factor_secret;
+    }
+
+    /**
+     * Persist a TOTP secret through the model contract used by Filament's verification internals.
+     */
+    public function saveAppAuthenticationSecret(#[SensitiveParameter] ?string $secret): void
+    {
+        $this->forceFill(['two_factor_secret' => $secret])->save();
+    }
+
+    /**
+     * Use the admin email as the account label shown in authenticator applications.
+     */
+    public function getAppAuthenticationHolderName(): string
+    {
+        return $this->email;
+    }
+
+    /**
+     * Return bcrypt recovery-code hashes without ever exposing them through serialization.
+     *
+     * @return array<string>|null
+     */
+    public function getAppAuthenticationRecoveryCodes(): ?array
+    {
+        $codes = $this->getAttribute('two_factor_recovery_codes');
+
+        return is_array($codes) ? array_values($codes) : null;
+    }
+
+    /**
+     * Atomically persist the remaining recovery-code hashes after successful consumption.
+     *
+     * @param  array<string>|null  $codes
+     */
+    public function saveAppAuthenticationRecoveryCodes(#[SensitiveParameter] ?array $codes): void
+    {
+        $this->forceFill(['two_factor_recovery_codes' => $codes])->save();
+    }
+
+    /**
+     * Report whether this administrator has completed authenticator-app enrollment.
+     */
+    public function hasAppAuthentication(): bool
+    {
+        return filled($this->getAppAuthenticationSecret())
+            && $this->two_factor_confirmed_at !== null;
+    }
+
+    /**
+     * Detect persisted MFA material without decrypting it so emergency reset survives loss of APP_KEY.
+     */
+    public function hasStoredAppAuthenticationMaterial(): bool
+    {
+        return filled($this->getRawOriginal('two_factor_secret'));
+    }
+
+    /**
      * Roles assigned to this admin identity.
      *
      * @return BelongsToMany<AdminRole, $this>
@@ -181,6 +247,7 @@ class AdminUser extends Authenticatable implements FilamentUser, HasName
             'auth_session_version' => 'integer',
             'two_factor_enabled_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
+            'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'array',
         ];
     }

@@ -90,8 +90,9 @@ Event names are `context.subject_action`. The current set:
 `.password_reset_page_failed`, `.recovery_key_change_activation_failed`.
 
 **`admin`** — `admin_user.created`, `.updated`, `.activated`, `.activation_failed`, `.activation_email_sent`,
-`.activation_email_resent`, `.login_succeeded`, `.roles_updated`, `.access_denied`; `admin_role.created`, `.updated`,
-`.deleted`, `.permissions_updated`.
+`.activation_email_resent`, `.login_succeeded`, `.roles_updated`, `.access_denied`, `.two_factor_state_changed`,
+`.two_factor_recovery_codes_regenerated`, `.two_factor_recovery_code_used`, `.two_factor_emergency_reset`;
+`admin_role.created`, `.updated`, `.deleted`, `.permissions_updated`.
 
 **`support_operations`** — `support_tickets.auto_close_resolved_ticket_closed`,
 `.auto_close_resolved_batch_finished`, `.attachment_retention_applied`, `.attachment_retention_batch_finished`. Error
@@ -126,7 +127,9 @@ File logs are for operators; the admin panel additionally records an immutable a
    that rejects a key even if a future allowlist entry is too broad.
 
 Values must be scalars or flat scalar lists. Nested arrays, models, and full payloads are dropped rather than
-truncated. Content bodies are explicitly excluded from audit context.
+truncated. Content bodies are explicitly excluded from audit context. Admin MFA audit rows record only the semantic
+operation and target identity; TOTP secrets, current codes, recovery codes, recovery-code hashes, and QR payloads are
+never accepted as context.
 
 When adding an audit event, add the key to the allowlist deliberately and keep the payload small enough to read in a
 grid column.

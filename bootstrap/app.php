@@ -8,6 +8,7 @@ use App\Application\Security\HttpRequestTrustConfiguration;
 use App\Console\Commands\Account\ActivatePendingRecoveryKeyChangesCommand;
 use App\Console\Commands\Account\GenerateRecoveryKeyLookupSecretCommand;
 use App\Console\Commands\Admin\CreateAdminUserCommand;
+use App\Console\Commands\Admin\DisableAdminTwoFactorCommand;
 use App\Console\Commands\Content\CleanupContentMediaCommand;
 use App\Console\Commands\Content\GenerateSitemapCommand;
 use App\Console\Commands\Content\PublishDueContentCommand;
@@ -37,6 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ActivatePendingRecoveryKeyChangesCommand::class,
         GenerateRecoveryKeyLookupSecretCommand::class,
         CreateAdminUserCommand::class,
+        DisableAdminTwoFactorCommand::class,
         CleanupContentMediaCommand::class,
         GenerateSitemapCommand::class,
         PublishDueContentCommand::class,

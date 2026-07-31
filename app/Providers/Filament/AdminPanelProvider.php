@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Providers\Filament;
 
 use App\Application\Admin\AdminPanelPath;
+use App\Application\Auth\AdminTwoFactorConfiguration;
+use App\Filament\Auth\AdminAppAuthentication;
 use App\Filament\Auth\AdminLogin;
 use App\Filament\Pages\AdminDashboard;
 use App\Http\Middleware\AddContentSecurityPolicy;
@@ -35,12 +37,13 @@ class AdminPanelProvider extends PanelProvider
      */
     public function panel(Panel $panel): Panel
     {
-        return $panel
+        $panel = $panel
             ->default()
             ->id('admin')
             ->path(app(AdminPanelPath::class)->path())
             ->authGuard('admin')
             ->login(AdminLogin::class)
+            ->profile()
             ->favicon(asset('admin-favicon.svg'))
             ->viteTheme([
                 'resources/css/filament/admin/theme.css',
@@ -79,5 +82,19 @@ class AdminPanelProvider extends PanelProvider
                 AuthenticateAdminSession::class,
                 EnsureAdminSessionIsCurrent::class,
             ]);
+
+        $twoFactor = app(AdminTwoFactorConfiguration::class);
+
+        if (! $twoFactor->enabled()) {
+            return $panel;
+        }
+
+        return $panel->multiFactorAuthentication([
+            AdminAppAuthentication::make()
+                ->recoverable()
+                ->recoveryCodeCount($twoFactor->recoveryCodeCount())
+                ->codeWindow($twoFactor->codeWindow())
+                ->brandName($twoFactor->issuer()),
+        ], isRequired: $twoFactor->required());
     }
 }

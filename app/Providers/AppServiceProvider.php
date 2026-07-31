@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Application\Account\Events\PublicUserRegistered;
+use App\Application\Auth\AdminTwoFactorConfiguration;
 use App\Application\Auth\Listeners\RecordAdminUserLoginEvent;
 use App\Application\Auth\Listeners\SendPublicUserEmailVerificationListener;
 use App\Application\Content\ContentMediaConfiguration;
@@ -101,10 +102,12 @@ class AppServiceProvider extends ServiceProvider
         HttpRequestTrustConfiguration $requestTrust,
         ContentSecurityPolicyConfiguration $cspConfiguration,
         SecurityOperationsLogConfiguration $securityLogConfig,
+        AdminTwoFactorConfiguration $adminMfaConfig,
     ): void {
         $requestTrust->ensureIsValid();
         $cspConfiguration->ensureIsValid();
         $securityLogConfig->ensureIsValid();
+        $adminMfaConfig->ensureIsValid();
 
         RateLimiter::for(
             'csp-reports',

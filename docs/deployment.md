@@ -179,7 +179,7 @@ rate-limiting remains necessary, while distributed flood protection belongs at t
 - active encrypted guest support-thread tokens;
 - encrypted recovery-key security-report tokens;
 - encrypted Filament action and authentication state;
-- future encrypted TOTP secrets.
+- encrypted admin TOTP secrets.
 
 `SESSION_ENCRYPT=false` means the Redis session payload itself is not encrypted, but it does not remove the application's
 dependency on `APP_KEY`. A database or Redis backup without the matching key is not a complete recoverable backup.
@@ -212,7 +212,8 @@ the deployment smoke test passed.
 
 If the active key is lost, restore the exact backed-up value before attempting a rotation. Generating a replacement
 first invalidates cookies and makes database ciphertext unreadable. Without any recoverable old key, affected guest
-links and report tokens cannot be restored; future TOTP users would require a controlled 2FA recovery/reset path.
+links and report tokens cannot be restored. Enrolled administrators require a controlled reset with
+`php artisan admin:two-factor:disable <email> --force`; the replacement key cannot decrypt their old TOTP secrets.
 
 ## Recovery-Key Lookup Secrets
 

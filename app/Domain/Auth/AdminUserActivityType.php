@@ -15,6 +15,11 @@ enum AdminUserActivityType: string
     case AdminUserStatusChanged = 'admin_user.status_changed';
     case AdminUserRolesSynced = 'admin_user.roles_synced';
     case AdminUserActivationResent = 'admin_user.activation_resent';
+    case TwoFactorEnabled = 'admin_user.two_factor.enabled';
+    case TwoFactorDisabled = 'admin_user.two_factor.disabled';
+    case TwoFactorRecoveryCodesRegenerated = 'admin_user.two_factor.recovery_codes_regenerated';
+    case TwoFactorRecoveryCodeUsed = 'admin_user.two_factor.recovery_code_used';
+    case TwoFactorEmergencyReset = 'admin_user.two_factor.emergency_reset';
     case RoleViewed = 'role.viewed';
     case RoleCreated = 'role.created';
     case RoleUpdated = 'role.updated';

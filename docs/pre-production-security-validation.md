@@ -172,7 +172,7 @@ Exercise in current Chromium and Firefox:
    configured admin path;
 5. rich-text editing, media upload/selection/preview, albums, and published rich content;
 6. every deployment-specific script, style, image, font, connection, frame, media, worker, and storage origin;
-7. future QR and recovery-code downloads when 2FA adds those surfaces.
+7. admin TOTP enrollment QR and recovery-code copy/download actions.
 
 For each violation, identify the responsible feature and classify it as expected, a missing exact origin, an
 application regression, vendor incompatibility, extension noise, or suspicious input. Do not add broad
@@ -199,6 +199,39 @@ Validate on staging through the final public edge:
 Why local is insufficient: the CDN/WAF may block browser Reporting API requests, alter content types, coalesce client
 addresses, or bypass the Nginx configuration used locally. Local dated-file creation does not prove persistent-volume
 capacity, rotation, collection, alerting, or backup behavior.
+
+## 9.8 Admin TOTP Gates
+
+### APP_KEY and authenticator recovery
+
+Run on staging with production-equivalent secret injection, Redis cache, HTTPS, and:
+
+```dotenv
+ADMIN_TWO_FACTOR_ENABLED=true
+ADMIN_TWO_FACTOR_REQUIRED=true
+```
+
+1. Enroll an administrator using Google Authenticator and store the displayed recovery codes outside LAAC.
+2. Confirm password-only login stops at the TOTP challenge and a current TOTP completes authentication.
+3. Confirm the same TOTP cannot be reused and a recovery code works exactly once.
+4. Enroll a second administrator using Microsoft Authenticator to verify provider-neutral QR compatibility.
+5. Regenerate recovery codes and confirm every previous code is invalid.
+6. Confirm enabling, disabling, and regenerating MFA revokes another session for the same admin while retaining the
+   acting session and a concurrent public-user login.
+7. Confirm an unenrolled superadmin is redirected to required setup before any panel page is accessible.
+8. Run `php artisan admin:two-factor:disable <email>` from the application host and confirm every target admin session
+   is revoked and required enrollment returns at the next login.
+9. Restore the database with the backed-up `APP_KEY` and verify an enrolled secret remains readable.
+10. In an isolated copy only, inject an incorrect key and verify controlled recovery through the CLI reset before
+    restoring the correct key.
+
+Confirm the enrollment QR renders and recovery-code copy/download works with the production CSP build. Confirm the
+`admin_user_activity_events` rows and `admin.log` contain semantic events but no TOTP secret, `otpauth` URI, current
+code, recovery code, or recovery-code hash.
+
+Why local is insufficient: the automated suite uses process-local array cache and cannot prove cross-worker recovery
+code locking. Local `.env` handling does not prove secret backup/restore, production clock synchronization, HTTPS
+browser behavior, persistent sessions, or the final optimized CSP surface.
 
 ### Enforcement rehearsal
 

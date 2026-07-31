@@ -6,7 +6,9 @@ namespace App\Filament\Pages;
 
 use App\Application\Account\RecoveryKeyLookupConfiguration;
 use App\Application\Admin\AdminPermissionChecker;
+use App\Application\Auth\AdminTwoFactorConfiguration;
 use App\Domain\Auth\AdminPermissionKey;
+use App\Models\AdminUser;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
@@ -42,6 +44,7 @@ class SystemStatus extends Page
     public function content(Schema $schema): Schema
     {
         $lookupIsReady = $this->recoveryKeyLookupIsConfigured();
+        $adminTwoFactorStatus = $this->adminTwoFactorStatus();
 
         return $schema
             ->components([
@@ -66,6 +69,13 @@ class SystemStatus extends Page
                             ? 'Recovery-key generation, change, and use are available.'
                             : 'Recovery-key generation, change, and use are unavailable until the lookup secret is configured in .env and the configuration cache is rebuilt.'),
                     ]),
+                Section::make('Admin two-factor authentication')
+                    ->schema([
+                        Text::make('Admin TOTP: '.$adminTwoFactorStatus['label'])
+                            ->badge()
+                            ->color($adminTwoFactorStatus['color']),
+                        Text::make($adminTwoFactorStatus['description']),
+                    ]),
             ]);
     }
 
@@ -81,5 +91,53 @@ class SystemStatus extends Page
         }
 
         return true;
+    }
+
+    /**
+     * Summarize admin MFA policy without exposing secrets, recovery hashes, or issuer details.
+     *
+     * @return array{label: string, color: 'danger'|'success'|'warning', description: string}
+     */
+    private function adminTwoFactorStatus(): array
+    {
+        $configuration = app(AdminTwoFactorConfiguration::class);
+
+        try {
+            $configuration->ensureIsValid();
+        } catch (InvalidArgumentException) {
+            return [
+                'label' => 'misconfigured',
+                'color' => 'danger',
+                'description' => 'Admin MFA is unavailable until its environment configuration is corrected.',
+            ];
+        }
+
+        if (! $configuration->enabled()) {
+            return [
+                'label' => 'globally disabled',
+                'color' => 'warning',
+                'description' => 'Admin logins currently require only the primary credential.',
+            ];
+        }
+
+        if (! $configuration->required()) {
+            return [
+                'label' => 'enabled, optional',
+                'color' => 'warning',
+                'description' => 'Admins may enroll from their profile, but enrollment is not enforced.',
+            ];
+        }
+
+        $unenrolledCount = AdminUser::query()
+            ->whereNull('two_factor_secret')
+            ->count();
+
+        return [
+            'label' => $unenrolledCount === 0 ? 'required, fully enrolled' : 'required, enrollment pending',
+            'color' => $unenrolledCount === 0 ? 'success' : 'warning',
+            'description' => $unenrolledCount === 0
+                ? 'Every admin identity has configured authenticator-app MFA.'
+                : "{$unenrolledCount} admin identity or identities must enroll at their next successful login.",
+        ];
     }
 }

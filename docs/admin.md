@@ -2,7 +2,7 @@
 
 Milestone 6.0 introduced the Filament admin foundation. Subsequent milestones added admin-user invitations,
 role/permission management, public-user inspection and moderation, support ticket administration, recovery-key change
-cancellation, manual public-account suspension, and localized News/Changelog content editing. Settings UI, admin 2FA, direct
+cancellation, manual public-account suspension, admin TOTP, and localized News/Changelog content editing. Settings UI, direct
 recovery-key disclosure or replacement, and game database administration remain outside the current scope.
 
 ## Panel Path
@@ -372,6 +372,61 @@ The command creates only `admin_users` records in the app database. It validates
 admin validator, seeds the ACL foundation before assigning the role, rejects missing explicit roles, and does not touch
 public users or the game database.
 
+## Admin Two-Factor Authentication
+
+The admin panel supports authenticator-app MFA through the standard TOTP protocol. The QR code is not tied to a
+specific vendor and works with compatible free applications such as Google Authenticator and Microsoft Authenticator.
+LAAC does not call Google or Microsoft APIs and the generated codes continue to work without a network connection.
+
+Configure the admin-only policy in `.env`:
+
+```dotenv
+ADMIN_TWO_FACTOR_ENABLED=true
+ADMIN_TWO_FACTOR_REQUIRED=true
+ADMIN_TWO_FACTOR_ISSUER="${APP_NAME} Admin"
+ADMIN_TWO_FACTOR_RECOVERY_CODE_COUNT=10
+ADMIN_TWO_FACTOR_CODE_WINDOW=1
+```
+
+`ADMIN_TWO_FACTOR_ENABLED` registers or removes the TOTP provider globally for the admin panel. Disabling it makes
+existing TOTP enrollments inactive without deleting their secrets, so every admin login falls back to the primary
+credential alone. Treat this as an explicit emergency or maintenance switch, rebuild the configuration cache after a
+change, and re-enable it as soon as possible.
+
+`ADMIN_TWO_FACTOR_REQUIRED` applies to every admin identity, including `super_admin`. When enabled together with the
+global switch, an admin without a confirmed secret can complete the password login but is redirected to the enrollment
+screen before any panel page becomes available. Setting it to `false` keeps enrollment available from the admin
+profile while making it optional. The required setting has no effect while the global switch is disabled.
+
+The issuer is the installation label shown by authenticator applications. Use a stable, recognizable value and avoid
+putting credentials or environment secrets in it. Recovery-code count accepts 6–20. The TOTP code window accepts 0–2;
+the default tolerance is 1 and production hosts must keep their clocks synchronized through NTP.
+
+Enrollment persists the encrypted TOTP secret only after the administrator supplies a valid code. The secret uses
+Laravel's encrypted cast and therefore depends on `APP_KEY`. Recovery codes are displayed in plaintext only during
+issuance, stored as bcrypt hashes, consumed once, and hidden from model serialization. Regenerating recovery codes,
+enabling MFA, or disabling MFA increments `auth_session_version`: the acting admin session is retained and all other
+admin sessions become stale without affecting a concurrent public-user login.
+
+The profile page allows an enrolled administrator to regenerate recovery codes or disable TOTP after proving possession
+of the current factor. Losing the authenticator and every recovery code requires server access. An operator can run:
+
+```bash
+bin/artisan admin:two-factor:disable admin@example.com
+```
+
+The command requires interactive confirmation. Non-interactive recovery requires the explicit `--force` option. It
+clears the target's TOTP secret, recovery-code hashes, and enrollment timestamps; increments `auth_session_version`;
+revokes every admin session; and writes an audit event. With required MFA enabled, the administrator must enroll a new
+authenticator immediately after the next password login.
+
+The System Status page reports whether admin TOTP is disabled, optional, required with pending enrollments, fully
+enrolled, or misconfigured. It never displays issuer details, secrets, QR payloads, codes, or recovery-code hashes.
+
+Recovery-code consumption uses Filament's cache lock and database transaction. Production must use a cache store shared
+by every PHP worker, such as Redis. The `array` cache store is suitable only for automated tests and cannot serialize
+concurrent recovery attempts across workers.
+
 ## Admin Activity Events And Logs
 
 Admin panel activity is stored in `admin_user_activity_events`. Public login events remain in `users_login_events`.
@@ -574,7 +629,6 @@ The current admin panel still defers:
 - game database or TFS administration,
 - settings UI,
 - email template editing,
-- admin 2FA,
 - admin panel localization. A future implementation should store the selected locale in the administrator's account
   settings and resolve it after authentication without adding language keys to admin URLs. Admin routes, activation
   links, and attachment previews must remain under the stable configured `ADMIN_PANEL_PATH`. The admin locale and any

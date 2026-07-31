@@ -26,7 +26,19 @@ plaintext.
 
 Sensitive attributes are excluded from serialization on every relevant model. On `User`: `password`, `remember_token`,
 `two_factor_secret`, `two_factor_recovery_codes`, `recovery_key_hash`, `recovery_key_lookup_key_id`, and
-`recovery_key_lookup_digest`. Token models hide their hash and lookup columns the same way.
+`recovery_key_lookup_digest`. `AdminUser` hides its password, remember token, encrypted TOTP secret, and bcrypt
+recovery-code hashes. Token models hide their hash and lookup columns the same way.
+
+Admin two-factor authentication uses standard TOTP. The provider is independent from Google or Microsoft accounts:
+compatible authenticator applications scan the same `otpauth` QR and calculate codes locally. The TOTP secret is
+encrypted with `APP_KEY`, enrollment is persisted only after a valid first code, and every recovery code is hashed and
+single-use. Filament prevents TOTP reuse within an accepted time step and serializes recovery-code consumption through
+a cache lock plus a database transaction.
+
+`ADMIN_TWO_FACTOR_ENABLED=false` is a global administrative bypass: stored enrollments remain in the database but are
+not challenged. It must be treated as a temporary emergency/maintenance reduction in authentication strength.
+`ADMIN_TWO_FACTOR_REQUIRED=true` forces every administrator, including superadmins, to enroll before reaching panel
+pages while the global provider is enabled.
 
 Recovery keys are formatted `RK1-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX` from the reduced alphabet
 `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, which excludes
@@ -224,7 +236,8 @@ rewrites that record's lookup digest under the current pepper; it does not produ
 
 - remaining application-level pepper/HMAC hardening for deterministic token and identifier hashes;
 - enforced Content Security Policy after browser-level report-only verification and Filament inline-script resolution;
-- 2FA enrollment and challenge screens (columns exist on both user tables; no package selected);
+- public-user 2FA enrollment and challenge screens; admin TOTP is implemented independently and does not project to
+  game-engine authentication fields;
 - `SESSION_ENCRYPT=false` — session payloads sit in Redis unencrypted;
 - one session expiry window shared by both identities, because they share a session cookie. Guard-scoped invalidation
   is implemented; independent lifetimes need a dedicated admin origin. See

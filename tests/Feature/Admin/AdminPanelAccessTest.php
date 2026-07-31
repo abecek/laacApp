@@ -91,6 +91,18 @@ class AdminPanelAccessTest extends TestCase
             ->assertDontSee('ACCOUNTS_RECOVERY_KEY_LOOKUP_KEYS');
     }
 
+    public function test_system_status_warns_when_admin_two_factor_authentication_is_globally_disabled(): void
+    {
+        config()->set('admin-two-factor.enabled', false);
+
+        $this->actingAs($this->superAdmin(), 'admin')
+            ->get('/admin/system-status')
+            ->assertOk()
+            ->assertSee('Admin TOTP: globally disabled')
+            ->assertSee('fi-color-warning', false)
+            ->assertSee('Admin logins currently require only the primary credential.');
+    }
+
     public function test_admin_user_detail_displays_assigned_roles(): void
     {
         $adminUser = $this->superAdmin();

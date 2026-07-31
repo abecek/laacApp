@@ -20,8 +20,10 @@ use Filament\Auth\Pages\Login;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Session\Session;
@@ -70,19 +72,6 @@ class AdminLogin extends Login
         $this->pullStatusFeedbackFromSession($session);
     }
 
-    public function content(Schema $schema): Schema
-    {
-        return $schema
-            ->components([
-                View::make('filament.theme.admin.auth.login-feedback')
-                    ->viewData([
-                        'activationFeedback' => $this->activationFeedback,
-                    ])
-                    ->visible(fn (): bool => $this->activationFeedback !== null),
-                ...parent::content($schema)->getComponents(),
-            ]);
-    }
-
     /**
      * @SuppressWarnings("PHPMD.StaticAccess")
      */
@@ -94,6 +83,25 @@ class AdminLogin extends Login
             ->components([
                 ...$schema->getComponents(),
                 View::make('filament.theme.admin.auth.human-challenge'),
+            ]);
+    }
+
+    /**
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    public function content(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                RenderHook::make(PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE),
+                View::make('filament.theme.admin.auth.login-feedback')
+                    ->viewData([
+                        'activationFeedback' => $this->activationFeedback,
+                    ])
+                    ->visible(fn (): bool => $this->activationFeedback !== null),
+                $this->getFormContentComponent(),
+                $this->getMultiFactorChallengeFormContentComponent(),
+                RenderHook::make(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER),
             ]);
     }
 

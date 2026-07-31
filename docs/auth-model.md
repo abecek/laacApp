@@ -383,7 +383,7 @@ This boundary reserves the place where future TFS account creation will live. Re
 implemented yet because it needs separate decisions for TFS account naming, compatible password hashing, conflict
 handling, rollback strategy, and synchronization with `users.tfs_account_id`.
 
-## 2FA Preparation
+## Two-Factor Authentication
 
 Both public users and admin users include:
 
@@ -392,8 +392,22 @@ Both public users and admin users include:
 - `two_factor_secret`
 - `two_factor_recovery_codes`
 
-No 2FA package is selected yet. Future implementation may use a dedicated package, but it must keep secrets protected
-and avoid exposing recovery codes in serialized output.
+Admin identities use Filament's authenticator-app provider and standard TOTP. Enrollment, challenge, recovery codes,
+self-service disablement, and required enrollment are scoped to the `admin` guard. `two_factor_secret` is encrypted
+with `APP_KEY`; `two_factor_recovery_codes` contains bcrypt hashes only; and both fields are hidden from serialization.
+The enabled and confirmed timestamps are written only after the first TOTP code is verified.
+
+The global `ADMIN_TWO_FACTOR_ENABLED` setting controls whether the admin provider participates in authentication.
+`ADMIN_TWO_FACTOR_REQUIRED` forces every admin, including superadmins, to enroll before accessing panel pages. These
+settings are deliberately admin-specific so a future public-user implementation can have an independent rollout and
+policy.
+
+Changing admin MFA state increments `auth_session_version`. The current self-service session refreshes its guard-scoped
+marker while every other admin session is revoked. The shared public identity and its session marker are not changed.
+An emergency CLI reset revokes every session belonging to the target administrator.
+
+Public-user 2FA remains unimplemented. The prepared public columns do not affect public login and must not be confused
+with game-engine authentication secrets such as TFS `accounts.secret`.
 
 ## Recovery Key Management
 

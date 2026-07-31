@@ -12,6 +12,8 @@ The current application includes:
 - public and guest support threads, image attachments, admin replies, internal notes, assignment, duplicate linking,
   auto-close, and attachment retention;
 - a separate Filament admin identity boundary with custom roles and permissions;
+- required or optional admin TOTP with authenticator-app enrollment, single-use recovery codes, and emergency CLI
+  reset;
 - admin management for admin users, roles, permissions, public-user moderation, and support tickets;
 - manual public-account suspension with isolated external-security-reporter support access;
 - public `en`/`pl`/`br` locale routing, a persistent language switcher, and canonical language metadata;
@@ -123,6 +125,11 @@ bin/clear
 The command writes the secret to `.env` without printing it and refuses to overwrite an existing configuration unless
 `--force` is supplied. Every installation owns a different key; there is deliberately no usable default. See
 [Recovery-key lookup secrets](docs/deployment.md#recovery-key-lookup-secrets) before deploying or rotating it.
+
+Admin TOTP is enabled and required by default. Install a free TOTP-compatible application such as Google Authenticator
+or Microsoft Authenticator before the first admin login, then scan the enrollment QR and store the displayed recovery
+codes outside LAAC. The policy can be changed with `ADMIN_TWO_FACTOR_ENABLED` and `ADMIN_TWO_FACTOR_REQUIRED`; see
+[Admin Two-Factor Authentication](docs/admin.md#admin-two-factor-authentication).
 
 Public URLs use no prefix for the configured default locale and `/pl` or `/br`-style prefixes for other enabled
 locales. See [Internationalization](docs/i18n.md) for configuration and redirect rules.

@@ -134,7 +134,7 @@ dated security operations log, then exercise:
 3. account security, recovery-key display/hide/report interactions, support creation/replies, and attachments;
 4. Filament login, navigation, tables, actions, notifications, validation, modals, and logout;
 5. rich-text editing, media upload/selection/preview, album management, and published rich content;
-6. QR images and recovery-code downloads when 2FA introduces those surfaces;
+6. admin TOTP enrollment QR images and recovery-code copy/download actions;
 7. local Vite refresh/HMR separately from a production asset build.
 
 For every violation, identify the responsible feature before changing the policy. Test at least Chromium and Firefox.

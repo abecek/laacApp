@@ -145,6 +145,48 @@ class AdminActivityLogger extends DomainActivityLogger
     }
 
     /**
+     * Record self-service admin MFA enablement or disablement without logging factor material.
+     */
+    public function adminTwoFactorStateChanged(AdminUser $adminUser, string $state): void
+    {
+        $this->info('admin_user.two_factor_state_changed', [
+            ...$this->adminUserContext($adminUser),
+            'state' => $state,
+        ]);
+    }
+
+    /**
+     * Record recovery-code regeneration without logging codes or hashes.
+     */
+    public function adminTwoFactorRecoveryCodesRegenerated(AdminUser $adminUser): void
+    {
+        $this->info('admin_user.two_factor_recovery_codes_regenerated', [
+            ...$this->adminUserContext($adminUser),
+        ]);
+    }
+
+    /**
+     * Record successful use of a single-use recovery code without logging the code or its hash.
+     */
+    public function adminTwoFactorRecoveryCodeUsed(AdminUser $adminUser): void
+    {
+        $this->info('admin_user.two_factor_recovery_code_used', [
+            ...$this->adminUserContext($adminUser),
+        ]);
+    }
+
+    /**
+     * Record a server-side emergency MFA reset without logging factor material.
+     */
+    public function adminTwoFactorEmergencyReset(AdminUser $adminUser): void
+    {
+        $this->info('admin_user.two_factor_emergency_reset', [
+            ...$this->adminUserContext($adminUser),
+            'source' => 'cli',
+        ]);
+    }
+
+    /**
      * Record admin ACL role creation.
      */
     public function adminRoleCreated(AdminUser $actor, AdminRole $role): void

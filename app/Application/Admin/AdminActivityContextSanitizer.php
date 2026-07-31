@@ -22,6 +22,7 @@ class AdminActivityContextSanitizer
         'role_key',
         'role_keys',
         'support_ticket_id',
+        'source',
         'assigned_admin_user_id',
         'target_admin_user_id',
         'target_public_user_id',

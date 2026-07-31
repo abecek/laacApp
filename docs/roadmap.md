@@ -3,18 +3,18 @@
 This roadmap records agreed future work rather than describing implemented behavior. Scope may still change after each
 milestone's required inventory and design review.
 
-## 9.7.2 — Recovery-Key Lookup Hardening
+## 9.8 — Admin Two-Factor Authentication
 
-Recovery-key email change currently locates a matching user with an `O(users) × bcrypt` scan. The lookup remains
-correct but becomes a worker-exhaustion risk as the user table grows.
+The admin identity has isolated session boundaries and prepared encrypted-secret columns. The next security milestone
+will inventory Filament's MFA flow, including vendor session state, before selecting and registering the TOTP provider.
 
 Planned delivery:
 
-- introduce a deployment-specific pepper kept outside the database and version control;
-- derive a context-separated HMAC lookup digest while retaining bcrypt for final recovery-key verification;
-- add indexed lookup columns and a backward-compatible migration path for existing recovery keys and pending changes;
-- define dual-read/single-write rollout, key versioning, rotation, rollback, and recovery procedures before cutover;
-- prove that logs, audit data, cache keys, exports, and exception reports never expose the pepper, raw key, or hashes;
-- load-test failed lookups so the new path no longer performs a bcrypt scan across the user table.
+- require a documented and restore-tested `APP_KEY` procedure before storing encrypted TOTP secrets;
+- use Filament's native MFA integration where its behavior matches the existing custom admin login;
+- add enrollment confirmation, challenge, recovery codes, disable/reset policy, and guard-scoped session cleanup;
+- keep LAAC TOTP portal-scoped and independent from any game-engine `accounts.secret` capability;
+- record remaining browser-only CSRF and shared-cookie limitations explicitly.
 
-The milestone must not ship a usable default pepper. Every production deployment owns and backs up its own secret.
+Public-user 2FA remains a separate follow-up milestone so the admin implementation can be verified before sharing
+policy and storage components with the public account flow.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Account;
 
+use App\Application\Account\Data\PersistedRecoveryEmailChangeData;
 use App\Application\Auth\Data\CreatedEmailChangeRequestData;
 use App\Application\Auth\Notifications\PublicEmailChangeConfirmationNotification;
 use App\Application\Auth\Notifications\PublicEmailChangeSecurityNotification;
@@ -11,13 +12,9 @@ use App\Application\Auth\PublicAuthConfiguration;
 use App\Application\Auth\PublicAuthRateLimiter;
 use App\Domain\Account\EmailChangeMethod;
 use App\Domain\Account\EmailChangeRequestStatus;
-use App\Domain\Account\RecoveryKeyChangeStatus;
-use App\Domain\Auth\PublicUserStatus;
 use App\Models\Auth\UserEmailChangeRequest;
-use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\User;
 use Illuminate\Contracts\Encryption\Encrypter;
-use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
@@ -31,10 +28,10 @@ use Throwable;
 final readonly class RequestEmailChangeWithRecoveryKey
 {
     public function __construct(
-        private Hasher $hasher,
         private DatabaseManager $database,
         private PublicAuthRateLimiter $rateLimiter,
         private PublicAuthConfiguration $authConfig,
+        private RecoveryKeyCredentialVerifier $credentialVerifier,
         private Encrypter $encrypter,
         private AccountActivityLogger $accountLogger,
     ) {}
@@ -51,98 +48,130 @@ final readonly class RequestEmailChangeWithRecoveryKey
         ?string $ipAddress,
         ?string $userAgent,
     ): CreatedEmailChangeRequestData {
-        $normalizedKey = $this->normalizeRecoveryKey($recoveryKey);
+        $normalizedKey = $this->credentialVerifier->normalize($recoveryKey);
         $normalizedNewEmail = strtolower(trim($newEmail));
 
         $this->rateLimiter->hitRecoveryKeyEmailChange($ipAddress, $normalizedKey);
         $this->validateInput($normalizedKey, $normalizedNewEmail);
 
-        $user = $this->findEligibleUserByRecoveryKey($normalizedKey);
-        $confirmationToken = bin2hex(random_bytes(32));
-        $securityToken = bin2hex(random_bytes(32));
-        /** @var Carbon $supersededAt */
-        $supersededAt = now();
-        /** @var list<int> $supersededRequestIds */
-        $supersededRequestIds = [];
-        /** @var Carbon $expiresAt */
-        $expiresAt = now()->addMinutes($this->authConfig->emailChangeTokenTtlMinutes());
-
-        /** @var UserEmailChangeRequest $changeRequest */
-        $changeRequest = $this->database->connection('app')->transaction(
-            function () use (
-                $user,
-                $normalizedKey,
-                $normalizedNewEmail,
-                $confirmationToken,
-                $securityToken,
-                $expiresAt,
-                $supersededAt,
-                &$supersededRequestIds,
-                $ipAddress,
-                $userAgent,
-            ): UserEmailChangeRequest {
-                /** @var User $lockedUser */
-                $lockedUser = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
-                $this->ensureLockedUserCanUseRecoveryKey($lockedUser, $normalizedKey);
-                $this->validateNewEmail($lockedUser, $normalizedNewEmail);
-
-                /** @var list<int> $supersededRequestIds */
-                $supersededRequestIds = UserEmailChangeRequest::query()
-                    ->where('user_id', $lockedUser->getKey())
-                    ->where('status', EmailChangeRequestStatus::Pending)
-                    ->pluck('id')
-                    ->map(static fn (mixed $requestId): int => (int) $requestId)
-                    ->all();
-
-                UserEmailChangeRequest::query()
-                    ->whereKey($supersededRequestIds)
-                    ->update([
-                        'status' => EmailChangeRequestStatus::Cancelled,
-                        'cancelled_at' => $supersededAt,
-                    ]);
-
-                return UserEmailChangeRequest::query()->create([
-                    'user_id' => $lockedUser->getKey(),
-                    'method' => EmailChangeMethod::RecoveryKey,
-                    'old_email' => strtolower((string) $lockedUser->email),
-                    'new_email' => $normalizedNewEmail,
-                    'confirmation_token_hash' => $this->hashToken($confirmationToken),
-                    'security_token_hash' => $this->hashToken($securityToken),
-                    'security_token_ciphertext' => $this->encrypter->encryptString($securityToken),
-                    'status' => EmailChangeRequestStatus::Pending,
-                    'requested_at' => now(),
-                    'expires_at' => $expiresAt,
-                    'confirmed_at' => null,
-                    'cancelled_at' => null,
-                    'ip_address' => $ipAddress,
-                    'user_agent' => $userAgent,
-                    'support_ticket_id' => null,
-                    'reported_at' => null,
-                ]);
-            },
+        $user = $this->credentialVerifier->resolveActiveUser($normalizedKey);
+        $persisted = $this->persistPendingRequest(
+            $user,
+            $normalizedKey,
+            $normalizedNewEmail,
+            $ipAddress,
+            $userAgent,
         );
 
         try {
-            $this->notifyMailboxes($user, $changeRequest, $confirmationToken, $securityToken, $expiresAt);
+            $this->notifyMailboxes(
+                $user,
+                $persisted->request,
+                $persisted->confirmationToken,
+                $persisted->securityToken,
+                $persisted->expiresAt,
+            );
         } catch (Throwable $exception) {
             $this->cancelAfterDeliveryFailure(
-                $changeRequest,
-                $supersededRequestIds,
-                $supersededAt,
+                $persisted->request,
+                $persisted->supersededRequestIds,
+                $persisted->supersededAt,
             );
-            $this->accountLogger->emailChangeNotificationFailed($user, $changeRequest, $exception);
+            $this->accountLogger->emailChangeNotificationFailed($user, $persisted->request, $exception);
 
             throw $exception;
         }
 
-        $this->accountLogger->emailChangeRequested($user, $changeRequest);
+        $this->accountLogger->emailChangeRequested($user, $persisted->request);
 
         return new CreatedEmailChangeRequestData(
-            request: $changeRequest,
-            confirmationToken: $confirmationToken,
-            securityToken: $securityToken,
-            expiresAt: $expiresAt,
+            request: $persisted->request,
+            confirmationToken: $persisted->confirmationToken,
+            securityToken: $persisted->securityToken,
+            expiresAt: $persisted->expiresAt,
         );
+    }
+
+    /**
+     * Recheck the credential under a row lock and persist one pending request plus its compensating state.
+     *
+     * @throws Throwable
+     * @throws ValidationException
+     */
+    private function persistPendingRequest(
+        User $user,
+        string $normalizedKey,
+        string $normalizedNewEmail,
+        ?string $ipAddress,
+        ?string $userAgent,
+    ): PersistedRecoveryEmailChangeData {
+        $confirmationToken = bin2hex(random_bytes(32));
+        $securityToken = bin2hex(random_bytes(32));
+        /** @var Carbon $supersededAt */
+        $supersededAt = now();
+        /** @var Carbon $expiresAt */
+        $expiresAt = now()->addMinutes($this->authConfig->emailChangeTokenTtlMinutes());
+
+        return $this->database->connection('app')->transaction(function () use (
+            $user,
+            $normalizedKey,
+            $normalizedNewEmail,
+            $confirmationToken,
+            $securityToken,
+            $expiresAt,
+            $supersededAt,
+            $ipAddress,
+            $userAgent,
+        ): PersistedRecoveryEmailChangeData {
+            /** @var User $lockedUser */
+            $lockedUser = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+            $this->credentialVerifier->verifyLockedUser($lockedUser, $normalizedKey);
+            $this->ensureRecoveryKeyCanBeUsed($lockedUser);
+            $this->validateNewEmail($lockedUser, $normalizedNewEmail);
+
+            /** @var list<int> $supersededRequestIds */
+            $supersededRequestIds = UserEmailChangeRequest::query()
+                ->where('user_id', $lockedUser->getKey())
+                ->where('status', EmailChangeRequestStatus::Pending)
+                ->pluck('id')
+                ->map(static fn (mixed $requestId): int => (int) $requestId)
+                ->all();
+
+            UserEmailChangeRequest::query()
+                ->whereKey($supersededRequestIds)
+                ->update([
+                    'status' => EmailChangeRequestStatus::Cancelled,
+                    'cancelled_at' => $supersededAt,
+                ]);
+
+            $request = UserEmailChangeRequest::query()->create([
+                'user_id' => $lockedUser->getKey(),
+                'method' => EmailChangeMethod::RecoveryKey,
+                'old_email' => strtolower((string) $lockedUser->email),
+                'new_email' => $normalizedNewEmail,
+                'confirmation_token_hash' => $this->hashToken($confirmationToken),
+                'security_token_hash' => $this->hashToken($securityToken),
+                'security_token_ciphertext' => $this->encrypter->encryptString($securityToken),
+                'status' => EmailChangeRequestStatus::Pending,
+                'requested_at' => now(),
+                'expires_at' => $expiresAt,
+                'confirmed_at' => null,
+                'cancelled_at' => null,
+                'ip_address' => $ipAddress,
+                'user_agent' => $userAgent,
+                'support_ticket_id' => null,
+                'reported_at' => null,
+            ]);
+
+            return new PersistedRecoveryEmailChangeData(
+                request: $request,
+                confirmationToken: $confirmationToken,
+                securityToken: $securityToken,
+                expiresAt: $expiresAt,
+                supersededAt: $supersededAt,
+                supersededRequestIds: $supersededRequestIds,
+            );
+        });
     }
 
     /**
@@ -167,8 +196,8 @@ final readonly class RequestEmailChangeWithRecoveryKey
     {
         $errors = [];
 
-        if (! preg_match('/^[A-Z2-9]{4}(?:-[A-Z2-9]{4}){5}$/', $recoveryKey)) {
-            $errors['recoveryKey'] = 'Enter a valid recovery key.';
+        if (! $this->credentialVerifier->isValidFormat($recoveryKey)) {
+            $errors['recoveryKey'] = __('Enter a valid recovery key.');
         }
 
         if (! filter_var($newEmail, FILTER_VALIDATE_EMAIL) || strlen($newEmail) > 255) {
@@ -177,50 +206,6 @@ final readonly class RequestEmailChangeWithRecoveryKey
 
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
-        }
-    }
-
-    private function findEligibleUserByRecoveryKey(string $recoveryKey): User
-    {
-        /** @var iterable<User> $users */
-        $users = User::query()
-            ->where('status', PublicUserStatus::Active->value)
-            ->whereNotNull('recovery_key_hash')
-            ->whereNull('recovery_key_revoked_at')
-            ->cursor();
-
-        foreach ($users as $user) {
-            if ($this->hasher->check($recoveryKey, (string) $user->getRawOriginal('recovery_key_hash'))) {
-                return $user;
-            }
-        }
-
-        $this->rejectPendingRecoveryKey($recoveryKey);
-
-        throw $this->invalidRecoveryKeyException();
-    }
-
-    private function rejectPendingRecoveryKey(string $recoveryKey): void
-    {
-        /** @var iterable<UserRecoveryKeyChangeRequest> $changeRequests */
-        $changeRequests = UserRecoveryKeyChangeRequest::query()
-            ->where('status', RecoveryKeyChangeStatus::Pending->value)
-            ->cursor();
-
-        foreach ($changeRequests as $changeRequest) {
-            if (
-                ! $this->hasher->check(
-                    $recoveryKey,
-                    (string) $changeRequest->getRawOriginal('new_recovery_key_hash')
-                )
-            ) {
-                continue;
-            }
-
-            throw ValidationException::withMessages([
-                'recoveryKey' => 'This recovery key is not active yet. It will become active at '
-                    .$this->dateTimeString($changeRequest, 'activates_at').'.',
-            ]);
         }
     }
 
@@ -248,19 +233,6 @@ final readonly class RequestEmailChangeWithRecoveryKey
         }
     }
 
-    private function ensureLockedUserCanUseRecoveryKey(User $user, string $recoveryKey): void
-    {
-        if (
-            $user->getRawOriginal('status') !== PublicUserStatus::Active->value
-            || $user->getAttribute('recovery_key_revoked_at') !== null
-            || ! $this->hasher->check($recoveryKey, (string) $user->getRawOriginal('recovery_key_hash'))
-        ) {
-            throw $this->invalidRecoveryKeyException();
-        }
-
-        $this->ensureRecoveryKeyCanBeUsed($user);
-    }
-
     private function validateNewEmail(User $user, string $newEmail): void
     {
         if (strcasecmp((string) $user->email, $newEmail) === 0) {
@@ -274,20 +246,6 @@ final readonly class RequestEmailChangeWithRecoveryKey
                 'newEmail' => 'This email address is already used by another account.',
             ]);
         }
-    }
-
-    private function invalidRecoveryKeyException(): ValidationException
-    {
-        return ValidationException::withMessages([
-            'recoveryKey' => 'We could not change the email address with the provided account details.',
-        ]);
-    }
-
-    private function dateTimeString(UserRecoveryKeyChangeRequest $changeRequest, string $attribute): string
-    {
-        $value = $changeRequest->getAttribute($attribute);
-
-        return $value instanceof Carbon ? $value->format('Y-m-d H:i:s T') : 'unknown time';
     }
 
     private function hashToken(string $token): string
@@ -328,10 +286,5 @@ final readonly class RequestEmailChangeWithRecoveryKey
         );
 
         $changeRequest->refresh();
-    }
-
-    private function normalizeRecoveryKey(string $recoveryKey): string
-    {
-        return strtoupper(trim($recoveryKey));
     }
 }

@@ -301,8 +301,11 @@ tokens, raw email addresses, or game database data.
 
 ## System Status Page
 
-Milestone 6.1 adds `/admin/system-status` as the first non-dashboard protected admin page. It is guarded by
-`system.status.view` and currently shows basic application/runtime status only.
+Milestone 6.1 adds `/{ADMIN_PANEL_PATH}/system-status` as the first non-dashboard protected admin page; the default
+path is `/admin/system-status`. It is guarded by `system.status.view`. In addition to basic application/runtime status,
+it reports whether recovery-key lookup is configured. A misconfigured lookup secret keeps recovery-key generation,
+change, and use unavailable, while unrelated application and maintenance operations continue to work. The page never
+displays lookup-key identifiers, secret material, or detailed validation errors.
 
 ## Admin Panel Theme
 

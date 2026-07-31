@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Auth;
 
+use App\Application\Account\RecoveryKeyLookupDigester;
 use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
 use Illuminate\Cache\RateLimiter;
 
@@ -18,6 +19,7 @@ class PublicAuthRateLimiter
     public function __construct(
         private readonly PublicAuthConfiguration $authConfig,
         private readonly RateLimiter $rateLimiter,
+        private readonly RecoveryKeyLookupDigester $recoveryKeyDigester,
     ) {}
 
     /**
@@ -310,7 +312,7 @@ class PublicAuthRateLimiter
         return sprintf(
             'public-auth:recovery-key-email-change:%s:%s',
             $ipAddress ?: 'unknown',
-            hash('sha256', strtoupper(trim($recoveryKey))),
+            $this->recoveryKeyDigester->rateLimitFingerprint($recoveryKey),
         );
     }
 

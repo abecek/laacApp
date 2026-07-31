@@ -22,7 +22,7 @@ because their anonymous CSP input creates a different capacity risk; the remaini
 | `admin`               | `storage/logs/admin.log`                           | `single` | `info`        | `AdminActivityLogger`          |
 | `support_operations`  | `storage/logs/support-operations.log`              | `single` | `info`        | `SupportOperationsLogger`      |
 | `content_operations`  | `storage/logs/content-operations.log`              | `single` | `info`        | `ContentOperationsLogger`      |
-| `security_operations` | `storage/logs/security-operations-YYYY-MM-DD.log`  | `daily`  | `warning`     | Human-challenge and CSP loggers |
+| `security_operations` | `storage/logs/security-operations-YYYY-MM-DD.log`  | `daily`  | `warning`     | HTTP and credential integrity   |
 
 ```dotenv
 ACCOUNTS_LOG_LEVEL=info
@@ -108,7 +108,8 @@ level: `.auto_close_resolved_ticket_failed`, `.auto_close_resolved_command_faile
 purpose, provider error codes, response action, and hostname. It also records sanitized CSP violation batches at
 `warning`: directive names, origins, disposition, status, and bounded line/column numbers only. Challenge tokens,
 provider secrets, full CSP document/source/blocked URLs, paths, queries, referrers, original policies, and script
-samples are never included.
+samples are never included. Recovery-key lookup integrity warnings contain only the record type/ID and bounded
+candidate counts. Raw recovery keys, bcrypt hashes, HMAC digests, key IDs, and lookup peppers are excluded.
 
 ## Database-Backed Admin Audit
 

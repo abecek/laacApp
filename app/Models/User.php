@@ -62,6 +62,8 @@ class User extends Authenticatable
         'two_factor_secret',
         'two_factor_recovery_codes',
         'recovery_key_hash',
+        'recovery_key_lookup_key_id',
+        'recovery_key_lookup_digest',
         'recovery_key_generated_at',
         'recovery_key_last_used_at',
         'recovery_key_revoked_at',
@@ -78,6 +80,8 @@ class User extends Authenticatable
         'two_factor_secret',
         'two_factor_recovery_codes',
         'recovery_key_hash',
+        'recovery_key_lookup_key_id',
+        'recovery_key_lookup_digest',
     ];
 
     /**

@@ -16,6 +16,8 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $user_id
  * @property string $new_recovery_key_hash
+ * @property string|null $new_recovery_key_lookup_key_id
+ * @property string|null $new_recovery_key_lookup_digest
  * @property string $status
  * @property string|null $report_token_hash
  * @property string|null $report_token_encrypted
@@ -36,6 +38,8 @@ class UserRecoveryKeyChangeRequest extends Model
     protected $fillable = [
         'user_id',
         'new_recovery_key_hash',
+        'new_recovery_key_lookup_key_id',
+        'new_recovery_key_lookup_digest',
         'status',
         'report_token_hash',
         'report_token_encrypted',
@@ -52,6 +56,8 @@ class UserRecoveryKeyChangeRequest extends Model
      */
     protected $hidden = [
         'new_recovery_key_hash',
+        'new_recovery_key_lookup_key_id',
+        'new_recovery_key_lookup_digest',
         'report_token_hash',
         'report_token_encrypted',
     ];

@@ -13,6 +13,7 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -96,9 +97,22 @@ final readonly class ActivatePendingPublicUserRecoveryKeyChanges
             }
 
             $activatedAt = now();
+            $lookupKeyId = $lockedRequest->getRawOriginal('new_recovery_key_lookup_key_id');
+            $lookupDigest = $lockedRequest->getRawOriginal('new_recovery_key_lookup_digest');
+
+            if (
+                ! is_string($lookupKeyId)
+                || $lookupKeyId === ''
+                || ! is_string($lookupDigest)
+                || preg_match('/^[a-f0-9]{64}$/', $lookupDigest) !== 1
+            ) {
+                throw new RuntimeException('Pending recovery-key change has no valid lookup material.');
+            }
 
             $user->forceFill([
                 'recovery_key_hash' => $lockedRequest->getRawOriginal('new_recovery_key_hash'),
+                'recovery_key_lookup_key_id' => $lookupKeyId,
+                'recovery_key_lookup_digest' => $lookupDigest,
                 'recovery_key_generated_at' => $activatedAt,
                 'recovery_key_last_used_at' => null,
                 'recovery_key_revoked_at' => null,

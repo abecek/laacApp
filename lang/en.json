@@ -47,6 +47,7 @@
     "Status": "Status",
     "Country": "Country",
     "Recovery key": "Recovery key",
+    "Enter a valid recovery key.": "Enter a valid recovery key.",
     "Change pending": "Change pending",
     "Generated": "Generated",
     "Not generated": "Not generated",

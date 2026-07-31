@@ -54,7 +54,10 @@ class AdminPanelAccessTest extends TestCase
 
         $this->actingAs($adminUser, 'admin')
             ->get('/admin/system-status')
-            ->assertOk();
+            ->assertOk()
+            ->assertSee('Recovery-key lookup: configured')
+            ->assertSee('fi-color-success', false)
+            ->assertSee('Recovery-key generation, change, and use are available.');
 
         $this->actingAs($adminUser, 'admin')
             ->get('/admin/admin-users')
@@ -67,6 +70,25 @@ class AdminPanelAccessTest extends TestCase
         $this->actingAs($adminUser, 'admin')
             ->get('/admin/admin-permissions')
             ->assertOk();
+    }
+
+    public function test_system_status_reports_misconfigured_recovery_key_lookup_without_exposing_validation_details(): void
+    {
+        config()->set('accounts.recovery_key.lookup.current_key_id', 'private-key-id');
+        config()->set('accounts.recovery_key.lookup.keys', '');
+
+        $adminUser = $this->superAdmin();
+
+        $this->actingAs($adminUser, 'admin')
+            ->get('/admin/system-status')
+            ->assertOk()
+            ->assertSee('Recovery-key lookup: misconfigured')
+            ->assertSee('fi-color-danger', false)
+            ->assertSee(
+                'Recovery-key generation, change, and use are unavailable until the lookup secret is configured in .env and the configuration cache is rebuilt.',
+            )
+            ->assertDontSee('private-key-id')
+            ->assertDontSee('ACCOUNTS_RECOVERY_KEY_LOOKUP_KEYS');
     }
 
     public function test_admin_user_detail_displays_assigned_roles(): void

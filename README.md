@@ -113,6 +113,17 @@ interactive WSL start, choose whether Windows should trust that CA. Skipping tru
 browser certificate warning in place; `bin/https trust` can change that decision later. Open https://laac.test after
 the containers are ready. The Windows hosts entry is intentionally left as the only manual host configuration.
 
+Before generating or using a recovery key, let LAAC create and configure a deployment-specific 32-byte HMAC key:
+
+```bash
+bin/artisan accounts:recovery-key-secret:generate --key-id=local-v1
+bin/clear
+```
+
+The command writes the secret to `.env` without printing it and refuses to overwrite an existing configuration unless
+`--force` is supplied. Every installation owns a different key; there is deliberately no usable default. See
+[Recovery-key lookup secrets](docs/deployment.md#recovery-key-lookup-secrets) before deploying or rotating it.
+
 Public URLs use no prefix for the configured default locale and `/pl` or `/br`-style prefixes for other enabled
 locales. See [Internationalization](docs/i18n.md) for configuration and redirect rules.
 

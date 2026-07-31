@@ -10,6 +10,7 @@ use App\Application\Account\Notifications\PublicRecoveryKeyChangeActivatedNotifi
 use App\Application\Account\Notifications\PublicRecoveryKeyChangeCancelledNotification;
 use App\Application\Account\Notifications\PublicRecoveryKeyChangeRequestedNotification;
 use App\Application\Account\Notifications\PublicRecoveryKeyGeneratedNotification;
+use App\Application\Account\RecoveryKeyLookupDigester;
 use App\Application\Support\Notifications\PublicTicketCreatedNotification;
 use App\Domain\Account\EmailChangeMethod;
 use App\Domain\Account\EmailChangeRequestStatus;
@@ -229,7 +230,7 @@ class PublicAccountSecurityTest extends TestCase
             ->assertDontSee('Not available');
 
         $this->assertMatchesRegularExpression(
-            '/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/',
+            '/^RK1-[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){5}$/',
             (string) $component->get('generatedRecoveryKey'),
         );
 
@@ -237,6 +238,11 @@ class PublicAccountSecurityTest extends TestCase
 
         $this->assertNotNull($user->getRawOriginal('recovery_key_hash'));
         $this->assertStringNotContainsString('-', (string) $user->getRawOriginal('recovery_key_hash'));
+        $this->assertSame('test-v1', $user->getRawOriginal('recovery_key_lookup_key_id'));
+        $this->assertMatchesRegularExpression(
+            '/^[a-f0-9]{64}$/',
+            (string) $user->getRawOriginal('recovery_key_lookup_digest'),
+        );
         $this->assertNotNull($user->getAttribute('recovery_key_generated_at'));
         Notification::assertSentTo($user, PublicRecoveryKeyGeneratedNotification::class);
     }
@@ -304,7 +310,7 @@ class PublicAccountSecurityTest extends TestCase
             ->assertSee('Recovery key change requested.');
 
         $this->assertMatchesRegularExpression(
-            '/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/',
+            '/^RK1-[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){5}$/',
             (string) $component->get('generatedRecoveryKey'),
         );
 
@@ -317,6 +323,11 @@ class PublicAccountSecurityTest extends TestCase
         $changeRequest = UserRecoveryKeyChangeRequest::query()->where('user_id', $user->getKey())->firstOrFail();
 
         $this->assertSame(RecoveryKeyChangeStatus::Pending, $changeRequest->status);
+        $this->assertSame('test-v1', $changeRequest->new_recovery_key_lookup_key_id);
+        $this->assertMatchesRegularExpression(
+            '/^[a-f0-9]{64}$/',
+            (string) $changeRequest->new_recovery_key_lookup_digest,
+        );
         $requestedAt = $changeRequest->getAttribute('requested_at');
         $activatesAt = $changeRequest->getAttribute('activates_at');
 
@@ -632,6 +643,10 @@ class PublicAccountSecurityTest extends TestCase
 
         $this->assertSame(1, $summary['activated']);
         $this->assertNotSame($oldHash, $user->refresh()->getRawOriginal('recovery_key_hash'));
+        $this->assertSame(
+            $changeRequest->getRawOriginal('new_recovery_key_lookup_digest'),
+            $user->getRawOriginal('recovery_key_lookup_digest'),
+        );
         $this->assertSame(RecoveryKeyChangeStatus::Activated, $changeRequest->refresh()->status);
         Notification::assertSentTo($user, PublicRecoveryKeyChangeActivatedNotification::class);
     }
@@ -693,8 +708,13 @@ class PublicAccountSecurityTest extends TestCase
 
     private function activeUserWithRecoveryKey(): User
     {
+        $recoveryKey = 'RK1-AAAA-BBBB-CCCC-DDDD-EEEE-FFFF';
+        $lookup = app(RecoveryKeyLookupDigester::class)->current($recoveryKey);
+
         return $this->activeUser([
-            'recovery_key_hash' => Hash::make('AAAA-BBBB-CCCC-DDDD-EEEE-FFFF'),
+            'recovery_key_hash' => Hash::make($recoveryKey),
+            'recovery_key_lookup_key_id' => $lookup->keyId,
+            'recovery_key_lookup_digest' => $lookup->digest,
             'recovery_key_generated_at' => now()->subDay(),
         ]);
     }
@@ -706,9 +726,14 @@ class PublicAccountSecurityTest extends TestCase
      */
     private function pendingRecoveryKeyChange(User $user, array $overrides = []): UserRecoveryKeyChangeRequest
     {
+        $pendingKey = 'RK1-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG';
+        $lookup = app(RecoveryKeyLookupDigester::class)->current($pendingKey);
+
         return UserRecoveryKeyChangeRequest::query()->create([
             'user_id' => $user->getKey(),
-            'new_recovery_key_hash' => Hash::make('BBBB-CCCC-DDDD-EEEE-FFFF-GGGG'),
+            'new_recovery_key_hash' => Hash::make($pendingKey),
+            'new_recovery_key_lookup_key_id' => $lookup->keyId,
+            'new_recovery_key_lookup_digest' => $lookup->digest,
             'status' => RecoveryKeyChangeStatus::Pending,
             'requested_at' => now(),
             'activates_at' => now()->addDay(),

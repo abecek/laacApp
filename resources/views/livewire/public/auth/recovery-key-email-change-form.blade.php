@@ -11,7 +11,7 @@
         </div>
     @endif
 
-    <form class="mt-6 space-y-5" wire:submit="submit">
+    <form class="mt-6 space-y-5" wire:submit="submit" novalidate>
         <label class="block text-sm">
             <span class="font-semibold text-stone-200">Recovery key</span>
             <input
@@ -20,8 +20,13 @@
                 type="text"
                 wire:model="recoveryKey"
                 autocomplete="off"
-                maxlength="29"
-                placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
+                autocapitalize="characters"
+                spellcheck="false"
+                required
+                minlength="{{ \App\Application\Account\RecoveryKeyFormat::MAX_LENGTH }}"
+                maxlength="{{ \App\Application\Account\RecoveryKeyFormat::MAX_LENGTH }}"
+                pattern="{{ \App\Application\Account\RecoveryKeyFormat::HTML_PATTERN }}"
+                placeholder="{{ \App\Application\Account\RecoveryKeyFormat::PLACEHOLDER }}"
             >
             @error('recoveryKey')
                 <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>

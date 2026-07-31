@@ -19,7 +19,7 @@ final readonly class RecoveryKeyGenerator
             $groups[] = $this->group();
         }
 
-        return implode('-', $groups);
+        return RecoveryKeyFormat::VERSION_PREFIX.'-'.implode('-', $groups);
     }
 
     /**

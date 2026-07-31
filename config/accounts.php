@@ -196,6 +196,10 @@ return [
     */
 
     'recovery_key' => [
+        'lookup' => [
+            'current_key_id' => env('ACCOUNTS_RECOVERY_KEY_LOOKUP_CURRENT_KEY_ID', ''),
+            'keys' => env('ACCOUNTS_RECOVERY_KEY_LOOKUP_KEYS', ''),
+        ],
         'usage_cooldown_days' => env('ACCOUNTS_RECOVERY_KEY_USAGE_COOLDOWN_DAYS', 30),
         'change_mode' => env('ACCOUNTS_RECOVERY_KEY_CHANGE_MODE', 'enabled'),
         'change_after_generation_cooldown_seconds' => env(

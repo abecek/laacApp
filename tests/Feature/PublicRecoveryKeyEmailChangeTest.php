@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Application\Account\RecoveryKeyFormat;
+use App\Application\Account\RecoveryKeyLookupDigester;
 use App\Application\Auth\Notifications\PublicEmailChangeConfirmationNotification;
 use App\Application\Auth\Notifications\PublicEmailChangedNewNotification;
 use App\Application\Auth\Notifications\PublicEmailChangedOldNotification;
@@ -31,7 +33,7 @@ class PublicRecoveryKeyEmailChangeTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const string RECOVERY_KEY = 'ABCD-2345-EFGH-6789-JKLM-2NPQ';
+    private const string RECOVERY_KEY = 'RK1-ABCD-2345-EFGH-6789-JKLM-2NPQ';
 
     public function test_login_page_links_to_recovery_key_email_change_flow(): void
     {
@@ -45,7 +47,12 @@ class PublicRecoveryKeyEmailChangeTest extends TestCase
         $this->get(route('recovery-key.email-change.show'))
             ->assertOk()
             ->assertSee('Recovery key')
-            ->assertSee('maxlength="29"', false);
+            ->assertSee('novalidate', false)
+            ->assertSee('required', false)
+            ->assertSee('minlength="'.RecoveryKeyFormat::MAX_LENGTH.'"', false)
+            ->assertSee('maxlength="'.RecoveryKeyFormat::MAX_LENGTH.'"', false)
+            ->assertSee('pattern="'.RecoveryKeyFormat::HTML_PATTERN.'"', false)
+            ->assertSee('placeholder="'.RecoveryKeyFormat::PLACEHOLDER.'"', false);
     }
 
     public function test_recovery_key_creates_pending_request_without_changing_current_identity(): void
@@ -151,19 +158,23 @@ class PublicRecoveryKeyEmailChangeTest extends TestCase
     public function test_recovery_key_email_change_rejects_invalid_pending_and_recently_used_keys(): void
     {
         Notification::fake();
+        config()->set('accounts.recovery_key.usage_cooldown_days', 30);
         $user = $this->recoveryUser('unchanged@example.com');
 
         Livewire::test(RecoveryKeyEmailChangeForm::class)
-            ->set('recoveryKey', 'ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ')
+            ->set('recoveryKey', 'RK1-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ')
             ->set('newEmail', 'invalid@example.com')
             ->set('newEmailConfirmation', 'invalid@example.com')
             ->call('submit')
             ->assertHasErrors(['recoveryKey']);
 
-        $pendingKey = 'WXYZ-2345-EFGH-6789-JKLM-2NPQ';
+        $pendingKey = 'RK1-WXYZ-2345-EFGH-6789-JKLM-2NPQ';
+        $pendingLookup = app(RecoveryKeyLookupDigester::class)->current($pendingKey);
         UserRecoveryKeyChangeRequest::query()->create([
             'user_id' => $user->getKey(),
             'new_recovery_key_hash' => Hash::make($pendingKey),
+            'new_recovery_key_lookup_key_id' => $pendingLookup->keyId,
+            'new_recovery_key_lookup_digest' => $pendingLookup->digest,
             'status' => RecoveryKeyChangeStatus::Pending,
             'requested_at' => now(),
             'activates_at' => now()->addDay(),
@@ -191,12 +202,37 @@ class PublicRecoveryKeyEmailChangeTest extends TestCase
         Notification::assertNothingSent();
     }
 
+    public function test_recovery_key_email_change_rejects_ambiguous_characters_excluded_by_the_generator(): void
+    {
+        Notification::fake();
+        app()->setLocale('pl');
+
+        foreach ([
+            'RK1-IIII-BBBB-CCCC-DDDD-EEEE-FFFF',
+            'RK1-OOOO-BBBB-CCCC-DDDD-EEEE-FFFF',
+        ] as $recoveryKey) {
+            Livewire::test(RecoveryKeyEmailChangeForm::class)
+                ->set('recoveryKey', $recoveryKey)
+                ->set('newEmail', 'new@example.com')
+                ->set('newEmailConfirmation', 'new@example.com')
+                ->call('submit')
+                ->assertHasErrors(['recoveryKey'])
+                ->assertSee('Wprowadź prawidłowy klucz odzyskiwania.');
+        }
+
+        $this->assertSame(0, UserEmailChangeRequest::query()->count());
+        Notification::assertNothingSent();
+    }
+
     public function test_source_limiter_cannot_be_bypassed_by_rotating_recovery_keys(): void
     {
         config()->set('accounts.recovery_key.email_change_source_rate_limit_per_period', 2);
         config()->set('accounts.recovery_key.email_change_source_rate_limit_decay_seconds', 3600);
 
-        foreach (['AAAA-BBBB-CCCC-DDDD-EEEE-FFFF', 'GGGG-HHHH-JJJJ-KKKK-LLLL-MMMM'] as $key) {
+        foreach ([
+            'RK1-AAAA-BBBB-CCCC-DDDD-EEEE-FFFF',
+            'RK1-GGGG-HHHH-JJJJ-KKKK-LLLL-MMMM',
+        ] as $key) {
             Livewire::test(RecoveryKeyEmailChangeForm::class)
                 ->set('recoveryKey', $key)
                 ->set('newEmail', strtolower(substr($key, 0, 4)).'@example.com')
@@ -205,7 +241,7 @@ class PublicRecoveryKeyEmailChangeTest extends TestCase
         }
 
         Livewire::test(RecoveryKeyEmailChangeForm::class)
-            ->set('recoveryKey', 'NNNN-PPPP-QQQQ-RRRR-SSSS-TTTT')
+            ->set('recoveryKey', 'RK1-NNNN-PPPP-QQQQ-RRRR-SSSS-TTTT')
             ->set('newEmail', 'third@example.com')
             ->set('newEmailConfirmation', 'third@example.com')
             ->call('submit')
@@ -256,11 +292,15 @@ class PublicRecoveryKeyEmailChangeTest extends TestCase
 
     private function recoveryUser(string $email): User
     {
+        $lookup = app(RecoveryKeyLookupDigester::class)->current(self::RECOVERY_KEY);
+
         return User::factory()->create([
             'status' => PublicUserStatus::Active,
             'email' => $email,
             'email_verified_at' => now(),
             'recovery_key_hash' => Hash::make(self::RECOVERY_KEY),
+            'recovery_key_lookup_key_id' => $lookup->keyId,
+            'recovery_key_lookup_digest' => $lookup->digest,
             'recovery_key_generated_at' => now()->subDay(),
             'recovery_key_last_used_at' => null,
         ]);

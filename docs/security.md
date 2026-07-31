@@ -25,10 +25,11 @@ Passwords use Laravel hashing with `BCRYPT_ROUNDS=12`. Recovery keys are also bc
 plaintext.
 
 Sensitive attributes are excluded from serialization on every relevant model. On `User`: `password`, `remember_token`,
-`two_factor_secret`, `two_factor_recovery_codes`, `recovery_key_hash`. Token models hide their hash columns the same
-way.
+`two_factor_secret`, `two_factor_recovery_codes`, `recovery_key_hash`, `recovery_key_lookup_key_id`, and
+`recovery_key_lookup_digest`. Token models hide their hash and lookup columns the same way.
 
-Recovery keys are formatted `XXXX-XXXX-XXXX-XXXX-XXXX-XXXX` from the reduced alphabet `A-Z2-9`, which excludes
+Recovery keys are formatted `RK1-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX` from the reduced alphabet
+`ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, which excludes
 visually ambiguous characters.
 
 ## Token Policy
@@ -65,11 +66,11 @@ Every unauthenticated or security-sensitive entry point is limited. Limits are c
 | Verification resend           | 3 / minute                               |
 | Password reset request        | 3 / minute; submit 5 / 300 s             |
 | Password change               | 3 / minute; confirm 5 / 300 s            |
-| Recovery-key email change     | 5 / 900 s per IP + key hash              |
+| Recovery-key email change     | 5 / 900 s per IP + keyed fingerprint     |
 | Recovery-key email change     | 10 / 3600 s per source IP                |
 | Support ticket creation       | 1 / 900 s                                |
 
-The recovery-key flow applies the **global source-IP limiter before** the IP-and-key-hash limiter, so rotating the
+The recovery-key flow applies the **global source-IP limiter before** the IP-and-keyed-fingerprint limiter, so rotating the
 submitted key cannot bypass throttling.
 
 Rate limiting keys on the client IP. See [Reverse Proxy Trust](#reverse-proxy-trust) — without trusted-proxy
@@ -197,22 +198,31 @@ route. The example environment remains `report-only`; this observes violations b
 Alpine expressions must be moved to CSP-safe registered components, Filament's vendor inline scripts must be resolved,
 and the full browser checklist must pass before production enforcement. See [Content Security Policy](csp.md).
 
-### Recovery-Key Lookup Cost
+### Recovery-Key Lookup
 
-`RequestEmailChangeWithRecoveryKey::findEligibleUserByRecoveryKey()` identifies the account by cursoring every active
-user holding a recovery key and running a bcrypt `check` against each one. On failure it additionally scans all pending
-recovery-key change requests.
+Recovery keys use two independent stored representations:
 
-This is correct and leaks nothing, but the cost is `O(users) x bcrypt(12)`. At a few hundred accounts a single
-submission occupies a PHP-FPM worker for seconds; the flow becomes unusable at scale and is a denial-of-service vector
-even within the configured rate limits.
+- an indexed, deterministic HMAC-SHA-256 digest locates an active user or pending delayed change;
+- Laravel's password hasher remains the authoritative final credential verification.
 
-The fix is the already-planned pepper/HMAC work: store an indexed deterministic HMAC of the recovery key alongside the
-bcrypt hash, look the user up by that value, and keep bcrypt for the final verification.
+The HMAC key is a deployment-specific pepper stored outside the database. Its purpose is separated from limiter
+fingerprints, and its key ID supports controlled rotation. The same submitted key therefore produces unrelated digests
+in different installations and in the lookup and rate-limit contexts.
+
+A well-formed unknown key executes two bounded indexed queries and no bcrypt check. A located active or pending
+candidate executes at most one bcrypt check. There is no table cursor, legacy bcrypt scan, or unkeyed recovery-key
+fingerprint fallback. Duplicate candidates, stale lookup material, and an HMAC match followed by bcrypt failure are
+rejected and recorded in the security operations log without any credential-derived value.
+
+Raw keys use the versioned `RK1-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX` form. `RK1` is a format version, not a rotating value;
+the user's key remains unchanged when an installation rotates its HMAC pepper. During rotation, LAAC retains previous
+peppers only long enough to locate records still carrying their key IDs. A successful bcrypt verification lazily
+rewrites that record's lookup digest under the current pepper; it does not produce an `RK2` key. See
+[Recovery-key lookup secrets](deployment.md#recovery-key-lookup-secrets).
 
 ### Deferred by Design
 
-- application-level pepper/HMAC hardening for deterministic token and identifier hashes;
+- remaining application-level pepper/HMAC hardening for deterministic token and identifier hashes;
 - enforced Content Security Policy after browser-level report-only verification and Filament inline-script resolution;
 - 2FA enrollment and challenge screens (columns exist on both user tables; no package selected);
 - `SESSION_ENCRYPT=false` — session payloads sit in Redis unencrypted;
@@ -242,9 +252,13 @@ TRUSTED_PROXY_HEADERS=x-forwarded
 CSP_MODE=report-only
 CSP_REPORTING_ENABLED=true
 SECURITY_OPERATIONS_LOG_RETENTION_DAYS=14
+ACCOUNTS_RECOVERY_KEY_LOOKUP_CURRENT_KEY_ID=production-v1
+ACCOUNTS_RECOVERY_KEY_LOOKUP_KEYS="production-v1:base64:<deployment-generated secret>"
 ```
 
 - `APP_KEY` generated, separately backed up, and restore-tested — losing it makes encrypted data unrecoverable;
+- a unique recovery-key lookup pepper generated and backed up separately from the database, with no example value
+  copied into production;
 - direct/CDN/load-balancer topology tested, with only immediate proxies trusted and forged forwarded headers rejected;
 - `APP_URL` and optional `TRUSTED_HOSTS` restricted to the deployment's real HTTP hosts;
 - baseline response security headers verified on the final HTTPS response;

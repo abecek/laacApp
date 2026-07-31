@@ -35,6 +35,9 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="SESSION_SECURE_COOKIE" value="true"/>
+        <env name="ACCOUNTS_RECOVERY_KEY_LOOKUP_CURRENT_KEY_ID" value="test-v1"/>
+        <env name="ACCOUNTS_RECOVERY_KEY_LOOKUP_KEYS"
+             value="test-v1:base64:VFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFQ="/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

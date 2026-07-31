@@ -27,6 +27,7 @@ final readonly class RequestPublicUserRecoveryKeyChange
     public function __construct(
         private PublicAuthConfiguration $authConfig,
         private RecoveryKeyGenerator $keyGenerator,
+        private RecoveryKeyLookupDigester $lookupDigester,
         private Hasher $hasher,
         private DatabaseManager $database,
         private AccountActivityLogger $accountLogger,
@@ -43,6 +44,7 @@ final readonly class RequestPublicUserRecoveryKeyChange
         $this->assertChangeCanBeRequested($user);
 
         $rawRecoveryKey = $this->keyGenerator->generate();
+        $lookup = $this->lookupDigester->current($rawRecoveryKey);
         $reportToken = Str::random(64);
         $requestedAt = now();
         $activatesAt = $requestedAt->copy()->addSeconds($this->authConfig->recoveryKeyChangeActivationDelaySeconds());
@@ -51,6 +53,7 @@ final readonly class RequestPublicUserRecoveryKeyChange
         $changeRequest = $this->database->connection('app')->transaction(function () use (
             $user,
             $rawRecoveryKey,
+            $lookup,
             $reportToken,
             $requestedAt,
             $activatesAt,
@@ -58,6 +61,8 @@ final readonly class RequestPublicUserRecoveryKeyChange
             return UserRecoveryKeyChangeRequest::query()->create([
                 'user_id' => $user->getKey(),
                 'new_recovery_key_hash' => $this->hasher->make($rawRecoveryKey),
+                'new_recovery_key_lookup_key_id' => $lookup->keyId,
+                'new_recovery_key_lookup_digest' => $lookup->digest,
                 'status' => RecoveryKeyChangeStatus::Pending,
                 'report_token_hash' => hash('sha256', $reportToken),
                 'report_token_encrypted' => Crypt::encryptString($reportToken),

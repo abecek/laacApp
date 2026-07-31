@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Application\Account\RecoveryKeyLookupDigester;
 use App\Application\Account\RequestEmailChangeWithRecoveryKey;
 use App\Application\Auth\AuthSessionVersion;
 use App\Application\Auth\ConfirmPublicUserEmailChange;
@@ -438,10 +439,13 @@ class PublicEmailChangeTest extends TestCase
     public function test_recovery_key_email_change_cancels_pending_authenticated_request(): void
     {
         Notification::fake();
-        $recoveryKey = 'AAAA-BBBB-CCCC-DDDD-EEEE-FFFF';
+        $recoveryKey = 'RK1-AAAA-BBBB-CCCC-DDDD-EEEE-FFFF';
+        $lookup = app(RecoveryKeyLookupDigester::class)->current($recoveryKey);
         $user = $this->activeUser([
             'email' => 'recovery-old@example.com',
             'recovery_key_hash' => Hash::make($recoveryKey),
+            'recovery_key_lookup_key_id' => $lookup->keyId,
+            'recovery_key_lookup_digest' => $lookup->digest,
             'recovery_key_last_used_at' => null,
         ]);
         $pending = $this->createRequest($user, 'pending-standard@example.com');

@@ -214,6 +214,86 @@ If the active key is lost, restore the exact backed-up value before attempting a
 first invalidates cookies and makes database ciphertext unreadable. Without any recoverable old key, affected guest
 links and report tokens cannot be restored; future TOTP users would require a controlled 2FA recovery/reset path.
 
+## Recovery-Key Lookup Secrets
+
+Recovery-key lookup uses a dedicated HMAC key rather than `APP_KEY`. For installations with a writable `.env`, let
+LAAC generate 32 random bytes and configure both required values without printing the secret:
+
+```bash
+php artisan accounts:recovery-key-secret:generate --key-id=production-v1
+```
+
+The command is safe for initial setup: it refuses to replace an existing or malformed non-empty configuration unless
+`--force` is explicit. Do not use `--force` as a shortcut for routine rotation because replacing the key ring can
+invalidate existing recovery-key lookups.
+
+Deployments that inject secrets externally can generate and display complete assignments without changing `.env`:
+
+```bash
+php artisan accounts:recovery-key-secret:generate --key-id=production-v1 --show-generated
+```
+
+`--show-generated` always creates and prints a new random secret; it does not display or copy the configuration already
+present in `.env`. The explicitly supplied `--key-id` identifies that newly generated key. Store the resulting values
+in the deployment secret manager. They have this shape:
+
+```dotenv
+ACCOUNTS_RECOVERY_KEY_LOOKUP_CURRENT_KEY_ID=production-v1
+ACCOUNTS_RECOVERY_KEY_LOOKUP_KEYS="production-v1:base64:<generated value>"
+```
+
+The example intentionally contains no usable secret. Key IDs contain only letters, digits, underscores, and dashes
+and are not secret. Each `base64:` value must decode to 32-64 bytes. LAAC accepts at most three comma-separated keys
+during a controlled rotation. A missing, malformed, weak, duplicated, or unselected key is rejected when a
+recovery-key operation tries to use it; unrelated installation and recovery commands remain available so an operator
+can repair configuration.
+
+Back up every configured lookup key outside the application database and source tree. A database backup without the
+matching HMAC keys cannot perform indexed recovery-key lookup, and bcrypt hashes cannot reconstruct those lookup
+digests. Losing the active and previous keys therefore requires affected recovery keys to be cleared and regenerated
+through an authenticated account workflow.
+
+To rotate without changing users' raw recovery keys:
+
+1. generate a new independent key and retain the old value;
+2. add both entries to `ACCOUNTS_RECOVERY_KEY_LOOKUP_KEYS`;
+3. change `ACCOUNTS_RECOVERY_KEY_LOOKUP_CURRENT_KEY_ID` to the new ID;
+4. rebuild the configuration cache and restart PHP-FPM, workers, and scheduler processes together;
+5. verify new key generation, pending activation, and emergency email change;
+6. retain the old key while any active or pending database row carries its key ID.
+
+For example:
+
+```dotenv
+ACCOUNTS_RECOVERY_KEY_LOOKUP_CURRENT_KEY_ID=production-v2
+ACCOUNTS_RECOVERY_KEY_LOOKUP_KEYS="production-v2:base64:<new>,production-v1:base64:<old>"
+```
+
+Successful recovery-key use rewrites the user's lookup digest under the current key while leaving the bcrypt hash and
+raw recovery key unchanged. More explicitly, LAAC derives indexed lookup candidates with the current and retained
+previous peppers. If a submitted recovery key locates a record under a previous key ID, bcrypt remains the authoritative
+final verification. Only after that check succeeds does LAAC rewrite the record's lookup digest and lookup-key ID under
+the current pepper. Newly generated and pending keys always use the current key. The user-facing key remains the same
+`RK1-...` value throughout this lazy migration.
+
+There is no bulk rewrite because LAAC never stores raw recovery keys. Before removing an old key, count all active and
+pending references:
+
+```sql
+SELECT recovery_key_lookup_key_id AS key_id, COUNT(*) AS records
+FROM users
+WHERE recovery_key_hash IS NOT NULL
+GROUP BY recovery_key_lookup_key_id;
+
+SELECT new_recovery_key_lookup_key_id AS key_id, COUNT(*) AS records
+FROM user_recovery_key_change_requests
+WHERE status = 'pending'
+GROUP BY new_recovery_key_lookup_key_id;
+```
+
+Do not remove a previous key while either query reports its ID. Deployments that need a fixed rotation deadline must
+explicitly revoke or regenerate the remaining recovery keys instead of enabling a table-scanning fallback.
+
 ## Pre-production Privacy and Cookie TODO
 
 LAAC does not currently need a consent-management popup solely because it uses cookies. The current application

@@ -17,6 +17,7 @@ final readonly class GenerateInitialPublicUserRecoveryKey
 {
     public function __construct(
         private RecoveryKeyGenerator $keyGenerator,
+        private RecoveryKeyLookupDigester $lookupDigester,
         private Hasher $hasher,
         private AccountActivityLogger $accountLogger,
     ) {}
@@ -35,10 +36,13 @@ final readonly class GenerateInitialPublicUserRecoveryKey
         }
 
         $rawRecoveryKey = $this->keyGenerator->generate();
+        $lookup = $this->lookupDigester->current($rawRecoveryKey);
         $generatedAt = now();
 
         $user->forceFill([
             'recovery_key_hash' => $this->hasher->make($rawRecoveryKey),
+            'recovery_key_lookup_key_id' => $lookup->keyId,
+            'recovery_key_lookup_digest' => $lookup->digest,
             'recovery_key_generated_at' => $generatedAt,
             'recovery_key_last_used_at' => null,
             'recovery_key_revoked_at' => null,

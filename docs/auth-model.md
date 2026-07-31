@@ -400,12 +400,14 @@ and avoid exposing recovery codes in serialized output.
 Public users include recovery-key columns:
 
 - `recovery_key_hash`
+- `recovery_key_lookup_key_id`
+- `recovery_key_lookup_digest`
 - `recovery_key_generated_at`
 - `recovery_key_last_used_at`
 - `recovery_key_revoked_at`
 
-Milestone 8.0 adds the first public recovery-key lifecycle. Recovery keys are separate from email password
-reset links and are not verified by any public or guest recovery flow yet.
+Recovery keys are separate from email password-reset links. The guest emergency email-change flow verifies them
+without turning them into a general password-reset or full account-takeover mechanism.
 
 The public account security page is available at `/account/security`. It requires the public `web` guard and the
 required-agreement gate. The page shows recovery-key status, pending delayed-change status, recent login history, and a
@@ -465,16 +467,21 @@ the admin grid because the current public account session is intentionally not a
 The user-facing recovery key format is:
 
 ```text
-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX
+RK1-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX
 ```
 
 The generator uses a restricted uppercase alphabet without visually ambiguous characters. Raw recovery keys are shown
-only once in the current authenticated response and are never stored or logged. The database stores only password-hasher
-output in `recovery_key_hash` or pending-change hash storage.
+only once in the current authenticated response and are never stored or logged. `RK1` is a format version and does not
+change over time. The database stores password-hasher output plus a deployment-peppered, indexed HMAC lookup digest.
+The bcrypt hash remains the final credential check; the HMAC only selects at most one candidate. Lookup-pepper key IDs
+such as `production-v1` and `production-v2` version deployment secrets independently from the `RK1` user-facing format.
+During a controlled pepper rotation, LAAC derives lookup candidates with the current and retained previous keys. A
+successful recovery-key use found under a previous key performs one authoritative bcrypt check and then lazily rewrites
+only the lookup digest and key ID under the current pepper. The raw recovery key and its `RK1` prefix do not change.
 
 First recovery-key generation is immediate when an authenticated active public user does not already have one. It:
 
-- stores only the hash on `users.recovery_key_hash`,
+- stores bcrypt and HMAC lookup representations without storing the raw key,
 - sets `recovery_key_generated_at`,
 - sends a security notification email with the exact generation timestamp and a support link,
 - writes `public_user.recovery_key_generated` to `accounts.log`.
@@ -513,8 +520,9 @@ The scheduler runs:
 php artisan accounts:activate-pending-recovery-keys
 ```
 
-Only pending requests with `activates_at <= now()` are activated. Activation replaces the active hash on `users`, sets
-`recovery_key_generated_at`, sends a security notification email, and writes account activity logs.
+Only pending requests with `activates_at <= now()` are activated. Activation atomically replaces the active bcrypt
+hash, lookup digest, and lookup-key ID on `users`, sets `recovery_key_generated_at`, sends a security notification
+email, and writes account activity logs. Missing or malformed lookup material fails closed.
 
 The user cannot cancel a pending recovery-key change directly. Recovery-key change request and activation notification
 emails contain tokenized "This was not me" links that can be opened without trusting the current account session. The
@@ -534,10 +542,12 @@ Recovery-key email recovery starts at `/recovery-key/change-email`, linked from 
 for the recovery key and new email address. A valid recovery key authorizes a pending request; it does not immediately
 replace the account identity. The action:
 
-- applies a global source-IP limiter before the IP-and-key-hash limiter, preventing key rotation from bypassing
+- applies a global source-IP limiter before the IP-and-keyed-fingerprint limiter, preventing key rotation from bypassing
   throttling;
-- compares the submitted recovery key against the stored hash and repeats eligibility, cooldown, current-address, and
-  uniqueness checks after locking the user row;
+- performs two bounded indexed HMAC lookups for active and pending keys without scanning either table;
+- performs no bcrypt work for an unknown key and at most one bcrypt check for the selected candidate;
+- repeats lookup integrity, bcrypt, eligibility, cooldown, current-address, and uniqueness checks after locking the
+  user row;
 - keeps `users.email` and `email_verified_at` unchanged until the new mailbox explicitly confirms by POST;
 - stores a pending `user_email_change_requests` row with `method = recovery_key`;
 - sends the common confirmation link to the new mailbox and security link to the old mailbox;
@@ -645,9 +655,9 @@ also controls the running application or obtains its environment and encryption 
 The implementation should first inventory every credential, token, identifier hash, integration secret, and sensitive
 configuration value, then classify each value by how the application uses it:
 
-- **One-way verification:** public/admin passwords and recovery keys must use Laravel's configured password hasher.
-  Bcrypt/Argon hashes include their own per-hash salt. They must never be encrypted for later display and must not use a
-  custom HMAC construction.
+- **One-way verification:** public/admin passwords and recovery keys use Laravel's configured password hasher.
+  Bcrypt/Argon hashes include their own per-hash salt. Recovery-key HMAC material is an additional deterministic
+  locator, never a replacement for the final password-hasher verification.
 - **Deterministic equality lookup:** lower-entropy values such as normalized email addresses, IP addresses, user agents,
   and similar identifiers should use keyed hashing such as HMAC-SHA-256 with a secret application pepper. A plain
   deterministic SHA-256 hash allows an attacker with only the database to guess common values offline.
@@ -659,16 +669,16 @@ configuration value, then classify each value by how the application uses it:
   per-record secrets in the database, that exception needs an explicit architecture decision and authenticated
   encryption through Laravel. The encryption key must remain outside the database.
 
-Planned implementation rules:
+Planned implementation rules for the remaining values:
 
-- introduce a central keyed-hash service instead of scattering direct HMAC calls through application code,
-- configure a deployment-specific secret such as `LAAC_HASH_PEPPER`, or purpose-specific keys if the inventory justifies
-  them, through runtime configuration and document secure generation,
+- use purpose-specific keyed-hash services instead of scattering direct HMAC calls through application code; recovery
+  keys already use `RecoveryKeyLookupDigester`,
+- configure deployment-specific purpose keys through runtime configuration and document secure generation,
 - never ship a usable production default or store, edit, display, log, or audit the real pepper or encryption keys,
 - add context/domain separation to keyed hashes so the same value used as an email, IP, or another identifier does not
   produce the same digest,
-- define backward-compatible lookup, migration, and rotation before replacing existing deterministic hashes; key
-  versions or a dual-read/single-write transition may be required,
+- define backward-compatible lookup, migration, and rotation before replacing deterministic hashes in a released
+  installation; key versions or a dual-read/single-write transition may be required,
 - define Laravel `APP_KEY` rotation for encrypted records, including `APP_PREVIOUS_KEYS`, controlled re-encryption, and
   a tested rollback/recovery procedure,
 - make recoverable secrets write-only in any future admin UI: allow replacement, never reveal the stored plaintext, and
@@ -677,8 +687,8 @@ Planned implementation rules:
   plaintext, ciphertext, token hashes, peppers, keys, or full request payloads,
 - review database backups, exports, exception reporting, queue payloads, cache entries, notifications, and support data
   so they do not bypass the same protection rules,
-- add tests proving password/recovery-key verification, deterministic lookup, legacy migration, key rotation, UI
-  redaction, and log/audit sanitization.
+- add tests proving password verification, future deterministic lookups, key rotation, UI redaction, and log/audit
+  sanitization.
 
 Using a committed or example pepper in production would defeat the database-leak protection because an attacker could
 use the known value to precompute or compare hashes. Production deployments must generate their own secrets and keep

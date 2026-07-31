@@ -1,12 +1,9 @@
 # Public Registration
 
-Milestone 5.2 connects the public registration backend foundation to the public theme through a Livewire form.
-Milestone 5.3 adds email verification, neutral resend, and backend rate limiting. Milestone 5.4 adds login/logout.
-Milestone 5.5 adds the public account dashboard and password management foundation. Milestone 8.0 adds the authenticated
-account security page and the first recovery-key lifecycle. Milestone 8.2 adds emergency email change with a recovery
-key. Milestone 9.6 adds optional Cloudflare Turnstile protection, and Milestone 9.6.2 adds authenticated email change.
-It is still not a complete production auth system because 2FA, full recovery-key account recovery, and real TFS
-provisioning are not implemented yet.
+Public registration is connected to the public theme through Livewire and includes email verification, neutral resend,
+backend rate limiting, login/logout, account management, recovery-key lifecycle, emergency email change, optional
+Cloudflare Turnstile protection, and authenticated email change. It is not yet a complete production auth system
+because 2FA, full recovery-key account recovery, and real TFS provisioning are not implemented.
 
 ## Implemented
 

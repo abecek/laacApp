@@ -36,6 +36,7 @@ class AccountAuthModelTest extends TestCase
             'two_factor_confirmed_at',
             'two_factor_secret',
             'two_factor_recovery_codes',
+            'two_factor_last_verified_timestep',
             'recovery_key_hash',
             'recovery_key_lookup_key_id',
             'recovery_key_lookup_digest',

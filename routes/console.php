@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Application\Auth\AdminAuthConfiguration;
 use App\Application\Auth\PublicAuthConfiguration;
+use App\Application\Auth\PublicTwoFactorConfiguration;
 use App\Application\Content\ContentMediaConfiguration;
 use App\Application\Content\ContentPublicationConfiguration;
 use App\Application\Content\SitemapConfiguration;
@@ -18,6 +19,7 @@ Artisan::command('inspire', function () {
 
 $supportConfig = app(SupportConfiguration::class);
 $authConfig = app(PublicAuthConfiguration::class);
+$publicTwoFactorConfig = app(PublicTwoFactorConfiguration::class);
 $adminAuthConfig = app(AdminAuthConfiguration::class);
 $contentMediaConfig = app(ContentMediaConfiguration::class);
 $contentPublicationConfig = app(ContentPublicationConfiguration::class);
@@ -26,6 +28,12 @@ $sitemapConfig = app(SitemapConfiguration::class);
 Schedule::command('accounts:activate-pending-recovery-keys')
     ->cron($authConfig->recoveryKeyChangeSchedule())
     ->withoutOverlapping();
+
+if ($publicTwoFactorConfig->enabled()) {
+    Schedule::command('accounts:activate-pending-two-factor-resets')
+        ->cron($publicTwoFactorConfig->resetSchedule())
+        ->withoutOverlapping();
+}
 
 if ($authConfig->publicLoginHistoryCleanupEnabled()) {
     Schedule::command('accounts:prune-public-login-events')

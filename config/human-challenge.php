@@ -17,6 +17,7 @@ return [
                 'email-verification-resend',
                 'email-change-request',
                 'recovery-key-email-change',
+                'two-factor-recovery',
                 'support-ticket-create-guest',
                 'support-ticket-reply-guest',
             ]),

@@ -120,6 +120,11 @@ class AdminPermissionSeeder extends Seeder
                 'description' => 'Allows an admin to stop pending public user recovery key changes.',
             ],
             [
+                'key' => AdminPermissionKey::PublicUsersTwoFactorReset->value,
+                'name' => 'Reset public user two-factor authentication',
+                'description' => 'Allows an admin to reset TOTP for one public user after explicit confirmation.',
+            ],
+            [
                 'key' => AdminPermissionKey::SupportTicketsView->value,
                 'name' => 'View support tickets',
                 'description' => 'Allows an admin to list and inspect public support tickets.',

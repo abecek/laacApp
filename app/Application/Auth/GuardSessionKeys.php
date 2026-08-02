@@ -11,6 +11,7 @@ namespace App\Application\Auth;
  * must be addressable per guard. Keeping the naming here means code that ends a session and code that keeps one
  * alive can never disagree about which entries belong to whom.
  */
+/** @SuppressWarnings("PHPMD.StaticAccess") */
 final readonly class GuardSessionKeys
 {
     /**
@@ -49,9 +50,16 @@ final readonly class GuardSessionKeys
      */
     public function all(string $guardName): array
     {
-        return [
+        $keys = [
             $this->passwordHash($guardName),
             $this->sessionVersion($guardName),
         ];
+
+        if ($guardName === 'web') {
+            $keys[] = PendingPublicTwoFactorChallenge::sessionKey();
+            $keys[] = PendingPublicTwoFactorEnrollment::sessionKey();
+        }
+
+        return $keys;
     }
 }

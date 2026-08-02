@@ -9,6 +9,8 @@ use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Admin\ModeratePublicUserStatus;
 use App\Application\Admin\RecordAdminUserActivity;
 use App\Application\Admin\ResendPublicUserActivation;
+use App\Application\Auth\ManagePublicTwoFactorAuthentication;
+use App\Application\Auth\PublicTwoFactorConfiguration;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminUserActivityType;
@@ -55,6 +57,16 @@ class ViewPublicUser extends ViewRecord
                 ->visible(fn (): bool => $this->canStopPendingRecoveryKeyChange())
                 ->action(function (): void {
                     $this->stopPendingRecoveryKeyChange();
+                }),
+            Action::make('resetTwoFactor')
+                ->label('Reset public user 2FA')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->modalHeading('Reset public user two-factor authentication?')
+                ->modalDescription('This immediately removes the authenticator and recovery codes, revokes every public session, and notifies the user.')
+                ->visible(fn (): bool => $this->canResetTwoFactor())
+                ->action(function (): void {
+                    $this->resetTwoFactor();
                 }),
             Action::make('suspendPublicUser')
                 ->label('Suspend public user')
@@ -217,6 +229,33 @@ class ViewPublicUser extends ViewRecord
     {
         return app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::PublicUsersRecoveryKeyChangesStop)
             && $this->pendingRecoveryKeyChange() !== null;
+    }
+
+    private function resetTwoFactor(): void
+    {
+        $actor = Filament::auth()->user();
+        $record = $this->getRecord();
+
+        assert($actor instanceof AdminUser);
+        assert($record instanceof User);
+
+        app(ManagePublicTwoFactorAuthentication::class)->resetByAdmin($actor, $record);
+        $this->record = $record->refresh();
+
+        Notification::make()
+            ->success()
+            ->title('Public user 2FA reset')
+            ->send();
+    }
+
+    private function canResetTwoFactor(): bool
+    {
+        $record = $this->getRecord();
+
+        return app(PublicTwoFactorConfiguration::class)->enabled()
+            && $record instanceof User
+            && $record->hasPublicTwoFactorAuthentication()
+            && app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::PublicUsersTwoFactorReset);
     }
 
     /**

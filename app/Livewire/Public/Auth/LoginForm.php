@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 namespace App\Livewire\Public\Auth;
 
+use App\Application\Auth\CompletePublicUserLogin;
 use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
 use App\Application\Auth\Exceptions\PublicLoginAgreementRequiredException;
 use App\Application\Auth\Exceptions\PublicLoginFailedException;
 use App\Application\Auth\Exceptions\PublicLoginPendingVerificationException;
 use App\Application\Auth\Exceptions\PublicLoginSuspendedException;
 use App\Application\Auth\LoginPublicUser;
+use App\Application\Auth\ManagePublicTwoFactorAuthentication;
 use App\Application\Auth\PendingLoginAgreementSession;
+use App\Application\Auth\PendingPublicTwoFactorChallenge;
 use App\Application\Auth\PublicAuthConfiguration;
+use App\Application\Auth\PublicAuthRateLimiter;
+use App\Application\Auth\PublicTwoFactorAuthenticator;
+use App\Application\Auth\PublicTwoFactorConfiguration;
 use App\Application\Auth\RotateSessionIdentity;
 use App\Application\Consent\AcceptRequiredAgreements;
 use App\Application\Consent\Data\RequiredAgreementData;
@@ -44,6 +50,12 @@ final class LoginForm extends Component
 
     public ?string $statusMessage = null;
 
+    public bool $needsTwoFactor = false;
+
+    public bool $useRecoveryCode = false;
+
+    public string $twoFactorCode = '';
+
     /**
      * @var list<int>
      */
@@ -61,13 +73,15 @@ final class LoginForm extends Component
     /**
      * Remember an explicit post-login target supplied by flows that need to resume after authentication.
      */
-    public function mount(): void
+    public function mount(PendingPublicTwoFactorChallenge $pendingMfa): void
     {
         $redirectUrl = request()->query('redirect');
 
         if (is_string($redirectUrl)) {
             $this->redirectUrl = $redirectUrl;
         }
+
+        $this->needsTwoFactor = $pendingMfa->user() instanceof User;
     }
 
     /**
@@ -117,7 +131,7 @@ final class LoginForm extends Component
         $this->verifyHumanChallenge($challengeVerifier, HumanChallengePurpose::Login);
 
         try {
-            $loginPublicUser->login(
+            $result = $loginPublicUser->login(
                 (string) $validatedInput['identifier'],
                 (string) $validatedInput['password'],
                 request()->ip(),
@@ -145,11 +159,99 @@ final class LoginForm extends Component
             return;
         }
 
+        if ($result->requiresTwoFactor) {
+            if (request()->hasSession()) {
+                $sessionRotator->afterIdentityChange(request()->session(), 'web');
+            }
+
+            $this->needsTwoFactor = true;
+            $this->password = '';
+
+            return;
+        }
+
         if (request()->hasSession()) {
             $sessionRotator->afterIdentityChange(request()->session(), 'web');
         }
 
         $this->redirect($this->postLoginRedirectUrl(), navigate: true);
+    }
+
+    public function verifyTwoFactor(
+        PendingPublicTwoFactorChallenge $pendingChallenge,
+        PublicTwoFactorConfiguration $configuration,
+        PublicTwoFactorAuthenticator $authenticator,
+        PublicAuthRateLimiter $rateLimiter,
+        ManagePublicTwoFactorAuthentication $manager,
+        CompletePublicUserLogin $completeLogin,
+        RotateSessionIdentity $sessionRotator,
+    ): void {
+        $this->resetErrorBag();
+        $this->errorMessage = null;
+
+        $user = $configuration->enabled() ? $pendingChallenge->user() : null;
+        $identifier = $pendingChallenge->identifier();
+
+        if (! $user instanceof User || ! is_string($identifier)) {
+            $pendingChallenge->forget();
+            $this->resetTwoFactorChallenge();
+            $this->errorMessage = __('This two-factor challenge has expired. Enter your password again.');
+
+            return;
+        }
+
+        try {
+            $rateLimiter->hitTwoFactorChallenge((int) $user->getKey(), request()->ip());
+        } catch (PublicAuthRateLimitExceededException $exception) {
+            $this->errorMessage = __('Too many attempts. Please try again in :seconds seconds.', [
+                'seconds' => $exception->availableInSeconds,
+            ]);
+
+            return;
+        }
+
+        $isValid = $this->useRecoveryCode
+            ? $authenticator->verifyRecoveryCode($user, $this->twoFactorCode)
+            : $authenticator->verifyCode($user, trim($this->twoFactorCode));
+
+        if (! $isValid) {
+            $this->addError('twoFactorCode', __('The provided authentication code is invalid.'));
+
+            return;
+        }
+
+        if ($this->useRecoveryCode) {
+            $manager->recordRecoveryCodeUsed($user);
+        }
+
+        $completeLogin->complete($user->refresh(), $identifier, request()->ip(), request()->userAgent());
+        $pendingChallenge->forget();
+
+        if (request()->hasSession()) {
+            $sessionRotator->afterIdentityChange(request()->session(), 'web');
+        }
+
+        $this->redirect($this->postLoginRedirectUrl(), navigate: true);
+    }
+
+    public function cancelTwoFactor(PendingPublicTwoFactorChallenge $pendingChallenge): void
+    {
+        $pendingChallenge->forget();
+        $this->resetTwoFactorChallenge();
+    }
+
+    public function toggleTwoFactorMethod(): void
+    {
+        $this->useRecoveryCode = ! $this->useRecoveryCode;
+        $this->twoFactorCode = '';
+        $this->resetErrorBag('twoFactorCode');
+    }
+
+    private function resetTwoFactorChallenge(): void
+    {
+        $this->needsTwoFactor = false;
+        $this->useRecoveryCode = false;
+        $this->twoFactorCode = '';
     }
 
     /**

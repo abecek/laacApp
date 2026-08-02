@@ -233,7 +233,50 @@ Why local is insufficient: the automated suite uses process-local array cache an
 code locking. Local `.env` handling does not prove secret backup/restore, production clock synchronization, HTTPS
 browser behavior, persistent sessions, or the final optimized CSP surface.
 
-### Enforcement rehearsal
+## 9.8.1 Public-User TOTP Gates
+
+Use a production-equivalent staging profile with HTTPS, persistent sessions, shared cache, working outbound mail,
+correct recovery-key lookup secrets, continuously running Laravel Scheduler, and synchronized system time. Set:
+
+```dotenv
+PUBLIC_TWO_FACTOR_ENABLED=true
+PUBLIC_TWO_FACTOR_REQUIRED=false
+PUBLIC_TWO_FACTOR_RESET_DELAY_MINUTES=15
+PUBLIC_TWO_FACTOR_RESET_SCHEDULE="* * * * *"
+```
+
+1. Enroll a public user with Google Authenticator, then repeat with Microsoft Authenticator or another free compatible
+   app; confirm no vendor login, subscription, or push notification is involved.
+2. Confirm password login stops before authentication and only a valid current TOTP completes the public session.
+3. Confirm a TOTP cannot be replayed and each displayed recovery code works once.
+4. Regenerate TOTP recovery codes and confirm every previous code is invalid; disable optional TOTP after password plus
+   current-factor proof and confirm other public sessions are revoked without ending a concurrent admin session.
+5. Set `PUBLIC_TWO_FACTOR_REQUIRED=true`; confirm an unenrolled user can reach setup but no protected account or support
+   page, and confirm enrollment removes that gate.
+6. Lose the authenticator intentionally, submit the account Recovery Key (`RK1-...`), and confirm the current TOTP
+   remains active throughout the 15-minute delay.
+7. Use the emailed cancellation link before activation and confirm the factor remains enrolled. Submit a fresh request,
+   let Scheduler activate it, and confirm all public sessions are revoked and password login no longer asks for TOTP.
+8. Confirm malformed keys, repeated attempts, duplicate pending requests, wrong cancellation tokens, and reused Recovery
+   Keys fail without disclosing an account identifier or secret.
+9. Grant `public.users.two_factor.reset` to a non-superadmin role. Confirm the reset action is visible only for enrolled
+   users while public TOTP is globally enabled, resets only the selected public user, revokes that user's sessions,
+   notifies the user, and creates the expected file and database audit entries.
+10. Remove the permission and disable the global switch separately; confirm the admin action disappears in both cases.
+    Re-enable the switch and confirm stored enrollments become active again unless they were explicitly reset.
+11. Restore a database copy with the backed-up `APP_KEY` and recovery-key lookup keys, then verify encrypted TOTP and
+    RK1 recovery. In an isolated copy, verify missing keys produce a controlled status/error rather than secret output.
+
+Inspect `accounts.log`, `admin.log`, notification payloads, and `admin_user_activity_events`. They may identify records
+and semantic operations but must not contain TOTP secrets, `otpauth` payloads, submitted codes, recovery codes, raw
+Recovery Keys, lookup digests, cancellation tokens, or password input.
+
+Why local is insufficient: array cache and one PHP process cannot prove cross-worker locking; the local mail driver and
+manually invoked commands cannot prove delivery or scheduler operation; and a developer clock cannot establish NTP
+behavior across production hosts. Persistent shared sessions, real HTTPS cookies, optimized configuration, queue/mail
+failures, and the final CSP build must be exercised in the topology that will actually serve users.
+
+## CSP Enforcement Rehearsal
 
 Do not perform this gate until the complete staging report-only inventory is understood and the known Livewire/Alpine
 and Filament inline-script blockers have been resolved.

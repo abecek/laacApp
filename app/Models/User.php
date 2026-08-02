@@ -13,6 +13,7 @@ use App\Models\Auth\UserLoginEvent;
 use App\Models\Auth\UserPasswordChangeToken;
 use App\Models\Auth\UserPasswordResetToken;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
+use App\Models\Auth\UserTwoFactorResetRequest;
 use App\Models\Consent\UserAgreementAcceptance;
 use App\Models\Consent\UserAgreementPreference;
 use App\Models\Support\SupportTicket;
@@ -24,9 +25,38 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 
 /**
  * Public application identity mapped separately from the TFS game account.
+ *
+ * @property int $id
+ * @property string $nickname
+ * @property string $email
+ * @property Carbon|null $email_verified_at
+ * @property string $password
+ * @property string|null $remember_token
+ * @property int $auth_session_version
+ * @property PublicUserStatus $status
+ * @property string|null $country_code
+ * @property string|null $gender
+ * @property string|null $phone_country_code
+ * @property string|null $phone_number
+ * @property string|null $phone_e164
+ * @property int|null $tfs_account_id
+ * @property Carbon|null $two_factor_enabled_at
+ * @property Carbon|null $two_factor_confirmed_at
+ * @property string|null $two_factor_secret
+ * @property list<string>|null $two_factor_recovery_codes
+ * @property int|null $two_factor_last_verified_timestep
+ * @property string|null $recovery_key_hash
+ * @property string|null $recovery_key_lookup_key_id
+ * @property string|null $recovery_key_lookup_digest
+ * @property Carbon|null $recovery_key_generated_at
+ * @property Carbon|null $recovery_key_last_used_at
+ * @property Carbon|null $recovery_key_revoked_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  *
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
@@ -61,6 +91,7 @@ class User extends Authenticatable
         'two_factor_confirmed_at',
         'two_factor_secret',
         'two_factor_recovery_codes',
+        'two_factor_last_verified_timestep',
         'recovery_key_hash',
         'recovery_key_lookup_key_id',
         'recovery_key_lookup_digest',
@@ -143,6 +174,12 @@ class User extends Authenticatable
     public function recoveryKeyChangeRequests(): HasMany
     {
         return $this->hasMany(UserRecoveryKeyChangeRequest::class);
+    }
+
+    /** @return HasMany<UserTwoFactorResetRequest, $this> */
+    public function twoFactorResetRequests(): HasMany
+    {
+        return $this->hasMany(UserTwoFactorResetRequest::class);
     }
 
     /**
@@ -230,10 +267,18 @@ class User extends Authenticatable
             'tfs_account_id' => 'integer',
             'two_factor_enabled_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
+            'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'array',
+            'two_factor_last_verified_timestep' => 'integer',
             'recovery_key_generated_at' => 'datetime',
             'recovery_key_last_used_at' => 'datetime',
             'recovery_key_revoked_at' => 'datetime',
         ];
+    }
+
+    public function hasPublicTwoFactorAuthentication(): bool
+    {
+        return filled($this->getRawOriginal('two_factor_secret'))
+            && $this->two_factor_confirmed_at !== null;
     }
 }

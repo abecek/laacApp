@@ -291,6 +291,13 @@ Stopping a pending recovery-key change:
 The action does not reveal raw recovery keys or hashes, does not edit public user identity fields, and does not touch
 the TFS/game database.
 
+When public-user TOTP is globally enabled, the same detail page can expose `Reset public user 2FA` to an administrator
+with the dedicated `public.users.two_factor.reset` permission. The action is scoped to the selected public identity,
+clears its TOTP secret and recovery-code hashes immediately, increments its public `auth_session_version`, notifies the
+user, and records `public_user.two_factor.reset` in the database audit trail. It neither ends the acting admin session
+nor changes a concurrent admin identity belonging to the affected browser. The action is hidden when the feature is
+globally disabled, the user is not enrolled, or the permission is absent.
+
 `App\Application\Admin\AdminRoleManagementGuard` prevents dangerous ACL changes, including deleting `super_admin`,
 removing seeded permissions from `super_admin`, or removing `admin.access` from the only role that gives an active admin
 panel access.
@@ -306,6 +313,10 @@ path is `/admin/system-status`. It is guarded by `system.status.view`. In additi
 it reports whether recovery-key lookup is configured. A misconfigured lookup secret keeps recovery-key generation,
 change, and use unavailable, while unrelated application and maintenance operations continue to work. The page never
 displays lookup-key identifiers, secret material, or detailed validation errors.
+
+It also reports admin and public-user TOTP separately as misconfigured, globally disabled, enabled and optional,
+required with enrollment pending, or required and fully enrolled. It exposes policy state and aggregate counts only,
+never issuer values, secrets, QR payloads, current codes, or recovery-code hashes.
 
 ## Admin Panel Theme
 

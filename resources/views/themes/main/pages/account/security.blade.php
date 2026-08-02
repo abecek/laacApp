@@ -3,6 +3,7 @@
     /** @var \Illuminate\Pagination\LengthAwarePaginator<int, \App\Models\Auth\UserEmailChangeHistory> $emailChangeHistory */
     /** @var \Illuminate\Pagination\LengthAwarePaginator<int, \App\Models\Auth\UserLoginEvent> $loginEvents */
     /** @var bool $emailChangeEnabled */
+    /** @var bool $publicTwoFactorEnabled */
 @endphp
 
 <section class="space-y-6">
@@ -45,9 +46,15 @@
                         Change Email
                     </a>
                 @endif
-                <div class="rounded border border-stone-700 p-3 text-stone-400">
-                    2FA placeholder
-                </div>
+                @if ($publicTwoFactorEnabled)
+                    <a
+                        class="block rounded border border-stone-700 p-3 text-stone-300 hover:border-amber-300
+                            hover:text-amber-300"
+                        href="{{ public_route('account.two-factor.setup') }}"
+                    >
+                        {{ __('Two-Factor Authentication') }}
+                    </a>
+                @endif
             </div>
         </div>
     </div>

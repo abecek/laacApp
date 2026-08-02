@@ -44,6 +44,7 @@ class UserFactory extends Factory
             'two_factor_confirmed_at' => null,
             'two_factor_secret' => null,
             'two_factor_recovery_codes' => null,
+            'two_factor_last_verified_timestep' => null,
             'recovery_key_hash' => null,
             'recovery_key_lookup_key_id' => null,
             'recovery_key_lookup_digest' => null,

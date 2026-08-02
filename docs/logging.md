@@ -85,14 +85,17 @@ Event names are `context.subject_action`. The current set:
 `.email_change_confirmed`, `.email_change_cancelled`, `.email_change_reported`, `.recovery_key_generated`,
 `.recovery_key_change_requested`, `.recovery_key_change_activated`, `.recovery_key_change_cancelled`,
 `.recovery_key_change_reported_not_requested`, `.recovery_key_change_activation_batch_finished`,
+`.two_factor_state_changed`, `.two_factor_recovery_codes_regenerated`, `.two_factor_recovery_code_used`,
+`.two_factor_reset_requested`, `.two_factor_reset_cancelled`, `.two_factor_reset_completed`,
 `.required_agreements_accepted`, `.optional_agreement_preference_updated`. Error level:
 `.email_change_confirmation_failed`, `.email_change_notification_failed`, `.password_change_confirmation_failed`,
-`.password_reset_page_failed`, `.recovery_key_change_activation_failed`.
+`.password_reset_page_failed`, `.recovery_key_change_activation_failed`, `.two_factor_notification_failed`,
+`.two_factor_reset_activation_failed`.
 
 **`admin`** — `admin_user.created`, `.updated`, `.activated`, `.activation_failed`, `.activation_email_sent`,
 `.activation_email_resent`, `.login_succeeded`, `.roles_updated`, `.access_denied`, `.two_factor_state_changed`,
 `.two_factor_recovery_codes_regenerated`, `.two_factor_recovery_code_used`, `.two_factor_emergency_reset`;
-`admin_role.created`, `.updated`, `.deleted`, `.permissions_updated`.
+`public_user.two_factor_reset`; `admin_role.created`, `.updated`, `.deleted`, `.permissions_updated`.
 
 **`support_operations`** — `support_tickets.auto_close_resolved_ticket_closed`,
 `.auto_close_resolved_batch_finished`, `.attachment_retention_applied`, `.attachment_retention_batch_finished`. Error

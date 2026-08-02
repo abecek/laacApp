@@ -93,6 +93,65 @@ class AccountActivityLogger extends DomainActivityLogger
         ]);
     }
 
+    public function publicTwoFactorStateChanged(User $user, string $state): void
+    {
+        $this->info('public_user.two_factor_state_changed', [
+            ...$this->userContext($user),
+            'state' => $state,
+        ]);
+    }
+
+    public function publicTwoFactorRecoveryCodesRegenerated(User $user): void
+    {
+        $this->info('public_user.two_factor_recovery_codes_regenerated', $this->userContext($user));
+    }
+
+    public function publicTwoFactorRecoveryCodeUsed(User $user): void
+    {
+        $this->info('public_user.two_factor_recovery_code_used', $this->userContext($user));
+    }
+
+    public function publicTwoFactorResetRequested(User $user, int $requestId): void
+    {
+        $this->info('public_user.two_factor_reset_requested', [
+            ...$this->userContext($user),
+            'twoFactorResetRequestId' => $requestId,
+        ]);
+    }
+
+    public function publicTwoFactorResetCancelled(User $user, int $requestId): void
+    {
+        $this->info('public_user.two_factor_reset_cancelled', [
+            ...$this->userContext($user),
+            'twoFactorResetRequestId' => $requestId,
+        ]);
+    }
+
+    public function publicTwoFactorResetCompleted(User $user, string $source): void
+    {
+        $this->info('public_user.two_factor_reset_completed', [
+            ...$this->userContext($user),
+            'source' => $source,
+        ]);
+    }
+
+    public function publicTwoFactorNotificationFailed(User $user, string $event, Throwable $exception): void
+    {
+        $this->error('public_user.two_factor_notification_failed', [
+            ...$this->userContext($user),
+            'event' => $event,
+            ...$this->exceptionContext($exception),
+        ]);
+    }
+
+    public function publicTwoFactorResetActivationFailed(int $requestId, Throwable $exception): void
+    {
+        $this->error('public_user.two_factor_reset_activation_failed', [
+            'twoFactorResetRequestId' => $requestId,
+            ...$this->exceptionContext($exception),
+        ]);
+    }
+
     /**
      * Record explicit public logout actions.
      */

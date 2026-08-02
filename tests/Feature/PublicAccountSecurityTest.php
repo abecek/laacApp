@@ -67,6 +67,26 @@ class PublicAccountSecurityTest extends TestCase
             ->assertSee('Feature Test Browser');
     }
 
+    public function test_security_page_shows_public_two_factor_action_only_when_globally_enabled(): void
+    {
+        $this->withoutVite();
+        $user = $this->activeUser();
+
+        config()->set('public-two-factor.enabled', false);
+        $this->actingAs($user)
+            ->get(route('account.security'))
+            ->assertOk()
+            ->assertDontSee(route('account.two-factor.setup'), false)
+            ->assertDontSee('Two-Factor Authentication');
+
+        config()->set('public-two-factor.enabled', true);
+        $this->actingAs($user)
+            ->get(route('account.security'))
+            ->assertOk()
+            ->assertSee(route('account.two-factor.setup'), false)
+            ->assertSee('Two-Factor Authentication');
+    }
+
     public function test_security_page_paginates_recovery_key_changes_and_login_activity(): void
     {
         $this->withoutVite();

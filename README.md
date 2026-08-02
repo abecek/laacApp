@@ -131,6 +131,11 @@ or Microsoft Authenticator before the first admin login, then scan the enrollmen
 codes outside LAAC. The policy can be changed with `ADMIN_TWO_FACTOR_ENABLED` and `ADMIN_TWO_FACTOR_REQUIRED`; see
 [Admin Two-Factor Authentication](docs/admin.md#admin-two-factor-authentication).
 
+Public-user TOTP is controlled independently by `PUBLIC_TWO_FACTOR_ENABLED` and `PUBLIC_TWO_FACTOR_REQUIRED`. It uses
+the same class of free authenticator applications but has separate portal enrollment, recovery codes, and Recovery
+Key-assisted delayed reset. It never reads or writes a game-engine `accounts.secret`; see
+[Public-user two-factor authentication](docs/auth-model.md#two-factor-authentication).
+
 Public URLs use no prefix for the configured default locale and `/pl` or `/br`-style prefixes for other enabled
 locales. See [Internationalization](docs/i18n.md) for configuration and redirect rules.
 

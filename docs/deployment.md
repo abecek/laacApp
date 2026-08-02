@@ -295,6 +295,44 @@ GROUP BY new_recovery_key_lookup_key_id;
 Do not remove a previous key while either query reports its ID. Deployments that need a fixed rotation deadline must
 explicitly revoke or regenerate the remaining recovery keys instead of enabling a table-scanning fallback.
 
+## Public-User Two-Factor Authentication
+
+Public portal TOTP is configured independently from admin MFA:
+
+```dotenv
+PUBLIC_TWO_FACTOR_ENABLED=true
+PUBLIC_TWO_FACTOR_REQUIRED=false
+PUBLIC_TWO_FACTOR_ISSUER="${APP_NAME}"
+PUBLIC_TWO_FACTOR_RECOVERY_CODE_COUNT=10
+PUBLIC_TWO_FACTOR_CODE_WINDOW=1
+PUBLIC_TWO_FACTOR_CHALLENGE_TTL_MINUTES=5
+PUBLIC_TWO_FACTOR_CHALLENGE_ATTEMPTS=5
+PUBLIC_TWO_FACTOR_RESET_ATTEMPTS=5
+PUBLIC_TWO_FACTOR_RESET_DECAY_SECONDS=3600
+PUBLIC_TWO_FACTOR_RESET_DELAY_MINUTES=15
+PUBLIC_TWO_FACTOR_RESET_SCHEDULE="* * * * *"
+PUBLIC_TWO_FACTOR_RESET_BATCH_SIZE=100
+```
+
+`PUBLIC_TWO_FACTOR_ENABLED` is the global portal switch. Turning it off bypasses challenges but deliberately preserves
+stored enrollments so they return when it is enabled again. `PUBLIC_TWO_FACTOR_REQUIRED` has effect only while the
+feature is enabled; optional mode leaves enrollment available under Account Security, while required mode gates
+protected account and support pages until enrollment is complete.
+
+Use a stable issuer containing no secret data, keep production clocks synchronized through NTP, and back up `APP_KEY`:
+public TOTP secrets use its encrypted cast. Recovery codes are shown only at issuance and stored as bcrypt hashes.
+These settings apply only to LAAC portal identities and never read or write a game-engine `accounts.secret`.
+
+The Recovery Key (`RK1-...`) reset flow remains pending for `PUBLIC_TWO_FACTOR_RESET_DELAY_MINUTES` and sends a
+cancellation link to the account mailbox. It depends on both correctly configured mail delivery and the normal
+recovery-key lookup HMAC key ring. Run Laravel Scheduler continuously; it invokes
+`accounts:activate-pending-two-factor-resets` according to `PUBLIC_TWO_FACTOR_RESET_SCHEDULE`. The command processes a
+bounded batch and returns failure when any row fails so monitoring can alert an operator. Reset activation clears the
+factor and revokes every public session.
+
+After changing these values in a cached deployment, rebuild configuration cache and restart PHP-FPM, scheduler, and
+long-running workers together. System Status reports invalid configuration without exposing issuer or secret material.
+
 ## Pre-production Privacy and Cookie TODO
 
 LAAC does not currently need a consent-management popup solely because it uses cookies. The current application

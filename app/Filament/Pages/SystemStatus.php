@@ -7,8 +7,11 @@ namespace App\Filament\Pages;
 use App\Application\Account\RecoveryKeyLookupConfiguration;
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Auth\AdminTwoFactorConfiguration;
+use App\Application\Auth\PublicTwoFactorConfiguration;
 use App\Domain\Auth\AdminPermissionKey;
+use App\Domain\Auth\PublicUserStatus;
 use App\Models\AdminUser;
+use App\Models\User;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
@@ -16,6 +19,7 @@ use Filament\Schemas\Schema;
 use InvalidArgumentException;
 use UnitEnum;
 
+/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
 class SystemStatus extends Page
 {
     protected static ?string $navigationLabel = 'System Status';
@@ -45,6 +49,7 @@ class SystemStatus extends Page
     {
         $lookupIsReady = $this->recoveryKeyLookupIsConfigured();
         $adminTwoFactorStatus = $this->adminTwoFactorStatus();
+        $publicMfaStatus = $this->publicTwoFactorStatus();
 
         return $schema
             ->components([
@@ -75,6 +80,13 @@ class SystemStatus extends Page
                             ->badge()
                             ->color($adminTwoFactorStatus['color']),
                         Text::make($adminTwoFactorStatus['description']),
+                    ]),
+                Section::make('Public-user two-factor authentication')
+                    ->schema([
+                        Text::make('Public TOTP: '.$publicMfaStatus['label'])
+                            ->badge()
+                            ->color($publicMfaStatus['color']),
+                        Text::make($publicMfaStatus['description']),
                     ]),
             ]);
     }
@@ -138,6 +150,52 @@ class SystemStatus extends Page
             'description' => $unenrolledCount === 0
                 ? 'Every admin identity has configured authenticator-app MFA.'
                 : "{$unenrolledCount} admin identity or identities must enroll at their next successful login.",
+        ];
+    }
+
+    /** @return array{label: string, color: 'danger'|'success'|'warning', description: string} */
+    private function publicTwoFactorStatus(): array
+    {
+        $configuration = app(PublicTwoFactorConfiguration::class);
+
+        try {
+            $configuration->ensureIsValid();
+        } catch (InvalidArgumentException) {
+            return [
+                'label' => 'misconfigured',
+                'color' => 'danger',
+                'description' => 'Public-user MFA is unavailable until its environment configuration is corrected.',
+            ];
+        }
+
+        if (! $configuration->enabled()) {
+            return [
+                'label' => 'globally disabled',
+                'color' => 'warning',
+                'description' => 'Stored public-user TOTP enrollments are inactive and public logins use only passwords.',
+            ];
+        }
+
+        if (! $configuration->required()) {
+            return [
+                'label' => 'enabled, optional',
+                'color' => 'warning',
+                'description' => 'Public users may enroll from Account Security, but enrollment is not enforced.',
+            ];
+        }
+
+        $unenrolledCount = User::query()
+            ->where('status', PublicUserStatus::Active)
+            ->whereNotNull('email_verified_at')
+            ->whereNull('two_factor_secret')
+            ->count();
+
+        return [
+            'label' => $unenrolledCount === 0 ? 'required, fully enrolled' : 'required, enrollment pending',
+            'color' => $unenrolledCount === 0 ? 'success' : 'warning',
+            'description' => $unenrolledCount === 0
+                ? 'Every public identity has configured authenticator-app MFA.'
+                : "{$unenrolledCount} public identity or identities must enroll before using protected account pages.",
         ];
     }
 }

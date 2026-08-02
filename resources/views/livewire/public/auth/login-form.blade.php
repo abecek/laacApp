@@ -38,6 +38,53 @@
         </div>
     @endif
 
+    @if ($needsTwoFactor)
+        <form class="mt-6 space-y-5" wire:submit="verifyTwoFactor">
+            <div class="rounded border border-stone-700 bg-stone-900/70 p-4 text-sm text-stone-300">
+                {{ __('Open your authenticator app and enter the current 6-digit code. Authenticator apps do not send a push notification for TOTP.') }}
+            </div>
+
+            <label class="block text-sm">
+                <span class="font-semibold text-stone-200">
+                    {{ $useRecoveryCode ? __('Two-factor recovery code') : __('Authentication code') }}
+                </span>
+                <input
+                    class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
+                        outline-none transition focus:border-amber-300"
+                    type="text"
+                    wire:model="twoFactorCode"
+                    autocomplete="one-time-code"
+                    inputmode="{{ $useRecoveryCode ? 'text' : 'numeric' }}"
+                >
+                @error('twoFactorCode')
+                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                @enderror
+            </label>
+
+            <div class="flex flex-wrap items-center gap-3">
+                <button
+                    class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
+                        transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+                    type="submit"
+                    wire:loading.attr="disabled"
+                >
+                    {{ __('Verify and sign in') }}
+                </button>
+                <button class="text-sm text-amber-300 underline" type="button" wire:click="toggleTwoFactorMethod">
+                    {{ $useRecoveryCode ? __('Use authenticator code') : __('Use a recovery code') }}
+                </button>
+                <button class="text-sm text-stone-400 underline" type="button" wire:click="cancelTwoFactor">
+                    {{ __('Back to password login') }}
+                </button>
+            </div>
+
+            <p class="text-sm text-stone-400">
+                <a class="text-amber-300 underline hover:text-amber-200" href="{{ public_route('two-factor.recovery.show') }}">
+                    {{ __('Lost your authenticator and recovery codes?') }}
+                </a>
+            </p>
+        </form>
+    @else
     <form class="mt-6 space-y-5" wire:submit="login">
         <label class="block text-sm">
             <span class="font-semibold text-stone-200">{{ $identifierLabel }}</span>
@@ -102,6 +149,7 @@
             </span>
         </div>
     </form>
+    @endif
 
     @if ($needsAgreements)
         <div

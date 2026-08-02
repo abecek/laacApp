@@ -30,6 +30,8 @@ class EnsurePublicUserIsActive
         'account.email.security.store',
         'support.thread.show',
         'support.thread.attachments.preview',
+        'two-factor.recovery.cancel.show',
+        'two-factor.recovery.cancel.store',
     ];
 
     /**

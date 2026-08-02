@@ -9,8 +9,9 @@ email confirmation, and guest password reset. Milestone 5.7/5.8 adds public `Ser
 Milestone 5.9/5.10 added versioned required agreement storage and the post-login agreement gate. Milestone 5.8 extended
 that foundation with modal review enforcement and required/optional agreement grouping. Later milestones added the
 Filament admin boundary, support ticket handling, recovery-key lifecycle and emergency email change, security reports,
-external-security-reporter isolation, manual suspension, and optional Cloudflare Turnstile. CAPTCHA, 2FA, automatic
-security holds, and real TFS account synchronization are still not implemented.
+external-security-reporter isolation, manual suspension, optional Cloudflare Turnstile, and independent admin/public
+authenticator-app MFA. CAPTCHA, automatic security holds, and real TFS account synchronization are still not
+implemented.
 
 ## Identity Boundaries
 
@@ -187,13 +188,13 @@ and shows only application-side account information:
 - country code
 - email verification state
 - TFS account placeholder
-- 2FA placeholder
+- public TOTP status and setup link
 - recovery-key status and security links
 - profile management link
 - password management link
 
-The dashboard links to profile editing, password management, and account security. TFS account creation, 2FA setup, and
-full recovery-key account takeover recovery are intentionally not implemented yet.
+The dashboard links to profile editing, password management, account security, and public TOTP setup. TFS account
+creation and full recovery-key account takeover recovery are intentionally not implemented yet.
 
 ## Public Account Profile
 
@@ -392,22 +393,40 @@ Both public users and admin users include:
 - `two_factor_secret`
 - `two_factor_recovery_codes`
 
-Admin identities use Filament's authenticator-app provider and standard TOTP. Enrollment, challenge, recovery codes,
-self-service disablement, and required enrollment are scoped to the `admin` guard. `two_factor_secret` is encrypted
-with `APP_KEY`; `two_factor_recovery_codes` contains bcrypt hashes only; and both fields are hidden from serialization.
-The enabled and confirmed timestamps are written only after the first TOTP code is verified.
+Both identity types use standard provider-neutral TOTP. Google Authenticator, Microsoft Authenticator, Aegis, 2FAS,
+and other compatible applications calculate codes locally from the same `otpauth` QR; LAAC does not depend on an
+account or paid service at an authenticator vendor. Admin enrollment uses Filament, while public enrollment and
+challenge are owned by LAAC and scoped to the `web` guard.
+
+`two_factor_secret` is encrypted with `APP_KEY`; `two_factor_recovery_codes` contains bcrypt hashes only; and both
+fields are hidden from serialization. Enrollment is persisted only after a valid first TOTP code. Accepted public
+TOTP time steps are stored in `two_factor_last_verified_timestep` under a row lock, preventing reuse of the same code.
+Public recovery codes are bounded, bcrypt-verified under a row lock, and consumed once.
 
 The global `ADMIN_TWO_FACTOR_ENABLED` setting controls whether the admin provider participates in authentication.
-`ADMIN_TWO_FACTOR_REQUIRED` forces every admin, including superadmins, to enroll before accessing panel pages. These
-settings are deliberately admin-specific so a future public-user implementation can have an independent rollout and
-policy.
+`ADMIN_TWO_FACTOR_REQUIRED` forces every admin, including superadmins, to enroll before accessing panel pages. The
+separate `PUBLIC_TWO_FACTOR_ENABLED` and `PUBLIC_TWO_FACTOR_REQUIRED` settings provide an independent public rollout.
+Required mode redirects an authenticated but unenrolled public user to `/account/two-factor` before protected account
+and support pages are available. Disabling either global switch bypasses its challenges without deleting stored
+enrollments and must be treated as an explicit reduction in authentication strength.
 
 Changing admin MFA state increments `auth_session_version`. The current self-service session refreshes its guard-scoped
 marker while every other admin session is revoked. The shared public identity and its session marker are not changed.
 An emergency CLI reset revokes every session belonging to the target administrator.
 
-Public-user 2FA remains unimplemented. The prepared public columns do not affect public login and must not be confused
-with game-engine authentication secrets such as TFS `accounts.secret`.
+Changing public MFA state increments the public `auth_session_version`. Self-service enrollment, recovery-code
+regeneration, and optional disablement retain the acting public session while revoking other public sessions. Neither
+public nor admin MFA changes affect a concurrently authenticated identity on the other guard.
+
+If a public user loses the authenticator and all TOTP recovery codes, the account Recovery Key (`RK1-...`) can request
+a reset. The current authenticator remains active during the default 15-minute delay, and a hashed-token email link can
+cancel the request. The scheduled reset clears TOTP state and revokes every public session. This reuses the account
+Recovery Key as authorization but does not change its format or rotate it. An admin with the dedicated
+`public.users.two_factor.reset` permission may instead perform an immediate reset for one user while public MFA is
+globally enabled; the operation is audited and the user is notified.
+
+Portal TOTP is deliberately independent from game-engine authentication secrets such as TFS `accounts.secret`.
+Nothing in this flow reads, writes, or projects a two-factor value to the game database.
 
 ## Recovery Key Management
 
@@ -424,9 +443,8 @@ Recovery keys are separate from email password-reset links. The guest emergency 
 without turning them into a general password-reset or full account-takeover mechanism.
 
 The public account security page is available at `/account/security`. It requires the public `web` guard and the
-required-agreement gate. The page shows recovery-key status, pending delayed-change status, recent login history, and a
-password-management link. It also links to the authenticated email-change workflow described below. 2FA remains
-intentionally out of scope for this milestone.
+required-agreement gate. The page shows recovery-key status, pending delayed-change status, recent login history, and
+links to password, email, and public TOTP management.
 
 ## Authenticated Email Change
 

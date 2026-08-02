@@ -40,6 +40,19 @@ not challenged. It must be treated as a temporary emergency/maintenance reductio
 `ADMIN_TWO_FACTOR_REQUIRED=true` forces every administrator, including superadmins, to enroll before reaching panel
 pages while the global provider is enabled.
 
+Public-user TOTP has separate `PUBLIC_TWO_FACTOR_ENABLED` and `PUBLIC_TWO_FACTOR_REQUIRED` controls and never maps to
+the game database. Password verification creates only a short-lived pending challenge; authentication is completed
+after a current, non-replayed TOTP or a single-use bcrypt-hashed recovery code. Session identity is rotated both when
+entering the second-factor boundary and after completing it. Enrollment and management secrets remain scoped to the
+public guard's session keys.
+
+The account Recovery Key (`RK1-...`) can authorize a delayed public-TOTP reset when the authenticator and TOTP recovery
+codes are both lost. The request is rate-limited, consumes the normal Recovery Key usage cooldown, remains cancellable
+through a SHA-256-hashed email token, and defaults to a 15-minute delay. Activation removes the TOTP secret and recovery
+codes and increments `auth_session_version`. An immediate admin reset requires the distinct
+`public.users.two_factor.reset` permission, is visible only while public MFA is globally enabled, and writes both file
+and database audit events.
+
 Recovery keys are formatted `RK1-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX` from the reduced alphabet
 `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, which excludes
 visually ambiguous characters.

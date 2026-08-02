@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Auth;
 
 use App\Application\Account\AccountActivityLogger;
+use App\Application\Auth\Data\PublicLoginResult;
 use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
 use App\Application\Auth\Exceptions\PublicLoginAgreementRequiredException;
 use App\Application\Auth\Exceptions\PublicLoginFailedException;
@@ -13,10 +14,7 @@ use App\Application\Auth\Exceptions\PublicLoginSuspendedException;
 use App\Application\Consent\RequiredAgreementResolver;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
-use Illuminate\Contracts\Auth\Factory as AuthFactory;
-use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Contracts\Hashing\Hasher;
-use LogicException;
 
 /**
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
@@ -27,13 +25,14 @@ class LoginPublicUser
      * Coordinate public login without exposing auth internals to Livewire or controllers.
      */
     public function __construct(
-        private readonly AuthFactory $authFactory,
         private readonly Hasher $hasher,
         private readonly PublicAuthConfiguration $authConfig,
         private readonly PublicAuthRateLimiter $rateLimiter,
-        private readonly RecordPublicUserLoginEvent $loginEvents,
         private readonly AccountActivityLogger $accountLogger,
         private readonly RequiredAgreementResolver $agreementResolver,
+        private readonly PublicTwoFactorConfiguration $mfaConfig,
+        private readonly PendingPublicTwoFactorChallenge $pendingMfa,
+        private readonly CompletePublicUserLogin $completeLogin,
     ) {}
 
     /**
@@ -45,8 +44,12 @@ class LoginPublicUser
      * @throws PublicLoginPendingVerificationException
      * @throws PublicLoginSuspendedException
      */
-    public function login(string $identifier, string $password, ?string $ipAddress, ?string $userAgent): User
-    {
+    public function login(
+        string $identifier,
+        string $password,
+        ?string $ipAddress,
+        ?string $userAgent,
+    ): PublicLoginResult {
         $this->rateLimiter->ensureLoginIsAllowed($ipAddress, $identifier);
 
         $user = $this->findUser($identifier);
@@ -79,13 +82,15 @@ class LoginPublicUser
             throw new PublicLoginAgreementRequiredException($user);
         }
 
-        $this->webGuard()->login($user);
-        session()->put(AuthSessionVersion::PUBLIC_SESSION_KEY, (int) $user->auth_session_version);
-        $this->rateLimiter->clearFailedLoginAttempts($ipAddress, $identifier);
-        $this->loginEvents->record($user, $ipAddress, $userAgent);
-        $this->accountLogger->publicLoginSucceeded($user, $ipAddress);
+        if ($this->mfaConfig->enabled() && $user->hasPublicTwoFactorAuthentication()) {
+            $this->pendingMfa->begin($user, $identifier);
 
-        return $user;
+            return new PublicLoginResult($user, requiresTwoFactor: true);
+        }
+
+        $this->completeLogin->complete($user, $identifier, $ipAddress, $userAgent);
+
+        return new PublicLoginResult($user, requiresTwoFactor: false);
     }
 
     /**
@@ -153,19 +158,5 @@ class LoginPublicUser
         $this->accountLogger->publicLoginRejected($identifier, $reason, $ipAddress);
 
         throw new PublicLoginFailedException;
-    }
-
-    /**
-     * Resolve the public session guard and fail loudly if the guard is misconfigured.
-     */
-    private function webGuard(): StatefulGuard
-    {
-        $guard = $this->authFactory->guard('web');
-
-        if (! $guard instanceof StatefulGuard) {
-            throw new LogicException('The public web guard must be a stateful session guard.');
-        }
-
-        return $guard;
     }
 }

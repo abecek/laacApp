@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Public\Account;
 
 use App\Application\Auth\PublicAuthConfiguration;
+use App\Application\Auth\PublicTwoFactorConfiguration;
 use App\Application\Theme\ResolveThemeView;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
@@ -27,6 +28,7 @@ final class PublicAccountSecurityController extends PublicThemeController
         Request $request,
         ResolveThemeView $themeViews,
         PublicAuthConfiguration $authConfig,
+        PublicTwoFactorConfiguration $mfaConfig,
     ): View {
         /** @var User $user */
         $user = $request->user();
@@ -40,6 +42,7 @@ final class PublicAccountSecurityController extends PublicThemeController
             'loginHistoryEnabled' => $authConfig->publicLoginHistoryEnabled(),
             'recoveryKeyChangeMode' => $authConfig->recoveryKeyChangeMode(),
             'emailChangeEnabled' => $authConfig->emailChangeEnabled(),
+            'publicTwoFactorEnabled' => $mfaConfig->enabled(),
         ]);
     }
 

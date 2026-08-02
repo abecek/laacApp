@@ -8,6 +8,7 @@ use App\Application\Account\Events\PublicUserRegistered;
 use App\Application\Auth\AdminTwoFactorConfiguration;
 use App\Application\Auth\Listeners\RecordAdminUserLoginEvent;
 use App\Application\Auth\Listeners\SendPublicUserEmailVerificationListener;
+use App\Application\Auth\PublicTwoFactorConfiguration;
 use App\Application\Content\ContentMediaConfiguration;
 use App\Application\Content\Events\ContentEntryPublished;
 use App\Application\Content\Listeners\InvalidateNavigationCache;
@@ -24,6 +25,7 @@ use App\Domain\Security\HumanChallengeVerifierInterface;
 use App\Domain\Theme\ThemeViewResolverInterface;
 use App\Filament\Auth\AdminLogoutController;
 use App\Http\Middleware\AuthenticatePublicSession;
+use App\Http\Middleware\EnsurePublicTwoFactorEnrolled;
 use App\Http\Middleware\EnsurePublicUserIsActive;
 use App\Http\Middleware\SetPublicLocale;
 use App\Infrastructure\Content\AgreementMediaReferenceSource;
@@ -103,11 +105,13 @@ class AppServiceProvider extends ServiceProvider
         ContentSecurityPolicyConfiguration $cspConfiguration,
         SecurityOperationsLogConfiguration $securityLogConfig,
         AdminTwoFactorConfiguration $adminMfaConfig,
+        PublicTwoFactorConfiguration $publicMfaConfig,
     ): void {
         $requestTrust->ensureIsValid();
         $cspConfiguration->ensureIsValid();
         $securityLogConfig->ensureIsValid();
         $adminMfaConfig->ensureIsValid();
+        $publicMfaConfig->ensureIsValid();
 
         RateLimiter::for(
             'csp-reports',
@@ -119,6 +123,7 @@ class AppServiceProvider extends ServiceProvider
         Livewire::addPersistentMiddleware([
             AuthenticatePublicSession::class,
             EnsurePublicUserIsActive::class,
+            EnsurePublicTwoFactorEnrolled::class,
             SetPublicLocale::class,
         ]);
 

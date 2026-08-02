@@ -2,8 +2,9 @@
 
 Public registration is connected to the public theme through Livewire and includes email verification, neutral resend,
 backend rate limiting, login/logout, account management, recovery-key lifecycle, emergency email change, optional
-Cloudflare Turnstile protection, and authenticated email change. It is not yet a complete production auth system
-because 2FA, full recovery-key account recovery, and real TFS provisioning are not implemented.
+Cloudflare Turnstile protection, authenticated email change, and public authenticator-app TOTP. It is not yet a
+complete production auth system because full recovery-key account recovery and real TFS provisioning are not
+implemented.
 
 ## Implemented
 

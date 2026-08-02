@@ -24,6 +24,7 @@ use App\Http\Controllers\Public\Account\PublicAgreementPreferenceController;
 use App\Http\Controllers\Public\Account\PublicPasswordChangeController;
 use App\Http\Controllers\Public\Account\PublicPasswordChangeShowController;
 use App\Http\Controllers\Public\Account\PublicRecoveryKeyChangeReportController;
+use App\Http\Controllers\Public\Account\PublicTwoFactorSetupController;
 use App\Http\Controllers\Public\Auth\PublicEmailChangeConfirmController;
 use App\Http\Controllers\Public\Auth\PublicEmailChangeConfirmShowController;
 use App\Http\Controllers\Public\Auth\PublicEmailChangeSecurityController;
@@ -37,6 +38,8 @@ use App\Http\Controllers\Public\Auth\PublicPasswordResetController;
 use App\Http\Controllers\Public\Auth\PublicPasswordResetShowController;
 use App\Http\Controllers\Public\Auth\PublicRecoveryKeyEmailChangeController;
 use App\Http\Controllers\Public\Auth\PublicRegisterController;
+use App\Http\Controllers\Public\Auth\PublicTwoFactorRecoveryController;
+use App\Http\Controllers\Public\Auth\PublicTwoFactorResetCancellationController;
 use App\Http\Controllers\Public\Content\PublicChangelogIndexController;
 use App\Http\Controllers\Public\Content\PublicChangelogShowController;
 use App\Http\Controllers\Public\Content\PublicCmsPageController;
@@ -53,6 +56,7 @@ use App\Http\Controllers\Security\CspViolationReportController;
 use App\Http\Middleware\AuthenticateAdminSession;
 use App\Http\Middleware\AuthenticatePublicSession;
 use App\Http\Middleware\EnsureAdminSessionIsCurrent;
+use App\Http\Middleware\EnsurePublicTwoFactorEnrolled;
 use App\Http\Middleware\EnsurePublicUserIsActive;
 use App\Http\Middleware\EnsureRequiredAgreementsAccepted;
 use App\Http\Middleware\SetPublicLocale;
@@ -131,6 +135,17 @@ $registerPublicRoutes = static function (): void {
     Route::get('/recovery-key/change-email', PublicRecoveryKeyEmailChangeController::class)
         ->middleware('guest')
         ->name('recovery-key.email-change.show');
+    Route::get('/two-factor/recovery', PublicTwoFactorRecoveryController::class)
+        ->middleware('guest')
+        ->name('two-factor.recovery.show');
+    Route::get(
+        '/two-factor/recovery/{resetRequest}/cancel/{token}',
+        [PublicTwoFactorResetCancellationController::class, 'show'],
+    )->name('two-factor.recovery.cancel.show');
+    Route::post(
+        '/two-factor/recovery/{resetRequest}/cancel/{token}',
+        [PublicTwoFactorResetCancellationController::class, 'store'],
+    )->name('two-factor.recovery.cancel.store');
     Route::get(
         '/recovery-key/change/{changeRequest}/report/{token}',
         [PublicRecoveryKeyChangeReportController::class, 'showWithToken'],
@@ -180,32 +195,35 @@ $registerPublicRoutes = static function (): void {
         ->name('verification.verify');
 
     // Authenticated public account area.
-    Route::get('/account', PublicAccountDashboardController::class)
+    Route::get('/account/two-factor', PublicTwoFactorSetupController::class)
         ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->name('account.two-factor.setup');
+    Route::get('/account', PublicAccountDashboardController::class)
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.dashboard');
     Route::get('/account/profile', PublicAccountProfileController::class)
-        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.profile.edit');
     Route::get('/account/password', PublicAccountPasswordController::class)
-        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.password.edit');
     Route::get('/account/security/email', PublicAccountEmailController::class)
-        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.email.edit');
     Route::get('/account/security', PublicAccountSecurityController::class)
-        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.security');
     Route::post(
         '/account/security/recovery-key-change/{changeRequest}/report',
         [PublicRecoveryKeyChangeReportController::class, 'store'],
     )
-        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.security.recovery-key-change.report');
     Route::get(
         '/account/security/recovery-key-change/{changeRequest}/report',
         [PublicRecoveryKeyChangeReportController::class, 'show'],
     )
-        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.security.recovery-key-change.report.show');
     Route::get('/account/agreements', PublicAccountAgreementController::class)
         ->middleware('auth')
@@ -214,27 +232,27 @@ $registerPublicRoutes = static function (): void {
         ->middleware('auth')
         ->name('account.agreements.accept');
     Route::get('/account/agreement-preferences', PublicAgreementPreferenceController::class)
-        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.agreement-preferences');
 
     // Authenticated public support area.
     Route::get('/account/support', PublicAccountSupportIndexController::class)
-        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.support.index');
     Route::get('/account/support/create', PublicAccountSupportCreateController::class)
-        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.support.create');
     Route::get(
         '/account/support/attachments/{attachment}/preview',
         PublicAccountSupportAttachmentPreviewController::class,
     )
-        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.support.attachments.preview');
     Route::get(
         '/account/support/{ticket}',
         PublicAccountSupportShowController::class,
     )
-        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.support.show');
 
     Route::get('/pages/{slug}', PublicCmsPageController::class)

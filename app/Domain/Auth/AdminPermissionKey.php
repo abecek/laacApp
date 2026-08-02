@@ -23,6 +23,7 @@ enum AdminPermissionKey: string
     case PublicUsersModerate = 'public.users.moderate';
     case PublicUsersStatusSuspend = 'public.users.status.suspend';
     case PublicUsersRecoveryKeyChangesStop = 'public.users.recovery_key_changes.stop';
+    case PublicUsersTwoFactorReset = 'public.users.two_factor.reset';
     case SupportTicketsView = 'support.tickets.view';
     case SupportTicketsUpdate = 'support.tickets.update';
     case SupportTicketsReply = 'support.tickets.reply';

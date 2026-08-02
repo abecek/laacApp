@@ -10,6 +10,7 @@ use Illuminate\Cache\RateLimiter;
 
 /**
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ * @SuppressWarnings("PHPMD.TooManyMethods")
  */
 class PublicAuthRateLimiter
 {
@@ -18,6 +19,7 @@ class PublicAuthRateLimiter
      */
     public function __construct(
         private readonly PublicAuthConfiguration $authConfig,
+        private readonly PublicTwoFactorConfiguration $twoFactorConfig,
         private readonly RateLimiter $rateLimiter,
         private readonly RecoveryKeyLookupDigester $recoveryKeyDigester,
     ) {}
@@ -84,6 +86,48 @@ class PublicAuthRateLimiter
     public function clearFailedLoginAttempts(?string $ipAddress, string $identifier): void
     {
         $this->rateLimiter->clear($this->loginKey($ipAddress, $identifier));
+    }
+
+    /**
+     * Count public MFA challenge attempts independently from password failures.
+     *
+     * @throws PublicAuthRateLimitExceededException
+     */
+    public function hitTwoFactorChallenge(int $userId, ?string $ipAddress): void
+    {
+        $this->hit(
+            $this->twoFactorChallengeKey($userId, $ipAddress),
+            $this->twoFactorConfig->challengeAttempts(),
+            $this->twoFactorConfig->challengeTtlMinutes() * 60,
+        );
+    }
+
+    public function clearTwoFactorChallengeAttempts(int $userId, ?string $ipAddress): void
+    {
+        $this->rateLimiter->clear($this->twoFactorChallengeKey($userId, $ipAddress));
+    }
+
+    /**
+     * Bound anonymous recovery-key reset attempts by source and submitted credential fingerprint.
+     *
+     * @throws PublicAuthRateLimitExceededException
+     */
+    public function hitTwoFactorReset(?string $ipAddress, string $recoveryKey): void
+    {
+        $this->hit(
+            'public-auth:two-factor-reset-source:'.($ipAddress ?: 'unknown'),
+            $this->twoFactorConfig->resetAttempts(),
+            $this->twoFactorConfig->resetDecaySeconds(),
+        );
+        $this->hit(
+            sprintf(
+                'public-auth:two-factor-reset:%s:%s',
+                $ipAddress ?: 'unknown',
+                $this->recoveryKeyDigester->rateLimitFingerprint($recoveryKey),
+            ),
+            $this->twoFactorConfig->resetAttempts(),
+            $this->twoFactorConfig->resetDecaySeconds(),
+        );
     }
 
     /**
@@ -235,6 +279,11 @@ class PublicAuthRateLimiter
             $ipAddress ?: 'unknown',
             hash('sha256', strtolower(trim($identifier))),
         );
+    }
+
+    private function twoFactorChallengeKey(int $userId, ?string $ipAddress): string
+    {
+        return sprintf('public-auth:two-factor-challenge:%d:%s', $userId, $ipAddress ?: 'unknown');
     }
 
     /**

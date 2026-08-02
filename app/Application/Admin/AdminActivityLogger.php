@@ -7,6 +7,7 @@ namespace App\Application\Admin;
 use App\Application\Logging\Abstracts\DomainActivityLogger;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminRole;
+use App\Models\User;
 
 /**
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
@@ -183,6 +184,14 @@ class AdminActivityLogger extends DomainActivityLogger
         $this->info('admin_user.two_factor_emergency_reset', [
             ...$this->adminUserContext($adminUser),
             'source' => 'cli',
+        ]);
+    }
+
+    public function publicUserTwoFactorReset(AdminUser $actor, User $target): void
+    {
+        $this->info('public_user.two_factor_reset', [
+            'actor' => $this->adminUserContext($actor),
+            'targetPublicUserId' => $target->getKey(),
         ]);
     }
 

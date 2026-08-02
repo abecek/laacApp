@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Application\Content\ContentOperationsLogger;
 use App\Application\Content\Exceptions\PublicPostNotFoundException;
 use App\Application\Security\HttpRequestTrustConfiguration;
+use App\Console\Commands\Account\ActivatePendingPublicTwoFactorResetsCommand;
 use App\Console\Commands\Account\ActivatePendingRecoveryKeyChangesCommand;
 use App\Console\Commands\Account\GenerateRecoveryKeyLookupSecretCommand;
 use App\Console\Commands\Admin\CreateAdminUserCommand;
@@ -36,6 +37,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands([
         ActivatePendingRecoveryKeyChangesCommand::class,
+        ActivatePendingPublicTwoFactorResetsCommand::class,
         GenerateRecoveryKeyLookupSecretCommand::class,
         CreateAdminUserCommand::class,
         DisableAdminTwoFactorCommand::class,

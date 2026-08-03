@@ -1,9 +1,9 @@
 # Admin Panel and ACL
 
-Milestone 6.0 introduced the Filament admin foundation. Subsequent milestones added admin-user invitations,
-role/permission management, public-user inspection and moderation, support ticket administration, recovery-key change
-cancellation, manual public-account suspension, admin TOTP, and localized News/Changelog content editing. Settings UI, direct
-recovery-key disclosure or replacement, and game database administration remain outside the current scope.
+The Filament admin foundation includes admin-user invitations, role/permission management, public-user inspection and
+moderation, support ticket administration, recovery-key change cancellation, manual public-account suspension, admin
+TOTP, localized content editing, and safe game-database connection diagnostics. Settings UI, direct recovery-key
+disclosure or replacement, and game database record administration remain outside the current scope.
 
 ## Panel Path
 
@@ -308,8 +308,8 @@ tokens, raw email addresses, or game database data.
 
 ## System Status Page
 
-Milestone 6.1 adds `/{ADMIN_PANEL_PATH}/system-status` as the first non-dashboard protected admin page; the default
-path is `/admin/system-status`. It is guarded by `system.status.view`. In addition to basic application/runtime status,
+`/{ADMIN_PANEL_PATH}/system-status` is a protected technical status page; its default path is
+`/admin/system-status`. It is guarded by `system.status.view`. In addition to basic application/runtime status,
 it reports whether recovery-key lookup is configured. A misconfigured lookup secret keeps recovery-key generation,
 change, and use unavailable, while unrelated application and maintenance operations continue to work. The page never
 displays lookup-key identifiers, secret material, or detailed validation errors.
@@ -317,6 +317,14 @@ displays lookup-key identifiers, secret material, or detailed validation errors.
 It also reports admin and public-user TOTP separately as misconfigured, globally disabled, enabled and optional,
 required with enrollment pending, or required and fully enrolled. It exposes policy state and aggregate counts only,
 never issuer values, secrets, QR payloads, current codes, or recovery-code hashes.
+
+The Game Database section validates whether direct or SSH-tunnel transport configuration is complete without opening a
+connection on every page view. A super admin can run **Test SSH tunnel** when SSH is selected and **Test game DB
+connection** in either mode. Other admins with `system.status.view` can read status but cannot see or invoke these
+actions. The actions use the server's existing configuration only, have a per-admin cooldown, and never accept host or
+credential input. Results expose a safe category and duration rather than hosts, usernames, secret-file paths, DSNs,
+or raw exceptions. Each attempt creates a `game_database.ssh_tunnel.tested` or
+`game_database.connection.tested` immutable audit event.
 
 ## Admin Panel Theme
 

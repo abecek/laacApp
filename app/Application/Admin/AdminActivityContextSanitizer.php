@@ -48,6 +48,10 @@ class AdminActivityContextSanitizer
         'usage_count',
         'album_count',
         'affected_asset_count',
+        'result',
+        'transport',
+        'failure_category',
+        'duration_ms',
     ];
 
     /**

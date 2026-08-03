@@ -15,3 +15,6 @@ bootstrap/cache/*
 public/build
 public/hot
 .docker/local-tls
+.docker/game-db-ssh
+.laac-secrets
+*.swp

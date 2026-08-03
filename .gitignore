@@ -1,5 +1,6 @@
 *:Zone.Identifier
 *.log
+*.swp
 .DS_Store
 .env
 .env.backup
@@ -8,6 +9,8 @@
 .phpunit.result.cache
 /.codex
 /.docker/local-tls
+/.docker/game-db-ssh
+/.laac-secrets
 /.cursor/
 /.idea
 /.nova

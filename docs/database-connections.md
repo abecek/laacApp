@@ -28,6 +28,7 @@ Local defaults:
 
 ```dotenv
 GAME_DB_CONNECTION=mariadb
+GAME_DB_TRANSPORT=direct
 GAME_DB_HOST=game-db
 GAME_DB_PORT=3306
 GAME_DB_DATABASE=tfs
@@ -35,19 +36,15 @@ GAME_DB_USERNAME=tfs
 GAME_DB_PASSWORD=tfs
 ```
 
-## Remote or Staging Game Database
+## Transport
 
-Do not expose a production MariaDB server publicly for local development. Prefer an SSH tunnel:
+`GAME_DB_TRANSPORT=direct` supports the supplied local container, loopback/Unix-socket deployment on the game host,
+and operator-controlled private networks. `GAME_DB_TRANSPORT=ssh_tunnel` enables persistent public-key forwarding for
+a remote game database without exposing MariaDB to the Internet.
 
-```bash
-REMOTE_USER=ubuntu REMOTE_HOST=remote-staging-server LOCAL_PORT=3337 bin/open-game-db-tunnel.sh
-```
+In SSH mode, `GAME_DB_HOST` and `GAME_DB_PORT` describe the database as seen from the SSH server, matching the model
+used by desktop database clients. The local forwarding endpoint is owned by the tunnel runtime and is not a third
+user-facing database host.
 
-Then use:
-
-```dotenv
-GAME_DB_HOST=127.0.0.1
-GAME_DB_PORT=3337
-```
-
-Direct production game database access should not be the default local workflow.
+Private-key passphrases, strict host-key verification, Docker/systemd operation, admin/CLI diagnostics, and complete
+examples are documented in [Game Database Transport](game-database-transport.md).

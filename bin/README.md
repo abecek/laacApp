@@ -80,6 +80,14 @@ Run the frontend production build with `npm run build`.
 ## Docker Compose
 
 ```bash
+bin/compose ps
+bin/compose config
+```
+
+Run Docker Compose with the profile selected by `GAME_DB_TRANSPORT`. Direct mode enables the local `game-db`; SSH mode
+enables the persistent tunnel sidecar without sourcing or executing `.env`.
+
+```bash
 bin/up
 ```
 
@@ -99,6 +107,25 @@ Inspect the local certificate, install the previously skipped CA into the Window
 running HTTPS endpoint, or explicitly replace the project CA and leaf certificate. Normal starts use
 `bin/https ensure` internally and retain the current CA. Regeneration may require removing the previous LAAC CA from
 the Windows certificate store.
+
+## Game Database Diagnostics
+
+```bash
+bin/artisan game-db:ssh-test
+bin/artisan game-db:connection-test
+bin/artisan game-db:status
+```
+
+Test the persistent SSH forward, database authentication plus `SELECT 1`, or both relevant layers. Outputs are
+sanitized and never print hosts, usernames, passwords, secret-file paths, DSNs, or raw driver exceptions. See
+`docs/game-database-transport.md` for configuration.
+
+```bash
+bin/game-db-ssh-authorized-key PUBLIC_KEY_FILE DATABASE_HOST DATABASE_PORT
+```
+
+Render the server-side `authorized_keys` entry for a dedicated LAAC tunnel identity. The output permits port forwarding
+only to the literal database endpoint and leaves all other restrictions enabled.
 
 ```bash
 bin/start

@@ -80,7 +80,7 @@ the correlation context and global helpers.
 | House             | placeholder          | empty context directories                                    |
 | Server            | placeholder          | empty context directories                                    |
 | Configuration     | placeholder          | empty context directories                                    |
-| GameDatabase      | placeholder          | empty context directories                                    |
+| GameDatabase      | transport implemented| `Application/GameDatabase`, `Domain/GameDatabase`, `Infrastructure/GameDatabase` |
 
 News and Changelog have no business workflows of their own. They share the Content read model and public application
 services; their separate context directories are vestigial and are listed for removal in
@@ -164,6 +164,10 @@ Two connections, never crossed:
 
 - `app` — the default Laravel application database. Laravel migrations manage **only** this connection.
 - `game` — the TFS database. Access always goes through the configured connection and never hardcodes credentials.
+
+The `game` connection supports direct access or a persistent SSH forward. SSH process supervision and key handling
+remain infrastructure concerns; application use cases see only the configured Laravel connection and safe transport
+probes. See [Game database transport](game-database-transport.md).
 
 Future game database checks and upgrades belong in dedicated commands and patch directories such as
 `database/game/schema`, `database/game/patches`, and `database/game/seeds`. Normal Laravel migrations must not silently
@@ -251,7 +255,7 @@ three-line placeholder README. Planned cleanup:
   both features share the Content read model, so the directories are misleading rather than reserved.
 - **Remove** placeholder `README.md` files that only restate their layer's purpose. Keep a context README only when it
   documents something specific to that context.
-- **Keep** `Character`, `Guild`, `House`, `Server`, `Configuration`, and `GameDatabase` directories, which are genuine
-  reservations for planned milestones — but do not add further empty layer subdirectories for them.
+- **Keep** `Character`, `Guild`, `House`, `Server`, and `Configuration` directories as genuine reservations for planned
+  milestones. `GameDatabase` is no longer a placeholder and owns transport configuration and diagnostics.
 - **Remove** the orphaned empty `Application/Content/` directory at the project root, which is a leftover beside
   `app/` and is not part of any namespace.

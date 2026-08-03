@@ -8,12 +8,12 @@ use App\Models\User;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use PragmaRX\Google2FAQRCode\Exceptions\MissingQRCodeServiceException;
-use PragmaRX\Google2FAQRCode\Google2FA;
-use SensitiveParameter;
 use PragmaRX\Google2FA\Exceptions\IncompatibleWithGoogleAuthenticatorException;
 use PragmaRX\Google2FA\Exceptions\InvalidCharactersException;
 use PragmaRX\Google2FA\Exceptions\SecretKeyTooShortException;
+use PragmaRX\Google2FAQRCode\Exceptions\MissingQRCodeServiceException;
+use PragmaRX\Google2FAQRCode\Google2FA;
+use SensitiveParameter;
 
 /**
  * @SuppressWarnings("PHPMD.CyclomaticComplexity")
@@ -28,7 +28,6 @@ final readonly class PublicTwoFactorAuthenticator
     ) {}
 
     /**
-     * @return string
      * @throws IncompatibleWithGoogleAuthenticatorException
      * @throws InvalidCharactersException
      * @throws SecretKeyTooShortException

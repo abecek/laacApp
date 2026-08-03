@@ -1,3 +1,4 @@
 # Game Database Domain
 
-Future game database schema rules, safety checks, and domain contracts belong here.
+This context defines transport modes, sanitized diagnostic statuses/failure categories, and infrastructure-neutral
+probe contracts. It never owns SSH processes, Laravel database connections, credentials, or TFS-specific SQL.

@@ -32,6 +32,8 @@ enum AdminUserActivityType: string
     case PublicUserActivationResent = 'public_user.activation_resent';
     case PublicUserRecoveryKeyChangeCancelled = 'public_user.recovery_key_change_cancelled';
     case PublicUserTwoFactorReset = 'public_user.two_factor.reset';
+    case GameDatabaseSshTunnelTested = 'game_database.ssh_tunnel.tested';
+    case GameDatabaseConnectionTested = 'game_database.connection.tested';
     case SupportTicketViewed = 'support_ticket.viewed';
     case SupportTicketStatusChanged = 'support_ticket.status_changed';
     case SupportTicketAdminReplied = 'support_ticket.admin_replied';

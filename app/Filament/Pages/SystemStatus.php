@@ -8,10 +8,18 @@ use App\Application\Account\RecoveryKeyLookupConfiguration;
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Auth\AdminTwoFactorConfiguration;
 use App\Application\Auth\PublicTwoFactorConfiguration;
+use App\Application\GameDatabase\Data\GameDatabaseTestResult;
+use App\Application\GameDatabase\GameDatabaseConnectionConfiguration;
+use App\Application\GameDatabase\RunAdminGameDatabaseDiagnostic;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\PublicUserStatus;
+use App\Domain\GameDatabase\GameDatabaseTestStatus;
+use App\Domain\GameDatabase\GameDatabaseTransport;
 use App\Models\AdminUser;
 use App\Models\User;
+use Filament\Actions\Action;
+use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
@@ -50,6 +58,7 @@ class SystemStatus extends Page
         $lookupIsReady = $this->recoveryKeyLookupIsConfigured();
         $adminTwoFactorStatus = $this->adminTwoFactorStatus();
         $publicMfaStatus = $this->publicTwoFactorStatus();
+        $gameDatabaseStatus = $this->gameDatabaseConfigurationStatus();
 
         return $schema
             ->components([
@@ -63,6 +72,20 @@ class SystemStatus extends Page
                         Text::make('PHP: '.PHP_VERSION),
                         Text::make('Laravel: '.app()->version()),
                     ]),
+                Section::make('Game database')
+                    ->schema([
+                        Text::make('Transport: '.$gameDatabaseStatus['label'])
+                            ->badge()
+                            ->color($gameDatabaseStatus['color']),
+                        Text::make($gameDatabaseStatus['description']),
+                    ]),
+                Section::make('Admin two-factor authentication')
+                    ->schema([
+                        Text::make('Admin TOTP: '.$adminTwoFactorStatus['label'])
+                            ->badge()
+                            ->color($adminTwoFactorStatus['color']),
+                        Text::make($adminTwoFactorStatus['description']),
+                    ]),
                 Section::make('Account recovery')
                     ->schema([
                         Text::make(
@@ -74,13 +97,6 @@ class SystemStatus extends Page
                             ? 'Recovery-key generation, change, and use are available.'
                             : 'Recovery-key generation, change, and use are unavailable until the lookup secret is configured in .env and the configuration cache is rebuilt.'),
                     ]),
-                Section::make('Admin two-factor authentication')
-                    ->schema([
-                        Text::make('Admin TOTP: '.$adminTwoFactorStatus['label'])
-                            ->badge()
-                            ->color($adminTwoFactorStatus['color']),
-                        Text::make($adminTwoFactorStatus['description']),
-                    ]),
                 Section::make('Public-user two-factor authentication')
                     ->schema([
                         Text::make('Public TOTP: '.$publicMfaStatus['label'])
@@ -89,6 +105,25 @@ class SystemStatus extends Page
                         Text::make($publicMfaStatus['description']),
                     ]),
             ]);
+    }
+
+    /** @return array<Action> */
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('testGameDatabaseSshTunnel')
+                ->label('Test SSH tunnel')
+                ->visible(fn (): bool => $this->currentAdminIsSuperAdmin() && $this->sshTunnelIsSelected())
+                ->action(function (): void {
+                    $this->runGameDatabaseDiagnostic('ssh');
+                }),
+            Action::make('testGameDatabaseConnection')
+                ->label('Test game DB connection')
+                ->visible(fn (): bool => $this->currentAdminIsSuperAdmin())
+                ->action(function (): void {
+                    $this->runGameDatabaseDiagnostic('database');
+                }),
+        ];
     }
 
     /**
@@ -197,5 +232,87 @@ class SystemStatus extends Page
                 ? 'Every public identity has configured authenticator-app MFA.'
                 : "{$unenrolledCount} public identity or identities must enroll before using protected account pages.",
         ];
+    }
+
+    /** @return array{label: string, color: 'danger'|'success', description: string} */
+    private function gameDatabaseConfigurationStatus(): array
+    {
+        $configuration = app(GameDatabaseConnectionConfiguration::class);
+
+        try {
+            $configuration->ensureIsValid();
+            $transport = $configuration->transport();
+        } catch (InvalidArgumentException) {
+            return [
+                'label' => 'misconfigured',
+                'color' => 'danger',
+                'description' => 'Game database operations are unavailable until the environment configuration is corrected.',
+            ];
+        }
+
+        return [
+            'label' => $transport === GameDatabaseTransport::SshTunnel ? 'SSH tunnel configured' : 'direct configured',
+            'color' => 'success',
+            'description' => $transport === GameDatabaseTransport::SshTunnel
+                ? 'The persistent tunnel and database login can be tested separately by a super admin.'
+                : 'The game database is configured for direct access; SSH is not used.',
+        ];
+    }
+
+    private function currentAdminIsSuperAdmin(): bool
+    {
+        $adminUser = Filament::auth()->user();
+
+        return $adminUser instanceof AdminUser && $adminUser->isSuperAdmin();
+    }
+
+    private function sshTunnelIsSelected(): bool
+    {
+        try {
+            return app(GameDatabaseConnectionConfiguration::class)->transport()
+                === GameDatabaseTransport::SshTunnel;
+        } catch (InvalidArgumentException) {
+            return false;
+        }
+    }
+
+    /**
+     * Delegate privileged probes to the application layer and expose only its sanitized result.
+     */
+    private function runGameDatabaseDiagnostic(string $diagnostic): void
+    {
+        $adminUser = Filament::auth()->user();
+
+        if (! $adminUser instanceof AdminUser) {
+            return;
+        }
+
+        $runner = app(RunAdminGameDatabaseDiagnostic::class);
+        $result = $diagnostic === 'ssh'
+            ? $runner->testSshTunnel($adminUser)
+            : $runner->testDatabaseConnection($adminUser);
+
+        $this->sendGameDatabaseDiagnosticNotification($result);
+    }
+
+    private function sendGameDatabaseDiagnosticNotification(GameDatabaseTestResult $result): void
+    {
+        $notification = Notification::make()
+            ->title($result->status === GameDatabaseTestStatus::Successful ? 'Diagnostic passed' : 'Diagnostic result')
+            ->body($result->message);
+
+        if ($result->status === GameDatabaseTestStatus::Successful) {
+            $notification->success()->send();
+
+            return;
+        }
+
+        if ($result->status === GameDatabaseTestStatus::NotApplicable) {
+            $notification->warning()->send();
+
+            return;
+        }
+
+        $notification->danger()->send();
     }
 }

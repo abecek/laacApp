@@ -4,6 +4,21 @@ This document collects the security-relevant rules that individual feature docum
 be reviewed in one place. Feature behavior stays in [Auth model](auth-model.md), [Support](support.md),
 [Content](content.md), [Admin](admin.md), and [Human challenge](human-challenge.md).
 
+## Game Database Transport
+
+The game database can be reached directly on loopback, a Unix socket, or an operator-controlled private network. A
+remote installation without a VPN/VPC should use the persistent SSH tunnel so MariaDB does not need a public listener.
+The SSH sidecar uses public-key authentication, mandatory `known_hosts`, `ExitOnForwardFailure`, keepalives, and a
+loopback-only forwarded port. It receives no `APP_KEY` or application-database access.
+
+An encrypted SSH private key is unlocked through a passphrase file into a sidecar-local `ssh-agent`. Secret files live
+outside the repository bind mount and Docker build contexts; the supplied Compose wrapper rejects in-repository paths,
+and the sidecar rejects loose file modes.
+Neither key nor passphrase is passed to PHP, the database, process arguments, admin responses, or audit context. The
+sidecar runs with a read-only filesystem, no Linux capabilities, and `no-new-privileges`. Super-admin diagnostics probe
+the already-running forward and execute `SELECT 1`; they cannot replace connection parameters. See
+[Game Database Transport](game-database-transport.md) for deployment and key-rotation requirements.
+
 ## Identity Boundaries
 
 Two Laravel guards separate two populations that never share an account record:

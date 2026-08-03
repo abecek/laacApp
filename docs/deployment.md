@@ -59,7 +59,11 @@ S3-compatible or custom public disk. Saved content contains an asset UUID instea
 process can copy originals/variants and update their disk/path metadata without rewriting content. Keep the old storage
 available until that process has been verified, and do not enable physical cleanup during a migration.
 
-Game database credentials should be configured through environment variables and may point to a separate MariaDB server.
+Game database credentials stay in environment/deployment secrets. Same-host installations can use direct loopback or
+a Unix socket. Remote installations can use a private network/VPN or LAAC's persistent SSH tunnel with a private key,
+optional passphrase file, and strict host-key verification. See [Game Database Transport](game-database-transport.md)
+before enabling remote access. Keep SSH material outside the deployed application tree, use a dedicated server-side
+restricted key, and restart the tunnel plus all long-running PHP processes after rotating its secrets.
 
 ## Request Origin Trust
 

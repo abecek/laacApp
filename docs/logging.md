@@ -134,6 +134,11 @@ truncated. Content bodies are explicitly excluded from audit context. Admin MFA 
 operation and target identity; TOTP secrets, current codes, recovery codes, recovery-code hashes, and QR payloads are
 never accepted as context.
 
+Super-admin game database diagnostics use `game_database.ssh_tunnel.tested` and
+`game_database.connection.tested`. Their allowlisted context is limited to `result`, `transport`, `failure_category`,
+and `duration_ms`. SSH/database hosts, usernames, passwords, DSNs, secret-file paths, private keys, passphrases,
+`known_hosts`, and raw driver exceptions are excluded.
+
 When adding an audit event, add the key to the allowlist deliberately and keep the payload small enough to read in a
 grid column.
 

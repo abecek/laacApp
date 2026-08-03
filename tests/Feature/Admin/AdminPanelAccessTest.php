@@ -7,12 +7,14 @@ namespace Tests\Feature\Admin;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\AdminUserStatus;
+use App\Filament\Pages\SystemStatus;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
 use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class AdminPanelAccessTest extends TestCase
@@ -101,6 +103,32 @@ class AdminPanelAccessTest extends TestCase
             ->assertSee('Admin TOTP: globally disabled')
             ->assertSee('fi-color-warning', false)
             ->assertSee('Admin logins currently require only the primary credential.');
+    }
+
+    public function test_system_status_shows_game_database_diagnostics_only_to_a_super_admin(): void
+    {
+        $adminUser = $this->superAdmin();
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(SystemStatus::class)
+            ->assertActionHidden('testGameDatabaseSshTunnel')
+            ->assertActionVisible('testGameDatabaseConnection');
+
+        config()->set('game-database.transport', 'ssh_tunnel');
+
+        Livewire::test(SystemStatus::class)
+            ->assertActionVisible('testGameDatabaseSshTunnel')
+            ->assertActionVisible('testGameDatabaseConnection');
+    }
+
+    public function test_system_status_hides_game_database_diagnostics_from_a_non_super_admin(): void
+    {
+        $adminUser = $this->systemStatusAdmin();
+        $this->actingAs($adminUser, 'admin');
+
+        Livewire::test(SystemStatus::class)
+            ->assertActionHidden('testGameDatabaseSshTunnel')
+            ->assertActionHidden('testGameDatabaseConnection');
     }
 
     public function test_admin_user_detail_displays_assigned_roles(): void
@@ -222,6 +250,29 @@ class AdminPanelAccessTest extends TestCase
             AdminPermission::query()
                 ->where('key', AdminPermissionKey::AdminAccess->value)
                 ->valueOrFail('id'),
+        );
+        $adminUser->roles()->attach($role);
+
+        return $adminUser;
+    }
+
+    private function systemStatusAdmin(): AdminUser
+    {
+        $this->seed(AdminRoleSeeder::class);
+
+        $adminUser = AdminUser::factory()->create();
+        $role = AdminRole::query()->create([
+            'key' => 'system_status_operator',
+            'name' => 'System status operator',
+            'description' => 'Can view system status without running privileged connection diagnostics.',
+        ]);
+        $role->permissions()->attach(
+            AdminPermission::query()
+                ->whereIn('key', [
+                    AdminPermissionKey::AdminAccess->value,
+                    AdminPermissionKey::SystemStatusView->value,
+                ])
+                ->pluck('id'),
         );
         $adminUser->roles()->attach($role);
 

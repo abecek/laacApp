@@ -54,9 +54,51 @@ services:
       - ./.docker/local-tls/ca-bundle.crt:/etc/ssl/certs/laac-ca-bundle.crt:ro
     depends_on:
       - app-db
-      - game-db
       - redis
       - mailpit
+
+  game-db-tunnel:
+    build:
+      context: ./docker/game-db-tunnel
+      dockerfile: Dockerfile
+      args:
+        TUNNEL_UID: ${UID:-1000}
+        TUNNEL_GID: ${GID:-1000}
+    profiles:
+      - game-db-ssh
+    network_mode: "service:php-fpm"
+    depends_on:
+      - php-fpm
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,mode=1777,size=16m
+    environment:
+      GAME_DB_HOST: "${GAME_DB_HOST:-127.0.0.1}"
+      GAME_DB_PORT: "${GAME_DB_PORT:-3306}"
+      GAME_DB_SSH_HOST: "${GAME_DB_SSH_HOST:-}"
+      GAME_DB_SSH_PORT: "${GAME_DB_SSH_PORT:-22}"
+      GAME_DB_SSH_USER: "${GAME_DB_SSH_USER:-}"
+      GAME_DB_SSH_PRIVATE_KEY_FILE: "${GAME_DB_SSH_PRIVATE_KEY_FILE:-/run/secrets/game-db-ssh/private_key}"
+      GAME_DB_SSH_PRIVATE_KEY_PASSPHRASE_FILE: "${GAME_DB_SSH_PRIVATE_KEY_PASSPHRASE_FILE:-}"
+      GAME_DB_SSH_KNOWN_HOSTS_FILE: "${GAME_DB_SSH_KNOWN_HOSTS_FILE:-/run/secrets/game-db-ssh/known_hosts}"
+      GAME_DB_SSH_LOCAL_PORT: "${GAME_DB_SSH_LOCAL_PORT:-3337}"
+      GAME_DB_SSH_CONNECT_TIMEOUT: "${GAME_DB_SSH_CONNECT_TIMEOUT:-10}"
+      GAME_DB_SSH_SERVER_ALIVE_INTERVAL: "${GAME_DB_SSH_SERVER_ALIVE_INTERVAL:-30}"
+      GAME_DB_SSH_SERVER_ALIVE_COUNT_MAX: "${GAME_DB_SSH_SERVER_ALIVE_COUNT_MAX:-3}"
+    volumes:
+      - "${GAME_DB_SSH_SECRETS_DIRECTORY:-../.laac-secrets/game-db-ssh}:/run/secrets/game-db-ssh:ro"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/laac-game-db-tunnel-healthcheck"]
+      interval: 15s
+      timeout: 12s
+      retries: 4
+      start_period: 15s
 
   node:
     image: node:22-alpine
@@ -85,6 +127,8 @@ services:
 
   game-db:
     image: mariadb:10.6
+    profiles:
+      - local-game-db
     ports:
       - "33062:3306"
     environment:

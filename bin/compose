@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TRANSPORT="${GAME_DB_TRANSPORT:-}"
+
+dotenv_value() {
+    local variable_name="$1"
+    local value
+
+    value="$(awk -F= -v key="${variable_name}" '$1 == key { value = substr($0, index($0, "=") + 1) } \
+        END { print value }' "${PROJECT_ROOT}/.env")"
+    value="${value%\"}"
+    value="${value#\"}"
+
+    printf '%s' "${value}"
+}
+
+if [[ -z "${TRANSPORT}" && -f "${PROJECT_ROOT}/.env" ]]; then
+    CONFIGURED_TRANSPORT="$(dotenv_value GAME_DB_TRANSPORT)"
+
+    if [[ -n "${CONFIGURED_TRANSPORT}" ]]; then
+        TRANSPORT="${CONFIGURED_TRANSPORT}"
+    fi
+fi
+
+TRANSPORT="${TRANSPORT:-direct}"
+
+validate_ssh_secret_boundary() {
+    local configured_directory="${GAME_DB_SSH_SECRETS_DIRECTORY:-}"
+    local resolved_directory
+
+    if [[ -z "${configured_directory}" && -f "${PROJECT_ROOT}/.env" ]]; then
+        configured_directory="$(dotenv_value GAME_DB_SSH_SECRETS_DIRECTORY)"
+    fi
+
+    configured_directory="${configured_directory:-../.laac-secrets/game-db-ssh}"
+
+    if [[ "${configured_directory}" == /* ]]; then
+        resolved_directory="$(realpath -m -- "${configured_directory}")"
+    else
+        resolved_directory="$(realpath -m -- "${PROJECT_ROOT}/${configured_directory}")"
+    fi
+
+    if [[ "${resolved_directory}" == "${PROJECT_ROOT}" || "${resolved_directory}" == "${PROJECT_ROOT}/"* ]]; then
+        echo "GAME_DB_SSH_SECRETS_DIRECTORY must be outside the LAAC repository." >&2
+        echo "The repository is bind-mounted into application containers and used as a Docker build context." >&2
+        exit 1
+    fi
+}
+
+cd "${PROJECT_ROOT}"
+
+# Teardown must include both mutually exclusive profiles. Otherwise changing the
+# configured transport before `bin/down` leaves the previously selected service
+# attached to the project network.
+if [[ "${1:-}" == "down" ]]; then
+    exec docker compose --profile local-game-db --profile game-db-ssh "$@"
+fi
+
+if [[ "${TRANSPORT}" == "ssh_tunnel" ]]; then
+    case "${1:-}" in
+        create|restart|run|start|up)
+            validate_ssh_secret_boundary
+            ;;
+    esac
+
+    exec docker compose --profile game-db-ssh "$@"
+fi
+
+exec docker compose --profile local-game-db "$@"

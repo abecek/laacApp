@@ -21,6 +21,8 @@ use App\Application\Security\ContentSecurityPolicyConfiguration;
 use App\Application\Security\HttpRequestTrustConfiguration;
 use App\Application\Security\SecurityOperationsLogConfiguration;
 use App\Domain\GameAccount\GameAccountProvisionerInterface;
+use App\Domain\GameDatabase\Contracts\GameDatabaseConnectionProbeInterface;
+use App\Domain\GameDatabase\Contracts\GameDatabaseTunnelProbeInterface;
 use App\Domain\Security\HumanChallengeVerifierInterface;
 use App\Domain\Theme\ThemeViewResolverInterface;
 use App\Filament\Auth\AdminLogoutController;
@@ -39,6 +41,8 @@ use App\Infrastructure\Content\EloquentSystemSeoMetadataReader;
 use App\Infrastructure\Content\MediaLibraryReferenceSource;
 use App\Infrastructure\Content\SystemSeoPageProvider;
 use App\Infrastructure\GameAccount\NullGameAccountProvisioner;
+use App\Infrastructure\GameDatabase\LaravelGameDatabaseConnectionProbe;
+use App\Infrastructure\GameDatabase\SshForwardedDatabaseProbe;
 use App\Infrastructure\Security\CloudflareTurnstileVerifier;
 use App\Infrastructure\Theme\BladeThemeViewResolver;
 use App\Support\Correlation\CorrelationContext;
@@ -92,6 +96,11 @@ class AppServiceProvider extends ServiceProvider
             $this->app->make(ContentSeoPageProvider::class),
         ]));
         $this->app->bind(GameAccountProvisionerInterface::class, NullGameAccountProvisioner::class);
+        $this->app->bind(
+            GameDatabaseConnectionProbeInterface::class,
+            LaravelGameDatabaseConnectionProbe::class,
+        );
+        $this->app->bind(GameDatabaseTunnelProbeInterface::class, SshForwardedDatabaseProbe::class);
         $this->app->bind(HumanChallengeVerifierInterface::class, CloudflareTurnstileVerifier::class);
         $this->app->bind(ThemeViewResolverInterface::class, BladeThemeViewResolver::class);
     }

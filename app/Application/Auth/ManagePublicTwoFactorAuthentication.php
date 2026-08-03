@@ -29,10 +29,8 @@ final readonly class ManagePublicTwoFactorAuthentication
     ) {}
 
     /**
-     * @param User $user
-     * @param string $secret
      * @param  list<string>  $recoveryCodes
-     * @return void
+     *
      * @throws Throwable
      */
     public function enable(

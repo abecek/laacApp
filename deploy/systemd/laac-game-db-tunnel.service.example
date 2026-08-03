@@ -1,0 +1,37 @@
+[Unit]
+Description=LAAC game database SSH tunnel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=laac
+Group=laac
+EnvironmentFile=/etc/laac/game-db-tunnel.env
+Environment=GAME_DB_SSH_ASKPASS_PROGRAM=/opt/laac/docker/game-db-tunnel/ssh-askpass.sh
+ExecStart=/opt/laac/docker/game-db-tunnel/entrypoint.sh
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=read-only
+ProtectSystem=strict
+ProtectControlGroups=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectProc=invisible
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

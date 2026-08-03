@@ -13,6 +13,9 @@ use App\Console\Commands\Admin\DisableAdminTwoFactorCommand;
 use App\Console\Commands\Content\CleanupContentMediaCommand;
 use App\Console\Commands\Content\GenerateSitemapCommand;
 use App\Console\Commands\Content\PublishDueContentCommand;
+use App\Console\Commands\GameDatabase\ShowGameDatabaseStatusCommand;
+use App\Console\Commands\GameDatabase\TestGameDatabaseConnectionCommand;
+use App\Console\Commands\GameDatabase\TestGameDatabaseSshTunnelCommand;
 use App\Console\Commands\Support\ApplySupportAttachmentRetentionCommand;
 use App\Console\Commands\Support\AutoCloseResolvedSupportTicketsCommand;
 use App\Http\Middleware\AddContentSecurityPolicy;
@@ -44,6 +47,9 @@ return Application::configure(basePath: dirname(__DIR__))
         CleanupContentMediaCommand::class,
         GenerateSitemapCommand::class,
         PublishDueContentCommand::class,
+        ShowGameDatabaseStatusCommand::class,
+        TestGameDatabaseConnectionCommand::class,
+        TestGameDatabaseSshTunnelCommand::class,
         AutoCloseResolvedSupportTicketsCommand::class,
         ApplySupportAttachmentRetentionCommand::class,
     ])

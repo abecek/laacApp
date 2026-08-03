@@ -1,3 +1,4 @@
 # Game Database Application
 
-Future game database check, upgrade, dry-run, and install use cases belong here.
+This context validates direct/SSH transport configuration and coordinates safe tunnel/database diagnostics. It exposes
+sanitized results to CLI and Filament while leaving sockets, PDO, and persistent SSH supervision to infrastructure.

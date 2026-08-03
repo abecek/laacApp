@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "$#" -ne 3 ]]; then
+    echo "Usage: bin/game-db-ssh-authorized-key PUBLIC_KEY_FILE DATABASE_HOST DATABASE_PORT" >&2
+    exit 1
+fi
+
+PUBLIC_KEY_FILE="$1"
+DATABASE_HOST="$2"
+DATABASE_PORT="$3"
+
+if [[ ! -f "${PUBLIC_KEY_FILE}" ]]; then
+    echo "The SSH public-key file does not exist." >&2
+    exit 1
+fi
+
+if [[ ! "${DATABASE_HOST}" =~ ^[A-Za-z0-9._-]+$ && ! "${DATABASE_HOST}" =~ ^\[[0-9A-Fa-f:]+\]$ ]]; then
+    echo "The database host must be a literal hostname, IPv4 address, or bracketed IPv6 address." >&2
+    exit 1
+fi
+
+if [[ ! "${DATABASE_PORT}" =~ ^[0-9]+$ ]] \
+    || (( DATABASE_PORT < 1 || DATABASE_PORT > 65535 )); then
+    echo "The database port must be between 1 and 65535." >&2
+    exit 1
+fi
+
+if ! ssh-keygen -l -f "${PUBLIC_KEY_FILE}" >/dev/null 2>&1; then
+    echo "The supplied file is not a valid SSH public key." >&2
+    exit 1
+fi
+
+PUBLIC_KEY_FIELDS="$(awk 'NF >= 2 { print $1 " " $2; found = 1; exit } END { if (! found) exit 1 }' \
+    "${PUBLIC_KEY_FILE}")"
+
+printf 'restrict,port-forwarding,permitopen="%s:%s",command="/bin/false" %s laac-game-db-tunnel\n' \
+    "${DATABASE_HOST}" \
+    "${DATABASE_PORT}" \
+    "${PUBLIC_KEY_FIELDS}"

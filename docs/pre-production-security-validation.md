@@ -276,6 +276,40 @@ manually invoked commands cannot prove delivery or scheduler operation; and a de
 behavior across production hosts. Persistent shared sessions, real HTTPS cookies, optimized configuration, queue/mail
 failures, and the final CSP build must be exercised in the topology that will actually serve users.
 
+## 9.9 Game Database Transport Gates
+
+Use an isolated staging game database and dedicated SSH/database identities. Never point destructive test tooling at a
+production TFS database; the current diagnostics require only a greeting, authentication, and `SELECT 1`.
+
+### Direct same-host/private-network deployment
+
+1. Confirm `GAME_DB_TRANSPORT=direct` selects only the intended loopback, Unix socket, VPN, or private-network route.
+2. Confirm MariaDB is not publicly reachable and firewall rules admit only intended sources.
+3. Run `game-db:connection-test` and `game-db:status` as the deployed PHP user.
+4. Confirm wrong credentials return a sanitized authentication failure without a DSN, username, or raw exception.
+5. Confirm a super admin can run the database test while a non-superadmin with System Status access cannot.
+
+### SSH deployment
+
+1. Verify the SSH host fingerprint through a channel independent from `ssh-keyscan`, then deploy `known_hosts`.
+2. Confirm PHP-FPM, Nginx, Node, and every image build context cannot access the external SSH secret directory.
+3. Confirm the key, passphrase, and `known_hosts` use mode `0400` or `0600`, and verify broader modes fail closed.
+4. Test a dedicated unencrypted key and a separate encrypted key with passphrase file; retain only the chosen profile.
+5. Generate the `authorized_keys` line with `bin/game-db-ssh-authorized-key`; confirm the dedicated SSH identity cannot
+   obtain a shell and cannot forward to any destination except the configured database.
+6. Confirm the game database port is not exposed publicly or published by the tunnel container.
+7. Run `game-db:ssh-test`, `game-db:connection-test`, and `game-db:status` through the production-equivalent runtime.
+8. Change the staged host key and confirm strict verification prevents reconnection until an operator approves the key.
+9. Test a wrong key, wrong passphrase, unavailable SSH host, and unavailable database target.
+10. Restart the tunnel and interrupt its network route; confirm supervision reconnects and diagnostics recover.
+11. Rotate the key/passphrase and confirm old material no longer authenticates after the controlled restart.
+12. Inspect application/admin/tunnel logs and audit rows for secret paths, hosts, users, credentials, passphrases, DSNs,
+    private keys, `known_hosts` contents, and raw exceptions; none may be present.
+
+Why local is insufficient: container fixtures can prove process behavior but not the actual firewall, bastion policy,
+host fingerprint ownership, secret injection, systemd/container supervision, network interruption, database bind
+address, or key-rotation procedure of the future deployment.
+
 ## CSP Enforcement Rehearsal
 
 Do not perform this gate until the complete staging report-only inventory is understood and the known Livewire/Alpine

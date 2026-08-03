@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
+$gameDatabaseUsesSshTunnel = env('GAME_DB_TRANSPORT', 'direct') === 'ssh_tunnel';
+
 return [
 
     /*
@@ -56,13 +58,13 @@ return [
 
         'game' => [
             'driver' => env('GAME_DB_CONNECTION', 'mariadb'),
-            'url' => env('GAME_DB_URL'),
-            'host' => env('GAME_DB_HOST', '127.0.0.1'),
-            'port' => env('GAME_DB_PORT', '3306'),
+            'url' => $gameDatabaseUsesSshTunnel ? null : env('GAME_DB_URL'),
+            'host' => $gameDatabaseUsesSshTunnel ? '127.0.0.1' : env('GAME_DB_HOST', '127.0.0.1'),
+            'port' => $gameDatabaseUsesSshTunnel ? env('GAME_DB_SSH_LOCAL_PORT', '3337') : env('GAME_DB_PORT', '3306'),
             'database' => env('GAME_DB_DATABASE', 'tfs'),
             'username' => env('GAME_DB_USERNAME', 'tfs'),
             'password' => env('GAME_DB_PASSWORD', ''),
-            'unix_socket' => env('GAME_DB_SOCKET', ''),
+            'unix_socket' => $gameDatabaseUsesSshTunnel ? '' : env('GAME_DB_SOCKET', ''),
             'charset' => env('GAME_DB_CHARSET', 'utf8mb3'),
             'collation' => env('GAME_DB_COLLATION', 'utf8mb3_general_ci'),
             'prefix' => '',
@@ -71,6 +73,7 @@ return [
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('GAME_MYSQL_ATTR_SSL_CA'),
+                Mysql::ATTR_TIMEOUT => env('GAME_DB_CONNECT_TIMEOUT', 5),
             ]) : [],
         ],
 

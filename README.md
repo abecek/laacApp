@@ -29,8 +29,8 @@ The current application includes:
   modes;
 - nonce-based Content Security Policy in report-only or enforced mode, with sanitized, rate-limited browser violation
   reporting;
-- separate `app` and `game` database connections. Real TFS provisioning and game-account synchronization remain
-  intentionally deferred.
+- separate `app` and `game` database connections with optional persistent SSH forwarding, safe CLI diagnostics, and
+  super-admin connection tests. Real TFS provisioning and game-account synchronization remain intentionally deferred.
 
 The project currently uses Laravel 12.x, PHP 8.4 in the local container, Livewire 4, and Filament 5. Laravel 12 remains
 the selected baseline because the quality-tool dependency set is not yet compatible with Laravel 13's Symfony 8 chain.
@@ -165,6 +165,7 @@ Agreement demo data and the first admin identity are created separately. See [do
 - [Security model](docs/security.md)
 - [Logging](docs/logging.md)
 - [Database connections](docs/database-connections.md)
+- [Game database transport](docs/game-database-transport.md)
 - [Public authentication and recovery](docs/auth-model.md)
 - [Admin panel and ACL](docs/admin.md)
 - [Support](docs/support.md)

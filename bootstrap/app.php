@@ -16,6 +16,11 @@ use App\Console\Commands\Content\PublishDueContentCommand;
 use App\Console\Commands\GameDatabase\ShowGameDatabaseStatusCommand;
 use App\Console\Commands\GameDatabase\TestGameDatabaseConnectionCommand;
 use App\Console\Commands\GameDatabase\TestGameDatabaseSshTunnelCommand;
+use App\Console\Commands\GameDriver\InspectGameDriverSchemaCommand;
+use App\Console\Commands\GameDriver\ShowGameDriverStatusCommand;
+use App\Console\Commands\GameDriver\ShowGameSyncStatusCommand;
+use App\Console\Commands\GameDriver\SynchronizeGameCharactersCommand;
+use App\Console\Commands\GameDriver\SynchronizeGameOnlineCommand;
 use App\Console\Commands\Support\ApplySupportAttachmentRetentionCommand;
 use App\Console\Commands\Support\AutoCloseResolvedSupportTicketsCommand;
 use App\Http\Middleware\AddContentSecurityPolicy;
@@ -50,6 +55,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ShowGameDatabaseStatusCommand::class,
         TestGameDatabaseConnectionCommand::class,
         TestGameDatabaseSshTunnelCommand::class,
+        InspectGameDriverSchemaCommand::class,
+        ShowGameDriverStatusCommand::class,
+        ShowGameSyncStatusCommand::class,
+        SynchronizeGameCharactersCommand::class,
+        SynchronizeGameOnlineCommand::class,
         AutoCloseResolvedSupportTicketsCommand::class,
         ApplySupportAttachmentRetentionCommand::class,
     ])

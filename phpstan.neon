@@ -8,6 +8,7 @@ parameters:
         - config
         - routes
         - tests
+        - packages/laac/example-game-driver/src
     ignoreErrors:
         - identifier: function.alreadyNarrowedType
 

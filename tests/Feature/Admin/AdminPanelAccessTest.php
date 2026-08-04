@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Admin;
 
+use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\AdminUserStatus;
@@ -103,6 +104,18 @@ class AdminPanelAccessTest extends TestCase
             ->assertSee('Admin TOTP: globally disabled')
             ->assertSee('fi-color-warning', false)
             ->assertSee('Admin logins currently require only the primary credential.');
+    }
+
+    public function test_system_status_handles_game_driver_failure_without_hiding_its_safe_category(): void
+    {
+        config()->set('game-driver.driver', 'missing-driver');
+
+        $this->actingAs($this->superAdmin(), 'admin')
+            ->get('/admin/system-status')
+            ->assertOk()
+            ->assertSee('Driver: misconfigured')
+            ->assertSee('Failure category: driver_not_registered.')
+            ->assertDontSee(GameDriverOperationException::class);
     }
 
     public function test_system_status_shows_game_database_diagnostics_only_to_a_super_admin(): void

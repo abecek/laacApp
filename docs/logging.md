@@ -22,6 +22,7 @@ because their anonymous CSP input creates a different capacity risk; the remaini
 | `admin`               | `storage/logs/admin.log`                           | `single` | `info`        | `AdminActivityLogger`          |
 | `support_operations`  | `storage/logs/support-operations.log`              | `single` | `info`        | `SupportOperationsLogger`      |
 | `content_operations`  | `storage/logs/content-operations.log`              | `single` | `info`        | `ContentOperationsLogger`      |
+| `game_sync_operations`| `storage/logs/game-sync-operations.log`            | `single` | `info`        | `GameSyncOperationsLogger`     |
 | `security_operations` | `storage/logs/security-operations-YYYY-MM-DD.log`  | `daily`  | `warning`     | HTTP and credential integrity   |
 
 ```dotenv
@@ -29,6 +30,7 @@ ACCOUNTS_LOG_LEVEL=info
 ADMIN_LOG_LEVEL=info
 SUPPORT_OPERATIONS_LOG_LEVEL=info
 CONTENT_OPERATIONS_LOG_LEVEL=info
+GAME_SYNC_OPERATIONS_LOG_LEVEL=info
 SECURITY_OPERATIONS_LOG_ENABLED=true
 SECURITY_OPERATIONS_LOG_LEVEL=warning
 SECURITY_OPERATIONS_LOG_RETENTION_DAYS=14
@@ -115,6 +117,11 @@ provider secrets, full CSP document/source/blocked URLs, paths, queries, referre
 samples are never included. Recovery-key lookup integrity warnings contain only the record type/ID and bounded
 candidate counts. Raw recovery keys, bcrypt hashes, HMAC digests, key IDs, and lookup peppers are excluded.
 
+**`game_sync_operations`** — `game_driver.resolution_failed`, plus `game_sync.started`, `.completed`, and `.failed`.
+Entries carry the internal run ID where applicable, driver key, dataset/mode, bounded counters, safe failure category,
+and exception class. They never include cursors, source rows, SQL, database hosts, usernames, passwords, DSNs, SSH
+material, raw exception messages, stack traces, or previous exceptions.
+
 ## Database-Backed Admin Audit
 
 File logs are for operators; the admin panel additionally records an immutable audit trail in
@@ -158,7 +165,8 @@ The application rotates `security_operations` daily and removes dated files beyo
 monitor available disk capacity and apply appropriate access control and backup policy to security logs.
 
 The other context files use `single` and require production rotation through logrotate or the platform equivalent.
-Treat `accounts.log`, `admin.log`, and all `security-operations-*.log` files as security-relevant records.
+Treat `accounts.log`, `admin.log`, `game-sync-operations.log`, and all `security-operations-*.log` files as
+security-relevant records.
 
 Application-level retention exists for database records rather than files:
 
@@ -171,7 +179,7 @@ Scheduled tasks that write operational summaries are documented in [Deployment](
 
 ## Deferred Work
 
-- game-facing channels for players, guilds, game database, and mail;
+- future game-facing channels for players, guilds, runtime writes, and mail;
 - correlation propagation into queued jobs;
 - database-backed log profiles and a read-only admin activity browser UI;
 - database-backed `login.failed` and `access.denied` events with throttling or deduplication;

@@ -81,6 +81,7 @@ the correlation context and global helpers.
 | Server            | placeholder          | empty context directories                                    |
 | Configuration     | placeholder          | empty context directories                                    |
 | GameDatabase      | transport implemented| `Application/GameDatabase`, `Domain/GameDatabase`, `Infrastructure/GameDatabase` |
+| GameDriver        | core implemented     | `Application/GameDriver`, `Domain/GameDriver`, `Infrastructure/GameDriver` |
 
 News and Changelog have no business workflows of their own. They share the Content read model and public application
 services; their separate context directories are vestigial and are listed for removal in
@@ -98,12 +99,12 @@ pretend otherwise. Current file counts:
 
 | Layer                | PHP files |
 | -------------------- | --------- |
-| `app/Application`    | ~212      |
-| `app/Models`         | ~37       |
-| `app/Domain`         | ~33       |
-| `app/Infrastructure` | ~13       |
+| `app/Application`    | ~285      |
+| `app/Models`         | ~40       |
+| `app/Domain`         | ~48       |
+| `app/Infrastructure` | ~17       |
 
-`app/Domain` is presently **27 enums, 3 interfaces, and 2 classes**. There are no value objects and no domain services.
+`app/Domain` is presently **36 enums, 6 interfaces, and 6 classes**. There are no domain services.
 Validation rules, cooldown and eligibility policies, sanitization, normalization, and configuration reading all live in
 `app/Application`, frequently as large single-purpose classes.
 
@@ -169,7 +170,11 @@ The `game` connection supports direct access or a persistent SSH forward. SSH pr
 remain infrastructure concerns; application use cases see only the configured Laravel connection and safe transport
 probes. See [Game database transport](game-database-transport.md).
 
-Future game database checks and upgrades belong in dedicated commands and patch directories such as
+The separate `GameDriver` context owns the engine-neutral API, registry, canonical DTOs, capability validation, and
+synchronization orchestration. Composer driver packages own schema-specific SQL and mapping. LAAC projections and
+checkpoint publication remain core responsibilities. See [Game driver architecture](game-driver-architecture.md).
+
+Future game database upgrades belong in dedicated commands and patch directories such as
 `database/game/schema`, `database/game/patches`, and `database/game/seeds`. Normal Laravel migrations must not silently
 alter the game database. See [Database connections](database-connections.md).
 

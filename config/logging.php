@@ -113,6 +113,13 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'game_sync_operations' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/game-sync-operations.log'),
+            'level' => env('GAME_SYNC_OPERATIONS_LOG_LEVEL', 'info'),
+            'replace_placeholders' => true,
+        ],
+
         'security_operations' => $securityOperationsLoggingEnabled ? [
             'driver' => 'daily',
             'path' => storage_path('logs/security-operations.log'),

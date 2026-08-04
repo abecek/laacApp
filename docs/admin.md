@@ -326,6 +326,10 @@ credential input. Results expose a safe category and duration rather than hosts,
 or raw exceptions. Each attempt creates a `game_database.ssh_tunnel.tested` or
 `game_database.connection.tested` immutable audit event.
 
+The separate Game Driver section reports the selected registry key, profile, API version, server key, and declared read
+capabilities. It shows disabled or invalid configuration prominently, but does not query the remote database during page
+rendering. Super admins and operators can run `game:driver:schema-check` explicitly when a real driver is configured.
+
 ## Admin Panel Theme
 
 The admin panel has its own Filament theme entrypoint at `resources/css/filament/admin/theme.css`. The file imports

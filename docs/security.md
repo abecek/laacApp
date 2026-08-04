@@ -19,6 +19,18 @@ sidecar runs with a read-only filesystem, no Linux capabilities, and `no-new-pri
 the already-running forward and execute `SELECT 1`; they cannot replace connection parameters. See
 [Game Database Transport](game-database-transport.md) for deployment and key-rotation requirements.
 
+## Game Driver Boundary
+
+Game drivers are trusted Composer code installed by the deployment owner, not uploaded through the browser or selected
+by arbitrary PHP class name. Packages register a fixed key; configuration selects only that key. LAAC rejects unknown
+drivers, incompatible API versions, and mismatches between declared capabilities and implemented interfaces.
+
+The core driver API exposes canonical DTOs and bounded opaque cursors. Driver-specific SQL, tables, and mappings remain
+inside the package. Read synchronizations should use a read-only game-database account; incomplete batches never advance
+the durable checkpoint or replace a previously published snapshot. Status, CLI output, and operational logs exclude
+credentials, SQL, raw rows, cursors, hosts, and raw database exceptions. Installing a third-party driver still grants
+that package normal application-code privileges, so operators must review and pin packages like any other dependency.
+
 ## Identity Boundaries
 
 Two Laravel guards separate two populations that never share an account record:

@@ -1,4 +1,4 @@
 # Game Database Infrastructure
 
-This context implements the local-forward greeting probe and the fresh Laravel `game` connection test. TFS schema
-inspectors and driver-specific data access will extend this boundary without moving SQL into application workflows.
+This context implements the local-forward greeting probe and the fresh Laravel `game` connection test. Engine schema
+inspection and driver-specific data access live in Composer game-driver packages rather than this transport boundary.

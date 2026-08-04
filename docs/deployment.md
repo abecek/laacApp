@@ -65,6 +65,22 @@ optional passphrase file, and strict host-key verification. See [Game Database T
 before enabling remote access. Keep SSH material outside the deployed application tree, use a dedicated server-side
 restricted key, and restart the tunnel plus all long-running PHP processes after rotating its secrets.
 
+Game-engine mapping is enabled separately with `GAME_DRIVER`. Leave it at `null` for a portal-only installation. A
+configured driver should use a read-only game-database credential for schema inspection and read synchronization.
+Validate it after deployment with:
+
+```bash
+php artisan game:driver:status
+php artisan game:driver:schema-check
+php artisan game:sync:status
+```
+
+Bulk character, delta character, and online snapshot schedules have independent enable flags and cron expressions.
+Enable only capabilities declared by the selected driver, run Laravel Scheduler continuously, and configure external
+rotation for `storage/logs/game-sync-operations.log`. After changing driver/profile/server/schedule configuration,
+rebuild the configuration cache and restart PHP-FPM, scheduler, and long-running workers. See
+[Game driver architecture](game-driver-architecture.md).
+
 ## Request Origin Trust
 
 LAAC supports direct Nginx deployments and deployments where a CDN or load balancer is the immediate public edge.

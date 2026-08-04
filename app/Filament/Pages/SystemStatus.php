@@ -11,10 +11,16 @@ use App\Application\Auth\PublicTwoFactorConfiguration;
 use App\Application\GameDatabase\Data\GameDatabaseTestResult;
 use App\Application\GameDatabase\GameDatabaseConnectionConfiguration;
 use App\Application\GameDatabase\RunAdminGameDatabaseDiagnostic;
+use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Application\GameDriver\GameDriverConfiguration;
+use App\Application\GameDriver\GameSyncOperationsLogger;
+use App\Application\GameDriver\ResolveActiveGameDriver;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameDatabase\GameDatabaseTestStatus;
 use App\Domain\GameDatabase\GameDatabaseTransport;
+use App\Domain\GameDriver\GameDriverCapability;
+use App\Domain\GameDriver\GameDriverFailureCategory;
 use App\Models\AdminUser;
 use App\Models\User;
 use Filament\Actions\Action;
@@ -24,6 +30,8 @@ use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
+use Illuminate\Contracts\Container\BindingResolutionException;
+use Illuminate\Contracts\Container\CircularDependencyException;
 use InvalidArgumentException;
 use UnitEnum;
 
@@ -59,6 +67,7 @@ class SystemStatus extends Page
         $adminTwoFactorStatus = $this->adminTwoFactorStatus();
         $publicMfaStatus = $this->publicTwoFactorStatus();
         $gameDatabaseStatus = $this->gameDatabaseConfigurationStatus();
+        $gameDriverStatus = $this->gameDriverConfigurationStatus();
 
         return $schema
             ->components([
@@ -78,6 +87,13 @@ class SystemStatus extends Page
                             ->badge()
                             ->color($gameDatabaseStatus['color']),
                         Text::make($gameDatabaseStatus['description']),
+                    ]),
+                Section::make('Game driver')
+                    ->schema([
+                        Text::make('Driver: '.$gameDriverStatus['label'])
+                            ->badge()
+                            ->color($gameDriverStatus['color']),
+                        Text::make($gameDriverStatus['description']),
                     ]),
                 Section::make('Admin two-factor authentication')
                     ->schema([
@@ -257,6 +273,61 @@ class SystemStatus extends Page
                 ? 'The persistent tunnel and database login can be tested separately by a super admin.'
                 : 'The game database is configured for direct access; SSH is not used.',
         ];
+    }
+
+    /**
+     * @return array{label: string, color: 'danger'|'success'|'warning', description: string}
+     *
+     * @throws BindingResolutionException
+     * @throws CircularDependencyException
+     */
+    private function gameDriverConfigurationStatus(): array
+    {
+        try {
+            $configuration = app(GameDriverConfiguration::class);
+            $descriptor = app(ResolveActiveGameDriver::class)->resolve()->descriptor();
+
+            if ($descriptor->key === 'null') {
+                return [
+                    'label' => 'globally disabled',
+                    'color' => 'warning',
+                    'description' => 'No engine-specific driver is active and scheduled game-data reads remain disabled.',
+                ];
+            }
+
+            $capabilities = array_map(
+                static fn (GameDriverCapability $capability): string => $capability->value,
+                $descriptor->capabilities,
+            );
+
+            return [
+                'label' => $descriptor->key.' / '.$descriptor->profile,
+                'color' => 'success',
+                'description' => sprintf(
+                    'Package %s serves server %s through driver API %d with capabilities: %s.',
+                    $descriptor->packageName,
+                    $configuration->serverKey(),
+                    $descriptor->apiVersion,
+                    $capabilities === [] ? 'none' : implode(', ', $capabilities),
+                ),
+            ];
+        } catch (GameDriverOperationException $exception) {
+            app(GameSyncOperationsLogger::class)->driverResolutionFailed($exception);
+            $misconfigured = in_array($exception->failureCategory, [
+                GameDriverFailureCategory::ConfigurationInvalid,
+                GameDriverFailureCategory::DriverNotRegistered,
+                GameDriverFailureCategory::DriverApiIncompatible,
+            ], true);
+
+            return [
+                'label' => $misconfigured ? 'misconfigured' : 'unavailable',
+                'color' => 'danger',
+                'description' => sprintf(
+                    'Game-driver operations are unavailable. Failure category: %s.',
+                    $exception->failureCategory->value,
+                ),
+            ];
+        }
     }
 
     private function currentAdminIsSuperAdmin(): bool

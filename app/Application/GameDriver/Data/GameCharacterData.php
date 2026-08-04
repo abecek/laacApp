@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\GameDriver\Data;
+
+use DateTimeImmutable;
+
+/** @SuppressWarnings("PHPMD.ExcessiveParameterList") */
+final readonly class GameCharacterData
+{
+    /**
+     * Carry engine-neutral character fields; driver-specific presentation belongs outside this DTO.
+     */
+    public function __construct(
+        public string $externalCharacterId,
+        public string $externalAccountId,
+        public string $name,
+        public int $level,
+        public string $experience,
+        public string $vocationKey,
+        public string $sexKey,
+        public bool $visible,
+        public ?DateTimeImmutable $lastLoginAt = null,
+        public ?DateTimeImmutable $lastLogoutAt = null,
+    ) {}
+}

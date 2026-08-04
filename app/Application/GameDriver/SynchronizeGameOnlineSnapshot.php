@@ -1,0 +1,253 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\GameDriver;
+
+use App\Application\GameDriver\Contracts\GameOnlineProjectionWriterInterface;
+use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface;
+use App\Application\GameDriver\Data\GameSyncContextData;
+use App\Application\GameDriver\Data\GameSyncCursorData;
+use App\Application\GameDriver\Data\GameSyncResultData;
+use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Domain\GameDriver\Contracts\GameDriverInterface;
+use App\Domain\GameDriver\GameDriverCapability;
+use App\Domain\GameDriver\GameDriverFailureCategory;
+use App\Domain\GameDriver\GameSyncDataset;
+use App\Domain\GameDriver\GameSyncMode;
+use App\Domain\GameDriver\GameSyncStatus;
+use App\Models\GameDriver\GameSyncRun;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Database\DatabaseManager;
+use Throwable;
+
+/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
+final readonly class SynchronizeGameOnlineSnapshot
+{
+    public function __construct(
+        private ResolveActiveGameDriver $driverResolver,
+        private GameDriverConfiguration $configuration,
+        private GameOnlineProjectionWriterInterface $projection,
+        private GameSyncRunRecorder $runs,
+        private GameSyncCheckpointRepository $checkpoints,
+        private GameSyncLock $syncLock,
+        private GameSyncBatchValidator $batchValidator,
+        private GameSyncOperationsLogger $logger,
+        private DatabaseManager $database,
+    ) {}
+
+    /** Publish a complete online snapshot while keeping the previously published snapshot visible on failure. */
+    public function synchronize(): GameSyncResultData
+    {
+        try {
+            $driver = $this->driverResolver->resolve();
+            $reader = $this->reader($driver);
+        } catch (GameDriverOperationException $exception) {
+            return $this->earlyFailure($exception->failureCategory, $exception->getMessage());
+        }
+
+        $lock = $this->syncLock->acquire(GameSyncDataset::Online);
+
+        if (! $lock instanceof Lock) {
+            return $this->earlyFailure(
+                GameDriverFailureCategory::LockUnavailable,
+                'Another online snapshot synchronization is already running.',
+            );
+        }
+
+        try {
+            return $this->runLocked($driver, $reader);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function runLocked(
+        GameDriverInterface $driver,
+        GameOnlineSnapshotReaderInterface $reader,
+    ): GameSyncResultData {
+        $run = $this->runs->start(
+            $this->configuration->serverKey(),
+            $driver->descriptor(),
+            GameSyncDataset::Online,
+            GameSyncMode::Snapshot,
+            null,
+        );
+        $context = $this->context($run, $driver);
+        $this->logger->started(
+            $run->id,
+            $driver->descriptor()->key,
+            GameSyncDataset::Online,
+            GameSyncMode::Snapshot,
+        );
+        $projectionStarted = false;
+        $read = $created = $updated = 0;
+
+        try {
+            $this->projection->beginSnapshot($context);
+            $projectionStarted = true;
+            [$cursor, $read, $created, $updated] = $this->consume($reader, $context);
+            $missing = $this->publish($run, $context, $cursor, $read, $created, $updated);
+            $this->logger->completed($run->id, $read, $created, $updated, $missing);
+
+            return $this->success($run->id, $read, $created, $updated, $missing);
+        } catch (Throwable $exception) {
+            if ($projectionStarted) {
+                $this->abortSafely($context);
+            }
+
+            return $this->recordFailure($run, $exception, $read, $created, $updated);
+        }
+    }
+
+    private function publish(
+        GameSyncRun $run,
+        GameSyncContextData $context,
+        ?GameSyncCursorData $cursor,
+        int $read,
+        int $created,
+        int $updated,
+    ): int {
+        return $this->database->connection('app')->transaction(function () use (
+            $run,
+            $context,
+            $cursor,
+            $read,
+            $created,
+            $updated,
+        ): int {
+            $missing = $this->projection->publishSnapshot($context);
+            $result = $this->success($run->id, $read, $created, $updated, $missing);
+            $this->checkpoints->recordSuccess($context, $cursor);
+            $this->runs->complete($run, $result, $cursor);
+
+            return $missing;
+        });
+    }
+
+    /** @return array{GameSyncCursorData|null, int, int, int} */
+    private function consume(
+        GameOnlineSnapshotReaderInterface $reader,
+        GameSyncContextData $context,
+    ): array {
+        $cursor = null;
+        $read = $created = $updated = 0;
+        $seenCursors = [];
+
+        do {
+            $batch = $reader->readOnlineSnapshotBatch($cursor, $this->configuration->batchSize());
+            $this->batchValidator->onlineBatch($batch, $cursor, $this->configuration->batchSize());
+            $projectionResult = $this->projection->writeSnapshotBatch($context, $batch->characters);
+            $read += count($batch->characters);
+            $created += $projectionResult->created;
+            $updated += $projectionResult->updated;
+            $cursor = $batch->nextCursor;
+
+            if ($cursor !== null && isset($seenCursors[$cursor->value])) {
+                throw new GameDriverOperationException(
+                    GameDriverFailureCategory::DriverApiIncompatible,
+                    'The game driver repeated a synchronization cursor.',
+                );
+            }
+
+            if ($cursor !== null) {
+                $seenCursors[$cursor->value] = true;
+            }
+        } while (! $batch->complete);
+
+        return [$cursor, $read, $created, $updated];
+    }
+
+    private function reader(GameDriverInterface $driver): GameOnlineSnapshotReaderInterface
+    {
+        if ($driver->descriptor()->key === 'null') {
+            throw new GameDriverOperationException(
+                GameDriverFailureCategory::DriverDisabled,
+                'Game driver integration is disabled.',
+            );
+        }
+
+        if (! $driver->descriptor()->supports(GameDriverCapability::OnlineSnapshotRead)) {
+            throw new GameDriverOperationException(
+                GameDriverFailureCategory::CapabilityNotSupported,
+                'The configured game driver does not support online snapshots.',
+            );
+        }
+
+        if (! $driver instanceof GameOnlineSnapshotReaderInterface) {
+            throw new GameDriverOperationException(
+                GameDriverFailureCategory::DriverApiIncompatible,
+                'The game driver capability declaration does not match its implemented interfaces.',
+            );
+        }
+
+        return $driver;
+    }
+
+    private function context(GameSyncRun $run, GameDriverInterface $driver): GameSyncContextData
+    {
+        $descriptor = $driver->descriptor();
+
+        return new GameSyncContextData(
+            $run->id,
+            $this->configuration->serverKey(),
+            $descriptor->key,
+            $descriptor->profile,
+            GameSyncDataset::Online,
+            GameSyncMode::Snapshot,
+        );
+    }
+
+    private function success(int $runId, int $read, int $created, int $updated, int $missing): GameSyncResultData
+    {
+        return new GameSyncResultData(
+            GameSyncStatus::Completed,
+            'Online snapshot synchronization completed.',
+            $runId,
+            read: $read,
+            created: $created,
+            updated: $updated,
+            missing: $missing,
+        );
+    }
+
+    private function earlyFailure(GameDriverFailureCategory $category, string $message): GameSyncResultData
+    {
+        return new GameSyncResultData(GameSyncStatus::Failed, $message, failureCategory: $category);
+    }
+
+    private function abortSafely(GameSyncContextData $context): void
+    {
+        try {
+            $this->projection->abortSnapshot($context);
+        } catch (Throwable) {
+            // The original synchronization failure remains authoritative; projection cleanup is best effort.
+        }
+    }
+
+    private function recordFailure(
+        GameSyncRun $run,
+        Throwable $exception,
+        int $read,
+        int $created,
+        int $updated,
+    ): GameSyncResultData {
+        $category = $exception instanceof GameDriverOperationException
+            ? $exception->failureCategory
+            : GameDriverFailureCategory::Unexpected;
+        $this->runs->fail($run, $category, $read, $created, $updated);
+        $this->logger->failed($run->id, $category, $exception::class);
+
+        return new GameSyncResultData(
+            GameSyncStatus::Failed,
+            $exception instanceof GameDriverOperationException
+                ? $exception->getMessage()
+                : 'Online snapshot synchronization failed unexpectedly.',
+            $run->id,
+            $category,
+            $read,
+            $created,
+            $updated,
+        );
+    }
+}

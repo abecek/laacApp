@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\GameDriver;
+
+use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface;
+use App\Application\GameDriver\Contracts\GameCharacterDeltaReaderInterface;
+use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface;
+use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Domain\GameDriver\Contracts\GameDriverInterface;
+use App\Domain\GameDriver\GameDriverCapability;
+use App\Domain\GameDriver\GameDriverDescriptor;
+use App\Domain\GameDriver\GameDriverFailureCategory;
+
+final class GameDriverContractValidator
+{
+    /** Verify descriptor integrity and exact agreement between capabilities and reader interfaces. */
+    public function validate(GameDriverInterface $driver, string $registeredKey): void
+    {
+        $descriptor = $driver->descriptor();
+        $capabilityValues = array_map(
+            static fn (GameDriverCapability $capability): string => $capability->value,
+            $descriptor->capabilities,
+        );
+
+        if (! $this->validDescriptor($descriptor, $registeredKey, $capabilityValues)) {
+            $this->incompatible();
+        }
+
+        $this->capabilityMatchesInterface(
+            $driver,
+            GameDriverCapability::CharacterBulkRead,
+            GameCharacterBulkReaderInterface::class,
+        );
+        $this->capabilityMatchesInterface(
+            $driver,
+            GameDriverCapability::CharacterDeltaRead,
+            GameCharacterDeltaReaderInterface::class,
+        );
+        $this->capabilityMatchesInterface(
+            $driver,
+            GameDriverCapability::OnlineSnapshotRead,
+            GameOnlineSnapshotReaderInterface::class,
+        );
+    }
+
+    /** @param list<string> $capabilityValues */
+    private function validDescriptor(
+        GameDriverDescriptor $descriptor,
+        string $registeredKey,
+        array $capabilityValues,
+    ): bool {
+        return $descriptor->key === $registeredKey
+            && $this->validIdentifier($descriptor->key)
+            && $this->validIdentifier($descriptor->profile)
+            && $this->validPackageName($descriptor->packageName)
+            && preg_match('/^[A-Za-z0-9][A-Za-z0-9._+-]{0,31}$/', $descriptor->version) === 1
+            && $this->validDisplayName($descriptor->name)
+            && count($capabilityValues) === count(array_unique($capabilityValues));
+    }
+
+    private function validIdentifier(string $identifier): bool
+    {
+        return preg_match('/^[a-z0-9][a-z0-9._-]{0,63}$/', $identifier) === 1;
+    }
+
+    private function validDisplayName(string $name): bool
+    {
+        return mb_strlen($name) >= 1
+            && mb_strlen($name) <= 128
+            && preg_match('/[\x00-\x1F\x7F]/', $name) !== 1;
+    }
+
+    private function validPackageName(string $packageName): bool
+    {
+        if ($packageName === 'built-in') {
+            return true;
+        }
+
+        return preg_match(
+            '/^[a-z0-9][a-z0-9._-]{0,63}\/[a-z0-9][a-z0-9._-]{0,63}$/',
+            $packageName,
+        ) === 1;
+    }
+
+    /**
+     * @param  class-string  $interface
+     */
+    private function capabilityMatchesInterface(
+        GameDriverInterface $driver,
+        GameDriverCapability $capability,
+        string $interface,
+    ): void {
+        if ($driver->descriptor()->supports($capability) !== is_a($driver, $interface)) {
+            $this->incompatible();
+        }
+    }
+
+    private function incompatible(): never
+    {
+        throw new GameDriverOperationException(
+            GameDriverFailureCategory::DriverApiIncompatible,
+            'The configured game driver does not satisfy the LAAC driver contract.',
+        );
+    }
+}

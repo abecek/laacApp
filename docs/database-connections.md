@@ -48,3 +48,13 @@ user-facing database host.
 
 Private-key passphrases, strict host-key verification, Docker/systemd operation, admin/CLI diagnostics, and complete
 examples are documented in [Game Database Transport](game-database-transport.md).
+
+## Game Drivers
+
+The connection answers how LAAC reaches the game database; a driver answers which schema is present and how rows map to
+LAAC data. Drivers are Composer packages registered under stable keys. Core selects one with `GAME_DRIVER`, validates
+its API/capabilities, and owns synchronization checkpoints and read-model publication.
+
+The default `null` driver leaves integration disabled and never opens the game connection. Engine-specific SQL does not
+belong in `config/database.php`, application workflows, or normal Laravel migrations. See
+[Game driver architecture](game-driver-architecture.md) and [Game driver development](game-driver-development.md).

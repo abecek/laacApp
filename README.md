@@ -30,7 +30,9 @@ The current application includes:
 - nonce-based Content Security Policy in report-only or enforced mode, with sanitized, rate-limited browser violation
   reporting;
 - separate `app` and `game` database connections with optional persistent SSH forwarding, safe CLI diagnostics, and
-  super-admin connection tests. Real TFS provisioning and game-account synchronization remain intentionally deferred.
+  super-admin connection tests;
+- a package-extensible game-driver API with canonical DTOs, explicit capabilities, bulk/delta/snapshot lifecycles,
+  durable checkpoints, and a disabled-by-default null driver. Concrete TFS mapping remains deferred to milestone 10.0.
 
 The project currently uses Laravel 12.x, PHP 8.4 in the local container, Livewire 4, and Filament 5. Laravel 12 remains
 the selected baseline because the quality-tool dependency set is not yet compatible with Laravel 13's Symfony 8 chain.
@@ -166,6 +168,9 @@ Agreement demo data and the first admin identity are created separately. See [do
 - [Logging](docs/logging.md)
 - [Database connections](docs/database-connections.md)
 - [Game database transport](docs/game-database-transport.md)
+- [Game driver architecture](docs/game-driver-architecture.md)
+- [Game driver development](docs/game-driver-development.md)
+- [Game data ownership](docs/game-data-ownership.md)
 - [Public authentication and recovery](docs/auth-model.md)
 - [Admin panel and ACL](docs/admin.md)
 - [Support](docs/support.md)

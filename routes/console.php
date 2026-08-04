@@ -8,6 +8,7 @@ use App\Application\Auth\PublicTwoFactorConfiguration;
 use App\Application\Content\ContentMediaConfiguration;
 use App\Application\Content\ContentPublicationConfiguration;
 use App\Application\Content\SitemapConfiguration;
+use App\Application\GameDriver\GameDriverConfiguration;
 use App\Application\Support\SupportConfiguration;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -24,6 +25,7 @@ $adminAuthConfig = app(AdminAuthConfiguration::class);
 $contentMediaConfig = app(ContentMediaConfiguration::class);
 $contentPublicationConfig = app(ContentPublicationConfiguration::class);
 $sitemapConfig = app(SitemapConfiguration::class);
+$gameDriverConfig = app(GameDriverConfiguration::class);
 
 Schedule::command('accounts:activate-pending-recovery-keys')
     ->cron($authConfig->recoveryKeyChangeSchedule())
@@ -75,4 +77,22 @@ if ($sitemapConfig->enabled()) {
     Schedule::command('seo:sitemap:generate')
         ->cron($sitemapConfig->schedule())
         ->withoutOverlapping();
+}
+
+if ($gameDriverConfig->characterBulkEnabled()) {
+    Schedule::command('game:sync:characters --mode=bulk')
+        ->cron($gameDriverConfig->characterBulkSchedule())
+        ->withoutOverlapping(max(1, intdiv($gameDriverConfig->lockSeconds() + 59, 60)));
+}
+
+if ($gameDriverConfig->characterDeltaEnabled()) {
+    Schedule::command('game:sync:characters --mode=delta')
+        ->cron($gameDriverConfig->characterDeltaSchedule())
+        ->withoutOverlapping(max(1, intdiv($gameDriverConfig->lockSeconds() + 59, 60)));
+}
+
+if ($gameDriverConfig->onlineEnabled()) {
+    Schedule::command('game:sync:online')
+        ->cron($gameDriverConfig->onlineSchedule())
+        ->withoutOverlapping(max(1, intdiv($gameDriverConfig->lockSeconds() + 59, 60)));
 }

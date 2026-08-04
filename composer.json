@@ -8,6 +8,15 @@
         "account-maker"
     ],
     "license": "MIT",
+    "repositories": [
+        {
+            "type": "path",
+            "url": "packages/laac/example-game-driver",
+            "options": {
+                "symlink": true
+            }
+        }
+    ],
     "require": {
         "php": "^8.4.1",
         "ext-gd": "*",
@@ -23,6 +32,7 @@
         "laravel/pail": "^1.2.5",
         "laravel/pao": "^1.0.6",
         "laravel/pint": "^1.27",
+        "laac/example-game-driver": "@dev",
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.6",
         "phpmd/phpmd": "^2.15",
@@ -59,7 +69,7 @@
         "lint": "pint --test",
         "format": "pint",
         "analyse": "phpstan analyse",
-        "mess": "@php -d error_reporting=8191 vendor/bin/phpmd app text phpmd.xml",
+        "mess": "@php -d error_reporting=8191 vendor/bin/phpmd app,packages/laac/example-game-driver/src text phpmd.xml",
         "test": [
             "@php artisan config:clear --ansi @no_additional_args",
             "@php artisan test"

@@ -1,0 +1,80 @@
+# Game Driver Development
+
+A community game driver is a Composer package built specifically for LAAC. It may require the complete
+`laac/account-maker` application and implements interfaces owned by LAAC core; it is not intended to be a standalone
+generic library.
+
+The repository includes `packages/laac/example-game-driver` as a discovery and contract-test example. Its `dev-main`
+constraint exists only because it is developed in the same unreleased source tree. A released external driver should
+target a stable compatible LAAC release, for example:
+
+```json
+{
+    "require": {
+        "laac/account-maker": "^10.0"
+    }
+}
+```
+
+## Registration
+
+Implement `GameDriverInterface`, return a descriptor containing the real lowercase Composer package name, and register
+a fixed driver key in a package service provider:
+
+```php
+$registry->register('community-engine', CommunityEngineDriver::class);
+```
+
+Do not read a class name from `.env`, instantiate arbitrary classes, or replace an existing registry key. Laravel
+package discovery may load the service provider; LAAC still owns selection through `GAME_DRIVER=community-engine`.
+
+Driver keys and profiles are public operational identifiers, so keep them stable. Profiles distinguish known schema
+families within a driver; they are not a substitute for schema validation.
+
+## Implementing Capabilities
+
+Every capability in the descriptor must have its matching interface, and implemented capability interfaces must be
+declared. The core contract validator rejects either mismatch.
+
+Readers must:
+
+- query only through the configured `game` connection;
+- use a read-only game-database account for read capabilities;
+- return LAAC canonical DTOs rather than engine models or arrays;
+- enforce the requested batch limit;
+- order data deterministically;
+- treat cursors as opaque continuation state and keep them bounded;
+- throw `GameDriverOperationException` with a safe category/message for expected operational failures;
+- never expose SQL, credentials, hosts, source rows, or raw database exceptions in user-facing results.
+
+A bulk cursor may use a stable keyset. Delta support requires a source field that changes for both inserts and updates,
+plus deterministic tie-breaking. `MAX(id)` alone is not a delta mechanism because it misses updates and deletions.
+
+Online synchronization is a complete snapshot. A failed snapshot must never replace the previously published one.
+
+## Schema Inspection
+
+Schema inspectors validate required tables, columns, types, indexes, and engine-specific invariants before enabling a
+profile. Return a bounded semantic fingerprint derived from schema metadata, not a database dump. Validation output
+must not include credentials, hostnames, SQL text, or user records.
+
+Core never contains TFS table or column names. All engine-specific SQL and mapping stays in the driver package.
+
+## Projection Ownership
+
+Drivers read and map; LAAC core owns application read models, staging tables, publication, checkpoints, and public query
+services. This prevents driver packages from coupling pages to engine schemas and lets one read model serve multiple
+engines.
+
+Future write capabilities follow the same boundary but require explicit operation DTOs, idempotency, local transaction
+handling in each database, and reconciliation between commits. Do not add writes under a read capability.
+
+## Contract Tests
+
+Extend `Tests\Contracts\GameDriver\GameDriverContractTestCase` and return the package driver. The shared suite checks
+descriptor/API compatibility, capability-interface agreement, bounded terminal batches, and schema-result safety.
+Package-specific tests must additionally cover each supported schema fixture, mapping edge cases, pagination, deletion
+semantics, and safe failure classification.
+
+Run the normal LAAC quality suite before publishing a driver. The root project includes the bundled example package in
+Pint, PHPStan, PHPMD, and PHPUnit verification.

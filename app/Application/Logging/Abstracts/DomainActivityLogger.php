@@ -47,6 +47,22 @@ abstract class DomainActivityLogger
     }
 
     /**
+     * Write a warning-level domain activity event with the standardized operational prefix.
+     *
+     * @param  array<string, mixed>  $context
+     */
+    protected function warning(string $eventName, array $context = []): void
+    {
+        $prefixIdentifiers = $this->prefixIdentifiers($context);
+        $structuredContext = $this->structuredContext($eventName, $context, $prefixIdentifiers);
+
+        $this->logs->channel($this->channelName())->warning(
+            sprintf('%s[%s]: %s', $this->loggerName(), $this->formatPrefix($prefixIdentifiers), $eventName),
+            $structuredContext,
+        );
+    }
+
+    /**
      * Write an error-level domain activity event with the same operational prefix as normal activity logs.
      *
      * @param  array<string, mixed>  $context

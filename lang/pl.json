@@ -128,5 +128,6 @@
     "An administrator reset two-factor authentication on your account.": "Administrator zresetował uwierzytelnianie dwuskładnikowe na Twoim koncie.",
     "Two-factor authentication was reset using your account recovery key.": "Uwierzytelnianie dwuskładnikowe zresetowano przy użyciu klucza odzyskiwania konta.",
     "The two-factor authentication state of your account changed.": "Stan uwierzytelniania dwuskładnikowego na Twoim koncie uległ zmianie.",
-    "If you did not perform this action, contact the server administration immediately.": "Jeśli nie wykonałeś tej operacji, natychmiast skontaktuj się z administracją serwera."
+    "If you did not perform this action, contact the server administration immediately.": "Jeśli nie wykonałeś tej operacji, natychmiast skontaktuj się z administracją serwera.",
+    "Enter the same new password that was submitted when this change was requested.": "Wpisz to samo nowe hasło, które podano podczas żądania tej zmiany."
 }

@@ -160,6 +160,9 @@ behind a per-IP limiter. Disabling reporting removes the route and its reporting
 its own middleware stack and registers `VerifyCsrfToken` explicitly, so the admin boundary is covered by the same
 protection rather than inheriting it implicitly.
 
+Logout is POST-only and CSRF-protected. Navigating to a public logout URL with GET returns a themed `405` response and
+does not end either guard session; LAAC does not add a state-changing GET fallback for convenience.
+
 ## Authorization
 
 **Admin.** Every Filament resource gates `canAccess`, `canViewAny`, `canView`, `canCreate`, `canEdit`, `canDelete`, and
@@ -285,7 +288,7 @@ rewrites that record's lookup digest under the current pepper; it does not produ
 - a restricted account-hold state weaker than `suspended`, for "this was not me" reports;
 - automatic temporary restrictions after security reports, beyond manual admin suspension;
 - game-server kick integration for restricted accounts;
-- real TFS account creation and password synchronization;
+- import/reconstruction of pre-existing game accounts;
 - database-backed `login.failed` and `access.denied` events with throttling or deduplication.
 
 ## Production Checklist

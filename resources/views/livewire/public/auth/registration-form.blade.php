@@ -50,6 +50,12 @@
         </div>
     @endif
 
+    @error('registration')
+        <div class="mb-4 rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+            {{ $message }}
+        </div>
+    @enderror
+
     <form class="mt-6 space-y-5" wire:submit="register">
         <div class="grid gap-4 md:grid-cols-2">
             <label class="block text-sm">

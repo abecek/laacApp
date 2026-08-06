@@ -120,6 +120,14 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'game_account_operations' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/game-account-operations.log'),
+            'level' => env('GAME_ACCOUNT_OPERATIONS_LOG_LEVEL', 'info'),
+            'days' => env('GAME_ACCOUNT_OPERATIONS_LOG_RETENTION_DAYS', 30),
+            'replace_placeholders' => true,
+        ],
+
         'security_operations' => $securityOperationsLoggingEnabled ? [
             'driver' => 'daily',
             'path' => storage_path('logs/security-operations.log'),

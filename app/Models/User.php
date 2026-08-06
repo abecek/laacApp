@@ -16,6 +16,8 @@ use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\Auth\UserTwoFactorResetRequest;
 use App\Models\Consent\UserAgreementAcceptance;
 use App\Models\Consent\UserAgreementPreference;
+use App\Models\GameAccount\GameAccountOperation;
+use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketAttachment;
 use App\Models\Support\SupportTicketMessage;
@@ -43,7 +45,6 @@ use Illuminate\Support\Carbon;
  * @property string|null $phone_country_code
  * @property string|null $phone_number
  * @property string|null $phone_e164
- * @property int|null $tfs_account_id
  * @property Carbon|null $two_factor_enabled_at
  * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $two_factor_secret
@@ -86,7 +87,6 @@ class User extends Authenticatable
         'phone_country_code',
         'phone_number',
         'phone_e164',
-        'tfs_account_id',
         'two_factor_enabled_at',
         'two_factor_confirmed_at',
         'two_factor_secret',
@@ -203,6 +203,26 @@ class User extends Authenticatable
     }
 
     /**
+     * Link this canonical LAAC identity to engine accounts without introducing driver-specific user columns.
+     *
+     * @return HasMany<UserGameAccountLink, $this>
+     */
+    public function gameAccountLinks(): HasMany
+    {
+        return $this->hasMany(UserGameAccountLink::class);
+    }
+
+    /**
+     * Retain sanitized cross-database operation history without credential material.
+     *
+     * @return HasMany<GameAccountOperation, $this>
+     */
+    public function gameAccountOperations(): HasMany
+    {
+        return $this->hasMany(GameAccountOperation::class);
+    }
+
+    /**
      * Link versioned agreement acceptances required for registration and post-login gates.
      *
      * @return HasMany<UserAgreementAcceptance, $this>
@@ -264,7 +284,6 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'status' => PublicUserStatus::class,
-            'tfs_account_id' => 'integer',
             'two_factor_enabled_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
             'two_factor_secret' => 'encrypted',

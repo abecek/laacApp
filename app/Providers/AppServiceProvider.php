@@ -17,10 +17,10 @@ use App\Application\Content\MediaAssetUsageCatalog;
 use App\Application\Content\PublicPostReaderInterface;
 use App\Application\Content\SeoPageCatalog;
 use App\Application\Content\SystemSeoMetadataReaderInterface;
+use App\Application\GameAccount\GameAccountConfiguration;
 use App\Application\Security\ContentSecurityPolicyConfiguration;
 use App\Application\Security\HttpRequestTrustConfiguration;
 use App\Application\Security\SecurityOperationsLogConfiguration;
-use App\Domain\GameAccount\GameAccountProvisionerInterface;
 use App\Domain\GameDatabase\Contracts\GameDatabaseConnectionProbeInterface;
 use App\Domain\GameDatabase\Contracts\GameDatabaseTunnelProbeInterface;
 use App\Domain\Security\HumanChallengeVerifierInterface;
@@ -40,7 +40,6 @@ use App\Infrastructure\Content\EloquentPublicPostReader;
 use App\Infrastructure\Content\EloquentSystemSeoMetadataReader;
 use App\Infrastructure\Content\MediaLibraryReferenceSource;
 use App\Infrastructure\Content\SystemSeoPageProvider;
-use App\Infrastructure\GameAccount\NullGameAccountProvisioner;
 use App\Infrastructure\GameDatabase\LaravelGameDatabaseConnectionProbe;
 use App\Infrastructure\GameDatabase\SshForwardedDatabaseProbe;
 use App\Infrastructure\Security\CloudflareTurnstileVerifier;
@@ -95,7 +94,6 @@ class AppServiceProvider extends ServiceProvider
             $this->app->make(AgreementSeoPageProvider::class),
             $this->app->make(ContentSeoPageProvider::class),
         ]));
-        $this->app->bind(GameAccountProvisionerInterface::class, NullGameAccountProvisioner::class);
         $this->app->bind(
             GameDatabaseConnectionProbeInterface::class,
             LaravelGameDatabaseConnectionProbe::class,
@@ -115,12 +113,14 @@ class AppServiceProvider extends ServiceProvider
         SecurityOperationsLogConfiguration $securityLogConfig,
         AdminTwoFactorConfiguration $adminMfaConfig,
         PublicTwoFactorConfiguration $publicMfaConfig,
+        GameAccountConfiguration $gameAccountConfig,
     ): void {
         $requestTrust->ensureIsValid();
         $cspConfiguration->ensureIsValid();
         $securityLogConfig->ensureIsValid();
         $adminMfaConfig->ensureIsValid();
         $publicMfaConfig->ensureIsValid();
+        $gameAccountConfig->ensureIsValid();
 
         RateLimiter::for(
             'csp-reports',

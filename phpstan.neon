@@ -9,6 +9,7 @@ parameters:
         - routes
         - tests
         - packages/laac/example-game-driver/src
+        - packages/laac/tfs-game-driver/src
     ignoreErrors:
         - identifier: function.alreadyNarrowedType
 

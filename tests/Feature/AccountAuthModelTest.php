@@ -31,7 +31,6 @@ class AccountAuthModelTest extends TestCase
             'phone_country_code',
             'phone_number',
             'phone_e164',
-            'tfs_account_id',
             'two_factor_enabled_at',
             'two_factor_confirmed_at',
             'two_factor_secret',
@@ -45,6 +44,35 @@ class AccountAuthModelTest extends TestCase
             'recovery_key_revoked_at',
             'created_at',
             'updated_at',
+        ]));
+        $this->assertFalse($schema->hasColumn('users', 'tfs_account_id'));
+    }
+
+    public function test_game_account_links_and_operation_journal_are_engine_neutral(): void
+    {
+        $schema = Schema::connection('app');
+
+        $this->assertTrue($schema->hasColumns('user_game_account_links', [
+            'user_id',
+            'server_key',
+            'driver_key',
+            'driver_profile',
+            'external_account_id',
+            'status',
+            'last_reconciled_at',
+        ]));
+        $this->assertTrue($schema->hasColumns('game_account_operations', [
+            'operation_uuid',
+            'idempotency_key',
+            'user_id',
+            'game_account_link_id',
+            'server_key',
+            'driver_key',
+            'driver_profile',
+            'operation_type',
+            'status',
+            'failure_category',
+            'duration_ms',
         ]));
     }
 

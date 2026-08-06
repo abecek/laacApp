@@ -460,10 +460,6 @@ class AccountActivityLogger extends DomainActivityLogger
             'status' => $user->getRawOriginal('status'),
         ];
 
-        if ($user->getRawOriginal('tfs_account_id') !== null) {
-            $context['gameAccountId'] = $user->getRawOriginal('tfs_account_id');
-        }
-
         return $context;
     }
 

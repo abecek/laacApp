@@ -9,9 +9,10 @@ use App\Application\Account\Events\PublicUserRegistered;
 use App\Application\Auth\PublicPhoneNumberNormalizer;
 use App\Application\Auth\Validation\PublicUserRegistrationValidator;
 use App\Application\Consent\AcceptRequiredAgreements;
+use App\Application\GameAccount\Exceptions\GameAccountOperationException;
+use App\Application\GameAccount\ProvisionGameAccountForUser;
 use App\Domain\Auth\PublicUserStatus;
-use App\Domain\GameAccount\GameAccountProvisionerInterface;
-use App\Domain\GameAccount\GameAccountProvisioningRequest;
+use App\Domain\GameAccount\GameAccountFailureCategory;
 use App\Models\User;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Hashing\Hasher;
@@ -21,6 +22,7 @@ use Throwable;
 
 /**
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ * @SuppressWarnings("PHPMD.StaticAccess")
  */
 class RegisterPublicUser
 {
@@ -29,7 +31,7 @@ class RegisterPublicUser
      */
     public function __construct(
         private readonly PublicUserRegistrationValidator $validator,
-        private readonly GameAccountProvisionerInterface $gameProvisioner,
+        private readonly ProvisionGameAccountForUser $gameAccounts,
         private readonly Hasher $hasher,
         private readonly DatabaseManager $databaseManager,
         private readonly Dispatcher $events,
@@ -55,36 +57,71 @@ class RegisterPublicUser
         );
 
         $registrationData = $this->registrationDataFromValidatedInput($validatedInput);
-        $tfsAccountId = $this->gameProvisioner->provision(new GameAccountProvisioningRequest(
-            $registrationData->nickname,
-            $registrationData->email,
-            $registrationData->plainPassword,
-        ));
+        try {
+            $gameRegistration = $this->gameAccounts->provision(
+                $registrationData->nickname,
+                $registrationData->email,
+                $registrationData->plainPassword,
+            );
+        } catch (GameAccountOperationException $exception) {
+            if ($exception->failureCategory === GameAccountFailureCategory::AccountNameTaken) {
+                throw ValidationException::withMessages([
+                    'nickname' => 'This account name is already used by the game server.',
+                ]);
+            }
+
+            if ($exception->failureCategory === GameAccountFailureCategory::EmailConflict) {
+                throw ValidationException::withMessages([
+                    'email' => 'This email address is already used by the game server.',
+                ]);
+            }
+
+            if ($exception->failureCategory === GameAccountFailureCategory::ExternalAccountAlreadyLinked) {
+                throw ValidationException::withMessages([
+                    'nickname' => 'This game account is already linked to a LAAC identity.',
+                ]);
+            }
+
+            if ($exception->failureCategory === GameAccountFailureCategory::OperationInProgress) {
+                throw ValidationException::withMessages([
+                    'nickname' => 'An identical registration is already being processed. Try again shortly.',
+                ]);
+            }
+
+            throw ValidationException::withMessages([
+                'registration' => 'Account creation is temporarily unavailable. Please try again later.',
+            ]);
+        }
 
         /** @var User $user */
         $user = $this->databaseManager->connection('app')->transaction(
-            fn (): User => User::query()->create([
-                'nickname' => $registrationData->nickname,
-                'email' => $registrationData->email,
-                'password' => $this->hasher->make($registrationData->plainPassword),
-                'status' => PublicUserStatus::PendingEmailVerification,
-                'country_code' => $registrationData->countryCode,
-                'gender' => $registrationData->gender,
-                'phone_country_code' => $registrationData->phoneCountryCode,
-                'phone_number' => $registrationData->phoneNumber,
-                'phone_e164' => $registrationData->phoneE164,
-                'tfs_account_id' => $tfsAccountId,
-            ]),
+            function () use ($registrationData, $validatedInput, $gameRegistration): User {
+                $user = User::query()->create([
+                    'nickname' => $registrationData->nickname,
+                    'email' => $registrationData->email,
+                    'password' => $this->hasher->make($registrationData->plainPassword),
+                    'status' => PublicUserStatus::PendingEmailVerification,
+                    'country_code' => $registrationData->countryCode,
+                    'gender' => $registrationData->gender,
+                    'phone_country_code' => $registrationData->phoneCountryCode,
+                    'phone_number' => $registrationData->phoneNumber,
+                    'phone_e164' => $registrationData->phoneE164,
+                ]);
+
+                $this->gameAccounts->complete($gameRegistration, $user);
+                $this->agreementAccepter->acceptCurrentForRegistration(
+                    $user,
+                    $this->agreementVersionIdsFromInput($validatedInput, 'viewed_agreement_versions'),
+                    $this->agreementVersionIdsFromInput($validatedInput, 'accepted_agreement_versions'),
+                    null,
+                    null,
+                );
+
+                return $user;
+            },
         );
 
         $this->accountLogger->publicUserRegistered($user);
-        $this->agreementAccepter->acceptCurrentForRegistration(
-            $user,
-            $this->agreementVersionIdsFromInput($validatedInput, 'viewed_agreement_versions'),
-            $this->agreementVersionIdsFromInput($validatedInput, 'accepted_agreement_versions'),
-            null,
-            null,
-        );
         $this->events->dispatch(new PublicUserRegistered($user));
 
         return $user;

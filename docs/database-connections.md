@@ -1,6 +1,6 @@
 # Database Connections
 
-The application uses two separate database connections.
+The application uses one application connection and two least-privilege views of the game database.
 
 ## Application Database
 
@@ -20,9 +20,10 @@ APP_DB_PASSWORD=laac
 
 Laravel migrations must target this connection.
 
-## Game Database
+## Read-Only Game Database
 
-The `game` connection points to the TFS database. Normal Laravel migrations must not manage the game database. Future schema checks and safe upgrades will live in a dedicated game database subsystem.
+The `game` connection points to the engine database and is used for schema inspection, lookup, and read
+synchronization. Give it only `SELECT`. Normal Laravel migrations must not manage the game database.
 
 Local defaults:
 
@@ -35,6 +36,20 @@ GAME_DB_DATABASE=tfs
 GAME_DB_USERNAME=tfs
 GAME_DB_PASSWORD=tfs
 ```
+
+## Runtime Game-Account Connection
+
+`game_runtime` uses the same database, host, port, and direct/SSH transport but authenticates with a separate database
+identity:
+
+```dotenv
+GAME_DB_RUNTIME_USERNAME=laac_game_runtime
+GAME_DB_RUNTIME_PASSWORD=replace-me
+```
+
+It exists so read-side drivers never inherit write access. The official TFS account driver currently requires only
+`SELECT`, `INSERT`, and `UPDATE` on `accounts`; it does not need DDL or database-admin privileges. See
+[Game account integration](game-account-integration.md).
 
 ## Transport
 
@@ -57,4 +72,5 @@ its API/capabilities, and owns synchronization checkpoints and read-model public
 
 The default `null` driver leaves integration disabled and never opens the game connection. Engine-specific SQL does not
 belong in `config/database.php`, application workflows, or normal Laravel migrations. See
-[Game driver architecture](game-driver-architecture.md) and [Game driver development](game-driver-development.md).
+[Game driver architecture](game-driver-architecture.md), [Game driver development](game-driver-development.md), and
+[Game account integration](game-account-integration.md).

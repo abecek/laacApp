@@ -6,21 +6,40 @@ namespace Tests\Feature;
 
 use App\Application\Account\Events\PublicUserRegistered;
 use App\Application\Account\RegisterPublicUser;
+use App\Application\GameAccount\Exceptions\GameAccountOperationException;
+use App\Application\GameAccount\ProvisionGameAccountForUser;
+use App\Application\GameDriver\GameDriverRegistry;
 use App\Domain\Auth\PublicUserStatus;
+use App\Domain\GameAccount\GameAccountFailureCategory;
+use App\Domain\GameAccount\GameAccountOperationStatus;
 use App\Domain\GameAccount\GameAccountProvisionerInterface;
 use App\Domain\GameAccount\GameAccountProvisioningRequest;
-use App\Infrastructure\GameAccount\NullGameAccountProvisioner;
+use App\Domain\GameAccount\GameAccountProvisioningResult;
+use App\Domain\GameDriver\Contracts\GameDriverInterface;
+use App\Domain\GameDriver\GameDriverApiVersion;
+use App\Domain\GameDriver\GameDriverCapability;
+use App\Domain\GameDriver\GameDriverDescriptor;
+use App\Models\GameAccount\GameAccountOperation;
+use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class PublicUserRegistrationActionTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_it_registers_a_pending_public_user_in_the_app_database(): void
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config()->set('game-account.enabled', false);
+    }
+
+    public function test_it_registers_a_pending_public_user_without_a_game_link_when_integration_is_disabled(): void
     {
         Event::fake();
 
@@ -37,7 +56,7 @@ class PublicUserRegistrationActionTest extends TestCase
         $this->assertSame('+48', $user->getAttribute('phone_country_code'));
         $this->assertSame('123456789', $user->getAttribute('phone_number'));
         $this->assertSame('+48123456789', $user->getAttribute('phone_e164'));
-        $this->assertNull($user->getAttribute('tfs_account_id'));
+        $this->assertTrue($user->gameAccountLinks()->doesntExist());
         $this->assertTrue(Hash::check('CorrectHorseBatteryStaple123!', $user->password));
 
         Event::assertDispatched(PublicUserRegistered::class);
@@ -54,52 +73,138 @@ class PublicUserRegistrationActionTest extends TestCase
         $this->assertSame('+12125550123', $user->getAttribute('phone_e164'));
     }
 
-    public function test_default_game_account_provisioner_does_not_touch_the_game_database(): void
+    public function test_disabled_integration_never_touches_the_game_database(): void
     {
-        $this->assertInstanceOf(
-            NullGameAccountProvisioner::class,
-            $this->app->make(GameAccountProvisionerInterface::class),
-        );
-
         config()->set('database.connections.game.database', 'missing_game_database_for_registration_test');
+        config()->set('database.connections.game_runtime.database', 'missing_game_database_for_registration_test');
 
         $user = $this->registerPublicUser()->register($this->validRegistrationInput([
             'nickname' => 'NoGameWrite',
             'email' => 'nogamewrite@example.com',
         ]));
 
-        $this->assertNull($user->getAttribute('tfs_account_id'));
+        $this->assertTrue($user->gameAccountLinks()->doesntExist());
+        $this->assertSame(0, GameAccountOperation::query()->count());
     }
 
-    public function test_it_uses_the_game_account_provisioning_port_without_direct_game_database_access(): void
+    public function test_enabled_integration_provisions_and_links_the_game_account_synchronously(): void
     {
-        $fakeProvisioner = new RecordingGameAccountProvisioner(123);
-        $this->app->instance(GameAccountProvisionerInterface::class, $fakeProvisioner);
+        $driver = new RecordingGameAccountDriver('123');
+        $this->enableGameAccountIntegration($driver);
 
         $user = $this->registerPublicUser()->register($this->validRegistrationInput([
             'nickname' => 'ProvisionedKnight',
             'email' => 'provisioned@example.com',
         ]));
 
-        $this->assertSame(123, $user->getAttribute('tfs_account_id'));
-        $this->assertTrue($fakeProvisioner->wasCalled);
-        $this->assertInstanceOf(GameAccountProvisioningRequest::class, $fakeProvisioner->receivedRequest);
-        $this->assertSame('ProvisionedKnight', $fakeProvisioner->receivedRequest->nickname);
-        $this->assertSame('provisioned@example.com', $fakeProvisioner->receivedRequest->email);
-        $this->assertSame('CorrectHorseBatteryStaple123!', $fakeProvisioner->receivedRequest->plainPassword);
+        $link = UserGameAccountLink::query()->whereBelongsTo($user)->sole();
+        $operation = GameAccountOperation::query()->whereBelongsTo($user)->sole();
+
+        $this->assertSame('123', $link->external_account_id);
+        $this->assertSame(GameAccountOperationStatus::Completed, $operation->status);
+        $this->assertNotSame('', $operation->idempotency_key);
+        $this->assertTrue($driver->wasCalled);
+        $this->assertInstanceOf(GameAccountProvisioningRequest::class, $driver->receivedRequest);
+        $this->assertSame('ProvisionedKnight', $driver->receivedRequest->nickname);
+        $this->assertSame('provisioned@example.com', $driver->receivedRequest->email);
+        $this->assertSame('CorrectHorseBatteryStaple123!', $driver->receivedRequest->plainPassword);
+        $this->assertSame($operation->idempotency_key, $driver->receivedRequest->idempotencyKey);
     }
 
-    /**
-     * Resolve the action from Laravel's container so all production bindings are exercised.
-     */
+    public function test_failed_game_provisioning_returns_a_safe_validation_error_and_rolls_back_laac_identity(): void
+    {
+        Event::fake();
+        $driver = new RecordingGameAccountDriver(null, GameAccountFailureCategory::SourceUnavailable);
+        $this->enableGameAccountIntegration($driver);
+
+        try {
+            $this->registerPublicUser()->register($this->validRegistrationInput());
+            $this->fail('Expected game provisioning to fail.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(
+                ['Account creation is temporarily unavailable. Please try again later.'],
+                $exception->errors()['registration'],
+            );
+        }
+
+        $this->assertSame(0, User::query()->count());
+        $this->assertSame(0, UserGameAccountLink::query()->count());
+        $operation = GameAccountOperation::query()->sole();
+        $this->assertSame(GameAccountOperationStatus::Failed, $operation->status);
+        Event::assertNotDispatched(PublicUserRegistered::class);
+    }
+
+    public function test_only_a_game_committed_laac_journal_entry_can_resume_provisioning(): void
+    {
+        $driver = new RecordingGameAccountDriver('777');
+        $this->enableGameAccountIntegration($driver);
+        $provisioner = $this->app->make(ProvisionGameAccountForUser::class);
+
+        $first = $provisioner->provision(
+            'ResumableKnight',
+            'resumable@example.com',
+            'CorrectHorseBatteryStaple123!',
+        );
+        $second = $provisioner->provision(
+            'ResumableKnight',
+            'resumable@example.com',
+            'CorrectHorseBatteryStaple123!',
+        );
+
+        $this->assertNotNull($first);
+        $this->assertNotNull($second);
+        $this->assertSame($first->operation->getKey(), $second->operation->getKey());
+        $this->assertSame(1, $driver->callCount);
+        $this->assertSame(GameAccountOperationStatus::GameCommitted, $second->operation->status);
+    }
+
+    public function test_completed_registration_journal_returns_a_validation_error_after_identity_deletion(): void
+    {
+        $driver = new RecordingGameAccountDriver('778');
+        $this->enableGameAccountIntegration($driver);
+        $input = $this->validRegistrationInput([
+            'nickname' => 'PreviouslyLinkedKnight',
+            'email' => 'previously-linked@example.com',
+        ]);
+        $user = $this->registerPublicUser()->register($input);
+        $user->delete();
+
+        try {
+            $this->registerPublicUser()->register($input);
+            $this->fail('Expected the completed game-account journal to block identity re-creation.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(
+                ['This game account is already linked to a LAAC identity.'],
+                $exception->errors()['nickname'],
+            );
+        }
+
+        $this->assertSame(1, $driver->callCount);
+        $this->assertSame(0, User::query()->count());
+        $operation = GameAccountOperation::query()->sole();
+        $this->assertSame(GameAccountOperationStatus::Completed, $operation->status);
+        $this->assertSame($user->getKey(), $operation->user_id);
+        $this->assertNotNull($operation->game_account_link_id);
+    }
+
+    private function enableGameAccountIntegration(RecordingGameAccountDriver $driver): void
+    {
+        config()->set('game-account.enabled', true);
+        config()->set('database.connections.game_runtime.username', 'runtime-test');
+        config()->set('game-driver.driver', 'registration-test');
+        config()->set('game-driver.profile', 'registration-test-v1');
+        $this->app->make(GameDriverRegistry::class)->register(
+            'registration-test',
+            static fn (string $profile): GameDriverInterface => $driver,
+        );
+    }
+
     private function registerPublicUser(): RegisterPublicUser
     {
         return $this->app->make(RegisterPublicUser::class);
     }
 
     /**
-     * Provide valid registration input with small per-test overrides.
-     *
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>
      */
@@ -118,27 +223,42 @@ class PublicUserRegistrationActionTest extends TestCase
     }
 }
 
-class RecordingGameAccountProvisioner implements GameAccountProvisionerInterface
+final class RecordingGameAccountDriver implements GameAccountProvisionerInterface, GameDriverInterface
 {
     public bool $wasCalled = false;
 
+    public int $callCount = 0;
+
     public ?GameAccountProvisioningRequest $receivedRequest = null;
 
-    /**
-     * Store the request passed through the port so tests can prove the boundary is used.
-     */
     public function __construct(
-        private readonly ?int $tfsAccountId,
+        private readonly ?string $externalAccountId,
+        private readonly ?GameAccountFailureCategory $failureCategory = null,
     ) {}
 
-    /**
-     * Return a controlled TFS account ID without connecting to the game database.
-     */
-    public function provision(GameAccountProvisioningRequest $request): ?int
+    public function descriptor(): GameDriverDescriptor
+    {
+        return new GameDriverDescriptor(
+            'registration-test',
+            'Registration test driver',
+            'tests/registration-driver',
+            '1.0.0',
+            GameDriverApiVersion::CURRENT,
+            'registration-test-v1',
+            [GameDriverCapability::AccountCreate],
+        );
+    }
+
+    public function provision(GameAccountProvisioningRequest $request): GameAccountProvisioningResult
     {
         $this->wasCalled = true;
+        $this->callCount++;
         $this->receivedRequest = $request;
 
-        return $this->tfsAccountId;
+        if ($this->failureCategory instanceof GameAccountFailureCategory) {
+            throw new GameAccountOperationException($this->failureCategory, 'Controlled provisioning failure.');
+        }
+
+        return new GameAccountProvisioningResult((string) $this->externalAccountId);
     }
 }

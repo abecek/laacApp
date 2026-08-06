@@ -66,8 +66,13 @@ Drivers read and map; LAAC core owns application read models, staging tables, pu
 services. This prevents driver packages from coupling pages to engine schemas and lets one read model serve multiple
 engines.
 
-Future write capabilities follow the same boundary but require explicit operation DTOs, idempotency, local transaction
-handling in each database, and reconciliation between commits. Do not add writes under a read capability.
+Account write capabilities follow the same boundary through the core-owned account DTOs and interfaces. Implementations
+must use only `game_runtime`, keep transactions local to the engine database, make updates replay-safe, and return safe
+failure categories. Account-create implementations must reject pre-existing rows; core's trusted journal owns
+registration resumption so a driver cannot accidentally claim a legacy account. Core also owns the LAAC transaction,
+neutral link, operation journal, and reconciliation. Do not add writes under a read capability or retain submitted
+plaintext after the method returns. See
+[Game account integration](game-account-integration.md).
 
 ## Contract Tests
 

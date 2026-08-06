@@ -1,0 +1,222 @@
+# Game Account Integration
+
+LAAC can synchronously provision and maintain the game-engine account linked to a public LAAC identity. The integration
+is disabled by default, uses an installed game-driver package, and never places plaintext passwords or reusable engine
+credential hashes in application storage, queues, logs, or scheduled-job payloads.
+
+This document covers account writes. Read-side character, online, skill, and equipment synchronization is a separate
+concern owned by the game-driver synchronization architecture.
+
+## Why LAAC Stores a Link Instead of a Game Account Copy
+
+`users` is the canonical LAAC identity table. LAAC does not create a second `game_accounts` mirror because that would
+duplicate nickname, email, and password ownership and create an avoidable synchronization problem inside the
+application database.
+
+LAAC also does not add an engine-specific column such as `users.tfs_account_id`. Instead,
+`user_game_account_links` records this neutral association:
+
+```text
+LAAC user -> logical server key -> driver/profile -> external account ID
+```
+
+The separate link is intentional:
+
+- core stays independent from TFS table and column names;
+- one LAAC installation can support a different engine through another package;
+- a future installation can connect one identity to more than one logical game server;
+- changing a driver or schema profile does not require redesigning `users`;
+- link lifecycle and reconciliation state do not pollute the authentication model.
+
+`game_account_operations` is a sanitized operation journal. It records operation type, status, safe failure category,
+correlation ID, and duration. It never stores a submitted password, engine password hash, database query, host,
+credential, or arbitrary driver exception message. Registration resumption uses an `APP_KEY`-keyed digest of bounded
+identity, driver, and submitted-password context. The password is never stored, a retry with a different password
+cannot claim a game-committed operation, and a database-only leak cannot test guesses without also compromising
+`APP_KEY`.
+
+## Enabling the Integration
+
+Select the driver and an explicit schema profile, configure separate runtime credentials, then enable account writes:
+
+```dotenv
+GAME_DRIVER=tfs
+GAME_DRIVER_PROFILE=nekiro-1.5-8.6
+GAME_SERVER_KEY=primary
+
+GAME_DB_USERNAME=laac_game_reader
+GAME_DB_PASSWORD=replace-read-password
+GAME_DB_RUNTIME_USERNAME=laac_game_runtime
+GAME_DB_RUNTIME_PASSWORD=replace-runtime-password
+
+GAME_ACCOUNT_INTEGRATION_ENABLED=true
+GAME_ACCOUNT_PROVISIONING_PREPARED_TIMEOUT_SECONDS=300
+GAME_ACCOUNT_RECONCILIATION_ENABLED=true
+GAME_ACCOUNT_RECONCILIATION_SCHEDULE="*/10 * * * *"
+GAME_ACCOUNT_RECONCILIATION_BATCH_SIZE=100
+
+TFS_ACCOUNT_PASSWORD_HASH=sha1
+```
+
+Run these checks before exposing registration:
+
+```bash
+bin/clear
+bin/artisan game:driver:status
+bin/artisan game:driver:schema-check
+bin/artisan game-db:connection-test
+bin/artisan game:accounts:status
+```
+
+The `game` connection uses `GAME_DB_USERNAME` for schema inspection, account lookup, and future read synchronization.
+Grant it only `SELECT`. The `game_runtime` connection reaches the same database endpoint through
+`GAME_DB_RUNTIME_USERNAME` and needs only the account-table privileges required by enabled writes: currently `SELECT`,
+`INSERT`, and `UPDATE` on `accounts`. Do not give either account schema-management or administrative privileges.
+
+Separate credentials are required even when both connections use the same direct host or SSH tunnel. This prevents a
+future read mapper or reporting query from silently inheriting account-write authority.
+
+When `GAME_ACCOUNT_INTEGRATION_ENABLED=false`, registration and credential changes remain LAAC-only and do not resolve
+a driver or open either game database connection.
+
+## Official TFS Driver Profiles
+
+The bundled `laac/tfs-game-driver` package registers the stable `tfs` key. It supports these explicit account schemas:
+
+- `tfs-0.4`;
+- `tfs-1.4.2`;
+- `nekiro-1.5-8.6`;
+- `tfs-1.6`.
+
+Profiles are explicit rather than auto-detected. Two schemas can look similar while assigning different meaning,
+defaults, or constraints to the same columns. Requiring the operator to choose a known profile prevents a convenient
+heuristic from silently writing through the wrong mapping. `game:driver:schema-check` then verifies the selected
+profile against bounded schema metadata without returning a dump or source rows.
+
+The current profiles use SHA-1 because these TFS account schemas and clients expect that engine credential format.
+Laravel still stores its own password using the configured application hasher. `TFS_ACCOUNT_PASSWORD_HASH` is an
+explicit compatibility setting, not a recommendation to use SHA-1 for portal authentication or new protocols.
+
+## Registration Semantics
+
+With integration enabled, public registration performs the following work during the live request:
+
+1. validate LAAC input and current agreement acceptance;
+2. commit a prepared, user-less operation journal row in the `app` database;
+3. pass the plaintext password directly to the active driver;
+4. let the driver hash and insert the account inside a local `game_runtime` transaction;
+5. mark the journal `game_committed`, storing only the external account ID;
+6. create the pending LAAC user, neutral link, agreement acceptance, and completed operation state in one local `app`
+   transaction;
+7. send the normal verification notification after the LAAC transaction commits.
+
+The request fails if the game account cannot be provisioned. A conflicting external nickname or email becomes a field
+validation error rather than an unhandled exception. Other driver, schema, transport, or permission failures fail
+closed, render a generic temporary-unavailability message, and do not leave a registered LAAC identity. Infrastructure
+details remain available only through the sanitized operation journal and logs.
+
+There is no portable ACID transaction spanning two independent databases. Calling both local transactions from one
+request does not turn them into a distributed transaction. LAAC therefore commits a prepared journal row before the
+game write and moves it to `game_committed` after the driver returns an external ID. If the game commit succeeds and the
+later LAAC identity transaction fails, an exact retry can resume only from that trusted LAAC journal row.
+
+Concurrent identical submissions do not run two engine inserts. A fresh `prepared` row blocks the duplicate request;
+after the configured timeout, a row left prepared by a crashed process may be retried. Keep the timeout above the game
+database connection/write timeout so a legitimately slow first request is not mistaken for an abandoned operation.
+
+The TFS driver itself always rejects an already-existing engine row, even when its email and password hash happen to
+match. Treating matching credentials as proof of an interrupted LAAC registration would let the normal registration
+form claim old game accounts and bypass the explicit 10.1 reconstruction flow. A crash in the very small interval
+between the engine commit and LAAC recording `game_committed` therefore requires operator reconciliation/import rather
+than unsafe automatic claiming.
+
+This design is preferred over sending registration to RabbitMQ because the player expects the portal and game login to
+exist together, while putting plaintext or a reusable engine hash in a durable queue would create credential material
+at rest.
+
+## Email and Password Changes
+
+Confirmed email changes, authenticated password changes, and guest password resets update a linked game account during
+the same live request. Each database still owns its local transaction, and the operation journal records the outcome.
+If the driver write fails, the LAAC identity change is not committed. Public confirmation and reset endpoints return a
+generic retry-later message instead of exposing driver exceptions, SQL, hosts, or database credentials.
+
+Authenticated password change has one deliberate extra step: the email confirmation page asks the user to re-enter
+the same new password originally submitted. The pending token stores only Laravel's one-way password hash. A bcrypt
+hash cannot be converted into the SHA-1 value expected by TFS, so the confirmation request needs the plaintext again.
+LAAC verifies it against the pending Laravel hash, passes it directly to the driver, and discards it after the request.
+
+The alternatives are weaker:
+
+- storing plaintext until email confirmation creates an obvious credential secret at rest;
+- storing the engine hash creates a reusable game-login credential at rest;
+- putting either value in a queued job only moves the same risk to another system;
+- changing only LAAC would silently split the portal and game passwords.
+
+Email and password updates are idempotent. Repeating an already-applied value succeeds even when the database reports
+zero changed rows. When integration is enabled, every credential change fails closed unless an active link exists for
+the configured server and matches the active driver/profile. This rule also covers a link removed between issuing a
+confirmation token and consuming it. LAAC never commits only its side of the credential change in that state.
+
+An authenticated password-change request checks this invariant before creating a token or sending mail, then checks it
+again during confirmation. Guest password resets and email-change confirmations enforce it when the credential is
+about to be committed. Existing LAAC users without links must complete the explicit, tokenized import/reconstruction
+flow owned by milestone 10.1 before changing shared credentials. Operators who intentionally want LAAC-only identities
+must explicitly disable game-account integration; LAAC does not guess which external account belongs to an unlinked
+user.
+
+## Reconciliation
+
+Reconciliation checks only existing LAAC links. It never imports unrelated engine accounts:
+
+```bash
+bin/artisan game:accounts:reconcile --dry-run
+bin/artisan game:accounts:reconcile
+bin/artisan game:accounts:status
+```
+
+For each bounded link, the active driver looks up the external account by stored ID, or by nickname while a pending
+link has no ID. LAAC compares normalized nickname and email and then either marks the link active or
+`reconciliation_required`. It does not overwrite conflicting identities automatically because choosing which database
+is correct is an account-security decision, not a synchronization heuristic.
+
+The schedule is independent from future character bulk/delta schedules. Keep it enabled after account writes are
+enabled so rare cross-database partial commits and manual engine-database edits become visible. The batch limit bounds
+load on the live game database.
+
+## Operational Visibility
+
+The protected System Status page shows whether account integration is disabled, enabled, misconfigured, or has links
+requiring attention. It reports counts only and does not expose external account IDs or connection details.
+
+`storage/logs/game-account-operations.log` is a daily rotating operations log. Configure its threshold and retention:
+
+```dotenv
+GAME_ACCOUNT_OPERATIONS_LOG_LEVEL=info
+GAME_ACCOUNT_OPERATIONS_LOG_RETENTION_DAYS=30
+```
+
+Use the operation journal, correlation ID, safe failure category, and driver diagnostics together. Do not add raw SQL,
+submitted credentials, database exception text, or full account records to operational logs while debugging.
+
+## SSH Transport
+
+Account read and runtime connections share the transport configured by `GAME_DB_TRANSPORT`. In `ssh_tunnel` mode they
+share the one loopback forward but authenticate to MariaDB as different users. Changing runtime database credentials
+requires `bin/clear` and restarting long-running workers; it does not require recreating the SSH sidecar. Changing the
+SSH endpoint, target, key, passphrase, or `known_hosts` does require recreating the sidecar as documented in
+[Game database transport](game-database-transport.md#applying-configuration-changes).
+
+## Scope Boundary
+
+This integration does not:
+
+- import pre-existing game accounts;
+- copy game account rows into a second LAAC account table;
+- synchronize characters, skills, equipment, online state, guilds, or highscores;
+- project portal TOTP into `accounts.secret`;
+- create or delete characters;
+- grant premium time.
+
+Those capabilities have different ownership, failure, privacy, and scheduling requirements and remain separate driver
+capabilities and milestones.

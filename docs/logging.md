@@ -122,6 +122,12 @@ Entries carry the internal run ID where applicable, driver key, dataset/mode, bo
 and exception class. They never include cursors, source rows, SQL, database hosts, usernames, passwords, DSNs, SSH
 material, raw exception messages, stack traces, or previous exceptions.
 
+**`game_account_operations`** — synchronous provisioning and linked email/password operation start, completion, and
+failure events. Entries carry an opaque operation UUID, LAAC user ID, server/driver/profile identifiers, operation type,
+safe failure category, and duration. They never include plaintext passwords, engine password hashes, account emails,
+external account IDs, SQL, hosts, credentials, or raw exception messages. The channel rotates daily and retains 30 days
+by default through `GAME_ACCOUNT_OPERATIONS_LOG_RETENTION_DAYS`.
+
 ## Database-Backed Admin Audit
 
 File logs are for operators; the admin panel additionally records an immutable audit trail in
@@ -165,8 +171,8 @@ The application rotates `security_operations` daily and removes dated files beyo
 monitor available disk capacity and apply appropriate access control and backup policy to security logs.
 
 The other context files use `single` and require production rotation through logrotate or the platform equivalent.
-Treat `accounts.log`, `admin.log`, `game-sync-operations.log`, and all `security-operations-*.log` files as
-security-relevant records.
+Treat `accounts.log`, `admin.log`, `game-sync-operations.log`, `game-account-operations-*.log`, and all
+`security-operations-*.log` files as security-relevant records.
 
 Application-level retention exists for database records rather than files:
 

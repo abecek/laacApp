@@ -7,6 +7,7 @@ namespace App\Application\Auth;
 use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\Exceptions\CurrentPasswordInvalidException;
 use App\Application\Auth\Notifications\PublicPasswordChangeConfirmNotification;
+use App\Application\GameAccount\SynchronizeLinkedGameAccountCredentials;
 use App\Models\User;
 use Illuminate\Contracts\Hashing\Hasher;
 use Throwable;
@@ -20,6 +21,7 @@ class RequestPublicUserPasswordChange
         private readonly CreatePasswordChangeToken $createToken,
         private readonly Hasher $hasher,
         private readonly AccountActivityLogger $accountLogger,
+        private readonly SynchronizeLinkedGameAccountCredentials $gameCredentials,
     ) {}
 
     /**
@@ -33,6 +35,8 @@ class RequestPublicUserPasswordChange
         if (! $this->hasher->check($currentPassword, (string) $user->password)) {
             throw new CurrentPasswordInvalidException;
         }
+
+        $this->gameCredentials->ensurePasswordCanBeUpdated($user);
 
         $createdToken = $this->createToken->create($user, $this->hasher->make($newPassword));
 

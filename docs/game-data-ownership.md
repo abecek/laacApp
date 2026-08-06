@@ -8,9 +8,9 @@ engine profile may omit unsupported fields, but it must not silently reverse own
 | Portal identity, status, agreements, recovery key | LAAC `app` database | LAAC only |
 | Character identity and game statistics | Game database | Driver read -> LAAC read model |
 | Online state | Game server/database | Driver snapshot -> LAAC read model |
-| Account name | LAAC workflow | Future coordinated write to app and supported game profile |
-| Account email | LAAC workflow | Future coordinated write only when the game profile supports email |
-| Account password | LAAC workflow | Hash for LAAC and engine during the live request; never persist plaintext |
+| Account name | LAAC workflow | Registration provisions the supported game profile synchronously |
+| Account email | LAAC workflow | Confirmed changes update a linked profile with email capability |
+| Account password | LAAC workflow | LAAC and engine hashes are derived during the live request; plaintext is never persisted |
 | Character creation/deletion | LAAC workflow | Explicit future capability; configurable deletion quarantine |
 | Premium entitlement | LAAC commerce workflow | Future synchronous, idempotent projection to the game account |
 | Portal TOTP | LAAC `app` database | Portal authentication only |
@@ -18,9 +18,9 @@ engine profile may omit unsupported fields, but it must not silently reverse own
 | Guild membership changed in game | Game engine | Read to LAAC unless a profile explicitly allows writes |
 
 One ACID transaction cannot span independent LAAC and game databases. Each side must use its own local transaction.
-Future synchronous account writes therefore need a durable, idempotent operation record and reconciliation when the
-first commit succeeds but the second fails. The first attempt can happen during the request, but plaintext passwords
-must never enter RabbitMQ, cron payloads, operation rows, or logs.
+Synchronous account writes therefore use a durable, idempotent operation record and reconciliation when the first
+commit succeeds but the second fails. The first attempt happens during the request, but plaintext passwords never enter
+RabbitMQ, cron payloads, operation rows, or logs. See [Game account integration](game-account-integration.md).
 
 Read synchronization never writes back to the game database. Bulk, delta, and snapshot readers use a read-only game
 account and publish only complete LAAC projections.

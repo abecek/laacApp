@@ -8,6 +8,7 @@ use App\Application\Auth\PublicTwoFactorConfiguration;
 use App\Application\Content\ContentMediaConfiguration;
 use App\Application\Content\ContentPublicationConfiguration;
 use App\Application\Content\SitemapConfiguration;
+use App\Application\GameAccount\GameAccountConfiguration;
 use App\Application\GameDriver\GameDriverConfiguration;
 use App\Application\Support\SupportConfiguration;
 use Illuminate\Foundation\Inspiring;
@@ -26,6 +27,7 @@ $contentMediaConfig = app(ContentMediaConfiguration::class);
 $contentPublicationConfig = app(ContentPublicationConfiguration::class);
 $sitemapConfig = app(SitemapConfiguration::class);
 $gameDriverConfig = app(GameDriverConfiguration::class);
+$gameAccountConfig = app(GameAccountConfiguration::class);
 
 Schedule::command('accounts:activate-pending-recovery-keys')
     ->cron($authConfig->recoveryKeyChangeSchedule())
@@ -95,4 +97,10 @@ if ($gameDriverConfig->onlineEnabled()) {
     Schedule::command('game:sync:online')
         ->cron($gameDriverConfig->onlineSchedule())
         ->withoutOverlapping(max(1, intdiv($gameDriverConfig->lockSeconds() + 59, 60)));
+}
+
+if ($gameAccountConfig->enabled() && $gameAccountConfig->reconciliationEnabled()) {
+    Schedule::command('game:accounts:reconcile')
+        ->cron($gameAccountConfig->reconciliationSchedule())
+        ->withoutOverlapping();
 }

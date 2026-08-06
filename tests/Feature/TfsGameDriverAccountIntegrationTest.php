@@ -1,0 +1,286 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Application\GameAccount\Exceptions\GameAccountOperationException;
+use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface;
+use App\Application\GameDriver\ResolveActiveGameDriver;
+use App\Domain\GameAccount\GameAccountEmailChangeRequest;
+use App\Domain\GameAccount\GameAccountEmailUpdaterInterface;
+use App\Domain\GameAccount\GameAccountFailureCategory;
+use App\Domain\GameAccount\GameAccountLookupInterface;
+use App\Domain\GameAccount\GameAccountPasswordChangeRequest;
+use App\Domain\GameAccount\GameAccountPasswordUpdaterInterface;
+use App\Domain\GameAccount\GameAccountProvisionerInterface;
+use App\Domain\GameAccount\GameAccountProvisioningRequest;
+use App\Domain\GameDriver\GameDriverCapability;
+use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class TfsGameDriverAccountIntegrationTest extends TestCase
+{
+    private string $gameDatabasePath;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $path = tempnam(sys_get_temp_dir(), 'laac-tfs-driver-');
+        $this->assertIsString($path);
+        $this->gameDatabasePath = $path;
+
+        $connection = [
+            'driver' => 'sqlite',
+            'database' => $this->gameDatabasePath,
+            'prefix' => '',
+            'foreign_key_constraints' => true,
+        ];
+        config()->set('database.connections.game', $connection);
+        config()->set('database.connections.game_runtime', $connection + ['username' => 'runtime-test']);
+        config()->set('game-account.enabled', true);
+        config()->set('game-account.runtime_connection_name', 'game_runtime');
+        config()->set('game-driver.driver', 'tfs');
+        config()->set('game-driver.profile', 'nekiro-1.5-8.6');
+        config()->set('tfs-game-driver.password_hash', 'sha1');
+
+        DB::purge('game');
+        DB::purge('game_runtime');
+        $this->createModernAccountsTable();
+    }
+
+    protected function tearDown(): void
+    {
+        app(DatabaseManager::class)->purge('game');
+        app(DatabaseManager::class)->purge('game_runtime');
+
+        if (isset($this->gameDatabasePath) && file_exists($this->gameDatabasePath)) {
+            unlink($this->gameDatabasePath);
+        }
+
+        parent::tearDown();
+    }
+
+    public function test_official_driver_declares_account_capabilities_and_validates_nekiro_schema(): void
+    {
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $descriptor = $driver->descriptor();
+
+        $this->assertSame('tfs', $descriptor->key);
+        $this->assertSame('laac/tfs-game-driver', $descriptor->packageName);
+        $this->assertSame('nekiro-1.5-8.6', $descriptor->profile);
+        $this->assertTrue($descriptor->supports(GameDriverCapability::AccountLookup));
+        $this->assertTrue($descriptor->supports(GameDriverCapability::AccountCreate));
+        $this->assertTrue($descriptor->supports(GameDriverCapability::AccountEmailChange));
+        $this->assertTrue($descriptor->supports(GameDriverCapability::AccountPasswordChange));
+        $this->assertInstanceOf(GameDriverSchemaInspectorInterface::class, $driver);
+        $this->assertTrue($driver->inspectGameSchema()->compatible);
+    }
+
+    public function test_provisioning_never_claims_an_existing_row_or_stores_the_plain_password(): void
+    {
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameAccountProvisionerInterface::class, $driver);
+        $request = new GameAccountProvisioningRequest(
+            'NekiroKnight',
+            'nekiro@example.com',
+            'CorrectHorseBatteryStaple123!',
+            'registration-1',
+        );
+
+        $first = $driver->provision($request);
+        $account = DB::connection('game')->table('accounts')->where('id', $first->externalAccountId)->sole();
+
+        $this->assertSame(1, DB::connection('game')->table('accounts')->count());
+        $this->assertSame(sha1('CorrectHorseBatteryStaple123!'), $account->password);
+        $this->assertNotSame('CorrectHorseBatteryStaple123!', $account->password);
+        $this->assertGreaterThan(0, $account->creation);
+
+        try {
+            $driver->provision($request);
+            $this->fail('A pre-existing engine account must not be claimed as a registration retry.');
+        } catch (GameAccountOperationException $exception) {
+            $this->assertSame(GameAccountFailureCategory::AccountNameTaken, $exception->failureCategory);
+        }
+    }
+
+    public function test_email_and_password_updates_are_idempotent_and_lookup_uses_read_connection(): void
+    {
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameAccountProvisionerInterface::class, $driver);
+        $this->assertInstanceOf(GameAccountEmailUpdaterInterface::class, $driver);
+        $this->assertInstanceOf(GameAccountPasswordUpdaterInterface::class, $driver);
+        $this->assertInstanceOf(GameAccountLookupInterface::class, $driver);
+        $result = $driver->provision(new GameAccountProvisioningRequest(
+            'CredentialKnight',
+            'old@example.com',
+            'OriginalPassword123!',
+            'registration-2',
+        ));
+
+        $emailRequest = new GameAccountEmailChangeRequest(
+            $result->externalAccountId,
+            'new@example.com',
+            'email-1',
+        );
+        $driver->updateGameAccountEmail($emailRequest);
+        $driver->updateGameAccountEmail($emailRequest);
+        $passwordRequest = new GameAccountPasswordChangeRequest(
+            $result->externalAccountId,
+            'ReplacementPassword123!',
+            'password-1',
+        );
+        $driver->updateGameAccountPassword($passwordRequest);
+        $driver->updateGameAccountPassword($passwordRequest);
+
+        $record = $driver->findGameAccountByExternalId($result->externalAccountId);
+        $account = DB::connection('game')->table('accounts')->where('id', $result->externalAccountId)->sole();
+        $this->assertSame('new@example.com', $record->email);
+        $this->assertSame('CredentialKnight', $record->nickname);
+        $this->assertSame(sha1('ReplacementPassword123!'), $account->password);
+    }
+
+    public function test_conflicting_identity_is_rejected_without_overwriting_the_game_account(): void
+    {
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameAccountProvisionerInterface::class, $driver);
+        $driver->provision(new GameAccountProvisioningRequest(
+            'ExistingKnight',
+            'existing@example.com',
+            'OriginalPassword123!',
+            'registration-3',
+        ));
+
+        try {
+            $driver->provision(new GameAccountProvisioningRequest(
+                'ExistingKnight',
+                'attacker@example.com',
+                'AttackerPassword123!',
+                'registration-4',
+            ));
+            $this->fail('Expected the conflicting account name to be rejected.');
+        } catch (GameAccountOperationException $exception) {
+            $this->assertSame(GameAccountFailureCategory::AccountNameTaken, $exception->failureCategory);
+        }
+
+        $account = DB::connection('game')->table('accounts')->where('name', 'ExistingKnight')->sole();
+        $this->assertSame('existing@example.com', $account->email);
+        $this->assertSame(sha1('OriginalPassword123!'), $account->password);
+    }
+
+    public function test_existing_email_is_rejected_for_a_different_account_name(): void
+    {
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameAccountProvisionerInterface::class, $driver);
+        $driver->provision(new GameAccountProvisioningRequest(
+            'FirstKnight',
+            'MixedCaseEmail@example.com',
+            'OriginalPassword123!',
+            'registration-email-1',
+        ));
+
+        try {
+            $driver->provision(new GameAccountProvisioningRequest(
+                'SecondKnight',
+                'mixedcaseemail@example.com',
+                'AttackerPassword123!',
+                'registration-email-2',
+            ));
+            $this->fail('Expected the conflicting account email to be rejected.');
+        } catch (GameAccountOperationException $exception) {
+            $this->assertSame(GameAccountFailureCategory::EmailConflict, $exception->failureCategory);
+        }
+
+        $this->assertSame(1, DB::connection('game')->table('accounts')->count());
+    }
+
+    public function test_email_change_cannot_claim_another_game_accounts_email(): void
+    {
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameAccountProvisionerInterface::class, $driver);
+        $this->assertInstanceOf(GameAccountEmailUpdaterInterface::class, $driver);
+        $first = $driver->provision(new GameAccountProvisioningRequest(
+            'FirstCredentialKnight',
+            'first@example.com',
+            'OriginalPassword123!',
+            'registration-email-change-1',
+        ));
+        $driver->provision(new GameAccountProvisioningRequest(
+            'SecondCredentialKnight',
+            'Second@Example.com',
+            'OriginalPassword123!',
+            'registration-email-change-2',
+        ));
+
+        try {
+            $driver->updateGameAccountEmail(new GameAccountEmailChangeRequest(
+                $first->externalAccountId,
+                'second@example.com',
+                'email-conflict-1',
+            ));
+            $this->fail('Expected the conflicting account email change to be rejected.');
+        } catch (GameAccountOperationException $exception) {
+            $this->assertSame(GameAccountFailureCategory::EmailConflict, $exception->failureCategory);
+        }
+
+        $account = DB::connection('game')->table('accounts')->where('id', $first->externalAccountId)->sole();
+        $this->assertSame('first@example.com', $account->email);
+    }
+
+    public function test_tfs_04_profile_uses_its_explicit_account_schema(): void
+    {
+        Schema::connection('game')->drop('accounts');
+        $this->createTfs04AccountsTable();
+        config()->set('game-driver.profile', 'tfs-0.4');
+
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameDriverSchemaInspectorInterface::class, $driver);
+        $this->assertTrue($driver->inspectGameSchema()->compatible);
+        $this->assertInstanceOf(GameAccountProvisionerInterface::class, $driver);
+        $result = $driver->provision(new GameAccountProvisioningRequest(
+            'LegacyKnight',
+            'legacy@example.com',
+            'LegacyPassword123!',
+            'registration-legacy',
+        ));
+
+        $account = DB::connection('game')->table('accounts')->where('id', $result->externalAccountId)->sole();
+        $this->assertSame('LegacyKnight', $account->name);
+        $this->assertSame(sha1('LegacyPassword123!'), $account->password);
+    }
+
+    private function createModernAccountsTable(): void
+    {
+        Schema::connection('game')->create('accounts', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('name', 32)->unique();
+            $table->string('password', 40);
+            $table->string('secret')->default('');
+            $table->integer('type')->default(1);
+            $table->unsignedBigInteger('premium_ends_at')->default(0);
+            // Real TFS schemas do not provide an email uniqueness constraint.
+            $table->string('email');
+            $table->unsignedBigInteger('creation')->default(0);
+        });
+    }
+
+    private function createTfs04AccountsTable(): void
+    {
+        Schema::connection('game')->create('accounts', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('name', 32)->unique();
+            $table->string('password', 40);
+            $table->integer('premdays')->default(0);
+            $table->unsignedBigInteger('lastday')->default(0);
+            $table->string('email');
+            $table->integer('key')->default(0);
+            $table->integer('blocked')->default(0);
+            $table->integer('warnings')->default(0);
+            $table->integer('group_id')->default(1);
+        });
+    }
+}

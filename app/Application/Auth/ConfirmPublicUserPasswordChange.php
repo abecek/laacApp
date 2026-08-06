@@ -8,16 +8,20 @@ use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\Exceptions\PasswordTokenExpiredException;
 use App\Application\Auth\Exceptions\PasswordTokenInvalidException;
 use App\Application\Auth\Notifications\PublicPasswordChangedNotification;
+use App\Application\GameAccount\SynchronizeLinkedGameAccountCredentials;
 use App\Models\Auth\UserPasswordChangeToken;
 use App\Models\Auth\UserPasswordResetToken;
 use App\Models\User;
 use DateTimeImmutable;
+use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ * @SuppressWarnings("PHPMD.StaticAccess")
  */
 class ConfirmPublicUserPasswordChange
 {
@@ -29,6 +33,8 @@ class ConfirmPublicUserPasswordChange
         private readonly DatabaseManager $databaseManager,
         private readonly AccountActivityLogger $accountLogger,
         private readonly RetainCurrentGuardSession $retainCurrentSession,
+        private readonly Hasher $hasher,
+        private readonly SynchronizeLinkedGameAccountCredentials $gameCredentials,
     ) {}
 
     /**
@@ -52,12 +58,19 @@ class ConfirmPublicUserPasswordChange
      * @throws \DateMalformedStringException
      * @throws Throwable
      */
-    public function confirm(User $user, string $rawToken, Request $request): void
+    public function confirm(User $user, string $rawToken, string $plainPassword, Request $request): void
     {
         $token = $this->findToken($user, $rawToken);
         $this->ensureNotExpired($token);
 
-        $this->databaseManager->connection('app')->transaction(function () use ($user, $token): void {
+        if (! $this->hasher->check($plainPassword, $token->new_password_hash)) {
+            throw ValidationException::withMessages([
+                'password' => __('Enter the same new password that was submitted when this change was requested.'),
+            ]);
+        }
+
+        $this->databaseManager->connection('app')->transaction(function () use ($user, $token, $plainPassword): void {
+            $gameOperation = $this->gameCredentials->updatePassword($user, $plainPassword);
             $token->forceFill(['used_at' => now()])->save();
 
             // Bumping the generation revokes every other session explicitly, instead of relying only on the
@@ -73,6 +86,8 @@ class ConfirmPublicUserPasswordChange
                 ->whereNull('revoked_at')
                 ->where('expires_at', '>', now())
                 ->update(['revoked_at' => now()]);
+
+            $this->gameCredentials->complete($gameOperation);
         });
 
         $user->refresh();

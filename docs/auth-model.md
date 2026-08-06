@@ -9,9 +9,9 @@ email confirmation, and guest password reset. Milestone 5.7/5.8 adds public `Ser
 Milestone 5.9/5.10 added versioned required agreement storage and the post-login agreement gate. Milestone 5.8 extended
 that foundation with modal review enforcement and required/optional agreement grouping. Later milestones added the
 Filament admin boundary, support ticket handling, recovery-key lifecycle and emergency email change, security reports,
-external-security-reporter isolation, manual suspension, optional Cloudflare Turnstile, and independent admin/public
-authenticator-app MFA. CAPTCHA, automatic security holds, and real TFS account synchronization are still not
-implemented.
+external-security-reporter isolation, manual suspension, optional Cloudflare Turnstile, independent admin/public
+authenticator-app MFA, and optional synchronous game-account provisioning and credential synchronization. CAPTCHA and
+automatic security holds are still not implemented.
 
 ## Identity Boundaries
 
@@ -21,9 +21,10 @@ The project uses three separate account concepts:
 - `admin_users` stores implemented back-office/admin identities in the `app` database.
 - TFS `accounts` remain in the `game` database and are not managed by normal Laravel migrations.
 
-The public `users.tfs_account_id` column is a nullable mapping to `game.accounts.id`. The TFS dump defines `accounts.id`
-as `int(11)`, so the Laravel-side mapping uses a nullable signed integer. There is no foreign key because the target
-table lives on a separate database connection.
+`user_game_account_links` maps a public identity and logical server key to an opaque external account ID plus the
+driver/profile that created it. LAAC deliberately does not place `tfs_account_id` on `users`: the neutral link supports
+other engines, multiple logical servers, driver changes, and independent reconciliation state. There is no foreign key
+to the external database because it uses another connection.
 
 ## Guard-Scoped Sessions
 
@@ -36,6 +37,10 @@ keys, and then rotates the session id and CSRF token. Rotating instead of flushi
 leaving the other guard untouched. `password_hash_*` is part of the removed set on purpose: `AuthenticateSession`
 compares that value on the next request, so a leftover entry would immediately log out the next login made with a
 changed password.
+
+Public logout remains a CSRF-protected `POST` operation. A direct `GET /logout` never mutates the session and returns a
+themed `405 Method Not Allowed` response with `Allow: POST`; the explicit response prevents local debug mode from
+turning this expected client error into a framework stack-trace page. Localized logout paths follow the same rule.
 
 Session keys owned by an authentication guard are registered in `AuthSessionVersion`, and `GuardSessionKeys` resolves
 them per guard. Add future guard-specific keys, such as pending multi-factor challenge markers, there rather than
@@ -91,7 +96,7 @@ Public users keep the base Laravel identity fields and add account-maker metadat
 - `country_code`
 - `gender`
 - optional phone country code, user-facing phone number, and canonical E.164 representation
-- nullable `tfs_account_id`
+- neutral `gameAccountLinks` relationship stored outside `users`
 - 2FA preparation columns
 - recovery-key preparation columns
 - `created_at` and `updated_at`
@@ -282,8 +287,9 @@ the session and compares it with the user's latest password hash on later authen
 change or reset, stale sessions with the old password hash are logged out on their next request. The session that
 confirms an authenticated password change is refreshed by the middleware response cycle and remains usable.
 
-Future milestones should define how web password changes synchronize with TFS account password representation after real
-game account provisioning exists.
+For linked identities, confirmed password changes and guest resets synchronously update the engine password before the
+LAAC transaction commits. Authenticated confirmation asks for the new password again because the stored Laravel bcrypt
+cannot be converted into the engine hash. See [Game account integration](game-account-integration.md).
 
 ## Email Verification
 
@@ -325,7 +331,7 @@ Public statuses are represented by `App\Domain\Auth\PublicUserStatus`:
 
 The admin panel can moderate the public `status` field through the app database only. Status changes do not update the
 TFS/game database, do not kick online characters, and do not change public identity fields such as nickname, email,
-password, or `tfs_account_id`.
+password, or game-account links.
 
 Suspended public users cannot create new web sessions. A suspended account with valid credentials receives an explicit
 suspension message and is not logged in. Authenticated public sessions are checked by middleware on each web request;
@@ -374,15 +380,16 @@ all current and future permission checks through application-level bypass, witho
 rows. The first explicit permissions are `admin.access` and `admin.dashboard.view`. There is no admin CRUD,
 role-management UI, public-user management, or game database access in this milestone.
 
-## TFS Provisioning Boundary
+## Game-Account Boundary
 
-Public registration depends on `App\Domain\GameAccount\GameAccountProvisionerInterface` instead of writing to the game
-database directly. The default implementation is `App\Infrastructure\GameAccount\NullGameAccountProvisioner`, which
-returns `null` and keeps `users.tfs_account_id` empty.
+Public registration and confirmed email/password changes depend on engine-neutral contracts under
+`App\Domain\GameAccount`. Core coordinates links, sanitized operation records, local LAAC transactions, and
+reconciliation. The active package owns schema-specific SQL and a local transaction through `game_runtime`.
 
-This boundary reserves the place where future TFS account creation will live. Real provisioning is intentionally not
-implemented yet because it needs separate decisions for TFS account naming, compatible password hashing, conflict
-handling, rollback strategy, and synchronization with `users.tfs_account_id`.
+The integration is disabled by default. When enabled with the official `tfs` driver, LAAC supports explicit account
+profiles for TFS 0.4, TFS 1.4.2, Nekiro 1.5/8.6, and TFS 1.6. Password confirmation asks for the new password again so
+LAAC can derive the engine hash during the request instead of storing plaintext or a reusable engine hash. Full design
+and operational rationale are in [Game account integration](game-account-integration.md).
 
 ## Two-Factor Authentication
 
@@ -732,9 +739,8 @@ in the inventory because their confidentiality depends on protecting and safely 
 The current auth foundation does not include:
 
 - a CAPTCHA provider adapter; Turnstile is available through the shared human-challenge boundary
-- 2FA enrollment or challenge screens
 - recovery-key password reset or full account takeover recovery beyond delayed key rotation and emergency email change
 - automatic temporary account restrictions after security reports beyond manual admin suspension
 - application-level pepper/HMAC hardening for deterministic token and identifier hashes
 - game-server kick integration for restricted accounts
-- real TFS account creation or password synchronization
+- import/reconstruction of pre-existing game accounts

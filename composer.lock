@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "edc57033a82489fdec747c51ecc1de8e",
+    "content-hash": "d34fbf77fdbf0f3661b2708c6410fe13",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -2167,6 +2167,40 @@
                 "source": "https://github.com/kirschbaum-development/eloquent-power-joins/tree/4.3.2"
             },
             "time": "2026-05-28T20:35:55+00:00"
+        },
+        {
+            "name": "laac/tfs-game-driver",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "packages/laac/tfs-game-driver",
+                "reference": "5093a3b725d6c31225cbfdf20a86238f641ee471"
+            },
+            "require": {
+                "laac/account-maker": "dev-main",
+                "php": "^8.4.1"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Laac\\TfsGameDriver\\TfsGameDriverServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Laac\\TfsGameDriver\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Official TFS game-driver package for LAAC.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
         },
         {
             "name": "laravel/framework",
@@ -11425,7 +11459,8 @@
     "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {
-        "laac/example-game-driver": 20
+        "laac/example-game-driver": 20,
+        "laac/tfs-game-driver": 20
     },
     "prefer-stable": true,
     "prefer-lowest": false,

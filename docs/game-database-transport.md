@@ -237,10 +237,10 @@ bin/up --force-recreate game-db-tunnel
 This is required even when a diagnostic run immediately after `bin/clear` still succeeds: until recreation, that
 diagnostic is exercising the previously established forward.
 
-Changes limited to `GAME_DB_DATABASE`, `GAME_DB_USERNAME`, or `GAME_DB_PASSWORD` do not alter the TCP forward. Clear
-Laravel's configuration and restart any long-running workers that use the game connection; the tunnel sidecar does not
-need recreation. In `direct` mode, all database connection settings belong to Laravel, so no SSH sidecar exists to
-recreate.
+Changes limited to `GAME_DB_DATABASE`, `GAME_DB_USERNAME`, `GAME_DB_PASSWORD`, `GAME_DB_RUNTIME_USERNAME`, or
+`GAME_DB_RUNTIME_PASSWORD` do not alter the TCP forward. Clear Laravel's configuration and restart any long-running
+workers that use the game connections; the tunnel sidecar does not need recreation. In `direct` mode, all database
+connection settings belong to Laravel, so no SSH sidecar exists to recreate.
 
 When switching between `direct` and `ssh_tunnel`, recreate the selected topology:
 

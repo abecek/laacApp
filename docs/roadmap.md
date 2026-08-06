@@ -3,18 +3,25 @@
 This roadmap records agreed future work rather than describing implemented behavior. Scope may still change after each
 milestone's required inventory and design review.
 
-## 10.0 — Read-Only TFS Driver
+## 10.1 — Existing Game-Account Reconstruction
 
-Implement one TFS driver family with explicit profiles for the inventoried TFS 1.4.2, Nekiro 1.5/8.6, and TFS 1.6
-schemas. Validate schema fingerprints, synchronize character bulk and online snapshots into LAAC read models, and keep
-the game database account read-only. The generic delta path is available to drivers, while unmodified TFS profiles
-remain bulk-only where their schemas provide no reliable change cursor.
+Import pre-existing engine accounts into a neutral pending-import table without creating active LAAC identities. A
+bounded queue sends one-time reconstruction links in batches. The player chooses a new password through that link;
+only then does LAAC create `users`, overwrite the linked engine password synchronously, and activate the neutral link.
+The command supports explicit exclusions for technical and administrative account IDs, names, and emails. A protected
+admin grid shows imported accounts that have not completed reconstruction.
 
-## 10.1 — Runtime Game Accounts
+## 10.2 — Character Read Models and TFS Mapping
 
-Replace the temporary `tfs_account_id` boundary with generic account links and idempotent operation records. Provision
-accounts and synchronize supported email/password changes synchronously, using local transactions in each database and
-reconciliation for failures between commits. Plaintext credentials never enter a queue or durable operation payload.
+Extend the official TFS driver with explicit character mappings for the inventoried schemas, starting with
+`nekiro-1.5-8.6`. Publish characters, standard/custom skills, equipped items, and online snapshots into LAAC-owned read
+models through staging tables. Bulk repairs drift; bounded delta runs use a reliable composite cursor where available.
+Both modes log counts and execution time while keeping source queries light enough for the live game database.
+
+## 10.2.1 — Public Character UI
+
+Build search, character pages, highscores, and online views only after the read model and atomic publication behavior
+have been validated independently of public rendering.
 
 ## Future Infrastructure Research — Object Storage
 

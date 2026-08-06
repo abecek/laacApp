@@ -22,11 +22,33 @@
         </div>
     @else
         <div class="rounded border border-stone-700 bg-stone-900/80 p-4 text-sm text-stone-300">
-            Confirm the password change for {{ $confirmationUser->email }}.
+            Re-enter the new password requested for {{ $confirmationUser->email }}. LAAC needs it only for this
+            request so the same credential can be written to the linked game account without storing reversible
+            credential material.
         </div>
 
-        <form method="POST" action="{{ public_route('account.password.confirm', [$confirmationUser, $token]) }}">
+        <form
+            class="space-y-4"
+            method="POST"
+            action="{{ public_route('account.password.confirm', [$confirmationUser, $token]) }}"
+        >
             @csrf
+
+            <div>
+                <label class="mb-1 block text-sm font-medium text-stone-200" for="password">New Password</label>
+                <input
+                    class="w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100"
+                    id="password"
+                    name="password"
+                    type="password"
+                    autocomplete="new-password"
+                    required
+                >
+                @error('password')
+                    <p class="mt-1 text-sm text-red-300">{{ $message }}</p>
+                @enderror
+            </div>
+
             <button
                 class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
                     transition hover:bg-amber-300"

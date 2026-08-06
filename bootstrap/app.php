@@ -13,6 +13,8 @@ use App\Console\Commands\Admin\DisableAdminTwoFactorCommand;
 use App\Console\Commands\Content\CleanupContentMediaCommand;
 use App\Console\Commands\Content\GenerateSitemapCommand;
 use App\Console\Commands\Content\PublishDueContentCommand;
+use App\Console\Commands\GameAccount\ReconcileGameAccountsCommand;
+use App\Console\Commands\GameAccount\ShowGameAccountsStatusCommand;
 use App\Console\Commands\GameDatabase\ShowGameDatabaseStatusCommand;
 use App\Console\Commands\GameDatabase\TestGameDatabaseConnectionCommand;
 use App\Console\Commands\GameDatabase\TestGameDatabaseSshTunnelCommand;
@@ -55,6 +57,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ShowGameDatabaseStatusCommand::class,
         TestGameDatabaseConnectionCommand::class,
         TestGameDatabaseSshTunnelCommand::class,
+        ReconcileGameAccountsCommand::class,
+        ShowGameAccountsStatusCommand::class,
         InspectGameDriverSchemaCommand::class,
         ShowGameDriverStatusCommand::class,
         ShowGameSyncStatusCommand::class,

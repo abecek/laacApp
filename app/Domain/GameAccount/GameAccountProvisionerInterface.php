@@ -7,7 +7,7 @@ namespace App\Domain\GameAccount;
 interface GameAccountProvisionerInterface
 {
     /**
-     * Provision a game account and return the TFS account ID when an implementation exists.
+     * Provision one new engine account without claiming pre-existing rows or retaining credential material.
      */
-    public function provision(GameAccountProvisioningRequest $request): ?int;
+    public function provision(GameAccountProvisioningRequest $request): GameAccountProvisioningResult;
 }

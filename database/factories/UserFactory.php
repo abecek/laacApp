@@ -39,7 +39,6 @@ class UserFactory extends Factory
             'phone_country_code' => null,
             'phone_number' => null,
             'phone_e164' => null,
-            'tfs_account_id' => null,
             'two_factor_enabled_at' => null,
             'two_factor_confirmed_at' => null,
             'two_factor_secret' => null,

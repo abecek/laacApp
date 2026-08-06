@@ -128,5 +128,6 @@
     "An administrator reset two-factor authentication on your account.": "Um administrador redefiniu a autenticação de dois fatores da sua conta.",
     "Two-factor authentication was reset using your account recovery key.": "A autenticação de dois fatores foi redefinida usando a chave de recuperação da sua conta.",
     "The two-factor authentication state of your account changed.": "O estado da autenticação de dois fatores da sua conta foi alterado.",
-    "If you did not perform this action, contact the server administration immediately.": "Se você não realizou esta ação, entre em contato imediatamente com a administração do servidor."
+    "If you did not perform this action, contact the server administration immediately.": "Se você não realizou esta ação, entre em contato imediatamente com a administração do servidor.",
+    "Enter the same new password that was submitted when this change was requested.": "Digite a mesma nova senha informada quando esta alteração foi solicitada."
 }

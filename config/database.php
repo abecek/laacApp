@@ -77,6 +77,31 @@ return [
             ]) : [],
         ],
 
+        /*
+         * Account provisioning uses separate credentials so read synchronization never inherits write access.
+         * Both connections may share the same direct endpoint or SSH forward without sharing database privileges.
+         */
+        'game_runtime' => [
+            'driver' => env('GAME_DB_CONNECTION', 'mariadb'),
+            'url' => $gameDatabaseUsesSshTunnel ? null : env('GAME_DB_RUNTIME_URL'),
+            'host' => $gameDatabaseUsesSshTunnel ? '127.0.0.1' : env('GAME_DB_HOST', '127.0.0.1'),
+            'port' => $gameDatabaseUsesSshTunnel ? env('GAME_DB_SSH_LOCAL_PORT', '3337') : env('GAME_DB_PORT', '3306'),
+            'database' => env('GAME_DB_DATABASE', 'tfs'),
+            'username' => env('GAME_DB_RUNTIME_USERNAME', ''),
+            'password' => env('GAME_DB_RUNTIME_PASSWORD', ''),
+            'unix_socket' => $gameDatabaseUsesSshTunnel ? '' : env('GAME_DB_SOCKET', ''),
+            'charset' => env('GAME_DB_CHARSET', 'utf8mb3'),
+            'collation' => env('GAME_DB_COLLATION', 'utf8mb3_general_ci'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                Mysql::ATTR_SSL_CA => env('GAME_MYSQL_ATTR_SSL_CA'),
+                Mysql::ATTR_TIMEOUT => env('GAME_DB_CONNECT_TIMEOUT', 5),
+            ]) : [],
+        ],
+
         'sqlite' => [
             'driver' => 'sqlite',
             'url' => env('DB_URL'),

@@ -2,9 +2,8 @@
 
 Public registration is connected to the public theme through Livewire and includes email verification, neutral resend,
 backend rate limiting, login/logout, account management, recovery-key lifecycle, emergency email change, optional
-Cloudflare Turnstile protection, authenticated email change, and public authenticator-app TOTP. It is not yet a
-complete production auth system because full recovery-key account recovery and real TFS provisioning are not
-implemented.
+Cloudflare Turnstile protection, authenticated email change, public authenticator-app TOTP, and optional synchronous
+game-account provisioning.
 
 ## Implemented
 
@@ -15,7 +14,9 @@ implemented.
 - New public users start as `pending_email_verification`.
 - `email_verified_at` remains empty.
 - Passwords are hashed by the application registration action.
-- `users.tfs_account_id` remains empty with the default null game account provisioner.
+- With game-account integration disabled, registration creates no link and never opens the game database.
+- With integration enabled, registration synchronously provisions the selected driver profile and stores an
+  engine-neutral `user_game_account_links` association.
 - Nickname and email uniqueness are validated before account creation.
 - Registration submits are rate limited by backend code.
 - Registration sends an email verification notification.
@@ -160,15 +161,20 @@ technical placeholder. Future mail implementation should use translated template
 templates, or code-defined translated defaults with admin overrides. The renderer should use the user's selected
 language when it is known and fall back to the default public language.
 
-## Boundaries
+## Game-Account Boundary
 
-The registration UI does not create TFS accounts directly. It uses the existing registration action, which depends on
-`GameAccountProvisionerInterface`. The default implementation remains `NullGameAccountProvisioner`, so the game database
-is not touched.
+The registration UI never contains TFS SQL. `RegisterPublicUser` delegates to the engine-neutral game-account
+application workflow, which resolves a registered package capability. The official TFS package owns supported schema
+profiles, password compatibility, and the local engine transaction. Core owns the LAAC transaction, neutral link,
+operation journal, safe conflict-to-validation mapping, and reconciliation.
+
+Plaintext password material exists only during the registration request. It is hashed independently for Laravel and
+the active engine and is never written to a queue, operation row, or log. See
+[Game account integration](game-account-integration.md) for configuration, transaction limits, and failure behavior.
 
 ## Not Implemented Yet
 
 - CAPTCHA provider integration; Turnstile is implemented separately through the shared human-challenge boundary
-- real TFS account provisioning
-- 2FA enrollment
 - full recovery-key account recovery beyond emergency email change
+- import/reconstruction of pre-existing game accounts
+- character creation and character read-model synchronization

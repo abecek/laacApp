@@ -8,6 +8,7 @@ use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\Exceptions\PasswordTokenExpiredException;
 use App\Application\Auth\Exceptions\PasswordTokenInvalidException;
 use App\Application\Auth\Notifications\PublicPasswordResetCompletedNotification;
+use App\Application\GameAccount\SynchronizeLinkedGameAccountCredentials;
 use App\Models\Auth\UserPasswordChangeToken;
 use App\Models\Auth\UserPasswordResetToken;
 use App\Models\User;
@@ -29,6 +30,7 @@ class ResetPublicUserPassword
         private readonly DatabaseManager $databaseManager,
         private readonly Hasher $hasher,
         private readonly AccountActivityLogger $accountLogger,
+        private readonly SynchronizeLinkedGameAccountCredentials $gameCredentials,
     ) {}
 
     /**
@@ -58,6 +60,7 @@ class ResetPublicUserPassword
         $this->ensureNotExpired($token);
 
         $this->databaseManager->connection('app')->transaction(function () use ($user, $token, $newPassword): void {
+            $gameOperation = $this->gameCredentials->updatePassword($user, $newPassword);
             $token->forceFill(['used_at' => now()])->save();
 
             $user->forceFill(['password' => $this->hasher->make($newPassword)])->save();
@@ -68,6 +71,8 @@ class ResetPublicUserPassword
                 ->whereNull('revoked_at')
                 ->where('expires_at', '>', now())
                 ->update(['revoked_at' => now()]);
+
+            $this->gameCredentials->complete($gameOperation);
         });
 
         $this->accountLogger->passwordResetCompleted($user->refresh());

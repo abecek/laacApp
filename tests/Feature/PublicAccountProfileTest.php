@@ -6,7 +6,9 @@ namespace Tests\Feature;
 
 use App\Application\Account\UpdatePublicUserProfile;
 use App\Domain\Auth\PublicUserStatus;
+use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Livewire\Public\Account\ProfileForm;
+use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -74,8 +76,8 @@ class PublicAccountProfileTest extends TestCase
             'gender' => 'male',
             'phone_country_code' => '+44',
             'phone_number' => '123456',
-            'tfs_account_id' => 123,
         ]);
+        $link = $this->gameAccountLink($user, '123');
         $originalPasswordHash = (string) $user->password;
 
         $this->actingAs($user);
@@ -93,7 +95,7 @@ class PublicAccountProfileTest extends TestCase
         $this->assertSame('ImmutableKnight', $user->nickname);
         $this->assertSame('immutable@example.com', $user->email);
         $this->assertSame($originalPasswordHash, $user->password);
-        $this->assertSame(123, $user->getRawOriginal('tfs_account_id'));
+        $this->assertSame('123', $link->refresh()->external_account_id);
         $this->assertSame('PL', $user->getRawOriginal('country_code'));
         $this->assertSame('female', $user->getRawOriginal('gender'));
         $this->assertSame('+48', $user->getRawOriginal('phone_country_code'));
@@ -119,8 +121,8 @@ class PublicAccountProfileTest extends TestCase
             'email' => 'original@example.com',
             'country_code' => 'GB',
             'gender' => 'male',
-            'tfs_account_id' => 77,
         ]);
+        $link = $this->gameAccountLink($user, '77');
         $originalPasswordHash = (string) $user->password;
 
         $this->app->make(UpdatePublicUserProfile::class)->update($user, [
@@ -139,10 +141,23 @@ class PublicAccountProfileTest extends TestCase
         $this->assertSame('OriginalNickname', $user->nickname);
         $this->assertSame('original@example.com', $user->email);
         $this->assertSame($originalPasswordHash, $user->password);
-        $this->assertSame(77, $user->getRawOriginal('tfs_account_id'));
+        $this->assertSame('77', $link->refresh()->external_account_id);
         $this->assertSame('PL', $user->getRawOriginal('country_code'));
         $this->assertSame('female', $user->getRawOriginal('gender'));
         $this->assertSame('+48600700800', $user->getRawOriginal('phone_e164'));
+    }
+
+    private function gameAccountLink(User $user, string $externalAccountId): UserGameAccountLink
+    {
+        return UserGameAccountLink::query()->create([
+            'user_id' => $user->getKey(),
+            'server_key' => 'primary',
+            'driver_key' => 'test',
+            'driver_profile' => 'test-v1',
+            'external_account_id' => $externalAccountId,
+            'status' => GameAccountLinkStatus::Active,
+            'last_reconciled_at' => now(),
+        ]);
     }
 
     public function test_profile_update_logs_changed_field_names_without_phone_values(): void

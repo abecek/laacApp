@@ -128,5 +128,6 @@
     "An administrator reset two-factor authentication on your account.": "An administrator reset two-factor authentication on your account.",
     "Two-factor authentication was reset using your account recovery key.": "Two-factor authentication was reset using your account recovery key.",
     "The two-factor authentication state of your account changed.": "The two-factor authentication state of your account changed.",
-    "If you did not perform this action, contact the server administration immediately.": "If you did not perform this action, contact the server administration immediately."
+    "If you did not perform this action, contact the server administration immediately.": "If you did not perform this action, contact the server administration immediately.",
+    "Enter the same new password that was submitted when this change was requested.": "Enter the same new password that was submitted when this change was requested."
 }

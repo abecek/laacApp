@@ -8,6 +8,7 @@ use App\Application\Account\RecoveryKeyLookupConfiguration;
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Auth\AdminTwoFactorConfiguration;
 use App\Application\Auth\PublicTwoFactorConfiguration;
+use App\Application\GameAccount\GameAccountConfiguration;
 use App\Application\GameDatabase\Data\GameDatabaseTestResult;
 use App\Application\GameDatabase\GameDatabaseConnectionConfiguration;
 use App\Application\GameDatabase\RunAdminGameDatabaseDiagnostic;
@@ -17,11 +18,13 @@ use App\Application\GameDriver\GameSyncOperationsLogger;
 use App\Application\GameDriver\ResolveActiveGameDriver;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\PublicUserStatus;
+use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Domain\GameDatabase\GameDatabaseTestStatus;
 use App\Domain\GameDatabase\GameDatabaseTransport;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverFailureCategory;
 use App\Models\AdminUser;
+use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -68,6 +71,7 @@ class SystemStatus extends Page
         $publicMfaStatus = $this->publicTwoFactorStatus();
         $gameDatabaseStatus = $this->gameDatabaseConfigurationStatus();
         $gameDriverStatus = $this->gameDriverConfigurationStatus();
+        $gameAccountStatus = $this->gameAccountIntegrationStatus();
 
         return $schema
             ->components([
@@ -94,6 +98,13 @@ class SystemStatus extends Page
                             ->badge()
                             ->color($gameDriverStatus['color']),
                         Text::make($gameDriverStatus['description']),
+                    ]),
+                Section::make('Game accounts')
+                    ->schema([
+                        Text::make('Integration: '.$gameAccountStatus['label'])
+                            ->badge()
+                            ->color($gameAccountStatus['color']),
+                        Text::make($gameAccountStatus['description']),
                     ]),
                 Section::make('Admin two-factor authentication')
                     ->schema([
@@ -328,6 +339,49 @@ class SystemStatus extends Page
                 ),
             ];
         }
+    }
+
+    /** @return array{label: string, color: 'danger'|'success'|'warning', description: string} */
+    private function gameAccountIntegrationStatus(): array
+    {
+        try {
+            $configuration = app(GameAccountConfiguration::class);
+            $configuration->ensureIsValid();
+        } catch (InvalidArgumentException|BindingResolutionException|CircularDependencyException) {
+            return [
+                'label' => 'misconfigured',
+                'color' => 'danger',
+                'description' => 'Runtime game-account writes are unavailable until configuration is corrected.',
+            ];
+        }
+
+        if (! $configuration->enabled()) {
+            return [
+                'label' => 'disabled',
+                'color' => 'warning',
+                'description' => 'LAAC identities are created without provisioning or changing engine accounts.',
+            ];
+        }
+
+        $serverKey = (string) config('game-driver.server_key');
+        $active = UserGameAccountLink::query()
+            ->where('server_key', $serverKey)
+            ->where('status', GameAccountLinkStatus::Active)
+            ->count();
+        $requiresAttention = UserGameAccountLink::query()
+            ->where('server_key', $serverKey)
+            ->where('status', GameAccountLinkStatus::ReconciliationRequired)
+            ->count();
+
+        return [
+            'label' => $requiresAttention === 0 ? 'enabled' : 'attention required',
+            'color' => $requiresAttention === 0 ? 'success' : 'danger',
+            'description' => sprintf(
+                '%d active link(s); %d link(s) require reconciliation. Runtime writes use separate game DB credentials.',
+                $active,
+                $requiresAttention,
+            ),
+        ];
     }
 
     private function currentAdminIsSuperAdmin(): bool

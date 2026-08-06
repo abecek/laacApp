@@ -74,7 +74,7 @@ the correlation context and global helpers.
 | Localization      | implemented          | `Application/Localization`                                  |
 | Logging           | implemented          | `Application/Logging`, per-context loggers                   |
 | Theme             | implemented          | `Application/Theme`, `Domain/Theme`, `Infrastructure/Theme`  |
-| GameAccount       | boundary only        | `Domain/GameAccount`, `Infrastructure/GameAccount`           |
+| GameAccount       | implemented          | `Application/GameAccount`, `Domain/GameAccount`, `Models/GameAccount` |
 | Character         | placeholder          | empty context directories                                    |
 | Guild             | placeholder          | empty context directories                                    |
 | House             | placeholder          | empty context directories                                    |
@@ -87,10 +87,9 @@ News and Changelog have no business workflows of their own. They share the Conte
 services; their separate context directories are vestigial and are listed for removal in
 [Pending Structural Cleanup](#pending-structural-cleanup).
 
-**GameAccount** is a reserved boundary, not a feature. Public registration depends on
-`GameAccountProvisionerInterface`; the bound implementation is `NullGameAccountProvisioner`, which returns `null` and
-leaves `users.tfs_account_id` empty. Real TFS provisioning is intentionally deferred pending decisions on account
-naming, compatible password hashing, conflict handling, and rollback.
+**GameAccount** coordinates engine-neutral account links, operation journals, runtime provisioning, credential changes,
+and reconciliation. Core owns contracts and orchestration; Composer driver packages own schema-specific hashes and SQL.
+See [Game account integration](game-account-integration.md).
 
 ## Where Logic Actually Lives
 
@@ -161,18 +160,20 @@ stay stable even when the class moves.
 
 ## Database Boundary
 
-Two connections, never crossed:
+Three logical connections, never confused:
 
 - `app` — the default Laravel application database. Laravel migrations manage **only** this connection.
-- `game` — the TFS database. Access always goes through the configured connection and never hardcodes credentials.
+- `game` — a read-only engine connection used by schema inspection, lookup, and read synchronization.
+- `game_runtime` — the same engine endpoint with separate, narrowly scoped credentials for explicit account writes.
 
 The `game` connection supports direct access or a persistent SSH forward. SSH process supervision and key handling
 remain infrastructure concerns; application use cases see only the configured Laravel connection and safe transport
 probes. See [Game database transport](game-database-transport.md).
 
 The separate `GameDriver` context owns the engine-neutral API, registry, canonical DTOs, capability validation, and
-synchronization orchestration. Composer driver packages own schema-specific SQL and mapping. LAAC projections and
-checkpoint publication remain core responsibilities. See [Game driver architecture](game-driver-architecture.md).
+synchronization orchestration. Composer driver packages own schema-specific SQL, password compatibility, and mapping.
+LAAC links, projections, operation journals, and checkpoint publication remain core responsibilities. See
+[Game driver architecture](game-driver-architecture.md) and [Game account integration](game-account-integration.md).
 
 Future game database upgrades belong in dedicated commands and patch directories such as
 `database/game/schema`, `database/game/patches`, and `database/game/seeds`. Normal Laravel migrations must not silently

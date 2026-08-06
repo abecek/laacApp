@@ -109,3 +109,195 @@ been confirmed and committed.
 #### Cleanup
 
 Confirm that Mailpit is running before testing other notification flows.
+
+## Game Account Integration
+
+These scenarios require a disposable game database matching the selected profile. Never run destructive credential
+tests against a live player database. Start with `nekiro-1.5-8.6`, separate read/runtime database users, and either the
+documented direct connection or an already-verified SSH tunnel.
+
+### Local execution record: 2026-08-06 to 2026-08-07
+
+This record preserves both successful checks and defects discovered while milestone 10.0 was being exercised against
+a disposable Nekiro 1.5/8.6 database over the SSH sidecar. `Passed after fix` means the defect was first reproduced and
+the corrected path was then exercised. `Automated after fix` means the defect was manually reproduced before the fix,
+but only the regression suite verified the corrected path.
+
+| ID | Scenario | Result | Evidence or remaining work |
+|---|---|---|---|
+| GA-01 | Driver, schema, game DB, and integration status | Passed | Active `tfs` package and `nekiro-1.5-8.6` profile resolved; schema and connection checks succeeded. |
+| GA-02 | Synchronous registration | Passed | LAAC user, active neutral link, and TFS account were created together. |
+| GA-03 | Existing TFS account name | Passed after fix | Registration was rejected and the sanitized operation log recorded `account_name_taken`. |
+| GA-04 | Existing TFS account email | Passed after fix | A second account was initially created; the normalized external-email lookup was fixed and the conflict then blocked registration. |
+| GA-05 | Registration while the SSH tunnel/game DB is unavailable | Defect reproduced; automated after fix | An unhandled frontend exception was found. Controllers now render a safe failure and do not create a LAAC identity. A final manual retest is still useful. |
+| GA-06 | Authenticated linked password change | Passed | Successful flow synchronized both identities; with an active link and stopped tunnel, confirmation did not change the LAAC password. |
+| GA-07 | Linked email change | Not separately recorded | Keep in the regression list even though the conversation contains no explicit final manual result. |
+| GA-08 | Linked guest password reset | Not separately recorded | Keep in the regression list even though the conversation contains no explicit final manual result. |
+| GA-09 | Reconciliation and status reporting | Passed | Dry-run/write/status behavior was manually accepted. |
+| GA-10 | Journal and log secret inspection | Passed | Failure category and duration/correlation context were visible without plaintext credentials or reusable hashes. |
+| GA-11 | Real database least-privilege grants | Deferred intentionally | Not tested locally; must be verified with deployment-equivalent MariaDB users and topology. |
+
+### GA-01. Configuration and diagnostics
+
+With integration enabled and the SSH tunnel running, execute:
+
+```bash
+bin/artisan game:driver:status
+bin/artisan game:driver:schema-check
+bin/artisan game-db:status
+bin/artisan game:accounts:status
+```
+
+Expected results:
+
+- the active package is `laac/tfs-game-driver`;
+- the selected profile is `nekiro-1.5-8.6`;
+- the configured and resolved driver/server keys agree;
+- schema, SSH transport, read connection, and runtime integration report usable states;
+- no command exposes database/SSH credentials, private-key paths, external account IDs, or raw driver exceptions.
+
+Automation target: command feature tests with both valid configuration and bounded safe failures. A deployment smoke test
+must still exercise the real SSH endpoint and database grants.
+
+### GA-02. Synchronous registration
+
+Register a unique identity while integration is enabled. Verify that LAAC creates one pending public user, one active
+`user_game_account_links` row, and one completed operation while TFS creates exactly one account with the same name and
+email. The engine password must use the selected TFS compatibility hash while LAAC uses its application hasher.
+
+Repeating registration must not create a duplicate or claim the existing engine row. Only a trusted LAAC
+`game_committed` journal entry may resume an interrupted cross-database operation.
+
+Automation target: retain coverage at the application-action and real-driver contract levels; add a disposable MariaDB
+integration job to cover the exact Nekiro column defaults and transactional behavior.
+
+### GA-03. Existing external account name
+
+Create a disposable TFS account first and submit LAAC registration using its name with another email. The public form
+must report that the account name is unavailable. LAAC must not create a user/link and TFS must not create another row.
+The operation journal/log may record `account_name_taken`, but never input credentials or raw SQL.
+
+### GA-04. Existing external email
+
+Create a disposable TFS account first and submit LAAC registration using another name and the same email, including a
+case-only variation. The driver must compare normalized email values and reject the registration. Neither database may
+gain a second identity from the attempt.
+
+Automation target for GA-03/GA-04: table-driven cases for exact, case-varied, and surrounding-whitespace identities,
+plus assertions that no local user/link survives.
+
+### GA-05. Unavailable SSH tunnel during registration
+
+Stop only the sidecar:
+
+```bash
+bin/stopall game-db-tunnel
+```
+
+Submit a unique registration. The page must render a generic temporary-unavailability error without a stack trace.
+LAAC must not create a user/link; TFS must remain unchanged; the sanitized operation must have a bounded failure
+category. Restore the sidecar with `bin/start game-db-tunnel` and verify `game-db:status` before continuing.
+
+Automation target: the existing controlled driver failure covers application rollback and safe UI behavior. Keep a
+container-level smoke scenario because a fake driver cannot reproduce DNS, SSH, socket, and database timeout behavior.
+
+### GA-06. Authenticated password change
+
+For an active linked user:
+
+1. request a password change while the tunnel is available;
+2. confirm that the request page requires the new password twice but does not change either identity immediately;
+3. open the email URL and enter the same new password once;
+4. verify that both LAAC and TFS accept the new credential and reject the old one.
+
+The confirmation page intentionally contains only one password field. The value is compared with the pending Laravel
+hash and exists in plaintext only for the live request needed to derive the engine hash.
+
+Repeat with the tunnel stopped after the email was issued. Confirmation must show a safe retry-later error, leave both
+passwords unchanged, and leave the token usable. If integration is enabled but the configured server has no active
+link, LAAC must fail closed before issuing a new token/email and must check the link again during confirmation.
+
+### GA-07. Linked email change
+
+Confirm an email change for a linked account and verify both databases contain the normalized new email. Repeat while
+the tunnel is stopped after the confirmation URL was issued. The confirmation must fail safely and leave the request,
+LAAC email, TFS email, verification state, and sessions uncommitted. A conflicting external email must not overwrite or
+claim another game account.
+
+### GA-08. Linked guest password reset
+
+Request a guest password reset for a linked account, submit a new password, and verify both identities change. Repeat
+with the tunnel stopped before submitting the reset form. LAAC must return a safe error, keep the old local hash, keep
+the reset token unused, and make no partial game-account operation successful.
+
+Automation target for GA-06 to GA-08: keep explicit tests for success, driver failure, missing/inactive link, driver or
+profile mismatch, and link removal between token issue and confirmation. Assert both local state and token consumption.
+
+### GA-09. Reconciliation without silent overwrite
+
+Manually change the email of a linked disposable TFS account, then run:
+
+```bash
+bin/artisan game:accounts:reconcile --dry-run
+bin/artisan game:accounts:reconcile
+bin/artisan game:accounts:status
+```
+
+Dry-run must report attention without changing link state. The write run must mark the link
+`reconciliation_required`, update its last-attempt timestamp, and return a failure exit code for operator visibility.
+It must not overwrite either email. Restore the engine value and run reconciliation again; the link must become active.
+
+### GA-10. No credential material at rest
+
+After successful and failed registration/password operations, inspect `game_account_operations`, password token rows,
+queued jobs, `storage/logs/game-account-operations.log`, `storage/logs/accounts.log`, and the normal application log.
+None may contain the submitted plaintext, the reusable TFS SHA-1 hash, database/SSH passwords, private-key material,
+full connection strings, or arbitrary database exception text. Safe category, operation type, duration, IDs, and
+correlation ID are allowed.
+
+Automation target: recursively serialize persisted operation/token attributes and captured log context, then assert
+that known sentinel secrets and their engine hashes are absent.
+
+### GA-11. Least-privilege credentials (deferred)
+
+Verify `GAME_DB_USERNAME` can run schema check and reconciliation but cannot insert or update `accounts`. Verify
+`GAME_DB_RUNTIME_USERNAME` can select/insert/update `accounts` but cannot alter tables, grant privileges, or access the
+LAAC application database. In SSH mode both identities must use the same tunnel without exposing its listener on the
+host.
+
+This scenario is intentionally deferred until a deployment-equivalent environment exists. SQLite tests, local
+database superusers, mocks, and interface contract tests cannot prove MariaDB grants, SSH network exposure, or the
+permissions actually assigned by an operator.
+
+### Additional regressions discovered during the run
+
+#### Missing-link credential bypass
+
+Changing `GAME_SERVER_KEY` to a value for which the user had no link reproduced a fail-open path: with the tunnel
+stopped, LAAC accepted a password that was never written to TFS. The fix made an enabled integration require an active
+link both before issuing an authenticated password-change token and at commit time. The regression suite also covers a
+link deleted after token creation. LAAC-only credential changes remain valid only when
+`GAME_ACCOUNT_INTEGRATION_ENABLED=false` is explicit.
+
+The bypass was reproduced manually before the fix. The corrected path is covered automatically; a final manual browser
+retest remains optional rather than release-blocking.
+
+#### Frontend exception containment
+
+Unavailable game DB paths exposed unhandled `GameAccountOperationException` pages during registration and credential
+flows. Public controllers/forms must render bounded generic errors, while sanitized operational logs retain the safe
+failure category. Future transport failure tests should assert both the response body and absence of stack traces,
+hosts, SQL, and credentials.
+
+#### Nekiro installation-specific account columns
+
+Manual row comparison found `flag`, `key`, and `create_ip` values that differed from older accounts. These columns are
+outside the current canonical account-provisioning contract for the supported profile and LAAC intentionally leaves
+them to the database/schema defaults rather than guessing installation-specific semantics. A custom driver/profile may
+map them later if an installation defines and documents ownership.
+
+#### Password confirmation form
+
+The initial authenticated request still asks for the new password twice. The email confirmation page previously asked
+for it twice again; its redundant confirmation field and backend `confirmed` rule were removed. The final page now asks
+once because plaintext is required only to verify the pending one-way hash and derive the TFS compatibility hash.

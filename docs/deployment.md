@@ -66,14 +66,26 @@ before enabling remote access. Keep SSH material outside the deployed applicatio
 restricted key, and restart the tunnel plus all long-running PHP processes after rotating its secrets.
 
 Game-engine mapping is enabled separately with `GAME_DRIVER`. Leave it at `null` for a portal-only installation. A
-configured driver should use a read-only game-database credential for schema inspection and read synchronization.
-Validate it after deployment with:
+configured driver uses the read-only `GAME_DB_USERNAME` for schema inspection and reads. Account writes are another
+explicit switch and use separate `GAME_DB_RUNTIME_USERNAME` / `GAME_DB_RUNTIME_PASSWORD` credentials. Validate the
+driver and transport after deployment with:
 
 ```bash
 php artisan game:driver:status
 php artisan game:driver:schema-check
 php artisan game:sync:status
 ```
+
+Before enabling `GAME_ACCOUNT_INTEGRATION_ENABLED`, review the supported profile and least-privilege grants, then run:
+
+```bash
+php artisan game:accounts:status
+php artisan game:accounts:reconcile --dry-run
+```
+
+Account reconciliation has its own enable flag, schedule, and batch size. It checks only existing links and never
+imports unrelated engine rows. See [Game account integration](game-account-integration.md) for the transaction model,
+password re-entry rationale, supported TFS profiles, and failure behavior.
 
 Bulk character, delta character, and online snapshot schedules have independent enable flags and cron expressions.
 Enable only capabilities declared by the selected driver, run Laravel Scheduler continuously, and configure external

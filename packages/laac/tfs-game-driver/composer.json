@@ -1,0 +1,22 @@
+{
+    "name": "laac/tfs-game-driver",
+    "description": "Official TFS game-driver package for LAAC.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4.1",
+        "laac/account-maker": "dev-main"
+    },
+    "autoload": {
+        "psr-4": {
+            "Laac\\TfsGameDriver\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Laac\\TfsGameDriver\\TfsGameDriverServiceProvider"
+            ]
+        }
+    }
+}

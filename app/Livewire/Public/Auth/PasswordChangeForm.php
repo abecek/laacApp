@@ -8,6 +8,7 @@ use App\Application\Auth\Exceptions\CurrentPasswordInvalidException;
 use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
 use App\Application\Auth\PublicAuthRateLimiter;
 use App\Application\Auth\RequestPublicUserPasswordChange;
+use App\Application\GameAccount\Exceptions\GameAccountOperationException;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rules\Password;
@@ -59,7 +60,9 @@ final class PasswordChangeForm extends Component
                 (string) $validatedInput['currentPassword'],
                 (string) $validatedInput['password'],
             );
-        } catch (PublicAuthRateLimitExceededException|CurrentPasswordInvalidException $exception) {
+        } catch (
+            PublicAuthRateLimitExceededException|CurrentPasswordInvalidException|GameAccountOperationException $exception
+        ) {
             $this->errorMessage = $exception->getMessage();
 
             return;

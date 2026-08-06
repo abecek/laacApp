@@ -59,6 +59,7 @@ class AdminPanelAccessTest extends TestCase
             ->get('/admin/system-status')
             ->assertOk()
             ->assertSee('Recovery-key lookup: configured')
+            ->assertSee('Integration: disabled')
             ->assertSee('fi-color-success', false)
             ->assertSee('Recovery-key generation, change, and use are available.');
 

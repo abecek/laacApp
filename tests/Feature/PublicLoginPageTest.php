@@ -456,6 +456,22 @@ class PublicLoginPageTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_get_logout_returns_safe_method_error_without_ending_session(): void
+    {
+        $this->withoutVite();
+        $user = $this->activeUser(['email' => 'logout-get@example.com']);
+        $this->actingAs($user);
+
+        $this->get(route('logout.method-not-allowed'))
+            ->assertStatus(405)
+            ->assertHeader('Allow', 'POST')
+            ->assertSee('Logout requires confirmation')
+            ->assertSee('Opening the logout address does not end your session.')
+            ->assertDontSee('MethodNotAllowedHttpException');
+
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_guest_cannot_submit_logout(): void
     {
         $this->post(route('logout'))

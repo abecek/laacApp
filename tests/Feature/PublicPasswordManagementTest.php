@@ -159,7 +159,9 @@ class PublicPasswordManagementTest extends TestCase
         $this->assertTrue(Hash::check('CurrentPassword123!', $user->refresh()->password));
         Notification::assertNotSentTo($user, PublicPasswordChangedNotification::class);
 
-        $this->post(route('account.password.confirm', [$user, $createdToken->rawToken]))
+        $this->post(route('account.password.confirm', [$user, $createdToken->rawToken]), [
+            'password' => 'ChangedPassword123!',
+        ])
             ->assertOk()
             ->assertSee('Your password has been changed.');
 
@@ -185,9 +187,33 @@ class PublicPasswordManagementTest extends TestCase
         $this->get(route('account.password.confirm.show', [$user, $createdToken->rawToken]))
             ->assertOk();
 
-        $this->post(route('account.password.confirm', [$user, $createdToken->rawToken]))
+        $this->post(route('account.password.confirm', [$user, $createdToken->rawToken]), [
+            'password' => 'ChangedPassword123!',
+            'password_confirmation' => 'ChangedPassword123!',
+        ])
             ->assertOk()
             ->assertSee('Your password has been changed.');
+    }
+
+    public function test_password_change_confirmation_requires_the_same_new_password_again(): void
+    {
+        $user = $this->activeUser(['email' => 'change-password-match@example.com']);
+        $createdToken = $this->app->make(CreatePasswordChangeToken::class)->create(
+            $user,
+            Hash::make('ChangedPassword123!'),
+        );
+        $showUrl = route('account.password.confirm.show', [$user, $createdToken->rawToken]);
+
+        $this->from($showUrl)
+            ->post(route('account.password.confirm', [$user, $createdToken->rawToken]), [
+                'password' => 'DifferentPassword123!',
+                'password_confirmation' => 'DifferentPassword123!',
+            ])
+            ->assertRedirect($showUrl)
+            ->assertSessionHasErrors('password');
+
+        $this->assertTrue(Hash::check('CurrentPassword123!', $user->refresh()->password));
+        $this->assertNull($createdToken->token->refresh()->used_at);
     }
 
     public function test_password_change_confirmation_submit_is_rate_limited(): void
@@ -202,11 +228,17 @@ class PublicPasswordManagementTest extends TestCase
             Hash::make('ChangedPassword123!'),
         );
 
-        $this->post(route('account.password.confirm', [$user, $createdToken->rawToken]))
+        $this->post(route('account.password.confirm', [$user, $createdToken->rawToken]), [
+            'password' => 'ChangedPassword123!',
+            'password_confirmation' => 'ChangedPassword123!',
+        ])
             ->assertOk()
             ->assertSee('Your password has been changed.');
 
-        $this->post(route('account.password.confirm', [$user, $createdToken->rawToken]))
+        $this->post(route('account.password.confirm', [$user, $createdToken->rawToken]), [
+            'password' => 'ChangedPassword123!',
+            'password_confirmation' => 'ChangedPassword123!',
+        ])
             ->assertOk()
             ->assertSee('Too many attempts. Please try again later.');
     }
@@ -225,7 +257,10 @@ class PublicPasswordManagementTest extends TestCase
             AuthSessionVersion::PUBLIC_SESSION_KEY => (int) $user->auth_session_version,
             'password_hash_web' => $oldPasswordHash,
         ])
-            ->post(route('account.password.confirm', [$user, $createdToken->rawToken]))
+            ->post(route('account.password.confirm', [$user, $createdToken->rawToken]), [
+                'password' => 'ChangedPassword123!',
+                'password_confirmation' => 'ChangedPassword123!',
+            ])
             ->assertOk();
 
         $this->get(route('account.dashboard'))
@@ -248,7 +283,7 @@ class PublicPasswordManagementTest extends TestCase
         );
 
         $this->app->make(ConfirmPublicUserPasswordChange::class)
-            ->confirm($user, $createdToken->rawToken, request());
+            ->confirm($user, $createdToken->rawToken, 'ChangedPassword123!', request());
 
         $this->withSession($staleSession)
             ->get(route('account.dashboard'))
@@ -431,7 +466,10 @@ class PublicPasswordManagementTest extends TestCase
             Hash::make('ChangedPassword123!'),
         );
 
-        $this->post(route('account.password.confirm', [$user, $changeToken->rawToken]))
+        $this->post(route('account.password.confirm', [$user, $changeToken->rawToken]), [
+            'password' => 'ChangedPassword123!',
+            'password_confirmation' => 'ChangedPassword123!',
+        ])
             ->assertOk();
 
         $this->assertNotNull($resetToken->token->refresh()->revoked_at);

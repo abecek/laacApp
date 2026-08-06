@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Public\Auth;
 
+use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\Exceptions\PasswordTokenExpiredException;
 use App\Application\Auth\Exceptions\PasswordTokenInvalidException;
 use App\Application\Auth\Exceptions\PublicAuthRateLimitExceededException;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 use Throwable;
 
+/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
 final class PublicPasswordResetController extends PublicThemeController
 {
     /**
@@ -32,6 +34,7 @@ final class PublicPasswordResetController extends PublicThemeController
         ResolveThemeView $themeViews,
         PublicAuthRateLimiter $rateLimiter,
         ResetPublicUserPassword $resetPassword,
+        AccountActivityLogger $activityLogger,
     ): View {
         $errorMessage = null;
         $isReset = false;
@@ -46,6 +49,9 @@ final class PublicPasswordResetController extends PublicThemeController
             $isReset = true;
         } catch (PublicAuthRateLimitExceededException|PasswordTokenExpiredException|PasswordTokenInvalidException $e) {
             $errorMessage = $e->getMessage();
+        } catch (Throwable $exception) {
+            $activityLogger->passwordResetPageFailed($user, $exception);
+            $errorMessage = 'Unable to reset the password right now.';
         }
 
         return $this->renderThemePage($themeViews, 'auth.reset-password', [

@@ -92,7 +92,7 @@ class PublicRegistrationPageTest extends TestCase
         $this->assertSame('LivewireKnight', $user->nickname);
         $this->assertSame(PublicUserStatus::PendingEmailVerification->value, $user->getRawOriginal('status'));
         $this->assertNull($user->email_verified_at);
-        $this->assertNull($user->getRawOriginal('tfs_account_id'));
+        $this->assertTrue($user->gameAccountLinks()->doesntExist());
         $this->assertSame('PL', $user->getRawOriginal('country_code'));
         $this->assertSame('male', $user->getRawOriginal('gender'));
         $this->assertTrue(Hash::check('CorrectHorseBatteryStaple123!', $user->password));

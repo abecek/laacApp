@@ -21,8 +21,9 @@ Each driver exposes a `GameDriverDescriptor` with:
 - the selected schema profile;
 - an exact set of capabilities.
 
-LAAC validates the API version and verifies that every declared read capability has its matching PHP interface. A driver
-cannot gain capabilities from environment input or advertise an operation that its class does not implement.
+LAAC validates the API version and verifies that every declared read or account-write capability has its matching PHP
+interface. A driver cannot gain capabilities from environment input or advertise an operation that its class does not
+implement.
 
 ## Canonical Data Boundary
 
@@ -37,6 +38,10 @@ Available read contracts are:
 - character bulk synchronization;
 - character delta synchronization for schemas with a reliable change cursor;
 - online-character snapshots.
+
+Available account contracts are lookup, create, email change, and password change. Core owns their synchronous
+workflow, link, journal, and reconciliation; a package owns only the engine-specific transaction, validation, hashing,
+and SQL. See [Game account integration](game-account-integration.md).
 
 Declaring delta support is optional. Drivers for schemas without a reliable update marker must use scheduled bulk
 reconciliation instead of pretending that a primary-key cursor detects updates.
@@ -60,8 +65,8 @@ A delta run refuses a checkpoint created by another driver or profile. After cha
 complete a bulk character synchronization before enabling delta mode so an engine-specific cursor is never interpreted
 by an incompatible mapper.
 
-The core intentionally ships null projection writers until milestone 10.0 adds real LAAC read models. This milestone
-therefore validates driver discovery and lifecycle contracts without claiming that character data is already visible.
+The core intentionally ships null character projection writers until milestone 10.2 adds real LAAC read models.
+Account provisioning in 10.0 does not imply that character data is already visible.
 
 ## Scheduling and Operations
 

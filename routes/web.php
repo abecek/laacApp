@@ -32,6 +32,7 @@ use App\Http\Controllers\Public\Auth\PublicEmailVerificationController;
 use App\Http\Controllers\Public\Auth\PublicEmailVerificationResendController;
 use App\Http\Controllers\Public\Auth\PublicLoginController;
 use App\Http\Controllers\Public\Auth\PublicLogoutController;
+use App\Http\Controllers\Public\Auth\PublicLogoutMethodNotAllowedController;
 use App\Http\Controllers\Public\Auth\PublicPasswordForgotController;
 use App\Http\Controllers\Public\Auth\PublicPasswordForgotSubmitController;
 use App\Http\Controllers\Public\Auth\PublicPasswordResetController;
@@ -114,6 +115,8 @@ $registerPublicRoutes = static function (): void {
     Route::get('/login', PublicLoginController::class)
         ->middleware('guest')
         ->name('login.show');
+    Route::get('/logout', PublicLogoutMethodNotAllowedController::class)
+        ->name('logout.method-not-allowed');
     Route::post('/logout', PublicLogoutController::class)
         ->middleware('auth')
         ->name('logout');

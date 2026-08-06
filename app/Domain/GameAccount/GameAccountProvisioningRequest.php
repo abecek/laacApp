@@ -13,5 +13,6 @@ readonly class GameAccountProvisioningRequest
         public string $nickname,
         public string $email,
         public string $plainPassword,
+        public string $idempotencyKey,
     ) {}
 }

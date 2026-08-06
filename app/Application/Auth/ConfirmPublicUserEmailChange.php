@@ -9,6 +9,7 @@ use App\Application\Auth\Exceptions\EmailChangeTokenExpiredException;
 use App\Application\Auth\Exceptions\EmailChangeTokenInvalidException;
 use App\Application\Auth\Notifications\PublicEmailChangedNewNotification;
 use App\Application\Auth\Notifications\PublicEmailChangedOldNotification;
+use App\Application\GameAccount\SynchronizeLinkedGameAccountCredentials;
 use App\Domain\Account\EmailChangeMethod;
 use App\Domain\Account\EmailChangeRequestStatus;
 use App\Models\Auth\UserEmailChangeRequest;
@@ -33,6 +34,7 @@ final readonly class ConfirmPublicUserEmailChange
         private DatabaseManager $database,
         private Encrypter $encrypter,
         private AccountActivityLogger $accountLogger,
+        private SynchronizeLinkedGameAccountCredentials $gameCredentials,
     ) {}
 
     /**
@@ -85,6 +87,10 @@ final readonly class ConfirmPublicUserEmailChange
                 $lockedUser = User::query()->whereKey($lockedRequest->user_id)->lockForUpdate()->firstOrFail();
                 $this->ensureCurrentEmailMatches($lockedUser, $lockedRequest);
                 $this->ensureNewEmailAvailable($lockedUser, $lockedRequest);
+                $gameOperation = $this->gameCredentials->updateEmail(
+                    $lockedUser,
+                    strtolower($lockedRequest->new_email),
+                );
 
                 $lockedUser->forceFill([
                     'email' => strtolower($lockedRequest->new_email),
@@ -118,6 +124,8 @@ final readonly class ConfirmPublicUserEmailChange
                     ->whereNull('used_at')
                     ->whereNull('revoked_at')
                     ->update(['revoked_at' => now()]);
+
+                $this->gameCredentials->complete($gameOperation);
 
                 return $lockedUser->refresh();
             },

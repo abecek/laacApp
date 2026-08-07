@@ -50,6 +50,8 @@ GAME_DB_RUNTIME_USERNAME=laac_game_runtime
 GAME_DB_RUNTIME_PASSWORD=replace-runtime-password
 
 GAME_ACCOUNT_INTEGRATION_ENABLED=true
+# Optional defense in depth: reserve the engine account but keep its login credential unusable until email verification.
+GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true
 GAME_ACCOUNT_PROVISIONING_PREPARED_TIMEOUT_SECONDS=300
 GAME_ACCOUNT_RECONCILIATION_ENABLED=true
 GAME_ACCOUNT_RECONCILIATION_SCHEDULE="*/10 * * * *"
@@ -79,6 +81,12 @@ future read mapper or reporting query from silently inheriting account-write aut
 When `GAME_ACCOUNT_INTEGRATION_ENABLED=false`, registration and credential changes remain LAAC-only and do not resolve
 a driver or open either game database connection.
 
+`GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN` is independent from the global integration switch. It is disabled by default for
+backward compatibility. Enabling it requires a driver that declares both
+`accounts.login.block_pending_email_verification` and its matching marker interface. Registration fails closed when a
+selected driver cannot guarantee an unusable provisional credential. Turning the flag off affects new registrations;
+already-pending links must still finish activation before their game credentials become usable.
+
 ## Official TFS Driver Profiles
 
 The bundled `laac/tfs-game-driver` package registers the stable `tfs` key. It supports these explicit account schemas:
@@ -103,12 +111,36 @@ With integration enabled, public registration performs the following work during
 
 1. validate LAAC input and current agreement acceptance;
 2. commit a prepared, user-less operation journal row in the `app` database;
-3. pass the plaintext password directly to the active driver;
-4. let the driver hash and insert the account inside a local `game_runtime` transaction;
+3. pass the plaintext password and requested credential state directly to the active driver;
+4. let the driver insert the account inside a local `game_runtime` transaction; normally it hashes the password, but
+   with `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true` it stores a driver-owned unusable provisional credential instead;
 5. mark the journal `game_committed`, storing only the external account ID;
 6. create the pending LAAC user, neutral link, agreement acceptance, and completed operation state in one local `app`
    transaction;
 7. send the normal verification notification after the LAAC transaction commits.
+
+The official TFS driver implements the provisional state as an exact 40-character value outside TFS's lowercase
+hexadecimal SHA-1 output space. It begins with `!`, so no password submitted to an unmodified supported TFS login server
+can produce an equal value. The account row still reserves its external name and email. LAAC stores the neutral link as
+`pending_email_verification`, and reconciliation deliberately excludes this state so a matching external row cannot
+silently unlock it.
+
+When the user opens the verification link, GET validates the link and renders a password form without changing either
+identity. POST checks the submitted current password against Laravel's one-way hash before consuming the token. LAAC
+then marks the email verified and attempts a synchronous game-password update with the same plaintext. Successful
+activation changes the link to `active`; no reversible password or TFS hash is retained.
+
+The ordering is intentionally fail-closed for game access. If the game write fails, the LAAC email remains verified but
+the external credential remains unusable and the link stays `pending_email_verification`. The next successful LAAC
+login redirects directly to Account Security, with this recovery destination taking priority over an ordinary safe
+post-login target. This applies after both password-only and 2FA-completed login. The user can submit the current
+password there again. This retry creates a separate sanitized `activate_credentials` operation. It never reuses or
+stores password material from the earlier request.
+
+With `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=false`, the driver writes the normal engine password during registration and
+the existing one-click email verification behavior remains unchanged. Such a fresh TFS account normally has no
+characters, but the engine login server can authenticate it before LAAC email verification; operators who require a
+strict login boundary should enable the flag.
 
 The request fails if the game account cannot be provisioned. A conflicting external nickname or email becomes a field
 validation error rather than an unhandled exception. Other driver, schema, transport, or permission failures fail
@@ -175,10 +207,13 @@ bin/artisan game:accounts:reconcile
 bin/artisan game:accounts:status
 ```
 
-For each bounded link, the active driver looks up the external account by stored ID, or by nickname while a pending
-link has no ID. LAAC compares normalized nickname and email and then either marks the link active or
+For each bounded ordinary `pending`, `active`, or reconciliation-required link, the active driver looks up the external
+account by stored ID, or by nickname while a pending link has no ID. LAAC compares normalized nickname and email and then either marks the link active or
 `reconciliation_required`. It does not overwrite conflicting identities automatically because choosing which database
 is correct is an account-security decision, not a synchronization heuristic.
+
+Links in `pending_email_verification` are never selected by reconciliation. Only password-confirmed activation may
+unlock them.
 
 The schedule is independent from future character bulk/delta schedules. Keep it enabled after account writes are
 enabled so rare cross-database partial commits and manual engine-database edits become visible. The batch limit bounds
@@ -187,7 +222,8 @@ load on the live game database.
 ## Operational Visibility
 
 The protected System Status page shows whether account integration is disabled, enabled, misconfigured, or has links
-requiring attention. It reports counts only and does not expose external account IDs or connection details.
+requiring attention. It reports active, email-verification-pending, and reconciliation-required counts only and does
+not expose external account IDs or connection details. `game:accounts:status` exposes the same bounded lifecycle counts.
 
 `storage/logs/game-account-operations.log` is a daily rotating operations log. Configure its threshold and retention:
 

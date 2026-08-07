@@ -122,8 +122,9 @@ Entries carry the internal run ID where applicable, driver key, dataset/mode, bo
 and exception class. They never include cursors, source rows, SQL, database hosts, usernames, passwords, DSNs, SSH
 material, raw exception messages, stack traces, or previous exceptions.
 
-**`game_account_operations`** — synchronous provisioning and linked email/password operation start, completion, and
-failure events. Entries carry an opaque operation UUID, LAAC user ID, server/driver/profile identifiers, operation type,
+**`game_account_operations`** — synchronous provisioning, pending-credential activation, and linked email/password
+operation start, completion, and failure events. Entries carry an opaque operation UUID, LAAC user ID,
+server/driver/profile identifiers, operation type,
 safe failure category, and duration. They never include plaintext passwords, engine password hashes, account emails,
 external account IDs, SQL, hosts, credentials, or raw exception messages. The channel rotates daily and retains 30 days
 by default through `GAME_ACCOUNT_OPERATIONS_LOG_RETENTION_DAYS`.

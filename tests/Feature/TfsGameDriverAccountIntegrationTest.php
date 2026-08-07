@@ -14,6 +14,7 @@ use App\Domain\GameAccount\GameAccountLookupInterface;
 use App\Domain\GameAccount\GameAccountPasswordChangeRequest;
 use App\Domain\GameAccount\GameAccountPasswordUpdaterInterface;
 use App\Domain\GameAccount\GameAccountProvisionerInterface;
+use App\Domain\GameAccount\GameAccountProvisioningCredentialState;
 use App\Domain\GameAccount\GameAccountProvisioningRequest;
 use App\Domain\GameDriver\GameDriverCapability;
 use Illuminate\Database\DatabaseManager;
@@ -75,6 +76,9 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
         $this->assertSame('nekiro-1.5-8.6', $descriptor->profile);
         $this->assertTrue($descriptor->supports(GameDriverCapability::AccountLookup));
         $this->assertTrue($descriptor->supports(GameDriverCapability::AccountCreate));
+        $this->assertTrue($descriptor->supports(
+            GameDriverCapability::AccountPendingEmailVerificationLoginBlock,
+        ));
         $this->assertTrue($descriptor->supports(GameDriverCapability::AccountEmailChange));
         $this->assertTrue($descriptor->supports(GameDriverCapability::AccountPasswordChange));
         $this->assertInstanceOf(GameDriverSchemaInspectorInterface::class, $driver);
@@ -142,6 +146,34 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
         $this->assertSame('new@example.com', $record->email);
         $this->assertSame('CredentialKnight', $record->nickname);
         $this->assertSame(sha1('ReplacementPassword123!'), $account->password);
+    }
+
+    public function test_pending_email_verification_uses_an_impossible_tfs_hash_until_activation(): void
+    {
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameAccountProvisionerInterface::class, $driver);
+        $this->assertInstanceOf(GameAccountPasswordUpdaterInterface::class, $driver);
+        $result = $driver->provision(new GameAccountProvisioningRequest(
+            'PendingKnight',
+            'pending@example.com',
+            'OriginalPassword123!',
+            'registration-pending',
+            GameAccountProvisioningCredentialState::PendingEmailVerification,
+        ));
+
+        $pendingAccount = DB::connection('game')->table('accounts')->where('id', $result->externalAccountId)->sole();
+        $this->assertSame(40, strlen((string) $pendingAccount->password));
+        $this->assertStringStartsWith('!', (string) $pendingAccount->password);
+        $this->assertDoesNotMatchRegularExpression('/^[0-9a-f]{40}$/', (string) $pendingAccount->password);
+
+        $driver->updateGameAccountPassword(new GameAccountPasswordChangeRequest(
+            $result->externalAccountId,
+            'OriginalPassword123!',
+            'activation-pending',
+        ));
+
+        $activeAccount = DB::connection('game')->table('accounts')->where('id', $result->externalAccountId)->sole();
+        $this->assertSame(sha1('OriginalPassword123!'), $activeAccount->password);
     }
 
     public function test_conflicting_identity_is_rejected_without_overwriting_the_game_account(): void

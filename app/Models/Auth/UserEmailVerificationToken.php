@@ -7,7 +7,18 @@ namespace App\Models\Auth;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $user_id
+ * @property string $token_hash
+ * @property Carbon $expires_at
+ * @property Carbon|null $used_at
+ * @property Carbon|null $revoked_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
 class UserEmailVerificationToken extends Model
 {
     protected $connection = 'app';

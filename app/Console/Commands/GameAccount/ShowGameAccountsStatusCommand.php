@@ -24,13 +24,20 @@ final class ShowGameAccountsStatusCommand extends Command
             ->selectRaw('status, COUNT(*) AS aggregate')
             ->groupBy('status')
             ->pluck('aggregate', 'status');
-        $latest = GameAccountOperation::query()->where('server_key', $serverKey)->latest('started_at')->first();
+        $latest = GameAccountOperation::query()
+            ->where('server_key', $serverKey)
+            ->latest('started_at')
+            ->first();
 
         $this->table(['Property', 'Value'], [
             ['Integration', $configuration->enabled() ? 'enabled' : 'disabled'],
             ['Server key', $serverKey],
             ['Active links', (string) ($counts[GameAccountLinkStatus::Active->value] ?? 0)],
             ['Pending links', (string) ($counts[GameAccountLinkStatus::Pending->value] ?? 0)],
+            [
+                'Pending email verification',
+                (string) ($counts[GameAccountLinkStatus::PendingEmailVerification->value] ?? 0),
+            ],
             [
                 'Reconciliation required',
                 (string) ($counts[GameAccountLinkStatus::ReconciliationRequired->value] ?? 0),

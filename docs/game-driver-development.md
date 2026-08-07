@@ -74,6 +74,16 @@ neutral link, operation journal, and reconciliation. Do not add writes under a r
 plaintext after the method returns. See
 [Game account integration](game-account-integration.md).
 
+Drivers that support `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true` must declare
+`accounts.login.block_pending_email_verification` and implement
+`PendingGameLoginBlockInterface`. When
+`GameAccountProvisioningRequest::credentialState` is `pending_email_verification`, the provisioner must ignore the
+submitted password for the external credential and store a value that the engine can never derive from any login
+password. Random-but-valid password hashes are not sufficient for this contract: the representation must be outside
+the engine verifier's accepted output space. The normal password-update capability later replaces that value after
+LAAC verifies the mailbox and current password. Drivers must test both the impossible provisional representation and
+the successful transition to the native active hash.
+
 ## Contract Tests
 
 Extend `Tests\Contracts\GameDriver\GameDriverContractTestCase` and return the package driver. The shared suite checks

@@ -17,10 +17,16 @@ game-account provisioning.
 - With game-account integration disabled, registration creates no link and never opens the game database.
 - With integration enabled, registration synchronously provisions the selected driver profile and stores an
   engine-neutral `user_game_account_links` association.
+- With `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true`, a capable driver reserves the external account with an unusable
+  provisional credential and the link remains `pending_email_verification`.
 - Nickname and email uniqueness are validated before account creation.
 - Registration submits are rate limited by backend code.
 - Registration sends an email verification notification.
-- Activation links verify pending accounts and transition them to `active`.
+- Activation links for provisional game credentials ask for the current password on POST, transition LAAC to `active`,
+  and synchronously unlock the game account. A failed game write leaves LAAC verified and exposes a retry form on
+  `/account/security`; the game credential remains unusable. The next successful LAAC login redirects directly to that
+  retry form, including logins completed with 2FA.
+- With the game-login block disabled, activation retains the existing one-click LAAC verification flow.
 - `/verify-email/resend` provides a neutral activation-link resend form.
 - Resend submits are rate limited by backend code.
 - `/login` provides the public login form for active and email-verified accounts.
@@ -169,7 +175,10 @@ profiles, password compatibility, and the local engine transaction. Core owns th
 operation journal, safe conflict-to-validation mapping, and reconciliation.
 
 Plaintext password material exists only during the registration request. It is hashed independently for Laravel and
-the active engine and is never written to a queue, operation row, or log. See
+the active engine and is never written to a queue, operation row, or log. When pre-verification game login blocking is
+enabled, the engine receives an impossible provisional credential instead. The password is re-entered during email
+confirmation or a later authenticated retry, used only for that request, and never recovered from Laravel's bcrypt.
+See
 [Game account integration](game-account-integration.md) for configuration, transaction limits, and failure behavior.
 
 ## Not Implemented Yet

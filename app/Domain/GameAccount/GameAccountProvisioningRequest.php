@@ -14,5 +14,6 @@ readonly class GameAccountProvisioningRequest
         public string $email,
         public string $plainPassword,
         public string $idempotencyKey,
+        public GameAccountProvisioningCredentialState $credentialState = GameAccountProvisioningCredentialState::Active,
     ) {}
 }

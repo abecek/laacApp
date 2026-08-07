@@ -13,6 +13,7 @@ use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameAccount\GameAccountFailureCategory;
 use App\Domain\GameAccount\GameAccountOperationStatus;
 use App\Domain\GameAccount\GameAccountProvisionerInterface;
+use App\Domain\GameAccount\GameAccountProvisioningCredentialState;
 use App\Domain\GameAccount\GameAccountProvisioningRequest;
 use App\Domain\GameAccount\GameAccountProvisioningResult;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
@@ -108,6 +109,10 @@ class PublicUserRegistrationActionTest extends TestCase
         $this->assertSame('ProvisionedKnight', $driver->receivedRequest->nickname);
         $this->assertSame('provisioned@example.com', $driver->receivedRequest->email);
         $this->assertSame('CorrectHorseBatteryStaple123!', $driver->receivedRequest->plainPassword);
+        $this->assertSame(
+            GameAccountProvisioningCredentialState::Active,
+            $driver->receivedRequest->credentialState,
+        );
         $this->assertSame($operation->idempotency_key, $driver->receivedRequest->idempotencyKey);
     }
 
@@ -132,6 +137,27 @@ class PublicUserRegistrationActionTest extends TestCase
         $operation = GameAccountOperation::query()->sole();
         $this->assertSame(GameAccountOperationStatus::Failed, $operation->status);
         Event::assertNotDispatched(PublicUserRegistered::class);
+    }
+
+    public function test_login_block_fails_closed_when_the_driver_cannot_provision_pending_credentials(): void
+    {
+        $driver = new RecordingGameAccountDriver('124');
+        $this->enableGameAccountIntegration($driver);
+        config()->set('game-account.block_unverified_login', true);
+
+        try {
+            $this->registerPublicUser()->register($this->validRegistrationInput());
+            $this->fail('Expected unsupported provisional credentials to reject registration.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(
+                ['Account creation is temporarily unavailable. Please try again later.'],
+                $exception->errors()['registration'],
+            );
+        }
+
+        $this->assertFalse($driver->wasCalled);
+        $this->assertSame(0, User::query()->count());
+        $this->assertSame(0, GameAccountOperation::query()->count());
     }
 
     public function test_only_a_game_committed_laac_journal_entry_can_resume_provisioning(): void

@@ -12,9 +12,11 @@ use App\Application\Auth\PendingPublicTwoFactorEnrollment;
 use App\Application\Auth\PublicTwoFactorAuthenticator;
 use App\Application\Auth\RequestPublicTwoFactorReset;
 use App\Domain\Auth\PublicTwoFactorResetStatus;
+use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Livewire\Public\Account\PublicTwoFactorManager;
 use App\Livewire\Public\Auth\LoginForm;
 use App\Models\Auth\UserTwoFactorResetRequest;
+use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -92,6 +94,31 @@ final class PublicTwoFactorAuthenticationTest extends TestCase
 
         $this->assertAuthenticatedAs($user, 'web');
         $this->assertSame([], $user->refresh()->two_factor_recovery_codes);
+    }
+
+    public function test_totp_login_redirects_pending_game_account_activation_to_security(): void
+    {
+        $this->enablePublicTwoFactor();
+        [$user, $secret] = $this->enrolledUser();
+        UserGameAccountLink::query()->create([
+            'user_id' => $user->getKey(),
+            'server_key' => 'primary',
+            'driver_key' => 'test-driver',
+            'driver_profile' => 'test-profile',
+            'external_account_id' => '901',
+            'status' => GameAccountLinkStatus::PendingEmailVerification,
+        ]);
+
+        Livewire::test(LoginForm::class)
+            ->set('identifier', $user->email)
+            ->set('password', 'password')
+            ->call('login')
+            ->set('twoFactorCode', app(Google2FA::class)->getCurrentOtp($secret))
+            ->call('verifyTwoFactor')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('account.security'));
+
+        $this->assertAuthenticatedAs($user, 'web');
     }
 
     public function test_global_switch_bypasses_but_does_not_delete_existing_public_enrollment(): void

@@ -11,6 +11,7 @@ enum GameDriverCapability: string
     case OnlineSnapshotRead = 'online.read.snapshot';
     case AccountLookup = 'accounts.lookup';
     case AccountCreate = 'accounts.create';
+    case AccountPendingEmailVerificationLoginBlock = 'accounts.login.block_pending_email_verification';
     case AccountEmailChange = 'accounts.email.change';
     case AccountPasswordChange = 'accounts.password.change';
     case CharacterCreate = 'characters.create';

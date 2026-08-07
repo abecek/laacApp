@@ -19,6 +19,8 @@
         </div>
     @endif
 
+    <livewire:public.account.pending-game-account-activation-form />
+
     <div class="grid gap-4 lg:grid-cols-2">
         <div class="rounded border border-stone-700 bg-stone-900/80 p-4">
             <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">Recovery Key</h2>

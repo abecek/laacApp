@@ -8,10 +8,6 @@ use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface;
 use App\Application\GameDriver\Contracts\GameCharacterDeltaReaderInterface;
 use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
-use App\Domain\GameAccount\GameAccountEmailUpdaterInterface;
-use App\Domain\GameAccount\GameAccountLookupInterface;
-use App\Domain\GameAccount\GameAccountPasswordUpdaterInterface;
-use App\Domain\GameAccount\GameAccountProvisionerInterface;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverDescriptor;
@@ -19,6 +15,8 @@ use App\Domain\GameDriver\GameDriverFailureCategory;
 
 final class GameDriverContractValidator
 {
+    public function __construct(private readonly GameAccountDriverContractValidator $accountContracts) {}
+
     /** Verify descriptor integrity and exact agreement between capabilities and reader interfaces. */
     public function validate(GameDriverInterface $driver, string $registeredKey): void
     {
@@ -47,26 +45,7 @@ final class GameDriverContractValidator
             GameDriverCapability::OnlineSnapshotRead,
             GameOnlineSnapshotReaderInterface::class,
         );
-        $this->capabilityMatchesInterface(
-            $driver,
-            GameDriverCapability::AccountLookup,
-            GameAccountLookupInterface::class,
-        );
-        $this->capabilityMatchesInterface(
-            $driver,
-            GameDriverCapability::AccountCreate,
-            GameAccountProvisionerInterface::class,
-        );
-        $this->capabilityMatchesInterface(
-            $driver,
-            GameDriverCapability::AccountEmailChange,
-            GameAccountEmailUpdaterInterface::class,
-        );
-        $this->capabilityMatchesInterface(
-            $driver,
-            GameDriverCapability::AccountPasswordChange,
-            GameAccountPasswordUpdaterInterface::class,
-        );
+        $this->accountContracts->validate($driver);
     }
 
     /** @param list<string> $capabilityValues */

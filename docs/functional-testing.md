@@ -269,6 +269,32 @@ This scenario is intentionally deferred until a deployment-equivalent environmen
 database superusers, mocks, and interface contract tests cannot prove MariaDB grants, SSH network exposure, or the
 permissions actually assigned by an operator.
 
+### GA-12. Optional pre-verification game-login block
+
+Set `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true`, clear configuration, and register a disposable account through the
+browser. Before opening the email link, inspect only that disposable TFS row:
+
+- `password` has exactly 40 characters, starts with `!`, and does not match `^[0-9a-f]{40}$`;
+- `game:accounts:status` reports one `Pending email verification` link;
+- the normal TFS client cannot authenticate with the registration password;
+- ordinary `game:accounts:reconcile` does not promote the link.
+
+Open the activation URL. GET must show a current-password form without verifying the user or consuming the token.
+Submit a wrong password and confirm both states remain pending. Submit the correct password and verify LAAC becomes
+active, the link becomes `active`, TFS stores the expected native hash, and the TFS client can authenticate.
+
+Repeat with the SSH tunnel stopped immediately before the correct POST. The page must confirm the LAAC email while
+warning that game activation is pending; TFS must retain the impossible credential and the link must remain
+`pending_email_verification`. Restore the tunnel and log in to LAAC. Successful password-only and 2FA-completed login
+must both redirect directly to `/account/security`, even when another safe post-login target was supplied. Re-enter the
+current password there and verify the retry changes the link and TFS credential to active. Operation rows/logs may show
+`activate_credentials`, safe categories, IDs, and durations but must not contain either submitted password or the
+resulting TFS hash.
+
+Finally set `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=false`, clear configuration, and register another disposable account.
+Its link and native engine hash should be active immediately, while normal LAAC email verification remains required for
+portal login and future character creation.
+
 ### Additional regressions discovered during the run
 
 #### Missing-link credential bypass

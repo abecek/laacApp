@@ -13,7 +13,9 @@ use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Domain\GameAccount\GameAccountOperationStatus;
 use App\Domain\GameAccount\GameAccountOperationType;
 use App\Domain\GameAccount\GameAccountProvisionerInterface;
+use App\Domain\GameAccount\GameAccountProvisioningCredentialState;
 use App\Domain\GameAccount\GameAccountProvisioningRequest;
+use App\Domain\GameAccount\PendingGameLoginBlockInterface;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Models\GameAccount\GameAccountOperation;
@@ -78,12 +80,27 @@ final readonly class ProvisionGameAccountForUser
             );
         }
 
+        $credentialState = $this->configuration->blockUnverifiedLogin()
+            ? GameAccountProvisioningCredentialState::PendingEmailVerification
+            : GameAccountProvisioningCredentialState::Active;
+
+        if ($credentialState === GameAccountProvisioningCredentialState::PendingEmailVerification
+            && (! $descriptor->supports(GameDriverCapability::AccountPendingEmailVerificationLoginBlock)
+                || ! $driver instanceof PendingGameLoginBlockInterface)
+        ) {
+            throw new GameAccountOperationException(
+                GameAccountFailureCategory::CapabilityNotSupported,
+                'The configured game driver cannot block login before email verification.',
+            );
+        }
+
         $idempotencyKey = $this->registrationIdempotencyKey(
             $descriptor->key,
             $descriptor->profile,
             $nickname,
             $email,
             $plainPassword,
+            $credentialState,
         );
         $operation = GameAccountOperation::query()->where('idempotency_key', $idempotencyKey)->first();
 
@@ -131,6 +148,7 @@ final readonly class ProvisionGameAccountForUser
                 $email,
                 $plainPassword,
                 $idempotencyKey,
+                $credentialState,
             ));
             $operation->forceFill([
                 'status' => GameAccountOperationStatus::GameCommitted,
@@ -164,7 +182,9 @@ final readonly class ProvisionGameAccountForUser
             'driver_key' => $registration->driverKey,
             'driver_profile' => $registration->driverProfile,
             'external_account_id' => $registration->externalAccountId,
-            'status' => GameAccountLinkStatus::Active,
+            'status' => $registration->credentialState === GameAccountProvisioningCredentialState::PendingEmailVerification
+                ? GameAccountLinkStatus::PendingEmailVerification
+                : GameAccountLinkStatus::Active,
             'last_reconciled_at' => now(),
         ]);
         $completedAt = now();
@@ -271,6 +291,9 @@ final readonly class ProvisionGameAccountForUser
             $operation->server_key,
             $operation->driver_key,
             $operation->driver_profile,
+            $this->configuration->blockUnverifiedLogin()
+                ? GameAccountProvisioningCredentialState::PendingEmailVerification
+                : GameAccountProvisioningCredentialState::Active,
         );
     }
 
@@ -280,6 +303,7 @@ final readonly class ProvisionGameAccountForUser
         string $nickname,
         string $email,
         string $plainPassword,
+        GameAccountProvisioningCredentialState $credentialState,
     ): string {
         return hash_hmac('sha256', implode('|', [
             GameAccountOperationType::Provision->value,
@@ -288,6 +312,7 @@ final readonly class ProvisionGameAccountForUser
             $driverProfile,
             mb_strtolower($nickname),
             mb_strtolower($email),
+            $credentialState->value,
             $plainPassword,
         ]), (string) config('app.key'));
     }

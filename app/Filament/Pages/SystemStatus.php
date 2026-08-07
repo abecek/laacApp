@@ -368,6 +368,10 @@ class SystemStatus extends Page
             ->where('server_key', $serverKey)
             ->where('status', GameAccountLinkStatus::Active)
             ->count();
+        $pendingVerification = UserGameAccountLink::query()
+            ->where('server_key', $serverKey)
+            ->where('status', GameAccountLinkStatus::PendingEmailVerification)
+            ->count();
         $requiresAttention = UserGameAccountLink::query()
             ->where('server_key', $serverKey)
             ->where('status', GameAccountLinkStatus::ReconciliationRequired)
@@ -377,8 +381,9 @@ class SystemStatus extends Page
             'label' => $requiresAttention === 0 ? 'enabled' : 'attention required',
             'color' => $requiresAttention === 0 ? 'success' : 'danger',
             'description' => sprintf(
-                '%d active link(s); %d link(s) require reconciliation. Runtime writes use separate game DB credentials.',
+                '%d active; %d awaiting email verification; %d require reconciliation. Runtime writes use separate game DB credentials.',
                 $active,
+                $pendingVerification,
                 $requiresAttention,
             ),
         ];

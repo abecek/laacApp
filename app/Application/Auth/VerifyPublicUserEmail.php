@@ -66,6 +66,26 @@ class VerifyPublicUserEmail
     }
 
     /**
+     * Validate an activation link for a non-mutating GET confirmation page.
+     *
+     * @throws EmailAlreadyVerifiedException
+     * @throws EmailVerificationTokenExpiredException
+     * @throws EmailVerificationTokenInvalidException
+     */
+    public function ensureCanVerify(User $user, string $rawToken): void
+    {
+        if ($user->email_verified_at !== null) {
+            throw new EmailAlreadyVerifiedException('This email address has already been verified.');
+        }
+
+        $token = $this->findToken($user, $rawToken);
+
+        if (new DateTimeImmutable((string) $token->expires_at) < new DateTimeImmutable) {
+            throw new EmailVerificationTokenExpiredException('The email verification token has expired.');
+        }
+    }
+
+    /**
      * Resolve the unused, unrevoked token matching the raw URL token for this user.
      *
      * @throws EmailVerificationTokenInvalidException

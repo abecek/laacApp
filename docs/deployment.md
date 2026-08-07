@@ -87,6 +87,11 @@ Account reconciliation has its own enable flag, schedule, and batch size. It che
 imports unrelated engine rows. See [Game account integration](game-account-integration.md) for the transaction model,
 password re-entry rationale, supported TFS profiles, and failure behavior.
 
+Set `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true` only after `game:driver:status` shows the
+`accounts.login.block_pending_email_verification` capability. The flag affects new registrations. Before disabling
+account integration or replacing the driver/profile, use `game:accounts:status` to find links awaiting email
+verification; those links cannot be activated while their original runtime driver is unavailable.
+
 Bulk character, delta character, and online snapshot schedules have independent enable flags and cron expressions.
 Enable only capabilities declared by the selected driver, run Laravel Scheduler continuously, and configure external
 rotation for `storage/logs/game-sync-operations.log`. After changing driver/profile/server/schedule configuration,

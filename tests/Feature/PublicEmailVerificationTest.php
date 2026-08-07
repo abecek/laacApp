@@ -8,6 +8,7 @@ use App\Application\Account\RegisterPublicUser;
 use App\Application\Auth\CreateEmailVerificationToken;
 use App\Application\Auth\Notifications\PublicUserEmailVerificationNotification;
 use App\Application\Auth\ResendPublicUserEmailVerification;
+use App\Application\Auth\VerifyPublicUserEmail;
 use App\Domain\Auth\PublicUserStatus;
 use App\Livewire\Public\Auth\EmailVerificationResendForm;
 use App\Livewire\Public\Auth\RegistrationForm;
@@ -17,6 +18,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use Mockery;
+use RuntimeException;
 use Tests\TestCase;
 
 class PublicEmailVerificationTest extends TestCase
@@ -119,6 +122,26 @@ class PublicEmailVerificationTest extends TestCase
             ->assertSee('This activation link is invalid or has already been used.');
 
         $this->assertNull($secondUser->refresh()->email_verified_at);
+    }
+
+    public function test_unexpected_verification_failure_is_reported_without_exposing_details(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $verification = Mockery::mock(VerifyPublicUserEmail::class);
+        /** @var Mockery\Expectation $expectation */
+        $expectation = $verification->shouldReceive('verify');
+        $expectation
+            ->once()
+            ->withArgs(fn (User $candidate, string $token): bool => $candidate->is($user) && $token === 'raw-token')
+            ->andThrow(new RuntimeException('Sensitive infrastructure failure.'));
+        $this->app->instance(VerifyPublicUserEmail::class, $verification);
+
+        $this->get(route('verification.verify', [$user, 'raw-token']))
+            ->assertOk()
+            ->assertSee('Unable to verify this account right now. Please try again later.')
+            ->assertDontSee('Sensitive infrastructure failure.');
+
+        $this->assertNull($user->refresh()->email_verified_at);
     }
 
     public function test_resend_response_is_neutral_for_missing_verified_and_unverified_accounts(): void

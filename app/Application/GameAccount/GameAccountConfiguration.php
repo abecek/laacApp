@@ -17,6 +17,12 @@ final readonly class GameAccountConfiguration
         return $this->boolean('game-account.enabled');
     }
 
+    /** Decide whether newly provisioned engine credentials stay unusable until LAAC verifies the email address. */
+    public function blockUnverifiedLogin(): bool
+    {
+        return $this->boolean('game-account.block_unverified_login');
+    }
+
     public function runtimeConnectionName(): string
     {
         $connection = $this->string('game-account.runtime_connection_name');
@@ -65,6 +71,7 @@ final readonly class GameAccountConfiguration
     public function ensureIsValid(): void
     {
         $this->enabled();
+        $this->blockUnverifiedLogin();
         $this->reconciliationEnabled();
         $this->provisioningPreparedTimeoutSeconds();
         $this->reconciliationSchedule();

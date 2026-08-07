@@ -16,9 +16,11 @@ use App\Domain\GameAccount\GameAccountLookupInterface;
 use App\Domain\GameAccount\GameAccountPasswordChangeRequest;
 use App\Domain\GameAccount\GameAccountPasswordUpdaterInterface;
 use App\Domain\GameAccount\GameAccountProvisionerInterface;
+use App\Domain\GameAccount\GameAccountProvisioningCredentialState;
 use App\Domain\GameAccount\GameAccountProvisioningRequest;
 use App\Domain\GameAccount\GameAccountProvisioningResult;
 use App\Domain\GameAccount\GameAccountRecordData;
+use App\Domain\GameAccount\PendingGameLoginBlockInterface;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverApiVersion;
 use App\Domain\GameDriver\GameDriverCapability;
@@ -36,7 +38,7 @@ use Throwable;
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  * @SuppressWarnings("PHPMD.StaticAccess")
  */
-final readonly class TfsGameDriver implements GameAccountEmailUpdaterInterface, GameAccountLookupInterface, GameAccountPasswordUpdaterInterface, GameAccountProvisionerInterface, GameDriverInterface, GameDriverSchemaInspectorInterface
+final readonly class TfsGameDriver implements GameAccountEmailUpdaterInterface, GameAccountLookupInterface, GameAccountPasswordUpdaterInterface, GameAccountProvisionerInterface, GameDriverInterface, GameDriverSchemaInspectorInterface, PendingGameLoginBlockInterface
 {
     public function __construct(
         private string $configuredProfile,
@@ -58,6 +60,7 @@ final readonly class TfsGameDriver implements GameAccountEmailUpdaterInterface, 
             capabilities: [
                 GameDriverCapability::AccountLookup,
                 GameDriverCapability::AccountCreate,
+                GameDriverCapability::AccountPendingEmailVerificationLoginBlock,
                 GameDriverCapability::AccountEmailChange,
                 GameDriverCapability::AccountPasswordChange,
             ],
@@ -93,7 +96,9 @@ final readonly class TfsGameDriver implements GameAccountEmailUpdaterInterface, 
     {
         $this->validateIdentity($request->nickname, $request->email);
         $profile = $this->profile();
-        $passwordHash = $this->hashPassword($request->plainPassword);
+        $passwordHash = $request->credentialState === GameAccountProvisioningCredentialState::PendingEmailVerification
+            ? $this->pendingEmailVerificationPassword($request->idempotencyKey)
+            : $this->hashPassword($request->plainPassword);
 
         try {
             return $this->runtimeConnection()->transaction(function () use (
@@ -312,6 +317,12 @@ final readonly class TfsGameDriver implements GameAccountEmailUpdaterInterface, 
         }
 
         return sha1($plainPassword);
+    }
+
+    /** Build a 40-character value outside TFS's lowercase hexadecimal SHA-1 output space. */
+    private function pendingEmailVerificationPassword(string $idempotencyKey): string
+    {
+        return '!'.substr(hash('sha256', $idempotencyKey), 0, 39);
     }
 
     private function validateIdentity(string $nickname, string $email): void

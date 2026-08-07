@@ -391,6 +391,12 @@ profiles for TFS 0.4, TFS 1.4.2, Nekiro 1.5/8.6, and TFS 1.6. Password confirmat
 LAAC can derive the engine hash during the request instead of storing plaintext or a reusable engine hash. Full design
 and operational rationale are in [Game account integration](game-account-integration.md).
 
+`GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true` makes registration reserve the external identity with an impossible
+driver-owned credential. Its neutral link stays `pending_email_verification`; ordinary reconciliation cannot promote
+that state. Email verification checks the current Laravel password before synchronously installing the native engine
+hash. If the external write fails, LAAC remains verified while game login stays blocked, and Account Security accepts a
+fresh password for retry without retaining credential material.
+
 ## Two-Factor Authentication
 
 Both public users and admin users include:

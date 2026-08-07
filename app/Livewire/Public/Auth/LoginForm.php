@@ -22,6 +22,7 @@ use App\Application\Auth\RotateSessionIdentity;
 use App\Application\Consent\AcceptRequiredAgreements;
 use App\Application\Consent\Data\RequiredAgreementData;
 use App\Application\Consent\RequiredAgreementResolver;
+use App\Application\GameAccount\ActivatePendingGameAccountCredentials;
 use App\Application\Security\VerifyHumanChallenge;
 use App\Domain\Security\HumanChallengePurpose;
 use App\Livewire\Concerns\HandlesHumanChallenge;
@@ -70,6 +71,8 @@ final class LoginForm extends Component
 
     private RequiredAgreementResolver $agreementResolver;
 
+    private ActivatePendingGameAccountCredentials $gameCredentials;
+
     /**
      * Remember an explicit post-login target supplied by flows that need to resume after authentication.
      */
@@ -90,9 +93,11 @@ final class LoginForm extends Component
     public function boot(
         PendingLoginAgreementSession $pendingSession,
         RequiredAgreementResolver $agreementResolver,
+        ActivatePendingGameAccountCredentials $gameCredentials,
     ): void {
         $this->pendingSession = $pendingSession;
         $this->agreementResolver = $agreementResolver;
+        $this->gameCredentials = $gameCredentials;
     }
 
     /**
@@ -174,7 +179,7 @@ final class LoginForm extends Component
             $sessionRotator->afterIdentityChange(request()->session(), 'web');
         }
 
-        $this->redirect($this->postLoginRedirectUrl(), navigate: true);
+        $this->redirect($this->postLoginRedirectUrl($result->user), navigate: true);
     }
 
     public function verifyTwoFactor(
@@ -231,7 +236,7 @@ final class LoginForm extends Component
             $sessionRotator->afterIdentityChange(request()->session(), 'web');
         }
 
-        $this->redirect($this->postLoginRedirectUrl(), navigate: true);
+        $this->redirect($this->postLoginRedirectUrl($user), navigate: true);
     }
 
     public function cancelTwoFactor(PendingPublicTwoFactorChallenge $pendingChallenge): void
@@ -345,9 +350,11 @@ final class LoginForm extends Component
         $this->acceptedAgreementIds = [];
     }
 
-    private function postLoginRedirectUrl(): string
+    private function postLoginRedirectUrl(User $user): string
     {
-        $redirectUrl = $this->safeRedirectUrl($this->redirectUrl) ?? public_route('account.dashboard');
+        $redirectUrl = $this->gameCredentials->isPending($user)
+            ? public_route('account.security')
+            : $this->safeRedirectUrl($this->redirectUrl) ?? public_route('account.dashboard');
 
         $this->clearPostLoginRedirectState();
 

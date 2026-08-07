@@ -18,6 +18,7 @@ class GameAccountConfigurationTest extends TestCase
         $configuration->ensureIsValid();
 
         $this->assertFalse($configuration->enabled());
+        $this->assertFalse($configuration->blockUnverifiedLogin());
     }
 
     public function test_enabled_integration_requires_a_separate_runtime_database_identity(): void
@@ -69,6 +70,7 @@ class GameAccountConfigurationTest extends TestCase
         $repository = new Repository([
             'game-account' => [
                 'enabled' => false,
+                'block_unverified_login' => false,
                 'runtime_connection_name' => 'game_runtime',
                 'provisioning_prepared_timeout_seconds' => 300,
                 'reconciliation' => [

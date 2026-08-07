@@ -31,6 +31,12 @@ the durable checkpoint or replace a previously published snapshot. Status, CLI o
 credentials, SQL, raw rows, cursors, hosts, and raw database exceptions. Installing a third-party driver still grants
 that package normal application-code privileges, so operators must review and pin packages like any other dependency.
 
+Optional pre-verification game-login blocking is capability-gated. A supporting driver must provision an external
+credential outside the engine's accepted hash representation, not merely a random valid hash, and must expose the
+matching core marker interface. LAAC reconciliation excludes `pending_email_verification` links; only a verified
+mailbox plus a freshly checked current password can install the native engine hash. External-write failure leaves game
+login blocked even though local email verification has completed.
+
 ## Identity Boundaries
 
 Two Laravel guards separate two populations that never share an account record:
@@ -116,6 +122,8 @@ Every unauthenticated or security-sensitive entry point is limited. Limits are c
 | ----------------------------- | ---------------------------------------- |
 | Registration                  | 5 / minute                               |
 | Verification resend           | 3 / minute                               |
+| Verification password confirm | 5 / 900 s per IP, user, and token        |
+| Pending game activation retry | 5 / 900 s per user and source IP         |
 | Password reset request        | 3 / minute; submit 5 / 300 s             |
 | Password change               | 3 / minute; confirm 5 / 300 s            |
 | Recovery-key email change     | 5 / 900 s per IP + keyed fingerprint     |

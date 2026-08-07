@@ -28,6 +28,7 @@ use App\Http\Controllers\Public\Account\PublicTwoFactorSetupController;
 use App\Http\Controllers\Public\Auth\PublicEmailChangeConfirmController;
 use App\Http\Controllers\Public\Auth\PublicEmailChangeConfirmShowController;
 use App\Http\Controllers\Public\Auth\PublicEmailChangeSecurityController;
+use App\Http\Controllers\Public\Auth\PublicEmailVerificationConfirmController;
 use App\Http\Controllers\Public\Auth\PublicEmailVerificationController;
 use App\Http\Controllers\Public\Auth\PublicEmailVerificationResendController;
 use App\Http\Controllers\Public\Auth\PublicLoginController;
@@ -196,6 +197,8 @@ $registerPublicRoutes = static function (): void {
         ->name('verification.resend.show');
     Route::get('/verify-email/{user}/{token}', PublicEmailVerificationController::class)
         ->name('verification.verify');
+    Route::post('/verify-email/{user}/{token}', PublicEmailVerificationConfirmController::class)
+        ->name('verification.confirm');
 
     // Authenticated public account area.
     Route::get('/account/two-factor', PublicTwoFactorSetupController::class)

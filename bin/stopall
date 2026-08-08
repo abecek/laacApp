@@ -3,6 +3,12 @@ set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+if [[ "$#" -ne 0 ]]; then
+    echo "bin/stopall stops every project container and accepts no arguments." >&2
+    echo "Use bin/stop SERVICE [SERVICE...] to stop selected containers." >&2
+    exit 1
+fi
+
 cd "${PROJECT_ROOT}"
 
-"${PROJECT_ROOT}/bin/compose" stop "$@"
+"${PROJECT_ROOT}/bin/compose" stop

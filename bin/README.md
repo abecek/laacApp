@@ -41,6 +41,13 @@ bin/composer dump-autoload
 
 Run Composer inside `php-fpm`.
 
+```bash
+bin/admin-user-create --nickname=RootAdmin --email=root-admin@example.com
+```
+
+Create an admin identity in the application database. Without `--role` the command creates a `super_admin`; without
+`--password` it uses a hidden prompt. See `docs/admin.md` for the validation rules and role requirements.
+
 ## Quality
 
 ```bash
@@ -97,6 +104,45 @@ or continue with browser warnings. A skipped choice is remembered locally. Non-i
 Windows trust store. The wrapper finishes by checking `https://laac.test` through Docker's internal DNS.
 
 ```bash
+bin/start
+bin/start mailpit
+```
+
+Start existing stopped project containers without recreating them. Without arguments every stopped container is
+started; a service name starts only that container.
+
+```bash
+bin/stop mailpit
+bin/stop game-db-tunnel
+```
+
+Stop selected project containers without removing them. At least one service name is required, so an accidental
+argument-less call cannot stop the whole stack. Local functional scenarios use this to simulate one unavailable
+dependency; see `docs/functional-testing.md`.
+
+```bash
+bin/stopall
+```
+
+Stop every project container without removing them. The wrapper accepts no arguments and rejects them explicitly; use
+`bin/stop` for individual services.
+
+```bash
+bin/restart
+bin/restart php-fpm
+```
+
+Restart project containers. Without arguments every container is restarted; a service name restarts only that
+container.
+
+```bash
+bin/down
+```
+
+Stop and remove project containers and the project network. Docker volumes are preserved unless Docker Compose options
+are passed explicitly.
+
+```bash
 bin/https status
 bin/https trust
 bin/https verify
@@ -128,28 +174,12 @@ Render the server-side `authorized_keys` entry for a dedicated LAAC tunnel ident
 only to the literal database endpoint and leaves all other restrictions enabled.
 
 ```bash
-bin/start
+bin/open-game-db-tunnel.sh
 ```
 
-Start existing stopped project containers without recreating them.
-
-```bash
-bin/down
-```
-
-Stop and remove project containers and the project network. Docker volumes are preserved unless Docker Compose options are passed explicitly.
-
-```bash
-bin/stopall
-```
-
-Stop all project containers without removing them.
-
-```bash
-bin/restart
-```
-
-Restart all project containers.
+Open a foreground SSH forward for development and operator troubleshooting. It verifies `known_hosts` strictly but lets
+OpenSSH prompt for a private-key passphrase, so it is not the persistent production supervisor. The normal Docker
+topology uses the `game-db-tunnel` sidecar instead; see `docs/game-database-transport.md`.
 
 ```bash
 bin/xdebug status

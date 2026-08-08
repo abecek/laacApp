@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+if [[ "$#" -eq 0 ]]; then
+    echo "Usage: bin/stop SERVICE [SERVICE...]" >&2
+    echo "Example: bin/stop mailpit" >&2
+    echo "Use bin/stopall to stop every project container." >&2
+    exit 1
+fi
+
+cd "${PROJECT_ROOT}"
+
+"${PROJECT_ROOT}/bin/compose" stop "$@"

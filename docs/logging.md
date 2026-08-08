@@ -13,17 +13,20 @@ context-specific loggers that share one prefix format, one correlation source, a
 
 ## Channels
 
-Each context owns a dedicated channel with an independently configurable level. Security operations rotate daily
-because their anonymous CSP input creates a different capacity risk; the remaining context channels use `single`.
+Each context owns a dedicated channel with an independently configurable level. Two channels rotate daily and own an
+application-level retention setting: security operations, because anonymous CSP input creates a different capacity
+risk, and game account operations, because cross-database credential work must stay readable per day. The remaining
+context channels use `single` and rely on external rotation.
 
-| Channel               | File                                               | Driver   | Default level | Written by                     |
-| --------------------- | -------------------------------------------------- | -------- | ------------- | ------------------------------ |
-| `accounts`            | `storage/logs/accounts.log`                        | `single` | `info`        | `AccountActivityLogger`        |
-| `admin`               | `storage/logs/admin.log`                           | `single` | `info`        | `AdminActivityLogger`          |
-| `support_operations`  | `storage/logs/support-operations.log`              | `single` | `info`        | `SupportOperationsLogger`      |
-| `content_operations`  | `storage/logs/content-operations.log`              | `single` | `info`        | `ContentOperationsLogger`      |
-| `game_sync_operations`| `storage/logs/game-sync-operations.log`            | `single` | `info`        | `GameSyncOperationsLogger`     |
-| `security_operations` | `storage/logs/security-operations-YYYY-MM-DD.log`  | `daily`  | `warning`     | HTTP and credential integrity   |
+| Channel                  | File                                                  | Driver   | Default level | Written by                    |
+| ------------------------ | ----------------------------------------------------- | -------- | ------------- | ----------------------------- |
+| `accounts`               | `storage/logs/accounts.log`                           | `single` | `info`        | `AccountActivityLogger`       |
+| `admin`                  | `storage/logs/admin.log`                              | `single` | `info`        | `AdminActivityLogger`         |
+| `support_operations`     | `storage/logs/support-operations.log`                 | `single` | `info`        | `SupportOperationsLogger`     |
+| `content_operations`     | `storage/logs/content-operations.log`                 | `single` | `info`        | `ContentOperationsLogger`     |
+| `game_sync_operations`   | `storage/logs/game-sync-operations.log`               | `single` | `info`        | `GameSyncOperationsLogger`    |
+| `game_account_operations`| `storage/logs/game-account-operations-YYYY-MM-DD.log` | `daily`  | `info`        | `GameAccountOperationsLogger` |
+| `security_operations`    | `storage/logs/security-operations-YYYY-MM-DD.log`     | `daily`  | `warning`     | HTTP and credential integrity |
 
 ```dotenv
 ACCOUNTS_LOG_LEVEL=info
@@ -31,6 +34,8 @@ ADMIN_LOG_LEVEL=info
 SUPPORT_OPERATIONS_LOG_LEVEL=info
 CONTENT_OPERATIONS_LOG_LEVEL=info
 GAME_SYNC_OPERATIONS_LOG_LEVEL=info
+GAME_ACCOUNT_OPERATIONS_LOG_LEVEL=info
+GAME_ACCOUNT_OPERATIONS_LOG_RETENTION_DAYS=30
 SECURITY_OPERATIONS_LOG_ENABLED=true
 SECURITY_OPERATIONS_LOG_LEVEL=warning
 SECURITY_OPERATIONS_LOG_RETENTION_DAYS=14
@@ -167,9 +172,10 @@ grid column.
 
 ## Retention and Operations
 
-The application rotates `security_operations` daily and removes dated files beyond its configured retention. A legacy
-`storage/logs/security-operations.log` created before this change is not deleted automatically. Production must still
-monitor available disk capacity and apply appropriate access control and backup policy to security logs.
+The application rotates `security_operations` and `game_account_operations` daily and removes dated files beyond each
+channel's configured retention. A legacy `storage/logs/security-operations.log` created before this change is not
+deleted automatically. Production must still monitor available disk capacity and apply appropriate access control and
+backup policy to security logs.
 
 The other context files use `single` and require production rotation through logrotate or the platform equivalent.
 Treat `accounts.log`, `admin.log`, `game-sync-operations.log`, `game-account-operations-*.log`, and all

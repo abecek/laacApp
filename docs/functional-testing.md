@@ -29,7 +29,7 @@ superseded.
 1. Stop only Mailpit:
 
    ```bash
-   bin/stopall mailpit
+   bin/stop mailpit
    ```
 
 2. Open `/recovery-key/change-email`.
@@ -78,7 +78,7 @@ been confirmed and committed.
 1. Stop only Mailpit:
 
    ```bash
-   bin/stopall mailpit
+   bin/stop mailpit
    ```
 
 2. Submit the already-open confirmation form.
@@ -191,7 +191,7 @@ plus assertions that no local user/link survives.
 Stop only the sidecar:
 
 ```bash
-bin/stopall game-db-tunnel
+bin/stop game-db-tunnel
 ```
 
 Submit a unique registration. The page must render a generic temporary-unavailability error without a stack trace.

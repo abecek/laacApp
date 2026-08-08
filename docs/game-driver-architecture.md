@@ -39,9 +39,16 @@ Available read contracts are:
 - character delta synchronization for schemas with a reliable change cursor;
 - online-character snapshots.
 
-Available account contracts are lookup, create, email change, and password change. Core owns their synchronous
-workflow, link, journal, and reconciliation; a package owns only the engine-specific transaction, validation, hashing,
-and SQL. See [Game account integration](game-account-integration.md).
+Available account contracts are lookup, bounded bulk read, create, email change, and password change. Core owns their
+synchronous workflow, link, journal, and reconciliation; a package owns only the engine-specific transaction,
+validation, hashing, and SQL. See [Game account integration](game-account-integration.md).
+
+Account contracts live in `app/Domain/GameAccount` while dataset readers live in
+`app/Application/GameDriver/Contracts`. The split is deliberate: dataset readers depend on
+application-layer batch and cursor DTOs, whereas the domain layer depends on nothing. `accounts.read.bulk` is
+therefore a domain contract with its own `GameAccountCursorData` rather than a reuse of the synchronization
+cursor. A bulk account read is also not a projection dataset: it feeds operator-driven import, so it has no
+run record, no checkpoint, and no publication step.
 
 Declaring delta support is optional. Drivers for schemas without a reliable update marker must use scheduled bulk
 reconciliation instead of pretending that a primary-key cursor detects updates.

@@ -32,6 +32,49 @@ enum TfsAccountSchemaProfile: string
         return $this !== self::Tfs04;
     }
 
+    /**
+     * Name the account column that carries the engine's own account-level privilege value.
+     *
+     * TFS 0.4 keeps it in `group_id`; the 1.x family renamed it to `type`. Verified against all four
+     * supported schema dumps, where the column is `NOT NULL DEFAULT 1` in every case.
+     */
+    public function privilegeColumn(): string
+    {
+        return match ($this) {
+            self::Tfs04 => 'group_id',
+            self::Tfs142, self::Nekiro1586, self::Tfs16 => 'type',
+        };
+    }
+
+    /**
+     * Decide whether an account-level privilege value means "administrative or technical".
+     *
+     * Every supported schema defaults the column to 1 for an ordinary player, so anything above that
+     * is treated as elevated. This is a method rather than a constant because a community profile may
+     * legitimately use another scale.
+     *
+     * Known limitation for `tfs-0.4`: several 0.4 forks grant game-master powers through
+     * `players.group_id` and leave the account row at 1, so account-level detection is necessarily
+     * incomplete there. It is a safe default, not a guarantee that no privileged account is missed.
+     */
+    public function isPrivileged(int $privilegeValue): bool
+    {
+        return $privilegeValue > 1;
+    }
+
+    /**
+     * List the only columns an import sweep may read.
+     *
+     * Credential columns such as `password` and `secret` are deliberately excluded: enumeration is a
+     * read-only identity operation and must never pull engine credential material into LAAC.
+     *
+     * @return list<string>
+     */
+    public function importColumns(): array
+    {
+        return ['id', 'name', 'email', $this->privilegeColumn()];
+    }
+
     public static function configured(string $profile): self
     {
         return self::tryFrom($profile) ?? throw new GameAccountOperationException(

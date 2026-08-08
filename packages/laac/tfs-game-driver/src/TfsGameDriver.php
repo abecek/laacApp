@@ -9,6 +9,9 @@ use App\Application\GameAccount\GameAccountConfiguration;
 use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface;
 use App\Application\GameDriver\Data\GameSchemaValidationResultData;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Domain\GameAccount\GameAccountBatchData;
+use App\Domain\GameAccount\GameAccountBulkReaderInterface;
+use App\Domain\GameAccount\GameAccountCursorData;
 use App\Domain\GameAccount\GameAccountEmailChangeRequest;
 use App\Domain\GameAccount\GameAccountEmailUpdaterInterface;
 use App\Domain\GameAccount\GameAccountFailureCategory;
@@ -38,12 +41,14 @@ use Throwable;
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  * @SuppressWarnings("PHPMD.StaticAccess")
  */
-final readonly class TfsGameDriver implements GameAccountEmailUpdaterInterface, GameAccountLookupInterface, GameAccountPasswordUpdaterInterface, GameAccountProvisionerInterface, GameDriverInterface, GameDriverSchemaInspectorInterface, PendingGameLoginBlockInterface
+final readonly class TfsGameDriver implements GameAccountBulkReaderInterface, GameAccountEmailUpdaterInterface, GameAccountLookupInterface, GameAccountPasswordUpdaterInterface, GameAccountProvisionerInterface, GameDriverInterface, GameDriverSchemaInspectorInterface, PendingGameLoginBlockInterface
 {
     public function __construct(
         private string $configuredProfile,
         private Container $container,
         private TfsWriteFailureClassifier $failureClassifier,
+        private TfsAccountImportReader $importReader,
+        private TfsAccountIdentityPolicy $identityPolicy,
     ) {}
 
     public function descriptor(): GameDriverDescriptor
@@ -59,6 +64,7 @@ final readonly class TfsGameDriver implements GameAccountEmailUpdaterInterface, 
             profile: $profile->value,
             capabilities: [
                 GameDriverCapability::AccountLookup,
+                GameDriverCapability::AccountBulkRead,
                 GameDriverCapability::AccountCreate,
                 GameDriverCapability::AccountPendingEmailVerificationLoginBlock,
                 GameDriverCapability::AccountEmailChange,
@@ -94,11 +100,11 @@ final readonly class TfsGameDriver implements GameAccountEmailUpdaterInterface, 
 
     public function provision(GameAccountProvisioningRequest $request): GameAccountProvisioningResult
     {
-        $this->validateIdentity($request->nickname, $request->email);
+        $this->identityPolicy->validateIdentity($request->nickname, $request->email);
         $profile = $this->profile();
         $passwordHash = $request->credentialState === GameAccountProvisioningCredentialState::PendingEmailVerification
-            ? $this->pendingEmailVerificationPassword($request->idempotencyKey)
-            : $this->hashPassword($request->plainPassword);
+            ? $this->identityPolicy->pendingEmailVerificationPassword($request->idempotencyKey)
+            : $this->identityPolicy->hashPassword($request->plainPassword);
 
         try {
             return $this->runtimeConnection()->transaction(function () use (
@@ -159,7 +165,7 @@ final readonly class TfsGameDriver implements GameAccountEmailUpdaterInterface, 
 
     public function updateGameAccountEmail(GameAccountEmailChangeRequest $request): void
     {
-        $this->validateEmail($request->email);
+        $this->identityPolicy->validateEmail($request->email);
         $this->updateAccount(
             $request->externalAccountId,
             ['email' => $request->email],
@@ -177,10 +183,16 @@ final readonly class TfsGameDriver implements GameAccountEmailUpdaterInterface, 
         return $this->findAccount('name', $nickname);
     }
 
+    /** Delegate bounded account enumeration so the paging concern stays out of this class. */
+    public function readGameAccountBulkBatch(?GameAccountCursorData $cursor, int $limit): GameAccountBatchData
+    {
+        return $this->importReader->read($this->readConnection(), $this->profile(), $cursor, $limit);
+    }
+
     public function updateGameAccountPassword(GameAccountPasswordChangeRequest $request): void
     {
         $this->updateAccount($request->externalAccountId, [
-            'password' => $this->hashPassword($request->plainPassword),
+            'password' => $this->identityPolicy->hashPassword($request->plainPassword),
         ]);
     }
 
@@ -266,7 +278,7 @@ final readonly class TfsGameDriver implements GameAccountEmailUpdaterInterface, 
             );
         }
 
-        if (config('tfs-game-driver.password_hash') !== 'sha1') {
+        if (! $this->identityPolicy->usesSupportedHashAlgorithm()) {
             throw new GameDriverOperationException(
                 GameDriverFailureCategory::ConfigurationInvalid,
                 'The configured TFS password hashing strategy is not supported.',
@@ -303,48 +315,6 @@ final readonly class TfsGameDriver implements GameAccountEmailUpdaterInterface, 
         $columns = $connection->getSchemaBuilder()->getColumnListing('accounts');
 
         return $columns;
-    }
-
-    private function hashPassword(string $plainPassword): string
-    {
-        $algorithm = config('tfs-game-driver.password_hash');
-
-        if ($algorithm !== 'sha1') {
-            throw new GameAccountOperationException(
-                GameAccountFailureCategory::ConfigurationInvalid,
-                'The configured TFS password hashing strategy is not supported.',
-            );
-        }
-
-        return sha1($plainPassword);
-    }
-
-    /** Build a 40-character value outside TFS's lowercase hexadecimal SHA-1 output space. */
-    private function pendingEmailVerificationPassword(string $idempotencyKey): string
-    {
-        return '!'.substr(hash('sha256', $idempotencyKey), 0, 39);
-    }
-
-    private function validateIdentity(string $nickname, string $email): void
-    {
-        if ($nickname === '' || mb_strlen($nickname) > 32) {
-            throw new GameAccountOperationException(
-                GameAccountFailureCategory::ConfigurationInvalid,
-                'The account name does not satisfy the TFS schema constraints.',
-            );
-        }
-
-        $this->validateEmail($email);
-    }
-
-    private function validateEmail(string $email): void
-    {
-        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || mb_strlen($email) > 255) {
-            throw new GameAccountOperationException(
-                GameAccountFailureCategory::ConfigurationInvalid,
-                'The email address does not satisfy the TFS schema constraints.',
-            );
-        }
     }
 
     private function findAccount(string $column, string $value): ?GameAccountRecordData

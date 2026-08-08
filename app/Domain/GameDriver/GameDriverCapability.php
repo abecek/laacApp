@@ -10,6 +10,7 @@ enum GameDriverCapability: string
     case CharacterDeltaRead = 'characters.read.delta';
     case OnlineSnapshotRead = 'online.read.snapshot';
     case AccountLookup = 'accounts.lookup';
+    case AccountBulkRead = 'accounts.read.bulk';
     case AccountCreate = 'accounts.create';
     case AccountPendingEmailVerificationLoginBlock = 'accounts.login.block_pending_email_verification';
     case AccountEmailChange = 'accounts.email.change';

@@ -9,6 +9,7 @@ use App\Application\GameDriver\Contracts\GameCharacterDeltaReaderInterface;
 use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface;
 use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface;
 use App\Application\GameDriver\GameDriverContractValidator;
+use App\Domain\GameAccount\GameAccountBulkReaderInterface;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverApiVersion;
 use Tests\TestCase;
@@ -52,6 +53,32 @@ abstract class GameDriverContractTestCase extends TestCase
             $batch = $driver->readOnlineSnapshotBatch(null, $limit);
             $this->assertLessThanOrEqual($limit, count($batch->characters));
             $this->assertTrue($batch->complete || $batch->nextCursor !== null);
+        }
+
+        if ($driver instanceof GameAccountBulkReaderInterface) {
+            $batch = $driver->readGameAccountBulkBatch(null, $limit);
+            $this->assertLessThanOrEqual($limit, count($batch->accounts));
+            $this->assertTrue($batch->complete || $batch->nextCursor !== null);
+        }
+    }
+
+    public function test_account_bulk_reader_returns_neutral_identifiable_records(): void
+    {
+        $driver = $this->driver();
+
+        if (! $driver instanceof GameAccountBulkReaderInterface) {
+            $this->addToAssertionCount(1);
+
+            return;
+        }
+
+        $identifiers = [];
+
+        foreach ($driver->readGameAccountBulkBatch(null, 10)->accounts as $account) {
+            $this->assertNotSame('', $account->externalAccountId);
+            $this->assertNotSame('', $account->nickname);
+            $this->assertArrayNotHasKey($account->externalAccountId, $identifiers);
+            $identifiers[$account->externalAccountId] = true;
         }
     }
 

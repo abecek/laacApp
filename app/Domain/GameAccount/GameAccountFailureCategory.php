@@ -9,6 +9,7 @@ enum GameAccountFailureCategory: string
     case ConfigurationInvalid = 'configuration_invalid';
     case DriverDisabled = 'driver_disabled';
     case CapabilityNotSupported = 'capability_not_supported';
+    case DriverApiIncompatible = 'driver_api_incompatible';
     case SchemaIncompatible = 'schema_incompatible';
     case AccountNameTaken = 'account_name_taken';
     case EmailConflict = 'email_conflict';

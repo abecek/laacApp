@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\GameDriver;
 
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Domain\GameAccount\GameAccountBulkReaderInterface;
 use App\Domain\GameAccount\GameAccountEmailUpdaterInterface;
 use App\Domain\GameAccount\GameAccountLookupInterface;
 use App\Domain\GameAccount\GameAccountPasswordUpdaterInterface;
@@ -23,6 +24,11 @@ final class GameAccountDriverContractValidator
             $driver,
             GameDriverCapability::AccountLookup,
             GameAccountLookupInterface::class,
+        );
+        $this->capabilityMatchesInterface(
+            $driver,
+            GameDriverCapability::AccountBulkRead,
+            GameAccountBulkReaderInterface::class,
         );
         $this->capabilityMatchesInterface(
             $driver,

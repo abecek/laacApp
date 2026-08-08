@@ -66,6 +66,14 @@ Drivers read and map; LAAC core owns application read models, staging tables, pu
 services. This prevents driver packages from coupling pages to engine schemas and lets one read model serve multiple
 engines.
 
+`accounts.read.bulk` is the one account-side read capability. A driver that declares it implements
+`GameAccountBulkReaderInterface` and returns bounded pages of `GameAccountImportRecordData` through the read-only
+`game` connection. Use a stable keyset over the engine's account key rather than an offset, because the sweep runs
+against a live game database. Report the contact address exactly as the engine stores it and use `null` when it is
+blank: normalization, duplicate detection, and every eligibility rule belong to core. The privilege flag is
+neutral — the driver profile decides which engine column and threshold mean "administrative or technical", so core
+never learns engine column names. Never select credential columns during enumeration.
+
 Account write capabilities follow the same boundary through the core-owned account DTOs and interfaces. Implementations
 must use only `game_runtime`, keep transactions local to the engine database, make updates replay-safe, and return safe
 failure categories. Account-create implementations must reject pre-existing rows; core's trusted journal owns

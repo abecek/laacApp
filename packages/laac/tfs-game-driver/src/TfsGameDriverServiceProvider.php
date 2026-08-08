@@ -19,6 +19,8 @@ final class TfsGameDriverServiceProvider extends ServiceProvider
                 $profile,
                 $container,
                 new TfsWriteFailureClassifier,
+                new TfsAccountImportReader,
+                new TfsAccountIdentityPolicy,
             ),
         );
     }

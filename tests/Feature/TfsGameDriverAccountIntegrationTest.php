@@ -7,6 +7,8 @@ namespace Tests\Feature;
 use App\Application\GameAccount\Exceptions\GameAccountOperationException;
 use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface;
 use App\Application\GameDriver\ResolveActiveGameDriver;
+use App\Domain\GameAccount\GameAccountBulkReaderInterface;
+use App\Domain\GameAccount\GameAccountCursorData;
 use App\Domain\GameAccount\GameAccountEmailChangeRequest;
 use App\Domain\GameAccount\GameAccountEmailUpdaterInterface;
 use App\Domain\GameAccount\GameAccountFailureCategory;
@@ -75,6 +77,7 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
         $this->assertSame('laac/tfs-game-driver', $descriptor->packageName);
         $this->assertSame('nekiro-1.5-8.6', $descriptor->profile);
         $this->assertTrue($descriptor->supports(GameDriverCapability::AccountLookup));
+        $this->assertTrue($descriptor->supports(GameDriverCapability::AccountBulkRead));
         $this->assertTrue($descriptor->supports(GameDriverCapability::AccountCreate));
         $this->assertTrue($descriptor->supports(
             GameDriverCapability::AccountPendingEmailVerificationLoginBlock,
@@ -283,6 +286,99 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
         $account = DB::connection('game')->table('accounts')->where('id', $result->externalAccountId)->sole();
         $this->assertSame('LegacyKnight', $account->name);
         $this->assertSame(sha1('LegacyPassword123!'), $account->password);
+    }
+
+    public function test_account_enumeration_pages_by_keyset_and_reports_a_terminal_batch(): void
+    {
+        $this->seedModernAccount(1, 'Alpha', 'alpha@example.com');
+        $this->seedModernAccount(2, 'Bravo', 'bravo@example.com');
+        $this->seedModernAccount(3, 'Charlie', 'charlie@example.com');
+
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameAccountBulkReaderInterface::class, $driver);
+
+        $first = $driver->readGameAccountBulkBatch(null, 2);
+        $this->assertSame(['1', '2'], array_map(
+            static fn ($account): string => $account->externalAccountId,
+            $first->accounts,
+        ));
+        $this->assertFalse($first->complete);
+        $this->assertInstanceOf(GameAccountCursorData::class, $first->nextCursor);
+        $this->assertSame('2', $first->nextCursor->value);
+
+        $second = $driver->readGameAccountBulkBatch($first->nextCursor, 2);
+        $this->assertSame(['3'], array_map(
+            static fn ($account): string => $account->externalAccountId,
+            $second->accounts,
+        ));
+        $this->assertTrue($second->complete);
+        $this->assertNull($second->nextCursor);
+    }
+
+    public function test_account_enumeration_maps_neutral_privilege_and_blank_email_for_modern_profile(): void
+    {
+        $this->seedModernAccount(1, 'Player', 'player@example.com', type: 1);
+        $this->seedModernAccount(2, 'Tutor', '', type: 2);
+        $this->seedModernAccount(3, 'God', '  GOD@Example.COM  ', type: 5);
+
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameAccountBulkReaderInterface::class, $driver);
+        $accounts = $driver->readGameAccountBulkBatch(null, 10)->accounts;
+
+        $this->assertFalse($accounts[0]->privileged);
+        $this->assertSame('player@example.com', $accounts[0]->email);
+
+        $this->assertTrue($accounts[1]->privileged);
+        $this->assertNull($accounts[1]->email, 'A blank engine address must not look contactable.');
+
+        $this->assertTrue($accounts[2]->privileged);
+        $this->assertSame(
+            '  GOD@Example.COM  ',
+            $accounts[2]->email,
+            'The driver must report the address verbatim so core owns normalization.',
+        );
+    }
+
+    public function test_account_enumeration_maps_privilege_from_group_id_for_tfs_04_profile(): void
+    {
+        Schema::connection('game')->drop('accounts');
+        $this->createTfs04AccountsTable();
+        config()->set('game-driver.profile', 'tfs-0.4');
+        DB::connection('game')->table('accounts')->insert([
+            ['id' => 1, 'name' => 'Legacy', 'password' => '', 'email' => 'legacy@example.com', 'group_id' => 1],
+            ['id' => 2, 'name' => 'LegacyGm', 'password' => '', 'email' => 'gm@example.com', 'group_id' => 3],
+        ]);
+
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameAccountBulkReaderInterface::class, $driver);
+        $accounts = $driver->readGameAccountBulkBatch(null, 10)->accounts;
+
+        $this->assertFalse($accounts[0]->privileged);
+        $this->assertTrue($accounts[1]->privileged);
+    }
+
+    public function test_account_enumeration_rejects_a_cursor_that_is_not_an_account_identifier(): void
+    {
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameAccountBulkReaderInterface::class, $driver);
+
+        try {
+            $driver->readGameAccountBulkBatch(new GameAccountCursorData('not-an-id'), 10);
+            $this->fail('Expected a malformed account cursor to be rejected.');
+        } catch (GameAccountOperationException $exception) {
+            $this->assertSame(GameAccountFailureCategory::DriverApiIncompatible, $exception->failureCategory);
+        }
+    }
+
+    private function seedModernAccount(int $id, string $name, string $email, int $type = 1): void
+    {
+        DB::connection('game')->table('accounts')->insert([
+            'id' => $id,
+            'name' => $name,
+            'password' => sha1('seeded'),
+            'type' => $type,
+            'email' => $email,
+        ]);
     }
 
     private function createModernAccountsTable(): void

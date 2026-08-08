@@ -128,7 +128,10 @@ and exception class. They never include cursors, source rows, SQL, database host
 material, raw exception messages, stack traces, or previous exceptions.
 
 **`game_account_operations`** — synchronous provisioning, pending-credential activation, and linked email/password
-operation start, completion, and failure events. Entries carry an opaque operation UUID, LAAC user ID,
+operation start, completion, and failure events, plus `game_account.reconstruction_import_completed` for one
+reconstruction import sweep. The import entry carries the server, driver, and profile identifiers, whether the run was a
+dry run, and bounded counters only; engine account identifiers and imported addresses are excluded because a legacy
+import touches the whole player base at once. Entries carry an opaque operation UUID, LAAC user ID,
 server/driver/profile identifiers, operation type,
 safe failure category, and duration. They never include plaintext passwords, engine password hashes, account emails,
 external account IDs, SQL, hosts, credentials, or raw exception messages. The channel rotates daily and retains 30 days

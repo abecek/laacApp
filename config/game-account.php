@@ -12,4 +12,13 @@ return [
         'schedule' => env('GAME_ACCOUNT_RECONCILIATION_SCHEDULE', '*/10 * * * *'),
         'batch_size' => env('GAME_ACCOUNT_RECONCILIATION_BATCH_SIZE', 100),
     ],
+    'reconstruction' => [
+        'enabled' => env('GAME_ACCOUNT_RECONSTRUCTION_ENABLED', false),
+        'schedule' => env('GAME_ACCOUNT_RECONSTRUCTION_SCHEDULE', '*/15 * * * *'),
+        'lock_seconds' => env('GAME_ACCOUNT_RECONSTRUCTION_LOCK_SECONDS', 900),
+        'import_batch_size' => env('GAME_ACCOUNT_RECONSTRUCTION_IMPORT_BATCH_SIZE', 500),
+        'send_batch_size' => env('GAME_ACCOUNT_RECONSTRUCTION_SEND_BATCH_SIZE', 50),
+        'max_send_attempts' => env('GAME_ACCOUNT_RECONSTRUCTION_MAX_SEND_ATTEMPTS', 3),
+        'token_ttl_hours' => env('GAME_ACCOUNT_RECONSTRUCTION_TOKEN_TTL_HOURS', 72),
+    ],
 ];

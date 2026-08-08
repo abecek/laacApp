@@ -10,7 +10,10 @@ use InvalidArgumentException;
 
 final readonly class GameAccountConfiguration
 {
-    public function __construct(private Repository $config) {}
+    public function __construct(
+        private Repository $config,
+        private GameAccountReconstructionConfiguration $reconstruction,
+    ) {}
 
     public function enabled(): bool
     {
@@ -76,6 +79,7 @@ final readonly class GameAccountConfiguration
         $this->provisioningPreparedTimeoutSeconds();
         $this->reconciliationSchedule();
         $this->reconciliationBatchSize();
+        $this->reconstruction->ensureIsValid();
 
         if ($this->enabled()) {
             $connection = $this->runtimeConnectionName();

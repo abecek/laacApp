@@ -66,6 +66,32 @@ final class GameAccountOperationsLogger extends DomainActivityLogger
         $this->error('game_account.operation_failed', $context);
     }
 
+    /**
+     * Record one completed reconstruction import sweep.
+     *
+     * Counters only: engine account identifiers and addresses stay out of the operations log, because a
+     * legacy import touches the whole player base at once.
+     */
+    public function reconstructionImportCompleted(
+        string $serverKey,
+        string $driverKey,
+        string $driverProfile,
+        bool $dryRun,
+        int $read,
+        int $requiresAttention,
+        int $durationMs,
+    ): void {
+        $this->info('game_account.reconstruction_import_completed', [
+            'serverKey' => $serverKey,
+            'driverKey' => $driverKey,
+            'driverProfile' => $driverProfile,
+            'dryRun' => $dryRun,
+            'accountsRead' => $read,
+            'requiresAttention' => $requiresAttention,
+            'durationMs' => $durationMs,
+        ]);
+    }
+
     protected function channelName(): string
     {
         return 'game_account_operations';

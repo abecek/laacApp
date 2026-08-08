@@ -87,6 +87,35 @@ Account reconciliation has its own enable flag, schedule, and batch size. It che
 imports unrelated engine rows. See [Game account integration](game-account-integration.md) for the transaction model,
 password re-entry rationale, supported TFS profiles, and failure behavior.
 
+An installation connected to an existing server imports its pre-existing accounts explicitly:
+
+```bash
+php artisan game:accounts:import --dry-run
+php artisan game:accounts:import
+```
+
+The sweep requires the active driver to declare `accounts.read.bulk`, reads through the read-only game connection, and
+records what the engine holds in a neutral pending table. It creates no LAAC identity and sends nothing. A dry run
+performs the same classification inside a transaction it rolls back, so its counters are exact. Repeated runs are
+idempotent: completed and revoked records are never reopened, and a record parked as a conflict is re-evaluated once the
+underlying engine data is corrected. The run is bounded and exclusive, so a second concurrent sweep fails fast.
+
+Reconstruction settings are separate from reconciliation:
+
+```dotenv
+GAME_ACCOUNT_RECONSTRUCTION_ENABLED=false
+GAME_ACCOUNT_RECONSTRUCTION_SCHEDULE="*/15 * * * *"
+GAME_ACCOUNT_RECONSTRUCTION_LOCK_SECONDS=900
+GAME_ACCOUNT_RECONSTRUCTION_IMPORT_BATCH_SIZE=500
+GAME_ACCOUNT_RECONSTRUCTION_SEND_BATCH_SIZE=50
+GAME_ACCOUNT_RECONSTRUCTION_MAX_SEND_ATTEMPTS=3
+GAME_ACCOUNT_RECONSTRUCTION_TOKEN_TTL_HOURS=72
+```
+
+`GAME_ACCOUNT_RECONSTRUCTION_ENABLED` governs scheduled link delivery, not the import command, so an operator imports,
+reviews the parked records, and only then enables delivery. The link TTL bounds how long a reconstruction link stays
+usable; lower it when the imported addresses are old enough that some may have been recycled.
+
 Set `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true` only after `game:driver:status` shows the
 `accounts.login.block_pending_email_verification` capability. The flag affects new registrations. Before disabling
 account integration or replacing the driver/profile, use `game:accounts:status` to find links awaiting email

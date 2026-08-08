@@ -50,8 +50,13 @@ The nine phases ship as three sequential sub-milestones, each with its own commi
 | Sub-milestone | Phases | Delivers |
 | --- | --- | --- |
 | **10.1.1** | 1–2 | The `accounts.read.bulk` driver contract and its TFS implementation. No LAAC behaviour changes. |
-| **10.1.2** | 3–5 | Persistence, configuration, the import command, token issuance, and the bounded send queue. Operator-facing but no public route yet. |
-| **10.1.3** | 6–9 | The public completion flow, the registration guard, the admin panel, and the documentation closeout. |
+| **10.1.2** | 3, 4, 5a | Persistence, configuration, the import command, and token issuance. Operator-facing, no public route. |
+| **10.1.3** | 5b, 6–9 | The bounded send queue, the public completion flow, the registration guard, the admin panel, and the documentation closeout. |
+
+Phase 5 is split across the last two sub-milestones because the emailed link needs a target: the
+notification builds its URL from the public route added in phase 6, so delivery cannot ship before it.
+10.1.2 therefore ends with token issuance and revocation, and 10.1.3 opens with the queue, the
+notification, and the send command, which makes delivery testable end to end in one commit.
 
 Phase 9 concentrates the documentation rewrite in 10.1.3, but 10.1.1 and 10.1.2 each ship
 operator-visible surface — a capability that `game:driver:status` prints, new configuration keys, and
@@ -219,11 +224,17 @@ The command exits `SUCCESS` unless the run itself failed. This deliberately diff
 normal steady state on a real server, and a scheduled command that always exits non-zero trains
 operators to ignore it. Conflicts are reported in the summary table instead.
 
-## Phase 5 — Token issuance and bounded send queue
+## Phase 5a — Token issuance (10.1.2)
 
 `CreateGameAccountReconstructionToken` uses `bin2hex(random_bytes(32))`, exposes a public
 `hashToken()` returning `hash('sha256', ...)`, revokes active tokens and creates the new one inside
-one transaction, and returns a `Created…` DTO. Alongside it:
+one transaction, and returns a `Created…` DTO. Exactly one link may be usable per record, so issuing
+revokes the previous one; `revokeActiveTokens()` is public because import reuses it when a newly
+discovered address conflict makes an already-delivered link unsafe.
+
+## Phase 5b — Bounded send queue (10.1.3)
+
+Alongside the public flow:
 `SendGameAccountReconstructionLinks`, a `GameAccountReconstructionLinkNotification` (`final`,
 `Queueable`, `#[SensitiveParameter]` raw token, `__()` strings, URL built with `public_route()` in a
 private method — the `PublicTwoFactorResetRequestedNotification` convention), and

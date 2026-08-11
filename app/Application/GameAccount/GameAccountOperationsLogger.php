@@ -92,6 +92,45 @@ final class GameAccountOperationsLogger extends DomainActivityLogger
         ]);
     }
 
+    /**
+     * Record a reconstruction that changed the engine password but produced no LAAC identity.
+     *
+     * Nothing else can detect this state, so it is the operator's only recovery signal and is written at
+     * error level with identifiers only.
+     */
+    public function reconstructionPartialCommit(
+        string $operationId,
+        int $reconstructionId,
+        string $serverKey,
+        string $exceptionClass,
+    ): void {
+        $this->error('game_account.reconstruction_partial_commit', [
+            'gameAccountOperationId' => $operationId,
+            'gameAccountReconstructionId' => $reconstructionId,
+            'serverKey' => $serverKey,
+            'exceptionClass' => $exceptionClass,
+        ]);
+    }
+
+    /** Record one bounded reconstruction link delivery run. */
+    public function reconstructionLinksSent(
+        string $serverKey,
+        int $selected,
+        int $sent,
+        int $failed,
+        int $expired,
+        int $durationMs,
+    ): void {
+        $this->info('game_account.reconstruction_links_sent', [
+            'serverKey' => $serverKey,
+            'selected' => $selected,
+            'sent' => $sent,
+            'failed' => $failed,
+            'expiredSwept' => $expired,
+            'durationMs' => $durationMs,
+        ]);
+    }
+
     protected function channelName(): string
     {
         return 'game_account_operations';

@@ -52,6 +52,11 @@ class AdminActivityContextSanitizer
         'transport',
         'failure_category',
         'duration_ms',
+        'game_account_reconstruction_id',
+        'external_account_id',
+        'reconstruction_status',
+        'conflict_reason',
+        'link_send_count',
     ];
 
     /**

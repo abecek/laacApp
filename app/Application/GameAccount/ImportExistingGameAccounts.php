@@ -8,14 +8,20 @@ use App\Application\GameAccount\Data\GameAccountImportResult;
 use App\Application\GameAccount\Exceptions\GameAccountOperationException;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameDriver\ResolveActiveGameDriver;
+use App\Domain\GameAccount\GameAccountBatchData;
 use App\Domain\GameAccount\GameAccountBulkReaderInterface;
 use App\Domain\GameAccount\GameAccountFailureCategory;
 use App\Domain\GameAccount\GameAccountImportRecordData;
+use App\Domain\GameAccount\GameAccountOperationStatus;
+use App\Domain\GameAccount\GameAccountOperationType;
 use App\Domain\GameAccount\GameAccountReconstructionConflict;
 use App\Domain\GameAccount\GameAccountReconstructionStatus;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverCapability;
+use App\Domain\GameDriver\GameDriverDescriptor;
+use App\Models\GameAccount\GameAccountOperation;
 use App\Models\GameAccount\GameAccountReconstruction;
+use App\Models\GameAccount\UserGameAccountLink;
 use Illuminate\Database\DatabaseManager;
 use Throwable;
 
@@ -55,62 +61,74 @@ final readonly class ImportExistingGameAccounts
     public function import(bool $dryRun = false): GameAccountImportResult
     {
         $startedAt = hrtime(true);
-        $driver = $this->requireReader();
         $serverKey = (string) config('game-driver.server_key');
-        $lock = $this->lock->acquire($serverKey);
-
-        if ($lock === null) {
-            throw new GameAccountOperationException(
-                GameAccountFailureCategory::OperationInProgress,
-                'Another game-account import is already running for this server.',
-            );
-        }
-
+        $operation = $this->createImportOperation(
+            $serverKey,
+            (string) config('game-driver.driver'),
+            (string) config('game-driver.profile'),
+        );
         $connection = $this->databaseManager->connection('app');
 
         try {
-            if ($dryRun) {
-                $connection->beginTransaction();
+            $driver = $this->requireReader();
+            $descriptor = $driver->descriptor();
+            $lock = $this->lock->acquire($serverKey);
+
+            if ($lock === null) {
+                throw new GameAccountOperationException(
+                    GameAccountFailureCategory::OperationInProgress,
+                    'Another game-account import is already running for this server.',
+                );
             }
 
             try {
-                $counters = $this->sweep($serverKey, $driver);
-            } finally {
                 if ($dryRun) {
-                    $connection->rollBack();
+                    $connection->beginTransaction();
                 }
+
+                try {
+                    $counters = $this->sweep($serverKey, $driver);
+                } finally {
+                    if ($dryRun) {
+                        $connection->rollBack();
+                    }
+                }
+            } finally {
+                $lock->release();
             }
-        } finally {
-            $lock->release();
+
+            $result = new GameAccountImportResult(
+                read: $counters['read'],
+                created: $counters['created'],
+                refreshed: $counters['refreshed'],
+                skippedTerminal: $counters['skippedTerminal'],
+                skippedLinkSent: $counters['skippedLinkSent'],
+                ready: $counters['ready'],
+                conflicts: $counters['conflicts'],
+                noContact: $counters['noContact'],
+                excluded: $counters['excluded'],
+                skippedExistingUser: $counters['skippedExistingUser'],
+                skippedAlreadyLinked: $counters['skippedLinked'],
+                dryRun: $dryRun,
+                durationMs: max(0, (int) floor((hrtime(true) - $startedAt) / 1_000_000)),
+            );
+            $this->completeImportOperation($operation, $result->durationMs);
+            $this->safelyLog(fn () => $this->logger->reconstructionImportCompleted(
+                $serverKey,
+                $descriptor->key,
+                $descriptor->profile,
+                $dryRun,
+                $result->read,
+                $result->requiresAttention(),
+                $result->durationMs,
+            ));
+
+            return $result;
+        } catch (Throwable $exception) {
+            $this->failImportOperation($operation, $exception);
+
+            throw $exception;
         }
-
-        $result = new GameAccountImportResult(
-            read: $counters['read'],
-            created: $counters['created'],
-            refreshed: $counters['refreshed'],
-            skippedTerminal: $counters['skippedTerminal'],
-            skippedLinkSent: $counters['skippedLinkSent'],
-            ready: $counters['ready'],
-            conflicts: $counters['conflicts'],
-            noContact: $counters['noContact'],
-            excluded: $counters['excluded'],
-            skippedExistingUser: $counters['skippedExistingUser'],
-            dryRun: $dryRun,
-            durationMs: max(0, (int) floor((hrtime(true) - $startedAt) / 1_000_000)),
-        );
-
-        $descriptor = $driver->descriptor();
-        $this->logger->reconstructionImportCompleted(
-            $serverKey,
-            $descriptor->key,
-            $descriptor->profile,
-            $dryRun,
-            $result->read,
-            $result->requiresAttention(),
-            $result->durationMs,
-        );
-
-        return $result;
     }
 
     /**
@@ -155,63 +173,18 @@ final readonly class ImportExistingGameAccounts
         $descriptor = $driver->descriptor();
         $cursor = null;
         $seenCursors = [];
-        $read = $created = $refreshed = $skippedTerminal = $skippedLinkSent = 0;
+        $read = $created = $refreshed = $skippedTerminal = $skippedLinkSent = $skippedLinked = 0;
 
         do {
             $batch = $driver->readGameAccountBulkBatch($cursor, $limit);
             $this->batchValidator->accountBatch($batch, $cursor, $limit);
             $read += count($batch->accounts);
-
-            $this->databaseManager->connection('app')->transaction(function () use (
-                $serverKey,
-                $descriptor,
-                $batch,
-                &$created,
-                &$refreshed,
-                &$skippedTerminal,
-                &$skippedLinkSent,
-            ): void {
-                $existing = GameAccountReconstruction::query()
-                    ->where('server_key', $serverKey)
-                    ->whereIn(
-                        'external_account_id',
-                        array_map(
-                            static fn (GameAccountImportRecordData $a): string => $a->externalAccountId,
-                            $batch->accounts,
-                        ),
-                    )
-                    ->get()
-                    ->keyBy('external_account_id');
-
-                foreach ($batch->accounts as $account) {
-                    $record = $existing->get($account->externalAccountId);
-
-                    if (! $record instanceof GameAccountReconstruction) {
-                        $this->createRecord($serverKey, $descriptor->key, $descriptor->profile, $account);
-                        $created++;
-
-                        continue;
-                    }
-
-                    if ($record->status->isTerminal()) {
-                        $record->forceFill(['last_imported_at' => now()])->save();
-                        $skippedTerminal++;
-
-                        continue;
-                    }
-
-                    if ($record->status === GameAccountReconstructionStatus::LinkSent) {
-                        $this->refreshObservedFields($record, $account, resetStatus: false);
-                        $skippedLinkSent++;
-
-                        continue;
-                    }
-
-                    $this->refreshObservedFields($record, $account, resetStatus: true);
-                    $refreshed++;
-                }
-            });
-
+            $increments = $this->recordObservedBatch($serverKey, $descriptor, $batch);
+            $created += $increments['created'];
+            $refreshed += $increments['refreshed'];
+            $skippedTerminal += $increments['skippedTerminal'];
+            $skippedLinkSent += $increments['skippedLinkSent'];
+            $skippedLinked += $increments['skippedLinked'];
             $cursor = $batch->nextCursor;
 
             if ($cursor !== null) {
@@ -232,7 +205,108 @@ final readonly class ImportExistingGameAccounts
             'refreshed' => $refreshed,
             'skippedTerminal' => $skippedTerminal,
             'skippedLinkSent' => $skippedLinkSent,
+            'skippedLinked' => $skippedLinked,
         ];
+    }
+
+    /**
+     * Persist one observed batch inside a single local transaction.
+     *
+     * @return array<string, int>
+     *
+     * @throws Throwable when the transaction fails
+     */
+    private function recordObservedBatch(
+        string $serverKey,
+        GameDriverDescriptor $descriptor,
+        GameAccountBatchData $batch,
+    ): array {
+        $increments = [
+            'created' => 0,
+            'refreshed' => 0,
+            'skippedTerminal' => 0,
+            'skippedLinkSent' => 0,
+            'skippedLinked' => 0,
+        ];
+
+        $this->databaseManager->connection('app')->transaction(function () use (
+            $serverKey,
+            $descriptor,
+            $batch,
+            &$increments,
+        ): void {
+            $externalIds = array_map(
+                static fn (GameAccountImportRecordData $a): string => $a->externalAccountId,
+                $batch->accounts,
+            );
+            $linked = array_fill_keys(
+                UserGameAccountLink::query()
+                    ->where('server_key', $serverKey)
+                    ->whereIn('external_account_id', $externalIds)
+                    ->pluck('external_account_id')
+                    ->all(),
+                true,
+            );
+            $existing = GameAccountReconstruction::query()
+                ->where('server_key', $serverKey)
+                ->whereIn('external_account_id', $externalIds)
+                ->get()
+                ->keyBy('external_account_id');
+
+            foreach ($batch->accounts as $account) {
+                $record = $existing->get($account->externalAccountId);
+
+                if (! $record instanceof GameAccountReconstruction) {
+                    // An account that already has a neutral link is not a reconstruction candidate.
+                    // Recording one would grow this table alongside `users` and would make the
+                    // requires-attention counter permanently non-zero on a live installation.
+                    if (isset($linked[$account->externalAccountId])) {
+                        $increments['skippedLinked']++;
+
+                        continue;
+                    }
+
+                    $this->createRecord($serverKey, $descriptor->key, $descriptor->profile, $account);
+                    $increments['created']++;
+
+                    continue;
+                }
+
+                if ($record->status->isTerminal()) {
+                    $record->forceFill(['last_imported_at' => now()])->save();
+                    $increments['skippedTerminal']++;
+
+                    continue;
+                }
+
+                if ($record->status === GameAccountReconstructionStatus::Completing) {
+                    $record->forceFill(['last_imported_at' => now()])->save();
+                    $increments['skippedLinkSent']++;
+
+                    continue;
+                }
+
+                if ($record->status === GameAccountReconstructionStatus::LinkSent) {
+                    if ($this->materiallyChanged($record, $account)) {
+                        $this->tokens->revokeActiveTokens($record);
+                        $this->refreshObservedFields($record, $account, resetStatus: true);
+                        $increments['refreshed']++;
+
+                        continue;
+                    }
+
+                    $this->refreshObservedFields($record, $account, resetStatus: false);
+                    $increments['skippedLinkSent']++;
+
+                    continue;
+                }
+
+                $this->refreshObservedFields($record, $account, resetStatus: true);
+                $increments['refreshed']++;
+            }
+        });
+
+        return $increments;
     }
 
     /** @throws Throwable when the insert fails */
@@ -288,6 +362,75 @@ final readonly class ImportExistingGameAccounts
         }
 
         $record->forceFill($values)->save();
+    }
+
+    private function materiallyChanged(
+        GameAccountReconstruction $record,
+        GameAccountImportRecordData $account,
+    ): bool {
+        return $record->account_name_normalized !== $this->normalize($account->nickname)
+            || $record->email_normalized !== $this->normalizedEmail($account->email)
+            || $record->privileged !== $account->privileged;
+    }
+
+    private function createImportOperation(
+        string $serverKey,
+        string $driverKey,
+        string $driverProfile,
+    ): GameAccountOperation {
+        $uuid = (string) str()->uuid();
+
+        return GameAccountOperation::query()->create([
+            'operation_uuid' => $uuid,
+            'idempotency_key' => hash('sha256', GameAccountOperationType::Import->value.'|'.$serverKey.'|'.$uuid),
+            'server_key' => $serverKey,
+            'driver_key' => $driverKey,
+            'driver_profile' => $driverProfile,
+            'operation_type' => GameAccountOperationType::Import,
+            'status' => GameAccountOperationStatus::Prepared,
+            'started_at' => now(),
+        ]);
+    }
+
+    private function completeImportOperation(GameAccountOperation $operation, int $durationMs): void
+    {
+        $operation->forceFill([
+            'status' => GameAccountOperationStatus::Completed,
+            'completed_at' => now(),
+            'duration_ms' => $durationMs,
+        ])->save();
+    }
+
+    private function failImportOperation(GameAccountOperation $operation, Throwable $exception): void
+    {
+        $category = $exception instanceof GameAccountOperationException
+            ? $exception->failureCategory
+            : GameAccountFailureCategory::Unexpected;
+        $completedAt = now();
+        $durationMs = max(0, (int) $operation->started_at->diffInMilliseconds($completedAt));
+        $operation->forceFill([
+            'status' => GameAccountOperationStatus::Failed,
+            'failure_category' => $category,
+            'completed_at' => $completedAt,
+            'duration_ms' => $durationMs,
+        ])->save();
+        $this->safelyLog(fn () => $this->logger->failed(
+            $operation->operation_uuid,
+            null,
+            GameAccountOperationType::Import,
+            $category,
+            $durationMs,
+            $exception::class,
+        ));
+    }
+
+    private function safelyLog(callable $write): void
+    {
+        try {
+            $write();
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     /**

@@ -37,6 +37,28 @@ matching core marker interface. LAAC reconciliation excludes `pending_email_veri
 mailbox plus a freshly checked current password can install the native engine hash. External-write failure leaves game
 login blocked even though local email verification has completed.
 
+## Pre-Existing Account Recovery
+
+An installation connected to an existing server recovers legacy engine accounts through a one-time emailed link. Using
+the link is treated as proof that the recipient controls the address the engine recorded, which is the same standard the
+ordinary verification link applies. The identity is therefore created active and verified, and the engine password is
+overwritten in the same request.
+
+That model rests entirely on the freshness of addresses LAAC did not collect. On a long-running server they can be years
+old, and recycled addresses are routine, so a stranger who now controls one obtains the account with no second factor.
+The controls that bound the exposure are the link lifetime
+(`GAME_ACCOUNT_RECONSTRUCTION_TOKEN_TTL_HOURS`, 72 by default and worth lowering to 24 when the imported addresses are
+old), exactly one usable link per record, rate limiting per source address and per link digest, and a completion notice
+to the mailbox that is the only signal a real owner would receive. The residual risk is structural: an operator accepts
+it before enabling delivery, which is why delivery is disabled by default and import never contacts anybody.
+
+Ownership is never inferred. Accounts sharing one normalized address are parked instead of offered, an address already
+held by a LAAC identity is skipped, and public registration refuses a nickname or address that a non-terminal
+reconstruction record still owns. Only the digest of a link is stored, links are single-use, and a link never mutates
+state on `GET`. Completion atomically claims the exact token before the engine write; concurrent requests are blocked,
+and an import revokes a delivered token whenever the normalized owner data or privilege flag changes. See
+[Game account integration](game-account-integration.md).
+
 ## Identity Boundaries
 
 Two Laravel guards separate two populations that never share an account record:
@@ -108,6 +130,7 @@ ACCOUNTS_EMAIL_CHANGE_TOKEN_TTL_MINUTES=60
 ACCOUNTS_PASSWORD_CHANGE_TOKEN_TTL_MINUTES=60
 ACCOUNTS_PASSWORD_RESET_TOKEN_TTL_MINUTES=60
 SUPPORT_TICKET_GUEST_THREAD_TOKEN_TTL_MINUTES=4320
+GAME_ACCOUNT_RECONSTRUCTION_TOKEN_TTL_HOURS=72
 ```
 
 A successful email change locks the request and user rows, rechecks address availability, rotates the remember token,
@@ -124,6 +147,7 @@ Every unauthenticated or security-sensitive entry point is limited. Limits are c
 | Verification resend           | 3 / minute                               |
 | Verification password confirm | 5 / 900 s per IP, user, and token        |
 | Pending game activation retry | 5 / 900 s per user and source IP         |
+| Account recovery submit       | 5 / 900 s per source IP and link digest  |
 | Password reset request        | 3 / minute; submit 5 / 300 s             |
 | Password change               | 3 / minute; confirm 5 / 300 s            |
 | Recovery-key email change     | 5 / 900 s per IP + keyed fingerprint     |
@@ -296,7 +320,6 @@ rewrites that record's lookup digest under the current pepper; it does not produ
 - a restricted account-hold state weaker than `suspended`, for "this was not me" reports;
 - automatic temporary restrictions after security reports, beyond manual admin suspension;
 - game-server kick integration for restricted accounts;
-- import/reconstruction of pre-existing game accounts;
 - database-backed `login.failed` and `access.denied` events with throttling or deduplication.
 
 ## Production Checklist

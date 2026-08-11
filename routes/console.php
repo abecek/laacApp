@@ -9,6 +9,7 @@ use App\Application\Content\ContentMediaConfiguration;
 use App\Application\Content\ContentPublicationConfiguration;
 use App\Application\Content\SitemapConfiguration;
 use App\Application\GameAccount\GameAccountConfiguration;
+use App\Application\GameAccount\GameAccountReconstructionConfiguration;
 use App\Application\GameDriver\GameDriverConfiguration;
 use App\Application\Support\SupportConfiguration;
 use Illuminate\Foundation\Inspiring;
@@ -28,6 +29,7 @@ $contentPublicationConfig = app(ContentPublicationConfiguration::class);
 $sitemapConfig = app(SitemapConfiguration::class);
 $gameDriverConfig = app(GameDriverConfiguration::class);
 $gameAccountConfig = app(GameAccountConfiguration::class);
+$reconstructionConfig = app(GameAccountReconstructionConfiguration::class);
 
 Schedule::command('accounts:activate-pending-recovery-keys')
     ->cron($authConfig->recoveryKeyChangeSchedule())
@@ -102,5 +104,13 @@ if ($gameDriverConfig->onlineEnabled()) {
 if ($gameAccountConfig->enabled() && $gameAccountConfig->reconciliationEnabled()) {
     Schedule::command('game:accounts:reconcile')
         ->cron($gameAccountConfig->reconciliationSchedule())
+        ->withoutOverlapping();
+}
+
+// Importing stays a manual command; only link delivery is scheduled, and only once an operator has
+// reviewed the records that the import parked.
+if ($gameAccountConfig->enabled() && $reconstructionConfig->enabled()) {
+    Schedule::command('game:accounts:send-reconstruction-links')
+        ->cron($reconstructionConfig->schedule())
         ->withoutOverlapping();
 }

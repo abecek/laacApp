@@ -294,6 +294,16 @@ class AdminPermissionSeeder extends Seeder
                 'name' => 'Delete announcements',
                 'description' => 'Allows an admin to permanently delete global announcements.',
             ],
+            [
+                'key' => AdminPermissionKey::GameAccountsReconstructionView->value,
+                'name' => 'View game-account reconstructions',
+                'description' => 'Allows an admin to review pre-existing engine accounts awaiting recovery.',
+            ],
+            [
+                'key' => AdminPermissionKey::GameAccountsReconstructionManage->value,
+                'name' => 'Manage game-account reconstructions',
+                'description' => 'Allows an admin to resend or revoke a one-time account recovery link.',
+            ],
         ];
     }
 }

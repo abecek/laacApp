@@ -68,6 +68,47 @@ bin/artisan db:seed
 This destroys application-database data. Run the manual demo seeders separately when wanted; `migrate:fresh --seed`
 does not include them.
 
+## Local Database Snapshots
+
+> **Development-only:** remove the command registration and its supporting implementation before preparing the
+> production release. See the `TODO` next to `ManageDatabaseSnapshotsCommand` in `bootstrap/app.php`.
+
+The PHP image includes the MariaDB client needed for logical development snapshots. After initially receiving this
+feature, rebuild the local topology:
+
+```bash
+bin/up --build
+```
+
+Do not recreate only `php-fpm` when `GAME_DB_TRANSPORT=ssh_tunnel`: the `game-db-tunnel` sidecar shares its network
+namespace and must be recreated with it. If this already happened, repair the local topology with
+`bin/compose up -d game-db-tunnel` and verify it with `bin/artisan game-db:status`.
+
+Create an application-only baseline or include the configured game database:
+
+```bash
+bin/artisan db:snapshot dump before-functional-tests
+bin/artisan db:snapshot dump before-functional-tests --with-game-db
+bin/artisan db:snapshot list
+```
+
+Files are written with restrictive permissions below the Git-ignored `storage/database-snapshots/<name>/` directory.
+The manifest contains only the snapshot name, creation time, environment, and included filenames; connection settings
+and credentials are excluded. Names accept letters, numbers, dots, underscores, and dashes and never overwrite an
+existing snapshot.
+
+Restore the application database alone or both files:
+
+```bash
+bin/artisan db:snapshot restore before-functional-tests
+bin/artisan db:snapshot restore before-functional-tests --with-game-db
+```
+
+Restore asks for confirmation because it replaces current data. `--force` skips that prompt for controlled automation.
+`--with-game-db` is rejected unless `APP_ENV=local`. The game database is restored first, but two independent database
+servers cannot be restored atomically; keep both SQL files until the restored state has been verified. The configured
+database accounts must have the permissions required by `mariadb-dump` and `mariadb` respectively.
+
 Generate or refresh the local sitemap with:
 
 ```bash

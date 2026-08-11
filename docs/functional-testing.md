@@ -295,6 +295,83 @@ Finally set `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=false`, clear configuration, an
 Its link and native engine hash should be active immediately, while normal LAAC email verification remains required for
 portal login and future character creation.
 
+### GA-13. Reconstruction import and classification
+
+Point the installation at a disposable engine database that contains a realistic mixture: an ordinary account, an
+administrative one, an account with a blank address, two accounts sharing one address in different letter case, an
+account whose address already belongs to a LAAC identity, and an account whose name cannot be a LAAC nickname.
+
+```bash
+bin/artisan game:accounts:import --dry-run
+bin/artisan game:accounts:import
+bin/artisan game:accounts:status
+```
+
+Expected results:
+
+- the dry run reports the same counters as the write run and leaves the table untouched, including `last_imported_at`;
+- the ordinary account becomes `ready`; the administrative one `excluded`; the blank address `no_contact`;
+- both members of the shared-address pair become `conflict` with `duplicate_email`, regardless of letter case;
+- the account colliding with a LAAC identity is counted as skipped and never appears in the table;
+- an account that already has a neutral link is counted as skipped, not parked as a conflict;
+- a second run reports zero newly imported and does not duplicate any row;
+- correcting the engine data and re-importing clears the corresponding conflict on its own.
+- each successful, failed, and dry-run sweep leaves a sanitized durable `import` row in `game_account_operations`;
+- after delivery, changing the engine e-mail, normalized nickname, or privilege flag revokes the old token and
+  reclassifies the record before it can be used.
+
+This scenario matters on a real database because duplicate detection depends on collation behaviour that the SQLite used
+by the automated suite cannot reproduce.
+
+### GA-14. Delivery, recovery, and the operator actions
+
+With reviewed records and `GAME_ACCOUNT_RECONSTRUCTION_ENABLED=true`:
+
+```bash
+bin/artisan game:accounts:send-reconstruction-links --dry-run
+bin/artisan game:accounts:send-reconstruction-links
+```
+
+Verify through Mailpit and the browser that:
+
+- only `ready` and `expired` records are mailed, never `conflict`, `no_contact`, `excluded`, or terminal ones;
+- opening the link renders the password form, creates no identity, and does not consume the token;
+- submitting it creates an active, verified LAAC user, writes the new password into the engine `accounts` row, marks the
+  record `completed`, and sends a completion notice but no verification email;
+- reusing the link is rejected;
+- the admin grid is invisible without `game.accounts.reconstruction.view`, and the two actions are unavailable without
+  `game.accounts.reconstruction.manage`;
+- resending revokes the previous link, and revoking is terminal and kills every usable link.
+- resend is rejected for `imported`, `conflict`, `no_contact`, `excluded`, `completing`, and terminal records;
+- two near-simultaneous submissions produce only one driver write while the first claim is fresh; after the configured
+  timeout an abandoned `prepared` or `game_committed` operation can be recovered.
+
+### GA-15. Reconstruction failure containment
+
+This scenario needs a link that already exists, so run GA-14's delivery step first, while the game database is still
+reachable, and keep the URL from Mailpit. Delivery itself never touches the game connection, but the record must be in
+`link_sent` with a usable token before the connection is taken away.
+
+Then stop only the sidecar:
+
+```bash
+bin/stop game-db-tunnel
+```
+
+Submit that recovery link. The page must render a bounded unavailability message with no host, port, database name,
+query, or stack trace. The record must stay `link_sent` with its token unused so the same link still works after
+`bin/start game-db-tunnel`. Run the import command in the same state and confirm it reports a sanitized failure category
+rather than a raw driver exception.
+
+Then take a nickname that a delivered record owns, by registering it directly in the engine or in LAAC, and submit that
+record's link. The record must be parked as a conflict, its link revoked, and no LAAC identity created.
+
+Finally inspect `storage/logs/game-account-operations-*.log` and the reconstruction tables. Import, delivery, and
+completion entries may carry counters, identifiers, durations, and safe categories, but never a submitted password, a raw
+link, an engine password hash, or a contact address.
+Simulate an unwritable/broken operations logger after completion and confirm the record, journal, user, and token remain
+completed; observability failure must not become a partial commit.
+
 ### Additional regressions discovered during the run
 
 #### Missing-link credential bypass

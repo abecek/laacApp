@@ -13,6 +13,7 @@ use App\Console\Commands\Admin\DisableAdminTwoFactorCommand;
 use App\Console\Commands\Content\CleanupContentMediaCommand;
 use App\Console\Commands\Content\GenerateSitemapCommand;
 use App\Console\Commands\Content\PublishDueContentCommand;
+use App\Console\Commands\Database\ManageDatabaseSnapshotsCommand;
 use App\Console\Commands\GameAccount\ReconcileGameAccountsCommand;
 use App\Console\Commands\GameAccount\ShowGameAccountsStatusCommand;
 use App\Console\Commands\GameDatabase\ShowGameDatabaseStatusCommand;
@@ -54,6 +55,8 @@ return Application::configure(basePath: dirname(__DIR__))
         CleanupContentMediaCommand::class,
         GenerateSitemapCommand::class,
         PublishDueContentCommand::class,
+        // TODO: Remove the database snapshot command before preparing the production release.
+        ManageDatabaseSnapshotsCommand::class,
         ShowGameDatabaseStatusCommand::class,
         TestGameDatabaseConnectionCommand::class,
         TestGameDatabaseSshTunnelCommand::class,

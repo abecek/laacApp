@@ -158,7 +158,7 @@ database connection/write timeout so a legitimately slow first request is not mi
 
 The TFS driver itself always rejects an already-existing engine row, even when its email and password hash happen to
 match. Treating matching credentials as proof of an interrupted LAAC registration would let the normal registration
-form claim old game accounts and bypass the explicit 10.1 reconstruction flow. A crash in the very small interval
+form claim old game accounts and bypass the explicit reconstruction flow. A crash in the very small interval
 between the engine commit and LAAC recording `game_committed` therefore requires operator reconciliation/import rather
 than unsafe automatic claiming.
 
@@ -192,10 +192,91 @@ confirmation token and consuming it. LAAC never commits only its side of the cre
 
 An authenticated password-change request checks this invariant before creating a token or sending mail, then checks it
 again during confirmation. Guest password resets and email-change confirmations enforce it when the credential is
-about to be committed. Existing LAAC users without links must complete the explicit, tokenized import/reconstruction
-flow owned by milestone 10.1 before changing shared credentials. Operators who intentionally want LAAC-only identities
+about to be committed. Existing LAAC users without links must complete the explicit, tokenized reconstruction flow
+before changing shared credentials. Operators who intentionally want LAAC-only identities
 must explicitly disable game-account integration; LAAC does not guess which external account belongs to an unlinked
 user.
+
+## Reconstructing Pre-Existing Engine Accounts
+
+An installation connected to an existing server holds engine accounts that have no LAAC identity. Normal registration
+must never claim one, so recovery is an explicit, operator-driven flow with its own neutral table.
+
+```bash
+bin/artisan game:accounts:import --dry-run
+bin/artisan game:accounts:import
+bin/artisan game:accounts:send-reconstruction-links --dry-run
+bin/artisan game:accounts:send-reconstruction-links
+```
+
+Import requires the active driver to declare `accounts.read.bulk`, reads through the read-only `game` connection with a
+keyset over the engine's account key, and records what the engine holds in `game_account_reconstructions`. It creates no
+LAAC identity, contacts nobody, and holds an exclusive per-server lock so a second concurrent sweep fails fast. A dry run
+performs the same classification inside a transaction it rolls back, so its counters are exact without persisting
+anything.
+
+Each observed account is then classified, and the first matching rule wins:
+
+| Status | Meaning |
+| --- | --- |
+| `ready` | eligible; the only status the delivery queue picks up, together with `expired` |
+| `excluded` | the driver reported the account as administrative or technical |
+| `no_contact` | the engine holds no usable address, so the owner cannot be reached |
+| `conflict` | parked with a reason: `duplicate_email`, `nickname_taken`, `nickname_invalid`, or `already_linked` |
+| `link_sent` | a one-time link is outstanding |
+| `completing` | a request atomically claimed the link and is executing the journaled cross-database operation |
+| `expired` | every issued link lapsed unused; re-queued until the attempt cap |
+| `completed` | terminal; the identity exists |
+| `revoked` | terminal; an operator took the account out of the flow |
+
+Ownership is never guessed. When several engine accounts share one normalized address, every member of that group is
+parked rather than offered, because a shared address cannot identify one owner. An account whose address already belongs
+to a LAAC identity is skipped and only counted, so a live identity's address is never duplicated into a second table.
+An account that already has a neutral link is skipped at enumeration: it is not a recovery candidate, and recording one
+would grow this table alongside `users`.
+
+Repeated imports are idempotent and every sweep has a durable `import` journal row, including dry runs and failed runs.
+`completed` and `revoked` records are never reopened. A delivered record keeps its link only while its normalized name,
+normalized address, and privilege flag remain unchanged. A material change atomically revokes the outstanding token and
+returns the record to classification; harmless case or surrounding-whitespace changes do not. Every other record is
+re-classified, which is how a conflict clears once the operator corrects the engine data. A record never observed in a
+sweep is left untouched rather than deleted, so a driver fault cannot erase operator state.
+
+Delivery is deliberately separate and disabled by default, so an operator reviews the parked records before any player is
+contacted. The queue selects a bounded batch oldest-first, prefers records never contacted, caps repeated delivery with
+`GAME_ACCOUNT_RECONSTRUCTION_MAX_SEND_ATTEMPTS`, and records the attempt before mailing so one undeliverable address
+cannot starve the batch. Exactly one link per record is usable: issuing revokes the previous one. Mail leaves after the
+issuing transaction commits, to an on-demand recipient, because no LAAC user exists yet.
+
+Opening the link renders a password form and changes nothing. Submitting it atomically claims the exact token and moves
+the record from `link_sent` to `completing`, then re-checks privilege, contactability, shared addresses, nickname format,
+existing links, LAAC nickname/address availability, and the active driver's key/profile before the engine write:
+
+1. commits a `reconstruct` journal row before touching the engine;
+2. overwrites the engine password through the driver's password capability;
+3. records `game_committed`;
+4. creates the `users` row, the neutral link, the consumed token, and the completed journal state in one local `app`
+   transaction.
+
+Using the link is treated as proof that the recipient controls the address the engine recorded, which is the same
+standard the ordinary verification link applies. The identity is therefore created `active` with a verified address and
+the link goes straight to `active`; no second verification email is sent. A completion notice goes to the mailbox,
+because that is the only signal a real owner would get if a recycled or intercepted address were used.
+
+The ordering is fail-closed. A driver failure leaves the record `link_sent` with its token unused, so the same link can
+be retried. A precondition that changed after delivery parks the record and revokes the link instead of creating a
+colliding identity. The one state needing manual work is a failure after the engine write but before the LAAC
+transaction commits: the record is parked, the link revoked, and `game_account.reconstruction_partial_commit` written at
+error level, which is the operator's only signal.
+
+A fresh `prepared` or `game_committed` operation blocks a concurrent submission before it can call the driver. After
+`GAME_ACCOUNT_RECONSTRUCTION_COMPLETION_PREPARED_TIMEOUT_SECONDS`, an abandoned claim can be recovered; the engine
+password overwrite is deliberately repeated because it is idempotent. File-logger failures after a successful local
+commit are reported separately and never rewrite completed database state or turn success into a player-visible error.
+
+Because the record reserves an identity, public registration refuses a nickname or address owned by a non-terminal
+record. That rule lives in LAAC rather than in the driver, because the engine-side check is bypassed entirely when
+`GAME_ACCOUNT_INTEGRATION_ENABLED=false`.
 
 ## Reconciliation
 
@@ -223,7 +304,14 @@ load on the live game database.
 
 The protected System Status page shows whether account integration is disabled, enabled, misconfigured, or has links
 requiring attention. It reports active, email-verification-pending, and reconciliation-required counts only and does
-not expose external account IDs or connection details. `game:accounts:status` exposes the same bounded lifecycle counts.
+not expose external account IDs or connection details. `game:accounts:status` exposes the same bounded lifecycle counts
+plus reconstruction counts per status, including how many records still require an operator decision.
+
+The protected **Account Reconstructions** grid lists imported records with their status, conflict reason, privilege flag,
+delivery timestamps, and attempt count. It is read-only apart from two confirmed record actions: resending a link, which
+revokes the previous one, and revoking a record, which is terminal and invalidates every usable link. Reading the grid
+uses `game.accounts.reconstruction.view`; both actions require the separate `game.accounts.reconstruction.manage`. There
+are no bulk operations, because mass delivery and mass revocation are the largest operator-error surface in this flow.
 
 `storage/logs/game-account-operations.log` is a daily rotating operations log. Configure its threshold and retention:
 
@@ -247,7 +335,6 @@ SSH endpoint, target, key, passphrase, or `known_hosts` does require recreating 
 
 This integration does not:
 
-- import pre-existing game accounts;
 - copy game account rows into a second LAAC account table;
 - synchronize characters, skills, equipment, online state, guilds, or highscores;
 - project portal TOTP into `accounts.secret`;

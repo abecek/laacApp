@@ -391,6 +391,11 @@ profiles for TFS 0.4, TFS 1.4.2, Nekiro 1.5/8.6, and TFS 1.6. Password confirmat
 LAAC can derive the engine hash during the request instead of storing plaintext or a reusable engine hash. Full design
 and operational rationale are in [Game account integration](game-account-integration.md).
 
+Pre-existing engine accounts do not become identities through registration at all. They are imported into a neutral
+pending table, offered a one-time recovery link, and only then create `users`, the neutral link, and a rewritten engine
+password. Registration refuses any nickname or address that a non-terminal reconstruction record still owns. See
+[Game account integration](game-account-integration.md).
+
 `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true` makes registration reserve the external identity with an impossible
 driver-owned credential. Its neutral link stays `pending_email_verification`; ordinary reconciliation cannot promote
 that state. Email verification checks the current Laravel password before synchronously installing the native engine
@@ -749,4 +754,3 @@ The current auth foundation does not include:
 - automatic temporary account restrictions after security reports beyond manual admin suspension
 - application-level pepper/HMAC hardening for deterministic token and identifier hashes
 - game-server kick integration for restricted accounts
-- import/reconstruction of pre-existing game accounts

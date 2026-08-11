@@ -75,4 +75,6 @@ enum AdminUserActivityType: string
     case AnnouncementUpdated = 'announcement.updated';
     case AnnouncementActivated = 'announcement.activated';
     case AnnouncementDeleted = 'announcement.deleted';
+    case GameAccountReconstructionLinkResent = 'game_account_reconstruction.link_resent';
+    case GameAccountReconstructionRevoked = 'game_account_reconstruction.revoked';
 }

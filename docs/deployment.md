@@ -110,11 +110,22 @@ GAME_ACCOUNT_RECONSTRUCTION_IMPORT_BATCH_SIZE=500
 GAME_ACCOUNT_RECONSTRUCTION_SEND_BATCH_SIZE=50
 GAME_ACCOUNT_RECONSTRUCTION_MAX_SEND_ATTEMPTS=3
 GAME_ACCOUNT_RECONSTRUCTION_TOKEN_TTL_HOURS=72
+GAME_ACCOUNT_RECONSTRUCTION_COMPLETION_PREPARED_TIMEOUT_SECONDS=300
+```
+
+Once the parked records have been reviewed, delivery runs on its own schedule, or manually:
+
+```bash
+php artisan game:accounts:send-reconstruction-links --dry-run
+php artisan game:accounts:send-reconstruction-links
 ```
 
 `GAME_ACCOUNT_RECONSTRUCTION_ENABLED` governs scheduled link delivery, not the import command, so an operator imports,
-reviews the parked records, and only then enables delivery. The link TTL bounds how long a reconstruction link stays
+reviews the parked records, and only then enables delivery. The command sweeps lapsed links back into the queue, issues a
+fresh single-use link per selected record, and mails it; it exits non-zero when any delivery failed. The link TTL bounds how long a reconstruction link stays
 usable; lower it when the imported addresses are old enough that some may have been recycled.
+The completion timeout controls when a journaled `prepared` or `game_committed` claim is considered abandoned and may
+be recovered. Keep it above the longest expected password write; a fresh claim blocks duplicate driver calls.
 
 Set `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true` only after `game:driver:status` shows the
 `accounts.login.block_pending_email_verification` capability. The flag affects new registrations. Before disabling

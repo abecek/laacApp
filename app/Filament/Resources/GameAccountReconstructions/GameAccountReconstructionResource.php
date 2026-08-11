@@ -1,0 +1,248 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\GameAccountReconstructions;
+
+use App\Application\Admin\AdminPermissionChecker;
+use App\Application\GameAccount\Exceptions\GameAccountOperationException;
+use App\Application\GameAccount\ResendGameAccountReconstructionLink;
+use App\Application\GameAccount\RevokeGameAccountReconstruction;
+use App\Domain\Auth\AdminPermissionKey;
+use App\Domain\GameAccount\GameAccountReconstructionConflict;
+use App\Domain\GameAccount\GameAccountReconstructionStatus;
+use App\Filament\Resources\GameAccountReconstructions\Pages\ListGameAccountReconstructions;
+use App\Filament\Resources\GameAccountReconstructions\Pages\ViewGameAccountReconstruction;
+use App\Models\AdminUser;
+use App\Models\GameAccount\GameAccountReconstruction;
+use Filament\Actions\Action;
+use Filament\Actions\ViewAction;
+use Filament\Notifications\Notification;
+use Filament\Resources\Pages\PageRegistration;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
+use Throwable;
+use UnitEnum;
+
+/**
+ * Operator view over pre-existing engine accounts awaiting recovery.
+ *
+ * The resource is read-only apart from two deliberate record actions. Records are not LAAC identities, so
+ * they are never created or edited here; the import command owns their content.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ * @SuppressWarnings("PHPMD.UnusedFormalParameter")
+ */
+class GameAccountReconstructionResource extends Resource
+{
+    protected static ?string $model = GameAccountReconstruction::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'System';
+
+    protected static ?string $navigationLabel = 'Account Reconstructions';
+
+    protected static ?int $navigationSort = 50;
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('account_name')
+                    ->label('Engine account')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('email')
+                    ->label('Contact address')
+                    ->searchable()
+                    ->placeholder('none'),
+                TextColumn::make('status')
+                    ->badge()
+                    ->sortable(),
+                TextColumn::make('conflict_reason')
+                    ->label('Conflict')
+                    ->badge()
+                    ->placeholder('-'),
+                IconColumn::make('privileged')
+                    ->label('Privileged')
+                    ->boolean(),
+                TextColumn::make('link_sent_at')
+                    ->label('Link sent')
+                    ->dateTime()
+                    ->sortable()
+                    ->placeholder('never'),
+                TextColumn::make('link_send_count')
+                    ->label('Attempts')
+                    ->sortable(),
+                TextColumn::make('completed_at')
+                    ->dateTime()
+                    ->sortable()
+                    ->placeholder('-'),
+                TextColumn::make('imported_at')
+                    ->dateTime()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                SelectFilter::make('status')->options(self::statusOptions()),
+                SelectFilter::make('conflict_reason')->label('Conflict')->options(self::conflictOptions()),
+                TernaryFilter::make('privileged'),
+            ])
+            ->recordActions([
+                ViewAction::make(),
+                self::resendAction(),
+                self::revokeAction(),
+            ])
+            // Bulk delivery and bulk revocation are the largest operator-error surface in this flow.
+            ->toolbarActions([])
+            ->defaultSort('id');
+    }
+
+    public static function canAccess(): bool
+    {
+        return self::permissionChecker()->currentCan(AdminPermissionKey::GameAccountsReconstructionView);
+    }
+
+    public static function canViewAny(): bool
+    {
+        return self::canAccess();
+    }
+
+    public static function canView(Model $record): bool
+    {
+        return self::canAccess();
+    }
+
+    public static function canManage(): bool
+    {
+        return self::permissionChecker()->currentCan(AdminPermissionKey::GameAccountsReconstructionManage);
+    }
+
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return false;
+    }
+
+    /** @return array<string, PageRegistration> */
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListGameAccountReconstructions::route('/'),
+            'view' => ViewGameAccountReconstruction::route('/{record}'),
+        ];
+    }
+
+    private static function resendAction(): Action
+    {
+        return Action::make('resendLink')
+            ->label('Resend link')
+            ->requiresConfirmation()
+            ->modalDescription('Any link already sent for this account stops working.')
+            ->visible(fn (): bool => self::canManage())
+            ->action(function (GameAccountReconstruction $record): void {
+                self::runManagedAction(
+                    static function (AdminUser $actor) use ($record): void {
+                        app(ResendGameAccountReconstructionLink::class)->resend($actor, $record);
+                    },
+                    'A new recovery link has been sent.',
+                );
+            });
+    }
+
+    private static function revokeAction(): Action
+    {
+        return Action::make('revoke')
+            ->label('Revoke')
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalDescription('This is permanent. The account will not be offered for recovery again.')
+            ->visible(fn (): bool => self::canManage())
+            ->action(function (GameAccountReconstruction $record): void {
+                self::runManagedAction(
+                    static function (AdminUser $actor) use ($record): void {
+                        app(RevokeGameAccountReconstruction::class)->revoke($actor, $record);
+                    },
+                    'The reconstruction has been revoked.',
+                );
+            });
+    }
+
+    /**
+     * Run one operator action, reporting only bounded failure detail.
+     *
+     * A raw driver or mail exception carries hosts and credentials, so it never reaches the panel.
+     *
+     * @param  callable(AdminUser): void  $operation
+     */
+    private static function runManagedAction(callable $operation, string $successMessage): void
+    {
+        $actor = self::permissionChecker()->currentAdminUser();
+
+        if (! $actor instanceof AdminUser || ! self::canManage()) {
+            Notification::make()->danger()->title('Not authorized.')->send();
+
+            return;
+        }
+
+        try {
+            $operation($actor);
+            Notification::make()->success()->title($successMessage)->send();
+        } catch (GameAccountOperationException $exception) {
+            Notification::make()->danger()->title($exception->getMessage())->send();
+        } catch (Throwable $exception) {
+            report($exception);
+            Notification::make()->danger()->title('The operation failed unexpectedly.')->send();
+        }
+    }
+
+    /** @return array<string, string> */
+    private static function statusOptions(): array
+    {
+        $options = [];
+
+        foreach (GameAccountReconstructionStatus::cases() as $status) {
+            $options[$status->value] = ucfirst(str_replace('_', ' ', $status->value));
+        }
+
+        return $options;
+    }
+
+    /** @return array<string, string> */
+    private static function conflictOptions(): array
+    {
+        $options = [];
+
+        foreach (GameAccountReconstructionConflict::cases() as $conflict) {
+            $options[$conflict->value] = ucfirst(str_replace('_', ' ', $conflict->value));
+        }
+
+        return $options;
+    }
+
+    private static function permissionChecker(): AdminPermissionChecker
+    {
+        return app(AdminPermissionChecker::class);
+    }
+}

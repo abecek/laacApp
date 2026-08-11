@@ -22,6 +22,7 @@ final readonly class GameAccountImportResult
         public int $noContact,
         public int $excluded,
         public int $skippedExistingUser,
+        public int $skippedAlreadyLinked,
         public bool $dryRun,
         public int $durationMs,
     ) {}

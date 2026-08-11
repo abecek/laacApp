@@ -129,5 +129,15 @@
     "Two-factor authentication was reset using your account recovery key.": "Uwierzytelnianie dwuskładnikowe zresetowano przy użyciu klucza odzyskiwania konta.",
     "The two-factor authentication state of your account changed.": "Stan uwierzytelniania dwuskładnikowego na Twoim koncie uległ zmianie.",
     "If you did not perform this action, contact the server administration immediately.": "Jeśli nie wykonałeś tej operacji, natychmiast skontaktuj się z administracją serwera.",
-    "Enter the same new password that was submitted when this change was requested.": "Wpisz to samo nowe hasło, które podano podczas żądania tej zmiany."
+    "Enter the same new password that was submitted when this change was requested.": "Wpisz to samo nowe hasło, które podano podczas żądania tej zmiany.",
+    "Recover your game account": "Odzyskaj swoje konto w grze",
+    "This address is registered to the game account :account.": "Ten adres jest przypisany do konta w grze :account.",
+    "Set a new password to finish moving the account to the new website.": "Ustaw nowe hasło, aby zakończyć przenoszenie konta na nową stronę.",
+    "Recover account": "Odzyskaj konto",
+    "The link expires at :time and can be used once.": "Link wygasa :time i można go użyć jeden raz.",
+    "Ignore this message if you no longer play. Your password stays unchanged until the link is used.": "Zignoruj tę wiadomość, jeśli już nie grasz. Hasło pozostaje bez zmian, dopóki link nie zostanie użyty.",
+    "Your game account was recovered": "Twoje konto w grze zostało odzyskane",
+    "A website account was created for your existing game account and its password was changed.": "Dla Twojego istniejącego konta w grze utworzono konto na stronie, a jego hasło zostało zmienione.",
+    "You can now log in here and in the game with the password you just chose.": "Możesz teraz logować się tutaj i w grze hasłem, które właśnie wybrałeś.",
+    "Contact support immediately if you did not do this.": "Skontaktuj się natychmiast ze wsparciem, jeśli to nie Ty."
 }

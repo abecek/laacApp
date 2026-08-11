@@ -58,4 +58,6 @@ enum AdminPermissionKey: string
     case AnnouncementsUpdate = 'announcements.update';
     case AnnouncementsPublish = 'announcements.publish';
     case AnnouncementsDelete = 'announcements.delete';
+    case GameAccountsReconstructionView = 'game.accounts.reconstruction.view';
+    case GameAccountsReconstructionManage = 'game.accounts.reconstruction.manage';
 }

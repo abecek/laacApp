@@ -88,7 +88,7 @@ Event names are `context.subject_action`. The current set:
 
 **`accounts`** — `public_user.registered`, `.login_succeeded`, `.login_rejected`, `.logout`, `.profile_updated`,
 `.email_verified`, `.email_verification_sent`, `.email_verification_resend_requested`, `.password_change_requested`,
-`.password_changed`, `.password_reset_requested`, `.password_reset_completed`, `.email_change_requested`,
+`.password_changed`, `.password_reset_requested`, `.password_reset_completed`, `.game_account_reconstructed`, `.email_change_requested`,
 `.email_change_confirmed`, `.email_change_cancelled`, `.email_change_reported`, `.recovery_key_generated`,
 `.recovery_key_change_requested`, `.recovery_key_change_activated`, `.recovery_key_change_cancelled`,
 `.recovery_key_change_reported_not_requested`, `.recovery_key_change_activation_batch_finished`,
@@ -128,10 +128,14 @@ and exception class. They never include cursors, source rows, SQL, database host
 material, raw exception messages, stack traces, or previous exceptions.
 
 **`game_account_operations`** — synchronous provisioning, pending-credential activation, and linked email/password
-operation start, completion, and failure events, plus `game_account.reconstruction_import_completed` for one
-reconstruction import sweep. The import entry carries the server, driver, and profile identifiers, whether the run was a
+operation start, completion, and failure events, plus `game_account.reconstruction_import_completed`,
+`game_account.reconstruction_links_sent`, and the error-level `game_account.reconstruction_partial_commit`. The import entry carries the server, driver, and profile identifiers, whether the run was a
 dry run, and bounded counters only; engine account identifiers and imported addresses are excluded because a legacy
-import touches the whole player base at once. Entries carry an opaque operation UUID, LAAC user ID,
+import touches the whole player base at once. The delivery entry carries selected, sent, failed, and swept counts. The
+partial-commit entry is the operator's only signal that an engine password was changed without a LAAC identity being
+created, and carries the operation, record, and server identifiers plus the exception class. Every import also owns a
+durable `game_account_operations` row (`prepared` to `completed` or `failed`), including dry runs; the file entry is
+supplementary and a logger outage cannot reverse committed domain state. Entries carry an opaque operation UUID, LAAC user ID,
 server/driver/profile identifiers, operation type,
 safe failure category, and duration. They never include plaintext passwords, engine password hashes, account emails,
 external account IDs, SQL, hosts, credentials, or raw exception messages. The channel rotates daily and retains 30 days

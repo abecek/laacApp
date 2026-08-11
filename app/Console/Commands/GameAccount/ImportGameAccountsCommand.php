@@ -52,6 +52,7 @@ final class ImportGameAccountsCommand extends Command
             ['No contact address', (string) $result->noContact],
             ['Excluded as privileged', (string) $result->excluded],
             ['Skipped, already a LAAC user', (string) $result->skippedExistingUser],
+            ['Skipped, already linked', (string) $result->skippedAlreadyLinked],
             ['Skipped, link already sent', (string) $result->skippedLinkSent],
             ['Skipped, completed or revoked', (string) $result->skippedTerminal],
             ['Requires attention', (string) $result->requiresAttention()],

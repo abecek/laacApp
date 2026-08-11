@@ -20,6 +20,21 @@ bin/artisan about
 Run Laravel Artisan commands inside `php-fpm`.
 
 ```bash
+bin/artisan db:snapshot dump baseline
+bin/artisan db:snapshot dump baseline-with-game --with-game-db
+bin/artisan db:snapshot list
+bin/artisan db:snapshot restore baseline
+bin/artisan db:snapshot restore baseline-with-game --with-game-db
+```
+
+Create or restore logical MariaDB snapshots under the ignored `storage/database-snapshots/` directory. Every snapshot
+contains `app.sql`, an optional `game.sql`, and a non-secret manifest. Game-database access is accepted only when
+`APP_ENV=local`. Restore is destructive and asks for confirmation; `--force` is intended for controlled automation.
+The PHP image includes the MariaDB client used by this command. After pulling that Dockerfile change, use
+`bin/up --build`; recreating only `php-fpm` breaks the shared network namespace of an SSH tunnel sidecar until
+`game-db-tunnel` is recreated too.
+
+```bash
 bin/clear
 ```
 

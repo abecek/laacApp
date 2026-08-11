@@ -31,6 +31,8 @@ use App\Http\Controllers\Public\Auth\PublicEmailChangeSecurityController;
 use App\Http\Controllers\Public\Auth\PublicEmailVerificationConfirmController;
 use App\Http\Controllers\Public\Auth\PublicEmailVerificationController;
 use App\Http\Controllers\Public\Auth\PublicEmailVerificationResendController;
+use App\Http\Controllers\Public\Auth\PublicGameAccountReconstructionController;
+use App\Http\Controllers\Public\Auth\PublicGameAccountReconstructionShowController;
 use App\Http\Controllers\Public\Auth\PublicLoginController;
 use App\Http\Controllers\Public\Auth\PublicLogoutController;
 use App\Http\Controllers\Public\Auth\PublicLogoutMethodNotAllowedController;
@@ -136,6 +138,14 @@ $registerPublicRoutes = static function (): void {
     Route::post('/reset-password/{user}/{token}', PublicPasswordResetController::class)
         ->middleware('guest')
         ->name('password.update');
+    // Keyed by the token digest only: a reconstruction record is not an identity, and binding its id
+    // would expose an enumerable identifier for accounts that have no LAAC user yet.
+    Route::get('/recover-account/{token}', PublicGameAccountReconstructionShowController::class)
+        ->middleware('guest')
+        ->name('game-account.reconstruct.show');
+    Route::post('/recover-account/{token}', PublicGameAccountReconstructionController::class)
+        ->middleware('guest')
+        ->name('game-account.reconstruct.store');
     Route::get('/recovery-key/change-email', PublicRecoveryKeyEmailChangeController::class)
         ->middleware('guest')
         ->name('recovery-key.email-change.show');

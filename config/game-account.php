@@ -20,5 +20,9 @@ return [
         'send_batch_size' => env('GAME_ACCOUNT_RECONSTRUCTION_SEND_BATCH_SIZE', 50),
         'max_send_attempts' => env('GAME_ACCOUNT_RECONSTRUCTION_MAX_SEND_ATTEMPTS', 3),
         'token_ttl_hours' => env('GAME_ACCOUNT_RECONSTRUCTION_TOKEN_TTL_HOURS', 72),
+        'completion_prepared_timeout_seconds' => env(
+            'GAME_ACCOUNT_RECONSTRUCTION_COMPLETION_PREPARED_TIMEOUT_SECONDS',
+            300,
+        ),
     ],
 ];

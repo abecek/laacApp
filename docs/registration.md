@@ -17,6 +17,8 @@ game-account provisioning.
 - With game-account integration disabled, registration creates no link and never opens the game database.
 - With integration enabled, registration synchronously provisions the selected driver profile and stores an
   engine-neutral `user_game_account_links` association.
+- Registration refuses a nickname or address owned by a pre-existing engine account still awaiting reconstruction, so
+  an unrelated visitor cannot permanently block a legacy player from recovering their account.
 - With `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true`, a capable driver reserves the external account with an unusable
   provisional credential and the link remains `pending_email_verification`.
 - Nickname and email uniqueness are validated before account creation.
@@ -185,5 +187,4 @@ See
 
 - CAPTCHA provider integration; Turnstile is implemented separately through the shared human-challenge boundary
 - full recovery-key account recovery beyond emergency email change
-- import/reconstruction of pre-existing game accounts
 - character creation and character read-model synchronization

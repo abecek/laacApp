@@ -14,6 +14,8 @@ enum GameAccountReconstructionStatus: string
     case NoContact = 'no_contact';
     case Excluded = 'excluded';
     case LinkSent = 'link_sent';
+    /** A completion request owns the record while the cross-database operation is in flight. */
+    case Completing = 'completing';
     case Expired = 'expired';
     case Completed = 'completed';
     case Revoked = 'revoked';

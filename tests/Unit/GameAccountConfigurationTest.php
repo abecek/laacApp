@@ -82,6 +82,7 @@ class GameAccountConfigurationTest extends TestCase
         $this->assertSame(50, $reconstruction->sendBatchSize());
         $this->assertSame(3, $reconstruction->maxSendAttempts());
         $this->assertSame(72, $reconstruction->tokenTtlHours());
+        $this->assertSame(300, $reconstruction->completionPreparedTimeoutSeconds());
     }
 
     /**
@@ -106,6 +107,9 @@ class GameAccountConfigurationTest extends TestCase
             'send attempts too many' => [['game-account.reconstruction.max_send_attempts' => 21]],
             'token ttl below one hour' => [['game-account.reconstruction.token_ttl_hours' => 0]],
             'token ttl beyond a month' => [['game-account.reconstruction.token_ttl_hours' => 721]],
+            'completion timeout too short' => [[
+                'game-account.reconstruction.completion_prepared_timeout_seconds' => 29,
+            ]],
         ];
     }
 
@@ -131,6 +135,7 @@ class GameAccountConfigurationTest extends TestCase
                     'send_batch_size' => 50,
                     'max_send_attempts' => 3,
                     'token_ttl_hours' => 72,
+                    'completion_prepared_timeout_seconds' => 300,
                 ],
             ],
             'database' => [

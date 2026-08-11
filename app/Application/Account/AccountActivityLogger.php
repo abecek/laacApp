@@ -218,6 +218,12 @@ class AccountActivityLogger extends DomainActivityLogger
         $this->info('public_user.password_reset_completed', $this->userContext($user));
     }
 
+    /** Record an identity created from a pre-existing engine account through a one-time link. */
+    public function gameAccountReconstructed(User $user): void
+    {
+        $this->info('public_user.game_account_reconstructed', $this->userContext($user));
+    }
+
     /**
      * Record unexpected password reset page failures without exposing token material.
      */

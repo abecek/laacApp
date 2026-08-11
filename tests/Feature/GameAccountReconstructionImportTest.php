@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Application\GameAccount\CreateGameAccountReconstructionToken;
 use App\Application\GameAccount\Exceptions\GameAccountOperationException;
 use App\Application\GameAccount\ImportExistingGameAccounts;
 use App\Application\GameDriver\GameDriverRegistry;
@@ -12,12 +13,16 @@ use App\Domain\GameAccount\GameAccountCursorData;
 use App\Domain\GameAccount\GameAccountFailureCategory;
 use App\Domain\GameAccount\GameAccountImportRecordData;
 use App\Domain\GameAccount\GameAccountLinkStatus;
+use App\Domain\GameAccount\GameAccountOperationStatus;
+use App\Domain\GameAccount\GameAccountOperationType;
 use App\Domain\GameAccount\GameAccountReconstructionConflict;
 use App\Domain\GameAccount\GameAccountReconstructionStatus;
+use App\Models\GameAccount\GameAccountOperation;
 use App\Models\GameAccount\GameAccountReconstruction;
 use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\GameAccount\FakeGameAccountImportDriver;
 use Tests\Support\GameDriver\FakeGameDriver;
 use Tests\TestCase;
@@ -54,7 +59,8 @@ class GameAccountReconstructionImportTest extends TestCase
         $result = $this->app->make(ImportExistingGameAccounts::class)->import();
 
         $this->assertSame(9, $result->read);
-        $this->assertSame(9, $result->created);
+        $this->assertSame(8, $result->created);
+        $this->assertSame(1, $result->skippedAlreadyLinked);
         $this->assertSame(1, $result->ready);
         $this->assertSame(1, $result->excluded);
         $this->assertSame(1, $result->noContact);
@@ -67,7 +73,7 @@ class GameAccountReconstructionImportTest extends TestCase
         $this->assertStatus('5', GameAccountReconstructionStatus::Conflict, GameAccountReconstructionConflict::DuplicateEmail);
         $this->assertStatus('7', GameAccountReconstructionStatus::Conflict, GameAccountReconstructionConflict::NicknameInvalid);
         $this->assertStatus('8', GameAccountReconstructionStatus::Conflict, GameAccountReconstructionConflict::NicknameTaken);
-        $this->assertStatus('900', GameAccountReconstructionStatus::Conflict, GameAccountReconstructionConflict::AlreadyLinked);
+        $this->assertDatabaseMissing('game_account_reconstructions', ['external_account_id' => '900']);
 
         $this->assertDatabaseMissing('game_account_reconstructions', ['external_account_id' => '6']);
         $this->assertSame('Taken@Example.com', $existingUser->refresh()->email);
@@ -130,6 +136,69 @@ class GameAccountReconstructionImportTest extends TestCase
         $this->assertStatus('3', GameAccountReconstructionStatus::Revoked, null);
     }
 
+    #[DataProvider('materialDeliveredAccountChangeProvider')]
+    public function test_import_revokes_a_delivered_link_when_engine_owned_identity_data_changes(
+        string $nickname,
+        ?string $email,
+        bool $privileged,
+        GameAccountReconstructionStatus $expectedStatus,
+    ): void {
+        $record = $this->deliveredImportRecord();
+        $token = $this->app->make(CreateGameAccountReconstructionToken::class)->create($record)->token;
+        $this->driverWith([$this->account('42', $nickname, $email, $privileged)]);
+
+        $this->app->make(ImportExistingGameAccounts::class)->import();
+
+        $this->assertNotNull(
+            $token->refresh()->revoked_at,
+            'A link issued for different engine-owned identity data must no longer be usable.',
+        );
+        $this->assertSame($expectedStatus, $record->refresh()->status);
+    }
+
+    /**
+     * @return array<string, array{string, string|null, bool, GameAccountReconstructionStatus}>
+     */
+    public static function materialDeliveredAccountChangeProvider(): array
+    {
+        return [
+            'contact address changed' => [
+                'Legacyplayer',
+                'new-owner@example.com',
+                false,
+                GameAccountReconstructionStatus::Ready,
+            ],
+            'nickname changed' => [
+                'Renamedplayer',
+                'legacy@example.com',
+                false,
+                GameAccountReconstructionStatus::Ready,
+            ],
+            'account became privileged' => [
+                'Legacyplayer',
+                'legacy@example.com',
+                true,
+                GameAccountReconstructionStatus::Excluded,
+            ],
+        ];
+    }
+
+    public function test_import_does_not_mutate_identity_data_owned_by_an_in_flight_completion(): void
+    {
+        $record = $this->deliveredImportRecord();
+        $record->forceFill(['status' => GameAccountReconstructionStatus::Completing])->save();
+        $this->driverWith([$this->account('42', 'Renamedplayer', 'changed@example.com', true)]);
+
+        $result = $this->app->make(ImportExistingGameAccounts::class)->import();
+
+        $this->assertSame(1, $result->skippedLinkSent);
+        $record->refresh();
+        $this->assertSame(GameAccountReconstructionStatus::Completing, $record->status);
+        $this->assertSame('Legacyplayer', $record->account_name);
+        $this->assertSame('legacy@example.com', $record->email_normalized);
+        $this->assertFalse($record->privileged);
+    }
+
     public function test_dry_run_reports_classification_without_persisting_anything(): void
     {
         $this->driverWith([
@@ -184,6 +253,9 @@ class GameAccountReconstructionImportTest extends TestCase
         config()->set('game-account.enabled', false);
 
         $this->expectImportFailure(GameAccountFailureCategory::DriverDisabled);
+        $operation = GameAccountOperation::query()->sole();
+        $this->assertSame(GameAccountOperationStatus::Failed, $operation->status);
+        $this->assertSame(GameAccountFailureCategory::DriverDisabled, $operation->failure_category);
     }
 
     public function test_repeated_enumeration_cursor_is_rejected(): void
@@ -217,6 +289,62 @@ class GameAccountReconstructionImportTest extends TestCase
         ];
 
         $this->expectImportFailure(GameAccountFailureCategory::DriverApiIncompatible);
+    }
+
+    public function test_successful_import_is_recorded_in_the_durable_operation_journal(): void
+    {
+        $this->driverWith([$this->account('1', 'Playable', 'player@example.com')]);
+
+        $this->app->make(ImportExistingGameAccounts::class)->import();
+
+        $operation = GameAccountOperation::query()->sole();
+        $this->assertSame(GameAccountOperationType::Import, $operation->operation_type);
+        $this->assertSame(GameAccountOperationStatus::Completed, $operation->status);
+        $this->assertNotNull($operation->completed_at);
+        $this->assertNotNull($operation->duration_ms);
+    }
+
+    public function test_dry_run_keeps_its_completed_journal_row_outside_the_preview_rollback(): void
+    {
+        $this->driverWith([$this->account('1', 'Playable', 'player@example.com')]);
+
+        $result = $this->app->make(ImportExistingGameAccounts::class)->import(dryRun: true);
+
+        $this->assertTrue($result->dryRun);
+        $this->assertFalse(GameAccountReconstruction::query()->exists());
+        $operation = GameAccountOperation::query()->sole();
+        $this->assertSame(GameAccountOperationType::Import, $operation->operation_type);
+        $this->assertSame(GameAccountOperationStatus::Completed, $operation->status);
+    }
+
+    public function test_failed_import_is_recorded_in_the_durable_operation_journal(): void
+    {
+        $driver = $this->driverWith([]);
+        $driver->batches = [
+            new GameAccountBatchData(
+                [$this->account('1', 'Playable', 'player@example.com')],
+                new GameAccountCursorData('repeated'),
+                false,
+            ),
+            new GameAccountBatchData(
+                [$this->account('2', 'Another', 'another@example.com')],
+                new GameAccountCursorData('repeated'),
+                false,
+            ),
+        ];
+
+        try {
+            $this->app->make(ImportExistingGameAccounts::class)->import();
+            $this->fail('Expected the invalid cursor sequence to fail the import.');
+        } catch (GameAccountOperationException $exception) {
+            $this->assertSame(GameAccountFailureCategory::DriverApiIncompatible, $exception->failureCategory);
+        }
+
+        $operation = GameAccountOperation::query()->sole();
+        $this->assertSame(GameAccountOperationType::Import, $operation->operation_type);
+        $this->assertSame(GameAccountOperationStatus::Failed, $operation->status);
+        $this->assertSame(GameAccountFailureCategory::DriverApiIncompatible, $operation->failure_category);
+        $this->assertNotNull($operation->completed_at);
     }
 
     private function expectImportFailure(GameAccountFailureCategory $category): void
@@ -269,6 +397,26 @@ class GameAccountReconstructionImportTest extends TestCase
             ->where('server_key', 'primary')
             ->where('external_account_id', $externalAccountId)
             ->sole();
+    }
+
+    private function deliveredImportRecord(): GameAccountReconstruction
+    {
+        return GameAccountReconstruction::query()->create([
+            'server_key' => 'primary',
+            'driver_key' => 'fake-accounts',
+            'driver_profile' => 'fake-v1',
+            'external_account_id' => '42',
+            'account_name' => 'Legacyplayer',
+            'account_name_normalized' => 'legacyplayer',
+            'email' => 'legacy@example.com',
+            'email_normalized' => 'legacy@example.com',
+            'privileged' => false,
+            'status' => GameAccountReconstructionStatus::LinkSent,
+            'imported_at' => now(),
+            'last_imported_at' => now(),
+            'link_sent_at' => now(),
+            'link_send_count' => 1,
+        ]);
     }
 
     private function assertStatus(

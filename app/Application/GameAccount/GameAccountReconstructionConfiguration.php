@@ -79,6 +79,16 @@ final readonly class GameAccountReconstructionConfiguration
         return $this->integer('game-account.reconstruction.token_ttl_hours', 1, 720);
     }
 
+    /** Bound when an abandoned completion claim may be recovered by a later request. */
+    public function completionPreparedTimeoutSeconds(): int
+    {
+        return $this->integer(
+            'game-account.reconstruction.completion_prepared_timeout_seconds',
+            30,
+            86400,
+        );
+    }
+
     /** Validate every setting during bootstrap, including while delivery is dormant. */
     public function ensureIsValid(): void
     {
@@ -89,6 +99,7 @@ final readonly class GameAccountReconstructionConfiguration
         $this->sendBatchSize();
         $this->maxSendAttempts();
         $this->tokenTtlHours();
+        $this->completionPreparedTimeoutSeconds();
     }
 
     private function boolean(string $key): bool

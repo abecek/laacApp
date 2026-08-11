@@ -129,5 +129,15 @@
     "Two-factor authentication was reset using your account recovery key.": "Two-factor authentication was reset using your account recovery key.",
     "The two-factor authentication state of your account changed.": "The two-factor authentication state of your account changed.",
     "If you did not perform this action, contact the server administration immediately.": "If you did not perform this action, contact the server administration immediately.",
-    "Enter the same new password that was submitted when this change was requested.": "Enter the same new password that was submitted when this change was requested."
+    "Enter the same new password that was submitted when this change was requested.": "Enter the same new password that was submitted when this change was requested.",
+    "Recover your game account": "Recover your game account",
+    "This address is registered to the game account :account.": "This address is registered to the game account :account.",
+    "Set a new password to finish moving the account to the new website.": "Set a new password to finish moving the account to the new website.",
+    "Recover account": "Recover account",
+    "The link expires at :time and can be used once.": "The link expires at :time and can be used once.",
+    "Ignore this message if you no longer play. Your password stays unchanged until the link is used.": "Ignore this message if you no longer play. Your password stays unchanged until the link is used.",
+    "Your game account was recovered": "Your game account was recovered",
+    "A website account was created for your existing game account and its password was changed.": "A website account was created for your existing game account and its password was changed.",
+    "You can now log in here and in the game with the password you just chose.": "You can now log in here and in the game with the password you just chose.",
+    "Contact support immediately if you did not do this.": "Contact support immediately if you did not do this."
 }

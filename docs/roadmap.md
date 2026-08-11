@@ -3,14 +3,6 @@
 This roadmap records agreed future work rather than describing implemented behavior. Scope may still change after each
 milestone's required inventory and design review.
 
-## 10.1 — Existing Game-Account Reconstruction
-
-Import pre-existing engine accounts into a neutral pending-import table without creating active LAAC identities. A
-bounded queue sends one-time reconstruction links in batches. The player chooses a new password through that link;
-only then does LAAC create `users`, overwrite the linked engine password synchronously, and activate the neutral link.
-The command supports explicit exclusions for technical and administrative account IDs, names, and emails. A protected
-admin grid shows imported accounts that have not completed reconstruction.
-
 ## 10.2 — Character Read Models and TFS Mapping
 
 Extend the official TFS driver with explicit character mappings for the inventoried schemas, starting with

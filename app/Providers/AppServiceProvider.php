@@ -17,6 +17,7 @@ use App\Application\Content\MediaAssetUsageCatalog;
 use App\Application\Content\PublicPostReaderInterface;
 use App\Application\Content\SeoPageCatalog;
 use App\Application\Content\SystemSeoMetadataReaderInterface;
+use App\Application\Database\DatabaseSnapshotProcessRunnerInterface;
 use App\Application\GameAccount\GameAccountConfiguration;
 use App\Application\Security\ContentSecurityPolicyConfiguration;
 use App\Application\Security\HttpRequestTrustConfiguration;
@@ -40,6 +41,7 @@ use App\Infrastructure\Content\EloquentPublicPostReader;
 use App\Infrastructure\Content\EloquentSystemSeoMetadataReader;
 use App\Infrastructure\Content\MediaLibraryReferenceSource;
 use App\Infrastructure\Content\SystemSeoPageProvider;
+use App\Infrastructure\Database\MariaDbSnapshotProcessRunner;
 use App\Infrastructure\GameDatabase\LaravelGameDatabaseConnectionProbe;
 use App\Infrastructure\GameDatabase\SshForwardedDatabaseProbe;
 use App\Infrastructure\Security\CloudflareTurnstileVerifier;
@@ -76,6 +78,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(FilamentLogoutController::class, AdminLogoutController::class);
         $this->app->bind(PublicPostReaderInterface::class, EloquentPublicPostReader::class);
         $this->app->bind(SystemSeoMetadataReaderInterface::class, EloquentSystemSeoMetadataReader::class);
+        $this->app->bind(DatabaseSnapshotProcessRunnerInterface::class, MariaDbSnapshotProcessRunner::class);
         $this->app->bind(ManagedMediaReferenceCatalog::class, fn (): ManagedMediaReferenceCatalog => (
             new ManagedMediaReferenceCatalog([
                 $this->app->make(ContentEntryMediaReferenceSource::class),

@@ -119,6 +119,8 @@ The initial stable permission keys are:
 - `announcements.update`
 - `announcements.publish`
 - `announcements.delete`
+- `game.accounts.reconstruction.view`
+- `game.accounts.reconstruction.manage`
 
 `super_admin` bypasses granular permission checks in application helpers. It grants every current and future
 permission by role key, without requiring matching rows in `admin_permission_admin_role`. Future milestones should keep
@@ -329,6 +331,39 @@ or raw exceptions. Each attempt creates a `game_database.ssh_tunnel.tested` or
 The separate Game Driver section reports the selected registry key, profile, API version, server key, and declared read
 capabilities. It shows disabled or invalid configuration prominently, but does not query the remote database during page
 rendering. Super admins and operators can run `game:driver:schema-check` explicitly when a real driver is configured.
+
+## Account Reconstructions
+
+`/{ADMIN_PANEL_PATH}/game-account-reconstructions` lists pre-existing engine accounts awaiting recovery after
+`game:accounts:import` has run. The records are not LAAC identities: the import command owns their content, so the
+resource never creates, edits, or deletes them.
+
+Access uses two separate keys:
+
+- `game.accounts.reconstruction.view` for the list and detail views;
+- `game.accounts.reconstruction.manage` for the two record actions.
+
+Reading the grid deliberately does not authorize acting on it. The grid shows the engine account name, contact address,
+status, conflict reason, privilege flag, delivery timestamp, attempt count, and completion timestamp, and filters by
+status, conflict reason, and privilege.
+
+Two confirmed record actions exist:
+
+- **Resend link** is restricted to `link_sent` and `expired`. It atomically issues a fresh one-time link, revokes the
+  previous one, and records the attempt, so exactly one link stays usable. Unclassified, conflicting, excluded,
+  no-contact, completing, and terminal records are rejected.
+- **Revoke** is terminal. It invalidates every usable link, records the acting admin, and prevents a later import from
+  reopening the record.
+
+There are no bulk actions. Mass delivery and mass revocation are the largest operator-error surface in this flow, and a
+mistaken bulk revoke cannot be undone.
+
+Both actions write `game_account_reconstruction.link_resent` or `game_account_reconstruction.revoked` audit events whose
+context carries only the record identifier, the external account identifier, and the previous status or attempt count.
+Contact addresses and link material are never audited. Failures are reported as bounded notifications: a raw driver or
+mail exception would carry hosts and credentials, so it never reaches the panel.
+
+See [Game account integration](game-account-integration.md) for the import, classification, and delivery model.
 
 ## Admin Panel Theme
 
@@ -650,6 +685,7 @@ SEO fallback.
 The current admin panel still defers:
 
 - game database or TFS administration,
+- public user email, nickname, password, or game-account management,
 - settings UI,
 - email template editing,
 - admin panel localization. A future implementation should store the selected locale in the administrator's account
@@ -658,7 +694,6 @@ The current admin panel still defers:
   pre-login admin locale preference must remain independent from public locale URL prefixes and the public locale
   cookie,
 - recovery-key management beyond stopping reviewed pending changes,
-- public user email, nickname, password, or game-account management,
 - admin-issued public user nickname strikes that force a nickname change through a controlled moderation flow, including
   required reasons, user notification, login/account gating, resolution tracking, and audit events,
 - public user moderation actions beyond status changes,

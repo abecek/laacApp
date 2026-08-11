@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace App\Application\Auth\Validation;
 
 use App\Application\Auth\PublicNicknameNormalizer;
+use App\Domain\Account\PublicNicknameFormatPolicy;
+use App\Domain\GameAccount\GameAccountReconstructionStatus;
+use App\Models\GameAccount\GameAccountReconstruction;
+use Closure;
 use Illuminate\Contracts\Validation\Factory as ValidationFactory;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -38,12 +42,20 @@ class PublicUserRegistrationValidator
             'nickname' => [
                 'required',
                 'string',
-                'min:3',
-                'max:32',
-                'regex:/^[A-Za-z0-9_-]+$/',
+                'min:'.PublicNicknameFormatPolicy::MINIMUM_LENGTH,
+                'max:'.PublicNicknameFormatPolicy::MAXIMUM_LENGTH,
+                'regex:'.PublicNicknameFormatPolicy::PATTERN,
                 'unique:users,nickname',
+                $this->notAwaitingReconstruction('account_name_normalized'),
             ],
-            'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
+            'email' => [
+                'required',
+                'string',
+                'email:rfc',
+                'max:255',
+                'unique:users,email',
+                $this->notAwaitingReconstruction('email_normalized'),
+            ],
             'password' => ['required', 'confirmed', new Password(8)],
             'country_code' => $this->fieldRules->countryRules(),
             'gender' => $this->fieldRules->genderRules(),
@@ -63,5 +75,39 @@ class PublicUserRegistrationValidator
         $validatedInput['accepted_agreement_versions'] ??= [];
 
         return $validatedInput;
+    }
+
+    /**
+     * Refuse an identity value that a pending game-account reconstruction still owns.
+     *
+     * Without this, an unrelated visitor could register the nickname or address of a legacy engine
+     * account and permanently block its owner from recovering it. The engine-side check inside the
+     * driver cannot cover this: it is bypassed entirely when game-account integration is disabled.
+     *
+     * Terminal records are ignored on purpose. A completed reconstruction is already protected by the
+     * `users` uniqueness rules, and a revoked one is an explicit operator decision to stop offering it.
+     */
+    private function notAwaitingReconstruction(string $normalizedColumn): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($normalizedColumn): void {
+            if (! is_string($value) || $value === '') {
+                return;
+            }
+
+            $isReserved = GameAccountReconstruction::query()
+                ->where('server_key', (string) config('game-driver.server_key'))
+                ->where($normalizedColumn, mb_strtolower(trim($value)))
+                ->whereNotIn('status', [
+                    GameAccountReconstructionStatus::Completed->value,
+                    GameAccountReconstructionStatus::Revoked->value,
+                ])
+                ->exists();
+
+            if ($isReserved) {
+                $fail($attribute === 'email'
+                    ? 'This email address belongs to an existing game account. Use its recovery link instead.'
+                    : 'This account name belongs to an existing game account. Use its recovery link instead.');
+            }
+        };
     }
 }

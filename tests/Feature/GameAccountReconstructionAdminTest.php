@@ -15,6 +15,7 @@ use App\Domain\GameAccount\GameAccountFailureCategory;
 use App\Domain\GameAccount\GameAccountReconstructionConflict;
 use App\Domain\GameAccount\GameAccountReconstructionStatus;
 use App\Filament\Resources\GameAccountReconstructions\GameAccountReconstructionResource;
+use App\Filament\Resources\GameAccountReconstructions\Pages\ViewGameAccountReconstruction;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
@@ -25,6 +26,7 @@ use Database\Seeders\AdminRoleSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -74,6 +76,37 @@ class GameAccountReconstructionAdminTest extends TestCase
         $this->assertFalse(GameAccountReconstructionResource::canCreate());
         $this->assertFalse(GameAccountReconstructionResource::canEdit($record));
         $this->assertFalse(GameAccountReconstructionResource::canDelete($record));
+    }
+
+    public function test_the_view_page_renders_record_details_and_management_actions(): void
+    {
+        $this->actingAs($this->superAdmin(), 'admin');
+        $record = $this->record(GameAccountReconstructionStatus::LinkSent);
+
+        Livewire::test(ViewGameAccountReconstruction::class, ['record' => $record->getKey()])
+            ->assertSee('Legacyplayer')
+            ->assertSee('legacy@example.com')
+            ->assertSee('nekiro-1.5-8.6')
+            ->assertSee('42')
+            ->assertActionVisible('resendLink')
+            ->assertActionVisible('revoke')
+            ->callAction('revoke');
+
+        $this->assertSame(GameAccountReconstructionStatus::Revoked, $record->refresh()->status);
+    }
+
+    public function test_the_view_page_hides_management_actions_from_read_only_operators(): void
+    {
+        $this->actingAs(
+            $this->adminWithPermissions([AdminPermissionKey::GameAccountsReconstructionView]),
+            'admin',
+        );
+        $record = $this->record(GameAccountReconstructionStatus::LinkSent);
+
+        Livewire::test(ViewGameAccountReconstruction::class, ['record' => $record->getKey()])
+            ->assertSee('Legacyplayer')
+            ->assertActionHidden('resendLink')
+            ->assertActionHidden('revoke');
     }
 
     public function test_resending_rotates_the_link_and_records_sanitized_activity(): void

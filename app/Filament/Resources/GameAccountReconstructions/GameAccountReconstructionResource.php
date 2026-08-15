@@ -17,9 +17,11 @@ use App\Models\AdminUser;
 use App\Models\GameAccount\GameAccountReconstruction;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\PageRegistration;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -110,6 +112,79 @@ class GameAccountReconstructionResource extends Resource
             ->defaultSort('id');
     }
 
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make('Engine account')
+                    ->columns(3)
+                    ->schema([
+                        TextEntry::make('account_name')
+                            ->label('Account name'),
+                        TextEntry::make('email')
+                            ->label('Contact address')
+                            ->placeholder('None'),
+                        TextEntry::make('external_account_id')
+                            ->label('Engine account ID'),
+                        TextEntry::make('privileged')
+                            ->state(fn (GameAccountReconstruction $record): string => $record->privileged ? 'Yes' : 'No')
+                            ->badge(),
+                        TextEntry::make('server_key')
+                            ->label('Server'),
+                        TextEntry::make('driver_key')
+                            ->label('Driver'),
+                        TextEntry::make('driver_profile')
+                            ->label('Driver profile'),
+                    ]),
+                Section::make('Reconstruction lifecycle')
+                    ->columns(3)
+                    ->schema([
+                        TextEntry::make('status')
+                            ->badge(),
+                        TextEntry::make('conflict_reason')
+                            ->label('Conflict')
+                            ->badge()
+                            ->placeholder('None'),
+                        TextEntry::make('link_send_count')
+                            ->label('Delivery attempts'),
+                        TextEntry::make('link_sent_at')
+                            ->label('Link sent at')
+                            ->dateTime()
+                            ->placeholder('Never'),
+                        TextEntry::make('imported_at')
+                            ->label('Imported at')
+                            ->dateTime(),
+                        TextEntry::make('last_imported_at')
+                            ->label('Last observed at')
+                            ->dateTime(),
+                    ]),
+                Section::make('Outcome')
+                    ->columns(3)
+                    ->schema([
+                        TextEntry::make('user.nickname')
+                            ->label('LAAC user')
+                            ->placeholder('Not created'),
+                        TextEntry::make('game_account_link_id')
+                            ->label('Game account link ID')
+                            ->placeholder('Not created'),
+                        TextEntry::make('completed_at')
+                            ->label('Completed at')
+                            ->dateTime()
+                            ->placeholder('Not completed'),
+                        TextEntry::make('revokedByAdminUser.nickname')
+                            ->label('Revoked by')
+                            ->placeholder('Not revoked'),
+                        TextEntry::make('revoked_at')
+                            ->label('Revoked at')
+                            ->dateTime()
+                            ->placeholder('Not revoked'),
+                        TextEntry::make('updated_at')
+                            ->label('Last updated at')
+                            ->dateTime(),
+                    ]),
+            ]);
+    }
+
     public static function canAccess(): bool
     {
         return self::permissionChecker()->currentCan(AdminPermissionKey::GameAccountsReconstructionView);
@@ -154,7 +229,7 @@ class GameAccountReconstructionResource extends Resource
         ];
     }
 
-    private static function resendAction(): Action
+    public static function resendAction(): Action
     {
         return Action::make('resendLink')
             ->label('Resend link')
@@ -171,7 +246,7 @@ class GameAccountReconstructionResource extends Resource
             });
     }
 
-    private static function revokeAction(): Action
+    public static function revokeAction(): Action
     {
         return Action::make('revoke')
             ->label('Revoke')

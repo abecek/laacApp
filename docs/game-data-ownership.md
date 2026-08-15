@@ -24,3 +24,9 @@ RabbitMQ, cron payloads, operation rows, or logs. See [Game account integration]
 
 Read synchronization never writes back to the game database. Bulk, delta, and snapshot readers use a read-only game
 account and publish only complete LAAC projections.
+
+Character synchronization does not wait for account reconstruction. The read model retains `server_key` and
+`external_account_id` even when no LAAC link exists, the reconstruction is pending/conflicting, or an administrative
+account is excluded. Those states must not make an otherwise valid source row disappear or fail the sweep. Conversely,
+storing the row does not grant ownership or public visibility: later query policies must require an eligible account
+association and exclude privileged identities.

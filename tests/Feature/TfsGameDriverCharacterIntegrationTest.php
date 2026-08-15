@@ -1,0 +1,197 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface;
+use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface;
+use App\Application\GameDriver\Data\GameSyncCursorData;
+use App\Application\GameDriver\ResolveActiveGameDriver;
+use App\Application\GameDriver\SynchronizeGameCharacters;
+use App\Domain\GameDriver\GameDriverCapability;
+use App\Domain\GameDriver\GameSyncMode;
+use App\Models\GameDriver\GameCharacter;
+use DateTimeImmutable;
+use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class TfsGameDriverCharacterIntegrationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private string $gameDatabasePath;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $path = tempnam(sys_get_temp_dir(), 'laac-tfs-characters-');
+        $this->assertIsString($path);
+        $this->gameDatabasePath = $path;
+        config()->set('database.connections.game', [
+            'driver' => 'sqlite',
+            'database' => $this->gameDatabasePath,
+            'prefix' => '',
+            'foreign_key_constraints' => true,
+        ]);
+        config()->set('game-driver.driver', 'tfs');
+        config()->set('game-driver.profile', 'nekiro-1.5-8.6');
+        config()->set('game-driver.server_key', 'primary');
+        config()->set('tfs-game-driver.password_hash', 'sha1');
+        DB::purge('game');
+        $this->createAccountsTable();
+        $this->createPlayersTable();
+    }
+
+    protected function tearDown(): void
+    {
+        app(DatabaseManager::class)->purge('game');
+
+        if (isset($this->gameDatabasePath) && file_exists($this->gameDatabasePath)) {
+            unlink($this->gameDatabasePath);
+        }
+
+        parent::tearDown();
+    }
+
+    public function test_nekiro_reader_declares_capability_pages_by_id_and_maps_canonical_fields(): void
+    {
+        $this->seedPlayer(1, 10, 'Visible Knight', lastLogin: 1_700_000_000, lastLogout: 1_700_000_100);
+        $this->seedPlayer(2, 20, 'Hidden Knight', hideCharacter: 1);
+        $this->seedPlayer(3, 30, 'Deleted Knight', deleted: 1);
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+
+        $this->assertTrue($driver->descriptor()->supports(GameDriverCapability::CharacterBulkRead));
+        $this->assertInstanceOf(GameCharacterBulkReaderInterface::class, $driver);
+        $first = $driver->readCharacterBulkBatch(null, 2);
+
+        $this->assertFalse($first->complete);
+        $this->assertSame('2', $first->nextCursor?->value);
+        $this->assertSame(['1', '2'], array_map(
+            static fn ($character): string => $character->externalCharacterId,
+            $first->characters,
+        ));
+        $this->assertSame('10', $first->characters[0]->externalAccountId);
+        $this->assertSame('1000', $first->characters[0]->experience);
+        $this->assertEquals(new DateTimeImmutable('@1700000000'), $first->characters[0]->lastLoginAt);
+        $this->assertTrue($first->characters[0]->visible);
+        $this->assertFalse($first->characters[1]->visible);
+
+        $second = $driver->readCharacterBulkBatch(new GameSyncCursorData('2'), 2);
+        $this->assertTrue($second->complete);
+        $this->assertFalse($second->characters[0]->visible);
+    }
+
+    public function test_schema_inspection_reports_missing_players_columns_without_raw_schema_details(): void
+    {
+        Schema::connection('game')->table('players', function (Blueprint $table): void {
+            $table->dropColumn('hide_char');
+        });
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+
+        $this->assertInstanceOf(GameDriverSchemaInspectorInterface::class, $driver);
+        $result = $driver->inspectGameSchema();
+
+        $this->assertFalse($result->compatible);
+        $this->assertSame(['players.required_columns_missing'], $result->issueCodes);
+    }
+
+    public function test_schema_inspection_reports_a_missing_players_table_with_a_safe_code(): void
+    {
+        Schema::connection('game')->drop('players');
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+
+        $this->assertInstanceOf(GameDriverSchemaInspectorInterface::class, $driver);
+        $result = $driver->inspectGameSchema();
+
+        $this->assertFalse($result->compatible);
+        $this->assertSame(['players.table_missing'], $result->issueCodes);
+    }
+
+    public function test_other_tfs_profiles_keep_account_support_without_character_capability(): void
+    {
+        config()->set('game-driver.profile', 'tfs-1.6');
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+
+        $this->assertFalse($driver->descriptor()->supports(GameDriverCapability::CharacterBulkRead));
+        $this->assertNotInstanceOf(GameCharacterBulkReaderInterface::class, $driver);
+    }
+
+    public function test_nekiro_reader_publishes_an_end_to_end_character_read_model(): void
+    {
+        $this->seedPlayer(5, 500, 'End To End Knight');
+
+        $result = app(SynchronizeGameCharacters::class)->synchronize(GameSyncMode::Bulk);
+
+        $this->assertTrue($result->successful());
+        $character = GameCharacter::query()->sole();
+        $this->assertSame('5', $character->external_character_id);
+        $this->assertSame('500', $character->external_account_id);
+        $this->assertSame('End To End Knight', $character->name);
+        $this->assertSame($result->runId, $character->last_sync_run_id);
+    }
+
+    private function createAccountsTable(): void
+    {
+        Schema::connection('game')->create('accounts', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('name', 32);
+            $table->char('password', 40);
+            $table->char('secret', 16)->nullable();
+            $table->integer('type')->default(1);
+            $table->unsignedInteger('premium_ends_at')->default(0);
+            $table->string('email')->default('');
+            $table->integer('creation')->default(0);
+        });
+    }
+
+    private function createPlayersTable(): void
+    {
+        Schema::connection('game')->create('players', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('name');
+            $table->integer('group_id')->default(1);
+            $table->integer('account_id');
+            $table->integer('level')->default(1);
+            $table->integer('vocation')->default(0);
+            $table->unsignedBigInteger('experience')->default(0);
+            $table->integer('sex')->default(0);
+            $table->unsignedBigInteger('lastlogin')->default(0);
+            $table->unsignedBigInteger('lastlogout')->default(0);
+            $table->bigInteger('deletion')->default(0);
+            $table->boolean('deleted')->default(false);
+            $table->integer('hide_char')->default(0);
+        });
+    }
+
+    private function seedPlayer(
+        int $id,
+        int $accountId,
+        string $name,
+        int $lastLogin = 0,
+        int $lastLogout = 0,
+        int $hideCharacter = 0,
+        int $deleted = 0,
+    ): void {
+        DB::connection('game')->table('players')->insert([
+            'id' => $id,
+            'name' => $name,
+            'group_id' => 1,
+            'account_id' => $accountId,
+            'level' => 10,
+            'vocation' => 4,
+            'experience' => 1000,
+            'sex' => 1,
+            'lastlogin' => $lastLogin,
+            'lastlogout' => $lastLogout,
+            'deletion' => 0,
+            'deleted' => $deleted,
+            'hide_char' => $hideCharacter,
+        ]);
+    }
+}

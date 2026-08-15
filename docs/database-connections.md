@@ -4,7 +4,9 @@ The application uses one application connection and two least-privilege views of
 
 ## Application Database
 
-The `app` connection stores Laravel application data such as users, sessions, queues, cache metadata, settings, permissions, content, and future audit records.
+The `app` connection stores Laravel application data such as users, sessions, queues, cache metadata, settings,
+permissions, content, synchronization journals, and game read models. Character sweeps accumulate unpublished rows in
+`game_character_sync_staging_rows`, then atomically merge them into `game_characters` on this connection.
 
 Local defaults:
 
@@ -24,6 +26,9 @@ Laravel migrations must target this connection.
 
 The `game` connection points to the engine database and is used for schema inspection, lookup, and read
 synchronization. Give it only `SELECT`. Normal Laravel migrations must not manage the game database.
+
+For `nekiro-1.5-8.6`, the official driver reads the allowlisted identity/statistics fields from `players` and account
+identity fields from `accounts`. It does not read player blobs, IP addresses, credentials, comments, or storage tables.
 
 Local defaults:
 

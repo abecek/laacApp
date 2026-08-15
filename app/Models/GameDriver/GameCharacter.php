@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models\GameDriver;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+
+/**
+ * Published, engine-owned character data for portal reads.
+ *
+ * Ownership is intentionally unresolved here: an external account may be linked, awaiting reconstruction,
+ * excluded, conflicting, or not imported into LAAC at all.
+ *
+ * @property int $id
+ * @property string $server_key
+ * @property string $driver_key
+ * @property string $driver_profile
+ * @property string $external_character_id
+ * @property string $external_account_id
+ * @property string $name
+ * @property string $name_normalized
+ * @property int $level
+ * @property string $experience
+ * @property string $vocation_key
+ * @property string $sex_key
+ * @property bool $visible
+ * @property Carbon|null $last_login_at
+ * @property Carbon|null $last_logout_at
+ * @property Carbon|null $source_missing_at
+ * @property int|null $last_sync_run_id
+ */
+class GameCharacter extends Model
+{
+    protected $connection = 'app';
+
+    protected $fillable = [
+        'server_key',
+        'driver_key',
+        'driver_profile',
+        'external_character_id',
+        'external_account_id',
+        'name',
+        'name_normalized',
+        'level',
+        'experience',
+        'vocation_key',
+        'sex_key',
+        'visible',
+        'last_login_at',
+        'last_logout_at',
+        'source_missing_at',
+        'last_sync_run_id',
+    ];
+
+    /** Limit reads by source state only; account ownership and privilege remain separate policies. */
+    public function scopeSourceAvailable(Builder $query): Builder
+    {
+        return $query->whereNull('source_missing_at')->where('visible', true);
+    }
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'level' => 'integer',
+            'experience' => 'decimal:0',
+            'visible' => 'boolean',
+            'last_login_at' => 'datetime',
+            'last_logout_at' => 'datetime',
+            'source_missing_at' => 'datetime',
+            'last_sync_run_id' => 'integer',
+        ];
+    }
+}

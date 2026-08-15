@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\GameDriver;
 
 use App\Application\GameDriver\Data\GameCharacterBatchData;
+use App\Application\GameDriver\Data\GameCharacterData;
 use App\Application\GameDriver\Data\GameOnlineBatchData;
 use App\Application\GameDriver\Data\GameSyncCursorData;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
@@ -21,7 +22,7 @@ final class GameSyncBatchValidator
         $identifiers = [];
 
         foreach ($batch->characters as $character) {
-            if ($character->externalCharacterId === '') {
+            if (! $this->validCharacter($character)) {
                 $this->invalidBatch();
             }
 
@@ -31,6 +32,27 @@ final class GameSyncBatchValidator
 
             $identifiers[$character->externalCharacterId] = true;
         }
+    }
+
+    /** Reject malformed canonical fields before they reach the application database. */
+    private function validCharacter(GameCharacterData $character): bool
+    {
+        return $this->boundedText($character->externalCharacterId, 128)
+            && $this->boundedText($character->externalAccountId, 128)
+            && $this->boundedText($character->name, 255)
+            && trim($character->name) !== ''
+            && $character->level >= 0
+            && $character->level <= 4_294_967_295
+            && preg_match('/^(0|[1-9][0-9]{0,38})$/', $character->experience) === 1
+            && $this->boundedText($character->vocationKey, 64)
+            && $this->boundedText($character->sexKey, 64);
+    }
+
+    private function boundedText(string $value, int $maximum): bool
+    {
+        return $value !== ''
+            && mb_strlen($value) <= $maximum
+            && preg_match('/[\x00-\x1F\x7F]/', $value) !== 1;
     }
 
     public function onlineBatch(

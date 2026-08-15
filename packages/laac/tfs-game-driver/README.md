@@ -17,6 +17,13 @@ Supported account profiles are:
 Profiles are explicit because similar TFS schemas can assign different meaning and defaults to the same columns. The
 driver refuses an unknown or `auto` profile instead of guessing before a write.
 
+Bulk character reads are currently verified only for `nekiro-1.5-8.6`. That profile declares
+`characters.read.bulk`; the other account profiles deliberately do not. The reader pages by `players.id`, selects only
+`id`, account identity, basic level/experience/vocation/sex fields, login/logout timestamps, and visibility markers,
+then returns LAAC-owned character DTOs. Zero timestamps become `null`, while any non-zero `deleted`, `deletion`, or
+`hide_char` value makes the source row non-visible. Skills, equipment, online state, and delta synchronization are not
+part of this mapping.
+
 Account lookup, bulk account enumeration, and schema inspection use the read-only `game` connection. Provisioning and
 credential changes use the separately authenticated `game_runtime` connection and local engine-database transactions.
 Callers must not invoke these classes directly from HTTP/UI code; resolve capabilities through LAAC's application
@@ -44,4 +51,4 @@ servers. Password-confirmed email activation replaces it with the normal SHA-1 t
 capability.
 
 See [Game account integration](../../../docs/game-account-integration.md) and
-[Game driver development](../../../docs/game-driver-development.md).
+[Game driver architecture](../../../docs/game-driver-architecture.md).

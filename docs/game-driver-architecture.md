@@ -30,6 +30,11 @@ implement.
 Drivers return LAAC-owned DTOs. Application code and future public pages do not consume engine rows, table names, or
 driver-specific models. Character and online DTOs carry stable external identifiers plus normalized scalar values.
 
+The published `game_characters` model stores the source account identifier but deliberately has no required LAAC
+`user_id`. A character remains synchronizable when its account is linked, awaiting reconstruction, excluded as
+privileged, conflicting, or not imported into LAAC. Ownership and public eligibility are resolved separately through
+account links and reconstruction policy; source visibility alone never proves that a character may be shown publicly.
+
 Batch readers use opaque, bounded cursors. A driver owns cursor encoding, but cursors must not contain credentials or
 unbounded source data. A driver must return a new cursor while more data remains and a terminal batch when complete.
 
@@ -61,7 +66,7 @@ For every run, LAAC:
 1. resolves and validates the active driver;
 2. acquires a dataset lock;
 3. creates a durable run record in the application database;
-4. reads bounded batches and writes them into a staging projection;
+4. reads bounded batches and writes them into run-scoped `game_character_sync_staging_rows`;
 5. atomically publishes the projection, checkpoint, and completed run state on the `app` connection;
 6. keeps the previously published view and checkpoint when a batch fails.
 
@@ -72,8 +77,15 @@ A delta run refuses a checkpoint created by another driver or profile. After cha
 complete a bulk character synchronization before enabling delta mode so an engine-specific cursor is never interpreted
 by an incompatible mapper.
 
-The core intentionally ships null character projection writers until milestone 10.2 adds real LAAC read models.
-Account provisioning in 10.0 does not imply that character data is already visible.
+The database character projection publishes into `game_characters`. A successful bulk sweep upserts current rows,
+clears a previous missing marker when a character reappears, and sets `source_missing_at` on published rows absent from
+the complete source sweep. A failed sweep deletes only its own staging rows and leaves both the previous publication
+and checkpoint unchanged. Delta publication never infers absence from a partial dataset.
+
+The official TFS package declares `characters.read.bulk` only for the verified `nekiro-1.5-8.6` profile. It pages by
+`players.id`, selects an explicit non-credential allowlist, maps zero login/logout timestamps to `null`, and combines
+`deleted`, `deletion`, and `hide_char` into source visibility. Other TFS profiles keep their account capabilities but
+do not claim character support until their schemas and semantics are inventoried.
 
 ## Scheduling and Operations
 
@@ -93,6 +105,7 @@ Manual diagnostics and synchronization entry points are:
 ```bash
 bin/artisan game:driver:status
 bin/artisan game:driver:schema-check
+bin/artisan game:sync:characters --mode=bulk --dry-run
 bin/artisan game:sync:characters --mode=bulk
 bin/artisan game:sync:characters --mode=delta
 bin/artisan game:sync:online

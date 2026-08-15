@@ -54,6 +54,7 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
         DB::purge('game');
         DB::purge('game_runtime');
         $this->createModernAccountsTable();
+        $this->createNekiroPlayersTable();
     }
 
     protected function tearDown(): void
@@ -409,6 +410,24 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
             $table->integer('blocked')->default(0);
             $table->integer('warnings')->default(0);
             $table->integer('group_id')->default(1);
+        });
+    }
+
+    private function createNekiroPlayersTable(): void
+    {
+        Schema::connection('game')->create('players', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('name');
+            $table->integer('account_id');
+            $table->integer('level')->default(1);
+            $table->unsignedBigInteger('experience')->default(0);
+            $table->integer('vocation')->default(0);
+            $table->integer('sex')->default(0);
+            $table->unsignedBigInteger('lastlogin')->default(0);
+            $table->unsignedBigInteger('lastlogout')->default(0);
+            $table->boolean('deleted')->default(false);
+            $table->bigInteger('deletion')->default(0);
+            $table->integer('hide_char')->default(0);
         });
     }
 }

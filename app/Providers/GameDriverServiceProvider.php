@@ -7,7 +7,7 @@ namespace App\Providers;
 use App\Application\GameDriver\Contracts\GameCharacterProjectionWriterInterface;
 use App\Application\GameDriver\Contracts\GameOnlineProjectionWriterInterface;
 use App\Application\GameDriver\GameDriverRegistry;
-use App\Infrastructure\GameDriver\NullGameCharacterProjectionWriter;
+use App\Infrastructure\GameDriver\DatabaseGameCharacterProjectionWriter;
 use App\Infrastructure\GameDriver\NullGameOnlineProjectionWriter;
 use Illuminate\Support\ServiceProvider;
 
@@ -19,7 +19,7 @@ class GameDriverServiceProvider extends ServiceProvider
         $this->app->singleton(GameDriverRegistry::class);
         $this->app->bind(
             GameCharacterProjectionWriterInterface::class,
-            NullGameCharacterProjectionWriter::class,
+            DatabaseGameCharacterProjectionWriter::class,
         );
         $this->app->bind(
             GameOnlineProjectionWriterInterface::class,

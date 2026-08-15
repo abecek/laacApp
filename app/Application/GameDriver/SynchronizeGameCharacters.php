@@ -7,13 +7,11 @@ namespace App\Application\GameDriver;
 use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface;
 use App\Application\GameDriver\Contracts\GameCharacterDeltaReaderInterface;
 use App\Application\GameDriver\Contracts\GameCharacterProjectionWriterInterface;
-use App\Application\GameDriver\Data\GameCharacterBatchData;
 use App\Application\GameDriver\Data\GameSyncContextData;
 use App\Application\GameDriver\Data\GameSyncCursorData;
 use App\Application\GameDriver\Data\GameSyncResultData;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
-use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverFailureCategory;
 use App\Domain\GameDriver\GameSyncDataset;
 use App\Domain\GameDriver\GameSyncMode;
@@ -23,17 +21,18 @@ use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Database\DatabaseManager;
 use Throwable;
 
-/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 final readonly class SynchronizeGameCharacters
 {
     public function __construct(
-        private ResolveActiveGameDriver $driverResolver,
+        private GameCharacterSynchronizationSource $source,
         private GameDriverConfiguration $configuration,
         private GameCharacterProjectionWriterInterface $projection,
         private GameSyncRunRecorder $runs,
         private GameSyncCheckpointRepository $checkpoints,
         private GameSyncLock $syncLock,
-        private GameSyncBatchValidator $batchValidator,
         private GameSyncOperationsLogger $logger,
         private DatabaseManager $database,
     ) {}
@@ -49,8 +48,7 @@ final readonly class SynchronizeGameCharacters
         }
 
         try {
-            $driver = $this->driverResolver->resolve();
-            $reader = $this->reader($driver, $mode);
+            [$driver, $reader] = $this->source->resolveReader($mode);
         } catch (GameDriverOperationException $exception) {
             return $this->earlyFailure($exception->failureCategory, $exception->getMessage());
         }
@@ -103,7 +101,13 @@ final readonly class SynchronizeGameCharacters
         try {
             $this->projection->begin($context);
             $projectionStarted = true;
-            [$cursor, $read, $created, $updated] = $this->consume($reader, $mode, $context, $cursor);
+            [$cursor, $read, $created, $updated] = $this->source->consume(
+                $reader,
+                $mode,
+                $context,
+                $cursor,
+                $this->projection,
+            );
             $missing = $this->publish($run, $context, $cursor, $read, $created, $updated);
             $this->logger->completed($run->id, $read, $created, $updated, $missing);
 
@@ -140,116 +144,6 @@ final readonly class SynchronizeGameCharacters
 
             return $missing;
         });
-    }
-
-    /**
-     * @return array{GameSyncCursorData|null, int, int, int}
-     */
-    private function consume(
-        GameCharacterBulkReaderInterface|GameCharacterDeltaReaderInterface $reader,
-        GameSyncMode $mode,
-        GameSyncContextData $context,
-        ?GameSyncCursorData $cursor,
-    ): array {
-        $read = $created = $updated = 0;
-        $seenCursors = [];
-
-        do {
-            $batch = $this->readBatch($reader, $mode, $cursor);
-            $this->batchValidator->characterBatch($batch, $cursor, $this->configuration->batchSize());
-            $projectionResult = $this->projection->writeBatch($context, $batch->characters);
-            $read += count($batch->characters);
-            $created += $projectionResult->created;
-            $updated += $projectionResult->updated;
-            $cursor = $batch->nextCursor;
-
-            if ($cursor !== null && isset($seenCursors[$cursor->value])) {
-                throw new GameDriverOperationException(
-                    GameDriverFailureCategory::DriverApiIncompatible,
-                    'The game driver repeated a synchronization cursor.',
-                );
-            }
-
-            if ($cursor !== null) {
-                $seenCursors[$cursor->value] = true;
-            }
-        } while (! $batch->complete);
-
-        return [$cursor, $read, $created, $updated];
-    }
-
-    private function reader(
-        GameDriverInterface $driver,
-        GameSyncMode $mode,
-    ): GameCharacterBulkReaderInterface|GameCharacterDeltaReaderInterface {
-        if ($driver->descriptor()->key === 'null') {
-            throw new GameDriverOperationException(
-                GameDriverFailureCategory::DriverDisabled,
-                'Game driver integration is disabled.',
-            );
-        }
-
-        if ($mode === GameSyncMode::Bulk) {
-            $this->assertCapability($driver, GameDriverCapability::CharacterBulkRead, $mode);
-
-            if ($driver instanceof GameCharacterBulkReaderInterface) {
-                return $driver;
-            }
-
-            $this->incompatibleReader();
-        }
-
-        if ($mode === GameSyncMode::Delta) {
-            $this->assertCapability($driver, GameDriverCapability::CharacterDeltaRead, $mode);
-
-            if ($driver instanceof GameCharacterDeltaReaderInterface) {
-                return $driver;
-            }
-
-            $this->incompatibleReader();
-        }
-
-        throw new GameDriverOperationException(
-            GameDriverFailureCategory::ConfigurationInvalid,
-            'Character synchronization mode must be bulk or delta.',
-        );
-    }
-
-    private function readBatch(
-        GameCharacterBulkReaderInterface|GameCharacterDeltaReaderInterface $reader,
-        GameSyncMode $mode,
-        ?GameSyncCursorData $cursor,
-    ): GameCharacterBatchData {
-        if ($mode === GameSyncMode::Bulk && $reader instanceof GameCharacterBulkReaderInterface) {
-            return $reader->readCharacterBulkBatch($cursor, $this->configuration->batchSize());
-        }
-
-        if ($mode === GameSyncMode::Delta && $reader instanceof GameCharacterDeltaReaderInterface) {
-            return $reader->readCharacterDeltaBatch($cursor, $this->configuration->batchSize());
-        }
-
-        $this->incompatibleReader();
-    }
-
-    private function assertCapability(
-        GameDriverInterface $driver,
-        GameDriverCapability $capability,
-        GameSyncMode $mode,
-    ): void {
-        if (! $driver->descriptor()->supports($capability)) {
-            throw new GameDriverOperationException(
-                GameDriverFailureCategory::CapabilityNotSupported,
-                "The configured game driver does not support {$mode->value} character synchronization.",
-            );
-        }
-    }
-
-    private function incompatibleReader(): never
-    {
-        throw new GameDriverOperationException(
-            GameDriverFailureCategory::DriverApiIncompatible,
-            'The game driver capability declaration does not match its implemented interfaces.',
-        );
     }
 
     private function context(

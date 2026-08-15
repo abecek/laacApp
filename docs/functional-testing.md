@@ -372,6 +372,40 @@ link, an engine password hash, or a contact address.
 Simulate an unwritable/broken operations logger after completion and confirm the record, journal, user, and token remain
 completed; observability failure must not become a partial commit.
 
+### GA-16. Nekiro character read model
+
+Create an application-database development snapshot before changing fixtures, then verify the configured schema and
+first full sweep:
+
+```bash
+bin/artisan db:snapshot dump before-character-read-model
+bin/artisan game:driver:schema-check
+bin/artisan game:sync:characters --mode=bulk --dry-run
+bin/artisan game:sync:characters --mode=bulk
+bin/artisan game:sync:status
+```
+
+Add `--with-game-db` only for a disposable local game database when its database identity has the required dump and
+restore privileges. An SSH/read-only game connection is not expected to support snapshots.
+
+Use `GAME_DRIVER_PROFILE=nekiro-1.5-8.6` and check `game_characters` on the `app` connection. Include characters whose
+accounts are linked, awaiting reconstruction, excluded as privileged, conflicting, and absent from both link and
+reconstruction tables. Every valid source row must be synchronized with its external account id; none of those account
+states may fail the run or silently claim LAAC ownership.
+
+Before the publishing command, confirm the dry run reports the expected read/create/update/missing counters while
+leaving `game_sync_runs`, `game_sync_checkpoints`, `game_character_sync_staging_rows`, and `game_characters` unchanged.
+
+Run the same bulk sweep again and confirm it is idempotent. Then change a character name or level, remove another source
+row, and rerun: the changed row must update and the absent row must receive `source_missing_at`. Restore the absent row
+and confirm a later successful sweep clears that marker. A row belonging to another `GAME_SERVER_KEY` must remain
+untouched.
+
+Finally interrupt the game connection after at least one non-terminal batch. The run must fail, its staging rows must
+be removed, and the previous `game_characters` publication and character checkpoint must remain unchanged. The driver
+must select only the documented `players` allowlist; no password, IP, blob, comment, storage, skill, or equipment data
+belongs in either character table.
+
 ### Additional regressions discovered during the run
 
 #### Missing-link credential bypass

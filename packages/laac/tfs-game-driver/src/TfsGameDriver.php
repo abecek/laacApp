@@ -41,7 +41,7 @@ use Throwable;
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  * @SuppressWarnings("PHPMD.StaticAccess")
  */
-final readonly class TfsGameDriver implements GameAccountBulkReaderInterface, GameAccountEmailUpdaterInterface, GameAccountLookupInterface, GameAccountPasswordUpdaterInterface, GameAccountProvisionerInterface, GameDriverInterface, GameDriverSchemaInspectorInterface, PendingGameLoginBlockInterface
+readonly class TfsGameDriver implements GameAccountBulkReaderInterface, GameAccountEmailUpdaterInterface, GameAccountLookupInterface, GameAccountPasswordUpdaterInterface, GameAccountProvisionerInterface, GameDriverInterface, GameDriverSchemaInspectorInterface, PendingGameLoginBlockInterface
 {
     public function __construct(
         private string $configuredProfile,
@@ -288,7 +288,7 @@ final readonly class TfsGameDriver implements GameAccountBulkReaderInterface, Ga
         return $profile;
     }
 
-    private function readConnection(): Connection
+    protected function readConnection(): Connection
     {
         return $this->database()->connection('game');
     }

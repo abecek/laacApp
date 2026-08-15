@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Laac\TfsGameDriver;
+
+use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface;
+use App\Application\GameDriver\Data\GameCharacterBatchData;
+use App\Application\GameDriver\Data\GameSchemaValidationResultData;
+use App\Application\GameDriver\Data\GameSyncCursorData;
+use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Domain\GameDriver\GameDriverCapability;
+use App\Domain\GameDriver\GameDriverDescriptor;
+use App\Domain\GameDriver\GameDriverFailureCategory;
+use Throwable;
+
+/**
+ * Official TFS variant that truthfully adds the verified Nekiro character mapping.
+ *
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ */
+final readonly class NekiroTfsGameDriver extends TfsGameDriver implements GameCharacterBulkReaderInterface
+{
+    public function descriptor(): GameDriverDescriptor
+    {
+        $descriptor = parent::descriptor();
+
+        return new GameDriverDescriptor(
+            key: $descriptor->key,
+            name: $descriptor->name,
+            packageName: $descriptor->packageName,
+            version: $descriptor->version,
+            apiVersion: $descriptor->apiVersion,
+            profile: $descriptor->profile,
+            capabilities: [...$descriptor->capabilities, GameDriverCapability::CharacterBulkRead],
+        );
+    }
+
+    public function readCharacterBulkBatch(
+        ?GameSyncCursorData $cursor,
+        int $limit,
+    ): GameCharacterBatchData {
+        return (new TfsCharacterBulkReader)->read($this->readConnection(), $cursor, $limit);
+    }
+
+    /** Inspect both account and player tables because this profile advertises both contracts. */
+    public function inspectGameSchema(): GameSchemaValidationResultData
+    {
+        $accountResult = parent::inspectGameSchema();
+
+        try {
+            $schema = $this->readConnection()->getSchemaBuilder();
+            $hasPlayers = $schema->hasTable('players');
+            $columns = $hasPlayers ? $schema->getColumnListing('players') : [];
+            $missing = array_values(array_diff(TfsCharacterSchemaProfile::requiredColumns(), $columns));
+            sort($columns);
+            $issues = $accountResult->issueCodes;
+
+            if (! $hasPlayers) {
+                $issues[] = 'players.table_missing';
+            } elseif ($missing !== []) {
+                $issues[] = 'players.required_columns_missing';
+            }
+
+            return new GameSchemaValidationResultData(
+                compatible: $accountResult->compatible && $issues === [],
+                profile: $accountResult->profile,
+                fingerprint: hash('sha256', ($accountResult->fingerprint ?? '').'|'.implode('|', $columns)),
+                issueCodes: array_values(array_unique($issues)),
+            );
+        } catch (Throwable $exception) {
+            throw new GameDriverOperationException(
+                GameDriverFailureCategory::SourceUnavailable,
+                'The TFS character schema could not be inspected.',
+                $exception,
+            );
+        }
+    }
+}

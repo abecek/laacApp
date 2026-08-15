@@ -138,6 +138,24 @@ rotation for `storage/logs/game-sync-operations.log`. After changing driver/prof
 rebuild the configuration cache and restart PHP-FPM, scheduler, and long-running workers. See
 [Game driver architecture](game-driver-architecture.md).
 
+The official `tfs` driver currently declares bulk character synchronization only for
+`GAME_DRIVER_PROFILE=nekiro-1.5-8.6`. Before enabling its schedule, run:
+
+```bash
+bin/artisan game:driver:schema-check
+bin/artisan game:sync:characters --mode=bulk --dry-run
+bin/artisan game:sync:characters --mode=bulk
+bin/artisan game:sync:status
+```
+
+The dry run reads and validates the same complete source sweep and reports predicted created, updated, and newly
+missing counters. It acquires the normal synchronization lock but creates no run, staging rows, checkpoint, or
+published character changes.
+
+The first successful sweep may include characters whose accounts are still awaiting reconstruction or are excluded
+from ownership. This is expected: `game_characters` is an internal source read model, not evidence that a LAAC user owns
+or may publicly expose the character.
+
 ## Request Origin Trust
 
 LAAC supports direct Nginx deployments and deployments where a CDN or load balancer is the immediate public edge.

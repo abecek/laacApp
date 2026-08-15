@@ -15,13 +15,15 @@ final class TfsGameDriverServiceProvider extends ServiceProvider
         $container = $this->app;
         $registry->register(
             'tfs',
-            static fn (string $profile): TfsGameDriver => new TfsGameDriver(
-                $profile,
-                $container,
-                new TfsWriteFailureClassifier,
-                new TfsAccountImportReader,
-                new TfsAccountIdentityPolicy,
-            ),
+            static fn (string $profile): TfsGameDriver => new ($profile === TfsCharacterSchemaProfile::NEKIRO_1586
+                ? NekiroTfsGameDriver::class
+                : TfsGameDriver::class)(
+                    $profile,
+                    $container,
+                    new TfsWriteFailureClassifier,
+                    new TfsAccountImportReader,
+                    new TfsAccountIdentityPolicy,
+                ),
         );
     }
 }

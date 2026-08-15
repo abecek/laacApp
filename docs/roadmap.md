@@ -3,17 +3,11 @@
 This roadmap records agreed future work rather than describing implemented behavior. Scope may still change after each
 milestone's required inventory and design review.
 
-## 10.2 — Character Read Models and TFS Mapping
-
-Extend the official TFS driver with explicit character mappings for the inventoried schemas, starting with
-`nekiro-1.5-8.6`. Publish characters, standard/custom skills, equipped items, and online snapshots into LAAC-owned read
-models through staging tables. Bulk repairs drift; bounded delta runs use a reliable composite cursor where available.
-Both modes log counts and execution time while keeping source queries light enough for the live game database.
-
-## 10.2.1 — Public Character UI
+## 10.2.2 — Public Character UI
 
 Build search, character pages, highscores, and online views only after the read model and atomic publication behavior
-have been validated independently of public rendering.
+have been validated independently of public rendering. Public queries must combine source availability with account
+eligibility so pending, conflicting, unlinked, and privileged identities are not exposed accidentally.
 
 ## Future Infrastructure Research — Object Storage
 

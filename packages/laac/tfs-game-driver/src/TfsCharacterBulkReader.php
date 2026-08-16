@@ -17,7 +17,9 @@ use Throwable;
 /** @SuppressWarnings("PHPMD.StaticAccess") */
 final readonly class TfsCharacterBulkReader
 {
-    public function __construct(private TfsVocationCatalog $vocations) {}
+    public function __construct(
+        private NekiroTfsPublicVocationPolicy $publicVocations,
+    ) {}
 
     /** Read one bounded keyset page without selecting credentials or engine-private character state. */
     public function read(
@@ -69,6 +71,8 @@ final readonly class TfsCharacterBulkReader
             );
         }
 
+        $publicVocation = $this->publicVocations->presentationFor((string) ($row->vocation ?? ''));
+
         return new GameCharacterData(
             externalCharacterId: (string) ($row->id ?? ''),
             externalAccountId: (string) ($row->account_id ?? ''),
@@ -83,7 +87,9 @@ final readonly class TfsCharacterBulkReader
             privileged: TfsCharacterSchemaProfile::isPrivileged((int) ($row->group_id ?? 0)),
             lastLoginAt: $this->timestamp((int) ($row->lastlogin ?? 0)),
             lastLogoutAt: $this->timestamp((int) ($row->lastlogout ?? 0)),
-            vocationName: $this->vocations->nameFor((string) ($row->vocation ?? '')),
+            vocationName: $publicVocation->name,
+            vocationGroupKey: $publicVocation->groupKey,
+            vocationGroupName: $publicVocation->groupName,
         );
     }
 

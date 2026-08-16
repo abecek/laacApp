@@ -396,9 +396,15 @@ accounts are linked, awaiting reconstruction, excluded as privileged, conflictin
 reconstruction tables. Every valid source row must be synchronized with its external account id; none of those account
 states may fail the run or silently claim LAAC ownership.
 
-Confirm that `vocation_key` retains the numeric source value and `vocation_name` matches the corresponding `name` from
-the private XML. Test at least one non-default/custom vocation. A missing, malformed, duplicate-ID, oversized, or
-incomplete catalog must make schema inspection or synchronization fail closed without replacing the published model.
+Confirm that `vocation_key` retains the numeric source value. For ordinary vocations, `vocation_name` matches the
+corresponding XML name while `vocation_group_key` and `vocation_group_name` identify the transitive `fromvoc` root.
+Test a classic promotion, a fifth base vocation, and non-contiguous custom IDs; no mapping may depend on a fixed number
+of vocations or identifier interval.
+
+For the active custom catalog, verify that source vocation keys `20`, `21`, and `23` remain intact but publish
+`vocation_name = Druid`, `vocation_group_key = 12`, and `vocation_group_name = Druid`. A missing, malformed,
+duplicate-ID, oversized, incomplete, dangling, or cyclic catalog must make schema inspection or synchronization fail
+closed without replacing the published model.
 
 Before the publishing command, confirm the dry run reports the expected read/create/update/missing counters while
 leaving `game_sync_runs`, `game_sync_checkpoints`, `game_character_sync_staging_rows`, and `game_characters` unchanged.
@@ -426,9 +432,10 @@ as privileged. On Nekiro, verify that `players.group_id` values 1, 2, and 3 rema
 account with privileged reconstruction, while every other group and hidden/source-missing rows stay absent from both
 search and direct profile URLs.
 
-On a profile page, confirm that vocation uses the XML name instead of its numeric key, sex is presented as a localized
-label rather than `0`/`1`, and a zero TFS login timestamp is shown as "never" rather than "unknown". With the one-world
-configuration, the world name must be absent from the result card, profile body, title, and URL.
+On a profile page, confirm that an ordinary vocation uses its XML name instead of its numeric key and that technical
+Druid forms use the public Druid alias. Sex is presented as a localized label rather than `0`/`1`, and a zero TFS login
+timestamp is shown as "never" rather than "unknown". With the one-world configuration, the world name must be absent
+from the result card, profile body, title, and URL.
 
 Do not expose a second world yet. Before multi-world functional testing is introduced, public routing and link
 generation must gain an explicit world identifier together with per-world driver and synchronization resolution.

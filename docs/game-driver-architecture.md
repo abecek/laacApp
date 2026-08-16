@@ -104,9 +104,15 @@ The Nekiro reader also normalizes `players.sex` value `0` to `female` and `1` to
 `null` in the read model and is presented publicly as "never logged in" rather than as unknown data.
 
 For this profile, the package resolves numeric `players.vocation` values through the deployment-owned private
-`vocations.xml`. Both the source key and resolved name are published into the read model: the key preserves the engine
-fact, while the name is a presentation snapshot that keeps public requests independent from package files. Replacing
-the XML requires a complete bulk synchronization to refresh those snapshots.
+`vocations.xml`. The read model retains the source key, a public name, and the transitive `fromvoc` root used as the
+public filter group. This supports classic promotions, additional base vocations such as Monk, and arbitrary custom
+IDs without assuming a fixed vocation count or identifier interval.
+
+`NekiroTfsPublicVocationPolicy` is the profile-owned customization point for engine-only vocations that should use
+another public identity. The active deployment maps technical Druid forms `20`, `21`, and `23` to Druid `12`; their
+source keys remain unchanged while their public name and group become Druid. Public requests consume only these
+published snapshots and never parse package files. Replacing the XML or changing the policy requires a complete bulk
+synchronization.
 
 The `PublicGameWorldRegistry` internally maps the single public world to `GAME_SERVER_KEY`, but the current public URL
 deliberately stays `/characters/{characterName}` without a redundant world segment or query parameter. Multi-world

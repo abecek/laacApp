@@ -16,50 +16,66 @@ final class TfsVocationCatalog
 
     private const int MAXIMUM_BYTES = 1_048_576;
 
-    /** @var array<string, string>|null */
-    private ?array $names = null;
+    /** @var array<string, TfsVocationDefinition>|null */
+    private ?array $definitions = null;
 
     public function __construct(private readonly ?string $path = null) {}
 
     public function nameFor(string $vocationKey): string
     {
-        $name = $this->names()[$vocationKey] ?? null;
+        return $this->definitionFor($vocationKey)->name;
+    }
 
-        if ($name === null) {
-            throw new GameDriverOperationException(
-                GameDriverFailureCategory::ConfigurationInvalid,
-                'The TFS vocation XML does not define a vocation used by a character.',
-            );
+    /** Resolve one source vocation together with its transitive XML-declared root. */
+    public function definitionFor(string $vocationKey): TfsVocationDefinition
+    {
+        $definition = $this->definitions()[$vocationKey] ?? null;
+
+        if (! $definition instanceof TfsVocationDefinition) {
+            $this->invalidCatalog('The TFS vocation XML does not define a vocation used by a character.');
         }
 
-        return $name;
+        return $definition;
     }
 
     /** Parse and validate the catalog once per resolved driver instance. */
     public function ensureIsValid(): void
     {
-        $this->names();
+        $this->definitions();
     }
 
-    /** @return array<string, string> */
-    private function names(): array
+    /** @return array<string, TfsVocationDefinition> */
+    private function definitions(): array
     {
-        if ($this->names !== null) {
-            return $this->names;
+        if ($this->definitions !== null) {
+            return $this->definitions;
         }
 
         $root = $this->root($this->contents());
-        $names = [];
+        $mappings = [];
 
         foreach ($root->getElementsByTagName('vocation') as $vocation) {
-            $this->addMapping($names, $vocation);
+            $this->addMapping($mappings, $vocation);
         }
 
-        if ($names === []) {
+        if ($mappings === []) {
             $this->invalidCatalog('The private TFS vocation XML contains no vocation mappings.');
         }
 
-        return $this->names = $names;
+        $definitions = [];
+
+        foreach ($mappings as $key => $mapping) {
+            $normalizedKey = (string) $key;
+            $groupKey = $this->groupKey($normalizedKey, $mappings);
+            $definitions[$normalizedKey] = new TfsVocationDefinition(
+                $normalizedKey,
+                $mapping['name'],
+                $groupKey,
+                $mappings[$groupKey]['name'],
+            );
+        }
+
+        return $this->definitions = $definitions;
     }
 
     private function contents(): string
@@ -102,20 +118,54 @@ final class TfsVocationCatalog
         return $root;
     }
 
-    /** @param array<string, string> $names */
-    private function addMapping(array &$names, DOMElement $vocation): void
+    /** @param array<string, array{name: string, from: string}> $mappings */
+    private function addMapping(array &$mappings, DOMElement $vocation): void
     {
         $id = trim($vocation->getAttribute('id'));
         $name = trim($vocation->getAttribute('name'));
+        $from = trim($vocation->getAttribute('fromvoc'));
 
         if (! $this->validId($id)
+            || ! $this->validId($from)
             || ! $this->validName($name)
-            || isset($names[$id])
+            || isset($mappings[$id])
         ) {
             $this->invalidCatalog('The private TFS vocation XML contains an invalid or duplicate mapping.');
         }
 
-        $names[$id] = $name;
+        $mappings[$id] = ['name' => $name, 'from' => $from];
+    }
+
+    /**
+     * Follow arbitrary promotion chains to a self-referencing root and reject dangling references or cycles.
+     *
+     * @param  array<string, array{name: string, from: string}>  $mappings
+     */
+    private function groupKey(string $key, array $mappings): string
+    {
+        $visited = [];
+        $current = $key;
+
+        while (true) {
+            $mapping = $mappings[$current] ?? null;
+
+            if (! is_array($mapping)) {
+                $this->invalidCatalog('The private TFS vocation XML contains an undefined fromvoc reference.');
+            }
+
+            if (isset($visited[$current])) {
+                $this->invalidCatalog('The private TFS vocation XML contains a cyclic fromvoc relationship.');
+            }
+
+            $visited[$current] = true;
+            $parent = $mapping['from'];
+
+            if ($parent === $current) {
+                return $current;
+            }
+
+            $current = $parent;
+        }
     }
 
     private function validId(string $id): bool

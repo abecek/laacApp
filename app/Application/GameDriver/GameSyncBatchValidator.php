@@ -44,6 +44,7 @@ final class GameSyncBatchValidator
             && $this->validProgress($character)
             && $this->boundedText($character->vocationKey, 64)
             && $this->validVocationName($character->vocationName)
+            && $this->validVocationGroup($character)
             && $this->boundedText($character->sexKey, 64);
     }
 
@@ -57,6 +58,17 @@ final class GameSyncBatchValidator
     private function validVocationName(?string $name): bool
     {
         return $name === null || $this->boundedText($name, 255);
+    }
+
+    /** Require group key and label together while retaining compatibility with drivers that expose neither. */
+    private function validVocationGroup(GameCharacterData $character): bool
+    {
+        if ($character->vocationGroupKey === null || $character->vocationGroupName === null) {
+            return $character->vocationGroupKey === null && $character->vocationGroupName === null;
+        }
+
+        return $this->boundedText($character->vocationGroupKey, 64)
+            && $this->boundedText($character->vocationGroupName, 255);
     }
 
     private function boundedText(string $value, int $maximum): bool

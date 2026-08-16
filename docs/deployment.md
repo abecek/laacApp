@@ -149,7 +149,8 @@ install -m 640 /path/to/tfs/data/XML/vocations.xml \
 
 Keep this server-owned XML outside `public/` and readable by the PHP and scheduler users. The file is deployment data
 and remains ignored by Git. Schema inspection and character synchronization fail closed if it is missing, malformed,
-contains duplicate IDs, or does not define a vocation referenced by a player.
+contains duplicate IDs, omits a valid `fromvoc`, contains a dangling or cyclic `fromvoc` chain, or does not define a
+vocation referenced by a player.
 
 ```bash
 bin/artisan game:driver:schema-check
@@ -187,9 +188,11 @@ The bundled Nekiro profile treats `players.group_id` values 1, 2, and 3 as publi
 staff. Confirm that mapping against the server's `groups.xml` before enabling character synchronization. A different
 mapping requires a dedicated driver profile rather than an environment override.
 
-The synchronization resolves numeric `players.vocation` values against the private `vocations.xml` and stores the
-server-defined names in the read model. After replacing the file, run a complete bulk synchronization before expecting
-the public profile to show the new names.
+The synchronization resolves numeric `players.vocation` values and transitive promotion groups against the private
+`vocations.xml`. It stores the source key plus public name and group snapshots in the read model. The profile-owned
+`NekiroTfsPublicVocationPolicy` maps installation-specific technical Druid forms `20`, `21`, and `23` to the public
+Druid identity `12`; edit that policy when the deployment's technical aliases change. After replacing the XML or
+changing aliases, run a complete bulk synchronization before expecting public data to change.
 
 `GAME_SERVER_KEY` remains both the current runtime server identifier and the internal default world key. Public detail
 URLs use `/characters/{characterName}`. The registry is multi-world-shaped, but public routing, driver resolution,

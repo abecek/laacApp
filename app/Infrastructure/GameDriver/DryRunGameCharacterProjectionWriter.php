@@ -141,6 +141,8 @@ final class DryRunGameCharacterProjectionWriter implements GameCharacterProjecti
             'experience' => $character->experience,
             'vocation_key' => $character->vocationKey,
             'vocation_name' => $character->vocationName,
+            'vocation_group_key' => $character->vocationGroupKey,
+            'vocation_group_name' => $character->vocationGroupName,
             'sex_key' => $character->sexKey,
             'visible' => $character->visible,
             'privileged' => $character->privileged,

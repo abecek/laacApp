@@ -36,10 +36,15 @@ private, non-web-accessible application path before schema inspection or charact
 storage/app/private/game-drivers/tfs/nekiro-1.5-8.6/vocations.xml
 ```
 
-The driver accepts only a bounded XML document without a document type declaration, requires unique non-negative
-vocation IDs and non-empty names, and fails closed when a character references an undefined ID. It publishes the
-resolved name into LAAC's character read model, so public requests never parse the XML. After replacing the file, run
-a complete character synchronization to refresh the names.
+The driver accepts only a bounded XML document without a document type declaration. It requires unique non-negative
+vocation IDs, non-empty names, and valid `fromvoc` references. Promotion chains resolve transitively to a
+self-referencing root, while dangling references and cycles fail closed. This supports classic promotions, additional
+base vocations such as Monk, and non-contiguous custom IDs without a fixed vocation count.
+
+`NekiroTfsPublicVocationPolicy` is the explicit installation customization point for technical source vocations. The
+active mapping presents Druid form IDs `20`, `21`, and `23` as Druid `12` while retaining their original source keys.
+The resolved public name and filter group are published into LAAC's read model, so public requests never parse the XML.
+After replacing the file or changing aliases, run a complete character synchronization to refresh those snapshots.
 
 Account lookup, bulk account enumeration, and schema inspection use the read-only `game` connection. Provisioning and
 credential changes use the separately authenticated `game_runtime` connection and local engine-database transactions.

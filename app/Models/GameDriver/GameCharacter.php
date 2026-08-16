@@ -26,6 +26,8 @@ use Illuminate\Support\Carbon;
  * @property string $experience
  * @property string $vocation_key
  * @property string|null $vocation_name
+ * @property string|null $vocation_group_key
+ * @property string|null $vocation_group_name
  * @property string $sex_key
  * @property bool $visible
  * @property bool $privileged
@@ -50,6 +52,8 @@ class GameCharacter extends Model
         'experience',
         'vocation_key',
         'vocation_name',
+        'vocation_group_key',
+        'vocation_group_name',
         'sex_key',
         'visible',
         'privileged',

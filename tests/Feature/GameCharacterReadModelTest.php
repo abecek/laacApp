@@ -195,6 +195,8 @@ class GameCharacterReadModelTest extends TestCase
             sexKey: '1',
             visible: true,
             vocationName: 'Knight',
+            vocationGroupKey: '1',
+            vocationGroupName: 'Knight',
         );
     }
 
@@ -213,6 +215,8 @@ class GameCharacterReadModelTest extends TestCase
             'experience' => '1000',
             'vocation_key' => '1',
             'vocation_name' => 'Knight',
+            'vocation_group_key' => '1',
+            'vocation_group_name' => 'Knight',
             'sex_key' => '1',
             'visible' => true,
         ];

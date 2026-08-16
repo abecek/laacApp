@@ -22,13 +22,16 @@ final class TfsGameDriverServiceProvider extends ServiceProvider
             'tfs',
             static function (string $profile) use ($container): TfsGameDriver {
                 if ($profile === TfsCharacterSchemaProfile::NEKIRO_1586) {
+                    $vocations = $container->make(TfsVocationCatalog::class);
+
                     return new NekiroTfsGameDriver(
                         $profile,
                         $container,
                         new TfsWriteFailureClassifier,
                         new TfsAccountImportReader,
                         new TfsAccountIdentityPolicy,
-                        $container->make(TfsVocationCatalog::class),
+                        $vocations,
+                        new NekiroTfsPublicVocationPolicy($vocations),
                     );
                 }
 

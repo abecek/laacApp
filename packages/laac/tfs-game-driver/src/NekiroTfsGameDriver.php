@@ -30,6 +30,7 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements GameCh
         TfsAccountImportReader $importReader,
         TfsAccountIdentityPolicy $identityPolicy,
         private TfsVocationCatalog $vocations,
+        private NekiroTfsPublicVocationPolicy $publicVocations,
     ) {
         parent::__construct($configuredProfile, $container, $failureClassifier, $importReader, $identityPolicy);
     }
@@ -53,7 +54,8 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements GameCh
         ?GameSyncCursorData $cursor,
         int $limit,
     ): GameCharacterBatchData {
-        return (new TfsCharacterBulkReader($this->vocations))->read($this->readConnection(), $cursor, $limit);
+        return (new TfsCharacterBulkReader($this->publicVocations))
+            ->read($this->readConnection(), $cursor, $limit);
     }
 
     /** Inspect both account and player tables because this profile advertises both contracts. */

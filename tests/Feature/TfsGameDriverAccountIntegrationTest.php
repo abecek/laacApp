@@ -42,7 +42,10 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
         $vocationPath = tempnam(sys_get_temp_dir(), 'laac-tfs-vocations-');
         $this->assertIsString($vocationPath);
         $this->vocationXmlPath = $vocationPath;
-        file_put_contents($this->vocationXmlPath, '<vocations><vocation id="0" name="None"/></vocations>');
+        file_put_contents(
+            $this->vocationXmlPath,
+            '<vocations><vocation id="0" name="None" fromvoc="0"/></vocations>',
+        );
         $this->app->instance(TfsVocationCatalog::class, new TfsVocationCatalog($this->vocationXmlPath));
 
         $connection = [

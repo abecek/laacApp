@@ -28,5 +28,7 @@ final readonly class GameCharacterData
         public ?DateTimeImmutable $lastLoginAt = null,
         public ?DateTimeImmutable $lastLogoutAt = null,
         public ?string $vocationName = null,
+        public ?string $vocationGroupKey = null,
+        public ?string $vocationGroupName = null,
     ) {}
 }

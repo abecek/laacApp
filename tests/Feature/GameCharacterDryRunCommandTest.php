@@ -99,6 +99,8 @@ class GameCharacterDryRunCommandTest extends TestCase
             'level' => 10,
             'experience' => '1000',
             'vocation_key' => '1',
+            'vocation_group_key' => null,
+            'vocation_group_name' => null,
             'sex_key' => '1',
             'visible' => true,
         ];

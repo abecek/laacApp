@@ -42,8 +42,11 @@ class TfsGameDriverCharacterIntegrationTest extends TestCase
         file_put_contents($this->vocationXmlPath, <<<'XML'
 <?xml version="1.0" encoding="UTF-8"?>
 <vocations>
-    <vocation id="4" name="Warrior" />
-    <vocation id="12" name="Druid" />
+    <vocation id="4" name="Warrior" fromvoc="4" />
+    <vocation id="12" name="Druid" fromvoc="12" />
+    <vocation id="20" name="Werewolf Form Druid" fromvoc="20" />
+    <vocation id="21" name="Elder Form Druid" fromvoc="21" />
+    <vocation id="23" name="Cobra Form Druid" fromvoc="23" />
 </vocations>
 XML);
         $this->app->instance(TfsVocationCatalog::class, new TfsVocationCatalog($this->vocationXmlPath));
@@ -96,6 +99,8 @@ XML);
         $this->assertSame('10', $first->characters[0]->externalAccountId);
         $this->assertSame('1000', $first->characters[0]->experience);
         $this->assertSame('Warrior', $first->characters[0]->vocationName);
+        $this->assertSame('4', $first->characters[0]->vocationGroupKey);
+        $this->assertSame('Warrior', $first->characters[0]->vocationGroupName);
         $this->assertSame('male', $first->characters[0]->sexKey);
         $this->assertEquals(new DateTimeImmutable('@1700000000'), $first->characters[0]->lastLoginAt);
         $this->assertTrue($first->characters[0]->visible);
@@ -106,6 +111,30 @@ XML);
         $this->assertTrue($second->complete);
         $this->assertFalse($second->characters[0]->visible);
         $this->assertTrue($second->characters[0]->privileged);
+    }
+
+    public function test_technical_druid_form_keeps_its_source_key_but_publishes_the_druid_alias(): void
+    {
+        $this->seedPlayer(20, 200, 'Transformed Druid', vocation: 20);
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameCharacterBulkReaderInterface::class, $driver);
+
+        $source = $driver->readCharacterBulkBatch(null, 10)->characters[0];
+
+        $this->assertSame('20', $source->vocationKey);
+        $this->assertSame('Druid', $source->vocationName);
+        $this->assertSame('12', $source->vocationGroupKey);
+        $this->assertSame('Druid', $source->vocationGroupName);
+
+        $result = app(SynchronizeGameCharacters::class)->synchronize(GameSyncMode::Bulk);
+        $this->assertTrue($result->successful());
+        $this->assertDatabaseHas('game_characters', [
+            'external_character_id' => '20',
+            'vocation_key' => '20',
+            'vocation_name' => 'Druid',
+            'vocation_group_key' => '12',
+            'vocation_group_name' => 'Druid',
+        ]);
     }
 
     public function test_schema_inspection_reports_missing_players_columns_without_raw_schema_details(): void
@@ -214,6 +243,7 @@ XML);
         int $hideCharacter = 0,
         int $deleted = 0,
         int $groupId = 1,
+        int $vocation = 4,
     ): void {
         DB::connection('game')->table('players')->insert([
             'id' => $id,
@@ -221,7 +251,7 @@ XML);
             'group_id' => $groupId,
             'account_id' => $accountId,
             'level' => 10,
-            'vocation' => 4,
+            'vocation' => $vocation,
             'experience' => 1000,
             'sex' => 1,
             'lastlogin' => $lastLogin,

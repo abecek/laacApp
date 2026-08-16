@@ -6,7 +6,10 @@ namespace App\Application\GameDriver\Data;
 
 use DateTimeImmutable;
 
-/** @SuppressWarnings("PHPMD.ExcessiveParameterList") */
+/**
+ * @SuppressWarnings("PHPMD.ExcessiveParameterList")
+ * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
+ */
 final readonly class GameCharacterData
 {
     /**
@@ -21,7 +24,9 @@ final readonly class GameCharacterData
         public string $vocationKey,
         public string $sexKey,
         public bool $visible,
+        public bool $privileged = false,
         public ?DateTimeImmutable $lastLoginAt = null,
         public ?DateTimeImmutable $lastLogoutAt = null,
+        public ?string $vocationName = null,
     ) {}
 }

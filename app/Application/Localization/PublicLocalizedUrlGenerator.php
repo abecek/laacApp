@@ -106,17 +106,50 @@ final readonly class PublicLocalizedUrlGenerator
     /**
      * Preserve only query parameters that have stable public navigation semantics.
      *
-     * @return array<string, int>
+     * @return array<string, int|string>
      */
     private function allowedQuery(Request $request): array
     {
+        $query = [];
         $page = $request->query('page');
 
-        if (! is_scalar($page) || filter_var($page, FILTER_VALIDATE_INT) === false || (int) $page < 1) {
+        if ($this->isPositiveInteger($page)) {
+            $query['page'] = (int) $page;
+        }
+
+        return [...$query, ...$this->characterSearchQuery($request)];
+    }
+
+    /** @return array<string, string> */
+    private function characterSearchQuery(Request $request): array
+    {
+        if ($this->requestRouteName($request) !== 'characters.index') {
             return [];
         }
 
-        return ['page' => (int) $page];
+        $query = [];
+        $characterQuery = $request->query('q');
+
+        if (is_string($characterQuery) && mb_strlen($characterQuery) <= 64) {
+            $query['q'] = $characterQuery;
+        }
+
+        return $query;
+    }
+
+    private function requestRouteName(Request $request): ?string
+    {
+        $route = $request->route();
+        $routeName = $route instanceof Route ? $route->getName() : null;
+
+        return is_string($routeName) ? $this->baseRouteName($routeName) : null;
+    }
+
+    private function isPositiveInteger(mixed $value): bool
+    {
+        return is_scalar($value)
+            && filter_var($value, FILTER_VALIDATE_INT) !== false
+            && (int) $value >= 1;
     }
 
     private function baseRouteName(string $routeName): string

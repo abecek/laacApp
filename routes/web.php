@@ -51,6 +51,8 @@ use App\Http\Controllers\Public\Content\PublicHomeController;
 use App\Http\Controllers\Public\Content\PublicNewsIndexController;
 use App\Http\Controllers\Public\Content\PublicNewsShowController;
 use App\Http\Controllers\Public\Content\PublicRobotsController;
+use App\Http\Controllers\Public\GameCharacter\PublicCharacterIndexController;
+use App\Http\Controllers\Public\GameCharacter\PublicCharacterShowController;
 use App\Http\Controllers\Public\Localization\PublicLocaleSwitchController;
 use App\Http\Controllers\Public\Server\PublicServerRulesController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportAttachmentPreviewController;
@@ -102,6 +104,12 @@ $registerPublicRoutes = static function (): void {
         ->name('changelog.index');
     Route::get('/changelog/{slug}', PublicChangelogShowController::class)
         ->name('changelog.show');
+    Route::get('/characters', PublicCharacterIndexController::class)
+        ->name('characters.index');
+    // Multi-world must introduce an explicit world-aware route here before a second runtime world is enabled.
+    Route::get('/characters/{characterName}', PublicCharacterShowController::class)
+        ->where('characterName', '[^/]+')
+        ->name('characters.show');
 
     // Public support entrypoint and guest thread access.
     Route::get('/support', PublicSupportController::class)

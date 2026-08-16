@@ -140,8 +140,10 @@ final class DryRunGameCharacterProjectionWriter implements GameCharacterProjecti
             'level' => $character->level,
             'experience' => $character->experience,
             'vocation_key' => $character->vocationKey,
+            'vocation_name' => $character->vocationName,
             'sex_key' => $character->sexKey,
             'visible' => $character->visible,
+            'privileged' => $character->privileged,
             'last_login_at' => $this->databaseDate($character->lastLoginAt),
             'last_logout_at' => $this->databaseDate($character->lastLogoutAt),
         ];
@@ -149,7 +151,7 @@ final class DryRunGameCharacterProjectionWriter implements GameCharacterProjecti
         foreach ($values as $column => $value) {
             $publishedValue = $published->{$column} ?? null;
 
-            if ($column === 'visible') {
+            if (in_array($column, ['visible', 'privileged'], true)) {
                 $publishedValue = (bool) $publishedValue;
                 $value = (bool) $value;
             }

@@ -278,13 +278,6 @@ readonly class TfsGameDriver implements GameAccountBulkReaderInterface, GameAcco
             );
         }
 
-        if (! $this->identityPolicy->usesSupportedHashAlgorithm()) {
-            throw new GameDriverOperationException(
-                GameDriverFailureCategory::ConfigurationInvalid,
-                'The configured TFS password hashing strategy is not supported.',
-            );
-        }
-
         return $profile;
     }
 

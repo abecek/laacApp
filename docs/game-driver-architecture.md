@@ -27,13 +27,14 @@ implement.
 
 ## Canonical Data Boundary
 
-Drivers return LAAC-owned DTOs. Application code and future public pages do not consume engine rows, table names, or
+Drivers return LAAC-owned DTOs. Application services and public pages do not consume engine rows, table names, or
 driver-specific models. Character and online DTOs carry stable external identifiers plus normalized scalar values.
 
 The published `game_characters` model stores the source account identifier but deliberately has no required LAAC
 `user_id`. A character remains synchronizable when its account is linked, awaiting reconstruction, excluded as
-privileged, conflicting, or not imported into LAAC. Ownership and public eligibility are resolved separately through
-account links and reconstruction policy; source visibility alone never proves that a character may be shown publicly.
+privileged, conflicting, or not imported into LAAC. Ownership remains a separate account-link concern. Public
+eligibility uses source availability and the character-level staff flag; account links, LAAC user status, and
+reconstruction state do not decide whether ordinary game-owned character data is public.
 
 Batch readers use opaque, bounded cursors. A driver owns cursor encoding, but cursors must not contain credentials or
 unbounded source data. A driver must return a new cursor while more data remains and a terminal batch when complete.
@@ -87,13 +88,39 @@ The official TFS package declares `characters.read.bulk` only for the verified `
 `deleted`, `deletion`, and `hide_char` into source visibility. Other TFS profiles keep their account capabilities but
 do not claim character support until their schemas and semantics are inventoried.
 
+## Public Character Reads
+
+The public character catalog reads only the published `app.game_characters` projection. It never opens the game
+connection. Search is a literal, normalized name-prefix query bounded to 20 results per page by default. The composite
+`server_key`, source-availability, and normalized-name index keeps the query selective for the expected tens of
+thousands of rows without a separate search engine.
+
+Search and detail pages share one fail-closed eligibility query. A character must remain source-visible, belong to the
+configured default public world, and not be a privileged staff character. Account links, LAAC user status, and
+reconstruction state do not decide whether game-owned character data is public. The Nekiro package profile declares
+`players.group_id` values 1, 2, and 3 as public; every other group fails closed as staff.
+
+The Nekiro reader also normalizes `players.sex` value `0` to `female` and `1` to `male`. A zero login timestamp becomes
+`null` in the read model and is presented publicly as "never logged in" rather than as unknown data.
+
+For this profile, the package resolves numeric `players.vocation` values through the deployment-owned private
+`vocations.xml`. Both the source key and resolved name are published into the read model: the key preserves the engine
+fact, while the name is a presentation snapshot that keeps public requests independent from package files. Replacing
+the XML requires a complete bulk synchronization to refresh those snapshots.
+
+The `PublicGameWorldRegistry` internally maps the single public world to `GAME_SERVER_KEY`, but the current public URL
+deliberately stays `/characters/{characterName}` without a redundant world segment or query parameter. Multi-world
+support must introduce an explicit world-aware route and update link generation together with driver resolution,
+database connections, synchronization, registration, reconstruction, and credential writes before a second source is
+enabled.
+
 ## Scheduling and Operations
 
 Bulk, delta, and online schedules are independent:
 
 ```dotenv
 GAME_CHARACTER_BULK_SYNC_ENABLED=false
-GAME_CHARACTER_BULK_SYNC_SCHEDULE="0 4 * * *"
+GAME_CHARACTER_BULK_SYNC_SCHEDULE="0 * * * *"
 GAME_CHARACTER_DELTA_SYNC_ENABLED=false
 GAME_CHARACTER_DELTA_SYNC_SCHEDULE="*/5 * * * *"
 GAME_ONLINE_SYNC_ENABLED=false

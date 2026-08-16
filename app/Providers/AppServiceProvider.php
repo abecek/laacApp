@@ -19,6 +19,8 @@ use App\Application\Content\SeoPageCatalog;
 use App\Application\Content\SystemSeoMetadataReaderInterface;
 use App\Application\Database\DatabaseSnapshotProcessRunnerInterface;
 use App\Application\GameAccount\GameAccountConfiguration;
+use App\Application\GameCharacter\PublicCharacterConfiguration;
+use App\Application\GameCharacter\PublicGameWorldRegistry;
 use App\Application\Security\ContentSecurityPolicyConfiguration;
 use App\Application\Security\HttpRequestTrustConfiguration;
 use App\Application\Security\SecurityOperationsLogConfiguration;
@@ -117,6 +119,8 @@ class AppServiceProvider extends ServiceProvider
         AdminTwoFactorConfiguration $adminMfaConfig,
         PublicTwoFactorConfiguration $publicMfaConfig,
         GameAccountConfiguration $gameAccountConfig,
+        PublicCharacterConfiguration $characterConfig,
+        PublicGameWorldRegistry $gameWorlds,
     ): void {
         $requestTrust->ensureIsValid();
         $cspConfiguration->ensureIsValid();
@@ -124,6 +128,8 @@ class AppServiceProvider extends ServiceProvider
         $adminMfaConfig->ensureIsValid();
         $publicMfaConfig->ensureIsValid();
         $gameAccountConfig->ensureIsValid();
+        $characterConfig->ensureIsValid();
+        $gameWorlds->ensureIsValid();
 
         RateLimiter::for(
             'csp-reports',

@@ -43,11 +43,6 @@ final readonly class TfsAccountIdentityPolicy
         }
     }
 
-    public function usesSupportedHashAlgorithm(): bool
-    {
-        return config('tfs-game-driver.password_hash') === self::HASH_ALGORITHM;
-    }
-
     /**
      * Produce the engine-compatible credential.
      *
@@ -56,14 +51,7 @@ final readonly class TfsAccountIdentityPolicy
      */
     public function hashPassword(string $plainPassword): string
     {
-        if (! $this->usesSupportedHashAlgorithm()) {
-            throw new GameAccountOperationException(
-                GameAccountFailureCategory::ConfigurationInvalid,
-                'The configured TFS password hashing strategy is not supported.',
-            );
-        }
-
-        return sha1($plainPassword);
+        return hash(self::HASH_ALGORITHM, $plainPassword);
     }
 
     /** Build a 40-character value outside TFS's lowercase hexadecimal SHA-1 output space. */

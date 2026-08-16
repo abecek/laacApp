@@ -23,11 +23,14 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Laac\TfsGameDriver\TfsVocationCatalog;
 use Tests\TestCase;
 
 class TfsGameDriverAccountIntegrationTest extends TestCase
 {
     private string $gameDatabasePath;
+
+    private string $vocationXmlPath;
 
     protected function setUp(): void
     {
@@ -36,6 +39,11 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
         $path = tempnam(sys_get_temp_dir(), 'laac-tfs-driver-');
         $this->assertIsString($path);
         $this->gameDatabasePath = $path;
+        $vocationPath = tempnam(sys_get_temp_dir(), 'laac-tfs-vocations-');
+        $this->assertIsString($vocationPath);
+        $this->vocationXmlPath = $vocationPath;
+        file_put_contents($this->vocationXmlPath, '<vocations><vocation id="0" name="None"/></vocations>');
+        $this->app->instance(TfsVocationCatalog::class, new TfsVocationCatalog($this->vocationXmlPath));
 
         $connection = [
             'driver' => 'sqlite',
@@ -49,8 +57,6 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
         config()->set('game-account.runtime_connection_name', 'game_runtime');
         config()->set('game-driver.driver', 'tfs');
         config()->set('game-driver.profile', 'nekiro-1.5-8.6');
-        config()->set('tfs-game-driver.password_hash', 'sha1');
-
         DB::purge('game');
         DB::purge('game_runtime');
         $this->createModernAccountsTable();
@@ -64,6 +70,10 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
 
         if (isset($this->gameDatabasePath) && file_exists($this->gameDatabasePath)) {
             unlink($this->gameDatabasePath);
+        }
+
+        if (isset($this->vocationXmlPath) && file_exists($this->vocationXmlPath)) {
+            unlink($this->vocationXmlPath);
         }
 
         parent::tearDown();
@@ -418,6 +428,7 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
         Schema::connection('game')->create('players', function (Blueprint $table): void {
             $table->increments('id');
             $table->string('name');
+            $table->integer('group_id')->default(1);
             $table->integer('account_id');
             $table->integer('level')->default(1);
             $table->unsignedBigInteger('experience')->default(0);

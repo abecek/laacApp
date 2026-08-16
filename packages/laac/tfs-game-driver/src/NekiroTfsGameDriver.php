@@ -12,15 +12,28 @@ use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverDescriptor;
 use App\Domain\GameDriver\GameDriverFailureCategory;
+use Illuminate\Contracts\Container\Container;
 use Throwable;
 
 /**
  * Official TFS variant that truthfully adds the verified Nekiro character mapping.
  *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  * @SuppressWarnings("PHPMD.StaticAccess")
  */
 final readonly class NekiroTfsGameDriver extends TfsGameDriver implements GameCharacterBulkReaderInterface
 {
+    public function __construct(
+        string $configuredProfile,
+        Container $container,
+        TfsWriteFailureClassifier $failureClassifier,
+        TfsAccountImportReader $importReader,
+        TfsAccountIdentityPolicy $identityPolicy,
+        private TfsVocationCatalog $vocations,
+    ) {
+        parent::__construct($configuredProfile, $container, $failureClassifier, $importReader, $identityPolicy);
+    }
+
     public function descriptor(): GameDriverDescriptor
     {
         $descriptor = parent::descriptor();
@@ -40,7 +53,7 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements GameCh
         ?GameSyncCursorData $cursor,
         int $limit,
     ): GameCharacterBatchData {
-        return (new TfsCharacterBulkReader)->read($this->readConnection(), $cursor, $limit);
+        return (new TfsCharacterBulkReader($this->vocations))->read($this->readConnection(), $cursor, $limit);
     }
 
     /** Inspect both account and player tables because this profile advertises both contracts. */
@@ -60,6 +73,12 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements GameCh
                 $issues[] = 'players.table_missing';
             } elseif ($missing !== []) {
                 $issues[] = 'players.required_columns_missing';
+            }
+
+            try {
+                $this->vocations->ensureIsValid();
+            } catch (GameDriverOperationException) {
+                $issues[] = 'vocations.file_invalid';
             }
 
             return new GameSchemaValidationResultData(

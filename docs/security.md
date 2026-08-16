@@ -153,13 +153,22 @@ Every unauthenticated or security-sensitive entry point is limited. Limits are c
 | Recovery-key email change     | 5 / 900 s per IP + keyed fingerprint     |
 | Recovery-key email change     | 10 / 3600 s per source IP                |
 | Support ticket creation       | 1 / 900 s                                |
+| Public character search       | guest 60/minute; authenticated 120/minute |
 
 The recovery-key flow applies the **global source-IP limiter before** the IP-and-keyed-fingerprint limiter, so rotating the
 submitted key cannot bypass throttling.
 
-Rate limiting keys on the client IP. See [Reverse Proxy Trust](#reverse-proxy-trust) — without trusted-proxy
-configuration in production, every request appears to come from the proxy and these per-IP limiters degrade into single
-global limiters.
+Public character search accepts only a bounded normalized prefix. Eloquent binds the value, while `%`, `_`, and the
+fixed `!` escape character are escaped before the `LIKE` predicate, so visitor input cannot become SQL or an unintended
+wildcard. Search and detail queries share a fail-closed character eligibility predicate and never expose external
+account IDs, LAAC user IDs, reconstruction status, or the reason an unavailable character was rejected. Character-level
+staff privilege is imported separately from account reconstruction privilege, so an ordinary character on a protected
+administrative account remains public while a GM/God character remains hidden.
+
+Anonymous character searches use a non-reversible source-IP fingerprint; authenticated character searches use the
+public user ID and therefore receive their separate higher allowance. Other limiter keys are documented with their
+flows. See [Reverse Proxy Trust](#reverse-proxy-trust): without trusted-proxy configuration, IP-keyed guest protections
+see the proxy rather than the visitor and can degrade into a shared limiter.
 
 ## Human Challenge
 

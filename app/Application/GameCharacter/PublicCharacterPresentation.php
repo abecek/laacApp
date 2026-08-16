@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\GameCharacter;
+
+use Carbon\CarbonInterface;
+
+final readonly class PublicCharacterPresentation
+{
+    /** Translate canonical keys while accepting pre-normalization read-model values during rollout. */
+    public function sexLabel(string $sexKey): string
+    {
+        return match ($sexKey) {
+            '0', 'female' => __('Female'),
+            '1', 'male' => __('Male'),
+            default => __('Unknown'),
+        };
+    }
+
+    /** Do not expose an engine-specific numeric identifier when an older row has not been refreshed yet. */
+    public function vocationLabel(?string $vocationName): string
+    {
+        return $vocationName ?? __('Unknown');
+    }
+
+    /** A missing TFS timestamp means the character has never logged in. */
+    public function lastLoginLabel(?CarbonInterface $lastLoginAt): string
+    {
+        return $lastLoginAt?->format('Y-m-d H:i') ?? __('Never');
+    }
+}

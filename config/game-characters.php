@@ -1,0 +1,14 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'search' => [
+        'minimum_length' => env('GAME_CHARACTER_SEARCH_MINIMUM_LENGTH', 2),
+        'maximum_length' => env('GAME_CHARACTER_SEARCH_MAXIMUM_LENGTH', 64),
+        'results_per_page' => env('GAME_CHARACTER_SEARCH_RESULTS_PER_PAGE', 20),
+        'guest_rate_limit' => env('GAME_CHARACTER_SEARCH_GUEST_RATE_LIMIT_PER_MINUTE', 60),
+        'authenticated_rate_limit' => env('GAME_CHARACTER_SEARCH_AUTH_RATE_LIMIT_PER_MINUTE', 120),
+        'rate_limit_decay_seconds' => env('GAME_CHARACTER_SEARCH_RATE_LIMIT_DECAY_SECONDS', 60),
+    ],
+];

@@ -379,6 +379,9 @@ first full sweep:
 
 ```bash
 bin/artisan db:snapshot dump before-character-read-model
+install -d -m 750 storage/app/private/game-drivers/tfs/nekiro-1.5-8.6
+install -m 640 /path/to/tfs/data/XML/vocations.xml \
+    storage/app/private/game-drivers/tfs/nekiro-1.5-8.6/vocations.xml
 bin/artisan game:driver:schema-check
 bin/artisan game:sync:characters --mode=bulk --dry-run
 bin/artisan game:sync:characters --mode=bulk
@@ -393,6 +396,10 @@ accounts are linked, awaiting reconstruction, excluded as privileged, conflictin
 reconstruction tables. Every valid source row must be synchronized with its external account id; none of those account
 states may fail the run or silently claim LAAC ownership.
 
+Confirm that `vocation_key` retains the numeric source value and `vocation_name` matches the corresponding `name` from
+the private XML. Test at least one non-default/custom vocation. A missing, malformed, duplicate-ID, oversized, or
+incomplete catalog must make schema inspection or synchronization fail closed without replacing the published model.
+
 Before the publishing command, confirm the dry run reports the expected read/create/update/missing counters while
 leaving `game_sync_runs`, `game_sync_checkpoints`, `game_character_sync_staging_rows`, and `game_characters` unchanged.
 
@@ -405,6 +412,34 @@ Finally interrupt the game connection after at least one non-terminal batch. The
 be removed, and the previous `game_characters` publication and character checkpoint must remain unchanged. The driver
 must select only the documented `players` allowlist; no password, IP, blob, comment, storage, skill, or equipment data
 belongs in either character table.
+
+### GA-17. Public character catalog
+
+Complete GA-16, then open `/characters`. Search by the first two or more characters of a known name and confirm the
+result links to `/characters/{characterName}` and neither that link nor the search query contains the single internal
+world key. Search is submitted explicitly rather than on every keystroke, returns at most the configured page size,
+preserves query/page navigation, and never opens the game connection.
+
+Prepare representative rows and confirm that every source-visible, non-missing, non-staff character appears regardless
+of whether its account is unlinked, pending, owned by a suspended LAAC user, conflicting, or excluded from reconstruction
+as privileged. On Nekiro, verify that `players.group_id` values 1, 2, and 3 remain visible, including characters on an
+account with privileged reconstruction, while every other group and hidden/source-missing rows stay absent from both
+search and direct profile URLs.
+
+On a profile page, confirm that vocation uses the XML name instead of its numeric key, sex is presented as a localized
+label rather than `0`/`1`, and a zero TFS login timestamp is shown as "never" rather than "unknown". With the one-world
+configuration, the world name must be absent from the result card, profile body, title, and URL.
+
+Do not expose a second world yet. Before multi-world functional testing is introduced, public routing and link
+generation must gain an explicit world identifier together with per-world driver and synchronization resolution.
+
+Try prefixes containing `%`, `_`, `!`, quotes, backslashes, and a conventional SQL-injection payload. They must be
+treated as literal bound input, return no unrelated rows, and leave `game_characters` unchanged. Use MariaDB `EXPLAIN`
+on a representative prefix query and confirm `game_characters_public_search_idx` is available to the optimizer.
+
+Finally lower the guest limit to one in a disposable environment, perform two valid searches from the same source, and
+confirm the second receives a bounded retry message. A different source remains usable. Restore the default 60/minute
+guest and 120/minute authenticated limits; normal browsing of 10–20 names must not be impeded.
 
 ### Additional regressions discovered during the run
 

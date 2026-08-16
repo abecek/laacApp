@@ -56,8 +56,6 @@ GAME_ACCOUNT_PROVISIONING_PREPARED_TIMEOUT_SECONDS=300
 GAME_ACCOUNT_RECONCILIATION_ENABLED=true
 GAME_ACCOUNT_RECONCILIATION_SCHEDULE="*/10 * * * *"
 GAME_ACCOUNT_RECONCILIATION_BATCH_SIZE=100
-
-TFS_ACCOUNT_PASSWORD_HASH=sha1
 ```
 
 Run these checks before exposing registration:
@@ -102,8 +100,8 @@ heuristic from silently writing through the wrong mapping. `game:driver:schema-c
 profile against bounded schema metadata without returning a dump or source rows.
 
 The current profiles use SHA-1 because these TFS account schemas and clients expect that engine credential format.
-Laravel still stores its own password using the configured application hasher. `TFS_ACCOUNT_PASSWORD_HASH` is an
-explicit compatibility setting, not a recommendation to use SHA-1 for portal authentication or new protocols.
+This is a fixed compatibility rule owned by the bundled driver package, not an application setting. Laravel still
+stores its own password using the configured application hasher; SHA-1 is not used for portal authentication.
 
 ## Registration Semantics
 

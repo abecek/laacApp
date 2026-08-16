@@ -28,5 +28,6 @@ account and publish only complete LAAC projections.
 Character synchronization does not wait for account reconstruction. The read model retains `server_key` and
 `external_account_id` even when no LAAC link exists, the reconstruction is pending/conflicting, or an administrative
 account is excluded. Those states must not make an otherwise valid source row disappear or fail the sweep. Conversely,
-storing the row does not grant ownership or public visibility: later query policies must require an eligible account
-association and exclude privileged identities.
+storing the row does not grant ownership. Public visibility depends on source availability and character-level staff
+privilege, not on account ownership, LAAC user state, or reconstruction status. The query returns only approved
+character DTO fields and never exposes account or reconstruction metadata.

@@ -3,11 +3,17 @@
 This roadmap records agreed future work rather than describing implemented behavior. Scope may still change after each
 milestone's required inventory and design review.
 
-## 10.2.2 — Public Character UI
+## 10.2.3 — Character Highscores
 
-Build search, character pages, highscores, and online views only after the read model and atomic publication behavior
-have been validated independently of public rendering. Public queries must combine source availability with account
-eligibility so pending, conflicting, unlinked, and privileged identities are not exposed accidentally.
+Build paginated level and experience rankings on the public character eligibility boundary. Filters and ordering must
+remain internally server-scoped, deterministic, indexed, and independent from the game database. The single-world UI
+must not expose a redundant world selector or URL parameter.
+
+## 10.2.4 — Online Character Snapshots
+
+Inventory the verified Nekiro online source, add its capability and database projection, then publish an atomic public
+online list through the same source-availability and character-level staff policy. A failed source read must retain the
+previous snapshot and expose its age rather than publishing an empty list.
 
 ## Future Infrastructure Research — Object Storage
 

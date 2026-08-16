@@ -46,6 +46,8 @@ return [
         'news.show',
         'changelog.index',
         'changelog.show',
+        'characters.index',
+        'characters.show',
         'pages.show',
     ],
 
@@ -58,6 +60,8 @@ return [
         'news.show',
         'changelog.index',
         'changelog.show',
+        'characters.index',
+        'characters.show',
         'pages.show',
     ],
 ];

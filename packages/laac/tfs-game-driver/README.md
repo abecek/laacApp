@@ -21,8 +21,25 @@ Bulk character reads are currently verified only for `nekiro-1.5-8.6`. That prof
 `characters.read.bulk`; the other account profiles deliberately do not. The reader pages by `players.id`, selects only
 `id`, account identity, basic level/experience/vocation/sex fields, login/logout timestamps, and visibility markers,
 then returns LAAC-owned character DTOs. Zero timestamps become `null`, while any non-zero `deleted`, `deletion`, or
-`hide_char` value makes the source row non-visible. Skills, equipment, online state, and delta synchronization are not
-part of this mapping.
+`hide_char` value makes the source row non-visible. The Nekiro profile owns an explicit public `players.group_id`
+allowlist of `1`, `2`, and `3`; every other value is mapped as a privileged staff character. A distribution with
+different group semantics requires a separate explicit driver profile. Skills, equipment, online state, and delta
+synchronization are not part of this mapping.
+
+The reader normalizes `players.sex` values `0` and `1` to the driver-neutral keys `female` and `male`; other values map
+to `unknown`. LAAC localizes those keys at presentation time instead of exposing engine integers.
+
+The Nekiro profile resolves `players.vocation` through the game server's own `vocations.xml`. Copy that file to this
+private, non-web-accessible application path before schema inspection or character synchronization:
+
+```text
+storage/app/private/game-drivers/tfs/nekiro-1.5-8.6/vocations.xml
+```
+
+The driver accepts only a bounded XML document without a document type declaration, requires unique non-negative
+vocation IDs and non-empty names, and fails closed when a character references an undefined ID. It publishes the
+resolved name into LAAC's character read model, so public requests never parse the XML. After replacing the file, run
+a complete character synchronization to refresh the names.
 
 Account lookup, bulk account enumeration, and schema inspection use the read-only `game` connection. Provisioning and
 credential changes use the separately authenticated `game_runtime` connection and local engine-database transactions.

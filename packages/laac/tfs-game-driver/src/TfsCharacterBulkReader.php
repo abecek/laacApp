@@ -17,6 +17,8 @@ use Throwable;
 /** @SuppressWarnings("PHPMD.StaticAccess") */
 final readonly class TfsCharacterBulkReader
 {
+    public function __construct(private TfsVocationCatalog $vocations) {}
+
     /** Read one bounded keyset page without selecting credentials or engine-private character state. */
     public function read(
         Connection $connection,
@@ -74,12 +76,14 @@ final readonly class TfsCharacterBulkReader
             level: (int) ($row->level ?? -1),
             experience: (string) ($row->experience ?? ''),
             vocationKey: (string) ($row->vocation ?? ''),
-            sexKey: (string) ($row->sex ?? ''),
+            sexKey: TfsCharacterSchemaProfile::sexKey((int) ($row->sex ?? -1)),
             visible: (int) ($row->deleted ?? 0) === 0
                 && (int) ($row->deletion ?? 0) === 0
                 && (int) ($row->hide_char ?? 0) === 0,
+            privileged: TfsCharacterSchemaProfile::isPrivileged((int) ($row->group_id ?? 0)),
             lastLoginAt: $this->timestamp((int) ($row->lastlogin ?? 0)),
             lastLogoutAt: $this->timestamp((int) ($row->lastlogout ?? 0)),
+            vocationName: $this->vocations->nameFor((string) ($row->vocation ?? '')),
         );
     }
 

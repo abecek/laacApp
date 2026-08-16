@@ -7,6 +7,8 @@ The application uses one application connection and two least-privilege views of
 The `app` connection stores Laravel application data such as users, sessions, queues, cache metadata, settings,
 permissions, content, synchronization journals, and game read models. Character sweeps accumulate unpublished rows in
 `game_character_sync_staging_rows`, then atomically merge them into `game_characters` on this connection.
+Public character search also reads only this projection. Its server/availability/name composite index supports bounded
+literal prefix queries; no public request reads the `game` connection.
 
 Local defaults:
 

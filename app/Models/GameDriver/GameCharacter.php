@@ -25,8 +25,10 @@ use Illuminate\Support\Carbon;
  * @property int $level
  * @property string $experience
  * @property string $vocation_key
+ * @property string|null $vocation_name
  * @property string $sex_key
  * @property bool $visible
+ * @property bool $privileged
  * @property Carbon|null $last_login_at
  * @property Carbon|null $last_logout_at
  * @property Carbon|null $source_missing_at
@@ -47,8 +49,10 @@ class GameCharacter extends Model
         'level',
         'experience',
         'vocation_key',
+        'vocation_name',
         'sex_key',
         'visible',
+        'privileged',
         'last_login_at',
         'last_logout_at',
         'source_missing_at',
@@ -68,6 +72,7 @@ class GameCharacter extends Model
             'level' => 'integer',
             'experience' => 'decimal:0',
             'visible' => 'boolean',
+            'privileged' => 'boolean',
             'last_login_at' => 'datetime',
             'last_logout_at' => 'datetime',
             'source_missing_at' => 'datetime',

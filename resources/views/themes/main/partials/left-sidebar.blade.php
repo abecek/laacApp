@@ -44,7 +44,11 @@
         <div>
             <h3 class="font-semibold text-stone-100">{{ __('World') }}</h3>
             <ul class="mt-2 space-y-2">
-                <li><a class="hover:text-amber-300" href="#">{{ __('Characters') }}</a></li>
+                <li>
+                    <a class="hover:text-amber-300" href="{{ public_route('characters.index') }}">
+                        {{ __('Characters') }}
+                    </a>
+                </li>
                 <li><a class="hover:text-amber-300" href="#">{{ __('Highscores') }}</a></li>
                 <li><a class="hover:text-amber-300" href="#">{{ __('Guilds') }}</a></li>
                 <li><a class="hover:text-amber-300" href="#">{{ __('Houses') }}</a></li>

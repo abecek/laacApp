@@ -41,11 +41,22 @@ final class GameSyncBatchValidator
             && $this->boundedText($character->externalAccountId, 128)
             && $this->boundedText($character->name, 255)
             && trim($character->name) !== ''
-            && $character->level >= 0
-            && $character->level <= 4_294_967_295
-            && preg_match('/^(0|[1-9][0-9]{0,38})$/', $character->experience) === 1
+            && $this->validProgress($character)
             && $this->boundedText($character->vocationKey, 64)
+            && $this->validVocationName($character->vocationName)
             && $this->boundedText($character->sexKey, 64);
+    }
+
+    private function validProgress(GameCharacterData $character): bool
+    {
+        return $character->level >= 0
+            && $character->level <= 4_294_967_295
+            && preg_match('/^(0|[1-9][0-9]{0,38})$/', $character->experience) === 1;
+    }
+
+    private function validVocationName(?string $name): bool
+    {
+        return $name === null || $this->boundedText($name, 255);
     }
 
     private function boundedText(string $value, int $maximum): bool

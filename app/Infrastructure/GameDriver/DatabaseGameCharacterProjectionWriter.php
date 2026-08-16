@@ -22,7 +22,7 @@ use Throwable;
 /** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
 final readonly class DatabaseGameCharacterProjectionWriter implements GameCharacterProjectionWriterInterface
 {
-    private const STAGING_TABLE = 'game_character_sync_staging_rows';
+    private const string STAGING_TABLE = 'game_character_sync_staging_rows';
 
     public function __construct(private DatabaseManager $database) {}
 
@@ -145,8 +145,10 @@ final readonly class DatabaseGameCharacterProjectionWriter implements GameCharac
             'level' => $character->level,
             'experience' => $character->experience,
             'vocation_key' => $character->vocationKey,
+            'vocation_name' => $character->vocationName,
             'sex_key' => $character->sexKey,
             'visible' => $character->visible,
+            'privileged' => $character->privileged,
             'last_login_at' => $this->databaseDate($character->lastLoginAt),
             'last_logout_at' => $this->databaseDate($character->lastLogoutAt),
             'created_at' => $timestamp,
@@ -161,7 +163,7 @@ final readonly class DatabaseGameCharacterProjectionWriter implements GameCharac
             $publishedValue = $published->{$column} ?? null;
             $stagedValue = $staged[$column] ?? null;
 
-            if ($column === 'visible') {
+            if (in_array($column, ['visible', 'privileged'], true)) {
                 $publishedValue = (bool) $publishedValue;
                 $stagedValue = (bool) $stagedValue;
             }
@@ -236,8 +238,10 @@ final readonly class DatabaseGameCharacterProjectionWriter implements GameCharac
             'level',
             'experience',
             'vocation_key',
+            'vocation_name',
             'sex_key',
             'visible',
+            'privileged',
             'last_login_at',
             'last_logout_at',
         ];

@@ -142,6 +142,16 @@ The official `tfs` driver currently declares bulk character synchronization only
 `GAME_DRIVER_PROFILE=nekiro-1.5-8.6`. Before enabling its schedule, run:
 
 ```bash
+install -d -m 750 storage/app/private/game-drivers/tfs/nekiro-1.5-8.6
+install -m 640 /path/to/tfs/data/XML/vocations.xml \
+    storage/app/private/game-drivers/tfs/nekiro-1.5-8.6/vocations.xml
+```
+
+Keep this server-owned XML outside `public/` and readable by the PHP and scheduler users. The file is deployment data
+and remains ignored by Git. Schema inspection and character synchronization fail closed if it is missing, malformed,
+contains duplicate IDs, or does not define a vocation referenced by a player.
+
+```bash
 bin/artisan game:driver:schema-check
 bin/artisan game:sync:characters --mode=bulk --dry-run
 bin/artisan game:sync:characters --mode=bulk
@@ -155,6 +165,36 @@ published character changes.
 The first successful sweep may include characters whose accounts are still awaiting reconstruction or are excluded
 from ownership. This is expected: `game_characters` is an internal source read model, not evidence that a LAAC user owns
 or may publicly expose the character.
+
+The public character catalog maps its internal default world to the current logical server and uses deliberately
+generous search limits. Single-world public URLs deliberately contain no redundant world key:
+
+```dotenv
+GAME_WORLD_NAME=Primary
+GAME_WORLD_PUBLIC=true
+GAME_CHARACTER_SEARCH_MINIMUM_LENGTH=2
+GAME_CHARACTER_SEARCH_MAXIMUM_LENGTH=64
+GAME_CHARACTER_SEARCH_RESULTS_PER_PAGE=20
+GAME_CHARACTER_SEARCH_GUEST_RATE_LIMIT_PER_MINUTE=60
+GAME_CHARACTER_SEARCH_AUTH_RATE_LIMIT_PER_MINUTE=120
+GAME_CHARACTER_SEARCH_RATE_LIMIT_DECAY_SECONDS=60
+```
+
+`GAME_WORLD_PUBLIC` must remain `true` in this single-world release; it is not a catalog feature flag. Disabling the
+only configured default world is rejected during application bootstrap.
+
+The bundled Nekiro profile treats `players.group_id` values 1, 2, and 3 as public and every other value as privileged
+staff. Confirm that mapping against the server's `groups.xml` before enabling character synchronization. A different
+mapping requires a dedicated driver profile rather than an environment override.
+
+The synchronization resolves numeric `players.vocation` values against the private `vocations.xml` and stores the
+server-defined names in the read model. After replacing the file, run a complete bulk synchronization before expecting
+the public profile to show the new names.
+
+`GAME_SERVER_KEY` remains both the current runtime server identifier and the internal default world key. Public detail
+URLs use `/characters/{characterName}`. The registry is multi-world-shaped, but public routing, driver resolution,
+database connections, scheduler, and account writes still support one active runtime source. Do not add a second world
+definition until those workflows and an explicit world-aware URL scheme gain per-world resolution.
 
 ## Request Origin Trust
 

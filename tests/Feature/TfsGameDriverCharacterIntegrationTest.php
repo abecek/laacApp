@@ -18,6 +18,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Laac\TfsGameDriver\TfsVocationCatalog;
 use Tests\TestCase;
 
 class TfsGameDriverCharacterIntegrationTest extends TestCase
@@ -26,6 +27,8 @@ class TfsGameDriverCharacterIntegrationTest extends TestCase
 
     private string $gameDatabasePath;
 
+    private string $vocationXmlPath;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -33,6 +36,17 @@ class TfsGameDriverCharacterIntegrationTest extends TestCase
         $path = tempnam(sys_get_temp_dir(), 'laac-tfs-characters-');
         $this->assertIsString($path);
         $this->gameDatabasePath = $path;
+        $vocationPath = tempnam(sys_get_temp_dir(), 'laac-tfs-vocations-');
+        $this->assertIsString($vocationPath);
+        $this->vocationXmlPath = $vocationPath;
+        file_put_contents($this->vocationXmlPath, <<<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<vocations>
+    <vocation id="4" name="Warrior" />
+    <vocation id="12" name="Druid" />
+</vocations>
+XML);
+        $this->app->instance(TfsVocationCatalog::class, new TfsVocationCatalog($this->vocationXmlPath));
         config()->set('database.connections.game', [
             'driver' => 'sqlite',
             'database' => $this->gameDatabasePath,
@@ -42,7 +56,6 @@ class TfsGameDriverCharacterIntegrationTest extends TestCase
         config()->set('game-driver.driver', 'tfs');
         config()->set('game-driver.profile', 'nekiro-1.5-8.6');
         config()->set('game-driver.server_key', 'primary');
-        config()->set('tfs-game-driver.password_hash', 'sha1');
         DB::purge('game');
         $this->createAccountsTable();
         $this->createPlayersTable();
@@ -56,6 +69,10 @@ class TfsGameDriverCharacterIntegrationTest extends TestCase
             unlink($this->gameDatabasePath);
         }
 
+        if (isset($this->vocationXmlPath) && file_exists($this->vocationXmlPath)) {
+            unlink($this->vocationXmlPath);
+        }
+
         parent::tearDown();
     }
 
@@ -63,7 +80,7 @@ class TfsGameDriverCharacterIntegrationTest extends TestCase
     {
         $this->seedPlayer(1, 10, 'Visible Knight', lastLogin: 1_700_000_000, lastLogout: 1_700_000_100);
         $this->seedPlayer(2, 20, 'Hidden Knight', hideCharacter: 1);
-        $this->seedPlayer(3, 30, 'Deleted Knight', deleted: 1);
+        $this->seedPlayer(3, 30, 'Deleted God', deleted: 1, groupId: 6);
         $driver = app(ResolveActiveGameDriver::class)->resolve();
 
         $this->assertTrue($driver->descriptor()->supports(GameDriverCapability::CharacterBulkRead));
@@ -78,13 +95,17 @@ class TfsGameDriverCharacterIntegrationTest extends TestCase
         ));
         $this->assertSame('10', $first->characters[0]->externalAccountId);
         $this->assertSame('1000', $first->characters[0]->experience);
+        $this->assertSame('Warrior', $first->characters[0]->vocationName);
+        $this->assertSame('male', $first->characters[0]->sexKey);
         $this->assertEquals(new DateTimeImmutable('@1700000000'), $first->characters[0]->lastLoginAt);
         $this->assertTrue($first->characters[0]->visible);
+        $this->assertFalse($first->characters[0]->privileged);
         $this->assertFalse($first->characters[1]->visible);
 
         $second = $driver->readCharacterBulkBatch(new GameSyncCursorData('2'), 2);
         $this->assertTrue($second->complete);
         $this->assertFalse($second->characters[0]->visible);
+        $this->assertTrue($second->characters[0]->privileged);
     }
 
     public function test_schema_inspection_reports_missing_players_columns_without_raw_schema_details(): void
@@ -99,6 +120,19 @@ class TfsGameDriverCharacterIntegrationTest extends TestCase
 
         $this->assertFalse($result->compatible);
         $this->assertSame(['players.required_columns_missing'], $result->issueCodes);
+    }
+
+    public function test_nekiro_character_group_visibility_is_owned_by_the_profile(): void
+    {
+        $this->seedPlayer(1, 10, 'Senior Tutor', groupId: 3);
+        $this->seedPlayer(2, 20, 'Gamemaster', groupId: 4);
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameCharacterBulkReaderInterface::class, $driver);
+
+        $batch = $driver->readCharacterBulkBatch(null, 10);
+
+        $this->assertFalse($batch->characters[0]->privileged);
+        $this->assertTrue($batch->characters[1]->privileged);
     }
 
     public function test_schema_inspection_reports_a_missing_players_table_with_a_safe_code(): void
@@ -133,6 +167,8 @@ class TfsGameDriverCharacterIntegrationTest extends TestCase
         $this->assertSame('5', $character->external_character_id);
         $this->assertSame('500', $character->external_account_id);
         $this->assertSame('End To End Knight', $character->name);
+        $this->assertSame('Warrior', $character->vocation_name);
+        $this->assertFalse($character->privileged);
         $this->assertSame($result->runId, $character->last_sync_run_id);
     }
 
@@ -177,11 +213,12 @@ class TfsGameDriverCharacterIntegrationTest extends TestCase
         int $lastLogout = 0,
         int $hideCharacter = 0,
         int $deleted = 0,
+        int $groupId = 1,
     ): void {
         DB::connection('game')->table('players')->insert([
             'id' => $id,
             'name' => $name,
-            'group_id' => 1,
+            'group_id' => $groupId,
             'account_id' => $accountId,
             'level' => 10,
             'vocation' => 4,

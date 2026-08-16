@@ -57,6 +57,10 @@ class SeoPageSeeder extends Seeder
                 'route' => 'changelog.index',
                 'titles' => ['en' => 'Changelog', 'pl' => 'Lista zmian', 'br' => 'Alterações'],
             ],
+            'public.characters.index' => [
+                'route' => 'characters.index',
+                'titles' => ['en' => 'Character Search', 'pl' => 'Wyszukiwanie postaci', 'br' => 'Busca de personagens'],
+            ],
             'public.server-rules' => [
                 'route' => 'server.rules',
                 'titles' => ['en' => 'Server Rules', 'pl' => 'Regulamin serwera', 'br' => 'Regras do servidor'],

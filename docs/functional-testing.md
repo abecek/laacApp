@@ -408,6 +408,10 @@ intact but publish
 duplicate-ID, oversized, incomplete, dangling, or cyclic catalog must make schema inspection or synchronization fail
 closed without replacing the published model.
 
+As a package regression check, resolve two Nekiro drivers against different profile-scoped vocation XML paths and
+confirm each keeps its own labels after both instances exist. Cached XML and aliases must not leak between resolved
+driver graphs.
+
 Before the publishing command, confirm the dry run reports the expected read/create/update/missing counters while
 leaving `game_sync_runs`, `game_sync_checkpoints`, `game_character_sync_staging_rows`, and `game_characters` unchanged.
 

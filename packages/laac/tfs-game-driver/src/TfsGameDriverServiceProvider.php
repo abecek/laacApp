@@ -10,11 +10,6 @@ use Illuminate\Support\ServiceProvider;
 
 final class TfsGameDriverServiceProvider extends ServiceProvider
 {
-    public function register(): void
-    {
-        $this->app->singleton(TfsVocationCatalog::class);
-    }
-
     /** Register the stable `tfs` key without accepting an implementation class from environment input. */
     public function boot(GameDriverRegistry $registry): void
     {
@@ -22,13 +17,20 @@ final class TfsGameDriverServiceProvider extends ServiceProvider
         $registry->register(
             'tfs',
             static function (string $profile) use ($container): TfsGameDriver {
-                if ($profile === TfsCharacterSchemaProfile::NEKIRO_1586) {
-                    $vocations = $container->make(TfsVocationCatalog::class);
-                    $aliases = $container->make(Repository::class)->get('game-vocations.public_aliases', []);
+                if ($profile === NekiroTfsCharacterSchemaProfile::KEY) {
+                    $configuration = $container->make(Repository::class);
+                    $prefix = 'game-vocations.profiles.'.$profile;
+                    $catalogPath = $configuration->get($prefix.'.catalog_path', '');
+                    $aliases = $configuration->get($prefix.'.public_aliases', []);
 
                     if (! is_array($aliases)) {
-                        $aliases = [];
+                        $aliases = ['invalid_configuration' => null];
                     }
+
+                    $vocations = new TfsVocationCatalog(is_string($catalogPath) ? $catalogPath : '');
+                    $schema = new NekiroTfsCharacterSchemaProfile;
+                    $publicVocations = new NekiroTfsPublicVocationPolicy($vocations, $aliases);
+                    $characterReader = new TfsCharacterBulkReader($schema, $publicVocations);
 
                     return new NekiroTfsGameDriver(
                         $profile,
@@ -36,8 +38,9 @@ final class TfsGameDriverServiceProvider extends ServiceProvider
                         new TfsWriteFailureClassifier,
                         new TfsAccountImportReader,
                         new TfsAccountIdentityPolicy,
-                        $vocations,
-                        new NekiroTfsPublicVocationPolicy($vocations, $aliases),
+                        $schema,
+                        $publicVocations,
+                        $characterReader,
                     );
                 }
 

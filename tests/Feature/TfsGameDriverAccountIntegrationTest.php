@@ -23,7 +23,6 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Laac\TfsGameDriver\TfsVocationCatalog;
 use Tests\TestCase;
 
 class TfsGameDriverAccountIntegrationTest extends TestCase
@@ -46,7 +45,7 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
             $this->vocationXmlPath,
             '<vocations><vocation id="0" name="None" fromvoc="0"/></vocations>',
         );
-        $this->app->instance(TfsVocationCatalog::class, new TfsVocationCatalog($this->vocationXmlPath));
+        config()->set('game-vocations.profiles.nekiro-1.5-8.6.catalog_path', $this->vocationXmlPath);
 
         $connection = [
             'driver' => 'sqlite',

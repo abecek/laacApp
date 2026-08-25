@@ -88,6 +88,12 @@ The official TFS package declares `characters.read.bulk` only for the verified `
 `deleted`, `deletion`, and `hide_char` into source visibility. Other TFS profiles keep their account capabilities but
 do not claim character support until their schemas and semantics are inventoried.
 
+The package's bulk reader depends only on character-schema and public-vocation contracts. The concrete Nekiro profile
+owns its columns, visibility rules, group privilege boundary, sex mapping, and vocation presentation policy. Driver
+resolution builds a fresh object graph from `game-vocations.profiles.<profile>` rather than sharing a global vocation
+catalog, so cached XML and aliases remain isolated between resolved profile instances. A future multi-world registry
+must add world context to driver resolution before assigning different catalogs to worlds using the same profile.
+
 ## Public Character Reads
 
 The public character catalog reads only the published `app.game_characters` projection. It never opens the game

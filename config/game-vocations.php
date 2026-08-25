@@ -21,6 +21,13 @@ foreach (explode(',', (string) env('TFS_PUBLIC_VOCATION_ALIASES', '')) as $mappi
 }
 
 return [
-    // Optional source vocation ID => public target vocation ID mappings, for example "20:12,21:12".
-    'public_aliases' => $aliases,
+    'profiles' => [
+        'nekiro-1.5-8.6' => [
+            'catalog_path' => storage_path(
+                'app/private/game-drivers/tfs/nekiro-1.5-8.6/vocations.xml',
+            ),
+            // Optional source ID => public target ID mappings, for example "20:12,21:12".
+            'public_aliases' => $aliases,
+        ],
+    ],
 ];

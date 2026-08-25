@@ -29,8 +29,9 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements GameCh
         TfsWriteFailureClassifier $failureClassifier,
         TfsAccountImportReader $importReader,
         TfsAccountIdentityPolicy $identityPolicy,
-        private TfsVocationCatalog $vocations,
-        private NekiroTfsPublicVocationPolicy $publicVocations,
+        private TfsCharacterSchemaProfileInterface $characterSchema,
+        private TfsPublicVocationPolicyInterface $publicVocations,
+        private TfsCharacterBulkReader $characterReader,
     ) {
         parent::__construct($configuredProfile, $container, $failureClassifier, $importReader, $identityPolicy);
     }
@@ -54,10 +55,7 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements GameCh
         ?GameSyncCursorData $cursor,
         int $limit,
     ): GameCharacterBatchData {
-        $this->publicVocations->ensureIsValid();
-
-        return (new TfsCharacterBulkReader($this->publicVocations))
-            ->read($this->readConnection(), $cursor, $limit);
+        return $this->characterReader->read($this->readConnection(), $cursor, $limit);
     }
 
     /** Inspect both account and player tables because this profile advertises both contracts. */
@@ -69,7 +67,7 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements GameCh
             $schema = $this->readConnection()->getSchemaBuilder();
             $hasPlayers = $schema->hasTable('players');
             $columns = $hasPlayers ? $schema->getColumnListing('players') : [];
-            $missing = array_values(array_diff(TfsCharacterSchemaProfile::requiredColumns(), $columns));
+            $missing = array_values(array_diff($this->characterSchema->requiredColumns(), $columns));
             sort($columns);
             $issues = $accountResult->issueCodes;
 
@@ -80,7 +78,6 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements GameCh
             }
 
             try {
-                $this->vocations->ensureIsValid();
                 $this->publicVocations->ensureIsValid();
             } catch (GameDriverOperationException) {
                 $issues[] = 'vocations.file_invalid';

@@ -8,7 +8,7 @@ use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameDriver\GameDriverFailureCategory;
 
 /** Apply optional operator aliases without changing engine-owned vocation semantics. */
-final readonly class NekiroTfsPublicVocationPolicy
+final readonly class NekiroTfsPublicVocationPolicy implements TfsPublicVocationPolicyInterface
 {
     /** @param array<int|string, mixed> $aliases */
     public function __construct(
@@ -32,6 +32,8 @@ final readonly class NekiroTfsPublicVocationPolicy
     /** Fail schema inspection when an operator alias is malformed or references an unknown vocation. */
     public function ensureIsValid(): void
     {
+        $this->catalog->ensureIsValid();
+
         foreach ($this->aliases as $sourceKey => $targetKey) {
             $sourceKey = is_int($sourceKey) ? (string) $sourceKey : $sourceKey;
 

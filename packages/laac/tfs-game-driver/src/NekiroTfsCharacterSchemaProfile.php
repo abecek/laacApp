@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Laac\TfsGameDriver;
 
-final class TfsCharacterSchemaProfile
+/** Define the verified Nekiro 1.5/8.6 players schema and its public value semantics. */
+final readonly class NekiroTfsCharacterSchemaProfile implements TfsCharacterSchemaProfileInterface
 {
-    public const string NEKIRO_1586 = 'nekiro-1.5-8.6';
+    public const string KEY = 'nekiro-1.5-8.6';
 
     /** Standard Nekiro groups without staff access. */
     public const array DEFAULT_PUBLIC_GROUP_IDS = [1, 2, 3];
 
-    /** @return list<string> */
-    public static function requiredColumns(): array
+    public function requiredColumns(): array
     {
         return [
             'id',
@@ -32,19 +32,27 @@ final class TfsCharacterSchemaProfile
     }
 
     /** Return the exact allowlist used by the read-only character sweep. */
-    public static function readColumns(): array
+    public function readColumns(): array
     {
-        return self::requiredColumns();
+        return $this->requiredColumns();
+    }
+
+    /** Combine every verified Nekiro source-visibility marker. */
+    public function isVisible(object $row): bool
+    {
+        return (int) ($row->deleted ?? 0) === 0
+            && (int) ($row->deletion ?? 0) === 0
+            && (int) ($row->hide_char ?? 0) === 0;
     }
 
     /** Treat every group outside the profile-owned public allowlist as staff. */
-    public static function isPrivileged(int $groupId): bool
+    public function isPrivileged(int $groupId): bool
     {
         return ! in_array($groupId, self::DEFAULT_PUBLIC_GROUP_IDS, true);
     }
 
     /** Normalize Nekiro's numeric sex values into the driver-neutral read-model vocabulary. */
-    public static function sexKey(int $sex): string
+    public function sexKey(int $sex): string
     {
         return match ($sex) {
             0 => 'female',

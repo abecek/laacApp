@@ -12,14 +12,12 @@ use DOMElement;
 /** Load the server-owned vocation labels without exposing its XML through the public filesystem. */
 final class TfsVocationCatalog
 {
-    public const string DEFAULT_RELATIVE_PATH = 'game-drivers/tfs/nekiro-1.5-8.6/vocations.xml';
-
     private const int MAXIMUM_BYTES = 1_048_576;
 
     /** @var array<string, TfsVocationDefinition>|null */
     private ?array $definitions = null;
 
-    public function __construct(private readonly ?string $path = null) {}
+    public function __construct(private readonly string $path) {}
 
     public function nameFor(string $vocationKey): string
     {
@@ -80,8 +78,7 @@ final class TfsVocationCatalog
 
     private function contents(): string
     {
-        $path = $this->path ?? storage_path('app/private/'.self::DEFAULT_RELATIVE_PATH);
-        $xml = is_file($path) ? file_get_contents($path) : false;
+        $xml = is_file($this->path) ? file_get_contents($this->path) : false;
 
         if (! is_string($xml) || $xml === '' || strlen($xml) > self::MAXIMUM_BYTES) {
             $this->invalidCatalog('The private TFS vocation XML is missing or exceeds the size limit.');

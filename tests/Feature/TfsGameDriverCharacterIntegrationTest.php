@@ -18,7 +18,6 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Laac\TfsGameDriver\TfsVocationCatalog;
 use Tests\TestCase;
 
 class TfsGameDriverCharacterIntegrationTest extends TestCase
@@ -50,7 +49,6 @@ class TfsGameDriverCharacterIntegrationTest extends TestCase
     <vocation id="23" name="Cobra Form Druid" fromvoc="23" />
 </vocations>
 XML);
-        $this->app->instance(TfsVocationCatalog::class, new TfsVocationCatalog($this->vocationXmlPath));
         config()->set('database.connections.game', [
             'driver' => 'sqlite',
             'database' => $this->gameDatabasePath,
@@ -60,7 +58,11 @@ XML);
         config()->set('game-driver.driver', 'tfs');
         config()->set('game-driver.profile', 'nekiro-1.5-8.6');
         config()->set('game-driver.server_key', 'primary');
-        config()->set('game-vocations.public_aliases', ['20' => '12', '21' => '12', '23' => '12']);
+        config()->set('game-vocations.profiles.nekiro-1.5-8.6.catalog_path', $this->vocationXmlPath);
+        config()->set(
+            'game-vocations.profiles.nekiro-1.5-8.6.public_aliases',
+            ['20' => '12', '21' => '12', '23' => '12'],
+        );
         DB::purge('game');
         $this->createAccountsTable();
         $this->createPlayersTable();
@@ -151,6 +153,39 @@ XML);
         $this->assertSame('None', $character->vocationName);
         $this->assertSame('0', $character->vocationGroupKey);
         $this->assertSame('None', $character->vocationGroupName);
+    }
+
+    public function test_each_resolved_driver_uses_its_own_profile_scoped_vocation_catalog(): void
+    {
+        $this->seedPlayer(1, 100, 'Profile Scoped Warrior', vocation: 4);
+        $firstDriver = app(ResolveActiveGameDriver::class)->resolve();
+        $secondPath = tempnam(sys_get_temp_dir(), 'laac-tfs-vocations-second-');
+        $this->assertIsString($secondPath);
+
+        try {
+            file_put_contents(
+                $secondPath,
+                '<vocations><vocation id="4" name="Knight" fromvoc="4"/></vocations>',
+            );
+            config()->set('game-vocations.profiles.nekiro-1.5-8.6.catalog_path', $secondPath);
+            config()->set('game-vocations.profiles.nekiro-1.5-8.6.public_aliases', []);
+            $secondDriver = app(ResolveActiveGameDriver::class)->resolve();
+            $this->assertInstanceOf(GameCharacterBulkReaderInterface::class, $firstDriver);
+            $this->assertInstanceOf(GameCharacterBulkReaderInterface::class, $secondDriver);
+
+            $this->assertSame(
+                'Warrior',
+                $firstDriver->readCharacterBulkBatch(null, 10)->characters[0]->vocationName,
+            );
+            $this->assertSame(
+                'Knight',
+                $secondDriver->readCharacterBulkBatch(null, 10)->characters[0]->vocationName,
+            );
+        } finally {
+            if (file_exists($secondPath)) {
+                unlink($secondPath);
+            }
+        }
     }
 
     public function test_schema_inspection_reports_missing_players_columns_without_raw_schema_details(): void

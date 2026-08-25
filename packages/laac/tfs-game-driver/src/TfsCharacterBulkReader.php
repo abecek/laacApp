@@ -18,7 +18,8 @@ use Throwable;
 final readonly class TfsCharacterBulkReader
 {
     public function __construct(
-        private NekiroTfsPublicVocationPolicy $publicVocations,
+        private TfsCharacterSchemaProfileInterface $schema,
+        private TfsPublicVocationPolicyInterface $publicVocations,
     ) {}
 
     /** Read one bounded keyset page without selecting credentials or engine-private character state. */
@@ -27,11 +28,12 @@ final readonly class TfsCharacterBulkReader
         ?GameSyncCursorData $cursor,
         int $limit,
     ): GameCharacterBatchData {
+        $this->publicVocations->ensureIsValid();
         $afterId = $this->cursorCharacterId($cursor);
 
         try {
             $rows = $connection->table('players')
-                ->select(TfsCharacterSchemaProfile::readColumns())
+                ->select($this->schema->readColumns())
                 ->when($afterId !== null, fn (Builder $query): Builder => $query->where('id', '>', $afterId))
                 ->orderBy('id')
                 ->limit($limit)
@@ -80,11 +82,9 @@ final readonly class TfsCharacterBulkReader
             level: (int) ($row->level ?? -1),
             experience: (string) ($row->experience ?? ''),
             vocationKey: (string) ($row->vocation ?? ''),
-            sexKey: TfsCharacterSchemaProfile::sexKey((int) ($row->sex ?? -1)),
-            visible: (int) ($row->deleted ?? 0) === 0
-                && (int) ($row->deletion ?? 0) === 0
-                && (int) ($row->hide_char ?? 0) === 0,
-            privileged: TfsCharacterSchemaProfile::isPrivileged((int) ($row->group_id ?? 0)),
+            sexKey: $this->schema->sexKey((int) ($row->sex ?? -1)),
+            visible: $this->schema->isVisible($row),
+            privileged: $this->schema->isPrivileged((int) ($row->group_id ?? 0)),
             lastLoginAt: $this->timestamp((int) ($row->lastlogin ?? 0)),
             lastLogoutAt: $this->timestamp((int) ($row->lastlogout ?? 0)),
             vocationName: $publicVocation->name,

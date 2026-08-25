@@ -26,6 +26,12 @@ allowlist of `1`, `2`, and `3`; every other value is mapped as a privileged staf
 different group semantics requires a separate explicit driver profile. Skills, equipment, online state, and delta
 synchronization are not part of this mapping.
 
+`TfsCharacterBulkReader` depends on package contracts for character-schema semantics and public vocation
+presentation. `NekiroTfsCharacterSchemaProfile` and `NekiroTfsPublicVocationPolicy` supply the verified implementation;
+new TFS variants must add their own explicit profile implementation instead of adding conditionals to the reader.
+Every resolved Nekiro driver receives a fresh profile-scoped catalog and policy graph, preventing cached XML or alias
+configuration from being shared across resolved drivers.
+
 The reader normalizes `players.sex` values `0` and `1` to the driver-neutral keys `female` and `male`; other values map
 to `unknown`. LAAC localizes those keys at presentation time instead of exposing engine integers.
 

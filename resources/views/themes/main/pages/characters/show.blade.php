@@ -11,7 +11,7 @@
     @include('themes.main.partials.content.section-header', [
         'eyebrow' => null,
         'title' => $character->name,
-        'description' => __('Public character information from the latest successful synchronization.'),
+        'description' => null,
     ])
 
     <dl class="grid gap-4 rounded border border-stone-700 bg-stone-900/80 p-5 sm:grid-cols-2">

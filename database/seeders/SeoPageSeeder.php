@@ -59,7 +59,15 @@ class SeoPageSeeder extends Seeder
             ],
             'public.characters.index' => [
                 'route' => 'characters.index',
-                'titles' => ['en' => 'Character Search', 'pl' => 'Wyszukiwanie postaci', 'br' => 'Busca de personagens'],
+                'titles' => [
+                    'en' => 'Character Search',
+                    'pl' => 'Wyszukiwanie postaci',
+                    'br' => 'Busca de personagens',
+                ],
+            ],
+            'public.characters.highscores' => [
+                'route' => 'characters.highscores',
+                'titles' => ['en' => 'Highscores', 'pl' => 'Rankingi', 'br' => 'Ranking'],
             ],
             'public.server-rules' => [
                 'route' => 'server.rules',

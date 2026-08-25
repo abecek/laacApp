@@ -399,9 +399,11 @@ states may fail the run or silently claim LAAC ownership.
 Confirm that `vocation_key` retains the numeric source value. For ordinary vocations, `vocation_name` matches the
 corresponding XML name while `vocation_group_key` and `vocation_group_name` identify the transitive `fromvoc` root.
 Test a classic promotion, a fifth base vocation, and non-contiguous custom IDs; no mapping may depend on a fixed number
-of vocations or identifier interval.
+of vocations or identifier interval. Also synchronize vocation `0` from the reference catalog and confirm its `None`
+label and group are retained for a character that has not left Rookgaard.
 
-For the active custom catalog, verify that source vocation keys `20`, `21`, and `23` remain intact but publish
+When the active deployment sets `TFS_PUBLIC_VOCATION_ALIASES=20:12,21:12,23:12`, verify that those source keys remain
+intact but publish
 `vocation_name = Druid`, `vocation_group_key = 12`, and `vocation_group_name = Druid`. A missing, malformed,
 duplicate-ID, oversized, incomplete, dangling, or cyclic catalog must make schema inspection or synchronization fail
 closed without replacing the published model.
@@ -447,6 +449,26 @@ on a representative prefix query and confirm `game_characters_public_search_idx`
 Finally lower the guest limit to one in a disposable environment, perform two valid searches from the same source, and
 confirm the second receives a bounded retry message. A different source remains usable. Restore the default 60/minute
 guest and 120/minute authenticated limits; normal browsing of 10–20 names must not be impeded.
+
+### GA-18. Public character highscores
+
+Complete GA-16, then open `/highscores`, `/pl/highscores`, and `/br/highscores`. The single-world route and page must
+not expose a world key or selector. Confirm the base route is canonical and present in the sitemap, while `vocation`,
+`per_page`, and `page` variants are noindex and those safe parameters survive locale switching.
+
+Create eligible characters with different levels and equal-level ties. The table must show only position, character,
+vocation, and level. Confirm descending level order, then hidden descending experience, normalized name, and external
+ID; experience itself must not appear. Hidden, privileged, and source-missing characters and rows from another world
+must remain absent regardless of account link or reconstruction state.
+
+Verify All plus each published XML-derived vocation group. Promotions appear under their base group, an additional
+Monk/Exalted Monk chain works without code changes, configured technical aliases collapse into their target group, and
+the `None` group with key `0` remains selectable for Rookgaard characters. Unknown, oversized, and injection-shaped
+filter values must fail closed and remain bound query values.
+
+Test 25, 50, and 100 rows per page, with 50 as the default. Pagination must preserve filters and page size, positions
+must continue at 51 on the second default page, and changing either filter or size must reset to page one. Use MariaDB
+`EXPLAIN` for filtered and unfiltered rankings and confirm the public highscore indexes are available to the optimizer.
 
 ### Additional regressions discovered during the run
 

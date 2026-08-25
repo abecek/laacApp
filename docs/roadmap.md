@@ -5,9 +5,10 @@ milestone's required inventory and design review.
 
 ## 10.2.3 — Character Highscores
 
-Build paginated level and experience rankings on the public character eligibility boundary. Filters and ordering must
-remain internally server-scoped, deterministic, indexed, and independent from the game database. The single-world UI
-must not expose a redundant world selector or URL parameter.
+Implemented a paginated level ranking on the public character eligibility boundary. It uses hidden experience and
+stable character fields only as tie-breakers, supports driver-resolved vocation groups and 25/50/100-row pages, and
+reads exclusively from the indexed application read model. The single-world UI exposes no redundant world selector
+or URL parameter. Filtered and paginated variants remain noindex while the base localized route is canonical.
 
 ## 10.2.4 — Online Character Snapshots
 

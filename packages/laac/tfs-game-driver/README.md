@@ -36,13 +36,15 @@ private, non-web-accessible application path before schema inspection or charact
 storage/app/private/game-drivers/tfs/nekiro-1.5-8.6/vocations.xml
 ```
 
+The similarly named `vocations_original.xml` may be retained as an operator reference, but the driver never reads it.
+
 The driver accepts only a bounded XML document without a document type declaration. It requires unique non-negative
 vocation IDs, non-empty names, and valid `fromvoc` references. Promotion chains resolve transitively to a
 self-referencing root, while dangling references and cycles fail closed. This supports classic promotions, additional
-base vocations such as Monk, and non-contiguous custom IDs without a fixed vocation count.
+base vocations such as Monk, non-contiguous custom IDs, and vocation `0` for characters without a chosen vocation.
 
-`NekiroTfsPublicVocationPolicy` is the explicit installation customization point for technical source vocations. The
-active mapping presents Druid form IDs `20`, `21`, and `23` as Druid `12` while retaining their original source keys.
+Open-source defaults contain no installation-specific aliases. Operators may configure technical source vocations with
+`TFS_PUBLIC_VOCATION_ALIASES`, for example `20:12,21:12,23:12`; every source and target ID must exist in the active XML.
 The resolved public name and filter group are published into LAAC's read model, so public requests never parse the XML.
 After replacing the file or changing aliases, run a complete character synchronization to refresh those snapshots.
 

@@ -41,6 +41,35 @@ final readonly class PublicCharacterConfiguration
         return $this->integer('game-characters.search.rate_limit_decay_seconds', 1, 3_600);
     }
 
+    public function highscoreResultsPerPage(): int
+    {
+        return $this->integer('game-characters.highscores.default_results_per_page', 1, 100);
+    }
+
+    /** @return list<int> */
+    public function highscoreResultsPerPageOptions(): array
+    {
+        $options = $this->config->get('game-characters.highscores.allowed_results_per_page', []);
+
+        if (! is_array($options) || $options === []) {
+            throw new InvalidArgumentException('At least one highscore page-size option must be configured.');
+        }
+
+        $validated = [];
+
+        foreach ($options as $option) {
+            $value = filter_var($option, FILTER_VALIDATE_INT);
+
+            if (! is_int($value) || $value < 1 || $value > 100 || in_array($value, $validated, true)) {
+                throw new InvalidArgumentException('Highscore page-size options must be unique integers up to 100.');
+            }
+
+            $validated[] = $value;
+        }
+
+        return $validated;
+    }
+
     /** Validate relational bounds in addition to each scalar setting. */
     public function ensureIsValid(): void
     {
@@ -52,6 +81,10 @@ final readonly class PublicCharacterConfiguration
         $this->guestRateLimit();
         $this->authenticatedRateLimit();
         $this->rateLimitDecaySeconds();
+
+        if (! in_array($this->highscoreResultsPerPage(), $this->highscoreResultsPerPageOptions(), true)) {
+            throw new InvalidArgumentException('The default highscore page size must be one of the allowed options.');
+        }
     }
 
     private function integer(string $key, int $minimum, int $maximum): int

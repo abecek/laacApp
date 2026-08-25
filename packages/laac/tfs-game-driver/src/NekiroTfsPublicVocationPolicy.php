@@ -4,35 +4,50 @@ declare(strict_types=1);
 
 namespace Laac\TfsGameDriver;
 
-/** Apply public aliases used by the verified Nekiro deployment without changing engine-owned vocation semantics. */
+use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Domain\GameDriver\GameDriverFailureCategory;
+
+/** Apply optional operator aliases without changing engine-owned vocation semantics. */
 final readonly class NekiroTfsPublicVocationPolicy
 {
-    public function __construct(private TfsVocationCatalog $catalog) {}
+    /** @param array<int|string, mixed> $aliases */
+    public function __construct(
+        private TfsVocationCatalog $catalog,
+        private array $aliases = [],
+    ) {}
 
     /** Resolve the public label and filter group while retaining the source key in the character DTO. */
     public function presentationFor(string $sourceKey): TfsVocationDefinition
     {
         $source = $this->catalog->definitionFor($sourceKey);
-        $aliasTargetKey = $this->aliasTargetKey($source->key);
+        $aliasTargetKey = $this->aliases[$source->key] ?? null;
 
         if ($aliasTargetKey === null) {
             return $source;
         }
 
-        return $this->catalog->definitionFor($aliasTargetKey);
+        return $this->catalog->definitionFor((string) $aliasTargetKey);
     }
 
-    /**
-     * Keep installation-specific technical vocation aliases in one explicit customization point.
-     *
-     * The active OTS stores temporary Druid forms as independent engine vocations. They remain distinct source facts,
-     * but the portal presents and filters them as Druid. Add future technical aliases here by source and target ID.
-     */
-    private function aliasTargetKey(string $sourceKey): ?string
+    /** Fail schema inspection when an operator alias is malformed or references an unknown vocation. */
+    public function ensureIsValid(): void
     {
-        return match ($sourceKey) {
-            '20', '21', '23' => '12',
-            default => null,
-        };
+        foreach ($this->aliases as $sourceKey => $targetKey) {
+            $sourceKey = is_int($sourceKey) ? (string) $sourceKey : $sourceKey;
+
+            if (! is_string($sourceKey)
+                || (! is_string($targetKey) && ! is_int($targetKey))
+                || preg_match('/^(0|[1-9][0-9]{0,9})$/', $sourceKey) !== 1
+                || preg_match('/^(0|[1-9][0-9]{0,9})$/', (string) $targetKey) !== 1
+            ) {
+                throw new GameDriverOperationException(
+                    GameDriverFailureCategory::ConfigurationInvalid,
+                    'The TFS public vocation aliases are invalid.',
+                );
+            }
+
+            $this->catalog->definitionFor($sourceKey);
+            $this->catalog->definitionFor((string) $targetKey);
+        }
     }
 }

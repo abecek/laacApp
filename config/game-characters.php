@@ -11,4 +11,8 @@ return [
         'authenticated_rate_limit' => env('GAME_CHARACTER_SEARCH_AUTH_RATE_LIMIT_PER_MINUTE', 120),
         'rate_limit_decay_seconds' => env('GAME_CHARACTER_SEARCH_RATE_LIMIT_DECAY_SECONDS', 60),
     ],
+    'highscores' => [
+        'default_results_per_page' => env('GAME_CHARACTER_HIGHSCORES_RESULTS_PER_PAGE', 50),
+        'allowed_results_per_page' => [25, 50, 100],
+    ],
 ];

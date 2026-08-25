@@ -179,6 +179,8 @@ GAME_CHARACTER_SEARCH_RESULTS_PER_PAGE=20
 GAME_CHARACTER_SEARCH_GUEST_RATE_LIMIT_PER_MINUTE=60
 GAME_CHARACTER_SEARCH_AUTH_RATE_LIMIT_PER_MINUTE=120
 GAME_CHARACTER_SEARCH_RATE_LIMIT_DECAY_SECONDS=60
+GAME_CHARACTER_HIGHSCORES_RESULTS_PER_PAGE=50
+TFS_PUBLIC_VOCATION_ALIASES=
 ```
 
 `GAME_WORLD_PUBLIC` must remain `true` in this single-world release; it is not a catalog feature flag. Disabling the
@@ -188,11 +190,16 @@ The bundled Nekiro profile treats `players.group_id` values 1, 2, and 3 as publi
 staff. Confirm that mapping against the server's `groups.xml` before enabling character synchronization. A different
 mapping requires a dedicated driver profile rather than an environment override.
 
-The synchronization resolves numeric `players.vocation` values and transitive promotion groups against the private
-`vocations.xml`. It stores the source key plus public name and group snapshots in the read model. The profile-owned
-`NekiroTfsPublicVocationPolicy` maps installation-specific technical Druid forms `20`, `21`, and `23` to the public
-Druid identity `12`; edit that policy when the deployment's technical aliases change. After replacing the XML or
-changing aliases, run a complete bulk synchronization before expecting public data to change.
+The operator must copy the active game server's `data/XML/vocations.xml` to
+`storage/app/private/game-drivers/tfs/nekiro-1.5-8.6/vocations.xml`. A local `vocations_original.xml`, if retained, is
+only an operator reference and is never read at runtime. Synchronization stores the source key plus the XML-derived
+public name and transitive `fromvoc` group snapshots in the read model. Vocation `0` is valid and represents a
+character that has not selected a vocation yet, commonly on Rookgaard.
+
+Open-source defaults contain no server-specific aliases. An operator whose engine exposes technical vocations may set
+comma-separated source-to-public mappings such as `TFS_PUBLIC_VOCATION_ALIASES=20:12,21:12,23:12`. Both IDs must exist
+in the active XML. After replacing the XML or changing aliases, run a complete bulk synchronization before expecting
+public search, profiles, vocation filters, or highscores to change.
 
 `GAME_SERVER_KEY` remains both the current runtime server identifier and the internal default world key. Public detail
 URLs use `/characters/{characterName}`. The registry is multi-world-shaped, but public routing, driver resolution,

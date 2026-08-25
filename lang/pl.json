@@ -149,7 +149,6 @@
     "No publicly available characters matched this search.": "Nie znaleziono publicznie dostępnych postaci.",
     "Level :level": "Poziom :level",
     "Back to character search": "Wróć do wyszukiwania postaci",
-    "Public character information from the latest successful synchronization.": "Publiczne dane postaci z ostatniej poprawnej synchronizacji.",
     "Level": "Poziom",
     "Experience": "Doświadczenie",
     "Vocation": "Profesja",
@@ -159,5 +158,11 @@
     "Male": "Mężczyzna",
     "Never": "Nigdy",
     "Unknown": "Brak danych",
-    ":character on :world": ":character — :world"
+    ":character on :world": ":character — :world",
+    "Compare the highest-level publicly available characters.": "Porównaj publicznie dostępne postacie o najwyższych poziomach.",
+    "All vocations": "Wszystkie profesje",
+    "Results per page": "Wyników na stronę",
+    "Position": "Pozycja",
+    "Character": "Postać",
+    "No publicly available characters matched these filters.": "Brak publicznie dostępnych postaci dla wybranych filtrów."
 }

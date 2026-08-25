@@ -51,6 +51,7 @@ use App\Http\Controllers\Public\Content\PublicHomeController;
 use App\Http\Controllers\Public\Content\PublicNewsIndexController;
 use App\Http\Controllers\Public\Content\PublicNewsShowController;
 use App\Http\Controllers\Public\Content\PublicRobotsController;
+use App\Http\Controllers\Public\GameCharacter\PublicCharacterHighscoresController;
 use App\Http\Controllers\Public\GameCharacter\PublicCharacterIndexController;
 use App\Http\Controllers\Public\GameCharacter\PublicCharacterShowController;
 use App\Http\Controllers\Public\Localization\PublicLocaleSwitchController;
@@ -106,6 +107,8 @@ $registerPublicRoutes = static function (): void {
         ->name('changelog.show');
     Route::get('/characters', PublicCharacterIndexController::class)
         ->name('characters.index');
+    Route::get('/highscores', PublicCharacterHighscoresController::class)
+        ->name('characters.highscores');
     // Multi-world must introduce an explicit world-aware route here before a second runtime world is enabled.
     Route::get('/characters/{characterName}', PublicCharacterShowController::class)
         ->where('characterName', '[^/]+')

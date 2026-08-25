@@ -47,7 +47,7 @@ final readonly class PublicLocalizedUrlGenerator
     }
 
     /**
-     * Generate a public named route with the canonical prefix for a locale.
+     * Generate a public-named route with the canonical prefix for a locale.
      *
      * @param  array<int|string, mixed>  $parameters
      * @param  array<string, mixed>  $query
@@ -117,7 +117,11 @@ final readonly class PublicLocalizedUrlGenerator
             $query['page'] = (int) $page;
         }
 
-        return [...$query, ...$this->characterSearchQuery($request)];
+        return [
+            ...$query,
+            ...$this->characterSearchQuery($request),
+            ...$this->characterHighscoreQuery($request),
+        ];
     }
 
     /** @return array<string, string> */
@@ -132,6 +136,28 @@ final readonly class PublicLocalizedUrlGenerator
 
         if (is_string($characterQuery) && mb_strlen($characterQuery) <= 64) {
             $query['q'] = $characterQuery;
+        }
+
+        return $query;
+    }
+
+    /** @return array<string, int|string> */
+    private function characterHighscoreQuery(Request $request): array
+    {
+        if ($this->requestRouteName($request) !== 'characters.highscores') {
+            return [];
+        }
+
+        $query = [];
+        $vocation = $request->query('vocation');
+        $perPage = $request->query('per_page');
+
+        if (is_string($vocation) && preg_match('/^[a-zA-Z0-9._-]{1,64}$/', $vocation) === 1) {
+            $query['vocation'] = $vocation;
+        }
+
+        if ($this->isPositiveInteger($perPage) && in_array((int) $perPage, [25, 50, 100], true)) {
+            $query['per_page'] = (int) $perPage;
         }
 
         return $query;

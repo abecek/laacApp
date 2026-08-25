@@ -108,11 +108,16 @@ For this profile, the package resolves numeric `players.vocation` values through
 public filter group. This supports classic promotions, additional base vocations such as Monk, and arbitrary custom
 IDs without assuming a fixed vocation count or identifier interval.
 
-`NekiroTfsPublicVocationPolicy` is the profile-owned customization point for engine-only vocations that should use
-another public identity. The active deployment maps technical Druid forms `20`, `21`, and `23` to Druid `12`; their
-source keys remain unchanged while their public name and group become Druid. Public requests consume only these
-published snapshots and never parse package files. Replacing the XML or changing the policy requires a complete bulk
-synchronization.
+The operator must provide that file at
+`storage/app/private/game-drivers/tfs/nekiro-1.5-8.6/vocations.xml`; `vocations_original.xml` is a reference only.
+Vocation `0` is accepted like every other XML-defined vocation, allowing Rookgaard characters to remain visible and
+filterable. Optional `TFS_PUBLIC_VOCATION_ALIASES` mappings handle engine-only technical forms without hardcoding one
+OTS's IDs in the open-source package. Public requests consume only published snapshots and never parse XML. Replacing
+the XML or changing aliases requires a complete bulk synchronization.
+
+Public highscores use the same eligibility boundary and application projection. The level ranking orders by level,
+then hidden experience, normalized name, and external ID. It supports XML-derived vocation-group filters and bounded
+25/50/100-row pagination through indexes scoped by server, visibility, privilege, and source availability.
 
 The `PublicGameWorldRegistry` internally maps the single public world to `GAME_SERVER_KEY`, but the current public URL
 deliberately stays `/characters/{characterName}` without a redundant world segment or query parameter. Multi-world

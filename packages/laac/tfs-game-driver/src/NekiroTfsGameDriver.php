@@ -54,6 +54,8 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements GameCh
         ?GameSyncCursorData $cursor,
         int $limit,
     ): GameCharacterBatchData {
+        $this->publicVocations->ensureIsValid();
+
         return (new TfsCharacterBulkReader($this->publicVocations))
             ->read($this->readConnection(), $cursor, $limit);
     }
@@ -79,6 +81,7 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements GameCh
 
             try {
                 $this->vocations->ensureIsValid();
+                $this->publicVocations->ensureIsValid();
             } catch (GameDriverOperationException) {
                 $issues[] = 'vocations.file_invalid';
             }

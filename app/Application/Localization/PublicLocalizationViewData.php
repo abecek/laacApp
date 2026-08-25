@@ -184,6 +184,10 @@ final readonly class PublicLocalizationViewData
         $routeName = $this->baseRouteName($request);
         $indexableRoutes = $this->config->get('public-localization.indexable_routes', []);
 
+        if ($routeName === 'characters.highscores' && $request->query() !== []) {
+            return false;
+        }
+
         return is_string($routeName)
             && is_array($indexableRoutes)
             && in_array($routeName, $indexableRoutes, true);

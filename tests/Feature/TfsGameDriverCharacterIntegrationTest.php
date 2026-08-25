@@ -42,6 +42,7 @@ class TfsGameDriverCharacterIntegrationTest extends TestCase
         file_put_contents($this->vocationXmlPath, <<<'XML'
 <?xml version="1.0" encoding="UTF-8"?>
 <vocations>
+    <vocation id="0" name="None" fromvoc="0" />
     <vocation id="4" name="Warrior" fromvoc="4" />
     <vocation id="12" name="Druid" fromvoc="12" />
     <vocation id="20" name="Werewolf Form Druid" fromvoc="20" />
@@ -59,6 +60,7 @@ XML);
         config()->set('game-driver.driver', 'tfs');
         config()->set('game-driver.profile', 'nekiro-1.5-8.6');
         config()->set('game-driver.server_key', 'primary');
+        config()->set('game-vocations.public_aliases', ['20' => '12', '21' => '12', '23' => '12']);
         DB::purge('game');
         $this->createAccountsTable();
         $this->createPlayersTable();
@@ -135,6 +137,20 @@ XML);
             'vocation_group_key' => '12',
             'vocation_group_name' => 'Druid',
         ]);
+    }
+
+    public function test_character_without_a_vocation_is_published_as_none(): void
+    {
+        $this->seedPlayer(1, 100, 'Rooker', vocation: 0);
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameCharacterBulkReaderInterface::class, $driver);
+
+        $character = $driver->readCharacterBulkBatch(null, 10)->characters[0];
+
+        $this->assertSame('0', $character->vocationKey);
+        $this->assertSame('None', $character->vocationName);
+        $this->assertSame('0', $character->vocationGroupKey);
+        $this->assertSame('None', $character->vocationGroupName);
     }
 
     public function test_schema_inspection_reports_missing_players_columns_without_raw_schema_details(): void

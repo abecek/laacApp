@@ -149,7 +149,6 @@
     "No publicly available characters matched this search.": "No publicly available characters matched this search.",
     "Level :level": "Level :level",
     "Back to character search": "Back to character search",
-    "Public character information from the latest successful synchronization.": "Public character information from the latest successful synchronization.",
     "Level": "Level",
     "Experience": "Experience",
     "Vocation": "Vocation",
@@ -159,5 +158,11 @@
     "Male": "Male",
     "Never": "Never",
     "Unknown": "Unknown",
-    ":character on :world": ":character on :world"
+    ":character on :world": ":character on :world",
+    "Compare the highest-level publicly available characters.": "Compare the highest-level publicly available characters.",
+    "All vocations": "All vocations",
+    "Results per page": "Results per page",
+    "Position": "Position",
+    "Character": "Character",
+    "No publicly available characters matched these filters.": "No publicly available characters matched these filters."
 }

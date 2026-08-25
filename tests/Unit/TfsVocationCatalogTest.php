@@ -61,6 +61,21 @@ XML);
         }
     }
 
+    public function test_it_accepts_the_zero_none_vocation_used_before_leaving_rookgaard(): void
+    {
+        $path = $this->xml('<vocations><vocation id="0" name="None" fromvoc="0"/></vocations>');
+
+        try {
+            $none = (new TfsVocationCatalog($path))->definitionFor('0');
+
+            $this->assertSame('None', $none->name);
+            $this->assertSame('0', $none->groupKey);
+            $this->assertSame('None', $none->groupName);
+        } finally {
+            unlink($path);
+        }
+    }
+
     public function test_nekiro_policy_presents_technical_druid_forms_as_druid(): void
     {
         $path = $this->xml(<<<'XML'
@@ -74,7 +89,11 @@ XML);
 
         try {
             $catalog = new TfsVocationCatalog($path);
-            $policy = new NekiroTfsPublicVocationPolicy($catalog);
+            $policy = new NekiroTfsPublicVocationPolicy($catalog, [
+                '20' => '12',
+                '21' => '12',
+                '23' => '12',
+            ]);
 
             foreach (['20', '21', '23'] as $sourceKey) {
                 $source = $catalog->definitionFor($sourceKey);
@@ -86,6 +105,26 @@ XML);
                 $this->assertSame('12', $public->groupKey);
                 $this->assertSame('Druid', $public->groupName);
             }
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function test_open_source_policy_does_not_alias_installation_specific_vocations_by_default(): void
+    {
+        $path = $this->xml(<<<'XML'
+<vocations>
+    <vocation id="12" name="Druid" fromvoc="12" />
+    <vocation id="20" name="Werewolf Form Druid" fromvoc="20" />
+</vocations>
+XML);
+
+        try {
+            $public = (new NekiroTfsPublicVocationPolicy(new TfsVocationCatalog($path)))
+                ->presentationFor('20');
+
+            $this->assertSame('Werewolf Form Druid', $public->name);
+            $this->assertSame('20', $public->groupKey);
         } finally {
             unlink($path);
         }

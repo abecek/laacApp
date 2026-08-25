@@ -6,7 +6,7 @@ namespace Tests\Unit;
 
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameDriver\GameDriverFailureCategory;
-use Laac\TfsGameDriver\NekiroTfsPublicVocationPolicy;
+use Laac\TfsGameDriver\Profiles\Nekiro\NekiroTfsPublicVocationPolicy;
 use Laac\TfsGameDriver\TfsVocationCatalog;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;

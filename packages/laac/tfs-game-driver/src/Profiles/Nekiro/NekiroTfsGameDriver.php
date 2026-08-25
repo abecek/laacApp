@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Laac\TfsGameDriver;
+namespace Laac\TfsGameDriver\Profiles\Nekiro;
 
 use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface;
 use App\Application\GameDriver\Data\GameCharacterBatchData;
@@ -13,6 +13,13 @@ use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverDescriptor;
 use App\Domain\GameDriver\GameDriverFailureCategory;
 use Illuminate\Contracts\Container\Container;
+use Laac\TfsGameDriver\TfsAccountIdentityPolicy;
+use Laac\TfsGameDriver\TfsAccountImportReader;
+use Laac\TfsGameDriver\TfsCharacterBulkReader;
+use Laac\TfsGameDriver\TfsCharacterSchemaProfileInterface;
+use Laac\TfsGameDriver\TfsGameDriver;
+use Laac\TfsGameDriver\TfsPublicVocationPolicyInterface;
+use Laac\TfsGameDriver\TfsWriteFailureClassifier;
 use Throwable;
 
 /**

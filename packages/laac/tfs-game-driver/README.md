@@ -27,8 +27,8 @@ different group semantics requires a separate explicit driver profile. Skills, e
 synchronization are not part of this mapping.
 
 `TfsCharacterBulkReader` depends on package contracts for character-schema semantics and public vocation
-presentation. `NekiroTfsCharacterSchemaProfile` and `NekiroTfsPublicVocationPolicy` supply the verified implementation;
-new TFS variants must add their own explicit profile implementation instead of adding conditionals to the reader.
+presentation. The classes under `src/Profiles/Nekiro` supply the verified implementation. New TFS variants must use a
+separate directory under `src/Profiles` and implement the contracts instead of adding conditionals to the reader.
 Every resolved Nekiro driver receives a fresh profile-scoped catalog and policy graph, preventing cached XML or alias
 configuration from being shared across resolved drivers.
 

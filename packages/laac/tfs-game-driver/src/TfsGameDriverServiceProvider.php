@@ -7,6 +7,9 @@ namespace Laac\TfsGameDriver;
 use App\Application\GameDriver\GameDriverRegistry;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\ServiceProvider;
+use Laac\TfsGameDriver\Profiles\Nekiro\NekiroTfsCharacterSchemaProfile;
+use Laac\TfsGameDriver\Profiles\Nekiro\NekiroTfsGameDriver;
+use Laac\TfsGameDriver\Profiles\Nekiro\NekiroTfsPublicVocationPolicy;
 
 final class TfsGameDriverServiceProvider extends ServiceProvider
 {

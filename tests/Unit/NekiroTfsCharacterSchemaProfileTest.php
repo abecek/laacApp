@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use Laac\TfsGameDriver\NekiroTfsCharacterSchemaProfile;
+use Laac\TfsGameDriver\Profiles\Nekiro\NekiroTfsCharacterSchemaProfile;
 use Laac\TfsGameDriver\TfsCharacterSchemaProfileInterface;
 use PHPUnit\Framework\TestCase;
 

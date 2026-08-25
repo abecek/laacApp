@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Laac\TfsGameDriver;
+namespace Laac\TfsGameDriver\Profiles\Nekiro;
 
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameDriver\GameDriverFailureCategory;
+use Laac\TfsGameDriver\TfsPublicVocationPolicyInterface;
+use Laac\TfsGameDriver\TfsVocationCatalog;
+use Laac\TfsGameDriver\TfsVocationDefinition;
 
 /** Apply optional operator aliases without changing engine-owned vocation semantics. */
 final readonly class NekiroTfsPublicVocationPolicy implements TfsPublicVocationPolicyInterface

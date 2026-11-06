@@ -7,9 +7,35 @@ namespace App\Application\GameCharacter;
 use Illuminate\Contracts\Config\Repository;
 use InvalidArgumentException;
 
+/**
+ * Keep validated public character settings together; public methods are configuration accessors and validation.
+ *
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ */
 final readonly class PublicCharacterConfiguration
 {
     public function __construct(private Repository $config) {}
+
+    /** Explicit opt-out applies only to profile throttling, not to the search limiter. */
+    public function profileRateLimitEnabled(): bool
+    {
+        $value = filter_var(
+            $this->config->get('game-characters.profile.rate_limit_enabled'),
+            FILTER_VALIDATE_BOOL,
+            FILTER_NULL_ON_FAILURE,
+        );
+
+        if (! is_bool($value)) {
+            throw new InvalidArgumentException('Character profile rate-limit enabled must be a boolean.');
+        }
+
+        return $value;
+    }
+
+    public function profileRateLimitPerMinute(): int
+    {
+        return $this->integer('game-characters.profile.rate_limit_per_minute', 1, 10_000);
+    }
 
     public function minimumSearchLength(): int
     {
@@ -73,6 +99,9 @@ final readonly class PublicCharacterConfiguration
     /** Validate relational bounds in addition to each scalar setting. */
     public function ensureIsValid(): void
     {
+        $this->profileRateLimitEnabled();
+        $this->profileRateLimitPerMinute();
+
         if ($this->minimumSearchLength() > $this->maximumSearchLength()) {
             throw new InvalidArgumentException('The minimum character-search length cannot exceed the maximum.');
         }

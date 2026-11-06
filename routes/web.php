@@ -112,6 +112,7 @@ $registerPublicRoutes = static function (): void {
         ->name('characters.highscores');
     Route::get('/characters/online', PublicCharacterOnlineController::class)->name('characters.online');
     Route::get('/characters/{characterName}', PublicCharacterShowController::class)
+        ->middleware('throttle:public-character-profile')
         ->where('characterName', '[^/]+')
         ->name('characters.show');
 

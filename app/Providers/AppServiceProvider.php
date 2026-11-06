@@ -53,6 +53,7 @@ use App\Support\Correlation\CorrelationContext;
 use Filament\Auth\Http\Controllers\LogoutController as FilamentLogoutController;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Cache\RateLimiting\Unlimited;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -138,6 +139,14 @@ class AppServiceProvider extends ServiceProvider
             static fn (Request $request): Limit => Limit::perMinute(
                 $cspConfiguration->reportRateLimitPerMinute(),
             )->by($request->ip() ?? 'unknown'),
+        );
+
+        RateLimiter::for(
+            'public-character-profile',
+            static fn (Request $request): Limit|Unlimited => $characterConfig->profileRateLimitEnabled()
+                ? Limit::perMinute($characterConfig->profileRateLimitPerMinute())
+                    ->by(hash('sha256', $request->ip() ?? 'unknown'))
+                : Limit::none(),
         );
 
         Livewire::addPersistentMiddleware([

@@ -474,6 +474,20 @@ Test 25, 50, and 100 rows per page, with 50 as the default. Pagination must pres
 must continue at 51 on the second default page, and changing either filter or size must reset to page one. Use MariaDB
 `EXPLAIN` for filtered and unfiltered rankings and confirm the public highscore indexes are available to the optimizer.
 
+### Public character profile throttling
+
+With `GAME_CHARACTER_PROFILE_RATE_LIMIT_ENABLED=true` (default), the first 60 profile GET requests from one IP within
+the minute reach normal profile handling. Request 61 returns 429 and a positive `Retry-After` header. Count successful
+profiles and missing names together, and vary `/characters/{name}`, `/pl/characters/{name}`, and
+`/br/characters/{name}` to confirm a shared allowance. Another source IP has an independent allowance; logging in
+does not grant a separate bucket. After 60 seconds, requests are accepted again. The numeric allowance is configurable
+with `GAME_CHARACTER_PROFILE_RATE_LIMIT_PER_MINUTE` (1–10000).
+
+Set `GAME_CHARACTER_PROFILE_RATE_LIMIT_ENABLED=false`, refresh configuration, and repeat above the configured
+allowance: profile handling must not return a throttle response. Character search still has its independent limits.
+Restore the enabled default afterwards. Check source-IP handling through the deployment's trusted proxy boundary.
+Automated coverage lives in `PublicCharacterProfileRateLimitTest`.
+
 ### GA-19. Online snapshots
 
 Prepare the GA-16 character read model and make a local app snapshot before altering fixtures. Start with online

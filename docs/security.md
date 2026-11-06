@@ -139,7 +139,7 @@ stale requests cannot change the user.
 
 ## Rate Limiting
 
-Every unauthenticated or security-sensitive entry point is limited. Limits are configuration, not constants:
+Security-sensitive entry points and selected public reads have configurable limits:
 
 | Flow                          | Default                                  |
 | ----------------------------- | ---------------------------------------- |
@@ -154,6 +154,7 @@ Every unauthenticated or security-sensitive entry point is limited. Limits are c
 | Recovery-key email change     | 10 / 3600 s per source IP                |
 | Support ticket creation       | 1 / 900 s                                |
 | Public character search       | guest 60/minute; authenticated 120/minute |
+| Public character profile      | 60/minute per IP; optional               |
 
 The recovery-key flow applies the **global source-IP limiter before** the IP-and-keyed-fingerprint limiter, so rotating the
 submitted key cannot bypass throttling.
@@ -164,6 +165,13 @@ wildcard. Search and detail queries share a fail-closed character eligibility pr
 account IDs, LAAC user IDs, reconstruction status, or the reason an unavailable character was rejected. Character-level
 staff privilege is imported separately from account reconstruction privilege, so an ordinary character on a protected
 administrative account remains public while a GM/God character remains hidden.
+
+Profile GET requests use the named `public-character-profile` middleware limiter before the controller reads data.
+One source-IP fingerprint shares an allowance across character names, locale variants, and guest/authenticated
+requests. Missing or hidden characters returning 404 consume the same allowance. Exhaustion returns HTTP 429 with
+`Retry-After`; the allowance renews after 60 seconds. `GAME_CHARACTER_PROFILE_RATE_LIMIT_PER_MINUTE` defaults to 60
+and accepts 1–10000. Set `GAME_CHARACTER_PROFILE_RATE_LIMIT_ENABLED=false` to explicitly disable this limiter only.
+Profile throttling is independent from search throttling and does not replace upstream DDoS protection.
 
 Anonymous character searches use a non-reversible source-IP fingerprint; authenticated character searches use the
 public user ID and therefore receive their separate higher allowance. Other limiter keys are documented with their

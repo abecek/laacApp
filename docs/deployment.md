@@ -179,12 +179,20 @@ GAME_CHARACTER_SEARCH_RESULTS_PER_PAGE=20
 GAME_CHARACTER_SEARCH_GUEST_RATE_LIMIT_PER_MINUTE=60
 GAME_CHARACTER_SEARCH_AUTH_RATE_LIMIT_PER_MINUTE=120
 GAME_CHARACTER_SEARCH_RATE_LIMIT_DECAY_SECONDS=60
+GAME_CHARACTER_PROFILE_RATE_LIMIT_ENABLED=true
+GAME_CHARACTER_PROFILE_RATE_LIMIT_PER_MINUTE=60
 GAME_CHARACTER_HIGHSCORES_RESULTS_PER_PAGE=50
 TFS_PUBLIC_VOCATION_ALIASES=
 ```
 
 `GAME_WORLD_PUBLIC` must remain `true` in this single-world release; it is not a catalog feature flag. Disabling the
 only configured default world is rejected during application bootstrap.
+
+Profile reads have a separate default limit of 60 requests per minute per IP, shared across names and languages,
+including 404 responses and authenticated visitors. Exceeding it returns 429 with `Retry-After`. The profile limiter
+can be disabled with `GAME_CHARACTER_PROFILE_RATE_LIMIT_ENABLED=false`; search limits remain active. Configure
+trusted proxies correctly so visitors are neither grouped under the proxy IP nor allowed to spoof their source IP.
+After changing environment settings, clear or rebuild the Laravel configuration cache.
 
 The bundled Nekiro profile treats `players.group_id` values 1, 2, and 3 as public and every other value as privileged
 staff. Confirm that mapping against the server's `groups.xml` before enabling character synchronization. A different

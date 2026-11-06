@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 return [
+    'profile' => [
+        'rate_limit_enabled' => env('GAME_CHARACTER_PROFILE_RATE_LIMIT_ENABLED', true),
+        'rate_limit_per_minute' => env('GAME_CHARACTER_PROFILE_RATE_LIMIT_PER_MINUTE', 60),
+    ],
     'search' => [
         'minimum_length' => env('GAME_CHARACTER_SEARCH_MINIMUM_LENGTH', 2),
         'maximum_length' => env('GAME_CHARACTER_SEARCH_MAXIMUM_LENGTH', 64),

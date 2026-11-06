@@ -202,9 +202,9 @@ in the active XML. After replacing the XML or changing aliases, run a complete b
 public search, profiles, vocation filters, or highscores to change.
 
 `GAME_SERVER_KEY` remains both the current runtime server identifier and the internal default world key. Public detail
-URLs use `/characters/{characterName}`. The registry is multi-world-shaped, but public routing, driver resolution,
-database connections, scheduler, and account writes still support one active runtime source. Do not add a second world
-definition until those workflows and an explicit world-aware URL scheme gain per-world resolution.
+URLs use `/characters/{characterName}`. Public routing, driver resolution, database connections, scheduler, and
+account writes support one active runtime source. Multi-world is outside the current scope; do not configure a second
+world definition.
 
 ## Request Origin Trust
 

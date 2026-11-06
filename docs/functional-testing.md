@@ -443,8 +443,8 @@ Druid forms use the public Druid alias. Sex is presented as a localized label ra
 timestamp is shown as "never" rather than "unknown". With the one-world configuration, the world name must be absent
 from the result card, profile body, title, and URL.
 
-Do not expose a second world yet. Before multi-world functional testing is introduced, public routing and link
-generation must gain an explicit world identifier together with per-world driver and synchronization resolution.
+Only the single configured runtime world is supported. Multi-world behavior is outside the current functional scope;
+do not configure or expose a second world.
 
 Try prefixes containing `%`, `_`, `!`, quotes, backslashes, and a conventional SQL-injection payload. They must be
 treated as literal bound input, return no unrelated rows, and leave `game_characters` unchanged. Use MariaDB `EXPLAIN`

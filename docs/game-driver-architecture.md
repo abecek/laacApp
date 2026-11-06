@@ -89,10 +89,11 @@ The official TFS package declares `characters.read.bulk` only for the verified `
 do not claim character support until their schemas and semantics are inventoried.
 
 The package's bulk reader depends only on character-schema and public-vocation contracts. The concrete Nekiro profile
-owns its columns, visibility rules, group privilege boundary, sex mapping, and vocation presentation policy. Driver
-resolution builds a fresh object graph from `game-vocations.profiles.<profile>` rather than sharing a global vocation
-catalog, so cached XML and aliases remain isolated between resolved profile instances. A future multi-world registry
-must add world context to driver resolution before assigning different catalogs to worlds using the same profile.
+under `packages/laac/tfs-game-driver/src/Profiles/Nekiro` owns its columns, visibility rules, group privilege boundary,
+sex mapping, and vocation presentation policy. Driver resolution builds a fresh object graph from
+`game-vocations.profiles.<profile>` rather than sharing a global vocation
+catalog, so cached XML and aliases remain isolated between resolved profile instances. This isolation does not provide
+multi-world runtime support; multi-world remains outside the current scope.
 
 ## Public Character Reads
 
@@ -125,15 +126,18 @@ Public highscores use the same eligibility boundary and application projection. 
 then hidden experience, normalized name, and external ID. It supports XML-derived vocation-group filters and bounded
 25/50/100-row pagination through indexes scoped by server, visibility, privilege, and source availability.
 
-The `PublicGameWorldRegistry` internally maps the single public world to `GAME_SERVER_KEY`, but the current public URL
-deliberately stays `/characters/{characterName}` without a redundant world segment or query parameter. Multi-world
-support must introduce an explicit world-aware route and update link generation together with driver resolution,
-database connections, synchronization, registration, reconstruction, and credential writes before a second source is
-enabled.
+The `PublicGameWorldRegistry` internally maps the single public world to `GAME_SERVER_KEY`. The public URL stays
+`/characters/{characterName}` without a world segment or query parameter. Only one runtime source is supported;
+multi-world routing, connection resolution, and workflows are outside current scope.
 
 ## Scheduling and Operations
 
 Bulk, delta, and online schedules are independent:
+
+These are core configuration entry points, not a declaration that every dataset is supported by the selected driver.
+The official Nekiro profile currently supports character bulk reads only. Delta reads are unsupported, and online
+snapshots still use a core placeholder projection and have no Nekiro reader. Leave their schedules disabled until
+those capabilities are implemented.
 
 ```dotenv
 GAME_CHARACTER_BULK_SYNC_ENABLED=false

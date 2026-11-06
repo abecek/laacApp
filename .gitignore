@@ -28,6 +28,12 @@
 /storage/database-snapshots/
 /storage/pail
 /vendor
+
+# Keep the Graphify report and shared scan configuration; ignore generated local artifacts.
+/graphify-out/*
+!/graphify-out/GRAPH_REPORT.md
+!/graphify-out/.graphify_build.json
+
 _ide_helper.php
 Homestead.json
 Homestead.yaml

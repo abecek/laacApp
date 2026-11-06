@@ -1,17 +1,15 @@
 # Account/Auth Model Foundation
 
-Milestone 5.0 introduced the data model for public and admin authentication. Milestone 5.1 added the backend public
-registration action and the TFS provisioning boundary. Milestone 5.2 connects that action to a public Livewire
-registration form. Milestone 5.3 adds email verification, neutral resend, and public auth rate limiting. Milestone 5.4
-adds the public login/logout foundation, configurable login identifiers, failed-login rate limiting, and optional public
-login event recording. Milestone 5.5 adds the public account dashboard foundation, authenticated password change with
-email confirmation, and guest password reset. Milestone 5.7/5.8 adds public `Server Rules` and `Support` placeholders.
-Milestone 5.9/5.10 added versioned required agreement storage and the post-login agreement gate. Milestone 5.8 extended
-that foundation with modal review enforcement and required/optional agreement grouping. Later milestones added the
-Filament admin boundary, support ticket handling, recovery-key lifecycle and emergency email change, security reports,
-external-security-reporter isolation, manual suspension, optional Cloudflare Turnstile, independent admin/public
-authenticator-app MFA, and optional synchronous game-account provisioning and credential synchronization. CAPTCHA and
-automatic security holds are still not implemented.
+Public authentication includes registration, email verification, neutral resend, configurable login identifiers,
+rate limiting, login history, profile management, confirmed password changes, and guest password reset. Versioned
+required agreements gate registration and login; optional preferences remain editable from the account area.
+
+Public and admin identities have separate authentication boundaries and independent authenticator-app MFA. Recovery
+Key workflows cover key rotation, emergency email change, delayed public MFA reset, and security reports. Support
+threads, external-reporter isolation, manual suspension, and optional Cloudflare Turnstile are implemented.
+
+Optional game integration synchronously provisions accounts and updates credentials through driver packages.
+Existing engine accounts use the import/reconstruction workflow. CAPTCHA and automatic security holds remain deferred.
 
 ## Identity Boundaries
 
@@ -23,8 +21,9 @@ The project uses three separate account concepts:
 
 `user_game_account_links` maps a public identity and logical server key to an opaque external account ID plus the
 driver/profile that created it. LAAC deliberately does not place `tfs_account_id` on `users`: the neutral link supports
-other engines, multiple logical servers, driver changes, and independent reconciliation state. There is no foreign key
-to the external database because it uses another connection.
+other engines, scoped server identifiers, driver changes, and independent reconciliation state. The runtime supports
+one game world; multi-world is outside current scope. There is no foreign key to the external database because it uses
+another connection.
 
 ## Guard-Scoped Sessions
 
@@ -191,15 +190,16 @@ and shows only application-side account information:
 - email
 - status
 - country code
-- email verification state
-- TFS account placeholder
-- public TOTP status and setup link
+- pending email-change and recovery-key rotation state when applicable
+- a legacy TFS account-link placeholder, rather than a live game-account summary
 - recovery-key status and security links
 - profile management link
-- password management link
+- agreement-preference and support links
 
-The dashboard links to profile editing, password management, account security, and public TOTP setup. TFS account
-creation and full recovery-key account takeover recovery are intentionally not implemented yet.
+The dashboard links to profile editing, agreement preferences, account security, and support. Password and public
+TOTP management are reached through the account security area. Game-account provisioning, credential synchronization,
+and legacy reconstruction are implemented in backend workflows, but the dashboard's game-account summary still needs
+to replace its legacy placeholder. Full Recovery Key account takeover recovery remains deferred.
 
 ## Public Account Profile
 
@@ -335,18 +335,18 @@ password, or game-account links.
 
 Suspended public users cannot create new web sessions. A suspended account with valid credentials receives an explicit
 suspension message and is not logged in. Authenticated public sessions are checked by middleware on each web request;
-when an account is no longer active, the middleware logs out the public `web` guard, invalidates the session, and
-redirects to login. This provides immediate enforcement on the next request without depending on the active session
-storage driver.
+when an account is no longer active, the middleware ends the public `web` guard session and redirects to login while
+preserving an independently authenticated admin guard. This provides enforcement on the next request without depending
+on the active session storage driver.
 
 Tokenized recovery-key security report and guest support-thread routes are a narrow exception to the redirect behavior.
 When one of those explicitly allowlisted routes is opened with an inactive public session, the middleware detaches the
 session and continues the request as a guest so the email-token flow remains available. This does not bypass status
 enforcement for `/account` routes or normal authenticated support access.
 
-The `PublicUserGameAccessSynchronizer` currently contains a no-op `suspend()` placeholder. Future TFS/game integration
-must implement that hook so public account suspension also blocks the mapped game account from logging in, and should
-decide whether online characters need to be kicked or only denied on the next game login attempt.
+The `PublicUserGameAccessSynchronizer` currently contains a no-op `suspend()` placeholder. Game-account provisioning
+and credential synchronization do not implement game-login suspension or kicks. Those require a separate capability
+and a decision about whether restrictions take effect immediately or at the next game login.
 
 ## Admin Users
 
@@ -369,16 +369,17 @@ removal flows, not a creation state.
 Admin nicknames and emails are unique. There is no public admin registration flow; admins are created through the CLI
 or invited by an authorized administrator.
 
-Milestone 6.0 adds the Filament admin panel foundation on top of the existing `admin` guard. The panel uses
+The Filament admin panel uses the `admin` guard. It stores identities in
 `admin_users`, not public `users`, and resolves its base path from `ADMIN_PANEL_PATH`. The default admin login and
 dashboard URLs are `/admin/login` and `/admin/dashboard`; with `ADMIN_PANEL_PATH=secretAdmin`, they become
 `/secretAdmin/login` and `/secretAdmin/dashboard`.
 
-Admin access requires an active `AdminUser` plus custom ACL access. The initial ACL tables are `admin_roles`,
-`admin_permissions`, `admin_role_admin_user`, and `admin_permission_admin_role`. The initial `super_admin` role grants
+Admin access requires an active `AdminUser` plus custom ACL access. The ACL tables are `admin_roles`,
+`admin_permissions`, `admin_role_admin_user`, and `admin_permission_admin_role`. The `super_admin` role grants
 all current and future permission checks through application-level bypass, without requiring explicit permission pivot
-rows. The first explicit permissions are `admin.access` and `admin.dashboard.view`. There is no admin CRUD,
-role-management UI, public-user management, or game database access in this milestone.
+rows. Panel entry and dashboard access use `admin.access` and `admin.dashboard.view`; other resources require granular
+permissions. Admin-user and role management, public-user moderation, support, content, game-account reconstruction,
+and restricted game-connection diagnostics are implemented. See [Admin panel and ACL](admin.md).
 
 ## Game-Account Boundary
 
@@ -614,8 +615,9 @@ external-security-reporter threads are not listed in the current account holder'
 The recovery-key email-change support ticket intentionally contains the old and new email addresses in plain text for
 admin review. It must not contain raw recovery keys, recovery-key hashes, passwords, URL tokens, or session data.
 
-Milestone 8.4 adds manual admin suspension for security review. It does not add automatic account restriction after
-security reports, admin email-change revert actions, or game-server integration. Those belong to later milestones.
+Manual admin suspension supports security review. Automatic restrictions after security reports, admin email-change
+revert actions, and game-login suspension remain deferred. Game-account provisioning and credential writes are
+separate implemented workflows.
 
 ## Login Events
 
@@ -752,5 +754,5 @@ The current auth foundation does not include:
 - a CAPTCHA provider adapter; Turnstile is available through the shared human-challenge boundary
 - recovery-key password reset or full account takeover recovery beyond delayed key rotation and emergency email change
 - automatic temporary account restrictions after security reports beyond manual admin suspension
-- application-level pepper/HMAC hardening for deterministic token and identifier hashes
+- extending application-level pepper/HMAC hardening beyond the implemented Recovery Key lookup digests
 - game-server kick integration for restricted accounts

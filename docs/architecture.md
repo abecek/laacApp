@@ -75,7 +75,8 @@ the correlation context and global helpers.
 | Logging           | implemented          | `Application/Logging`, per-context loggers                   |
 | Theme             | implemented          | `Application/Theme`, `Domain/Theme`, `Infrastructure/Theme`  |
 | GameAccount       | implemented          | `Application/GameAccount`, `Domain/GameAccount`, `Models/GameAccount` |
-| Character         | placeholder          | empty context directories                                    |
+| GameCharacter     | implemented          | `Application/GameCharacter`, public controllers/Livewire, `Models/GameDriver/GameCharacter` |
+| Character         | legacy scaffolding   | README-only directories; implemented features live in `GameCharacter` |
 | Guild             | placeholder          | empty context directories                                    |
 | House             | placeholder          | empty context directories                                    |
 | Server            | placeholder          | empty context directories                                    |
@@ -93,19 +94,10 @@ See [Game account integration](game-account-integration.md).
 
 ## Where Logic Actually Lives
 
-The layer names promise more domain modeling than the code currently delivers, and the documentation should not
-pretend otherwise. Current file counts:
-
-| Layer                | PHP files |
-| -------------------- | --------- |
-| `app/Application`    | ~285      |
-| `app/Models`         | ~40       |
-| `app/Domain`         | ~48       |
-| `app/Infrastructure` | ~17       |
-
-`app/Domain` is presently **36 enums, 6 interfaces, and 6 classes**. There are no domain services.
-Validation rules, cooldown and eligibility policies, sanitization, normalization, and configuration reading all live in
-`app/Application`, frequently as large single-purpose classes.
+Most behavior lives in `app/Application`, which coordinates validation, persistence, side effects, and configuration.
+`app/Domain` contains enums, contracts, game-account request/result data, and policies such as content publication
+rules. Eloquent models live separately under `app/Models`; external-system adapters live in `app/Infrastructure`.
+File counts change with each feature and are not an architectural contract.
 
 This is a conscious trade-off rather than an accident: for an account maker whose rules are mostly configuration
 thresholds and workflow ordering, a rich domain model would add indirection without adding safety, and the current
@@ -152,6 +144,7 @@ Public controllers live under `app/Http/Controllers/Public`, grouped by feature 
 - `Public/Account` — authenticated dashboard and account management;
 - `Public/Auth` — login, logout, registration, verification, password and email-change flows;
 - `Public/Content` — homepage, news, changelog, CMS pages;
+- `Public/GameCharacter` — character search, profiles, and highscores backed by the local read model;
 - `Public/Server` — public server pages such as server rules;
 - `Public/Support` — public support form, tokenized guest/security threads, attachment previews.
 
@@ -243,7 +236,7 @@ paths, and operational logs.
 
 ## Pending Documentation Cleanup
 
-Reference docs still carry historical narration — roughly 90 "Milestone N.N" references across `admin.md`,
+Some reference docs still carry historical narration across `admin.md`,
 `auth-model.md`, `consent.md`, `content.md`, `human-challenge.md`, `local-development.md`, `registration.md`, and
 `support.md`. Sentences of the form "Milestone 8.2 adds X" should become "X works as follows", since the milestone
 number stops carrying meaning once the release is old and the phrasing reads as a change rather than a state.
@@ -254,14 +247,14 @@ sections it touches rather than scheduling one large rewrite.
 
 ## Pending Structural Cleanup
 
-Over half of the layer/context matrix is empty scaffolding: 28 context directories contain no PHP file, only a
-three-line placeholder README. Planned cleanup:
+Several legacy context directories contain only placeholder READMEs. Planned cleanup:
 
 - **Remove** `News` and `Changelog` context directories from all three layers. They will stay empty by design because
   both features share the Content read model, so the directories are misleading rather than reserved.
 - **Remove** placeholder `README.md` files that only restate their layer's purpose. Keep a context README only when it
   documents something specific to that context.
-- **Keep** `Character`, `Guild`, `House`, `Server`, and `Configuration` directories as genuine reservations for planned
-  milestones. `GameDatabase` is no longer a placeholder and owns transport configuration and diagnostics.
+- **Remove** legacy `Character` scaffolding when convenient; implemented character features live in `GameCharacter`
+  and `GameDriver`. Keep `Guild`, `House`, `Server`, and `Configuration` reservations only while their planned scope
+  remains relevant. `GameDatabase` owns transport configuration and diagnostics.
 - **Remove** the orphaned empty `Application/Content/` directory at the project root, which is a leftover beside
   `app/` and is not part of any namespace.

@@ -42,7 +42,7 @@ This repository contains a Laravel + Livewire + Filament Account Maker / Web Por
 - Use Redis for cache and queue.
 - Use Mailpit locally.
 - Use Laravel Mail/Notifications, not PHPMailer directly.
-- Use Laravel Scheduler for future scheduled tasks.
+- Use Laravel Scheduler for scheduled tasks.
 
 ## Code quality
 

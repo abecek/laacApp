@@ -187,4 +187,4 @@ See
 
 - CAPTCHA provider integration; Turnstile is implemented separately through the shared human-challenge boundary
 - full recovery-key account recovery beyond emergency email change
-- character creation and character read-model synchronization
+- character creation; bulk character read-model synchronization is implemented separately from registration

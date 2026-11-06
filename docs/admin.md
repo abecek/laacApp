@@ -684,8 +684,8 @@ SEO fallback.
 
 The current admin panel still defers:
 
-- game database or TFS administration,
-- public user email, nickname, password, or game-account management,
+- general game database or TFS administration beyond connection diagnostics and reconstruction operations,
+- public user email, nickname, password, or game-account management beyond reviewed reconstruction resend/revoke,
 - settings UI,
 - email template editing,
 - admin panel localization. A future implementation should store the selected locale in the administrator's account

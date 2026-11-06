@@ -4,8 +4,10 @@ LAAC can synchronously provision and maintain the game-engine account linked to 
 is disabled by default, uses an installed game-driver package, and never places plaintext passwords or reusable engine
 credential hashes in application storage, queues, logs, or scheduled-job payloads.
 
-This document covers account writes. Read-side character, online, skill, and equipment synchronization is a separate
-concern owned by the game-driver synchronization architecture.
+This document covers account provisioning, credential writes, legacy reconstruction, and reconciliation.
+Character bulk synchronization and public search/profiles/highscores are implemented separately through the
+[game-driver synchronization architecture](game-driver-architecture.md). Online snapshots, skills, and equipment
+remain outside the implemented read-side scope.
 
 ## Why LAAC Stores a Link Instead of a Game Account Copy
 
@@ -24,7 +26,7 @@ The separate link is intentional:
 
 - core stays independent from TFS table and column names;
 - one LAAC installation can support a different engine through another package;
-- a future installation can connect one identity to more than one logical game server;
+- server identifiers keep link records scoped; the current runtime supports one game world;
 - changing a driver or schema profile does not require redesigning `users`;
 - link lifecycle and reconciliation state do not pollute the authentication model.
 
@@ -68,7 +70,7 @@ bin/artisan game-db:connection-test
 bin/artisan game:accounts:status
 ```
 
-The `game` connection uses `GAME_DB_USERNAME` for schema inspection, account lookup, and future read synchronization.
+The `game` connection uses `GAME_DB_USERNAME` for schema inspection, account lookup/import, and character bulk reads.
 Grant it only `SELECT`. The `game_runtime` connection reaches the same database endpoint through
 `GAME_DB_RUNTIME_USERNAME` and needs only the account-table privileges required by enabled writes: currently `SELECT`,
 `INSERT`, and `UPDATE` on `accounts`. Do not give either account schema-management or administrative privileges.
@@ -294,7 +296,7 @@ is correct is an account-security decision, not a synchronization heuristic.
 Links in `pending_email_verification` are never selected by reconciliation. Only password-confirmed activation may
 unlock them.
 
-The schedule is independent from future character bulk/delta schedules. Keep it enabled after account writes are
+The schedule is independent from character bulk/delta schedule configuration. Keep it enabled after account writes are
 enabled so rare cross-database partial commits and manual engine-database edits become visible. The batch limit bounds
 load on the live game database.
 
@@ -339,5 +341,6 @@ This integration does not:
 - create or delete characters;
 - grant premium time.
 
-Those capabilities have different ownership, failure, privacy, and scheduling requirements and remain separate driver
-capabilities and milestones.
+These exclusions describe the account integration boundary, not missing functionality across the whole application.
+Character bulk synchronization is implemented by `GameDriver`, and public highscores query its local projection.
+Other datasets and character/premium writes require separate capabilities and workflows.

@@ -157,7 +157,11 @@ the XML or changing aliases requires a complete bulk synchronization.
 
 Public highscores use the same eligibility boundary and application projection. The level ranking orders by level,
 then hidden experience, normalized name, and external ID. It supports XML-derived vocation-group filters and bounded
-25/50/100-row pagination through indexes scoped by server, visibility, privilege, and source availability.
+25/50/100-row pagination through indexes scoped by server, visibility, privilege, and source availability. Skill
+rankings join normalized `game_character_skills` and use only fixed value/progress sort columns. A shared catalog
+registry supplies metadata without resolving source drivers. Profile factories and source mappings remain in the
+TFS package. A global top-200 default applies after filtering and caps paginator totals and row fetches.
+See [Highscores](highscores.md) for exact publication semantics, configuration, and custom profile registration.
 
 The `PublicGameWorldRegistry` internally maps the single public world to `GAME_SERVER_KEY`. The public URL stays
 `/characters/{characterName}` without a world segment or query parameter. Only one runtime source is supported;

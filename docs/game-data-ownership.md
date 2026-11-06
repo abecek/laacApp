@@ -36,3 +36,8 @@ Online synchronization publishes membership and source visibility/staff flags in
 projection. Public lists join both datasets and apply both visibility boundaries; they do not derive ownership from
 online presence. Names, professions, and levels retain their bulk-read provenance. Unknown/stale online observations
 must not be presented as a current offline/online status on character profiles.
+
+Skills and their exact progress are also game-owned. Bulk reads publish `game_character_skills` in the same app
+transaction as character rows and checkpoints. Public ranking limits never truncate the imported dataset. Ordinary
+characters remain eligible independently from account ownership; a missing skill observation is not a zero value.
+Online synchronization does not refresh skills. See [Highscores](highscores.md).

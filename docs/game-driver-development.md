@@ -22,7 +22,8 @@ Implement `GameDriverInterface`, return a descriptor containing the real lowerca
 a fixed driver key in a package service provider:
 
 ```php
-$registry->register('community-engine', CommunityEngineDriver::class);
+$registry->register('community-engine', fn (string $profile): GameDriverInterface =>
+    app(CommunityEngineFactory::class)->create($profile));
 ```
 
 Do not read a class name from `.env`, instantiate arbitrary classes, or replace an existing registry key. Laravel
@@ -30,6 +31,16 @@ package discovery may load the service provider; LAAC still owns selection throu
 
 Driver keys and profiles are public operational identifiers, so keep them stable. Profiles distinguish known schema
 families within a driver; they are not a substitute for schema validation.
+
+For a TFS customization, prefer registering a profile through `TfsProfileRegistry` instead of forking or replacing
+the `tfs` driver key. Custom professions using the existing XML/storage semantics require only the private vocation
+catalog and optional aliases. Custom skills or schema mappings use profile contracts and may be distributed in a
+small Composer extension. See [Highscores](highscores.md#custom-ots-extensions) for a complete composition example.
+
+Drivers register public ranking metadata with `GameHighscoreRegistry`; catalog reads must not open source connections.
+`GameCharacterData::skills` contains optional `GameCharacterSkillData` entries with a safe key, non-negative value,
+and optional exact integer progress string. Null means unobserved; an empty list explicitly clears previous skills.
+Emit only supported keys, keep reads batched, and never require account reconstruction to publish ordinary characters.
 
 ## Implementing Capabilities
 

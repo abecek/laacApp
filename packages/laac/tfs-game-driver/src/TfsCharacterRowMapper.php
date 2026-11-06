@@ -6,6 +6,8 @@ namespace Laac\TfsGameDriver;
 
 use App\Application\GameDriver\Data\GameCharacterData;
 use DateTimeImmutable;
+use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
+use Laac\TfsGameDriver\Contracts\TfsPublicVocationPolicyInterface;
 
 final readonly class TfsCharacterRowMapper
 {
@@ -15,7 +17,7 @@ final readonly class TfsCharacterRowMapper
     ) {}
 
     /** Map the same allowlisted source fields for both bulk and online observations. */
-    public function map(object $row): GameCharacterData
+    public function map(object $row, ?array $skills = null): GameCharacterData
     {
         $vocation = $this->vocations->presentationFor((string) ($row->vocation ?? ''));
 
@@ -34,6 +36,7 @@ final readonly class TfsCharacterRowMapper
             vocationName: $vocation->name,
             vocationGroupKey: $vocation->groupKey,
             vocationGroupName: $vocation->groupName,
+            skills: $skills,
         );
     }
 

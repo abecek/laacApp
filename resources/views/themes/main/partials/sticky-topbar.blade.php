@@ -5,8 +5,13 @@
                 @foreach ($publicNavigation['topbar'] as $item)
                     @if ($item['children'])
                         <details class="group relative">
-                            <summary class="cursor-pointer list-none hover:text-amber-300">{{ $item['label'] }}</summary>
-                            <div class="absolute left-0 mt-2 min-w-48 rounded border border-stone-700 bg-stone-950 p-2 shadow-xl">
+                            <summary class="cursor-pointer list-none hover:text-amber-300">
+                                {{ $item['label'] }}
+                            </summary>
+                            <div
+                                class="absolute left-0 mt-2 min-w-48 rounded border border-stone-700
+                                    bg-stone-950 p-2 shadow-xl"
+                            >
                                 @foreach ($item['children'] as $child)
                                     <a
                                         class="block rounded px-2 py-1 hover:bg-stone-800 hover:text-amber-300"
@@ -32,7 +37,10 @@
             <a class="hover:text-amber-300" href="{{ public_route('home') }}">{{ __('Home') }}</a>
             <a class="hover:text-amber-300" href="#">{{ __('Downloads') }}</a>
             <a class="hover:text-amber-300" href="#">{{ __('Community') }}</a>
-            <a class="hover:text-amber-300" href="{{ auth()->check() ? public_route('account.support.index') : public_route('support.index') }}">
+            <a
+                class="hover:text-amber-300"
+                href="{{ auth()->check() ? public_route('account.support.index') : public_route('support.index') }}"
+            >
                 {{ __('Support') }}
             </a>
             @endif
@@ -59,12 +67,19 @@
                         shadow-black/30"
                 >
                     @foreach ($publicLocalization['switch_options'] as $localeOption)
-                        <form method="POST" action="{{ route('locale.switch', ['locale' => $localeOption['code']]) }}">
+                        <form
+                            method="POST"
+                            action="{{ route('locale.switch', ['locale' => $localeOption['code']]) }}"
+                            x-data
+                            x-on:submit="$el.elements.redirect_to.value =
+                                window.highscoreLocaleTarget($el.elements.redirect_to.value)"
+                        >
                             @csrf
                             <input name="redirect_to" type="hidden" value="{{ $localeOption['url'] }}">
                             <button
                                 class="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-stone-200
-                                    hover:bg-stone-800 hover:text-amber-300 disabled:cursor-default disabled:bg-stone-800"
+                                    hover:bg-stone-800 hover:text-amber-300
+                                    disabled:cursor-default disabled:bg-stone-800"
                                 type="submit"
                                 @disabled($localeOption['active'])
                                 @if ($localeOption['active']) aria-current="page" @endif

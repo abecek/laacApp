@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Laac\TfsGameDriver\Profiles\Nekiro;
 
+use App\Application\GameDriver\Data\GameVocationData;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameDriver\GameDriverFailureCategory;
-use Laac\TfsGameDriver\TfsPublicVocationPolicyInterface;
+use Laac\TfsGameDriver\Contracts\TfsPublicVocationPolicyInterface;
 use Laac\TfsGameDriver\TfsVocationCatalog;
 use Laac\TfsGameDriver\TfsVocationDefinition;
 
@@ -30,6 +31,18 @@ final readonly class NekiroTfsPublicVocationPolicy implements TfsPublicVocationP
         }
 
         return $this->catalog->definitionFor((string) $aliasTargetKey);
+    }
+
+    /** Reuse the synchronization mapping for every source ID, including aliases and promotions. */
+    public function vocationCatalog(): array
+    {
+        $this->ensureIsValid();
+
+        return array_map(function (string $sourceKey): GameVocationData {
+            $public = $this->presentationFor($sourceKey);
+
+            return new GameVocationData($sourceKey, $public->name, $public->groupKey, $public->groupName);
+        }, $this->catalog->sourceKeys());
     }
 
     /** Fail schema inspection when an operator alias is malformed or references an unknown vocation. */

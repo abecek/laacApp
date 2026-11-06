@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Application\GameCharacter\Data\HighscoreCategoryData;
+use App\Application\GameCharacter\ListPublicCharacterHighscores;
 use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface;
 use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface;
 use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface;
@@ -20,6 +22,12 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Laac\TfsGameDriver\Profiles\Nekiro\NekiroTfsCharacterSkillProfile;
+use Laac\TfsGameDriver\Profiles\Nekiro\NekiroTfsProfileFactory;
+use Laac\TfsGameDriver\TfsColumnSkillProfile;
+use Laac\TfsGameDriver\TfsCompositeSkillProfile;
+use Laac\TfsGameDriver\TfsHighscoreCatalog;
+use Laac\TfsGameDriver\TfsProfileRegistry;
 use Tests\TestCase;
 
 class TfsGameDriverCharacterIntegrationTest extends TestCase
@@ -300,6 +308,45 @@ XML);
         $this->assertContains('players_online.table_missing', $driver->inspectGameSchema()->issueCodes);
     }
 
+    public function test_bulk_imports_nekiro_skills_while_online_does_not_read_them(): void
+    {
+        $this->seedPlayer(1, 10, 'Skilled');
+        DB::connection('game')->table('players')->where('id', 1)->update(['skill_sword' => 5, 'skill_fist' => 0]);
+        $result = app(SynchronizeGameCharacters::class)->synchronize(GameSyncMode::Bulk);
+        $this->assertTrue($result->successful());
+        $this->assertDatabaseCount('game_character_skills', 8);
+        $this->assertDatabaseHas('game_character_skills', ['skill_key' => 'sword', 'value' => 5]);
+        $this->assertDatabaseHas('game_character_skills', ['skill_key' => 'fist', 'value' => 0]);
+        Schema::connection('game')->table('players', fn (Blueprint $table) => $table->dropColumn('skill_sword'));
+        DB::connection('game')->table('players_online')->insert(['player_id' => 1]);
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameOnlineSnapshotReaderInterface::class, $driver);
+        $this->assertNull($driver->readOnlineSnapshotBatch(null, 10)->characters[0]->character->skills);
+        $this->assertInstanceOf(GameDriverSchemaInspectorInterface::class, $driver);
+        $this->assertContains('players.required_columns_missing', $driver->inspectGameSchema()->issueCodes);
+    }
+
+    public function test_registered_custom_skill_profile_can_sync_and_publish_a_custom_ranking(): void
+    {
+        Schema::connection('game')->table('players', function (Blueprint $table): void {
+            $table->unsignedInteger('skill_alchemy')->default(5);
+        });
+        $this->seedPlayer(1, 10, 'Alchemist');
+        config()->set('game-vocations.profiles', ['custom-ots' => ['catalog_path' => $this->vocationXmlPath]]);
+        app(TfsProfileRegistry::class)->register('custom-ots', fn () => app(NekiroTfsProfileFactory::class)->create(
+            'custom-ots', new TfsCompositeSkillProfile([
+                new NekiroTfsCharacterSkillProfile, new TfsColumnSkillProfile(['alchemy' => ['skill_alchemy', null]]),
+            ]),
+        ), [...app(TfsHighscoreCatalog::class)->categories(), new HighscoreCategoryData('alchemy', 'Alchemy')]);
+        config()->set('game-driver.profile', 'custom-ots');
+        $this->assertTrue(app(SynchronizeGameCharacters::class)->synchronize(GameSyncMode::Bulk)->successful());
+        $this->assertDatabaseHas('game_characters', ['driver_profile' => 'custom-ots']);
+        $this->assertDatabaseCount('game_character_skills', 9);
+        $ranking = app(ListPublicCharacterHighscores::class)->list('primary', null, 25, 1, 'alchemy');
+        $this->assertSame(['Alchemist'], $ranking->pluck('name')->all());
+        $this->assertSame([5], $ranking->pluck('score')->all());
+    }
+
     private function createAccountsTable(): void
     {
         Schema::connection('game')->create('accounts', function (Blueprint $table): void {
@@ -330,6 +377,12 @@ XML);
             $table->bigInteger('deletion')->default(0);
             $table->boolean('deleted')->default(false);
             $table->integer('hide_char')->default(0);
+            $table->integer('maglevel')->default(0);
+            $table->unsignedBigInteger('manaspent')->default(0);
+            foreach (['fist', 'club', 'sword', 'axe', 'dist', 'shielding', 'fishing'] as $skill) {
+                $table->unsignedInteger('skill_'.$skill)->default(10);
+                $table->unsignedBigInteger('skill_'.$skill.'_tries')->default(0);
+            }
         });
     }
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\GameCharacter\Data;
 
-/** One public level-ranking row; experience remains an internal tie-breaker. */
+/** One public ranking row; exact experience/skill progress remain internal tie-breakers. */
 final readonly class PublicCharacterHighscoreEntryData
 {
     public function __construct(
@@ -12,5 +12,6 @@ final readonly class PublicCharacterHighscoreEntryData
         public string $name,
         public int $level,
         public ?string $vocationName,
+        public ?int $score = null,
     ) {}
 }

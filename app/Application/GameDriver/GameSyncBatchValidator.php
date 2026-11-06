@@ -13,6 +13,8 @@ use App\Domain\GameDriver\GameDriverFailureCategory;
 
 final class GameSyncBatchValidator
 {
+    public function __construct(private readonly GameCharacterSkillValidator $skills) {}
+
     public function characterBatch(
         GameCharacterBatchData $batch,
         ?GameSyncCursorData $currentCursor,
@@ -34,18 +36,42 @@ final class GameSyncBatchValidator
         }
     }
 
+    public function onlineBatch(
+        GameOnlineBatchData $batch,
+        ?GameSyncCursorData $currentCursor,
+        int $limit,
+    ): void {
+        $this->pagination($batch->nextCursor, $currentCursor, $batch->complete, count($batch->characters), $limit);
+        $identifiers = [];
+
+        foreach ($batch->characters as $onlineCharacter) {
+            $identifier = $onlineCharacter->character->externalCharacterId;
+
+            if (! $this->validCharacter($onlineCharacter->character) || isset($identifiers[$identifier])) {
+                $this->invalidBatch();
+            }
+
+            $identifiers[$identifier] = true;
+        }
+    }
+
     /** Reject malformed canonical fields before they reach the application database. */
     private function validCharacter(GameCharacterData $character): bool
+    {
+        return $this->validIdentity($character)
+            && $this->boundedText($character->vocationKey, 64)
+            && $this->validVocationName($character->vocationName)
+            && $this->validVocationGroup($character)
+            && $this->skills->valid($character->skills)
+            && $this->boundedText($character->sexKey, 64);
+    }
+
+    private function validIdentity(GameCharacterData $character): bool
     {
         return $this->boundedText($character->externalCharacterId, 128)
             && $this->boundedText($character->externalAccountId, 128)
             && $this->boundedText($character->name, 255)
-            && trim($character->name) !== ''
-            && $this->validProgress($character)
-            && $this->boundedText($character->vocationKey, 64)
-            && $this->validVocationName($character->vocationName)
-            && $this->validVocationGroup($character)
-            && $this->boundedText($character->sexKey, 64);
+            && trim($character->name) !== '' && $this->validProgress($character);
     }
 
     private function validProgress(GameCharacterData $character): bool
@@ -76,25 +102,6 @@ final class GameSyncBatchValidator
         return $value !== ''
             && mb_strlen($value) <= $maximum
             && preg_match('/[\x00-\x1F\x7F]/', $value) !== 1;
-    }
-
-    public function onlineBatch(
-        GameOnlineBatchData $batch,
-        ?GameSyncCursorData $currentCursor,
-        int $limit,
-    ): void {
-        $this->pagination($batch->nextCursor, $currentCursor, $batch->complete, count($batch->characters), $limit);
-        $identifiers = [];
-
-        foreach ($batch->characters as $onlineCharacter) {
-            $identifier = $onlineCharacter->character->externalCharacterId;
-
-            if (! $this->validCharacter($onlineCharacter->character) || isset($identifiers[$identifier])) {
-                $this->invalidBatch();
-            }
-
-            $identifiers[$identifier] = true;
-        }
     }
 
     /** Reject batches that could loop forever, exceed operator bounds, or silently truncate a dataset. */

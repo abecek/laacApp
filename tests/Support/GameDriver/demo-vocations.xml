@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vocations>
+    <vocation id="0" name="None" fromvoc="0"/>
+    <vocation id="12" name="Druid" fromvoc="12"/>
+    <vocation id="20" name="Werewolf Form Druid" fromvoc="20"/>
+    <vocation id="31" name="Elder Druid" fromvoc="12"/>
+</vocations>

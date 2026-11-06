@@ -58,6 +58,13 @@ It exists so read-side drivers never inherit write access. The official TFS acco
 `SELECT`, `INSERT`, and `UPDATE` on `accounts`; it does not need DDL or database-admin privileges. See
 [Game account integration](game-account-integration.md).
 
+## Character Skill Connections
+
+Nekiro bulk reads fetch allowlisted skill columns and progress through the SELECT-only `game` connection. Staging,
+normalized `game_character_skills`, parent characters, and checkpoints use only `app`; publication is atomic there.
+The skill foreign key is local to `game_characters`, never to the source database or a LAAC account. Public category
+metadata and ranking requests do not open a game connection. See [Highscores](highscores.md).
+
 ## Online Snapshot Connections
 
 Online snapshots read `players_online` and the approved character columns through the SELECT-only `game` connection.

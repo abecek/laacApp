@@ -173,6 +173,12 @@ requests. Missing or hidden characters returning 404 consume the same allowance.
 and accepts 1–10000. Set `GAME_CHARACTER_PROFILE_RATE_LIMIT_ENABLED=false` to explicitly disable this limiter only.
 Profile throttling is independent from search throttling and does not replace upstream DDoS protection.
 
+Highscore category input selects only profile-declared, operator-enabled keys. Skill keys are bound values, not SQL
+columns or expressions; local value/progress columns and descending direction are fixed. The global ranking ceiling
+caps public totals and fetches after eligibility/vocation filters. Hidden, privileged, and source-missing characters
+remain excluded from every category. Custom profile factories and schema mappings are trusted code registrations,
+never environment-controlled implementation class names. See [Highscores](highscores.md).
+
 Anonymous character searches use a non-reversible source-IP fingerprint; authenticated character searches use the
 public user ID and therefore receive their separate higher allowance. Other limiter keys are documented with their
 flows. See [Reverse Proxy Trust](#reverse-proxy-trust): without trusted-proxy configuration, IP-keyed guest protections

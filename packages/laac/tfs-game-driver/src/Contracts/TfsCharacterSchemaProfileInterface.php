@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Laac\TfsGameDriver;
+namespace Laac\TfsGameDriver\Contracts;
 
 /** Isolate character-table shape and value semantics that vary between TFS profiles. */
 interface TfsCharacterSchemaProfileInterface

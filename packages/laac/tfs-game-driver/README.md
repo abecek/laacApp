@@ -3,6 +3,10 @@
 This package is the official TFS integration for LAAC. It intentionally depends on the complete LAAC application and
 implements contracts owned by LAAC core; it is not a standalone database abstraction library.
 
+Package-owned interfaces live under `src/Contracts/` (`Laac\TfsGameDriver\Contracts`). Shared TFS implementations live
+in `src/`, while profile-specific implementations live in `src/Profiles/<Profile>/`. Engine-neutral contracts owned
+by LAAC core stay outside the package.
+
 The package registers the stable `tfs` driver key and keeps all TFS-specific account table names, compatible password
 hashing, schema requirements, and SQL outside core. LAAC core owns request orchestration, neutral links, operation
 journals, configuration policy, and reconciliation.
@@ -19,12 +23,21 @@ driver refuses an unknown or `auto` profile instead of guessing before a write.
 
 Bulk character reads are currently verified only for `nekiro-1.5-8.6`. That profile declares
 `characters.read.bulk`; the other account profiles deliberately do not. The reader pages by `players.id`, selects only
-`id`, account identity, basic level/experience/vocation/sex fields, login/logout timestamps, and visibility markers,
+`id`, account identity, basic level/experience/vocation/sex fields, login/logout timestamps, visibility markers,
+and profile-mapped skill/progress columns,
 then returns LAAC-owned character DTOs. Zero timestamps become `null`, while any non-zero `deleted`, `deletion`, or
 `hide_char` value makes the source row non-visible. The Nekiro profile owns an explicit public `players.group_id`
 allowlist of `1`, `2`, and `3`; every other value is mapped as a privileged staff character. A distribution with
-different group semantics requires a separate explicit driver profile. Skills, equipment, and delta synchronization
-are not part of this mapping. Online membership uses a separate snapshot capability.
+different group semantics requires a separate explicit driver profile. Bulk reads also map the verified Nekiro skill
+columns and exact progress values through `TfsCharacterSkillProfileInterface`; online reads do not fetch skills.
+Equipment and delta synchronization are not part of this mapping. Online membership uses a separate snapshot capability.
+
+`TfsHighscoreCatalog` provides standard TFS category definitions; profiles register only categories their readers
+support. `TfsProfileRegistry` allows trusted providers to register custom profile factories and categories without
+editing the package. `NekiroTfsProfileFactory` supports composition with replacement skill/schema contracts, while
+`TfsCompositeSkillProfile` extends the standard skill set without copying it. Custom professions alone use the private
+XML and aliases, not a new profile. See [Highscores](../../../docs/highscores.md) for complete operator and extension
+instructions, top-200 configuration, and the required bulk refresh after migrations.
 
 The Nekiro profile also implements `online.read.snapshot`. `NekiroTfsOnlineSnapshotReader` captures one bounded
 `players_online`/`players` left join, then serves batches from that captured result. It never pages the live MEMORY

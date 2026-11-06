@@ -42,6 +42,12 @@ final class TfsVocationCatalog
         $this->definitions();
     }
 
+    /** @return list<string> */
+    public function sourceKeys(): array
+    {
+        return array_map(strval(...), array_keys($this->definitions()));
+    }
+
     /** @return array<string, TfsVocationDefinition> */
     private function definitions(): array
     {

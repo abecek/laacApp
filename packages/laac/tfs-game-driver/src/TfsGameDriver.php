@@ -6,25 +6,25 @@ namespace Laac\TfsGameDriver;
 
 use App\Application\GameAccount\Exceptions\GameAccountOperationException;
 use App\Application\GameAccount\GameAccountConfiguration;
-use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface;
+use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface as Schema;
 use App\Application\GameDriver\Data\GameSchemaValidationResultData;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameAccount\GameAccountBatchData;
-use App\Domain\GameAccount\GameAccountBulkReaderInterface;
+use App\Domain\GameAccount\GameAccountBulkReaderInterface as BulkRead;
 use App\Domain\GameAccount\GameAccountCursorData;
 use App\Domain\GameAccount\GameAccountEmailChangeRequest;
-use App\Domain\GameAccount\GameAccountEmailUpdaterInterface;
+use App\Domain\GameAccount\GameAccountEmailUpdaterInterface as Email;
 use App\Domain\GameAccount\GameAccountFailureCategory;
-use App\Domain\GameAccount\GameAccountLookupInterface;
+use App\Domain\GameAccount\GameAccountLookupInterface as Lookup;
 use App\Domain\GameAccount\GameAccountPasswordChangeRequest;
-use App\Domain\GameAccount\GameAccountPasswordUpdaterInterface;
-use App\Domain\GameAccount\GameAccountProvisionerInterface;
+use App\Domain\GameAccount\GameAccountPasswordUpdaterInterface as Password;
+use App\Domain\GameAccount\GameAccountProvisionerInterface as Provision;
 use App\Domain\GameAccount\GameAccountProvisioningCredentialState;
 use App\Domain\GameAccount\GameAccountProvisioningRequest;
 use App\Domain\GameAccount\GameAccountProvisioningResult;
 use App\Domain\GameAccount\GameAccountRecordData;
-use App\Domain\GameAccount\PendingGameLoginBlockInterface;
-use App\Domain\GameDriver\Contracts\GameDriverInterface;
+use App\Domain\GameAccount\PendingGameLoginBlockInterface as LoginBlock;
+use App\Domain\GameDriver\Contracts\GameDriverInterface as Driver;
 use App\Domain\GameDriver\GameDriverApiVersion;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverDescriptor;
@@ -41,7 +41,7 @@ use Throwable;
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  * @SuppressWarnings("PHPMD.StaticAccess")
  */
-readonly class TfsGameDriver implements GameAccountBulkReaderInterface, GameAccountEmailUpdaterInterface, GameAccountLookupInterface, GameAccountPasswordUpdaterInterface, GameAccountProvisionerInterface, GameDriverInterface, GameDriverSchemaInspectorInterface, PendingGameLoginBlockInterface
+readonly class TfsGameDriver implements BulkRead, Driver, Email, LoginBlock, Lookup, Password, Provision, Schema
 {
     public function __construct(
         private string $configuredProfile,
@@ -49,6 +49,7 @@ readonly class TfsGameDriver implements GameAccountBulkReaderInterface, GameAcco
         private TfsWriteFailureClassifier $failureClassifier,
         private TfsAccountImportReader $importReader,
         private TfsAccountIdentityPolicy $identityPolicy,
+        private ?TfsAccountSchemaProfile $accountSchema = null,
     ) {}
 
     public function descriptor(): GameDriverDescriptor
@@ -61,7 +62,7 @@ readonly class TfsGameDriver implements GameAccountBulkReaderInterface, GameAcco
             packageName: 'laac/tfs-game-driver',
             version: '1.0.0',
             apiVersion: GameDriverApiVersion::CURRENT,
-            profile: $profile->value,
+            profile: $this->accountSchema === null ? $profile->value : $this->configuredProfile,
             capabilities: [
                 GameDriverCapability::AccountLookup,
                 GameDriverCapability::AccountBulkRead,
@@ -83,7 +84,7 @@ readonly class TfsGameDriver implements GameAccountBulkReaderInterface, GameAcco
 
             return new GameSchemaValidationResultData(
                 compatible: $missing === [],
-                profile: $profile->value,
+                profile: $this->accountSchema === null ? $profile->value : $this->configuredProfile,
                 fingerprint: hash('sha256', implode('|', $columns)),
                 issueCodes: $missing === [] ? [] : ['accounts.required_columns_missing'],
             );
@@ -196,6 +197,11 @@ readonly class TfsGameDriver implements GameAccountBulkReaderInterface, GameAcco
         ]);
     }
 
+    protected function readConnection(): Connection
+    {
+        return $this->database()->connection('game');
+    }
+
     /** @param array<string, scalar> $values */
     private function updateAccount(
         string $externalAccountId,
@@ -262,7 +268,7 @@ readonly class TfsGameDriver implements GameAccountBulkReaderInterface, GameAcco
 
     private function profile(): TfsAccountSchemaProfile
     {
-        return TfsAccountSchemaProfile::configured($this->configuredProfile);
+        return $this->accountSchema ?? TfsAccountSchemaProfile::configured($this->configuredProfile);
     }
 
     /** Validate package configuration during driver resolution, before any database operation starts. */
@@ -279,11 +285,6 @@ readonly class TfsGameDriver implements GameAccountBulkReaderInterface, GameAcco
         }
 
         return $profile;
-    }
-
-    protected function readConnection(): Connection
-    {
-        return $this->database()->connection('game');
     }
 
     private function runtimeConnection(): Connection

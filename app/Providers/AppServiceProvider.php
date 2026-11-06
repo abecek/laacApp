@@ -21,6 +21,7 @@ use App\Application\Database\DatabaseSnapshotProcessRunnerInterface;
 use App\Application\GameAccount\GameAccountConfiguration;
 use App\Application\GameCharacter\PublicCharacterConfiguration;
 use App\Application\GameCharacter\PublicGameWorldRegistry;
+use App\Application\GameCharacter\PublicHighscoreConfiguration;
 use App\Application\GameDriver\GameOnlineConfiguration;
 use App\Application\Security\ContentSecurityPolicyConfiguration;
 use App\Application\Security\HttpRequestTrustConfiguration;
@@ -133,6 +134,12 @@ class AppServiceProvider extends ServiceProvider
         $characterConfig->ensureIsValid();
         $this->app->make(GameOnlineConfiguration::class)->ensureIsValid();
         $gameWorlds->ensureIsValid();
+        // Profile extensions register during boot; validate their operator settings after all providers finish.
+        $this->app->booted(function (): void {
+            $highscores = $this->app->make(PublicHighscoreConfiguration::class);
+            $highscores->maximumResults();
+            $highscores->defaultCategory();
+        });
 
         RateLimiter::for(
             'csp-reports',

@@ -1,4 +1,15 @@
 {
+    "Category": "Categoria",
+    "Magic Level": "Nível mágico",
+    "Fist Fighting": "Combate desarmado",
+    "Club Fighting": "Combate com clavas",
+    "Sword Fighting": "Combate com espadas",
+    "Axe Fighting": "Combate com machados",
+    "Distance Fighting": "Combate à distância",
+    "Shielding": "Defesa com escudo",
+    "Fishing": "Pesca",
+    "Compare publicly available characters by level and skills.":
+        "Compare personagens públicos por nível e habilidades.",
     "Players online": "Jogadores online",
     "Online": "Online",
     "Offline": "Offline",

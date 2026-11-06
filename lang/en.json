@@ -1,4 +1,15 @@
 {
+    "Category": "Category",
+    "Magic Level": "Magic Level",
+    "Fist Fighting": "Fist Fighting",
+    "Club Fighting": "Club Fighting",
+    "Sword Fighting": "Sword Fighting",
+    "Axe Fighting": "Axe Fighting",
+    "Distance Fighting": "Distance Fighting",
+    "Shielding": "Shielding",
+    "Fishing": "Fishing",
+    "Compare publicly available characters by level and skills.":
+        "Compare publicly available characters by level and skills.",
     "Players online": "Players online",
     "Online": "Online",
     "Offline": "Offline",

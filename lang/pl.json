@@ -1,4 +1,15 @@
 {
+    "Category": "Kategoria",
+    "Magic Level": "Poziom magiczny",
+    "Fist Fighting": "Walka wręcz",
+    "Club Fighting": "Walka obuchem",
+    "Sword Fighting": "Walka mieczem",
+    "Axe Fighting": "Walka toporem",
+    "Distance Fighting": "Walka dystansowa",
+    "Shielding": "Obrona tarczą",
+    "Fishing": "Łowienie ryb",
+    "Compare publicly available characters by level and skills.":
+        "Porównaj publicznie dostępne postacie według poziomu i umiejętności.",
     "Players online": "Gracze online",
     "Online": "Online",
     "Offline": "Offline",

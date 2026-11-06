@@ -127,6 +127,9 @@ Entries carry the internal run ID where applicable, driver key, dataset/mode, bo
 and exception class. They never include cursors, source rows, SQL, database hosts, usernames, passwords, DSNs, SSH
 material, raw exception messages, stack traces, or previous exceptions.
 
+Character bulk updated counters include skill-only changes. Skill values and progress remain projection data and are
+not added to operational log context. Dry-run skill validation/comparison creates no durable run or publication.
+
 **`game_account_operations`** — synchronous provisioning, pending-credential activation, and linked email/password
 operation start, completion, and failure events, plus `game_account.reconstruction_import_completed`,
 `game_account.reconstruction_links_sent`, and the error-level `game_account.reconstruction_partial_commit`. The import entry carries the server, driver, and profile identifiers, whether the run was a

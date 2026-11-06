@@ -182,6 +182,7 @@ GAME_CHARACTER_SEARCH_RATE_LIMIT_DECAY_SECONDS=60
 GAME_CHARACTER_PROFILE_RATE_LIMIT_ENABLED=true
 GAME_CHARACTER_PROFILE_RATE_LIMIT_PER_MINUTE=60
 GAME_CHARACTER_HIGHSCORES_RESULTS_PER_PAGE=50
+GAME_CHARACTER_HIGHSCORES_MAX_RESULTS=200
 TFS_PUBLIC_VOCATION_ALIASES=
 ```
 
@@ -193,6 +194,11 @@ including 404 responses and authenticated visitors. Exceeding it returns 429 wit
 can be disabled with `GAME_CHARACTER_PROFILE_RATE_LIMIT_ENABLED=false`; search limits remain active. Configure
 trusted proxies correctly so visitors are neither grouped under the proxy IP nor allowed to spoof their source IP.
 After changing environment settings, clear or rebuild the Laravel configuration cache.
+
+Highscores cap each filtered category at 200 characters by default, independently from bulk import size. Configure
+category selection/order under `config/game-highscores.php`. Apply the skill read-model migration and run a complete
+bulk synchronization to populate skill categories; online sync alone does not import skills. The schema check
+requires the mapped Nekiro skill/progress columns. See [Highscores](highscores.md) for configuration and custom profiles.
 
 The bundled Nekiro profile treats `players.group_id` values 1, 2, and 3 as public and every other value as privileged
 staff. Confirm that mapping against the server's `groups.xml` before enabling character synchronization. A different

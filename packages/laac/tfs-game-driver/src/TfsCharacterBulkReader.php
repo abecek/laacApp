@@ -10,7 +10,9 @@ use App\Application\GameDriver\Data\GameSyncCursorData;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameDriver\GameDriverFailureCategory;
 use Illuminate\Database\Connection;
-use Illuminate\Database\Query\Builder;
+use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
+use Laac\TfsGameDriver\Contracts\TfsCharacterSkillProfileInterface;
+use Laac\TfsGameDriver\Contracts\TfsPublicVocationPolicyInterface;
 use Throwable;
 
 /** @SuppressWarnings("PHPMD.StaticAccess") */
@@ -20,6 +22,7 @@ final readonly class TfsCharacterBulkReader
         private TfsCharacterSchemaProfileInterface $schema,
         private TfsPublicVocationPolicyInterface $publicVocations,
         private TfsCharacterRowMapper $mapper,
+        private ?TfsCharacterSkillProfileInterface $skills = null,
     ) {}
 
     /** Read one bounded keyset page without selecting credentials or engine-private character state. */
@@ -32,13 +35,15 @@ final readonly class TfsCharacterBulkReader
         $afterId = $this->cursorCharacterId($cursor);
 
         try {
-            $rows = $connection->table('players')
-                ->select($this->schema->readColumns())
-                ->when($afterId !== null, fn (Builder $query): Builder => $query->where('id', '>', $afterId))
-                ->orderBy('id')
-                ->limit($limit)
-                ->get()
-                ->all();
+            $query = $connection->table('players')
+                ->select(array_values(array_unique([
+                    ...$this->schema->readColumns(), ...($this->skills?->readColumns() ?? []),
+                ])))
+                ->orderBy('id')->limit($limit);
+            if ($afterId !== null) {
+                $query->where('id', '>', $afterId);
+            }
+            $rows = $query->get()->all();
         } catch (Throwable $exception) {
             throw new GameDriverOperationException(
                 GameDriverFailureCategory::SourceUnavailable,
@@ -73,7 +78,7 @@ final readonly class TfsCharacterBulkReader
             );
         }
 
-        return $this->mapper->map($row);
+        return $this->mapper->map($row, $this->skills?->skills($row));
     }
 
     /** Reject a cursor that cannot be used as a non-negative TFS player id. */

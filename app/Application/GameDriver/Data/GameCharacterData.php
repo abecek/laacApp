@@ -13,7 +13,9 @@ use DateTimeImmutable;
 final readonly class GameCharacterData
 {
     /**
-     * Carry engine-neutral character fields; driver-specific presentation belongs outside this DTO.
+     * Null skills mean not observed; an empty list explicitly clears a previously published skill set.
+     *
+     * @param  list<GameCharacterSkillData>|null  $skills
      */
     public function __construct(
         public string $externalCharacterId,
@@ -30,5 +32,6 @@ final readonly class GameCharacterData
         public ?string $vocationName = null,
         public ?string $vocationGroupKey = null,
         public ?string $vocationGroupName = null,
+        public ?array $skills = null,
     ) {}
 }

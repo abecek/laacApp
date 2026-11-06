@@ -8,6 +8,7 @@ use App\Application\GameCharacter\ListPublicCharacterHighscores;
 use App\Application\GameCharacter\ListPublicVocationGroups;
 use App\Application\GameCharacter\PublicCharacterConfiguration;
 use App\Application\GameCharacter\PublicGameWorldRegistry;
+use App\Application\GameCharacter\PublicHighscoreConfiguration;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
@@ -24,6 +25,9 @@ final class CharacterHighscores extends Component
     #[Url(as: 'vocation', except: '')]
     public string $vocation = '';
 
+    #[Url(as: 'category', except: '')]
+    public string $category = '';
+
     #[Url(as: 'per_page', except: 50)]
     public int $perPage = 50;
 
@@ -35,16 +39,20 @@ final class CharacterHighscores extends Component
 
     private ListPublicVocationGroups $vocations;
 
+    private PublicHighscoreConfiguration $rankingConfiguration;
+
     public function boot(
         PublicGameWorldRegistry $worlds,
         PublicCharacterConfiguration $configuration,
         ListPublicCharacterHighscores $highscores,
         ListPublicVocationGroups $vocations,
+        PublicHighscoreConfiguration $rankingConfiguration,
     ): void {
         $this->worlds = $worlds;
         $this->configuration = $configuration;
         $this->highscores = $highscores;
         $this->vocations = $vocations;
+        $this->rankingConfiguration = $rankingConfiguration;
     }
 
     public function mount(): void
@@ -58,6 +66,13 @@ final class CharacterHighscores extends Component
         }
 
         $this->normalizeVocation();
+        $this->normalizeCategory();
+    }
+
+    public function updatedCategory(): void
+    {
+        $this->normalizeCategory();
+        $this->resetPage();
     }
 
     public function updatedVocation(): void
@@ -77,6 +92,9 @@ final class CharacterHighscores extends Component
 
     public function render(): View
     {
+        $this->normalizeCategory();
+        $maximumPage = (int) ceil($this->rankingConfiguration->maximumResults() / $this->perPage);
+        $page = max(1, min($maximumPage, $this->getPage()));
         $vocationOptions = $this->vocations->forWorld($this->worldKey);
         $allowedVocations = array_map(static fn ($vocation): string => $vocation->key, $vocationOptions);
         $vocation = in_array($this->vocation, $allowedVocations, true) ? $this->vocation : null;
@@ -86,11 +104,22 @@ final class CharacterHighscores extends Component
                 $this->worldKey,
                 $vocation,
                 $this->perPage,
-                $this->getPage(),
+                $page,
+                $this->category,
             ),
             'vocationOptions' => $vocationOptions,
             'pageSizeOptions' => $this->configuration->highscoreResultsPerPageOptions(),
+            'categoryOptions' => $this->rankingConfiguration->categories(),
+            'scoreLabel' => $this->rankingConfiguration->requireCategory($this->category)->label,
         ]);
+    }
+
+    private function normalizeCategory(): void
+    {
+        $keys = array_column($this->rankingConfiguration->categories(), 'key');
+        if (! in_array($this->category, $keys, true)) {
+            $this->category = $this->rankingConfiguration->defaultCategory();
+        }
     }
 
     private function normalizeVocation(): void

@@ -10,7 +10,21 @@
 @endphp
 
 <div id="character-highscores" class="mt-6 space-y-6 scroll-mt-24">
-    <div class="grid gap-4 rounded border border-stone-700 bg-stone-900/80 p-5 sm:grid-cols-2">
+    <div class="grid gap-4 rounded border border-stone-700 bg-stone-900/80 p-5 sm:grid-cols-3">
+        <div>
+            <label class="block text-sm font-semibold text-stone-200" for="highscores-category">
+                {{ __('Category') }}
+            </label>
+            <select
+                id="highscores-category"
+                class="mt-2 w-full rounded border border-stone-600 bg-stone-950 px-3 py-2 text-stone-100"
+                wire:model.live="category"
+            >
+                @foreach ($categoryOptions as $categoryOption)
+                    <option value="{{ $categoryOption->key }}">{{ __($categoryOption->label) }}</option>
+                @endforeach
+            </select>
+        </div>
         <div>
             <label class="block text-sm font-semibold text-stone-200" for="highscores-vocation">
                 {{ __('Vocation') }}
@@ -50,7 +64,7 @@
                     <th class="px-4 py-3" scope="col">{{ __('Position') }}</th>
                     <th class="px-4 py-3" scope="col">{{ __('Character') }}</th>
                     <th class="px-4 py-3" scope="col">{{ __('Vocation') }}</th>
-                    <th class="px-4 py-3 text-right" scope="col">{{ __('Level') }}</th>
+                    <th class="px-4 py-3 text-right" scope="col">{{ __($scoreLabel) }}</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-stone-800 text-stone-200">
@@ -65,7 +79,7 @@
                             </a>
                         </td>
                         <td class="px-4 py-3">{{ $character->vocationName ?? __('Unknown') }}</td>
-                        <td class="px-4 py-3 text-right font-semibold">{{ $character->level }}</td>
+                        <td class="px-4 py-3 text-right font-semibold">{{ $character->score }}</td>
                     </tr>
                 @empty
                     <tr>

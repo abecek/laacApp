@@ -24,7 +24,7 @@ final readonly class DatabaseGameCharacterProjectionWriter implements GameCharac
 {
     private const string STAGING_TABLE = 'game_character_sync_staging_rows';
 
-    public function __construct(private DatabaseManager $database) {}
+    public function __construct(private DatabaseManager $database, private CharacterSkillProjection $skills) {}
 
     /** Start an idempotent, run-scoped staging workspace. */
     public function begin(GameSyncContextData $context): void
@@ -60,6 +60,7 @@ final readonly class DatabaseGameCharacterProjectionWriter implements GameCharac
             }
 
             $existing = $this->existingCharacters($context, $externalIds);
+            $changedSkills = $this->skills->changedIds($context, $characters);
             $rows = [];
             $created = $updated = 0;
 
@@ -67,7 +68,8 @@ final readonly class DatabaseGameCharacterProjectionWriter implements GameCharac
                 $row = $this->stagingRow($context, $character);
                 $published = $existing->get($character->externalCharacterId);
                 $created += $published === null ? 1 : 0;
-                $updated += $published !== null && $this->changed($published, $row) ? 1 : 0;
+                $updated += $this->isUpdated($published, $row, isset($changedSkills[$character->externalCharacterId]))
+                    ? 1 : 0;
                 $rows[] = $row;
             }
 
@@ -107,6 +109,12 @@ final readonly class DatabaseGameCharacterProjectionWriter implements GameCharac
         }
     }
 
+    /** @param array<string, bool|int|string|null> $row */
+    private function isUpdated(?object $published, array $row, bool $skillChanged): bool
+    {
+        return $published !== null && ($skillChanged || $this->changed($published, $row));
+    }
+
     /** @param list<string> $externalIds */
     private function stagingContains(GameSyncContextData $context, array $externalIds): bool
     {
@@ -128,7 +136,9 @@ final readonly class DatabaseGameCharacterProjectionWriter implements GameCharac
             ->keyBy('external_character_id');
     }
 
-    /** @return array<string, bool|int|string|null> */
+    /** @return array<string, bool|int|string|null>
+     * @throws \JsonException
+     */
     private function stagingRow(GameSyncContextData $context, GameCharacterData $character): array
     {
         $timestamp = now()->format('Y-m-d H:i:s');
@@ -155,6 +165,7 @@ final readonly class DatabaseGameCharacterProjectionWriter implements GameCharac
             'last_logout_at' => $this->databaseDate($character->lastLogoutAt),
             'created_at' => $timestamp,
             'updated_at' => $timestamp,
+            'skills' => $this->skills->encode($character->skills),
         ];
     }
 
@@ -208,6 +219,7 @@ final readonly class DatabaseGameCharacterProjectionWriter implements GameCharac
                         ['source_missing_at', 'last_sync_run_id', 'updated_at'],
                     ),
                 );
+                $this->skills->publish($context, $stagingRows);
             });
     }
 

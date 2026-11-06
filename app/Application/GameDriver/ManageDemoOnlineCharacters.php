@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\GameDriver;
 
+use App\Application\GameDriver\Contracts\GameVocationCatalogInterface;
+use App\Application\GameDriver\Data\GameVocationData;
 use App\Domain\GameDriver\GameSyncDataset;
 use Closure;
 use Illuminate\Contracts\Cache\Lock;
@@ -14,7 +16,13 @@ use Illuminate\Database\Query\Builder;
 use InvalidArgumentException;
 use RuntimeException;
 
-// TODO(production): Remove this temporary developer fixture tool before a production release.
+/**
+ * Coordinate local fixture writes, dataset locks, and the active driver's metadata.
+ *
+ * TODO(production): Remove this temporary developer fixture tool before a production release.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 final readonly class ManageDemoOnlineCharacters
 {
     private const string PREFIX = 'laac-demo-online:';
@@ -26,6 +34,8 @@ final readonly class ManageDemoOnlineCharacters
         private GameDriverConfiguration $driver,
         private GameSyncLock $locks,
         private DatabaseManager $database,
+        private GameHighscoreRegistry $highscores,
+        private ResolveActiveGameDriver $driverResolver,
     ) {}
 
     /** Publish an explicitly synthetic snapshot without replacing any real character or membership row. */
@@ -39,7 +49,13 @@ final readonly class ManageDemoOnlineCharacters
             throw new RuntimeException('Configure a game driver before creating demo online characters.');
         }
 
-        $this->withLocks(function (Connection $connection) use ($count): void {
+        $skillKeys = array_values(array_diff(array_column($this->highscores->categories(
+            $this->driver->activeDriverKey(),
+            $this->driver->profile(),
+        ), 'key'), ['level']));
+
+        $this->withLocks(function (Connection $connection) use ($count, $skillKeys): void {
+            $vocations = $this->vocationCatalog();
             $this->removeFixtures($connection);
             $runId = $connection->table('game_sync_runs')->insertGetId([
                 'server_key' => $this->driver->serverKey(), 'driver_key' => $this->driver->activeDriverKey(),
@@ -49,7 +65,9 @@ final readonly class ManageDemoOnlineCharacters
             ]);
 
             for ($number = 1; $number <= $count; $number++) {
-                $this->insertCharacter($connection, $runId, $number);
+                $vocation = $vocations[($number - 1) % count($vocations)];
+                $characterId = $this->insertCharacter($connection, $runId, $number, $vocation);
+                $this->insertSkills($connection, $characterId, $number, $skillKeys);
             }
 
             $connection->table('game_sync_checkpoints')->updateOrInsert([
@@ -105,7 +123,10 @@ final readonly class ManageDemoOnlineCharacters
         $connection->table('game_sync_checkpoints')->where('server_key', $this->driver->serverKey())
             ->where('dataset', 'online')->whereIn('last_run_id', (clone $runs)->select('id'))->delete();
         $this->fixtureRows($connection, 'game_online_characters')->delete();
-        $this->fixtureRows($connection, 'game_characters')->where('external_account_id', self::PREFIX)->delete();
+        $characters = $this->fixtureRows($connection, 'game_characters')->where('external_account_id', self::PREFIX);
+        $connection->table('game_character_skills')
+            ->whereIn('game_character_id', (clone $characters)->select('id'))->delete();
+        $characters->delete();
         $runs->delete();
     }
 
@@ -115,31 +136,69 @@ final readonly class ManageDemoOnlineCharacters
             ->where('external_character_id', 'like', self::PREFIX.'%');
     }
 
-    /** Fixture professions are illustrative only; no TFS vocation catalog or source database is consulted. */
-    private function insertCharacter(Connection $connection, int $runId, int $number): void
+    /** @return non-empty-list<GameVocationData> */
+    private function vocationCatalog(): array
+    {
+        $driver = $this->driverResolver->resolve();
+        if (! $driver instanceof GameVocationCatalogInterface) {
+            throw new RuntimeException('The active game profile has no vocation catalog for demo characters.');
+        }
+
+        $vocations = $driver->vocationCatalog();
+        if ($vocations === []) {
+            throw new RuntimeException('The active game profile provides no vocations for demo characters.');
+        }
+
+        return $vocations;
+    }
+
+    /** Insert a fixture with the same source key and public group that synchronization would publish. */
+    private function insertCharacter(Connection $connection, int $runId, int $number, GameVocationData $vocation): int
     {
         $externalId = self::PREFIX.$number;
         $name = sprintf('LAAC Demo Online %05d', $number);
-        $vocations = ['None', 'Sorcerer', 'Druid', 'Paladin', 'Knight'];
-        $vocation = $number % count($vocations);
 
         if ($connection->table('game_characters')->where('server_key', $this->driver->serverKey())
             ->where('name_normalized', strtolower($name))->exists()) {
             throw new RuntimeException('A real character already uses a reserved demo name; no data was changed.');
         }
 
-        $connection->table('game_characters')->insert([
+        $characterId = $connection->table('game_characters')->insertGetId([
             'server_key' => $this->driver->serverKey(), 'driver_key' => $this->driver->activeDriverKey(),
             'driver_profile' => $this->driver->profile(), 'external_character_id' => $externalId,
             'external_account_id' => self::PREFIX, 'name' => $name, 'name_normalized' => strtolower($name),
-            'level' => 8 + $number, 'experience' => '0', 'vocation_key' => (string) $vocation,
-            'vocation_name' => $vocations[$vocation], 'vocation_group_key' => (string) $vocation,
-            'vocation_group_name' => $vocations[$vocation], 'sex_key' => $number % 2 === 0 ? 'male' : 'female',
+            'level' => 8 + $number, 'experience' => '0', 'vocation_key' => $vocation->sourceKey,
+            'vocation_name' => $vocation->name, 'vocation_group_key' => $vocation->groupKey,
+            'vocation_group_name' => $vocation->groupName, 'sex_key' => $number % 2 === 0 ? 'male' : 'female',
             'visible' => true, 'privileged' => false, 'created_at' => now('UTC'), 'updated_at' => now('UTC'),
         ]);
         $connection->table('game_online_characters')->insert([
             'server_key' => $this->driver->serverKey(), 'external_character_id' => $externalId,
             'observed_at' => now('UTC'), 'visible' => true, 'privileged' => false, 'last_sync_run_id' => $runId,
         ]);
+
+        return $characterId;
+    }
+
+    /**
+     * Generate repeatable, varied scores without consulting the source database.
+     *
+     * @param  list<string>  $skillKeys
+     */
+    private function insertSkills(Connection $connection, int $characterId, int $number, array $skillKeys): void
+    {
+        $rows = [];
+        foreach ($skillKeys as $index => $key) {
+            $rows[] = [
+                'game_character_id' => $characterId,
+                'skill_key' => $key,
+                'value' => ($number * (7 + $index * 2) + $index * 11) % 151,
+                'progress' => (string) ($number * ($index + 1)),
+            ];
+        }
+
+        if ($rows !== []) {
+            $connection->table('game_character_skills')->insert($rows);
+        }
     }
 }

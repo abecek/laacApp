@@ -64,10 +64,22 @@ This repository contains a Laravel + Livewire + Filament Account Maker / Web Por
 - Use clear camelCase variable and method names.
 - Code comments and technical documentation must be written in English.
 - Native PHP parameter types and return types are required whenever possible.
+- Order class methods as constructor, public, protected, then private. Depart from this order only when there is a
+  clear readability reason. For example, PHPUnit setup and teardown may precede test methods to show fixture
+  initialization and cleanup first. Explain exceptions that are not otherwise obvious.
 - Add short, useful PHPDoc summaries to non-trivial public, protected, and private methods.
 - PHPDoc must explain intent, validation rules, side effects, assumptions, or why a method exists. It must not only repeat native parameter and return types.
 - Simple getters and setters may omit PHPDoc only when their intent is completely obvious.
 - Middleware, services, actions, DTOs, value objects, adapters, and domain/application classes should prefer useful method PHPDoc summaries.
+- Document every meaningful exception that can escape a method with `@throws`, including exceptions propagated
+  from called methods. Add the condition that triggers the exception when it is not obvious from the type.
+- When a method catches and handles an exception, do not list it as escaping. If the method wraps or translates
+  it, document the resulting exception type. Use the most specific applicable types; do not use a broad
+  `@throws Throwable` or `@throws Exception` to hide known, more specific exceptions.
+- Import exception types referenced in PHPDoc with `use` and use their short names (or import aliases) in
+  `@throws`, even if the types are referenced only in the docblock. Types in the same namespace need no import.
+- Do not use `@inheritdoc` or `{@inheritdoc}`. Write method-specific documentation where needed, including
+  any exception behavior relevant to callers, rather than relying on an inheritance tag.
 - Prefer `use` imports plus short class names; tolerate full FQCN mostly in templates and only when it keeps existing code clearer.
 
 ## Milestone closeout

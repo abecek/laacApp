@@ -154,6 +154,7 @@ final readonly class PublicLocalizedUrlGenerator
         $vocation = $request->query('vocation');
         $perPage = $request->query('per_page');
         $online = $this->requestRouteName($request) === 'characters.online';
+        $query = $online ? [] : $this->highscoreCategoryQuery($request);
         $sizes = $online ? $this->onlineConfiguration->pageSizeOptions() : [25, 50, 100];
 
         if (! $online && is_string($vocation) && preg_match('/^[a-zA-Z0-9._-]{1,64}$/', $vocation) === 1) {
@@ -165,6 +166,15 @@ final readonly class PublicLocalizedUrlGenerator
         }
 
         return $query;
+    }
+
+    /** @return array<string, string> */
+    private function highscoreCategoryQuery(Request $request): array
+    {
+        $category = $request->query('category');
+
+        return is_string($category) && preg_match('/^[a-z][a-z0-9_]{0,63}$/', $category) === 1
+            ? ['category' => $category] : [];
     }
 
     private function requestRouteName(Request $request): ?string

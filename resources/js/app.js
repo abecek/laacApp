@@ -1,3 +1,7 @@
+import { highscoreLocaleTarget } from './highscore-locale-target.js';
+
+window.highscoreLocaleTarget = (target) => highscoreLocaleTarget(target, window.location.href);
+
 let turnstileScriptPromise;
 
 window.normalizeNicknameInput = (input, trim = false) => {

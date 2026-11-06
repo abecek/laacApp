@@ -35,6 +35,15 @@ publish zero membership. The command supports dry-run validation without persist
 Regression coverage includes transaction rollback, duplicate/cursor checks, locking, and a disposable MariaDB MEMORY
 source test. Multi-world remains outside scope.
 
+### 10.2.4.1 — Skill Highscores
+
+Highscores expose driver/profile-declared categories, descending skill rankings, vocation filtering, and 25/50/100-row
+pagination within a global default top-200 ceiling applied after filtering. Nekiro bulk synchronization publishes
+normalized skills atomically with characters, preserves exact progress tie-breakers, and accepts values below ten.
+The TFS package shares its standard catalog while profiles own source mappings. Trusted custom-profile registration
+supports additional skills without modifying the official package. See [Highscores](highscores.md) for configuration,
+publication semantics, and extension examples.
+
 ## Upcoming Work
 
 ### 10.2.5 — Character Death History

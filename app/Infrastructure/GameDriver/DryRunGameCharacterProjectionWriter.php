@@ -29,7 +29,10 @@ final class DryRunGameCharacterProjectionWriter implements GameCharacterProjecti
     /** @var array<string, true> */
     private array $seenExternalIds = [];
 
-    public function __construct(private readonly DatabaseManager $database) {}
+    public function __construct(
+        private readonly DatabaseManager $database,
+        private readonly CharacterSkillProjection $skills,
+    ) {}
 
     public function begin(GameSyncContextData $context): void
     {
@@ -56,12 +59,13 @@ final class DryRunGameCharacterProjectionWriter implements GameCharacterProjecti
 
         try {
             $existing = $this->existingCharacters($context, $externalIds);
+            $changedSkills = $this->skills->changedIds($context, $characters);
             $created = $updated = 0;
 
             foreach ($characters as $character) {
                 $published = $existing->get($character->externalCharacterId);
                 $created += $published === null ? 1 : 0;
-                $updated += $published !== null && $this->changed($published, $context, $character) ? 1 : 0;
+                $updated += $this->isUpdated($published, $context, $character, $changedSkills) ? 1 : 0;
                 $this->seenExternalIds[$character->externalCharacterId] = true;
             }
 
@@ -107,6 +111,17 @@ final class DryRunGameCharacterProjectionWriter implements GameCharacterProjecti
     public function abort(GameSyncContextData $context): void
     {
         $this->seenExternalIds = [];
+    }
+
+    /** @param array<string, true> $changedSkills */
+    private function isUpdated(
+        ?object $published,
+        GameSyncContextData $context,
+        GameCharacterData $character,
+        array $changedSkills,
+    ): bool {
+        return $published !== null && (isset($changedSkills[$character->externalCharacterId])
+            || $this->changed($published, $context, $character));
     }
 
     /** @param list<string> $externalIds @return Collection<string, object> */

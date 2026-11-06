@@ -37,7 +37,7 @@ The current application includes:
   resend, and revocation;
 - atomic bulk character synchronization and dry-run preview for the verified Nekiro profile, publishing a local
   read model independently of account reconstruction or LAAC ownership;
-- localized, rate-limited character search, public profiles, and paginated level highscores with vocation filters;
+- localized, rate-limited character search, public profiles, and capped level/skill highscores with vocation filters;
 - atomic online snapshots for Nekiro, a localized paginated online list, and profile online/offline status backed
   exclusively by fresh local snapshots; failed source reads retain the last published list;
 - private XML-derived vocation names and promotion groups, optional technical-vocation aliases, and character-level

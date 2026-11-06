@@ -457,11 +457,12 @@ guest and 120/minute authenticated limits; normal browsing of 10–20 names must
 ### GA-18. Public character highscores
 
 Complete GA-16, then open `/highscores`, `/pl/highscores`, and `/br/highscores`. The single-world route and page must
-not expose a world key or selector. Confirm the base route is canonical and present in the sitemap, while `vocation`,
-`per_page`, and `page` variants are noindex and those safe parameters survive locale switching.
+not expose a world key or selector. Confirm the base route is canonical and present in the sitemap, while `category`,
+`vocation`, `per_page`, and `page` variants are noindex and those safe parameters survive locale switching.
 
 Create eligible characters with different levels and equal-level ties. The table must show only position, character,
-vocation, and level. Confirm descending level order, then hidden descending experience, normalized name, and external
+vocation, and the selected category's value. For Level, confirm descending level order, hidden descending experience,
+normalized name, and external
 ID; experience itself must not appear. Hidden, privileged, and source-missing characters and rows from another world
 must remain absent regardless of account link or reconstruction state.
 
@@ -473,6 +474,24 @@ filter values must fail closed and remain bound query values.
 Test 25, 50, and 100 rows per page, with 50 as the default. Pagination must preserve filters and page size, positions
 must continue at 51 on the second default page, and changing either filter or size must reset to page one. Use MariaDB
 `EXPLAIN` for filtered and unfiltered rankings and confirm the public highscore indexes are available to the optimizer.
+
+After applying migrations and running a full bulk, select each standard Nekiro skill category. Compare values with
+the source; skill ties use descending hidden tries/manaspent, then normalized name and external ID. No sort-direction
+selector is offered. In a disposable source fixture include skills 0, 5, and 10: all are valid and rank descending.
+An absent skill observation must not create a zero entry. Skill-only changes must update after bulk but not online sync.
+
+Use more than 200 eligible characters: the default cap gives four 50-row pages, no positions beyond 200, and a capped
+total. Filter a vocation with characters outside the unfiltered top 200 and confirm they can enter its own top 200.
+Set the ceiling to 63 in a disposable configuration: the second 50-row page contains 13 entries. Change category,
+profession, and page size and confirm reset to page one. Invalid visitor category keys fall back safely; invalid
+operator categories/defaults fail configuration validation rather than being silently ignored.
+
+Verify the custom-profile example in [Highscores](highscores.md) on a disposable schema with the custom columns.
+Confirm its catalog and skill values are isolated from the standard Nekiro profile and other TFS versions. Recheck
+the private vocation XML/aliases; custom professions alone must not require registering a new profile. Public routes
+must continue to work with game DB unavailable after a successful sync. Failed real/preview skill batches must leave
+the previous projection unchanged. Automated tests cover rollback, cleanup, dry-run counters, missing/zero values,
+custom profile registration, source mapping, category filtering, and capped pagination.
 
 ### Public character profile throttling
 
@@ -534,7 +553,13 @@ The default is 125 characters; the accepted range is 1–1000. Open `/characters
 100 results per page. Only the app database is accessed. The configured game driver must be enabled. The command
 creates clearly named `LAAC Demo Online ...` characters, a completed `dev_fixture` run, and its online checkpoint.
 It switches the public online view to the demo snapshot but keeps real character and membership rows untouched.
-Synthetic characters are also visible in character search, profiles, and highscores until cleanup.
+Synthetic characters are also visible in character search, profiles, and highscores until cleanup. The command
+generates varied scores for every skill category supported by the active profile, including custom categories.
+Rerun it to replace older fixtures that have only level data. Cleanup also removes the synthetic skill rows.
+
+Generation requires a profile exposing a vocation catalog. Nekiro uses the same private XML, promotion roots,
+and aliases as bulk sync, so demo and imported characters share their vocation filter groups. Invalid or missing
+catalogs stop generation without replacing existing fixtures. Cleanup does not require the vocation catalog.
 
 Disable both character and online schedules while testing: a genuine bulk sync may mark fixtures source-missing,
 and a genuine online sync replaces the demo snapshot. Fixtures use normal freshness rules (180 seconds by default);

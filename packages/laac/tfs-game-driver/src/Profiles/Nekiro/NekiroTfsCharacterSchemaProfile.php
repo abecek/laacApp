@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Laac\TfsGameDriver\Profiles\Nekiro;
 
-use Laac\TfsGameDriver\TfsCharacterSchemaProfileInterface;
+use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
 
 /** Define the verified Nekiro 1.5/8.6 players schema and its public value semantics. */
 final readonly class NekiroTfsCharacterSchemaProfile implements TfsCharacterSchemaProfileInterface

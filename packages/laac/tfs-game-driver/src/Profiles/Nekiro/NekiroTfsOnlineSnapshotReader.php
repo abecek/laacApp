@@ -11,9 +11,9 @@ use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameDriver\GameDriverFailureCategory;
 use DateTimeImmutable;
 use Illuminate\Database\Connection;
+use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
+use Laac\TfsGameDriver\Contracts\TfsPublicVocationPolicyInterface;
 use Laac\TfsGameDriver\TfsCharacterRowMapper;
-use Laac\TfsGameDriver\TfsCharacterSchemaProfileInterface;
-use Laac\TfsGameDriver\TfsPublicVocationPolicyInterface;
 use LogicException;
 use Throwable;
 

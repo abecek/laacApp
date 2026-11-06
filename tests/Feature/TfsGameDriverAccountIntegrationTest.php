@@ -446,6 +446,12 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
             $table->boolean('deleted')->default(false);
             $table->bigInteger('deletion')->default(0);
             $table->integer('hide_char')->default(0);
+            $table->integer('maglevel')->default(0);
+            $table->unsignedBigInteger('manaspent')->default(0);
+            foreach (['fist', 'club', 'sword', 'axe', 'dist', 'shielding', 'fishing'] as $skill) {
+                $table->unsignedInteger('skill_'.$skill)->default(10);
+                $table->unsignedBigInteger('skill_'.$skill.'_tries')->default(0);
+            }
         });
     }
 }

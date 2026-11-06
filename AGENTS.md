@@ -31,6 +31,16 @@ This repository contains a Laravel + Livewire + Filament Account Maker / Web Por
 - Store non-secret application configuration in the app database in future milestones; credentials and secrets must remain in `.env`.
 - Every HTTP request should have a `correlationId` available through the correlation context. Do not confuse it with the OS process ID.
 
+## Project navigation with Graphify
+
+- When `graphify-out/graph.json` exists, use scoped Graphify queries to locate dependencies, entry points, and related
+  tests during architecture or cross-module analysis. Follow the installed Graphify skill when available.
+- Read only the relevant graph results rather than loading the entire graph JSON into context.
+- Treat the graph and `GRAPH_REPORT.md` as snapshots. Verify findings against current source code and maintained
+  documentation before making changes or asserting behavior, especially after commits or local edits.
+- If the graph or tool is missing, stale, or incomplete, continue with targeted source searches; do not block work or
+  rebuild the whole graph automatically for a simple lookup.
+
 ## Technical defaults
 
 - Target PHP 8.4 if compatible with selected packages.

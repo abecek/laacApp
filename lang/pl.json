@@ -1,4 +1,12 @@
 {
+    "Players online": "Gracze online",
+    "Online": "Online",
+    "Offline": "Offline",
+    "Online information is not available yet.": "Informacje o graczach online nie są jeszcze dostępne.",
+    "Online information may be outdated. Last checked: :date.": "Lista może być nieaktualna. Ostatnie sprawdzenie: :date.",
+    "Players online: :count": "Gracze online: :count",
+    "Players in the last available list: :count": "Gracze na ostatniej dostępnej liście: :count",
+    "No publicly available players in this list.": "Brak publicznie widocznych graczy na tej liście.",
     "Public theme foundation": "Podstawa motywu publicznego",
     "Placeholder header area reserved for future server logo, artwork, and public portal identity.": "Miejsce na przyszłe logo serwera, grafikę i identyfikację publicznego portalu.",
     "Home": "Strona główna",

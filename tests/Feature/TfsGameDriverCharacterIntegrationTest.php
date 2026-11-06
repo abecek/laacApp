@@ -6,7 +6,9 @@ namespace Tests\Feature;
 
 use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface;
 use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface;
+use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface;
 use App\Application\GameDriver\Data\GameSyncCursorData;
+use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameDriver\ResolveActiveGameDriver;
 use App\Application\GameDriver\SynchronizeGameCharacters;
 use App\Domain\GameDriver\GameDriverCapability;
@@ -58,14 +60,18 @@ XML);
         config()->set('game-driver.driver', 'tfs');
         config()->set('game-driver.profile', 'nekiro-1.5-8.6');
         config()->set('game-driver.server_key', 'primary');
-        config()->set('game-vocations.profiles.nekiro-1.5-8.6.catalog_path', $this->vocationXmlPath);
-        config()->set(
-            'game-vocations.profiles.nekiro-1.5-8.6.public_aliases',
-            ['20' => '12', '21' => '12', '23' => '12'],
-        );
+        config()->set('game-vocations.profiles', [
+            'nekiro-1.5-8.6' => [
+                'catalog_path' => $this->vocationXmlPath,
+                'public_aliases' => ['20' => '12', '21' => '12', '23' => '12'],
+            ],
+        ]);
         DB::purge('game');
         $this->createAccountsTable();
         $this->createPlayersTable();
+        Schema::connection('game')->create('players_online', function (Blueprint $table): void {
+            $table->integer('player_id')->primary();
+        });
     }
 
     protected function tearDown(): void
@@ -167,8 +173,9 @@ XML);
                 $secondPath,
                 '<vocations><vocation id="4" name="Knight" fromvoc="4"/></vocations>',
             );
-            config()->set('game-vocations.profiles.nekiro-1.5-8.6.catalog_path', $secondPath);
-            config()->set('game-vocations.profiles.nekiro-1.5-8.6.public_aliases', []);
+            config()->set('game-vocations.profiles', [
+                'nekiro-1.5-8.6' => ['catalog_path' => $secondPath, 'public_aliases' => []],
+            ]);
             $secondDriver = app(ResolveActiveGameDriver::class)->resolve();
             $this->assertInstanceOf(GameCharacterBulkReaderInterface::class, $firstDriver);
             $this->assertInstanceOf(GameCharacterBulkReaderInterface::class, $secondDriver);
@@ -250,6 +257,47 @@ XML);
         $this->assertSame('Warrior', $character->vocation_name);
         $this->assertFalse($character->privileged);
         $this->assertSame($result->runId, $character->last_sync_run_id);
+    }
+
+    public function test_online_reader_freezes_membership_and_character_values_between_batches(): void
+    {
+        $this->seedPlayer(1, 10, 'Alpha');
+        $this->seedPlayer(2, 20, 'Beta');
+        $this->seedPlayer(3, 30, 'Gamma');
+        DB::connection('game')->table('players_online')->insert([['player_id' => 1], ['player_id' => 2]]);
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameOnlineSnapshotReaderInterface::class, $driver);
+        $first = $driver->readOnlineSnapshotBatch(null, 1);
+        DB::connection('game')->table('players_online')->where('player_id', 2)->delete();
+        DB::connection('game')->table('players_online')->insert(['player_id' => 3]);
+        DB::connection('game')->table('players')->where('id', 2)->update(['name' => 'Changed']);
+        $second = $driver->readOnlineSnapshotBatch($first->nextCursor, 1);
+
+        $this->assertTrue($second->complete);
+        $this->assertSame('Beta', $second->characters[0]->character->name);
+        $this->assertEquals($first->characters[0]->observedAt, $second->characters[0]->observedAt);
+        $next = $driver->readOnlineSnapshotBatch(null, 10);
+        $this->assertSame(['Alpha', 'Gamma'], array_map(fn ($item) => $item->character->name, $next->characters));
+    }
+
+    public function test_online_reader_rejects_a_truncated_capture_instead_of_publishing_it(): void
+    {
+        config()->set('game-online.maximum_characters', 1);
+        $this->seedPlayer(1, 10, 'Alpha');
+        $this->seedPlayer(2, 20, 'Beta');
+        DB::connection('game')->table('players_online')->insert([['player_id' => 1], ['player_id' => 2]]);
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameOnlineSnapshotReaderInterface::class, $driver);
+        $this->expectException(GameDriverOperationException::class);
+        $driver->readOnlineSnapshotBatch(null, 10);
+    }
+
+    public function test_schema_check_reports_missing_online_table(): void
+    {
+        Schema::connection('game')->drop('players_online');
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameDriverSchemaInspectorInterface::class, $driver);
+        $this->assertContains('players_online.table_missing', $driver->inspectGameSchema()->issueCodes);
     }
 
     private function createAccountsTable(): void

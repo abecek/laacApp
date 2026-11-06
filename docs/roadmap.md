@@ -26,17 +26,16 @@ The checked-in Graphify report records a point-in-time map of source and documen
 Filament assets excluded. It is an analysis artifact, not a live specification; source code and maintained reference
 documentation take precedence when the report diverges after later edits.
 
-## Upcoming Work
-
 ### 10.2.4 — Online Character Snapshots
 
-Inventory the verified Nekiro online source, add its capability and database projection, then publish an atomic public
-online list through the same source-availability and character-level staff policy. A failed source read must retain the
-previous snapshot and expose its age rather than publishing an empty list.
+Nekiro captures online membership through one bounded source query and publishes it atomically into local tables.
+The localized public list has 25/50/100-row pagination, shared character eligibility, stale-data warnings, and profile
+status only for fresh compatible snapshots. Source failures preserve the previous list, while successful empty reads
+publish zero membership. The command supports dry-run validation without persistence; online scheduling is opt-in.
+Regression coverage includes transaction rollback, duplicate/cursor checks, locking, and a disposable MariaDB MEMORY
+source test. Multi-world remains outside scope.
 
-The core already has contracts, DTOs, orchestration, a command, and schedule configuration. The Nekiro online reader,
-database projection, and public page remain to be implemented. Include dry-run support, bounded pagination, freshness
-handling, and tests that distinguish a successful empty snapshot from a failed source read.
+## Upcoming Work
 
 ### 10.2.5 — Character Death History
 

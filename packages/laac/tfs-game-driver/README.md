@@ -23,8 +23,24 @@ Bulk character reads are currently verified only for `nekiro-1.5-8.6`. That prof
 then returns LAAC-owned character DTOs. Zero timestamps become `null`, while any non-zero `deleted`, `deletion`, or
 `hide_char` value makes the source row non-visible. The Nekiro profile owns an explicit public `players.group_id`
 allowlist of `1`, `2`, and `3`; every other value is mapped as a privileged staff character. A distribution with
-different group semantics requires a separate explicit driver profile. Skills, equipment, online state, and delta
-synchronization are not part of this mapping.
+different group semantics requires a separate explicit driver profile. Skills, equipment, and delta synchronization
+are not part of this mapping. Online membership uses a separate snapshot capability.
+
+The Nekiro profile also implements `online.read.snapshot`. `NekiroTfsOnlineSnapshotReader` captures one bounded
+`players_online`/`players` left join, then serves batches from that captured result. It never pages the live MEMORY
+table across multiple source queries. Every item shares an observation timestamp; source changes after capture belong
+to the next run. An orphan membership row or invalid character fails validation instead of publishing a partial list.
+The query uses the existing character column allowlist and `TfsCharacterRowMapper`; no credentials are selected.
+No game writes, explicit table locks, or additional database privileges are required. Schema inspection checks
+`players_online.player_id` as well as the existing account/player requirements.
+
+`GAME_ONLINE_MAXIMUM_CHARACTERS` defaults to 5000 (validated range 1–100000). The source read requests at most that
+limit plus one and fails closed on overflow. Memory use is proportional to this cap, so operators should choose a
+realistic online-player ceiling for their PHP memory budget. Snapshot rows are buffered only for the current reader
+instance and released after its terminal batch; a new run captures again.
+
+Vocation configuration is indexed by the literal profile key under `game-vocations.profiles`. Profile identifiers
+contain dots and must not be interpreted as nested configuration paths.
 
 `TfsCharacterBulkReader` depends on package contracts for character-schema semantics and public vocation
 presentation. The classes under `src/Profiles/Nekiro` supply the verified implementation. New TFS variants must use a

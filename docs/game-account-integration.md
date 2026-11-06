@@ -6,8 +6,8 @@ credential hashes in application storage, queues, logs, or scheduled-job payload
 
 This document covers account provisioning, credential writes, legacy reconstruction, and reconciliation.
 Character bulk synchronization and public search/profiles/highscores are implemented separately through the
-[game-driver synchronization architecture](game-driver-architecture.md). Online snapshots, skills, and equipment
-remain outside the implemented read-side scope.
+[game-driver synchronization architecture](game-driver-architecture.md), which also owns online snapshots. Skills
+and equipment remain outside the implemented read-side scope.
 
 ## Why LAAC Stores a Link Instead of a Game Account Copy
 

@@ -89,7 +89,7 @@ final class GameSyncBatchValidator
         foreach ($batch->characters as $onlineCharacter) {
             $identifier = $onlineCharacter->character->externalCharacterId;
 
-            if ($identifier === '' || isset($identifiers[$identifier])) {
+            if (! $this->validCharacter($onlineCharacter->character) || isset($identifiers[$identifier])) {
                 $this->invalidBatch();
             }
 

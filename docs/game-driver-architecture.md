@@ -62,7 +62,7 @@ reconciliation instead of pretending that a primary-key cursor detects updates.
 ## Synchronization Lifecycle
 
 The application owns orchestration and projections. Drivers only inspect/read the game database and map source records.
-For every run, LAAC:
+For character synchronization, LAAC:
 
 1. resolves and validates the active driver;
 2. acquires a dataset lock;
@@ -94,6 +94,39 @@ sex mapping, and vocation presentation policy. Driver resolution builds a fresh 
 `game-vocations.profiles.<profile>` rather than sharing a global vocation
 catalog, so cached XML and aliases remain isolated between resolved profile instances. This isolation does not provide
 multi-world runtime support; multi-world remains outside the current scope.
+
+## Online Snapshots
+
+The Nekiro profile declares `online.read.snapshot`. The reader makes a single bounded query joining `players_online`
+to the approved `players` columns and serves the captured result in application batches. This avoids changing
+membership between batch reads of the non-transactional MEMORY table. A new run captures a new result; no cross-run
+reader cache or game transaction is used. Source rows are mapped through the same character mapper as bulk reads.
+
+`GameOnlineSnapshotConsumer` validates character DTOs, batch bounds, duplicate IDs across batches, cursor progress,
+and the total configured ceiling. Normal and dry-run orchestration share this validation under the online dataset
+lock. Dry runs create no runs, staging rows, checkpoints, or published changes.
+
+`DatabaseGameOnlineProjectionWriter` stages rows in `game_online_sync_staging_rows`. After all batches succeed, an
+app transaction replaces the current server's `game_online_characters`, advances its checkpoint, and completes the
+run. Publication stores membership, UTC observation time, source visibility/staff flags, and the publishing run ID;
+names, professions, and levels remain in `game_characters`. An empty successful snapshot clears membership. A failed
+read or commit preserves the previous publication/checkpoint and removes only the failed run's staging rows.
+Failure counters preserve batches already read. Logging failures cannot change committed run outcomes.
+
+The public `/characters/online` page joins online membership to `PublicCharacterEligibility`, restricts records to the
+configured driver/profile and checkpoint run, and also applies the snapshot's visibility/staff flags. It performs only
+app queries, within an app read transaction; deployments should retain MariaDB's REPEATABLE READ isolation so metadata,
+count, and page rows share one read view. Ordinary characters on privileged or unreconstructed accounts stay eligible.
+Characters absent from the bulk character projection are omitted until a successful bulk sync imports them.
+
+The checkpoint and completed run distinguish unavailable data from a successful empty list. Freshness is measured
+conservatively from the run's UTC start, including empty snapshots; a slow capture cannot make old observations look
+fresh merely by completing late. A changed driver/profile hides incompatible snapshots. Stale lists remain visible
+with a warning and a historical count label. Profiles display online/offline only while the compatible snapshot is
+fresh. These are observed states, not a live connection to the game server or a server-uptime probe.
+
+Online pagination defaults to 50 with 25/50/100 options. The base localized route is indexable and seeded for SEO;
+query variants are noindex. There is no world URL segment, world selector, or public game-database access.
 
 ## Public Character Reads
 
@@ -135,9 +168,9 @@ multi-world routing, connection resolution, and workflows are outside current sc
 Bulk, delta, and online schedules are independent:
 
 These are core configuration entry points, not a declaration that every dataset is supported by the selected driver.
-The official Nekiro profile currently supports character bulk reads only. Delta reads are unsupported, and online
-snapshots still use a core placeholder projection and have no Nekiro reader. Leave their schedules disabled until
-those capabilities are implemented.
+The official Nekiro profile supports character bulk reads and online snapshots. Delta reads remain unsupported;
+leave the delta schedule disabled for that profile. Online scheduling is disabled by default until the operator
+checks the source schema and completes a manual snapshot.
 
 ```dotenv
 GAME_CHARACTER_BULK_SYNC_ENABLED=false
@@ -157,6 +190,7 @@ bin/artisan game:sync:characters --mode=bulk --dry-run
 bin/artisan game:sync:characters --mode=bulk
 bin/artisan game:sync:characters --mode=delta
 bin/artisan game:sync:online
+bin/artisan game:sync:online --dry-run
 bin/artisan game:sync:status
 ```
 

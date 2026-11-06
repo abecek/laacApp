@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Localization;
 
+use App\Application\GameDriver\GameOnlineConfiguration;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\UrlGenerator;
@@ -14,6 +15,7 @@ final readonly class PublicLocalizedUrlGenerator
     public function __construct(
         private PublicLocaleRegistry $locales,
         private UrlGenerator $urls,
+        private GameOnlineConfiguration $onlineConfiguration,
     ) {}
 
     /**
@@ -144,19 +146,21 @@ final readonly class PublicLocalizedUrlGenerator
     /** @return array<string, int|string> */
     private function characterHighscoreQuery(Request $request): array
     {
-        if ($this->requestRouteName($request) !== 'characters.highscores') {
+        if (! in_array($this->requestRouteName($request), ['characters.highscores', 'characters.online'], true)) {
             return [];
         }
 
         $query = [];
         $vocation = $request->query('vocation');
         $perPage = $request->query('per_page');
+        $online = $this->requestRouteName($request) === 'characters.online';
+        $sizes = $online ? $this->onlineConfiguration->pageSizeOptions() : [25, 50, 100];
 
-        if (is_string($vocation) && preg_match('/^[a-zA-Z0-9._-]{1,64}$/', $vocation) === 1) {
+        if (! $online && is_string($vocation) && preg_match('/^[a-zA-Z0-9._-]{1,64}$/', $vocation) === 1) {
             $query['vocation'] = $vocation;
         }
 
-        if ($this->isPositiveInteger($perPage) && in_array((int) $perPage, [25, 50, 100], true)) {
+        if ($this->isPositiveInteger($perPage) && in_array((int) $perPage, $sizes, true)) {
             $query['per_page'] = (int) $perPage;
         }
 

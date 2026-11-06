@@ -138,8 +138,8 @@ rotation for `storage/logs/game-sync-operations.log`. After changing driver/prof
 rebuild the configuration cache and restart PHP-FPM, scheduler, and long-running workers. See
 [Game driver architecture](game-driver-architecture.md).
 
-The official `tfs` driver currently declares bulk character synchronization only for
-`GAME_DRIVER_PROFILE=nekiro-1.5-8.6`. Before enabling its schedule, run:
+The official `tfs` driver declares bulk character and online snapshot reads for
+`GAME_DRIVER_PROFILE=nekiro-1.5-8.6`. Other profiles do not claim these capabilities. Before enabling schedules, run:
 
 ```bash
 install -d -m 750 storage/app/private/game-drivers/tfs/nekiro-1.5-8.6
@@ -205,6 +205,44 @@ public search, profiles, vocation filters, or highscores to change.
 URLs use `/characters/{characterName}`. Public routing, driver resolution, database connections, scheduler, and
 account writes support one active runtime source. Multi-world is outside the current scope; do not configure a second
 world definition.
+
+## Online Snapshot Operations
+
+Apply migrations and seed system SEO routes before exposing the new page:
+
+```bash
+bin/artisan migrate
+bin/artisan db:seed --class=SeoPageSeeder
+bin/artisan game:driver:schema-check
+bin/artisan game:sync:characters --mode=bulk
+bin/artisan game:sync:online --dry-run
+bin/artisan game:sync:online
+bin/artisan game:sync:status
+```
+
+The existing `game` SELECT credentials cover `players_online` and the approved `players` columns. No runtime write
+connection is used. The private vocation XML is required because both readers share the character mapper.
+
+```dotenv
+GAME_ONLINE_SYNC_ENABLED=false
+GAME_ONLINE_SYNC_SCHEDULE="* * * * *"
+GAME_ONLINE_MAXIMUM_CHARACTERS=5000
+GAME_ONLINE_STALE_AFTER_SECONDS=180
+GAME_ONLINE_RESULTS_PER_PAGE=50
+```
+
+After successful manual verification, set `GAME_ONLINE_SYNC_ENABLED=true`, rebuild cached configuration, and restart
+scheduler/workers. Keep the scheduler running each minute. Source capture is one bounded read held in PHP memory;
+choose a realistic ceiling for the installation. Overflow fails the run rather than publishing a truncated list.
+Public page-size options live in `game-online.page_size_options` (25/50/100 by default); the default must be one of
+those options. Staleness accepts 1–86400 seconds; the source ceiling accepts 1–100000.
+
+The public page at `/characters/online` shows the last list with a warning after the freshness threshold. A successful
+empty result displays zero public players; a source failure does not replace the last list with zero. Before the first
+compatible successful run, online data is unavailable. Counts exclude hidden/staff/missing and not-yet-imported
+characters. Run bulk character sync independently to refresh names, professions, levels, and character availability.
+The online snapshot is not a game-server health check: an empty MEMORY table after engine/database restart can be
+observed as a successful empty list. Keep MariaDB app reads at REPEATABLE READ for consistent checkpoint/page reads.
 
 ## Request Origin Trust
 

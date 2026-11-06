@@ -69,6 +69,10 @@ class SeoPageSeeder extends Seeder
                 'route' => 'characters.highscores',
                 'titles' => ['en' => 'Highscores', 'pl' => 'Rankingi', 'br' => 'Ranking'],
             ],
+            'public.characters.online' => [
+                'route' => 'characters.online',
+                'titles' => ['en' => 'Players online', 'pl' => 'Gracze online', 'br' => 'Jogadores online'],
+            ],
             'public.server-rules' => [
                 'route' => 'server.rules',
                 'titles' => ['en' => 'Server Rules', 'pl' => 'Regulamin serwera', 'br' => 'Regras do servidor'],

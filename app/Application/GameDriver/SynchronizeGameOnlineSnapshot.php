@@ -31,13 +31,17 @@ final readonly class SynchronizeGameOnlineSnapshot
         private GameSyncRunRecorder $runs,
         private GameSyncCheckpointRepository $checkpoints,
         private GameSyncLock $syncLock,
-        private GameSyncBatchValidator $batchValidator,
+        private GameOnlineSnapshotConsumer $consumer,
         private GameSyncOperationsLogger $logger,
         private DatabaseManager $database,
     ) {}
 
-    /** Publish a complete online snapshot while keeping the previously published snapshot visible on failure. */
-    public function synchronize(): GameSyncResultData
+    /**
+     * Preview and publication share source validation and locking to prevent divergent dry-run behavior.
+     *
+     * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
+     */
+    public function synchronize(bool $dryRun = false): GameSyncResultData
     {
         try {
             $driver = $this->driverResolver->resolve();
@@ -56,7 +60,7 @@ final readonly class SynchronizeGameOnlineSnapshot
         }
 
         try {
-            return $this->runLocked($driver, $reader);
+            return $dryRun ? $this->preview($reader) : $this->runLocked($driver, $reader);
         } finally {
             $lock->release();
         }
@@ -74,21 +78,26 @@ final readonly class SynchronizeGameOnlineSnapshot
             null,
         );
         $context = $this->context($run, $driver);
-        $this->logger->started(
-            $run->id,
-            $driver->descriptor()->key,
-            GameSyncDataset::Online,
-            GameSyncMode::Snapshot,
-        );
+        try {
+            $this->logger->started(
+                $run->id, $driver->descriptor()->key, GameSyncDataset::Online, GameSyncMode::Snapshot,
+            );
+        } catch (Throwable) {
+            // Observability cannot prevent a journaled operation from progressing.
+        }
         $projectionStarted = false;
         $read = $created = $updated = 0;
 
         try {
             $this->projection->beginSnapshot($context);
             $projectionStarted = true;
-            [$cursor, $read, $created, $updated] = $this->consume($reader, $context);
+            $cursor = $this->consumer->consume($reader, $context, $read, $created, $updated);
             $missing = $this->publish($run, $context, $cursor, $read, $created, $updated);
-            $this->logger->completed($run->id, $read, $created, $updated, $missing);
+            try {
+                $this->logger->completed($run->id, $read, $created, $updated, $missing);
+            } catch (Throwable) {
+                // The app transaction has committed; a logging failure cannot turn success into failure.
+            }
 
             return $this->success($run->id, $read, $created, $updated, $missing);
         } catch (Throwable $exception) {
@@ -125,37 +134,24 @@ final readonly class SynchronizeGameOnlineSnapshot
         });
     }
 
-    /** @return array{GameSyncCursorData|null, int, int, int} */
-    private function consume(
-        GameOnlineSnapshotReaderInterface $reader,
-        GameSyncContextData $context,
-    ): array {
-        $cursor = null;
+    /** Validate exactly the same stream under the dataset lock without persistence side effects. */
+    private function preview(GameOnlineSnapshotReaderInterface $reader): GameSyncResultData
+    {
         $read = $created = $updated = 0;
-        $seenCursors = [];
 
-        do {
-            $batch = $reader->readOnlineSnapshotBatch($cursor, $this->configuration->batchSize());
-            $this->batchValidator->onlineBatch($batch, $cursor, $this->configuration->batchSize());
-            $projectionResult = $this->projection->writeSnapshotBatch($context, $batch->characters);
-            $read += count($batch->characters);
-            $created += $projectionResult->created;
-            $updated += $projectionResult->updated;
-            $cursor = $batch->nextCursor;
+        try {
+            $this->consumer->consume($reader, null, $read, $created, $updated);
 
-            if ($cursor !== null && isset($seenCursors[$cursor->value])) {
-                throw new GameDriverOperationException(
-                    GameDriverFailureCategory::DriverApiIncompatible,
-                    'The game driver repeated a synchronization cursor.',
-                );
-            }
-
-            if ($cursor !== null) {
-                $seenCursors[$cursor->value] = true;
-            }
-        } while (! $batch->complete);
-
-        return [$cursor, $read, $created, $updated];
+            return new GameSyncResultData(
+                GameSyncStatus::Completed, 'Online snapshot dry run completed; no data was written.', read: $read,
+            );
+        } catch (Throwable $exception) {
+            return $this->earlyFailure(
+                $exception instanceof GameDriverOperationException
+                    ? $exception->failureCategory : GameDriverFailureCategory::Unexpected,
+                'Online snapshot dry run failed; no data was written.',
+            );
+        }
     }
 
     private function reader(GameDriverInterface $driver): GameOnlineSnapshotReaderInterface
@@ -236,7 +232,11 @@ final readonly class SynchronizeGameOnlineSnapshot
             ? $exception->failureCategory
             : GameDriverFailureCategory::Unexpected;
         $this->runs->fail($run, $category, $read, $created, $updated);
-        $this->logger->failed($run->id, $category, $exception::class);
+        try {
+            $this->logger->failed($run->id, $category, $exception::class);
+        } catch (Throwable) {
+            // Preserve the recorded failure category when the log sink is unavailable.
+        }
 
         return new GameSyncResultData(
             GameSyncStatus::Failed,

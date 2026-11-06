@@ -38,10 +38,12 @@ The current application includes:
 - atomic bulk character synchronization and dry-run preview for the verified Nekiro profile, publishing a local
   read model independently of account reconstruction or LAAC ownership;
 - localized, rate-limited character search, public profiles, and paginated level highscores with vocation filters;
+- atomic online snapshots for Nekiro, a localized paginated online list, and profile online/offline status backed
+  exclusively by fresh local snapshots; failed source reads retain the last published list;
 - private XML-derived vocation names and promotion groups, optional technical-vocation aliases, and character-level
   visibility rules that exclude staff without hiding ordinary characters on privileged accounts;
 
-The current runtime supports one game world. Online snapshots, death history, guild pages, and ban publication are
+The current runtime supports one game world. Death history, guild pages, and ban publication are
 not implemented; see the [near-term roadmap](docs/roadmap.md).
 
 The project currently uses Laravel 12.x, PHP 8.4 in the local container, Livewire 4, and Filament 5. Laravel 12 remains

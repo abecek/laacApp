@@ -24,5 +24,6 @@ final readonly class PublicCharacterData
         public string $sexKey,
         public ?CarbonInterface $lastLoginAt,
         public ?CarbonInterface $lastLogoutAt,
+        public ?bool $online = null,
     ) {}
 }

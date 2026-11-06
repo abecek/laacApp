@@ -3,11 +3,11 @@
 Every integration field needs one authoritative writer. This matrix is the baseline for driver design; a concrete
 engine profile may omit unsupported fields, but it must not silently reverse ownership.
 
-| Data or operation | Authority | Planned flow |
+| Data or operation | Authority | Flow and implementation status |
 | --- | --- | --- |
 | Portal identity, status, agreements, recovery key | LAAC `app` database | LAAC only |
 | Character identity and game statistics | Game database | Driver read -> LAAC read model |
-| Online state | Game server/database | Driver snapshot -> LAAC read model |
+| Online state | Game server/database | Nekiro captured snapshot -> atomic LAAC online projection |
 | Account name | LAAC workflow | Registration provisions the supported game profile synchronously |
 | Account email | LAAC workflow | Confirmed changes update a linked profile with email capability |
 | Account password | LAAC workflow | LAAC and engine hashes are derived during the live request; plaintext is never persisted |
@@ -31,3 +31,8 @@ account is excluded. Those states must not make an otherwise valid source row di
 storing the row does not grant ownership. Public visibility depends on source availability and character-level staff
 privilege, not on account ownership, LAAC user state, or reconstruction status. The query returns only approved
 character DTO fields and never exposes account or reconstruction metadata.
+
+Online synchronization publishes membership and source visibility/staff flags independently from the bulk character
+projection. Public lists join both datasets and apply both visibility boundaries; they do not derive ownership from
+online presence. Names, professions, and levels retain their bulk-read provenance. Unknown/stale online observations
+must not be presented as a current offline/online status on character profiles.

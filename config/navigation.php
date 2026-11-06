@@ -9,6 +9,7 @@ return [
         'changelog.index',
         'characters.index',
         'characters.highscores',
+        'characters.online',
         'server.rules',
         'support.index',
         'login.show',

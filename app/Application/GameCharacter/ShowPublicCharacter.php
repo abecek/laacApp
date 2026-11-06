@@ -14,6 +14,7 @@ final readonly class ShowPublicCharacter
         private PublicGameWorldRegistry $worlds,
         private PublicCharacterNameNormalizer $normalizer,
         private PublicCharacterEligibility $eligibility,
+        private ReadPublicOnlineSnapshot $online,
     ) {}
 
     /** Find one eligible character without revealing why another source row is unavailable. */
@@ -52,6 +53,7 @@ final readonly class ShowPublicCharacter
             $character->sex_key,
             $character->last_login_at,
             $character->last_logout_at,
+            $this->online->status($character->external_character_id),
         );
     }
 }

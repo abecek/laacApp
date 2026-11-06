@@ -21,6 +21,7 @@ use App\Application\Database\DatabaseSnapshotProcessRunnerInterface;
 use App\Application\GameAccount\GameAccountConfiguration;
 use App\Application\GameCharacter\PublicCharacterConfiguration;
 use App\Application\GameCharacter\PublicGameWorldRegistry;
+use App\Application\GameDriver\GameOnlineConfiguration;
 use App\Application\Security\ContentSecurityPolicyConfiguration;
 use App\Application\Security\HttpRequestTrustConfiguration;
 use App\Application\Security\SecurityOperationsLogConfiguration;
@@ -129,6 +130,7 @@ class AppServiceProvider extends ServiceProvider
         $publicMfaConfig->ensureIsValid();
         $gameAccountConfig->ensureIsValid();
         $characterConfig->ensureIsValid();
+        $this->app->make(GameOnlineConfiguration::class)->ensureIsValid();
         $gameWorlds->ensureIsValid();
 
         RateLimiter::for(

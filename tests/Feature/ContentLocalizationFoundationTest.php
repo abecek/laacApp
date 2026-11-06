@@ -70,7 +70,9 @@ class ContentLocalizationFoundationTest extends TestCase
     public function test_due_scheduled_entries_are_visible_but_future_entries_remain_hidden(): void
     {
         $due = $this->publishedEntry('Due scheduled', 'due-scheduled', ContentStatus::Scheduled, now()->subMinute());
-        $future = $this->publishedEntry('Future scheduled', 'future-scheduled', ContentStatus::Scheduled, now()->addMinute());
+        $future = $this->publishedEntry(
+            'Future scheduled', 'future-scheduled', ContentStatus::Scheduled, now()->addMinute(),
+        );
 
         $visibleIds = ContentEntry::query()->effectivelyPublished()->pluck('id')->all();
 
@@ -97,7 +99,7 @@ class ContentLocalizationFoundationTest extends TestCase
 
         $this->seed(SeoPageSeeder::class);
 
-        $this->assertSame(6, SeoPage::query()->count());
+        $this->assertSame(7, SeoPage::query()->count());
         $this->assertFalse($page->refresh()->is_indexable);
         $this->assertSame(
             'Własny tytuł SEO',
@@ -124,8 +126,8 @@ class ContentLocalizationFoundationTest extends TestCase
         $agreementPages = $catalogPages->where('source', 'agreement')->values();
         $contentPages = $catalogPages->where('source', 'content')->values();
 
-        $this->assertCount(19, $catalogPages);
-        $this->assertCount(15, $systemPages);
+        $this->assertCount(22, $catalogPages);
+        $this->assertCount(18, $systemPages);
         $this->assertCount(3, $agreementPages);
         $this->assertCount(1, $contentPages);
         $this->assertSame('en', $contentPages->first()->locale);

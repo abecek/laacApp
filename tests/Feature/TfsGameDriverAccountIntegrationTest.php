@@ -45,7 +45,9 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
             $this->vocationXmlPath,
             '<vocations><vocation id="0" name="None" fromvoc="0"/></vocations>',
         );
-        config()->set('game-vocations.profiles.nekiro-1.5-8.6.catalog_path', $this->vocationXmlPath);
+        config()->set('game-vocations.profiles', [
+            'nekiro-1.5-8.6' => ['catalog_path' => $this->vocationXmlPath, 'public_aliases' => []],
+        ]);
 
         $connection = [
             'driver' => 'sqlite',
@@ -63,6 +65,9 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
         DB::purge('game_runtime');
         $this->createModernAccountsTable();
         $this->createNekiroPlayersTable();
+        Schema::connection('game')->create('players_online', function (Blueprint $table): void {
+            $table->integer('player_id')->primary();
+        });
     }
 
     protected function tearDown(): void

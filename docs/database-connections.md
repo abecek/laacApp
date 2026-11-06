@@ -58,6 +58,14 @@ It exists so read-side drivers never inherit write access. The official TFS acco
 `SELECT`, `INSERT`, and `UPDATE` on `accounts`; it does not need DDL or database-admin privileges. See
 [Game account integration](game-account-integration.md).
 
+## Online Snapshot Connections
+
+Online snapshots read `players_online` and the approved character columns through the SELECT-only `game` connection.
+The MEMORY source is captured once per run and batched locally. Publication, checkpoint, and run completion use one
+transaction on `app`; public online pages and profile status use only `app`. Retain REPEATABLE READ isolation for
+consistent public reads of snapshot metadata, count, and rows. Neither `game_runtime` nor cross-database foreign keys
+are used for online membership.
+
 ## Transport
 
 `GAME_DB_TRANSPORT=direct` supports the supplied local container, loopback/Unix-socket deployment on the game host,

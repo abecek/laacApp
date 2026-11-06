@@ -184,7 +184,7 @@ final readonly class PublicLocalizationViewData
         $routeName = $this->baseRouteName($request);
         $indexableRoutes = $this->config->get('public-localization.indexable_routes', []);
 
-        if ($routeName === 'characters.highscores' && $request->query() !== []) {
+        if (in_array($routeName, ['characters.highscores', 'characters.online'], true) && $request->query() !== []) {
             return false;
         }
 

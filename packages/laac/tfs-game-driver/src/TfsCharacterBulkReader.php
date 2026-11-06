@@ -9,7 +9,6 @@ use App\Application\GameDriver\Data\GameCharacterData;
 use App\Application\GameDriver\Data\GameSyncCursorData;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameDriver\GameDriverFailureCategory;
-use DateTimeImmutable;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
 use Throwable;
@@ -20,6 +19,7 @@ final readonly class TfsCharacterBulkReader
     public function __construct(
         private TfsCharacterSchemaProfileInterface $schema,
         private TfsPublicVocationPolicyInterface $publicVocations,
+        private TfsCharacterRowMapper $mapper,
     ) {}
 
     /** Read one bounded keyset page without selecting credentials or engine-private character state. */
@@ -73,30 +73,7 @@ final readonly class TfsCharacterBulkReader
             );
         }
 
-        $publicVocation = $this->publicVocations->presentationFor((string) ($row->vocation ?? ''));
-
-        return new GameCharacterData(
-            externalCharacterId: (string) ($row->id ?? ''),
-            externalAccountId: (string) ($row->account_id ?? ''),
-            name: (string) ($row->name ?? ''),
-            level: (int) ($row->level ?? -1),
-            experience: (string) ($row->experience ?? ''),
-            vocationKey: (string) ($row->vocation ?? ''),
-            sexKey: $this->schema->sexKey((int) ($row->sex ?? -1)),
-            visible: $this->schema->isVisible($row),
-            privileged: $this->schema->isPrivileged((int) ($row->group_id ?? 0)),
-            lastLoginAt: $this->timestamp((int) ($row->lastlogin ?? 0)),
-            lastLogoutAt: $this->timestamp((int) ($row->lastlogout ?? 0)),
-            vocationName: $publicVocation->name,
-            vocationGroupKey: $publicVocation->groupKey,
-            vocationGroupName: $publicVocation->groupName,
-        );
-    }
-
-    /** Treat the engine's zero timestamp sentinel as an absent event. */
-    private function timestamp(int $timestamp): ?DateTimeImmutable
-    {
-        return $timestamp > 0 ? new DateTimeImmutable('@'.$timestamp) : null;
+        return $this->mapper->map($row);
     }
 
     /** Reject a cursor that cannot be used as a non-negative TFS player id. */

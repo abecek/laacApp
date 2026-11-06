@@ -474,6 +474,89 @@ Test 25, 50, and 100 rows per page, with 50 as the default. Pagination must pres
 must continue at 51 on the second default page, and changing either filter or size must reset to page one. Use MariaDB
 `EXPLAIN` for filtered and unfiltered rankings and confirm the public highscore indexes are available to the optimizer.
 
+### GA-19. Online snapshots
+
+Prepare the GA-16 character read model and make a local app snapshot before altering fixtures. Start with online
+scheduling disabled. Apply migrations and seed `SeoPageSeeder`, then run:
+
+```bash
+bin/artisan game:driver:schema-check
+bin/artisan game:sync:online --dry-run
+bin/artisan game:sync:online
+bin/artisan game:sync:status
+```
+
+1. Before the first successful run, `/characters/online` must say information is unavailable. After a successful empty
+   read, it must show zero public players instead. These are different states even though both have no membership rows.
+2. Log two ordinary characters in and synchronize. Verify names, vocations, levels, links, and the public count. Include
+   a normal character on a privileged account and one whose account is awaiting reconstruction; both remain eligible.
+   Staff, hidden, source-missing, and not-yet-imported characters must be absent. New source staff/hide flags also
+   exclude a character before the next bulk refresh updates its older projection flags.
+3. Log a character out and rerun. Its membership disappears; a fresh profile displays Offline. Log it back in and
+   rerun; the profile displays Online. Names/levels/vocations still come from bulk synchronization.
+4. In a disposable environment interrupt the source between runs. The last published list and checkpoint remain;
+   after `GAME_ONLINE_STALE_AFTER_SECONDS` it shows an outdated-data warning and a historical count label. Profiles
+   show neither Online nor Offline while stale. Restore the source and rerun to clear the warning.
+5. Generate at least 51 eligible online rows (see the local fixture command below). Check 25/50/100 pagination,
+   deterministic name ordering, page navigation,
+   reset to page one after changing size, and bounded fallback for invalid `per_page` values. Check EN/PL/BR routes,
+   single-world URLs, seeded SEO metadata, sitemap inclusion, and noindex on query variants.
+6. Compare app data before/after dry-run: no run, checkpoint, staging, or membership changes. In a disposable fixture
+   lower the source cap below its current membership and confirm both real and dry-run fail without replacing the
+   previous list. Restore the cap afterwards. Check lock contention and that the app DB is the only public data source.
+7. Once manual checks pass, enable the one-minute online schedule and verify repeated complete runs. Stop it again
+   if the environment is not intended to synchronize continuously. Inspect sanitized game-sync operations logs.
+
+#### Temporary local online fixtures
+
+With `APP_ENV=local`, use the following command after migrations to test pagination without connecting game clients:
+
+```bash
+bin/artisan game:demo:online
+bin/artisan game:demo:online --count=251
+```
+
+The default is 125 characters; the accepted range is 1–1000. Open `/characters/online` and switch between 25, 50, and
+100 results per page. Only the app database is accessed. The configured game driver must be enabled. The command
+creates clearly named `LAAC Demo Online ...` characters, a completed `dev_fixture` run, and its online checkpoint.
+It switches the public online view to the demo snapshot but keeps real character and membership rows untouched.
+Synthetic characters are also visible in character search, profiles, and highscores until cleanup.
+
+Disable both character and online schedules while testing: a genuine bulk sync may mark fixtures source-missing,
+and a genuine online sync replaces the demo snapshot. Fixtures use normal freshness rules (180 seconds by default);
+rerun the command to refresh them. Rerunning also replaces the previous demo set rather than accumulating rows.
+
+After testing, remove the reserved fixtures and publish a real online snapshot:
+
+```bash
+bin/artisan game:demo:online --clear
+bin/artisan game:sync:online
+```
+
+Cleanup is repeatable. It removes the demo checkpoint only if it still points at a demo run; it never removes a newer
+genuine checkpoint. It does not restore the previous checkpoint or pretend old source data is fresh. If the current
+checkpoint was synthetic, online information remains unavailable until the next successful real synchronization.
+Creation and cleanup acquire both dataset locks and run inside an app transaction. Neither action is allowed outside
+`APP_ENV=local`.
+
+TODO(production): Remove `game:demo:online` and `ManageDemoOnlineCharacters` before a production release; they exist
+only for development and manual testing.
+
+#### MariaDB snapshot capture regression
+
+The following opt-in regression creates and removes a uniquely named disposable database in the local `app-db`
+MariaDB service. It verifies a captured MEMORY membership remains stable when a second connection changes live rows:
+
+```bash
+docker compose exec -T -e LAAC_TEST_MARIADB_ONLINE=1 php-fpm \
+    php artisan test tests/Feature/NekiroOnlineMariaDbTest.php
+```
+
+Its default root credentials match the development Compose service only. Custom local installations can supply
+`LAAC_ONLINE_MARIADB_HOST`, `LAAC_ONLINE_MARIADB_USER`, and `LAAC_ONLINE_MARIADB_PASSWORD`; never point it at production.
+The normal suite skips this opt-in test. Rollback, duplicate IDs, repeated cursors, post-commit logger failures, source
+overflow, and batch capture consistency also have automated regression coverage.
+
 ### Additional regressions discovered during the run
 
 #### Missing-link credential bypass

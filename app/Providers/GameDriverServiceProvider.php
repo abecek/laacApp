@@ -8,7 +8,7 @@ use App\Application\GameDriver\Contracts\GameCharacterProjectionWriterInterface;
 use App\Application\GameDriver\Contracts\GameOnlineProjectionWriterInterface;
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Infrastructure\GameDriver\DatabaseGameCharacterProjectionWriter;
-use App\Infrastructure\GameDriver\NullGameOnlineProjectionWriter;
+use App\Infrastructure\GameDriver\DatabaseGameOnlineProjectionWriter;
 use Illuminate\Support\ServiceProvider;
 
 class GameDriverServiceProvider extends ServiceProvider
@@ -23,7 +23,7 @@ class GameDriverServiceProvider extends ServiceProvider
         );
         $this->app->bind(
             GameOnlineProjectionWriterInterface::class,
-            NullGameOnlineProjectionWriter::class,
+            DatabaseGameOnlineProjectionWriter::class,
         );
     }
 }

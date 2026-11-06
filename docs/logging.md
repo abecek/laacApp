@@ -168,6 +168,13 @@ and `duration_ms`. SSH/database hosts, usernames, passwords, DSNs, secret-file p
 When adding an audit event, add the key to the allowlist deliberately and keep the payload small enough to read in a
 grid column.
 
+## Online Snapshot Operations
+
+Online snapshot synchronization uses `game-sync-operations.log` and the existing `game_sync.started`,
+`game_sync.completed`, and `game_sync.failed` events. Context contains run ID, dataset, mode, counters, and safe failure
+categories, not source rows or raw database errors. An unavailable log sink does not invalidate a committed online
+publication or override its recorded failure. Dry runs perform no persistence and do not create operation events.
+
 ## Adding a Logger
 
 1. Extend `DomainActivityLogger` in the owning context under `app/Application/<Context>/`.

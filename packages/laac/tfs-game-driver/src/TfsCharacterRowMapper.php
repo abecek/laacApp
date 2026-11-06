@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Laac\TfsGameDriver;
+
+use App\Application\GameDriver\Data\GameCharacterData;
+use DateTimeImmutable;
+
+final readonly class TfsCharacterRowMapper
+{
+    public function __construct(
+        private TfsCharacterSchemaProfileInterface $schema,
+        private TfsPublicVocationPolicyInterface $vocations,
+    ) {}
+
+    /** Map the same allowlisted source fields for both bulk and online observations. */
+    public function map(object $row): GameCharacterData
+    {
+        $vocation = $this->vocations->presentationFor((string) ($row->vocation ?? ''));
+
+        return new GameCharacterData(
+            externalCharacterId: (string) ($row->id ?? ''),
+            externalAccountId: (string) ($row->account_id ?? ''),
+            name: (string) ($row->name ?? ''),
+            level: (int) ($row->level ?? -1),
+            experience: (string) ($row->experience ?? ''),
+            vocationKey: (string) ($row->vocation ?? ''),
+            sexKey: $this->schema->sexKey((int) ($row->sex ?? -1)),
+            visible: $this->schema->isVisible($row),
+            privileged: $this->schema->isPrivileged((int) ($row->group_id ?? 0)),
+            lastLoginAt: $this->timestamp((int) ($row->lastlogin ?? 0)),
+            lastLogoutAt: $this->timestamp((int) ($row->lastlogout ?? 0)),
+            vocationName: $vocation->name,
+            vocationGroupKey: $vocation->groupKey,
+            vocationGroupName: $vocation->groupName,
+        );
+    }
+
+    private function timestamp(int $timestamp): ?DateTimeImmutable
+    {
+        return $timestamp > 0 ? new DateTimeImmutable('@'.$timestamp) : null;
+    }
+}

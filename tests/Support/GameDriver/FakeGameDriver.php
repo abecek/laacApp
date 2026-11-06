@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Support\GameDriver;
 
-use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface;
-use App\Application\GameDriver\Contracts\GameCharacterDeltaReaderInterface;
-use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface;
-use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface;
+use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface as BulkReader;
+use App\Application\GameDriver\Contracts\GameCharacterDeltaReaderInterface as DeltaReader;
+use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface as SchemaInspector;
+use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface as OnlineReader;
 use App\Application\GameDriver\Data\GameCharacterBatchData;
 use App\Application\GameDriver\Data\GameOnlineBatchData;
 use App\Application\GameDriver\Data\GameSchemaValidationResultData;
@@ -19,7 +19,7 @@ use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverDescriptor;
 use App\Domain\GameDriver\GameDriverFailureCategory;
 
-final class FakeGameDriver implements GameCharacterBulkReaderInterface, GameCharacterDeltaReaderInterface, GameDriverInterface, GameDriverSchemaInspectorInterface, GameOnlineSnapshotReaderInterface
+final class FakeGameDriver implements BulkReader, DeltaReader, GameDriverInterface, OnlineReader, SchemaInspector
 {
     /** @var list<GameCharacterBatchData> */
     public array $bulkBatches = [];
@@ -34,6 +34,8 @@ final class FakeGameDriver implements GameCharacterBulkReaderInterface, GameChar
     public array $receivedDeltaCursors = [];
 
     public ?int $failBulkCall = null;
+
+    public ?int $failOnlineCall = null;
 
     private int $bulkCall = 0;
 
@@ -94,6 +96,13 @@ final class FakeGameDriver implements GameCharacterBulkReaderInterface, GameChar
         int $limit,
     ): GameOnlineBatchData {
         $this->onlineCall++;
+
+        if ($this->failOnlineCall === $this->onlineCall) {
+            throw new GameDriverOperationException(
+                GameDriverFailureCategory::SourceUnavailable,
+                'The fake online source became unavailable.',
+            );
+        }
 
         return $this->onlineBatches[$this->onlineCall - 1] ?? new GameOnlineBatchData([], null, true);
     }

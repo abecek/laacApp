@@ -9,6 +9,7 @@ enum GameDriverCapability: string
     case CharacterBulkRead = 'characters.read.bulk';
     case CharacterDeltaRead = 'characters.read.delta';
     case OnlineSnapshotRead = 'online.read.snapshot';
+    case DeathSnapshotRead = 'deaths.read.snapshot';
     case AccountLookup = 'accounts.lookup';
     case AccountBulkRead = 'accounts.read.bulk';
     case AccountCreate = 'accounts.create';

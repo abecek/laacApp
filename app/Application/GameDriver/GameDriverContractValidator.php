@@ -6,6 +6,7 @@ namespace App\Application\GameDriver;
 
 use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface;
 use App\Application\GameDriver\Contracts\GameCharacterDeltaReaderInterface;
+use App\Application\GameDriver\Contracts\GameDeathSnapshotReaderInterface;
 use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
@@ -44,6 +45,11 @@ final class GameDriverContractValidator
             $driver,
             GameDriverCapability::OnlineSnapshotRead,
             GameOnlineSnapshotReaderInterface::class,
+        );
+        $this->capabilityMatchesInterface(
+            $driver,
+            GameDriverCapability::DeathSnapshotRead,
+            GameDeathSnapshotReaderInterface::class,
         );
         $this->accountContracts->validate($driver);
     }

@@ -10,6 +10,7 @@ use App\Livewire\Public\Content\HomepageNewsList;
 use App\Livewire\Public\Content\NewsIndexList;
 use App\Models\Content\ContentEntry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -74,6 +75,28 @@ class PublicContentLivewirePaginationTest extends TestCase
             ->call('nextPage')
             ->assertSee('Second Homepage News')
             ->assertDontSee('Show More');
+    }
+
+    public function test_homepage_and_regular_link_pagination_render_localized_labels(): void
+    {
+        config(['content.public.homepage_news_limit' => 1]);
+        $this->createPublishedPost(ContentType::News, 'News One', 'news-one', 1);
+        $this->createPublishedPost(ContentType::News, 'News Two', 'news-two', 2);
+
+        $translations = [
+            'pl' => ['Wyniki 1–1 z 2', 'Poprzednia', 'Następna', 'Nawigacja po stronach', 'Przejdź do strony 2'],
+            'br' => ['Exibindo de 1 a 1 de 2', 'Anterior', 'Próxima', 'Navegação por páginas', 'Ir para a página 2'],
+        ];
+        foreach ($translations as $locale => [$summary, $previous, $next, $navigation, $page]) {
+            $this->get('/'.$locale)->assertOk()->assertSee($summary)->assertSee($previous)->assertSee($next)
+                ->assertSee('aria-label="'.$navigation.'"', false)->assertSee('aria-label="'.$page.'"', false);
+
+            $paginator = new LengthAwarePaginator(['News One'], 2, 1, 1);
+            $this->view('themes.main.pagination.simple', [
+                'paginator' => $paginator,
+                'elements' => [$paginator->getUrlRange(1, 2)],
+            ])->assertSee($summary)->assertSee($previous)->assertSee($next)->assertSee($navigation)->assertSee($page);
+        }
     }
 
     public function test_homepage_featured_news_renders_complete_safe_rich_html(): void
@@ -146,11 +169,7 @@ class PublicContentLivewirePaginationTest extends TestCase
         Livewire::withQueryParams(['page' => 56])
             ->test(NewsIndexList::class)
             ->assertSee('No published news is available yet.')
-            ->assertSee('Showing')
-            ->assertSee('0')
-            ->assertSee('of')
-            ->assertSee('2')
-            ->assertDontSee('Showing to of');
+            ->assertSee('Showing 0 of 2');
     }
 
     public function test_changelog_archive_pagination_updates_inside_livewire_component(): void

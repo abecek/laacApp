@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\GameDriver;
 
+use App\Application\GameCharacter\PublicOnlineHistory;
 use App\Application\GameDriver\Contracts\GameOnlineProjectionWriterInterface;
 use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface;
 use App\Application\GameDriver\Data\GameSyncContextData;
@@ -24,6 +25,11 @@ use Throwable;
 /** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
 final readonly class SynchronizeGameOnlineSnapshot
 {
+    /**
+     * Keep source, projection, journal, and history dependencies explicit for atomic publication.
+     *
+     * @SuppressWarnings("PHPMD.ExcessiveParameterList")
+     */
     public function __construct(
         private ResolveActiveGameDriver $driverResolver,
         private GameDriverConfiguration $configuration,
@@ -34,6 +40,7 @@ final readonly class SynchronizeGameOnlineSnapshot
         private GameOnlineSnapshotConsumer $consumer,
         private GameSyncOperationsLogger $logger,
         private DatabaseManager $database,
+        private PublicOnlineHistory $history,
     ) {}
 
     /**
@@ -126,6 +133,7 @@ final readonly class SynchronizeGameOnlineSnapshot
             $updated,
         ): int {
             $missing = $this->projection->publishSnapshot($context);
+            $this->history->record($context, $run->started_at);
             $result = $this->success($run->id, $read, $created, $updated, $missing);
             $this->checkpoints->recordSuccess($context, $cursor);
             $this->runs->complete($run, $result, $cursor);

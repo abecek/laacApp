@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Application\GameCharacter\PublicOnlineHistory;
 use App\Application\GameCharacter\ReadPublicOnlineSnapshot;
 use App\Livewire\Public\GameCharacter\CharacterOnline;
 use App\Models\GameDriver\GameCharacter;
@@ -33,16 +34,21 @@ class PublicOnlineCharactersTest extends TestCase
     {
         $reader = app(ReadPublicOnlineSnapshot::class);
         $this->assertNull($reader->list(50, 1)->observedAt);
+        $this->assertNull($reader->latestCount());
         $this->assertNull($reader->status('1'));
         $this->snapshot();
         $this->assertNotNull($reader->list(50, 1)->observedAt);
         $this->assertSame(0, $reader->list(50, 1)->characters->total());
+        $this->assertSame(0, $reader->latestCount());
         $this->assertFalse($reader->status('1'));
         $this->travel(181)->seconds();
         $this->assertTrue($reader->list(50, 1)->stale);
+        $this->assertSame(0, $reader->latestCount());
         $this->assertNull($reader->status('1'));
+        $this->travelBack();
         config()->set('game-driver.profile', 'tfs-1.6');
         $this->assertNull($reader->list(50, 1)->observedAt);
+        $this->assertNull($reader->latestCount());
     }
 
     public function test_online_uses_both_projection_and_fresh_source_visibility_without_ownership(): void
@@ -64,7 +70,27 @@ class PublicOnlineCharactersTest extends TestCase
         $page = app(ReadPublicOnlineSnapshot::class)->list(50, 1);
 
         $this->assertSame(['Alpha'], $page->characters->pluck('name')->all());
+        $this->assertSame(1, app(ReadPublicOnlineSnapshot::class)->latestCount());
         $this->assertTrue(app(ReadPublicOnlineSnapshot::class)->status('1'));
+    }
+
+    public function test_header_links_to_online_list_and_keeps_the_latest_localized_count(): void
+    {
+        DB::listen(function ($query): void {
+            $this->assertSame('app', $query->connectionName);
+        });
+
+        $this->get('/pl')->assertOk()->assertSee('href="https://laac.test/pl/characters/online"', false)
+            ->assertSee('Gracze online: —')->assertDontSee('Gracze online: placeholder');
+
+        $this->snapshot();
+        $this->get('/pl')->assertOk()->assertSee('Gracze online: 0');
+
+        $this->character(1, 'Alpha');
+        $this->get('/pl')->assertOk()->assertSee('Gracze online: 1');
+
+        $this->travel(181)->seconds();
+        $this->get('/pl')->assertOk()->assertSee('Gracze online: 1');
     }
 
     public function test_livewire_paginates_and_resets_page_and_rejects_invalid_page_size(): void
@@ -76,6 +102,44 @@ class PublicOnlineCharactersTest extends TestCase
         Livewire::test(CharacterOnline::class)->set('perPage', 25)->assertSee('Player 01')->assertDontSee('Player 26')
             ->call('gotoPage', 2)->assertSee('Player 26')->set('perPage', 100)
             ->assertSet('paginators.page', 1)->assertSee('Player 01')->set('perPage', 900)->assertSet('perPage', 50);
+    }
+
+    public function test_optional_chart_averages_local_samples_and_keeps_gaps_and_zero_distinct(): void
+    {
+        $this->travelTo(now('UTC')->setDate(2026, 11, 6)->setTime(12, 10));
+        config()->set('game-online.chart_enabled', false);
+        $this->get('/characters/online')->assertOk()->assertDontSee('Players online — last 24 hours');
+        config()->set('game-online.chart_enabled', true);
+        $this->get('/characters/online')->assertOk()->assertSee('No online history yet.');
+
+        $samples = [
+            ['11:31', 3, 'nekiro-1.5-8.6'],
+            ['11:39', 9, 'nekiro-1.5-8.6'],
+            ['11:40', 50, 'other-profile'],
+            ['12:01', 0, 'nekiro-1.5-8.6'],
+            ['12:11', 50, 'nekiro-1.5-8.6'],
+        ];
+        foreach ($samples as $id => [$time, $count, $profile]) {
+            DB::connection('app')->table('game_online_samples')->insert([
+                'sync_run_id' => $id + 1, 'server_key' => 'primary', 'driver_key' => 'tfs',
+                'driver_profile' => $profile, 'observed_at' => "2026-11-06 {$time}:00", 'player_count' => $count,
+            ]);
+        }
+
+        $this->assertSame([
+            ['slot' => 93, 'time' => '11:30', 'count' => 6],
+            ['slot' => 95, 'time' => '12:00', 'count' => 0],
+        ], app(PublicOnlineHistory::class)->chart());
+        $this->get('/pl/characters/online')->assertOk()->assertSee('Gracze online — ostatnie 24 godziny')
+            ->assertSee('11:30 UTC — 6')->assertSee('12:00 UTC — 0')->assertDontSee('11:45 UTC');
+
+        $this->snapshot();
+        $this->travel(181)->seconds();
+        $this->get('/characters/online')->assertOk()->assertSeeInOrder([
+            'Online information may be outdated.',
+            'Players online — last 24 hours',
+            'Results per page',
+        ]);
     }
 
     public function test_localized_routes_seo_and_profiles_read_only_the_app_database(): void
@@ -95,6 +159,7 @@ class PublicOnlineCharactersTest extends TestCase
         $this->get('/characters/Alpha')->assertOk()->assertViewHas('character', fn ($item) => $item->online === true);
         $this->travel(181)->seconds();
         $this->get('/characters/online')->assertOk()->assertSee('may be outdated')->assertSee('Alpha');
+        Livewire::test(CharacterOnline::class)->assertSee('Players online: 1')->assertSee('may be outdated');
         $this->get('/characters/Alpha')->assertOk()->assertViewHas('character', fn ($item) => $item->online === null);
     }
 

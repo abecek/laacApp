@@ -2,27 +2,17 @@
     /** @var \Illuminate\Pagination\LengthAwarePaginator<int, mixed> $paginator */
     /** @var array<int, string|array<int, string>> $elements */
 
-    $previousLabel = 'Previous';
-    $nextLabel = 'Next';
-    $visibleItemsCount = $paginator->count();
+    $previousLabel = __('Previous');
+    $nextLabel = __('Next');
 @endphp
 
 @if ($paginator->hasPages())
-    <nav role="navigation" aria-label="Pagination Navigation" class="flex flex-col gap-3 border-t border-stone-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <p class="text-xs uppercase tracking-wide text-stone-500">
-            @if ($visibleItemsCount > 0)
-                Showing
-                <span class="font-semibold text-stone-300">{{ $paginator->firstItem() }}</span>
-                to
-                <span class="font-semibold text-stone-300">{{ $paginator->lastItem() }}</span>
-                of
-            @else
-                Showing
-                <span class="font-semibold text-stone-300">0</span>
-                of
-            @endif
-            <span class="font-semibold text-stone-300">{{ $paginator->total() }}</span>
-        </p>
+    <nav
+        role="navigation"
+        aria-label="{{ __('Pagination navigation') }}"
+        class="flex flex-col gap-3 border-t border-stone-800 pt-4 sm:flex-row sm:items-center sm:justify-between"
+    >
+        @include('themes.main.pagination.summary')
 
         <div class="flex flex-wrap items-center gap-2">
             @if ($paginator->onFirstPage())

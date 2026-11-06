@@ -44,13 +44,13 @@ The TFS package shares its standard catalog while profiles own source mappings. 
 supports additional skills without modifying the official package. See [Highscores](highscores.md) for configuration,
 publication semantics, and extension examples.
 
-## Upcoming Work
-
 ### 10.2.5 — Character Death History
 
-Inventory the Nekiro death and killer schema, then synchronize a local death-history read model. Publish recent deaths
-on character profiles and a paginated global list, with retention and character visibility rules. Public requests must
-not query the game database.
+Nekiro publishes separate global and per-character history windows in one atomic death snapshot. Public lists and
+profiles apply local visibility rules without querying the game database. The schedule defaults to every five minutes
+on supported profiles; limits and scheduling are configurable. See [Character Death History](deaths.md).
+
+## Upcoming Work
 
 ### 10.2.6 — Guild Read Model and Public Catalog
 

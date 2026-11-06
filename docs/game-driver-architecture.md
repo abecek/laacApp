@@ -43,7 +43,8 @@ Available read contracts are:
 
 - character bulk synchronization;
 - character delta synchronization for schemas with a reliable change cursor;
-- online-character snapshots.
+- online-character snapshots;
+- death-history snapshots with overlapping global and per-character windows.
 
 Available account contracts are lookup, bounded bulk read, create, email change, and password change. Core owns their
 synchronous workflow, link, journal, and reconciliation; a package owns only the engine-specific transaction,
@@ -122,11 +123,20 @@ Characters absent from the bulk character projection are omitted until a success
 The checkpoint and completed run distinguish unavailable data from a successful empty list. Freshness is measured
 conservatively from the run's UTC start, including empty snapshots; a slow capture cannot make old observations look
 fresh merely by completing late. A changed driver/profile hides incompatible snapshots. Stale lists remain visible
-with a warning and a historical count label. Profiles display online/offline only while the compatible snapshot is
-fresh. These are observed states, not a live connection to the game server or a server-uptime probe.
+with a separate freshness warning and the same count label. Profiles display online/offline only while the snapshot is
+fresh. The header links to the online list and shows the count from the last compatible snapshot, even when stale.
+It shows a dash when no compatible snapshot exists and zero for a successful empty list. These are observed states,
+not a live connection to the game server or a server-uptime probe.
 
 Online pagination defaults to 50 with 25/50/100 options. The base localized route is indexable and seeded for SEO;
 query variants are noindex. There is no world URL segment, world selector, or public game-database access.
+
+Successful online syncs record the public count in `game_online_samples` in the same app transaction as publication.
+Samples contain only the count, observation time, and sync scope; they are pruned after 30 days on successful sync.
+Failed runs, dry runs, and demo data do not add samples. Set `GAME_ONLINE_CHART_ENABLED=true` to show the last
+24 hours above the online list. The chart reads only local history and averages successful counts in UTC
+15-minute buckets. Missing buckets remain blank and an observed zero is marked at the baseline. The display flag
+defaults to false and does not stop collection. Older snapshots are not backfilled.
 
 ## Public Character Reads
 
@@ -169,12 +179,13 @@ multi-world routing, connection resolution, and workflows are outside current sc
 
 ## Scheduling and Operations
 
-Bulk, delta, and online schedules are independent:
+Bulk, delta, online, and death schedules are independent:
 
 These are core configuration entry points, not a declaration that every dataset is supported by the selected driver.
-The official Nekiro profile supports character bulk reads and online snapshots. Delta reads remain unsupported;
+The official Nekiro profile supports character bulk reads and online/death snapshots. Delta reads remain unsupported;
 leave the delta schedule disabled for that profile. Online scheduling is disabled by default until the operator
 checks the source schema and completes a manual snapshot.
+Death scheduling is enabled by default for profiles declaring the death reader. See [Death History](deaths.md).
 
 ```dotenv
 GAME_CHARACTER_BULK_SYNC_ENABLED=false
@@ -183,6 +194,8 @@ GAME_CHARACTER_DELTA_SYNC_ENABLED=false
 GAME_CHARACTER_DELTA_SYNC_SCHEDULE="*/5 * * * *"
 GAME_ONLINE_SYNC_ENABLED=false
 GAME_ONLINE_SYNC_SCHEDULE="* * * * *"
+GAME_DEATHS_SYNC_ENABLED=true
+GAME_DEATHS_SYNC_SCHEDULE="*/5 * * * *"
 ```
 
 Manual diagnostics and synchronization entry points are:
@@ -195,6 +208,8 @@ bin/artisan game:sync:characters --mode=bulk
 bin/artisan game:sync:characters --mode=delta
 bin/artisan game:sync:online
 bin/artisan game:sync:online --dry-run
+bin/artisan game:sync:deaths
+bin/artisan game:sync:deaths --dry-run
 bin/artisan game:sync:status
 ```
 

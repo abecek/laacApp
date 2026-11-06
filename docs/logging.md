@@ -171,7 +171,11 @@ and `duration_ms`. SSH/database hosts, usernames, passwords, DSNs, secret-file p
 When adding an audit event, add the key to the allowlist deliberately and keep the payload small enough to read in a
 grid column.
 
-## Online Snapshot Operations
+## Snapshot Operations
+
+Death synchronization uses the same game sync events with dataset `deaths` and mode `snapshot`.
+It records bounded counts and safe failure categories; source names, SQL, and attacker details are not logged.
+Successful replacement counts the published rows rather than distinct newly observed deaths.
 
 Online snapshot synchronization uses `game-sync-operations.log` and the existing `game_sync.started`,
 `game_sync.completed`, and `game_sync.failed` events. Context contains run ID, dataset, mode, counters, and safe failure

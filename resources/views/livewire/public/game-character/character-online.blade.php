@@ -8,18 +8,19 @@
         <p class="rounded border border-stone-700 p-5 text-stone-300">
             {{ __('Online information is not available yet.') }}
         </p>
-    @else
-        @if ($snapshot->stale)
-            <p role="status" class="rounded border border-amber-700 p-5 text-amber-200">
-                {{ __('Online information may be outdated. Last checked: :date.', [
-                    'date' => $snapshot->observedAt->format('Y-m-d H:i:s').' UTC',
-                ]) }}
-            </p>
-        @endif
+    @elseif ($snapshot->stale)
+        <p role="status" class="rounded border border-amber-700 p-5 text-amber-200">
+            {{ __('Online information may be outdated. Last checked: :date.', [
+                'date' => $snapshot->observedAt->format('Y-m-d H:i:s').' UTC',
+            ]) }}
+        </p>
+    @endif
+    @if ($onlineChart !== null)
+        @include('themes.main.partials.characters.online-chart', ['points' => $onlineChart])
+    @endif
+    @if ($snapshot->observedAt !== null)
         <div class="flex flex-wrap items-center justify-between gap-4 text-stone-200">
-            <p>{{ $snapshot->stale
-                ? __('Players in the last available list: :count', ['count' => $characters->total()])
-                : __('Players online: :count', ['count' => $characters->total()]) }}</p>
+            <p>{{ __('Players online: :count', ['count' => $characters->total()]) }}</p>
             <label>
                 {{ __('Results per page') }}
                 <select

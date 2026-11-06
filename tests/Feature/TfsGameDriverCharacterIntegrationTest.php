@@ -28,6 +28,7 @@ use Laac\TfsGameDriver\TfsColumnSkillProfile;
 use Laac\TfsGameDriver\TfsCompositeSkillProfile;
 use Laac\TfsGameDriver\TfsHighscoreCatalog;
 use Laac\TfsGameDriver\TfsProfileRegistry;
+use Tests\Support\GameDriver\NekiroDeathSchemaFixture;
 use Tests\TestCase;
 
 class TfsGameDriverCharacterIntegrationTest extends TestCase
@@ -80,6 +81,7 @@ XML);
         Schema::connection('game')->create('players_online', function (Blueprint $table): void {
             $table->integer('player_id')->primary();
         });
+        NekiroDeathSchemaFixture::create(DB::connection('game'));
     }
 
     protected function tearDown(): void
@@ -345,6 +347,14 @@ XML);
         $ranking = app(ListPublicCharacterHighscores::class)->list('primary', null, 25, 1, 'alchemy');
         $this->assertSame(['Alchemist'], $ranking->pluck('name')->all());
         $this->assertSame([5], $ranking->pluck('score')->all());
+    }
+
+    public function test_schema_check_reports_a_missing_death_table(): void
+    {
+        Schema::connection('game')->drop('player_deaths');
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameDriverSchemaInspectorInterface::class, $driver);
+        $this->assertContains('player_deaths.table_missing', $driver->inspectGameSchema()->issueCodes);
     }
 
     private function createAccountsTable(): void

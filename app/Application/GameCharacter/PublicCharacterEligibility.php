@@ -17,9 +17,15 @@ final readonly class PublicCharacterEligibility
      */
     public function query(PublicGameWorldData $world): Builder
     {
+        return $this->queryForServer($world->serverKey);
+    }
+
+    /** @return Builder<GameCharacter> */
+    public function queryForServer(string $serverKey): Builder
+    {
         return GameCharacter::query()
             ->select('game_characters.*')
-            ->where('game_characters.server_key', $world->serverKey)
+            ->where('game_characters.server_key', $serverKey)
             ->where('game_characters.visible', true)
             ->where('game_characters.privileged', false)
             ->whereNull('game_characters.source_missing_at');

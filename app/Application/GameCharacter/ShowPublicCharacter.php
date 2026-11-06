@@ -7,6 +7,7 @@ namespace App\Application\GameCharacter;
 use App\Application\GameCharacter\Data\PublicCharacterData;
 use App\Models\GameDriver\GameCharacter;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Throwable;
 
 final readonly class ShowPublicCharacter
 {
@@ -15,9 +16,12 @@ final readonly class ShowPublicCharacter
         private PublicCharacterNameNormalizer $normalizer,
         private PublicCharacterEligibility $eligibility,
         private ReadPublicOnlineSnapshot $online,
+        private ReadPublicCharacterDeaths $deaths,
     ) {}
 
-    /** Find one eligible character without revealing why another source row is unavailable. */
+    /** Find one eligible character without revealing why another source row is unavailable.
+     * @throws Throwable
+     */
     public function find(string $characterName): PublicCharacterData
     {
         // The current public route is intentionally single-world. Multi-world routing must resolve an explicit world.
@@ -54,6 +58,7 @@ final readonly class ShowPublicCharacter
             $character->last_login_at,
             $character->last_logout_at,
             $this->online->status($character->external_character_id),
+            $this->deaths->forCharacter($character->external_character_id),
         );
     }
 }

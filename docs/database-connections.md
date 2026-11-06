@@ -73,6 +73,12 @@ transaction on `app`; public online pages and profile status use only `app`. Ret
 consistent public reads of snapshot metadata, count, and rows. Neither `game_runtime` nor cross-database foreign keys
 are used for online membership.
 
+## Character Death Connections
+
+The death snapshot reads only allowlisted `player_deaths` columns through the SELECT-only `game` connection.
+Staging, atomic publication, and checkpoint writes use `app`; public requests use `app` only.
+See [Character Death History](deaths.md) for bounds, scheduler settings, and the local MariaDB regression.
+
 ## Transport
 
 `GAME_DB_TRANSPORT=direct` supports the supplied local container, loopback/Unix-socket deployment on the game host,

@@ -52,6 +52,11 @@ limit plus one and fails closed on overflow. Memory use is proportional to this 
 realistic online-player ceiling for their PHP memory budget. Snapshot rows are buffered only for the current reader
 instance and released after its terminal batch; a new run captures again.
 
+Nekiro declares `deaths.read.snapshot` for `player_deaths`. Its reader ranks the global and per-victim windows
+in one SELECT without assuming a source death ID. Schema inspection checks the five required columns.
+Death reads do not require XML, write to TFS, or join `guildwar_kills`. See
+[Character Death History](../../../docs/deaths.md) for bounds and deployment checks.
+
 Vocation configuration is indexed by the literal profile key under `game-vocations.profiles`. Profile identifiers
 contain dots and must not be interpreted as nested configuration paths.
 

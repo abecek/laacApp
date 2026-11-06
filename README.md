@@ -40,10 +40,11 @@ The current application includes:
 - localized, rate-limited character search, public profiles, and capped level/skill highscores with vocation filters;
 - atomic online snapshots for Nekiro, a localized paginated online list, and profile online/offline status backed
   exclusively by fresh local snapshots; failed source reads retain the last published list;
+- [recent deaths](docs/deaths.md) for Nekiro, with a paginated global list and an independent window on profiles;
 - private XML-derived vocation names and promotion groups, optional technical-vocation aliases, and character-level
   visibility rules that exclude staff without hiding ordinary characters on privileged accounts;
 
-The current runtime supports one game world. Death history, guild pages, and ban publication are
+The current runtime supports one game world. Guild pages and ban publication are
 not implemented; see the [near-term roadmap](docs/roadmap.md).
 
 The project currently uses Laravel 12.x, PHP 8.4 in the local container, Livewire 4, and Filament 5. Laravel 12 remains

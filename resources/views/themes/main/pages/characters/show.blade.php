@@ -44,4 +44,12 @@
             </dd>
         </div>
     </dl>
+
+    <section aria-labelledby="character-death-history" class="space-y-3">
+        <h2 id="character-death-history" class="text-lg font-semibold text-stone-100">{{ __('Recent deaths') }}</h2>
+        @include('themes.main.partials.characters.death-history', [
+            'history' => $character->recentDeaths,
+            'showVictim' => false,
+        ])
+    </section>
 </article>

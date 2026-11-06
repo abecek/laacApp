@@ -132,13 +132,13 @@ Set `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true` only after `game:driver:status` s
 account integration or replacing the driver/profile, use `game:accounts:status` to find links awaiting email
 verification; those links cannot be activated while their original runtime driver is unavailable.
 
-Bulk character, delta character, and online snapshot schedules have independent enable flags and cron expressions.
+Bulk character, delta character, online, and death schedules have independent enable flags and cron expressions.
 Enable only capabilities declared by the selected driver, run Laravel Scheduler continuously, and configure external
 rotation for `storage/logs/game-sync-operations.log`. After changing driver/profile/server/schedule configuration,
 rebuild the configuration cache and restart PHP-FPM, scheduler, and long-running workers. See
 [Game driver architecture](game-driver-architecture.md).
 
-The official `tfs` driver declares bulk character and online snapshot reads for
+The official `tfs` driver declares bulk character, online, and death snapshot reads for
 `GAME_DRIVER_PROFILE=nekiro-1.5-8.6`. Other profiles do not claim these capabilities. Before enabling schedules, run:
 
 ```bash
@@ -243,6 +243,7 @@ GAME_ONLINE_SYNC_SCHEDULE="* * * * *"
 GAME_ONLINE_MAXIMUM_CHARACTERS=5000
 GAME_ONLINE_STALE_AFTER_SECONDS=180
 GAME_ONLINE_RESULTS_PER_PAGE=50
+GAME_ONLINE_CHART_ENABLED=false
 ```
 
 After successful manual verification, set `GAME_ONLINE_SYNC_ENABLED=true`, rebuild cached configuration, and restart
@@ -251,12 +252,38 @@ choose a realistic ceiling for the installation. Overflow fails the run rather t
 Public page-size options live in `game-online.page_size_options` (25/50/100 by default); the default must be one of
 those options. Staleness accepts 1–86400 seconds; the source ceiling accepts 1–100000.
 
+Apply the app migration for `game_online_samples` before running online syncs on updated code. Collection starts
+with the next successful sync, regardless of the chart flag. Set `GAME_ONLINE_CHART_ENABLED=true` and refresh
+cached configuration to show the 24-hour chart. Historic counts are not reconstructed from the run journal.
+
 The public page at `/characters/online` shows the last list with a warning after the freshness threshold. A successful
 empty result displays zero public players; a source failure does not replace the last list with zero. Before the first
 compatible successful run, online data is unavailable. Counts exclude hidden/staff/missing and not-yet-imported
 characters. Run bulk character sync independently to refresh names, professions, levels, and character availability.
 The online snapshot is not a game-server health check: an empty MEMORY table after engine/database restart can be
 observed as a successful empty list. Keep MariaDB app reads at REPEATABLE READ for consistent checkpoint/page reads.
+
+### Game server status
+
+Set `GAME_SERVER_STATUS_HOST` to the game engine hostname or IP and `GAME_SERVER_STATUS_PORT` to its TCP status
+port (Nekiro defaults to 7171). The host is resolved from the PHP/scheduler environment; inside Docker,
+`127.0.0.1` refers to the container. An empty host disables the probe. After refreshing configuration, run
+`bin/artisan game:server:check-status` for the first observation. The scheduler refreshes it every minute.
+Use a shared cache so the web and scheduler processes see the same value.
+
+The header count still comes from the LAAC online projection. Green means TFS returned a valid TSQP response;
+red means the probe received no valid response (which can also be a network or firewall issue). The link is neutral
+without a current observation; cached results expire after three minutes. This checks the engine, not login readiness
+or database health. Only the scheduler or the explicit command connects to the status port.
+
+## Death History
+
+Apply app migrations and run `bin/artisan db:seed --class=SeoPageSeeder` for localized death-list metadata.
+The Nekiro source needs SELECT access to `player_deaths`. Validate with `game:driver:schema-check`,
+`game:sync:deaths --dry-run`, and a real `game:sync:deaths` before relying on the public list.
+The death schedule defaults to enabled every five minutes for a supporting profile; it does not require
+online scheduling. Set `GAME_DEATHS_SYNC_ENABLED=false` if the deployment is not ready for scheduled reads.
+Measure source and publication cost on the actual installation. See [Character Death History](deaths.md).
 
 ## Request Origin Trust
 

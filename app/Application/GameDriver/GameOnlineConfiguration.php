@@ -17,6 +17,19 @@ final readonly class GameOnlineConfiguration
         $this->maximumCharacters();
         $this->staleAfterSeconds();
         $this->resultsPerPage();
+        $this->chartEnabled();
+    }
+
+    /** @throws InvalidArgumentException When the chart flag is not a boolean. */
+    public function chartEnabled(): bool
+    {
+        $enabled = filter_var($this->config->get('game-online.chart_enabled', false), FILTER_VALIDATE_BOOL,
+            FILTER_NULL_ON_FAILURE);
+        if ($enabled === null) {
+            throw new InvalidArgumentException('The online chart enabled flag must be a boolean.');
+        }
+
+        return $enabled;
     }
 
     public function maximumCharacters(): int

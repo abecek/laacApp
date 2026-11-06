@@ -528,7 +528,7 @@ bin/artisan game:sync:status
 3. Log a character out and rerun. Its membership disappears; a fresh profile displays Offline. Log it back in and
    rerun; the profile displays Online. Names/levels/vocations still come from bulk synchronization.
 4. In a disposable environment interrupt the source between runs. The last published list and checkpoint remain;
-   after `GAME_ONLINE_STALE_AFTER_SECONDS` it shows an outdated-data warning and a historical count label. Profiles
+   after `GAME_ONLINE_STALE_AFTER_SECONDS` it shows an outdated-data warning alongside the usual count label. Profiles
    show neither Online nor Offline while stale. Restore the source and rerun to clear the warning.
 5. Generate at least 51 eligible online rows (see the local fixture command below). Check 25/50/100 pagination,
    deterministic name ordering, page navigation,
@@ -595,6 +595,25 @@ Its default root credentials match the development Compose service only. Custom 
 `LAAC_ONLINE_MARIADB_HOST`, `LAAC_ONLINE_MARIADB_USER`, and `LAAC_ONLINE_MARIADB_PASSWORD`; never point it at production.
 The normal suite skips this opt-in test. Rollback, duplicate IDs, repeated cursors, post-commit logger failures, source
 overflow, and batch capture consistency also have automated regression coverage.
+
+### GA-20. Recent deaths
+
+Use a disposable source with the Nekiro `player_deaths` schema. Apply migrations and seed SEO metadata.
+
+1. Before the first sync, the list and profile say history is not yet available. Run `game:sync:deaths --dry-run`
+   and verify it creates no app data. Run the real sync; an empty source now shows an empty history.
+2. Include old PvE entries, distinct events in the same second, and a public PvP attacker. Verify chronology,
+   level at death, links, and that no arbitrary seven-day filter removes old retained events.
+3. Verify hidden, privileged, or unimported victims are absent, and hidden, unknown, and ambiguous player
+   attackers show only the neutral Player label. Escaped monster text must not render as HTML.
+4. Use more than 50 global results to check pagination. Reduce the global cap and verify that an older
+   victim outside that window still has profile history. The profile shows 8 by default; change its display
+   limit without syncing again.
+5. Disconnect the source after publication: both views still read LAAC. A failed sync preserves the old
+   checkpoint, while a subsequent successful empty sync clears it. Confirm scheduler registration with
+   `bin/artisan schedule:list`: default every five minutes for Nekiro, absent when disabled or unsupported.
+
+See [Character Death History](deaths.md) for the isolated native MariaDB regression and query cost.
 
 ### Additional regressions discovered during the run
 

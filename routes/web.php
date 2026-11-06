@@ -51,6 +51,7 @@ use App\Http\Controllers\Public\Content\PublicHomeController;
 use App\Http\Controllers\Public\Content\PublicNewsIndexController;
 use App\Http\Controllers\Public\Content\PublicNewsShowController;
 use App\Http\Controllers\Public\Content\PublicRobotsController;
+use App\Http\Controllers\Public\GameCharacter\PublicCharacterDeathsController;
 use App\Http\Controllers\Public\GameCharacter\PublicCharacterHighscoresController;
 use App\Http\Controllers\Public\GameCharacter\PublicCharacterIndexController;
 use App\Http\Controllers\Public\GameCharacter\PublicCharacterOnlineController;
@@ -111,6 +112,7 @@ $registerPublicRoutes = static function (): void {
     Route::get('/highscores', PublicCharacterHighscoresController::class)
         ->name('characters.highscores');
     Route::get('/characters/online', PublicCharacterOnlineController::class)->name('characters.online');
+    Route::get('/characters/deaths', PublicCharacterDeathsController::class)->name('characters.deaths');
     Route::get('/characters/{characterName}', PublicCharacterShowController::class)
         ->middleware('throttle:public-character-profile')
         ->where('characterName', '[^/]+')

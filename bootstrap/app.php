@@ -19,10 +19,12 @@ use App\Console\Commands\GameAccount\ShowGameAccountsStatusCommand;
 use App\Console\Commands\GameDatabase\ShowGameDatabaseStatusCommand;
 use App\Console\Commands\GameDatabase\TestGameDatabaseConnectionCommand;
 use App\Console\Commands\GameDatabase\TestGameDatabaseSshTunnelCommand;
+use App\Console\Commands\GameDriver\CheckGameServerStatusCommand;
 use App\Console\Commands\GameDriver\InspectGameDriverSchemaCommand;
 use App\Console\Commands\GameDriver\ShowGameDriverStatusCommand;
 use App\Console\Commands\GameDriver\ShowGameSyncStatusCommand;
 use App\Console\Commands\GameDriver\SynchronizeGameCharactersCommand;
+use App\Console\Commands\GameDriver\SynchronizeGameDeathsCommand;
 use App\Console\Commands\GameDriver\SynchronizeGameOnlineCommand;
 use App\Console\Commands\Support\ApplySupportAttachmentRetentionCommand;
 use App\Console\Commands\Support\AutoCloseResolvedSupportTicketsCommand;
@@ -62,11 +64,13 @@ return Application::configure(basePath: dirname(__DIR__))
         TestGameDatabaseSshTunnelCommand::class,
         ReconcileGameAccountsCommand::class,
         ShowGameAccountsStatusCommand::class,
+        CheckGameServerStatusCommand::class,
         InspectGameDriverSchemaCommand::class,
         ShowGameDriverStatusCommand::class,
         ShowGameSyncStatusCommand::class,
         SynchronizeGameCharactersCommand::class,
         SynchronizeGameOnlineCommand::class,
+        SynchronizeGameDeathsCommand::class,
         AutoCloseResolvedSupportTicketsCommand::class,
         ApplySupportAttachmentRetentionCommand::class,
     ])

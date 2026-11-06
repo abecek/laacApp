@@ -63,6 +63,11 @@
                         {{ __('Highscores') }}
                     </a>
                 </li>
+                <li>
+                    <a class="hover:text-amber-300" href="{{ public_route('characters.deaths') }}">
+                        {{ __('Recent deaths') }}
+                    </a>
+                </li>
                 <li><a class="hover:text-amber-300" href="#">{{ __('Guilds') }}</a></li>
                 <li><a class="hover:text-amber-300" href="#">{{ __('Houses') }}</a></li>
             </ul>

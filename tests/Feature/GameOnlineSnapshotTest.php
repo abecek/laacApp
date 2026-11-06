@@ -12,6 +12,7 @@ use App\Application\GameDriver\GameDriverRegistry;
 use App\Application\GameDriver\GameSyncLock;
 use App\Application\GameDriver\SynchronizeGameOnlineSnapshot;
 use App\Domain\GameDriver\GameSyncDataset;
+use App\Models\GameDriver\GameCharacter;
 use DateTimeImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\LogManager;
@@ -65,6 +66,33 @@ class GameOnlineSnapshotTest extends TestCase
         $this->assertDatabaseMissing('game_online_characters', ['external_character_id' => '2']);
         $this->assertDatabaseCount('game_online_sync_staging_rows', 0);
         $this->assertDatabaseHas('game_sync_checkpoints', ['dataset' => 'online', 'last_run_id' => 999]);
+        $this->assertDatabaseCount('game_online_samples', 0);
+    }
+
+    public function test_success_records_only_the_public_count_and_prunes_expired_samples(): void
+    {
+        $this->driver([
+            new GameOnlineBatchData([$this->online('1'), $this->online('2'), $this->online('3')], null, true),
+        ]);
+        foreach (['1' => true, '2' => false] as $id => $visible) {
+            GameCharacter::query()->create([
+                'server_key' => 'primary', 'driver_key' => 'fake', 'driver_profile' => 'fake-v1',
+                'external_character_id' => (string) $id, 'external_account_id' => 'account',
+                'name' => 'Character '.$id, 'name_normalized' => 'character '.$id, 'level' => 10,
+                'experience' => '100', 'vocation_key' => '0', 'sex_key' => 'male', 'visible' => $visible,
+                'privileged' => false,
+            ]);
+        }
+        DB::connection('app')->table('game_online_samples')->insert([
+            'sync_run_id' => 999, 'server_key' => 'primary', 'driver_key' => 'fake', 'driver_profile' => 'fake-v1',
+            'observed_at' => now('UTC')->subDays(31), 'player_count' => 5,
+        ]);
+
+        $result = app(SynchronizeGameOnlineSnapshot::class)->synchronize();
+
+        $this->assertTrue($result->successful());
+        $this->assertDatabaseCount('game_online_samples', 1);
+        $this->assertDatabaseHas('game_online_samples', ['sync_run_id' => $result->runId, 'player_count' => 1]);
     }
 
     public function test_successful_empty_snapshot_clears_previous_rows_and_advances_checkpoint(): void
@@ -78,6 +106,7 @@ class GameOnlineSnapshotTest extends TestCase
         $this->assertSame(1, $result->missing);
         $this->assertDatabaseCount('game_online_characters', 0);
         $this->assertDatabaseHas('game_sync_checkpoints', ['last_run_id' => $result->runId, 'dataset' => 'online']);
+        $this->assertDatabaseHas('game_online_samples', ['sync_run_id' => $result->runId, 'player_count' => 0]);
     }
 
     public function test_duplicate_across_batches_rejects_publication(): void
@@ -103,6 +132,7 @@ class GameOnlineSnapshotTest extends TestCase
         $this->assertDatabaseCount('game_sync_checkpoints', 0);
         $this->assertDatabaseCount('game_online_characters', 0);
         $this->assertDatabaseCount('game_online_sync_staging_rows', 0);
+        $this->assertDatabaseCount('game_online_samples', 0);
     }
 
     public function test_checkpoint_write_failure_rolls_back_publication_and_cleans_staging(): void
@@ -123,6 +153,7 @@ class GameOnlineSnapshotTest extends TestCase
         $this->assertDatabaseMissing('game_online_characters', ['external_character_id' => 'new']);
         $this->assertDatabaseCount('game_online_sync_staging_rows', 0);
         $this->assertDatabaseHas('game_sync_checkpoints', ['last_run_id' => 999]);
+        $this->assertDatabaseCount('game_online_samples', 0);
     }
 
     public function test_existing_lock_blocks_both_real_and_dry_run_without_starting_a_run(): void

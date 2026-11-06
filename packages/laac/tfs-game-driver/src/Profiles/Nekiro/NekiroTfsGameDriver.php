@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Laac\TfsGameDriver\Profiles\Nekiro;
 
 use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface as BulkReader;
+use App\Application\GameDriver\Contracts\GameDeathSnapshotReaderInterface as Deaths;
 use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface as OnlineReader;
-use App\Application\GameDriver\Contracts\GameVocationCatalogInterface as VocationCatalog;
+use App\Application\GameDriver\Contracts\GameVocationCatalogInterface as Catalog;
 use App\Application\GameDriver\Data\GameCharacterBatchData;
+use App\Application\GameDriver\Data\GameCharacterDeathData;
 use App\Application\GameDriver\Data\GameOnlineBatchData;
 use App\Application\GameDriver\Data\GameSchemaValidationResultData;
 use App\Application\GameDriver\Data\GameSyncCursorData;
@@ -33,7 +35,7 @@ use Throwable;
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  * @SuppressWarnings("PHPMD.StaticAccess")
  */
-final readonly class NekiroTfsGameDriver extends TfsGameDriver implements BulkReader, OnlineReader, VocationCatalog
+final readonly class NekiroTfsGameDriver extends TfsGameDriver implements BulkReader, Catalog, Deaths, OnlineReader
 {
     /**
      * Explicit profile composition keeps schema, vocation, skill, and reader contracts replaceable.
@@ -52,6 +54,7 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements BulkRe
         private NekiroTfsOnlineSnapshotReader $onlineReader,
         private ?TfsCharacterSkillProfileInterface $skills = null,
         ?TfsAccountSchemaProfile $accountSchema = null,
+        private NekiroTfsDeathSnapshotReader $deathReader = new NekiroTfsDeathSnapshotReader,
     ) {
         parent::__construct(
             $configuredProfile, $container, $failureClassifier, $importReader, $identityPolicy, $accountSchema,
@@ -73,6 +76,7 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements BulkRe
                 ...$descriptor->capabilities,
                 GameDriverCapability::CharacterBulkRead,
                 GameDriverCapability::OnlineSnapshotRead,
+                GameDriverCapability::DeathSnapshotRead,
             ],
         );
     }
@@ -122,10 +126,15 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements BulkRe
                 $issues[] = 'vocations.file_invalid';
             }
 
+            $deathColumns = $schema->getColumnListing('player_deaths');
+            $issues = [...$issues, ...$this->deathSchemaIssues($deathColumns)];
+            sort($deathColumns);
+            $fingerprint = implode('|', [$accountResult->fingerprint, ...$columns, ':deaths:', ...$deathColumns]);
+
             return new GameSchemaValidationResultData(
                 compatible: $accountResult->compatible && $issues === [],
                 profile: $accountResult->profile,
-                fingerprint: hash('sha256', ($accountResult->fingerprint ?? '').'|'.implode('|', $columns)),
+                fingerprint: hash('sha256', $fingerprint),
                 issueCodes: array_values(array_unique($issues)),
             );
         } catch (Throwable $exception) {
@@ -140,5 +149,28 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements BulkRe
     public function readOnlineSnapshotBatch(?GameSyncCursorData $cursor, int $limit): GameOnlineBatchData
     {
         return $this->onlineReader->read($this->readConnection(), $cursor, $limit);
+    }
+
+    /**
+     * Read both history windows from the source without requiring a vocation catalog.
+     *
+     * @return iterable<GameCharacterDeathData>
+     *
+     * @throws GameDriverOperationException When the source query or data is invalid.
+     */
+    public function readDeathSnapshot(int $globalLimit, int $perCharacterLimit, int $maximumRows): iterable
+    {
+        return $this->deathReader->read($this->readConnection(), $globalLimit, $perCharacterLimit, $maximumRows);
+    }
+
+    /** @param list<string> $columns @return list<string> */
+    private function deathSchemaIssues(array $columns): array
+    {
+        if ($columns === []) {
+            return ['player_deaths.table_missing'];
+        }
+
+        return array_diff(NekiroTfsDeathSnapshotReader::COLUMNS, $columns) === []
+            ? [] : ['player_deaths.required_columns_missing'];
     }
 }

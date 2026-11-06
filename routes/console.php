@@ -10,7 +10,10 @@ use App\Application\Content\ContentPublicationConfiguration;
 use App\Application\Content\SitemapConfiguration;
 use App\Application\GameAccount\GameAccountConfiguration;
 use App\Application\GameAccount\GameAccountReconstructionConfiguration;
+use App\Application\GameDriver\GameDeathsConfiguration;
 use App\Application\GameDriver\GameDriverConfiguration;
+use App\Application\GameDriver\GameServerStatus;
+use App\Application\GameDriver\SynchronizeGameDeathSnapshot;
 use App\Application\Support\SupportConfiguration;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -98,6 +101,17 @@ if ($gameDriverConfig->characterDeltaEnabled()) {
 if ($gameDriverConfig->onlineEnabled()) {
     Schedule::command('game:sync:online')
         ->cron($gameDriverConfig->onlineSchedule())
+        ->withoutOverlapping(max(1, intdiv($gameDriverConfig->lockSeconds() + 59, 60)));
+}
+
+if (app(GameServerStatus::class)->configured()) {
+    Schedule::command('game:server:check-status')->everyMinute()->withoutOverlapping(1);
+}
+
+$deathConfig = app(GameDeathsConfiguration::class);
+if ($deathConfig->syncEnabled() && app(SynchronizeGameDeathSnapshot::class)->isSupported()) {
+    Schedule::command('game:sync:deaths')
+        ->cron($deathConfig->schedule())
         ->withoutOverlapping(max(1, intdiv($gameDriverConfig->lockSeconds() + 59, 60)));
 }
 

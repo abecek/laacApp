@@ -8,4 +8,5 @@ enum GameSyncDataset: string
 {
     case Characters = 'characters';
     case Online = 'online';
+    case Deaths = 'deaths';
 }

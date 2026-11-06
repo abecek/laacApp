@@ -22,12 +22,16 @@ use App\Application\GameAccount\GameAccountConfiguration;
 use App\Application\GameCharacter\PublicCharacterConfiguration;
 use App\Application\GameCharacter\PublicGameWorldRegistry;
 use App\Application\GameCharacter\PublicHighscoreConfiguration;
+use App\Application\GameCharacter\ReadPublicOnlineSnapshot;
+use App\Application\GameDriver\GameDeathsConfiguration;
 use App\Application\GameDriver\GameOnlineConfiguration;
+use App\Application\GameDriver\GameServerStatus;
 use App\Application\Security\ContentSecurityPolicyConfiguration;
 use App\Application\Security\HttpRequestTrustConfiguration;
 use App\Application\Security\SecurityOperationsLogConfiguration;
 use App\Domain\GameDatabase\Contracts\GameDatabaseConnectionProbeInterface;
 use App\Domain\GameDatabase\Contracts\GameDatabaseTunnelProbeInterface;
+use App\Domain\GameDriver\Contracts\GameServerStatusProbeInterface;
 use App\Domain\Security\HumanChallengeVerifierInterface;
 use App\Domain\Theme\ThemeViewResolverInterface;
 use App\Filament\Auth\AdminLogoutController;
@@ -48,6 +52,7 @@ use App\Infrastructure\Content\SystemSeoPageProvider;
 use App\Infrastructure\Database\MariaDbSnapshotProcessRunner;
 use App\Infrastructure\GameDatabase\LaravelGameDatabaseConnectionProbe;
 use App\Infrastructure\GameDatabase\SshForwardedDatabaseProbe;
+use App\Infrastructure\GameDriver\TsqpGameServerStatusProbe;
 use App\Infrastructure\Security\CloudflareTurnstileVerifier;
 use App\Infrastructure\Theme\BladeThemeViewResolver;
 use App\Support\Correlation\CorrelationContext;
@@ -58,7 +63,9 @@ use Illuminate\Cache\RateLimiting\Unlimited;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\View\View as BladeView;
 use libphonenumber\PhoneNumberUtil;
 use Livewire\Livewire;
 
@@ -107,6 +114,7 @@ class AppServiceProvider extends ServiceProvider
             LaravelGameDatabaseConnectionProbe::class,
         );
         $this->app->bind(GameDatabaseTunnelProbeInterface::class, SshForwardedDatabaseProbe::class);
+        $this->app->bind(GameServerStatusProbeInterface::class, TsqpGameServerStatusProbe::class);
         $this->app->bind(HumanChallengeVerifierInterface::class, CloudflareTurnstileVerifier::class);
         $this->app->bind(ThemeViewResolverInterface::class, BladeThemeViewResolver::class);
     }
@@ -133,7 +141,13 @@ class AppServiceProvider extends ServiceProvider
         $gameAccountConfig->ensureIsValid();
         $characterConfig->ensureIsValid();
         $this->app->make(GameOnlineConfiguration::class)->ensureIsValid();
+        $this->app->make(GameDeathsConfiguration::class)->ensureIsValid();
         $gameWorlds->ensureIsValid();
+        View::composer('themes.main.partials.sticky-topbar', function (BladeView $view): void {
+            $view->with('onlinePlayerCount', $this->app->make(ReadPublicOnlineSnapshot::class)->latestCount());
+            $view->with('gameServerResponds', $this->app->make(GameServerStatus::class)->cached());
+        });
+
         // Profile extensions register during boot; validate their operator settings after all providers finish.
         $this->app->booted(function (): void {
             $highscores = $this->app->make(PublicHighscoreConfiguration::class);

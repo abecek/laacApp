@@ -12,16 +12,17 @@ use App\Models\GameDriver\GameCharacter;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\JoinClause;
+use Illuminate\Database\QueryException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use InvalidArgumentException;
+use Throwable;
 
 /** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
 final readonly class ReadPublicOnlineSnapshot
 {
     public function __construct(
         private PublicGameWorldRegistry $worlds,
-        private PublicCharacterEligibility $eligibility,
+        private PublicOnlineCharacterQuery $characters,
         private GameDriverConfiguration $driver,
         private GameOnlineConfiguration $configuration,
         private DatabaseManager $database,
@@ -52,6 +53,21 @@ final readonly class ReadPublicOnlineSnapshot
             $observedAt = new CarbonImmutable($checkpoint->started_at, 'UTC');
 
             return new PublicOnlineSnapshotData($characters, $observedAt, $this->isStale($observedAt));
+        });
+    }
+
+    /**
+     * Count publicly listed characters in the latest compatible snapshot without loading results.
+     *
+     * @throws InvalidArgumentException If the configured default world is invalid.
+     * @throws QueryException|Throwable If the local snapshot cannot be queried.
+     */
+    public function latestCount(): ?int
+    {
+        return $this->database->connection('app')->transaction(function (): ?int {
+            $checkpoint = $this->checkpoint();
+
+            return $checkpoint === null ? null : $this->query((int) $checkpoint->last_run_id)->count();
         });
     }
 
@@ -88,16 +104,12 @@ final readonly class ReadPublicOnlineSnapshot
     /** @return Builder<GameCharacter> */
     private function query(int $runId): Builder
     {
-        return $this->eligibility->query($this->worlds->default())
-            ->join('game_online_characters as online', function (JoinClause $join): void {
-                $join->on('online.server_key', '=', 'game_characters.server_key')
-                    ->on('online.external_character_id', '=', 'game_characters.external_character_id');
-            })
-            ->where('game_characters.driver_key', $this->driver->activeDriverKey())
-            ->where('game_characters.driver_profile', $this->driver->profile())
-            ->where('online.last_sync_run_id', $runId)
-            ->where('online.visible', true)
-            ->where('online.privileged', false);
+        return $this->characters->forRun(
+            $this->worlds->default()->serverKey,
+            $this->driver->activeDriverKey(),
+            $this->driver->profile(),
+            $runId,
+        );
     }
 
     private function isStale(CarbonImmutable $observedAt): bool

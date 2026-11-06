@@ -23,6 +23,7 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Support\GameDriver\NekiroDeathSchemaFixture;
 use Tests\TestCase;
 
 class TfsGameDriverAccountIntegrationTest extends TestCase
@@ -68,6 +69,7 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
         Schema::connection('game')->create('players_online', function (Blueprint $table): void {
             $table->integer('player_id')->primary();
         });
+        NekiroDeathSchemaFixture::create(DB::connection('game'));
     }
 
     protected function tearDown(): void

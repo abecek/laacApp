@@ -99,7 +99,7 @@ class ContentLocalizationFoundationTest extends TestCase
 
         $this->seed(SeoPageSeeder::class);
 
-        $this->assertSame(7, SeoPage::query()->count());
+        $this->assertSame(8, SeoPage::query()->count());
         $this->assertFalse($page->refresh()->is_indexable);
         $this->assertSame(
             'Własny tytuł SEO',
@@ -126,8 +126,8 @@ class ContentLocalizationFoundationTest extends TestCase
         $agreementPages = $catalogPages->where('source', 'agreement')->values();
         $contentPages = $catalogPages->where('source', 'content')->values();
 
-        $this->assertCount(22, $catalogPages);
-        $this->assertCount(18, $systemPages);
+        $this->assertCount(25, $catalogPages);
+        $this->assertCount(21, $systemPages);
         $this->assertCount(3, $agreementPages);
         $this->assertCount(1, $contentPages);
         $this->assertSame('en', $contentPages->first()->locale);

@@ -7,14 +7,14 @@ namespace App\Application\GameAccount;
 use App\Application\GameAccount\Exceptions\GameAccountOperationException;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameDriver\ResolveActiveGameDriver;
+use App\Domain\GameAccount\Contracts\GameAccountEmailUpdaterInterface;
+use App\Domain\GameAccount\Contracts\GameAccountPasswordUpdaterInterface;
 use App\Domain\GameAccount\GameAccountEmailChangeRequest;
-use App\Domain\GameAccount\GameAccountEmailUpdaterInterface;
 use App\Domain\GameAccount\GameAccountFailureCategory;
 use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Domain\GameAccount\GameAccountOperationStatus;
 use App\Domain\GameAccount\GameAccountOperationType;
 use App\Domain\GameAccount\GameAccountPasswordChangeRequest;
-use App\Domain\GameAccount\GameAccountPasswordUpdaterInterface;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Models\GameAccount\GameAccountOperation;
@@ -103,6 +103,9 @@ final readonly class SynchronizeLinkedGameAccountCredentials
         }
 
         $link = $this->requireLink($user);
+        if (! $link->credentials_managed) {
+            return;
+        }
         $this->resolveCompatibleDriver(
             $link,
             GameDriverCapability::AccountPasswordChange,
@@ -152,6 +155,9 @@ final readonly class SynchronizeLinkedGameAccountCredentials
         }
 
         $link = $this->requireLockedLink($user);
+        if (! $link->credentials_managed) {
+            return null;
+        }
         $driver = $this->resolveCompatibleDriver($link, $capability, $requiredInterface);
         $descriptor = $driver->descriptor();
 
@@ -244,7 +250,8 @@ final readonly class SynchronizeLinkedGameAccountCredentials
             );
         }
 
-        if ($link->status !== GameAccountLinkStatus::Active || $link->external_account_id === null) {
+        if ($link->credentials_managed
+            && ($link->status !== GameAccountLinkStatus::Active || $link->external_account_id === null)) {
             throw new GameAccountOperationException(
                 GameAccountFailureCategory::LinkedAccountUnavailable,
                 'The linked game account requires reconciliation before its credentials can be changed.',

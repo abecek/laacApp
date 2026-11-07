@@ -632,6 +632,18 @@ Use a disposable source with the Nekiro `player_deaths` schema. Apply migrations
 
 See [Character Death History](deaths.md) for the isolated native MariaDB regression and query cost.
 
+### GA-21. Private game-account dashboard
+
+1. Open `/account` as a guest, an unlinked user, and users with pending, disabled, and active links. Only an
+   authenticated user with an active compatible link sees My characters.
+2. Verify that locally published owned rows appear even before the first full character sync. Include another
+   account's character, a source-hidden row, and a source-missing row: none may appear. A visible owned character
+   with an ambiguous public name has no public profile link.
+3. With an empty character list, compare a missing or incompatible checkpoint against a compatible successful sync.
+   Only the latter displays a last-sync timestamp and the synchronized empty message.
+4. Repeat with account writes disabled and the game DB unreachable. The dashboard still renders local data.
+   Check the EN/PL/BR text, character links, and narrow-screen layout.
+
 ### Additional regressions discovered during the run
 
 #### Missing-link credential bypass

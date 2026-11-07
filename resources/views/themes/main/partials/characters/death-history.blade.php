@@ -7,14 +7,16 @@
 @elseif (!$showVictim)
     <ol class="divide-y divide-stone-800 rounded-lg border border-stone-700/80 bg-stone-950/45">
         @foreach ($history as $death)
-            <li class="grid min-w-0 gap-2 px-3 py-3 @lg:grid-cols-[12rem_minmax(0,1fr)] @lg:items-center @sm:px-4">
-                <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-stone-400">
-                    <time class="wrap-anywhere tabular-nums" datetime="{{ $death->diedAt->toAtomString() }}">
-                        {{ $death->diedAt->format('Y-m-d H:i') }} UTC
-                    </time>
-                    <span>{{ __('Level :level', ['level' => $death->level]) }}</span>
-                </div>
-                @include('themes.main.partials.characters.death-cause', ['death' => $death])
+            <li class="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,2fr)]
+                items-start gap-2 px-3 py-3 @sm:gap-3 @sm:px-4 @lg:items-center">
+                <time class="text-xs wrap-anywhere text-stone-400 tabular-nums"
+                    datetime="{{ $death->diedAt->toAtomString() }}">
+                    {{ $death->diedAt->format('Y-m-d H:i') }} UTC
+                </time>
+                <span class="text-center text-xs wrap-anywhere text-stone-400 tabular-nums">
+                    {{ __('Level :level', ['level' => $death->level]) }}
+                </span>
+                @include('themes.main.partials.characters.death-cause', ['death' => $death, 'alignEnd' => true])
             </li>
         @endforeach
     </ol>

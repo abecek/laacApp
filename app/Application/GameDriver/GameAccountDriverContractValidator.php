@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Application\GameDriver;
 
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
-use App\Domain\GameAccount\GameAccountBulkReaderInterface;
-use App\Domain\GameAccount\GameAccountEmailUpdaterInterface;
-use App\Domain\GameAccount\GameAccountLookupInterface;
-use App\Domain\GameAccount\GameAccountPasswordUpdaterInterface;
-use App\Domain\GameAccount\GameAccountProvisionerInterface;
-use App\Domain\GameAccount\PendingGameLoginBlockInterface;
+use App\Domain\GameAccount\Contracts\GameAccountBulkReaderInterface;
+use App\Domain\GameAccount\Contracts\GameAccountEmailUpdaterInterface;
+use App\Domain\GameAccount\Contracts\GameAccountLookupInterface;
+use App\Domain\GameAccount\Contracts\GameAccountPasswordUpdaterInterface;
+use App\Domain\GameAccount\Contracts\GameAccountProvisionerInterface;
+use App\Domain\GameAccount\Contracts\PendingGameLoginBlockInterface;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverFailureCategory;

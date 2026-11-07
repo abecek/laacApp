@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Public\Account;
 
+use App\Application\GameAccount\ReadGameAccountDashboard;
 use App\Application\Theme\ResolveThemeView;
 use App\Domain\Account\EmailChangeRequestStatus;
 use App\Domain\Account\RecoveryKeyChangeStatus;
@@ -12,15 +13,24 @@ use App\Models\Auth\UserEmailChangeRequest;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
+use PDOException;
 
 final class PublicAccountDashboardController extends PublicThemeController
 {
     /**
-     * Render the authenticated public account dashboard foundation.
+     * Render account and game ownership summaries for the authenticated session.
+     *
+     * @throws InvalidArgumentException When the default public world configuration is invalid.
+     * @throws QueryException|PDOException When the local account data cannot be read.
      */
-    public function __invoke(Request $request, ResolveThemeView $themeViews): View
-    {
+    public function __invoke(
+        Request $request,
+        ResolveThemeView $themeViews,
+        ReadGameAccountDashboard $gameAccount,
+    ): View {
         /** @var User $user */
         $user = $request->user();
 
@@ -28,6 +38,7 @@ final class PublicAccountDashboardController extends PublicThemeController
             'user' => $user,
             'pendingEmailChange' => $this->pendingEmailChange($user),
             'pendingRecoveryKeyChange' => $this->pendingRecoveryKeyChange($user),
+            'gameAccount' => $gameAccount->forUser($user),
         ]);
     }
 

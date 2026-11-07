@@ -8,12 +8,12 @@ use App\Application\GameAccount\Exceptions\GameAccountOperationException;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameDriver\ResolveActiveGameDriver;
 use App\Domain\Auth\PublicUserStatus;
+use App\Domain\GameAccount\Contracts\GameAccountPasswordUpdaterInterface;
 use App\Domain\GameAccount\GameAccountFailureCategory;
 use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Domain\GameAccount\GameAccountOperationStatus;
 use App\Domain\GameAccount\GameAccountOperationType;
 use App\Domain\GameAccount\GameAccountPasswordChangeRequest;
-use App\Domain\GameAccount\GameAccountPasswordUpdaterInterface;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Models\GameAccount\GameAccountOperation;
@@ -49,6 +49,7 @@ final readonly class ActivatePendingGameAccountCredentials
         return UserGameAccountLink::query()
             ->where('user_id', $user->getKey())
             ->where('server_key', $this->serverKey())
+            ->where('credentials_managed', true)
             ->where('status', GameAccountLinkStatus::PendingEmailVerification)
             ->exists();
     }
@@ -136,6 +137,7 @@ final readonly class ActivatePendingGameAccountCredentials
         $link = UserGameAccountLink::query()
             ->where('user_id', $user->getKey())
             ->where('server_key', $this->serverKey())
+            ->where('credentials_managed', true)
             ->where('status', GameAccountLinkStatus::PendingEmailVerification)
             ->first();
 

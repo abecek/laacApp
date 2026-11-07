@@ -49,9 +49,8 @@ enum TfsAccountSchemaProfile: string
     /**
      * Decide whether an account-level privilege value means "administrative or technical".
      *
-     * Every supported schema defaults the column to 1 for an ordinary player, so anything above that
-     * is treated as elevated. This is a method rather than a constant because a community profile may
-     * legitimately use another scale.
+     * Nekiro's account types 2 and 3 are tutor roles; administrative restrictions start at Gamemaster (4).
+     * Keep the conservative baseline for profiles whose role semantics have not been verified.
      *
      * Known limitation for `tfs-0.4`: several 0.4 forks grant game-master powers through
      * `players.group_id` and leave the account row at 1, so account-level detection is necessarily
@@ -59,7 +58,10 @@ enum TfsAccountSchemaProfile: string
      */
     public function isPrivileged(int $privilegeValue): bool
     {
-        return $privilegeValue > 1;
+        return match ($this) {
+            self::Nekiro1586 => $privilegeValue >= 4,
+            default => $privilegeValue > 1,
+        };
     }
 
     /**

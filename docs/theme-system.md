@@ -33,7 +33,7 @@ robots metadata for non-indexable or fallback pages. Shared theme shell labels u
 
 Theme view names are resolved through:
 
-- `App\Domain\Theme\ThemeViewResolverInterface`;
+- `App\Domain\Theme\Contracts\ThemeViewResolverInterface`;
 - `App\Application\Theme\ResolveThemeView`;
 - `App\Infrastructure\Theme\BladeThemeViewResolver`.
 

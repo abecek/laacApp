@@ -9,7 +9,7 @@ use App\Application\GameDriver\Contracts\GameCharacterDeltaReaderInterface;
 use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface;
 use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface;
 use App\Application\GameDriver\GameDriverContractValidator;
-use App\Domain\GameAccount\GameAccountBulkReaderInterface;
+use App\Domain\GameAccount\Contracts\GameAccountBulkReaderInterface;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverApiVersion;
 use Tests\TestCase;

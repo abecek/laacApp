@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Support\GameAccount;
 
 use App\Application\GameAccount\Exceptions\GameAccountOperationException;
+use App\Domain\GameAccount\Contracts\GameAccountPasswordUpdaterInterface;
 use App\Domain\GameAccount\GameAccountFailureCategory;
 use App\Domain\GameAccount\GameAccountPasswordChangeRequest;
-use App\Domain\GameAccount\GameAccountPasswordUpdaterInterface;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverApiVersion;
 use App\Domain\GameDriver\GameDriverCapability;

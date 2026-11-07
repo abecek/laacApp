@@ -6,8 +6,8 @@ namespace Tests\Unit;
 
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameDriver\GameAccountDriverContractValidator;
+use App\Domain\GameAccount\Contracts\GameAccountBulkReaderInterface;
 use App\Domain\GameAccount\GameAccountBatchData;
-use App\Domain\GameAccount\GameAccountBulkReaderInterface;
 use App\Domain\GameAccount\GameAccountCursorData;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverApiVersion;

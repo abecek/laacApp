@@ -50,11 +50,17 @@ Nekiro publishes separate global and per-character history windows in one atomic
 profiles apply local visibility rules without querying the game database. The schedule defaults to every five minutes
 on supported profiles; limits and scheduling are configurable. See [Character Death History](deaths.md).
 
-### Character Profile Presentation
+### 10.2.5.2 — Character Profile Presentation and Mobile Navigation
 
 The mobile-first public profile brings together character identity, observed skills, and recent deaths from local
 projections. Guild and house fields show an unavailable state until data is supplied. Outfit and equipment have
 independent display flags and show an unavailable message when enabled without data.
+
+### 10.2.5.3 — Game Account Dashboard
+
+The private account dashboard shows compatible game-account links and owned characters from LAAC projections.
+Existing character rows do not depend on a bulk sync checkpoint to appear. Character creation is a separate
+write workflow that must publish the confirmed character to the local projection.
 
 ## Upcoming Work
 

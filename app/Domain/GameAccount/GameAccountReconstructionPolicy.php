@@ -37,6 +37,8 @@ final class GameAccountReconstructionPolicy
         }
 
         if ($privileged) {
+            // Public email recovery can reset the TFS password. Require operator handling for elevated accounts.
+            // This does not exclude their characters from bulk synchronization.
             return new GameAccountReconstructionDecision(GameAccountReconstructionStatus::Excluded);
         }
 

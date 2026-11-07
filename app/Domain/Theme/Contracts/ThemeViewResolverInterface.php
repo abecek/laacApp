@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Domain\Theme;
+namespace App\Domain\Theme\Contracts;
 
 interface ThemeViewResolverInterface
 {

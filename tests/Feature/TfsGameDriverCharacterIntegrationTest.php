@@ -219,17 +219,22 @@ XML);
         $this->assertSame(['players.required_columns_missing'], $result->issueCodes);
     }
 
-    public function test_nekiro_character_group_visibility_is_owned_by_the_profile(): void
+    public function test_nekiro_tutors_and_senior_tutors_are_public_but_gamemasters_are_not(): void
     {
-        $this->seedPlayer(1, 10, 'Senior Tutor', groupId: 3);
-        $this->seedPlayer(2, 20, 'Gamemaster', groupId: 4);
-        $driver = app(ResolveActiveGameDriver::class)->resolve();
-        $this->assertInstanceOf(GameCharacterBulkReaderInterface::class, $driver);
+        $this->seedPlayer(1, 10, 'Tutor', groupId: 2);
+        $this->seedPlayer(2, 20, 'Senior Tutor', groupId: 3);
+        $this->seedPlayer(3, 30, 'Gamemaster', groupId: 4);
+        $this->assertTrue(app(SynchronizeGameCharacters::class)->synchronize(GameSyncMode::Bulk)->successful());
 
-        $batch = $driver->readCharacterBulkBatch(null, 10);
+        $reader = app(ListPublicCharacterHighscores::class);
+        foreach (['level', 'sword'] as $category) {
+            $ranking = $reader->list('primary', null, 25, 1, $category);
+            $this->assertSame(['Senior Tutor', 'Tutor'], $ranking->pluck('name')->all());
+        }
 
-        $this->assertFalse($batch->characters[0]->privileged);
-        $this->assertTrue($batch->characters[1]->privileged);
+        $this->get('/characters/Tutor')->assertOk();
+        $this->get('/characters/Senior%20Tutor')->assertOk();
+        $this->get('/characters/Gamemaster')->assertNotFound();
     }
 
     public function test_schema_inspection_reports_a_missing_players_table_with_a_safe_code(): void

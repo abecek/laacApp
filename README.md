@@ -35,6 +35,7 @@ The current application includes:
   account provisioning and credential updates, neutral account links, and bounded reconciliation;
 - import and reconstruction of existing game accounts through single-use recovery links, with admin review,
   resend, and revocation;
+- a private game-account dashboard showing link status and owned characters from local projections;
 - atomic bulk character synchronization and dry-run preview for the verified Nekiro profile, publishing a local
   read model independently of account reconstruction or LAAC ownership;
 - localized, rate-limited character search, public profiles, and capped level/skill highscores with vocation filters;

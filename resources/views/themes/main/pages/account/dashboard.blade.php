@@ -19,7 +19,7 @@
     @include('themes.main.partials.content.section-header', [
         'eyebrow' => __('Account'),
         'title' => __('My Account'),
-        'description' => __('Public account overview and future account management entry point.'),
+        'description' => null,
     ])
 
     <div class="grid gap-4 md:grid-cols-2">
@@ -121,7 +121,5 @@
         </div>
     </div>
 
-    <div class="rounded border border-stone-700 bg-stone-900/80 p-4 text-sm text-stone-300">
-        {{ __('TFS account link placeholder. Game database synchronization is intentionally not implemented yet.') }}
-    </div>
+    @include('themes.main.partials.account.game-account-summary')
 </section>

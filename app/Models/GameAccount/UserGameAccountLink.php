@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property string $driver_profile
  * @property string|null $external_account_id
  * @property GameAccountLinkStatus $status
+ * @property bool $credentials_managed
  * @property Carbon|null $last_reconciled_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -36,6 +37,7 @@ class UserGameAccountLink extends Model
         'driver_profile',
         'external_account_id',
         'status',
+        'credentials_managed',
         'last_reconciled_at',
     ];
 
@@ -56,6 +58,7 @@ class UserGameAccountLink extends Model
     {
         return [
             'status' => GameAccountLinkStatus::class,
+            'credentials_managed' => 'boolean',
             'last_reconciled_at' => 'datetime',
         ];
     }

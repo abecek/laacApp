@@ -6,8 +6,8 @@ credential hashes in application storage, queues, logs, or scheduled-job payload
 
 This document covers account provisioning, credential writes, legacy reconstruction, and reconciliation.
 Character bulk synchronization and public search/profiles/highscores are implemented separately through the
-[game-driver synchronization architecture](game-driver-architecture.md), which also owns online snapshots. Skills
-and equipment remain outside the implemented read-side scope.
+[game-driver synchronization architecture](game-driver-architecture.md), which also owns skill and online projections.
+Equipment is not synchronized.
 
 ## Why LAAC Stores a Link Instead of a Game Account Copy
 
@@ -36,6 +36,56 @@ credential, or arbitrary driver exception message. Registration resumption uses 
 identity, driver, and submitted-password context. The password is never stored, a retry with a different password
 cannot claim a game-committed operation, and a database-only leak cannot test guesses without also compromising
 `APP_KEY`.
+
+## Game Account Dashboard
+
+`/account` shows the authenticated user's link state for the configured server, driver, and profile.
+Only active compatible links expose the owned character list. Ownership uses the exact external account ID from
+the persisted link, never a matching name or email. Source-hidden, deleted, or missing rows are omitted; a
+character gets a profile link only if its public name is unambiguous and the profile is accessible.
+
+The dashboard only reads LAAC. Locally published rows can appear before the first bulk sync; the compatible
+character checkpoint supplies the last successful synchronization time and distinguishes unavailable data from
+a synchronized empty list. Disabling account writes does not hide an existing compatible link or its characters.
+Opening the dashboard does not contact the engine or schedule synchronization.
+
+Registration starts in LAAC. Import and reconstruction are for onboarding existing TFS accounts. Character
+creation is not implemented; a future LAAC creation workflow must publish the newly confirmed character locally
+without waiting for a bulk sync. If local publication fails, retry publication without creating another game character.
+
+## One-time linking for existing installations
+
+Use this operator-only command when a verified active LAAC user and their TFS account already exist:
+
+```bash
+bin/artisan game:accounts:link-existing id 123 2 --dry-run
+bin/artisan game:accounts:link-existing nickname abecek --dry-run
+bin/artisan game:accounts:link-existing email player@example.test --dry-run
+```
+
+In ID mode, supply the LAAC user ID first and the TFS account ID second. Nickname and email modes require a
+unique case-insensitive match in each database. All modes verify that both nickname and email agree, and reject
+an existing link or outstanding reconstruction. The operator must independently verify ownership before applying
+the command. Run the chosen command again without `--dry-run` to publish the link and audit entry in LAAC.
+
+This command uses the configured driver/profile and the read-only game connection. It accepts privileged TFS
+accounts without adding them to public recovery. The command itself never writes to TFS.
+
+### Credential management per link
+
+Check `user_game_account_links.credentials_managed` in the **LAAC app database** for the relevant user and server.
+This is a per-link setting, not a TFS field or an environment variable:
+
+- `0` (`false`): `link-existing` creates this read-only link. An active link shows owned characters in My Account,
+  but password changes, password resets, and email changes affect only the LAAC account. TFS keeps its own
+  credentials.
+- `1` (`true`): registration and standard reconstruction use this managed mode. With
+  `GAME_ACCOUNT_INTEGRATION_ENABLED=true`, confirmed password changes, password resets, and email changes are
+  also applied to the linked engine account when the link is active, compatible, and the driver supports the
+  operation. With integration disabled, those changes affect only LAAC.
+
+If the portal and engine identities diverge later, reconciliation can put the link back into review.
+Do not roll back to code that does not honor read-only links while game-account writes remain enabled.
 
 ## Enabling the Integration
 
@@ -228,6 +278,10 @@ Each observed account is then classified, and the first matching rule wins:
 | `expired` | every issued link lapsed unused; re-queued until the attempt cap |
 | `completed` | terminal; the identity exists |
 | `revoked` | terminal; an operator took the account out of the flow |
+
+For Nekiro, Tutor (`accounts.type = 2`) and Senior Tutor (`3`) follow the same reconstruction rules as ordinary
+players. Gamemaster (`4`) and higher remain excluded from public email recovery. Repeat the account import to
+reclassify previously observed tutor accounts; import does not send recovery links.
 
 Ownership is never guessed. When several engine accounts share one normalized address, every member of that group is
 parked rather than offered, because a shared address cannot identify one owner. An account whose address already belongs

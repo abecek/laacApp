@@ -14,6 +14,7 @@ use App\Console\Commands\Content\CleanupContentMediaCommand;
 use App\Console\Commands\Content\GenerateSitemapCommand;
 use App\Console\Commands\Content\PublishDueContentCommand;
 use App\Console\Commands\Database\ManageDatabaseSnapshotsCommand;
+use App\Console\Commands\GameAccount\LinkExistingGameAccountCommand;
 use App\Console\Commands\GameAccount\ReconcileGameAccountsCommand;
 use App\Console\Commands\GameAccount\ShowGameAccountsStatusCommand;
 use App\Console\Commands\GameDatabase\ShowGameDatabaseStatusCommand;
@@ -62,6 +63,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ShowGameDatabaseStatusCommand::class,
         TestGameDatabaseConnectionCommand::class,
         TestGameDatabaseSshTunnelCommand::class,
+        LinkExistingGameAccountCommand::class,
         ReconcileGameAccountsCommand::class,
         ShowGameAccountsStatusCommand::class,
         CheckGameServerStatusCommand::class,

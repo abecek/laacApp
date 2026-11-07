@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Domain\GameAccount;
+namespace App\Domain\GameAccount\Contracts;
+
+use App\Domain\GameAccount\GameAccountBatchData;
+use App\Domain\GameAccount\GameAccountCursorData;
 
 interface GameAccountBulkReaderInterface
 {

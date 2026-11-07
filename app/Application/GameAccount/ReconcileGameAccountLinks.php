@@ -8,9 +8,9 @@ use App\Application\GameAccount\Data\GameAccountReconciliationResult;
 use App\Application\GameAccount\Exceptions\GameAccountOperationException;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameDriver\ResolveActiveGameDriver;
+use App\Domain\GameAccount\Contracts\GameAccountLookupInterface;
 use App\Domain\GameAccount\GameAccountFailureCategory;
 use App\Domain\GameAccount\GameAccountLinkStatus;
-use App\Domain\GameAccount\GameAccountLookupInterface;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Models\GameAccount\UserGameAccountLink;
 

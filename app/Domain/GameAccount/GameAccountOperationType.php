@@ -8,6 +8,7 @@ enum GameAccountOperationType: string
 {
     case Provision = 'provision';
     case Import = 'import';
+    case LinkExisting = 'link_existing';
     case Reconstruct = 'reconstruct';
     case ActivateCredentials = 'activate_credentials';
     case ChangeEmail = 'change_email';

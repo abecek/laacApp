@@ -9,6 +9,8 @@ use App\Domain\GameAccount\GameAccountBatchData;
 use App\Domain\GameAccount\GameAccountCursorData;
 use App\Domain\GameAccount\GameAccountFailureCategory;
 use App\Domain\GameAccount\GameAccountImportRecordData;
+use App\Domain\GameAccount\GameAccountLinkSelector;
+use App\Domain\GameAccount\GameAccountRecordData;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
 use Throwable;
@@ -19,9 +21,41 @@ use Throwable;
  * This is a separate collaborator rather than more methods on the driver: enumeration is the only
  * paging concern in the package, and folding it into the driver pushed that class past its
  * maintainability budget.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  */
 final readonly class TfsAccountImportReader
 {
+    /**
+     * Read identity fields only; a second match is sufficient to reject an ambiguous lookup.
+     *
+     * @return list<GameAccountRecordData>
+     *
+     * @throws GameAccountOperationException If the game account database cannot be read.
+     */
+    public function findForMigration(Connection $connection, GameAccountLinkSelector $selector, string $value): array
+    {
+        try {
+            $query = $connection->table('accounts');
+            match ($selector) {
+                GameAccountLinkSelector::Id => $query->where('id', $value),
+                GameAccountLinkSelector::Nickname => $query->whereRaw('LOWER(TRIM(name)) = ?', [$value]),
+                GameAccountLinkSelector::Email => $query->whereRaw('LOWER(TRIM(email)) = ?', [$value]),
+            };
+
+            return $query->limit(2)->get(['id', 'name', 'email'])
+                ->map(static fn (object $row): GameAccountRecordData => new GameAccountRecordData(
+                    (string) $row->id, (string) $row->name, (string) $row->email,
+                ))->values()->all();
+        } catch (Throwable $exception) {
+            throw new GameAccountOperationException(
+                GameAccountFailureCategory::SourceUnavailable,
+                'The TFS account database is unavailable.',
+                $exception,
+            );
+        }
+    }
+
     /**
      * Page through accounts using a keyset on the primary key.
      *

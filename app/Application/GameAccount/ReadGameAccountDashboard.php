@@ -1,0 +1,138 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\GameAccount;
+
+use App\Application\GameAccount\Data\GameAccountDashboardData;
+use App\Application\GameAccount\Data\OwnedGameCharacterData;
+use App\Application\GameCharacter\PublicCharacterEligibility;
+use App\Application\GameCharacter\PublicCharacterNameNormalizer;
+use App\Application\GameCharacter\PublicGameWorldRegistry;
+use App\Application\GameDriver\GameDriverConfiguration;
+use App\Domain\GameAccount\GameAccountLinkStatus;
+use App\Domain\GameDriver\GameSyncDataset;
+use App\Models\GameAccount\UserGameAccountLink;
+use App\Models\GameDriver\GameCharacter;
+use App\Models\GameDriver\GameSyncCheckpoint;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\QueryException;
+use InvalidArgumentException;
+use PDOException;
+
+/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
+final readonly class ReadGameAccountDashboard
+{
+    public function __construct(
+        private GameDriverConfiguration $driver,
+        private PublicGameWorldRegistry $worlds,
+        private PublicCharacterEligibility $eligibility,
+        private PublicCharacterNameNormalizer $normalizer,
+        private DatabaseManager $database,
+    ) {}
+
+    /**
+     * Read ownership, characters, and sync metadata consistently without opening any game connection.
+     *
+     * @throws InvalidArgumentException When the default public world configuration is invalid.
+     * @throws QueryException|PDOException When the local dashboard cannot be read.
+     */
+    public function forUser(User $user): GameAccountDashboardData
+    {
+        return $this->database->connection('app')->transaction(function () use ($user): GameAccountDashboardData {
+            $serverKey = $this->driver->serverKey();
+            $link = $user->gameAccountLinks()->where('server_key', $serverKey)->first();
+            if ($link === null) {
+                return new GameAccountDashboardData(null);
+            }
+
+            if ($link->server_key !== $serverKey || $link->driver_key === 'null'
+                || $link->driver_key !== $this->driver->activeDriverKey()
+                || $link->driver_profile !== $this->driver->profile()) {
+                return new GameAccountDashboardData(GameAccountLinkStatus::ReconciliationRequired);
+            }
+            if ($link->status !== GameAccountLinkStatus::Active) {
+                return new GameAccountDashboardData($link->status);
+            }
+            if ($link->external_account_id === null || trim($link->external_account_id) === '') {
+                return new GameAccountDashboardData(GameAccountLinkStatus::ReconciliationRequired);
+            }
+
+            return new GameAccountDashboardData(
+                GameAccountLinkStatus::Active,
+                $this->characters($link),
+                $this->lastSyncAt($link),
+            );
+        });
+    }
+
+    /**
+     * Use the account index and apply the public profile's name-ambiguity rule in the same query.
+     *
+     * @return list<OwnedGameCharacterData>
+     *
+     * @throws InvalidArgumentException When the default public world configuration is invalid.
+     * @throws QueryException When the local character projection cannot be read.
+     */
+    private function characters(UserGameAccountLink $link): array
+    {
+        $publicWorld = $this->worlds->default();
+        $publicMatches = $this->eligibility->query($publicWorld)
+            ->select([])->selectRaw('COUNT(*)')
+            ->whereColumn('game_characters.name_normalized', 'owned.name_normalized')
+            ->whereColumn('game_characters.server_key', 'owned.server_key');
+
+        return GameCharacter::query()->from('game_characters as owned')
+            ->select([
+                'owned.server_key', 'owned.driver_key', 'owned.driver_profile', 'owned.external_account_id',
+                'owned.name', 'owned.name_normalized', 'owned.level', 'owned.vocation_name', 'owned.privileged',
+            ])
+            ->addSelect(['public_profile_matches' => $publicMatches])
+            ->where('owned.server_key', $link->server_key)
+            ->where('owned.driver_key', $link->driver_key)
+            ->where('owned.driver_profile', $link->driver_profile)
+            ->where('owned.external_account_id', $link->external_account_id)
+            ->where('owned.visible', true)
+            ->whereNull('owned.source_missing_at')
+            ->orderBy('owned.name_normalized')->orderBy('owned.external_character_id')
+            ->get()
+            // Indexed string comparisons can be case-insensitive under the application database collation.
+            ->filter(static fn (GameCharacter $row): bool => $row->server_key === $link->server_key
+                && $row->driver_key === $link->driver_key && $row->driver_profile === $link->driver_profile
+                && $row->external_account_id === $link->external_account_id)
+            ->map(fn (GameCharacter $row): OwnedGameCharacterData => new OwnedGameCharacterData(
+                $row->name, $row->level, $row->vocation_name, $this->hasPublicProfile($row),
+            ))
+            ->values()
+            ->all();
+    }
+
+    /** Reject ambiguous or unrouteable names without calling the public profile reader for each row. */
+    private function hasPublicProfile(GameCharacter $row): bool
+    {
+        $name = $this->normalizer->normalize($row->name);
+
+        return ! $row->privileged && (int) $row->getAttribute('public_profile_matches') === 1
+            && $name !== '' && mb_strlen($name) <= 255 && $name === $row->name_normalized
+            && ! str_contains($row->name, '/') && ! in_array($row->name, ['online', 'deaths'], true);
+    }
+
+    /**
+     * Report only a successful publication for the same scope, independently of whether rows already exist.
+     *
+     * @throws QueryException When the local checkpoint cannot be read.
+     */
+    private function lastSyncAt(UserGameAccountLink $link): ?CarbonImmutable
+    {
+        $checkpoint = GameSyncCheckpoint::query()
+            ->where('server_key', $link->server_key)
+            ->where('driver_key', $link->driver_key)
+            ->where('driver_profile', $link->driver_profile)
+            ->where('dataset', GameSyncDataset::Characters)
+            ->first(['last_successful_sync_at']);
+
+        return $checkpoint === null ? null : $checkpoint->last_successful_sync_at->toImmutable()->utc();
+    }
+}

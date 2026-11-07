@@ -7,15 +7,15 @@ namespace Tests\Feature;
 use App\Application\GameAccount\Exceptions\GameAccountOperationException;
 use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface;
 use App\Application\GameDriver\ResolveActiveGameDriver;
-use App\Domain\GameAccount\GameAccountBulkReaderInterface;
+use App\Domain\GameAccount\Contracts\GameAccountBulkReaderInterface;
+use App\Domain\GameAccount\Contracts\GameAccountEmailUpdaterInterface;
+use App\Domain\GameAccount\Contracts\GameAccountLookupInterface;
+use App\Domain\GameAccount\Contracts\GameAccountPasswordUpdaterInterface;
+use App\Domain\GameAccount\Contracts\GameAccountProvisionerInterface;
 use App\Domain\GameAccount\GameAccountCursorData;
 use App\Domain\GameAccount\GameAccountEmailChangeRequest;
-use App\Domain\GameAccount\GameAccountEmailUpdaterInterface;
 use App\Domain\GameAccount\GameAccountFailureCategory;
-use App\Domain\GameAccount\GameAccountLookupInterface;
 use App\Domain\GameAccount\GameAccountPasswordChangeRequest;
-use App\Domain\GameAccount\GameAccountPasswordUpdaterInterface;
-use App\Domain\GameAccount\GameAccountProvisionerInterface;
 use App\Domain\GameAccount\GameAccountProvisioningCredentialState;
 use App\Domain\GameAccount\GameAccountProvisioningRequest;
 use App\Domain\GameDriver\GameDriverCapability;
@@ -335,26 +335,27 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
         $this->assertNull($second->nextCursor);
     }
 
-    public function test_account_enumeration_maps_neutral_privilege_and_blank_email_for_modern_profile(): void
+    public function test_nekiro_account_enumeration_treats_tutors_as_players_and_gamemasters_as_privileged(): void
     {
         $this->seedModernAccount(1, 'Player', 'player@example.com', type: 1);
         $this->seedModernAccount(2, 'Tutor', '', type: 2);
-        $this->seedModernAccount(3, 'God', '  GOD@Example.COM  ', type: 5);
+        $this->seedModernAccount(3, 'Senior Tutor', 'senior@example.com', type: 3);
+        $this->seedModernAccount(4, 'Gamemaster', 'gm@example.com', type: 4);
+        $this->seedModernAccount(5, 'Community Manager', 'cm@example.com', type: 5);
+        $this->seedModernAccount(6, 'God', '  GOD@Example.COM  ', type: 6);
 
         $driver = app(ResolveActiveGameDriver::class)->resolve();
         $this->assertInstanceOf(GameAccountBulkReaderInterface::class, $driver);
         $accounts = $driver->readGameAccountBulkBatch(null, 10)->accounts;
 
-        $this->assertFalse($accounts[0]->privileged);
+        $this->assertSame([false, false, false, true, true, true], array_column($accounts, 'privileged'));
         $this->assertSame('player@example.com', $accounts[0]->email);
 
-        $this->assertTrue($accounts[1]->privileged);
         $this->assertNull($accounts[1]->email, 'A blank engine address must not look contactable.');
 
-        $this->assertTrue($accounts[2]->privileged);
         $this->assertSame(
             '  GOD@Example.COM  ',
-            $accounts[2]->email,
+            $accounts[5]->email,
             'The driver must report the address verbatim so core owns normalization.',
         );
     }

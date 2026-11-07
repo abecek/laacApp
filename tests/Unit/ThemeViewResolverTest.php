@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Domain\Theme\ThemeViewResolverInterface;
+use App\Domain\Theme\Contracts\ThemeViewResolverInterface;
 use InvalidArgumentException;
 use Tests\TestCase;
 

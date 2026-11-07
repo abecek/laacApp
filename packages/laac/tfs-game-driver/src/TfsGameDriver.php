@@ -9,21 +9,23 @@ use App\Application\GameAccount\GameAccountConfiguration;
 use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface as Schema;
 use App\Application\GameDriver\Data\GameSchemaValidationResultData;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Domain\GameAccount\Contracts\GameAccountBulkReaderInterface as BulkRead;
+use App\Domain\GameAccount\Contracts\GameAccountEmailUpdaterInterface as Email;
+use App\Domain\GameAccount\Contracts\GameAccountLookupInterface as Lookup;
+use App\Domain\GameAccount\Contracts\GameAccountMigrationLookupInterface as Link;
+use App\Domain\GameAccount\Contracts\GameAccountPasswordUpdaterInterface as Password;
+use App\Domain\GameAccount\Contracts\GameAccountProvisionerInterface as Provision;
+use App\Domain\GameAccount\Contracts\PendingGameLoginBlockInterface as LoginBlock;
 use App\Domain\GameAccount\GameAccountBatchData;
-use App\Domain\GameAccount\GameAccountBulkReaderInterface as BulkRead;
 use App\Domain\GameAccount\GameAccountCursorData;
 use App\Domain\GameAccount\GameAccountEmailChangeRequest;
-use App\Domain\GameAccount\GameAccountEmailUpdaterInterface as Email;
 use App\Domain\GameAccount\GameAccountFailureCategory;
-use App\Domain\GameAccount\GameAccountLookupInterface as Lookup;
+use App\Domain\GameAccount\GameAccountLinkSelector;
 use App\Domain\GameAccount\GameAccountPasswordChangeRequest;
-use App\Domain\GameAccount\GameAccountPasswordUpdaterInterface as Password;
-use App\Domain\GameAccount\GameAccountProvisionerInterface as Provision;
 use App\Domain\GameAccount\GameAccountProvisioningCredentialState;
 use App\Domain\GameAccount\GameAccountProvisioningRequest;
 use App\Domain\GameAccount\GameAccountProvisioningResult;
 use App\Domain\GameAccount\GameAccountRecordData;
-use App\Domain\GameAccount\PendingGameLoginBlockInterface as LoginBlock;
 use App\Domain\GameDriver\Contracts\GameDriverInterface as Driver;
 use App\Domain\GameDriver\GameDriverApiVersion;
 use App\Domain\GameDriver\GameDriverCapability;
@@ -41,7 +43,7 @@ use Throwable;
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  * @SuppressWarnings("PHPMD.StaticAccess")
  */
-readonly class TfsGameDriver implements BulkRead, Driver, Email, LoginBlock, Lookup, Password, Provision, Schema
+readonly class TfsGameDriver implements BulkRead, Driver, Email, Link, LoginBlock, Lookup, Password, Provision, Schema
 {
     public function __construct(
         private string $configuredProfile,
@@ -182,6 +184,16 @@ readonly class TfsGameDriver implements BulkRead, Driver, Email, LoginBlock, Loo
     public function findGameAccountByNickname(string $nickname): ?GameAccountRecordData
     {
         return $this->findAccount('name', $nickname);
+    }
+
+    /**
+     * @return list<GameAccountRecordData>
+     *
+     * @throws GameAccountOperationException If the source lookup fails.
+     */
+    public function findGameAccountsForMigration(GameAccountLinkSelector $selector, string $value): array
+    {
+        return $this->importReader->findForMigration($this->readConnection(), $selector, $value);
     }
 
     /** Delegate bounded account enumeration so the paging concern stays out of this class. */

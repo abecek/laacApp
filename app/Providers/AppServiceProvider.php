@@ -33,7 +33,7 @@ use App\Domain\GameDatabase\Contracts\GameDatabaseConnectionProbeInterface;
 use App\Domain\GameDatabase\Contracts\GameDatabaseTunnelProbeInterface;
 use App\Domain\GameDriver\Contracts\GameServerStatusProbeInterface;
 use App\Domain\Security\HumanChallengeVerifierInterface;
-use App\Domain\Theme\ThemeViewResolverInterface;
+use App\Domain\Theme\Contracts\ThemeViewResolverInterface;
 use App\Filament\Auth\AdminLogoutController;
 use App\Http\Middleware\AuthenticatePublicSession;
 use App\Http\Middleware\EnsurePublicTwoFactorEnrolled;

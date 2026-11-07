@@ -184,22 +184,21 @@ Authenticated public users see a green `Logged In` account badge plus `My Accoun
 ## Public Account Dashboard
 
 The public account dashboard is available at `/account` and requires the `web` guard. It is intentionally lightweight
-and shows only application-side account information:
+and reads only the application database:
 
 - nickname
 - email
 - status
 - country code
 - pending email-change and recovery-key rotation state when applicable
-- a legacy TFS account-link placeholder, rather than a live game-account summary
+- game-account link status and the locally published character list for an active compatible link
 - recovery-key status and security links
 - profile management link
 - agreement-preference and support links
 
 The dashboard links to profile editing, agreement preferences, account security, and support. Password and public
-TOTP management are reached through the account security area. Game-account provisioning, credential synchronization,
-and legacy reconstruction are implemented in backend workflows, but the dashboard's game-account summary still needs
-to replace its legacy placeholder. Full Recovery Key account takeover recovery remains deferred.
+TOTP management are reached through the account security area. See [Game Account Integration](game-account-integration.md#game-account-dashboard)
+for game ownership and read-model freshness. Full Recovery Key account takeover recovery remains deferred.
 
 ## Public Account Profile
 

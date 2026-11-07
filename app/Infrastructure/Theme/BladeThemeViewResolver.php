@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Theme;
 
-use App\Domain\Theme\ThemeViewResolverInterface;
+use App\Domain\Theme\Contracts\ThemeViewResolverInterface;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\View\Factory as ViewFactory;
 use InvalidArgumentException;

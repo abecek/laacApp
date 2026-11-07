@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Theme;
 
-use App\Domain\Theme\ThemeViewResolverInterface;
+use App\Domain\Theme\Contracts\ThemeViewResolverInterface;
 
 final readonly class ResolveThemeView
 {

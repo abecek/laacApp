@@ -159,6 +159,10 @@ Only observed values are shown, including zero. Rank filters, the highscore cap,
 affect the profile. The layout puts character content before sidebars on small screens.
 
 Guild and house fields show an unavailable state until a public read model supplies their details.
+The profile header also accepts an approved public role label and a confirmed game-account ban indicator.
+Both stay hidden without published data. Nekiro tutor promotions change `accounts.type`, not `players.group_id`;
+group IDs still control public character eligibility. An account ban is not the same as an IP ban, a name lock, or
+a LAAC portal ban. Neither account roles nor bans are synchronized yet.
 Outfit and equipment slots are independently gated by `GAME_CHARACTER_SHOW_OUTFIT` and
 `GAME_CHARACTER_SHOW_EQUIPMENT`. Both default to false. Enabled sections without data show an unavailable message.
 Enabling them does not start synchronization; there is no outfit, equipment, guild, or house data provider yet.

@@ -213,7 +213,9 @@ class PublicCharacterCatalogTest extends TestCase
         $this->get($path)->assertOk()->assertDontSee('character-outfit')->assertDontSee('character-equipment');
 
         config(['game-characters.profile.show_outfit' => true]);
-        $this->get($path)->assertOk()->assertSee('Outfit information is not available yet.')
+        $this->get($path)->assertOk()->assertSeeInOrder([
+            'Character profile', 'Outfit information is not available yet.', 'Experience',
+        ])
             ->assertDontSee('character-equipment');
 
         config(['game-characters.profile.show_equipment' => true]);
@@ -245,6 +247,20 @@ class PublicCharacterCatalogTest extends TestCase
         config(['game-characters.profile.show_outfit' => false, 'game-characters.profile.show_equipment' => true]);
         $this->view('components.character.profile', $data + ['profileSections' => $config->profileSections()])
             ->assertSee('Provided equipment')->assertDontSee('Provided outfit');
+    }
+
+    public function test_profile_role_and_ban_indicators_are_hidden_without_explicit_data(): void
+    {
+        $this->eligibleCharacter('primary', '1', '101', 'Profile Knight');
+        $this->get('/characters/Profile%20Knight')->assertOk()->assertDontSee('Game account banned')
+            ->assertDontSee('Senior Tutor');
+
+        $this->view('components.character.profile', [
+            'character' => app(ShowPublicCharacter::class)->find('Profile Knight'),
+            'vocationLabel' => 'Knight', 'sexLabel' => 'Male', 'lastLoginLabel' => 'Never', 'experienceLabel' => '100',
+            'profileSections' => app(PublicCharacterConfiguration::class)->profileSections(),
+            'publicRoleLabel' => 'Senior Tutor', 'gameAccountBanned' => true,
+        ])->assertSeeInOrder(['Profile Knight', 'Senior Tutor', 'Game account banned', 'Experience']);
     }
 
     public function test_ambiguous_character_name_fails_closed_instead_of_selecting_an_arbitrary_profile(): void

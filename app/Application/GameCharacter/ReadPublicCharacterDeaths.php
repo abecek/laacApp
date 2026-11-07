@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\GameCharacter;
 
 use App\Application\GameCharacter\Data\PublicCharacterDeathData;
+use App\Application\GameCharacter\Data\PublicDeathCause;
 use App\Application\GameDriver\GameDeathsConfiguration;
 use App\Application\GameDriver\GameDriverConfiguration;
 use Carbon\CarbonImmutable;
@@ -115,10 +116,23 @@ final readonly class ReadPublicCharacterDeaths
     /** @param array<string, string> $killers */
     private function publicRow(stdClass $row, array $killers): PublicCharacterDeathData
     {
+        $sourceName = trim((string) $row->killer_name);
+        $cause = match (true) {
+            (bool) $row->killer_is_player => PublicDeathCause::Player,
+            $sourceName === '' => PublicDeathCause::Unknown,
+            // Nekiro writes this marker when there is no last-hit creature.
+            strcasecmp($sourceName, 'field item') === 0 => PublicDeathCause::Environment,
+            default => PublicDeathCause::Monster,
+        };
+        $killerName = match ($cause) {
+            PublicDeathCause::Player => $killers[$row->killer_name] ?? null,
+            PublicDeathCause::Monster => $sourceName,
+            default => null,
+        };
+
         return new PublicCharacterDeathData(
             (string) $row->victim_name, new CarbonImmutable($row->died_at, 'UTC'), (int) $row->level_at_death,
-            (bool) $row->killer_is_player ? ($killers[$row->killer_name] ?? null) : (trim($row->killer_name) ?: null),
-            (bool) $row->killer_is_player,
+            $killerName, $cause,
         );
     }
 }

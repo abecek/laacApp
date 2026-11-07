@@ -26,7 +26,10 @@ foreign key blocking ingestion before a character is imported.
 Nekiro stores a PvP attacker's name, not their stable ID. A link is rendered only when the name resolves
 unambiguously to a currently public character in the compatible local projection. Unknown, hidden, and
 ambiguous PvP names are shown as Player without a link or raw source name. A current name match does not
-prove historical identity after a rename or reuse. PvE names are escaped as text.
+prove historical identity after a rename or reuse. Both death views show the same cause badges. A named non-player
+killer is shown as a monster with escaped plain text. Nekiro records a last hit without a creature as `field item`;
+the portal shows this as an environmental field effect without inferring fire, poison, or another damage type.
+An empty non-player cause is shown as unknown.
 
 The global page uses the shared Livewire paginator with 50 results per page. A profile shows 8 by default
 from its own retained window. Changing the display limit does not require a sync. No compatible successful

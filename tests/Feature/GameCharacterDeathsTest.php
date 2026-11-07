@@ -86,6 +86,8 @@ class GameCharacterDeathsTest extends TestCase
         $this->death(13, 1733096596, 'Missing Killer', player: 1);
         $this->death(13, 1733096597, 'Ambiguous Killer', player: 1);
         $this->death(13, 1733096598, '<script>monster</script>');
+        $this->death(13, 1733096599, 'field item');
+        $this->death(13, 1733096600, '');
         $this->death(22, 1733096599, 'Hidden event');
         $this->death(99, 1733096600, 'Unimported event');
         $this->artisan('game:sync:deaths')->assertSuccessful();
@@ -94,14 +96,18 @@ class GameCharacterDeathsTest extends TestCase
         DB::purge('game');
         DB::listen(fn ($query) => $this->assertSame('app', $query->connectionName));
 
-        $this->get('/characters/deaths')->assertOk()->assertSee('Public Killer')->assertSee('Player')
-            ->assertSee('/characters/Public%20Killer', false)->assertSee('<script>monster</script>')
+        foreach (['/characters/deaths', '/characters/Victim'] as $path) {
+            $this->get($path)->assertOk()->assertSee('Public Killer')->assertSee('Player')
+                ->assertSee('href="https://laac.test/characters/Public%20Killer"', false)
+                ->assertSee('Monster')->assertSee('Environment')->assertSee('Field effect')
+                ->assertSee('Unknown cause')->assertDontSee('field item')->assertDontSee('Hidden Killer');
+        }
+        $this->get('/characters/deaths')->assertOk()->assertSee('<script>monster</script>')
             ->assertDontSee('<script>monster</script>', false)->assertDontSee('Hidden Killer')
             ->assertDontSee('Missing Killer')->assertDontSee('Ambiguous Killer')->assertDontSee('Staff Victim')
             ->assertDontSee('Hidden event')->assertDontSee('Unimported event');
-        $this->get('/characters/Victim')->assertOk()->assertSee('Recent deaths')->assertSee('Public Killer')
-            ->assertDontSee('Hidden Killer');
-        $this->get('/pl/characters/deaths')->assertOk()->assertSee('Ostatnie zgony');
+        $this->get('/pl/characters/deaths')->assertOk()->assertSee('Ostatnie zgony')->assertSee('Potwór')
+            ->assertSee('Środowisko')->assertSee('href="https://laac.test/pl/characters/Public%20Killer"', false);
         $this->get('/br/characters/deaths?page=2')->assertOk()->assertSee('Mortes recentes')
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
     }

@@ -14,6 +14,6 @@ final readonly class PublicCharacterDeathData
         public CarbonImmutable $diedAt,
         public int $level,
         public ?string $killerName,
-        public bool $killerIsPlayer,
+        public PublicDeathCause $cause,
     ) {}
 }

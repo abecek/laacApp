@@ -46,9 +46,10 @@
                     @forelse ($characters as $character)
                         <tr wire:key="online-{{ $character->name }}">
                             <td class="px-4 py-3">
-                                <a class="hover:text-amber-300" href="{{ public_route('characters.show', [
-                                    'characterName' => $character->name,
-                                ]) }}">{{ $character->name }}</a>
+                                <a
+                                    class="underline decoration-stone-500 underline-offset-2 hover:text-amber-300"
+                                    href="{{ public_route('characters.show', ['characterName' => $character->name]) }}"
+                                >{{ $character->name }}</a>
                             </td>
                             <td class="px-4 py-3">{{ $character->vocationName ?? __('Unknown') }}</td>
                             <td class="px-4 py-3 text-right">{{ $character->level }}</td>

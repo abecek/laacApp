@@ -27,22 +27,15 @@
                         </td>
                         @if ($showVictim)
                             <td class="px-4 py-3">
-                                <a class="hover:text-amber-300" href="{{ public_route('characters.show', [
-                                    'characterName' => $death->victimName,
-                                ]) }}">{{ $death->victimName }}</a>
+                                <a
+                                    class="underline decoration-stone-500 underline-offset-2 hover:text-amber-300"
+                                    href="{{ public_route('characters.show', ['characterName' => $death->victimName]) }}"
+                                >{{ $death->victimName }}</a>
                             </td>
                         @endif
                         <td class="px-4 py-3">{{ $death->level }}</td>
                         <td class="px-4 py-3">
-                            @if ($death->killerIsPlayer && $death->killerName !== null)
-                                <a class="hover:text-amber-300" href="{{ public_route('characters.show', [
-                                    'characterName' => $death->killerName,
-                                ]) }}">{{ $death->killerName }}</a>
-                            @elseif ($death->killerIsPlayer)
-                                {{ __('Player') }}
-                            @else
-                                {{ $death->killerName ?? __('Unknown cause') }}
-                            @endif
+                            @include('themes.main.partials.characters.death-cause', ['death' => $death])
                         </td>
                     </tr>
                 @endforeach

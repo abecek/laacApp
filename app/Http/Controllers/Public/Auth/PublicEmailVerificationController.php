@@ -10,6 +10,7 @@ use App\Application\Auth\Exceptions\EmailVerificationTokenInvalidException;
 use App\Application\Auth\VerifyPublicUserEmail;
 use App\Application\GameAccount\ActivatePendingGameAccountCredentials;
 use App\Application\Theme\ResolveThemeView;
+use App\Domain\Auth\PublicUserStatus;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
@@ -26,7 +27,7 @@ final class PublicEmailVerificationController extends PublicThemeController
         ResolveThemeView $themeViews,
     ): View {
         try {
-            if ($gameCredentials->isPending($user)) {
+            if ($user->status !== PublicUserStatus::Banned && $gameCredentials->isPending($user)) {
                 $verifyEmail->ensureCanVerify($user, $token);
 
                 return $this->renderThemePage($themeViews, 'auth.email-verification-confirm', [

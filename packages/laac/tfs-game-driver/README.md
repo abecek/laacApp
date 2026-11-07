@@ -1,5 +1,27 @@
 # LAAC TFS Game Driver
 
+## Account bans
+
+The Nekiro profile implements core `GameBanSourceInterface` and advertises `accounts.bans.manage`. Its
+`NekiroAccountBans` adapter independently reads `account_bans`, verifies account identity and staff boundaries,
+and writes ban changes transactionally through the configured runtime connection. SQL failures are translated to
+`GameBanSourceFailure`: a failed confirmation must never be interpreted as proof of rollback. Tutors and senior
+tutors remain normal targets; protected account types/character groups are rejected. Other profiles must explicitly
+implement the contract and declare the capability. See [Game Account Bans](../../../docs/bans.md) for schema,
+moderator foreign keys, required grants, public flags, and edge cases.
+
+> [!IMPORTANT]
+> **Do not delete the TFS moderator character configured in `GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_ID`.**
+> In the verified Nekiro schema, `account_bans.banned_by` and `account_ban_history.banned_by` reference `players.id`
+> with `ON DELETE CASCADE`. Deleting that character also deletes the associated active bans **and ban history**,
+> potentially allowing banned accounts to log into the game again. Protect this character from manual deletion
+> and automated cleanup. Verify the foreign keys in the deployed database before changing or removing it;
+> changing the configured ID does not update existing bans that still reference the old character.
+
+TODO: implement profile-verified engine-side kicking of already-online banned accounts, through a suitable TFS-side
+Lua event or authenticated command bridge. SQL account bans alone do not disconnect players. See the
+[online enforcement TODO](../../../docs/bans.md#todo--engine-side-online-ban-enforcement) for safety requirements.
+
 This package is the official TFS integration for LAAC. It intentionally depends on the complete LAAC application and
 implements contracts owned by LAAC core; it is not a standalone database abstraction library.
 

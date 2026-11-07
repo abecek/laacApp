@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Application\Auth;
 
+use App\Application\GameBan\ReadAccountGameBan;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Database\QueryException;
 
 final readonly class PendingPublicTwoFactorChallenge
 {
@@ -15,6 +17,7 @@ final readonly class PendingPublicTwoFactorChallenge
     public function __construct(
         private Session $session,
         private PublicTwoFactorConfiguration $configuration,
+        private ReadAccountGameBan $accountBan,
     ) {}
 
     public function begin(User $user, string $identifier): void
@@ -27,6 +30,11 @@ final readonly class PendingPublicTwoFactorChallenge
         ]);
     }
 
+    /**
+     * Recheck identity generation and eligibility, including an owned restricted ban session, before completing MFA.
+     *
+     * @throws QueryException If the current identity or its ban ownership cannot be read.
+     */
     public function user(): ?User
     {
         $state = $this->state();
@@ -40,7 +48,7 @@ final readonly class PendingPublicTwoFactorChallenge
         $user = User::query()->find($state['user_id']);
 
         if (! $user instanceof User
-            || $user->getRawOriginal('status') !== PublicUserStatus::Active->value
+            || ($user->status !== PublicUserStatus::Active && ! $this->accountBan->allowsRestrictedLogin($user))
             || $user->getRawOriginal('email_verified_at') === null
             || (int) $user->auth_session_version !== $state['auth_session_version']
             || ! $user->hasPublicTwoFactorAuthentication()

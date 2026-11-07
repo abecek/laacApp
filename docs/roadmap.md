@@ -62,6 +62,17 @@ The private account dashboard shows compatible game-account links and owned char
 Existing character rows do not depend on a bulk sync checkpoint to appear. Character creation is a separate
 write workflow that must publish the confirmed character to the local projection.
 
+### 10.2.5.4 — Game Account Bans
+
+Independent account-ban snapshots, optional fresh public profile badges, a read-only admin grid and operation
+journal, and synchronous impose/shorten/lift actions use explicit game-write opt-in and separate permissions.
+Managed portal bans restore their exact prior status only after authoritative verification. Unknown commits are
+reconciled without replaying game writes. See [Game Account Bans](bans.md) for setup and failure behavior.
+
+Verified linked external bans are mirrored too, preserving older portal restrictions. Affected owners can authenticate
+only into a private ban-information view. Engine-side kicking of already-online characters remains an explicit
+[integration TODO](bans.md#todo--engine-side-online-ban-enforcement), not a property of the SQL ban workflow.
+
 ## Upcoming Work
 
 ### 10.2.6 — Guild Read Model and Public Catalog
@@ -69,11 +80,6 @@ write workflow that must publish the confirmed character to the local projection
 Inventory guilds, ranks, leaders, and membership, then publish a local read-only guild catalog and detail pages.
 Character profiles can display public guild membership. Guild creation and membership management require separate
 write workflows and are outside this milestone.
-
-### Proposed 10.2.7 — Ban Data Inventory and Read Model
-
-Inspect account, character, and IP ban semantics before defining a neutral read model. Public publication and the
-fields it exposes require a separate scope decision; a public ban list is not yet an agreed implementation contract.
 
 ## Future Infrastructure Research — Object Storage
 

@@ -1,5 +1,10 @@
 # Game Data Ownership
 
+TFS is authoritative for active game-account bans. The independent `account_bans` snapshot is local publication,
+not an authorization to recreate a ban after an engine rollback. LAAC-origin bans additionally own a portal
+`Banned` status through a guarded ownership token. Verified linked external bans create the same guarded portal
+restriction, preserving any older independent block for restoration. See [Game Account Bans](bans.md).
+
 Every integration field needs one authoritative writer. This matrix is the baseline for driver design; a concrete
 engine profile may omit unsupported fields, but it must not silently reverse ownership.
 

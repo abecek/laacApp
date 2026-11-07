@@ -2,8 +2,33 @@
 
 The Filament admin foundation includes admin-user invitations, role/permission management, public-user inspection and
 moderation, support ticket administration, recovery-key change cancellation, manual public-account suspension, admin
-TOTP, localized content editing, and safe game-database connection diagnostics. Settings UI, direct recovery-key
-disclosure or replacement, and game database record administration remain outside the current scope.
+TOTP, localized content editing, safe game-database connection diagnostics, and dedicated game-account ban actions.
+Settings UI, direct recovery-key disclosure/replacement, and generic game database editing remain outside scope.
+
+## Game Account Bans
+
+Reason columns in admin listings share `ReasonColumn`: at most 50 display-width characters with an ellipsis,
+wrapping enabled, and the full plain-text value in a hover tooltip when truncated. This includes ban lists,
+the ban journal, user ban sections, and reconstruction conflict reasons. Stored values and detail/form views
+are not shortened; HTML is not enabled in previews or tooltips. Unicode truncation follows Filament's native rules.
+
+**Users → Game Bans** displays the private local snapshot. Its read-only journal is also directly accessible through
+**Users → Game Ban Operations**. Public-user
+view/edit pages provide dedicated **Ban User**, **Shorten Ban**, and **Lift Ban** actions; the ordinary status field
+cannot set or remove `Banned`. The actions require separate `game.bans.view`, `game.bans.impose`, or
+`game.bans.manage` permissions as appropriate, explicit runtime write configuration, and a verified game-account
+link. See [Game Account Bans](bans.md) for setup, source protection, expiry, and uncertain-write behavior.
+
+The public-user view also has a read-only **Game Bans** relation group: **Current Game Ban** presents the last
+tracked local/external ban, and **Ban History (LAAC)** lists confirmed LAAC impositions with recording date,
+original expiry, reason, and issuer. Both require public-user view and ban view permissions, and are paginated.
+Failed attempts are not listed as bans; the operation journal retains change history. Historical external TFS bans
+are not imported by this view.
+
+External TFS bans on verified links also restrict the portal after a successful sync; they remain read-only here.
+Affected owners may authenticate with password/existing 2FA only into a private ban-information view showing the
+reason, issuer, dates, and verification status, not into normal account management. The private label for a LAAC ban
+uses the acting admin nickname captured at issue time, never the admin email.
 
 ## Panel Path
 
@@ -685,7 +710,7 @@ SEO fallback.
 The current admin panel still defers:
 
 - general game database or TFS administration beyond connection diagnostics and reconstruction operations,
-- public user email, nickname, password, or game-account management beyond reviewed reconstruction resend/revoke,
+- public user identity editing or generic game-account management beyond reviewed reconstruction and ban actions,
 - settings UI,
 - email template editing,
 - admin panel localization. A future implementation should store the selected locale in the administrator's account
@@ -696,9 +721,9 @@ The current admin panel still defers:
 - recovery-key management beyond stopping reviewed pending changes,
 - admin-issued public user nickname strikes that force a nickname change through a controlled moderation flow, including
   required reasons, user notification, login/account gating, resolution tracking, and audit events,
-- public user moderation actions beyond status changes,
-- public user moderation hardening such as explicit status transition rules, required moderation reasons for sensitive
-  statuses, and richer audit context,
+- public user moderation actions beyond portal status changes and dedicated linked game-account bans,
+- broader public user moderation hardening, extending the existing guarded ban transitions and required ban reasons
+  to other sensitive statuses, with richer audit context,
 - transport-level public/admin session isolation, which would also allow an independent admin session lifetime; see
   [Admin Session Isolation TODO](#admin-session-isolation-todo),
 - a richer account security hold model for "This was not me" style reports. The current `suspended` status blocks

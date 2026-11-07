@@ -5,6 +5,12 @@ context-specific loggers that share one prefix format, one correlation source, a
 
 ## Principles
 
+Game-ban moderation uses `game_account_ban_operations` as its durable, private audit journal, with actor/user/link IDs,
+bounded change reasons, before/after fingerprints, and processing state. It is written before source changes so a
+lost confirmation remains diagnosable without relying on a file-log write. Independent snapshot runs/checkpoints use
+the ordinary `account_bans` dataset. No raw SQL, credentials, source IPs, or nested driver exceptions are rendered in
+the admin UI or command output. See [Game Account Bans](bans.md) for pending/review procedures and data-retention notes.
+
 - A workflow logs through its context logger, never through the `Log` facade directly.
 - Every entry carries the OS process ID and the request correlation ID.
 - Log messages are stable, machine-greppable event names, not prose.

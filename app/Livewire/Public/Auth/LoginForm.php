@@ -24,6 +24,7 @@ use App\Application\Consent\Data\RequiredAgreementData;
 use App\Application\Consent\RequiredAgreementResolver;
 use App\Application\GameAccount\ActivatePendingGameAccountCredentials;
 use App\Application\Security\VerifyHumanChallenge;
+use App\Domain\Auth\PublicUserStatus;
 use App\Domain\Security\HumanChallengePurpose;
 use App\Livewire\Concerns\HandlesHumanChallenge;
 use App\Models\User;
@@ -352,6 +353,11 @@ final class LoginForm extends Component
 
     private function postLoginRedirectUrl(User $user): string
     {
+        if ($user->status === PublicUserStatus::Banned) {
+            $this->clearPostLoginRedirectState();
+
+            return public_route('account.dashboard');
+        }
         $redirectUrl = $this->gameCredentials->isPending($user)
             ? public_route('account.security')
             : $this->safeRedirectUrl($this->redirectUrl) ?? public_route('account.dashboard');

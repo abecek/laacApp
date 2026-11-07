@@ -4,6 +4,26 @@ This document tracks manual functional scenarios that require controlled infrast
 more useful to verify through the browser than through the normal automated suite. Run these scenarios only in a local
 development environment.
 
+## Game Account Bans
+
+Account-ban scenarios are listed in the [ban runbook](bans.md#failure-and-edge-case-behavior). Before enabling
+production writes, verify on disposable game accounts:
+
+1. A timed and permanent ban updates TFS and portal `Banned`; an existing portal session is rejected on next access.
+2. A second authorized admin shortens/lifts the ban; a stale first-admin modal cannot overwrite that decision.
+3. Expiry and manual source removal restore a managed user's exact previous portal status after a successful sync.
+4. Unavailable TFS, missing moderator, and protected staff targets do not change portal status or session generation.
+5. A lost confirmation produces `pending`; real sync verifies it without another TFS write, while dry-run changes nothing.
+6. A changed source identity/ban after a simulated rollback requires review and never bans/unblocks an unrelated account.
+7. External bans on verified links set portal `Banned`; expiry/removal restores the exact prior status, including an
+   older independent `Banned`. Wrong identities and unlinked accounts are skipped.
+8. Ordinary status editing and a role without dedicated ban permissions cannot bypass the workflow.
+9. The optional public badge honors freshness and never displays reasons, moderator details, or connection errors.
+10. Correct password and existing 2FA lead to the private ban view with reason, issuer, start/expiry, and last check.
+    Normal account pages, POST actions, and updates from old Livewire forms stay blocked; logout still works.
+11. Stale/expired observations retain the last private details with a warning until successful verification. Confirm
+    this does not expose details to another user, a stale session, or public character pages.
+
 ## Email Change Delivery Failures
 
 ### 1. Mail failure during Recovery Key email change

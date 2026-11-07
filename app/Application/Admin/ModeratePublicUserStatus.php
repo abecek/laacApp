@@ -10,6 +10,7 @@ use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\AdminUser;
 use App\Models\User;
+use Illuminate\Database\DatabaseManager;
 use Illuminate\Validation\ValidationException;
 
 class ModeratePublicUserStatus
@@ -20,6 +21,7 @@ class ModeratePublicUserStatus
         private readonly RecordAdminUserActivity $adminUserActivity,
         private readonly PublicUserGameAccessSynchronizer $gameAccess,
         private readonly SendPublicUserSuspendedNotice $suspensionNotice,
+        private readonly DatabaseManager $database,
     ) {}
 
     /**
@@ -28,6 +30,16 @@ class ModeratePublicUserStatus
      * @throws ValidationException
      */
     public function changeStatus(AdminUser $actor, User $user, string $status, ?string $reason = null): User
+    {
+        return $this->database->connection('app')->transaction(function () use ($actor, $user, $status, $reason): User {
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
+
+            return $this->changeLockedStatus($actor, $user, $status, $reason);
+        });
+    }
+
+    /** Apply moderation while the same target lock used by ban operations is held. */
+    private function changeLockedStatus(AdminUser $actor, User $user, string $status, ?string $reason): User
     {
         $this->guard->assertCanChangeStatus($user, $status);
         $this->assertActorCanSetStatus($actor, $status);

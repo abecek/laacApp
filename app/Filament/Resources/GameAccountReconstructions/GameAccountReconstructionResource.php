@@ -13,6 +13,7 @@ use App\Domain\GameAccount\GameAccountReconstructionConflict;
 use App\Domain\GameAccount\GameAccountReconstructionStatus;
 use App\Filament\Resources\GameAccountReconstructions\Pages\ListGameAccountReconstructions;
 use App\Filament\Resources\GameAccountReconstructions\Pages\ViewGameAccountReconstruction;
+use App\Filament\Tables\Columns\ReasonColumn;
 use App\Models\AdminUser;
 use App\Models\GameAccount\GameAccountReconstruction;
 use Filament\Actions\Action;
@@ -73,7 +74,7 @@ class GameAccountReconstructionResource extends Resource
                 TextColumn::make('status')
                     ->badge()
                     ->sortable(),
-                TextColumn::make('conflict_reason')
+                ReasonColumn::make('conflict_reason')
                     ->label('Conflict')
                     ->badge()
                     ->placeholder('-'),
@@ -127,7 +128,9 @@ class GameAccountReconstructionResource extends Resource
                         TextEntry::make('external_account_id')
                             ->label('Engine account ID'),
                         TextEntry::make('privileged')
-                            ->state(fn (GameAccountReconstruction $record): string => $record->privileged ? 'Yes' : 'No')
+                            ->state(function (GameAccountReconstruction $record): string {
+                                return $record->privileged ? 'Yes' : 'No';
+                            })
                             ->badge(),
                         TextEntry::make('server_key')
                             ->label('Server'),

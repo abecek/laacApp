@@ -328,9 +328,19 @@ Public statuses are represented by `App\Domain\Auth\PublicUserStatus`:
 - `banned`
 - `deleted`
 
-The admin panel can moderate the public `status` field through the app database only. Status changes do not update the
-TFS/game database, do not kick online characters, and do not change public identity fields such as nickname, email,
-password, or game-account links.
+Ordinary public-status moderation is app-only and never changes identity fields or game credentials. It cannot set
+`Banned`, change a banned account's status, or override a pending game-ban operation. Dedicated
+[game-account ban actions](bans.md) write TFS first and then publish an owned portal `Banned` block. They do not kick
+already-online characters. Activation links recheck the current user under lock and cannot bypass a banned,
+suspended, or pending-ban state, including when the request began with an older user instance. Banned users may
+resend and confirm an unverified mailbox without changing `Banned` or activating game credentials; only the
+restricted ban-information view becomes accessible after password and any existing 2FA checks.
+
+Verified linked bans observed directly in TFS are also mirrored into `Banned`. An affected owner may authenticate
+with password and existing 2FA into a restricted `/account` ban-information view only; normal account operations
+and old Livewire forms remain blocked. Independent legacy portal bans do not gain this exception without a verified
+source association. Expiry/removal restores the saved prior restriction, never unconditional `Active`; a prior
+pending-activation state becomes `Active` only if the mailbox was confirmed while the ban was in force.
 
 Suspended public users cannot create new web sessions. A suspended account with valid credentials receives an explicit
 suspension message and is not logged in. Authenticated public sessions are checked by middleware on each web request;
@@ -343,9 +353,9 @@ When one of those explicitly allowlisted routes is opened with an inactive publi
 session and continues the request as a guest so the email-token flow remains available. This does not bypass status
 enforcement for `/account` routes or normal authenticated support access.
 
-The `PublicUserGameAccessSynchronizer` currently contains a no-op `suspend()` placeholder. Game-account provisioning
-and credential synchronization do not implement game-login suspension or kicks. Those require a separate capability
-and a decision about whether restrictions take effect immediately or at the next game login.
+The `PublicUserGameAccessSynchronizer` contains a no-op `suspend()` placeholder: portal suspension alone still does
+not restrict game login. Game-account bans are a separate capability and block subsequent engine login; credential
+synchronization and game kicks remain distinct workflows.
 
 ## Admin Users
 

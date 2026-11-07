@@ -12,7 +12,9 @@ use App\Domain\Consent\AgreementRequirement;
 use App\Filament\Resources\PublicUsers\Pages\EditPublicUser;
 use App\Filament\Resources\PublicUsers\Pages\ListPublicUsers;
 use App\Filament\Resources\PublicUsers\Pages\ViewPublicUser;
+use App\Filament\Resources\PublicUsers\RelationManagers\CurrentGameBanRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\EmailChangeHistoryRelationManager;
+use App\Filament\Resources\PublicUsers\RelationManagers\GameBanHistoryRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\LoginEventsRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\RecoveryKeyChangeRequestsRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\SupportTicketsRelationManager;
@@ -61,6 +63,8 @@ class PublicUserResource extends Resource
             ->components([
                 Select::make('status')
                     ->options(self::statusOptions())
+                    ->disableOptionWhen(fn (string $value): bool => $value === PublicUserStatus::Banned->value)
+                    ->disabled(fn (?User $record): bool => $record?->status === PublicUserStatus::Banned)
                     ->required(),
                 Textarea::make('moderation_reason')
                     ->label('Moderation Reason')
@@ -243,6 +247,10 @@ class PublicUserResource extends Resource
                 RecoveryKeyChangeRequestsRelationManager::class,
                 SupportTicketsRelationManager::class,
             ]),
+            RelationGroup::make('Game Bans', [
+                CurrentGameBanRelationManager::class,
+                GameBanHistoryRelationManager::class,
+            ]),
         ];
     }
 
@@ -293,7 +301,9 @@ class PublicUserResource extends Resource
 
         $activatesAt = $changeRequest->getAttribute('activates_at');
 
-        return 'Yes, activates at '.($activatesAt instanceof Carbon ? $activatesAt->toDateTimeString() : 'unknown time');
+        return 'Yes, activates at '.(
+            $activatesAt instanceof Carbon ? $activatesAt->toDateTimeString() : 'unknown time'
+        );
     }
 
     /**

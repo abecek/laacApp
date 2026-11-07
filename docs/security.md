@@ -6,6 +6,15 @@ be reviewed in one place. Feature behavior stays in [Auth model](auth-model.md),
 
 ## Game Database Transport
 
+Game-account moderation is independently gated by explicit write configuration and dedicated permissions. It verifies
+the exact linked source identity under an engine transaction, rejects protected staff, and publishes portal `Banned`
+only after a confirmed game result. Durable pending intents are verified without replaying source writes. General
+status editing and email activation cannot bypass bans. Verified linked external bans are mirrored into portal
+`Banned` with the exact prior status retained. Password and existing 2FA can grant only a tightly allowlisted private
+ban-information session; they do not unlock account actions, including previously opened Livewire forms.
+Public profiles expose only an optional fresh positive badge, never private reasons. See [Game Account Bans](bans.md)
+for rollback, stale-token, uncertain-commit, and expiry behavior.
+
 The game database can be reached directly on loopback, a Unix socket, or an operator-controlled private network. A
 remote installation without a VPN/VPC should use the persistent SSH tunnel so MariaDB does not need a public listener.
 The SSH sidecar uses public-key authentication, mandatory `known_hosts`, `ExitOnForwardFailure`, keepalives, and a

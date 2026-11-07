@@ -1,5 +1,11 @@
 # Game Account Integration
 
+Game-account bans use a separate [moderation and synchronization workflow](bans.md), not credential reconciliation
+or Players Online. `credentials_managed` controls credential writes only; ban writes have their own configuration,
+permissions, source identity checks, and journal. Ban sync, public badges, and the write flag are enabled by default,
+but writes require `GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_ID` to identify an existing technical TFS character
+(`players.id`, group 4, 5, or 6). Direct status editing cannot bypass that workflow.
+
 LAAC can synchronously provision and maintain the game-engine account linked to a public LAAC identity. The integration
 is disabled by default, uses an installed game-driver package, and never places plaintext passwords or reusable engine
 credential hashes in application storage, queues, logs, or scheduled-job payloads.

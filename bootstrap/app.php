@@ -24,6 +24,7 @@ use App\Console\Commands\GameDriver\CheckGameServerStatusCommand;
 use App\Console\Commands\GameDriver\InspectGameDriverSchemaCommand;
 use App\Console\Commands\GameDriver\ShowGameDriverStatusCommand;
 use App\Console\Commands\GameDriver\ShowGameSyncStatusCommand;
+use App\Console\Commands\GameDriver\SynchronizeGameAccountBansCommand;
 use App\Console\Commands\GameDriver\SynchronizeGameCharactersCommand;
 use App\Console\Commands\GameDriver\SynchronizeGameDeathsCommand;
 use App\Console\Commands\GameDriver\SynchronizeGameOnlineCommand;
@@ -71,6 +72,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ShowGameDriverStatusCommand::class,
         ShowGameSyncStatusCommand::class,
         SynchronizeGameCharactersCommand::class,
+        SynchronizeGameAccountBansCommand::class,
         SynchronizeGameOnlineCommand::class,
         SynchronizeGameDeathsCommand::class,
         AutoCloseResolvedSupportTicketsCommand::class,

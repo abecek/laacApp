@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support\GameDriver;
+
+use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface;
+use App\Application\GameDriver\Data\GameSchemaValidationResultData;
+use App\Domain\GameBan\Contracts\GameBanSourceInterface;
+use App\Domain\GameBan\GameBanConflict;
+use App\Domain\GameBan\GameBanIdentity;
+use App\Domain\GameBan\GameBanRecord;
+use App\Domain\GameDriver\Contracts\GameDriverInterface;
+use App\Domain\GameDriver\GameDriverCapability;
+use App\Domain\GameDriver\GameDriverDescriptor;
+use Closure;
+use RuntimeException;
+
+final class FakeGameBanDriver implements GameBanSourceInterface, GameDriverInterface, GameDriverSchemaInspectorInterface
+{
+    /** @var array<int|string, GameBanRecord> */
+    public array $bans = [];
+
+    public ?GameBanIdentity $identity = null;
+
+    public bool $reject = false;
+
+    public bool $loseConfirmation = false;
+
+    public bool $unavailable = false;
+
+    public int $writes = 0;
+
+    public ?Closure $afterWrite = null;
+
+    public function descriptor(): GameDriverDescriptor
+    {
+        return new GameDriverDescriptor('fake-bans', 'Fake', 'built-in', '1', 1, 'fake-v1', [
+            GameDriverCapability::AccountBanManagement,
+        ]);
+    }
+
+    public function inspectGameSchema(): GameSchemaValidationResultData
+    {
+        return new GameSchemaValidationResultData(true, 'fake-v1', hash('sha256', 'fake-v1'));
+    }
+
+    public function readAccountBans(int $timestamp, int $limit): array
+    {
+        if ($this->unavailable) {
+            throw new RuntimeException('Sensitive connection details must not escape.');
+        }
+
+        return array_slice(array_values(array_filter($this->bans,
+            fn (GameBanRecord $ban): bool => $ban->isActiveAt($timestamp))), 0, $limit + 1);
+    }
+
+    public function readAccountBan(string $accountId): ?GameBanRecord
+    {
+        return $this->bans[$accountId] ?? null;
+    }
+
+    public function readBanIdentity(string $accountId): ?GameBanIdentity
+    {
+        return $this->identity?->accountId === $accountId ? $this->identity : null;
+    }
+
+    public function writeAccountBan(GameBanIdentity $identity, ?GameBanRecord $before, ?GameBanRecord $after): void
+    {
+        if ($this->reject || $identity->fingerprint() !== $this->identity?->fingerprint()
+            || $this->readAccountBan($identity->accountId)?->fingerprint() !== $before?->fingerprint()) {
+            throw new GameBanConflict('Rejected by the engine.');
+        }
+        $this->writes++;
+        unset($this->bans[$identity->accountId]);
+        if ($after !== null) {
+            $this->bans[$identity->accountId] = $after;
+        }
+        if ($this->afterWrite !== null) {
+            ($this->afterWrite)();
+        }
+        if ($this->loseConfirmation) {
+            throw new RuntimeException('Connection lost during commit.');
+        }
+    }
+}

@@ -1,5 +1,15 @@
 # Deployment Notes
 
+## Account-ban deployment
+
+Apply application migrations and refresh `AdminPermissionSeeder` for the dedicated ban permissions. Independent
+ban synchronization runs every five minutes by default; public ban badges and the runtime write flag are also enabled.
+Runtime writes remain unavailable until `GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_ID` is set to an existing TFS
+`players.id` in group 4, 5, or 6, not a TFS account ID or LAAC admin ID. Validate the Nekiro tables, protect that
+persistent technical character from deletion, and verify runtime grants, shared cache, and Scheduler. Start with
+`game:sync:account-bans --dry-run`. See [Game Account Bans](bans.md) for all keys, setup commands, recovery rules,
+the TFS no-kick limitation, and rollback precautions. No TFS DDL is applied by LAAC.
+
 Production is assumed to run on Ubuntu with Nginx, PHP-FPM, Redis, and MariaDB. Production Docker is not assumed at this stage.
 
 The CA and certificate under `.docker/local-tls/` belong exclusively to local development. They must not be copied to

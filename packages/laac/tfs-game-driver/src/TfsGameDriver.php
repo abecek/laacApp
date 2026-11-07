@@ -214,6 +214,11 @@ readonly class TfsGameDriver implements BulkRead, Driver, Email, Link, LoginBloc
         return $this->database()->connection('game');
     }
 
+    protected function runtimeConnection(): Connection
+    {
+        return $this->database()->connection($this->configuration()->runtimeConnectionName());
+    }
+
     /** @param array<string, scalar> $values */
     private function updateAccount(
         string $externalAccountId,
@@ -297,11 +302,6 @@ readonly class TfsGameDriver implements BulkRead, Driver, Email, Link, LoginBloc
         }
 
         return $profile;
-    }
-
-    private function runtimeConnection(): Connection
-    {
-        return $this->database()->connection($this->configuration()->runtimeConnectionName());
     }
 
     private function database(): DatabaseManager

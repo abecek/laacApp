@@ -8,6 +8,7 @@ use App\Application\Admin\ModeratePublicUserStatus;
 use App\Application\Admin\RecordAdminUserActivity;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Filament\Resources\PublicUsers\PublicUserResource;
+use App\Filament\Support\GameBanActions;
 use App\Models\AdminUser;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -28,6 +29,19 @@ class EditPublicUser extends EditRecord
         parent::mount($record);
 
         $this->recordEditViewed();
+    }
+
+    /**
+     * Use the same ban actions as the detail page; the status form cannot bypass them.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    protected function getHeaderActions(): array
+    {
+        $user = $this->getRecord();
+        assert($user instanceof User);
+
+        return GameBanActions::forUser($user);
     }
 
     /**
@@ -61,7 +75,7 @@ class EditPublicUser extends EditRecord
         return app(ModeratePublicUserStatus::class)->changeStatus(
             $actor,
             $record,
-            (string) $data['status'],
+            isset($data['status']) ? (string) $data['status'] : $record->status->value,
             isset($data['moderation_reason']) ? (string) $data['moderation_reason'] : null,
         );
     }

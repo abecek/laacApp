@@ -2,7 +2,7 @@
     @include('themes.main.partials.content.section-header', [
         'eyebrow' => 'Account',
         'title' => 'Email Verified',
-        'description' => 'Your account email has been verified and the account is now active.',
+        'description' => 'Your account email has been verified.',
     ])
 
     @if (($gameAccountActivationPending ?? false) === true)

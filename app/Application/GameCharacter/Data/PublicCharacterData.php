@@ -10,6 +10,7 @@ use Carbon\CarbonInterface;
  * Expose only game-owned character fields approved for public rendering.
  *
  * @SuppressWarnings("PHPMD.ExcessiveParameterList")
+ * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
  */
 final readonly class PublicCharacterData
 {
@@ -31,5 +32,6 @@ final readonly class PublicCharacterData
         public ?bool $online = null,
         public ?array $recentDeaths = null,
         public array $skills = [],
+        public bool $gameAccountBanned = false,
     ) {}
 }

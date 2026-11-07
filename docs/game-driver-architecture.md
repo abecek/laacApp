@@ -162,7 +162,9 @@ Guild and house fields show an unavailable state until a public read model suppl
 The profile header also accepts an approved public role label and a confirmed game-account ban indicator.
 Both stay hidden without published data. Nekiro tutor promotions change `accounts.type`, not `players.group_id`;
 group IDs still control public character eligibility. An account ban is not the same as an IP ban, a name lock, or
-a LAAC portal ban. Neither account roles nor bans are synchronized yet.
+a LAAC portal ban. Account roles are not synchronized. Account bans use the independent `account_bans` snapshot
+and optional profile indicator; LAAC-origin and verified linked external bans own a guarded portal block. Private
+owner-facing details remain separate from public profile data. See [Game Account Bans](bans.md).
 Outfit and equipment slots are independently gated by `GAME_CHARACTER_SHOW_OUTFIT` and
 `GAME_CHARACTER_SHOW_EQUIPMENT`. Both default to false. Enabled sections without data show an unavailable message.
 Enabling them does not start synchronization; there is no outfit, equipment, guild, or house data provider yet.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Application\Auth\PublicTwoFactorConfiguration;
+use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -21,6 +22,11 @@ final readonly class EnsurePublicTwoFactorEnrolled
     public function handle(Request $request, Closure $next): Response
     {
         $user = auth('web')->user();
+
+        if ($user instanceof User && $user->status === PublicUserStatus::Banned
+            && $request->routeIs('account.dashboard', 'localized.account.dashboard')) {
+            return $next($request);
+        }
 
         if (! $this->configuration->required()
             || ! $user instanceof User

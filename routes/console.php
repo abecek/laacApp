@@ -10,6 +10,7 @@ use App\Application\Content\ContentPublicationConfiguration;
 use App\Application\Content\SitemapConfiguration;
 use App\Application\GameAccount\GameAccountConfiguration;
 use App\Application\GameAccount\GameAccountReconstructionConfiguration;
+use App\Application\GameBan\GameBanConfiguration;
 use App\Application\GameDriver\GameDeathsConfiguration;
 use App\Application\GameDriver\GameDriverConfiguration;
 use App\Application\GameDriver\GameServerStatus;
@@ -102,6 +103,11 @@ if ($gameDriverConfig->onlineEnabled()) {
     Schedule::command('game:sync:online')
         ->cron($gameDriverConfig->onlineSchedule())
         ->withoutOverlapping(max(1, intdiv($gameDriverConfig->lockSeconds() + 59, 60)));
+}
+
+if (app(GameBanConfiguration::class)->syncEnabled()) {
+    Schedule::command('game:sync:account-bans')
+        ->cron((string) config('game-account-bans.schedule', '*/5 * * * *'))->withoutOverlapping(5);
 }
 
 if (app(GameServerStatus::class)->configured()) {

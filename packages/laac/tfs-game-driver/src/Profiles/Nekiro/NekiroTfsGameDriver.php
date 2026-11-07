@@ -6,7 +6,7 @@ namespace Laac\TfsGameDriver\Profiles\Nekiro;
 
 use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface as BulkReader;
 use App\Application\GameDriver\Contracts\GameDeathSnapshotReaderInterface as Deaths;
-use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface as OnlineReader;
+use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface as Online;
 use App\Application\GameDriver\Contracts\GameVocationCatalogInterface as Catalog;
 use App\Application\GameDriver\Data\GameCharacterBatchData;
 use App\Application\GameDriver\Data\GameCharacterDeathData;
@@ -14,10 +14,16 @@ use App\Application\GameDriver\Data\GameOnlineBatchData;
 use App\Application\GameDriver\Data\GameSchemaValidationResultData;
 use App\Application\GameDriver\Data\GameSyncCursorData;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Domain\GameBan\Contracts\GameBanSourceInterface as Bans;
+use App\Domain\GameBan\GameBanConflict;
+use App\Domain\GameBan\GameBanIdentity;
+use App\Domain\GameBan\GameBanRecord;
+use App\Domain\GameBan\GameBanSourceFailure;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverDescriptor;
 use App\Domain\GameDriver\GameDriverFailureCategory;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Database\QueryException;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSkillProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsPublicVocationPolicyInterface;
@@ -27,6 +33,7 @@ use Laac\TfsGameDriver\TfsAccountSchemaProfile;
 use Laac\TfsGameDriver\TfsCharacterBulkReader;
 use Laac\TfsGameDriver\TfsGameDriver;
 use Laac\TfsGameDriver\TfsWriteFailureClassifier;
+use PDOException;
 use Throwable;
 
 /**
@@ -34,8 +41,9 @@ use Throwable;
  *
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  * @SuppressWarnings("PHPMD.StaticAccess")
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
  */
-final readonly class NekiroTfsGameDriver extends TfsGameDriver implements BulkReader, Catalog, Deaths, OnlineReader
+final readonly class NekiroTfsGameDriver extends TfsGameDriver implements Bans, BulkReader, Catalog, Deaths, Online
 {
     /**
      * Explicit profile composition keeps schema, vocation, skill, and reader contracts replaceable.
@@ -55,10 +63,45 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements BulkRe
         private ?TfsCharacterSkillProfileInterface $skills = null,
         ?TfsAccountSchemaProfile $accountSchema = null,
         private NekiroTfsDeathSnapshotReader $deathReader = new NekiroTfsDeathSnapshotReader,
+        private NekiroAccountBans $bans = new NekiroAccountBans,
     ) {
         parent::__construct(
             $configuredProfile, $container, $failureClassifier, $importReader, $identityPolicy, $accountSchema,
         );
+    }
+
+    /** @return list<GameBanRecord> */
+    /**
+     * @return list<GameBanRecord>
+     *
+     * @throws GameBanSourceFailure If the independent account-ban snapshot cannot be read.
+     */
+    public function readAccountBans(int $timestamp, int $limit): array
+    {
+        return $this->banCall(fn (): array => $this->bans->snapshot($this->readConnection(), $timestamp, $limit));
+    }
+
+    /** @throws GameBanSourceFailure If the engine ban state cannot be read. */
+    public function readAccountBan(string $accountId): ?GameBanRecord
+    {
+        return $this->banCall(fn (): ?GameBanRecord => $this->bans->current($this->readConnection(), $accountId));
+    }
+
+    /** @throws GameBanSourceFailure If the engine identity cannot be read. */
+    public function readBanIdentity(string $accountId): ?GameBanIdentity
+    {
+        return $this->banCall(fn (): ?GameBanIdentity => $this->bans->identity($this->readConnection(), $accountId));
+    }
+
+    /**
+     * Revalidate the target under the engine transaction; a missing confirmation is never a safe retry.
+     *
+     * @throws GameBanConflict If the verified identity or source state no longer permits the transition.
+     * @throws GameBanSourceFailure If the engine transaction result cannot be confirmed.
+     */
+    public function writeAccountBan(GameBanIdentity $identity, ?GameBanRecord $before, ?GameBanRecord $after): void
+    {
+        $this->banCall(fn () => $this->bans->write($this->runtimeConnection(), $identity, $before, $after));
     }
 
     public function descriptor(): GameDriverDescriptor
@@ -77,6 +120,7 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements BulkRe
                 GameDriverCapability::CharacterBulkRead,
                 GameDriverCapability::OnlineSnapshotRead,
                 GameDriverCapability::DeathSnapshotRead,
+                GameDriverCapability::AccountBanManagement,
             ],
         );
     }
@@ -161,6 +205,26 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements BulkRe
     public function readDeathSnapshot(int $globalLimit, int $perCharacterLimit, int $maximumRows): iterable
     {
         return $this->deathReader->read($this->readConnection(), $globalLimit, $perCharacterLimit, $maximumRows);
+    }
+
+    /**
+     * Translate SQL failures into a safe contract error without claiming that a transaction was rolled back.
+     *
+     * @template TResult
+     *
+     * @param  callable(): TResult  $operation
+     * @return TResult
+     *
+     * @throws GameBanConflict When the target is explicitly rejected before commit.
+     * @throws GameBanSourceFailure When a source operation cannot be confirmed.
+     */
+    private function banCall(callable $operation): mixed
+    {
+        try {
+            return $operation();
+        } catch (PDOException|QueryException $exception) {
+            throw new GameBanSourceFailure('The game ban source result could not be confirmed.', previous: $exception);
+        }
     }
 
     /** @param list<string> $columns @return list<string> */

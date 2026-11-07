@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Public\Account;
 
 use App\Application\GameAccount\ReadGameAccountDashboard;
+use App\Application\GameBan\ReadAccountGameBan;
 use App\Application\Theme\ResolveThemeView;
 use App\Domain\Account\EmailChangeRequestStatus;
 use App\Domain\Account\RecoveryKeyChangeStatus;
+use App\Domain\Auth\PublicUserStatus;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
 use App\Models\Auth\UserEmailChangeRequest;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
@@ -18,6 +20,7 @@ use Illuminate\Http\Request;
 use InvalidArgumentException;
 use PDOException;
 
+/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
 final class PublicAccountDashboardController extends PublicThemeController
 {
     /**
@@ -30,9 +33,14 @@ final class PublicAccountDashboardController extends PublicThemeController
         Request $request,
         ResolveThemeView $themeViews,
         ReadGameAccountDashboard $gameAccount,
+        ReadAccountGameBan $accountBan,
     ): View {
         /** @var User $user */
         $user = $request->user();
+
+        if ($user->status === PublicUserStatus::Banned) {
+            return $this->renderThemePage($themeViews, 'account.ban', ['ban' => $accountBan->forUser($user)]);
+        }
 
         return $this->renderThemePage($themeViews, 'account.dashboard', [
             'user' => $user,

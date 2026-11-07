@@ -61,6 +61,7 @@ class ResendPublicUserEmailVerification
             ->whereIn('status', [
                 PublicUserStatus::PendingEmailVerification,
                 PublicUserStatus::Active,
+                PublicUserStatus::Banned,
             ])
             ->whereNull('email_verified_at')
             ->first();

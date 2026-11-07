@@ -16,6 +16,7 @@ enum GameDriverCapability: string
     case AccountPendingEmailVerificationLoginBlock = 'accounts.login.block_pending_email_verification';
     case AccountEmailChange = 'accounts.email.change';
     case AccountPasswordChange = 'accounts.password.change';
+    case AccountBanManagement = 'accounts.bans.manage';
     case CharacterCreate = 'characters.create';
     case CharacterDelete = 'characters.delete';
     case PremiumGrant = 'premium.grant';

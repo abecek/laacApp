@@ -6,6 +6,7 @@ namespace App\Application\Auth;
 
 use App\Application\Auth\Data\PublicEmailVerificationResult;
 use App\Application\GameAccount\ActivatePendingGameAccountCredentials;
+use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Throwable;
 
@@ -26,6 +27,13 @@ final readonly class VerifyEmailAndActivateGameAccount
     {
         $this->gameCredentials->ensureCurrentPassword($user, $plainPassword);
         $verifiedUser = $this->verifyEmail->verify($user, $rawToken);
+
+        // Mailbox ownership never permits credential activation while the portal account is banned.
+        if ($verifiedUser->status === PublicUserStatus::Banned) {
+            return new PublicEmailVerificationResult(
+                $verifiedUser, gameAccountActivated: false, activationPending: false,
+            );
+        }
 
         try {
             $activated = $this->gameCredentials->activate($verifiedUser, $plainPassword);

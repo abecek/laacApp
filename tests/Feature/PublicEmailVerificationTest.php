@@ -124,6 +124,35 @@ class PublicEmailVerificationTest extends TestCase
         $this->assertNull($secondUser->refresh()->email_verified_at);
     }
 
+    public function test_verification_confirms_active_or_banned_email_without_changing_status(): void
+    {
+        foreach ([PublicUserStatus::Active, PublicUserStatus::Banned] as $status) {
+            $user = User::factory()->unverified()->create(['status' => $status]);
+            $token = $this->createToken()->create($user);
+            $this->get(route('verification.verify', [$user, $token->rawToken]))
+                ->assertOk()->assertSee('Email Verified')->assertDontSee('the account is now active');
+            $this->assertSame($status, $user->refresh()->status);
+            $this->assertNotNull($user->email_verified_at);
+            $this->assertNotNull($token->token->refresh()->used_at);
+        }
+    }
+
+    public function test_suspended_and_deleted_accounts_cannot_verify_email_or_receive_activation(): void
+    {
+        Notification::fake();
+        foreach ([PublicUserStatus::Suspended, PublicUserStatus::Deleted] as $status) {
+            $user = User::factory()->unverified()->create(['status' => $status]);
+            $token = $this->createToken()->create($user);
+            app(ResendPublicUserEmailVerification::class)->resend($user->email);
+            $this->get(route('verification.verify', [$user, $token->rawToken]))
+                ->assertOk()->assertSee('This activation link is invalid or has already been used.');
+            $this->assertSame($status, $user->refresh()->status);
+            $this->assertNull($user->email_verified_at);
+            $this->assertNull($token->token->refresh()->used_at);
+        }
+        Notification::assertNothingSent();
+    }
+
     public function test_unexpected_verification_failure_is_reported_without_exposing_details(): void
     {
         $user = User::factory()->unverified()->create();

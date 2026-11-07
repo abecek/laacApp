@@ -105,6 +105,21 @@ class AdminPermissionSeeder extends Seeder
                 'description' => 'Allows an admin to view public user read models.',
             ],
             [
+                'key' => AdminPermissionKey::GameBansView->value,
+                'name' => 'View game account bans',
+                'description' => 'View game ban snapshots and the moderation operation journal.',
+            ],
+            [
+                'key' => AdminPermissionKey::GameBansImpose->value,
+                'name' => 'Impose game account bans',
+                'description' => 'Ban a linked game account and its public LAAC user.',
+            ],
+            [
+                'key' => AdminPermissionKey::GameBansManage->value,
+                'name' => 'Shorten and lift game account bans',
+                'description' => 'Shorten or lift unchanged game bans managed by LAAC.',
+            ],
+            [
                 'key' => AdminPermissionKey::PublicUsersModerate->value,
                 'name' => 'Moderate public users',
                 'description' => 'Allows an admin to change public user moderation statuses.',

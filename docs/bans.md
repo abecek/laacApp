@@ -1,0 +1,299 @@
+# Game Account Bans
+
+## Ownership and scope
+
+TFS owns game bans. LAAC maintains an independent, local snapshot of active `account_bans` and a durable journal
+of administrator requests. Neither public requests nor the admin grid query TFS. The independent ban sync does not
+run as part of Players Online or character synchronization.
+
+The verified profile is `tfs` / `nekiro-1.5-8.6`. It implements `GameBanSourceInterface` and advertises
+`accounts.bans.manage`. Other profiles must implement and declare that contract explicitly. Account bans apply to
+every character on the account. IP bans, character name locks, automatic kicks, ban extensions, and public lists of
+ban reasons are outside this integration.
+
+## Setup
+
+Run the application migration and refresh admin permissions after deploying:
+
+```bash
+bin/artisan migrate
+bin/artisan db:seed --class=AdminPermissionSeeder
+```
+
+Configuration lives in `config/game-account-bans.php`:
+
+```dotenv
+GAME_ACCOUNT_BANS_SYNC_ENABLED=true
+GAME_ACCOUNT_BANS_SYNC_SCHEDULE="*/5 * * * *"
+GAME_ACCOUNT_BANS_MAXIMUM_ROWS=10000
+GAME_ACCOUNT_BANS_STALE_AFTER_SECONDS=900
+GAME_ACCOUNT_BANS_PUBLIC_BADGE=true
+GAME_ACCOUNT_BANS_WRITES_ENABLED=true
+GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_ID=
+```
+
+Synchronization, public ban badges, and the write flag are enabled by default. Runtime writes remain unavailable
+until `GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_ID` is filled in with a valid technical moderator character ID.
+An empty value does not disable synchronization. A working scheduler is required to verify uncertain outcomes
+and release expired managed portal blocks. The configured row limit is clamped to
+1–100,000, and the public snapshot freshness interval has a minimum of 60 seconds. A snapshot exceeding the row
+limit fails as a whole; LAAC never truncates it and mistakes omitted bans for lifted bans.
+
+For write access, set the moderator ID to a persistent, existing **TFS character ID**, not a LAAC admin ID, TFS account
+ID, nickname, or email. Nekiro requires `banned_by` to reference `players.id`; LAAC accepts moderator characters in
+groups 4, 5, or 6. The actual acting LAAC admin ID and change reason are separately recorded in the operation journal.
+Do not delete that technical TFS character: Nekiro's `ON DELETE CASCADE` foreign key would delete its active bans and
+their engine history. Protect the technical character operationally.
+
+The read connection needs `SELECT` on `account_bans`, `accounts`, and `players` (the ban issuer's character name).
+The runtime connection selected by the existing
+game-account runtime configuration needs `SELECT` on `accounts`, `players`, and `account_bans`; `INSERT`, `UPDATE`,
+and `DELETE` on `account_bans`; and `INSERT` on `account_ban_history`. Use transactional InnoDB tables. No schema
+modifications or broad administrative grants are needed. Read and runtime connections must address the same
+authoritative TFS database, not a lagging replica. Incorrect grants fail safely; an uncertain commit needs verification.
+
+`credentials_managed` controls password/email synchronization, not moderation. A verified active read-only credential
+link permits ban management only when ban writes are enabled, the moderator ID is configured, and the dedicated
+ban permission checks pass.
+
+## Synchronization and storage
+
+```bash
+bin/artisan game:sync:account-bans --dry-run
+bin/artisan game:sync:account-bans
+```
+
+The command can be run manually with scheduling disabled. With scheduling enabled it runs every five minutes by
+default through Laravel Scheduler. It shares a per-server `account_bans` cache lock with admin writes. Deployments
+must use a shared cache and keep `GAME_SYNC_LOCK_SECONDS` longer than the maximum operation duration, with bounded
+database/network timeouts. Scheduler overlap protection is supplementary, not the correctness boundary.
+
+A successful read atomically replaces the active snapshot and advances the ordinary sync run/checkpoint. It then
+verifies pending operations and managed portal blocks. Up to 100 pending operations are checked per run, oldest
+first. Failed reads preserve the previous snapshot and never release portal bans. A successful empty read publishes
+an empty list; restoration still requires a separate successful account-identity check.
+
+`--dry-run` reads and validates only: no snapshot, run, checkpoint, journal, status changes, or pending-operation
+recovery are written. It acquires the same lock, so it can briefly make another ban operation report busy.
+
+The app database contains:
+
+- `game_account_bans`: active engine observations, scoped by server, driver, profile, and external account ID;
+- `game_account_ban_controls`: ownership tokens for portal blocks imposed locally or mirrored from TFS, including
+  origin (`laac`/`external`), prior status, link/identity/session tokens, expected source fingerprint, and private
+  reason, issuer label, start/expiry, and last-verification time;
+- `game_account_ban_operations`: immutable request identity, acting admin, reason, action, expected fingerprints,
+  expiries, and mutable processing state. It intentionally survives user deletion for audit purposes;
+- existing `game_sync_runs` and `game_sync_checkpoints` for the independent `account_bans` dataset.
+
+No credentials, SQL, connection details, or source IP addresses are stored in the ban journal. Ban reasons are
+private moderation data, available only to authorized admins and the affected authenticated owner, and must be
+covered by the deployment's restricted access and retention policy.
+
+## Bans imposed outside LAAC
+
+A successful sync mirrors an active TFS ban into portal `Banned` when a compatible active local link exists and
+the current engine nickname/email verifies that link. This includes linked privileged game accounts: staff-target
+protection applies to issuing writes, not to respecting an already-existing authoritative ban. Unlinked accounts,
+changed identities, deleted portal users, and unverified pending operations are not guessed or silently adopted.
+
+The mirror saves the exact pre-ban portal status and invalidates old portal sessions once. Repeated observations
+refresh private details without repeatedly invalidating a newly authenticated restricted session. If the source
+ban changes outside LAAC, its new details are mirrored and ownership becomes `external`; the original pre-ban
+portal status is preserved. External bans remain read-only in admin: respecting a ban does not authorize changing
+an engine operator's decision.
+
+After a successful source check confirms expiry/removal, the same guarded restoration rules apply to either origin.
+A previous `Suspended` is restored as `Suspended`, and an independent previous `Banned` stays `Banned` rather than
+becoming `Active`. A legacy portal ban without a matching source ban is untouched. A matching source ban can provide
+its private details without claiming ownership of that older independent portal restriction.
+
+Detection is eventually consistent: external changes take effect on the next successful `game:sync:account-bans`
+(every five minutes by default when scheduling is enabled). The sync never issues or replays game-ban writes.
+
+## Owner-facing ban information
+
+`/account` and localized equivalents show a dedicated, mobile-friendly restricted view for a verified linked
+banned account. The owner sees the original reason, who imposed the ban, start time, expiry/permanent marker, and
+last-verification time, all in UTC. LAAC-origin bans retain the acting administrator's nickname at issue time;
+external bans use the TFS moderator character name. Emails, credential data, and raw technical IDs are not exposed.
+Missing names/details show an unavailable state rather than a guessed issuer.
+
+The owner must provide the correct password and complete existing configured TOTP/recovery-code verification.
+This creates a **restricted** session, not normal account access. The positive route allowlist permits only the
+ban view, POST logout, and language switching. Other requests, including signed old Livewire account-form updates,
+redirect to the ban view without running the action. Existing sessions invalidated by the ban must log in again.
+An unrelated legacy portal ban or a mismatching/deleted link does not gain this restricted login automatically.
+
+New agreement acceptance and mandatory **new** 2FA enrollment do not block reading the reason: they would require
+account-management access. Existing enrolled 2FA is not bypassed. Missing email verification is still required before
+password login can complete. The ordinary active-account gates resume after a verified release to `Active`.
+
+During source failure, stale or expired last-confirmed details remain visible with a verification warning; the page
+does not independently release a ban by its expiry timestamp. This view is independent of the optional public
+character badge flag. Private reasons/issuer data are never passed to public character DTOs or ranking/search pages.
+
+## Admin workflow
+
+The public-user detail view includes a **Game Bans** relation group, available only with both `public.users.view`
+and `game.bans.view` permissions:
+
+- **Current Game Ban** shows the last confirmed tracked ban, including external bans, with start/expiry in UTC,
+  original reason, issuer label, source, and last verification. An expired observation is not proof of release.
+- **Ban History (LAAC)** is a paginated list of completed `impose` journal entries belonging to that user and the
+  configured source scope. It retains the original reason/expiry and captured issuer label after lifting, shortening,
+  or renaming the admin. Its timestamp is explicitly the journal's recording time, not a guessed engine timestamp.
+  Failed, pending, review, shorten, and lift entries are not presented as additional confirmed bans.
+
+Both sections are read-only and appear only on the view page. Shortening/lifting changes and uncertain attempts
+remain in the operation journal. This is not a complete TFS historical-ban import: external bans disappear from
+the current section after verified release, and `account_ban_history` is not imported or fabricated as LAAC history.
+
+**Users → Game Bans** shows the local snapshot, engine account ID, associated LAAC user if any, private reason,
+issuer, expiry, and last source-check time. **Banned by** uses the captured LAAC administrator nickname only when
+the locally owned ban matches the exact source fingerprint; otherwise it uses the observed TFS moderator name.
+Missing issuer data displays **Unavailable**. The associated user links to their moderation view.
+The issuer label consistently links to the original LAAC administrator's detail view in this grid, Current Game Ban,
+and Ban History (LAAC), provided that administrator exists and the viewer has `admin.users.view` permission.
+Deleting/renaming the admin does not replace the captured label with a different identity; external TFS names never
+become LAAC admin links merely because their nicknames match.
+All dates in the ban grids, journal, and user ban relation tables use `YYYY-MM-DD HH:mm:ss` in UTC,
+with the timezone stated in column labels. Permanent bans retain the **Permanent** label instead of a date.
+
+The journal is available through **Users → Game Ban Operations** or the **Ban operation journal** button on the bans grid.
+These tables are read-only, paginated, and cannot create, edit, or delete rows
+through CRUD. The grid can contain an expired observation until the next successful sync; inspect its expiry and
+last-check time rather than treating an old snapshot as current.
+The journal's LAAC user/admin IDs link to their authorized detail views while those records exist. Its TFS account
+ID links to the public user only while the original scoped account association remains active and unchanged;
+missing records, changed links, or insufficient permissions leave the identifier as plain text.
+Journal filters support exact TFS account ID, LAAC user ID, admin ID, action, and processing state. Filters combine
+with AND and retain the configured source scope; they do not load all users/admins into dropdowns.
+
+Apply the application migration `2026_11_07_000004_link_game_ban_controls_to_impositions` before using issuer links.
+New bans store their original imposition operation ID in the local ownership token; shortening preserves it and
+external replacement clears it. Existing LAAC ownership tokens are backfilled only through a unique completed
+fingerprint chain within the same source, user, link, and identity. Missing, ambiguous, or cyclic chains remain
+unlinked rather than attributing a ban to the latest moderator. This migration reads/writes LAAC only, not TFS.
+
+Permissions are separate:
+
+- `game.bans.view`: inspect the grid and journal;
+- `game.bans.impose`: impose a new ban on a verified linked account;
+- `game.bans.manage`: shorten or lift an unchanged LAAC-managed ban.
+
+These do not grant access to public-user details; that requires the existing public-user permission. Super admins
+retain the existing permission bypass but cannot bypass domain validation, source protection, or configuration.
+
+The public-user view offers red **Ban User** before **Edit**, with the same actions on the edit page. The form
+requires a nonempty reason of at most 255 characters and either a future UTC expiry or **Permanent**. The action
+offers **3 days**, **7 days**, **14 days**, and **30 days** buttons next to the expiry field. They fill an editable
+UTC date relative to the current time, at minute precision; clicking a preset does not submit or impose the ban.
+The expiry field and presets are hidden while **Permanent** is selected. The action
+first commits a technical intent, revalidates the source identity under a TFS transaction, writes the game ban,
+and only after confirmation sets the portal status to `Banned` and increments its authentication session generation.
+Existing portal sessions fail subsequent authenticated access; the admin identity itself is not changed.
+
+**Manage Ban → Shorten Ban / Lift Ban** requires a change reason. Shortening preserves the original TFS reason,
+moderator, and start time; the journal records the new moderator's explanation. A permanent ban can become timed.
+A timed ban can only be shortened to a future date, not extended. Lifting archives the original game ban to
+`account_ban_history` with the actual lift time and deletes the active game row in one engine transaction.
+
+The ordinary status select cannot set `Banned` or change a banned/pending user's status. Backend validation applies
+even to crafted Livewire requests. Use the dedicated actions; never change raw portal status to bypass recovery.
+Email activation also rechecks the current user and pending intent under the user lock: an old verification link
+cannot turn a banned account back into `Active`. Unverified banned users can request a fresh activation email
+using the ordinary neutral resend form. A valid token confirms their mailbox and is consumed normally, but keeps
+the ban, ownership control, session version, and TFS state unchanged. Password/MFA login then grants only the
+restricted ban-information view, and only when the verified game-account ownership checks pass.
+Credential activation is not attempted for a banned account. Suspended/deleted users remain ineligible.
+An unresolved pending game-ban intent still rejects verification and leaves the token unused.
+
+When a verified source check or a confirmed lift releases a managed block, the prior portal restriction is restored.
+The sole activation exception is a prior `PendingEmailVerification` state whose mailbox was confirmed during the ban:
+it becomes `Active` only when that ban is released. Unconfirmed accounts remain pending; prior suspension or an
+independent ban is not cleared by mailbox confirmation.
+
+## Failure and edge-case behavior
+
+| Situation | LAAC behavior |
+| --- | --- |
+| TFS explicitly rejects validation | No game/business changes; portal status and session generation remain unchanged. The journal records `failed` when intent was already prepared. |
+| SQL/network failure before or during commit | The result is not assumed to be a rollback. Intent stays `pending`; the UI reports that verification is required. No automatic write retry occurs. |
+| TFS commits, but the local transaction fails | The TFS ban can already apply. Portal publication rolls back; intent stays `pending`. Cron verifies the exact source identity and resulting row, then finishes locally without repeating the game write. |
+| A known rejection cannot be journaled locally | Intent may remain pending. A later differing source result becomes `review`, never an automatic retry. |
+| Pending result exactly matches the expected source state | Cron finalizes the portal transaction once. Repeated finalization cannot increment the session generation twice. |
+| Pending result differs, including a lost row after rollback | Journal becomes `review`; LAAC does not guess, overwrite TFS, or replay the ban. |
+| A ban expires before a pending impose is verified | If its exact expired row still exists, the operation completes without creating a new portal block. If TFS already removed it, the result requires review. |
+| Another admin submits a stale modal | Expected fingerprints differ; the request is rejected. Reopen the form before deciding again. |
+| Another ban operation or sync holds the lock | Return a busy message; no write is attempted. |
+| Identity, local link, portal status, or session generation changes during an uncertain operation | No newer local decision is overwritten. Finalization requires review. |
+| Portal user is deleted or its game link is removed | The engine ban is not silently lifted. Automatic portal restoration no longer has a verified owner; the journal remains available for operator review. |
+| Managed ban expires normally | After a successful TFS check, restore the prior portal restriction and remove the ownership token. A prior pending-activation state becomes `Active` only if email was confirmed meanwhile. Old portal sessions stay invalid. |
+| Ban is removed directly from TFS, or a TFS rollback removes it | A managed portal block is released only if identity, link, status, and session generation still match. TFS remains authoritative; LAAC does not recreate the missing ban. |
+| Rollback reuses an account ID for another nickname/email, or the account disappears | Identity verification fails. LAAC does not ban or unblock the unrelated account. Operator investigation is required. A complete reuse of the same ID, nickname, and email cannot be detected without a stronger engine identifier. |
+| Source row changes outside LAAC | After identity verification, mirror the new details and mark ownership `external`, keeping the exact original pre-ban portal status. It is read-only in admin. |
+| A ban originates outside LAAC | A verified active link is mirrored to portal `Banned`; old sessions are invalidated and the owner can log in only to inspect the private reason. Unlinked or mismatching accounts are skipped. |
+| A legacy portal account is already `Banned`, without an ownership token | It stays banned. A matching external ban can supply details, but restoration preserves the older `Banned` instead of guessing `Active`. |
+| An expired TFS row still occupies its primary key | No replacement or lift is attempted. Nekiro can queue asynchronous cleanup by account ID; replacing the row could let that cleanup delete a newer ban. Wait for engine cleanup and confirm completion. |
+| Target has account type 4+ or a character outside groups 1/2/3 | Write rejected: protected game staff can bypass normal ban checks. Tutors and senior tutors (2/3) remain ordinary players for this workflow. If a managed target is later promoted to staff, resolve it with an engine operator. |
+| Moderator character is missing or not group 4/5/6 | New ban rejected without changing portal state. |
+| Snapshot is stale, over limit, or source is unavailable | Preserve the last published snapshot; do not release portal blocks from a failed read. A stale public badge is hidden, not interpreted as proof of no ban. |
+| Snapshot publication succeeds but recovery then fails | The sync command reports failure although the snapshot run/checkpoint can already be completed. Pending ownership/status recovery remains for a later run; inspect both journals. |
+| Scheduler is stopped | No expiry restoration or uncertain-result verification happens automatically. Run the command manually and repair the scheduler. |
+
+There is no atomic transaction spanning both databases. The technical intent is an intentional durable write even
+when the game rejects the operation; it is not a successful business change. LAAC never claims an unknown commit
+was rejected, and never performs compensating/unban writes blindly.
+
+For `review`, inspect the journal, both account identities, current TFS ban/history, local link, portal status,
+and ownership token. Restore the desired authoritative source state only through an approved operator procedure;
+do not simply mark the operation completed or enable login. There is deliberately no generic “retry” or “approve”
+button that could turn uncertainty into an accidental ban or unban. Stale ownership and legacy portal bans require
+explicit, audited operator repair; the normal UI cannot override them.
+
+## Public presentation and limitations
+
+With `GAME_ACCOUNT_BANS_PUBLIC_BADGE=true`, eligible public character profiles display the existing ban badge only
+for fresh, compatible, active local observations. Reasons and moderator details are never passed to the public DTO.
+The flag defaults off. Public visibility, search, rankings, and online membership do not change because of a ban.
+
+An SQL ban blocks the account's **next TFS login**. It does not disconnect an already-online character; engine-native
+kick integration is outside scope. Permanent expiry is `0`; timed bans are active through the exact expiry second,
+matching Nekiro's `time > expires_at` expiration condition. All timestamps and admin date inputs use UTC. Keep LAAC
+and TFS clocks synchronized; a wrong clock changes expiry and freshness decisions.
+
+## TODO — engine-side online ban enforcement
+
+Not implemented: disconnect characters already online when their account is banned through LAAC. A database write
+alone cannot invoke `Game` operations inside the running server. The TSQP status protocol is read-only and must
+not be repurposed into a remote administration channel.
+
+- Add a TFS-side integration, potentially a Lua `GlobalEvent` that periodically checks active account bans and
+  removes online characters, or a narrowly authenticated engine command bridge if low-latency enforcement is needed.
+  A C++ change is not necessarily required; validate the Lua API and deployment approach for each supported profile.
+- Consult the latest authoritative active ban before disconnecting, so a stale event cannot kick a player after an
+  unban or rollback. Apply the action to every online character of the account and make repeated delivery harmless.
+- Trigger only after a confirmed game-ban commit; never before/inside an uncommitted cross-database workflow.
+- Bound polling/work, secure any bridge, and record acknowledgement/failure separately from the successful SQL ban.
+  Failure to kick must not be misreported as rejection of the committed ban.
+- Test concurrent unban, source outage, server restart, online-list churn, and protected staff behavior. Declare a
+  dedicated driver capability only when that profile truly implements and verifies it.
+
+Automated coverage includes orchestration/ACL/Livewire regressions, expiry-boundary unit tests, and the actual Nekiro
+SQL adapter. The SQL adapter tests use in-memory SQLite by default. An optional local MariaDB run creates and drops
+only uniquely named disposable `laac_ban_test_*` databases:
+
+```bash
+docker compose exec -T -e LAAC_TEST_MARIADB_BANS=1 php-fpm \
+    php artisan test --filter=NekiroAccountBansTest
+```
+
+The opt-in test connection defaults to the development `app-db` root account. Override only through
+`LAAC_BANS_MARIADB_HOST`, `LAAC_BANS_MARIADB_USER`, and `LAAC_BANS_MARIADB_PASSWORD` for dedicated test infrastructure;
+never point it at production. It does not use the configured game connection or an existing database as its fixture.
+
+Back up and restore LAAC and TFS coherently where possible. After any rollback, pause moderation writes, inspect
+links and the operation journal, run a ban dry-run and real sync, and review divergences before resuming writes.
+Dropping these tables while managed bans exist loses ownership/audit information and prevents automatic safe portal
+restoration; a database rollback is not an unban procedure.

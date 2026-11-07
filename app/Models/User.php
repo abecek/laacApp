@@ -18,6 +18,8 @@ use App\Models\Consent\UserAgreementAcceptance;
 use App\Models\Consent\UserAgreementPreference;
 use App\Models\GameAccount\GameAccountOperation;
 use App\Models\GameAccount\UserGameAccountLink;
+use App\Models\GameBan\GameAccountBanControl;
+use App\Models\GameBan\GameAccountBanOperation;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketAttachment;
 use App\Models\Support\SupportTicketMessage;
@@ -220,6 +222,18 @@ class User extends Authenticatable
     public function gameAccountOperations(): HasMany
     {
         return $this->hasMany(GameAccountOperation::class);
+    }
+
+    /** @return HasMany<GameAccountBanControl, $this> */
+    public function gameBanControls(): HasMany
+    {
+        return $this->hasMany(GameAccountBanControl::class);
+    }
+
+    /** @return HasMany<GameAccountBanOperation, $this> */
+    public function gameBanOperations(): HasMany
+    {
+        return $this->hasMany(GameAccountBanOperation::class);
     }
 
     /**

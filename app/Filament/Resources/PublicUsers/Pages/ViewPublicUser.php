@@ -16,10 +16,12 @@ use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Auth\PublicUserStatus;
 use App\Filament\Resources\PublicUsers\PublicUserResource;
+use App\Filament\Support\GameBanActions;
 use App\Models\AdminUser;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\User;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Textarea;
@@ -37,12 +39,27 @@ class ViewPublicUser extends ViewRecord
     protected static string $resource = PublicUserResource::class;
 
     /**
-     * Add moderation actions that do not mutate identity fields or game database state.
+     * Record explicit detail views without logging public user list browsing.
      *
-     * @return array<int, Action|EditAction>
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    public function mount(int|string $record): void
+    {
+        parent::mount($record);
+
+        $this->recordViewed();
+    }
+
+    /**
+     * Add dedicated moderation actions without exposing generic identity or game-record editing.
+     *
+     * @return array<int, Action|ActionGroup>
      */
     protected function getHeaderActions(): array
     {
+        $user = $this->getRecord();
+        assert($user instanceof User);
+
         return [
             Action::make('resendActivation')
                 ->label('Resend activation email')
@@ -63,7 +80,9 @@ class ViewPublicUser extends ViewRecord
                 ->color('danger')
                 ->requiresConfirmation()
                 ->modalHeading('Reset public user two-factor authentication?')
-                ->modalDescription('This immediately removes the authenticator and recovery codes, revokes every public session, and notifies the user.')
+                ->modalDescription(
+                    'This removes the authenticator and recovery codes, revokes sessions, and notifies the user.',
+                )
                 ->visible(fn (): bool => $this->canResetTwoFactor())
                 ->action(function (): void {
                     $this->resetTwoFactor();
@@ -82,21 +101,10 @@ class ViewPublicUser extends ViewRecord
                 ->action(function (array $data): void {
                     $this->suspendPublicUser($data);
                 }),
+            ...GameBanActions::forUser($user),
             EditAction::make()
                 ->visible(fn (): bool => PublicUserResource::canEdit($this->getRecord())),
         ];
-    }
-
-    /**
-     * Record explicit detail views without logging public user list browsing.
-     *
-     * @SuppressWarnings("PHPMD.StaticAccess")
-     */
-    public function mount(int|string $record): void
-    {
-        parent::mount($record);
-
-        $this->recordViewed();
     }
 
     /**
@@ -176,7 +184,7 @@ class ViewPublicUser extends ViewRecord
 
         return $record instanceof User
             && app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::PublicUsersStatusSuspend)
-            && $record->getRawOriginal('status') !== PublicUserStatus::Suspended->value;
+            && ! in_array($record->status, [PublicUserStatus::Suspended, PublicUserStatus::Banned], true);
     }
 
     /**

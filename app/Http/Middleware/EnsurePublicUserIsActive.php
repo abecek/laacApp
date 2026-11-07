@@ -6,10 +6,12 @@ namespace App\Http\Middleware;
 
 use App\Application\Auth\AuthSessionVersion;
 use App\Application\Auth\EndGuardSession;
+use App\Application\GameBan\ReadAccountGameBan;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Closure;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -35,15 +37,18 @@ class EnsurePublicUserIsActive
     ];
 
     /**
-     * End authenticated public sessions as soon as account status no longer allows app access.
+     * End invalid sessions and isolate verified banned owners to a positive read-only route allowlist.
      */
     public function __construct(
         private readonly AuthFactory $authFactory,
         private readonly EndGuardSession $endGuardSession,
+        private readonly ReadAccountGameBan $accountBan,
     ) {}
 
     /**
      * @param  Closure(Request): Response  $next
+     *
+     * @throws QueryException If private ban ownership cannot be verified.
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -58,6 +63,10 @@ class EnsurePublicUserIsActive
 
         if ($this->canKeepPublicSession($user) && $this->hasCurrentSessionVersion($request, $user)) {
             return $next($request);
+        }
+
+        if ($this->canInspectBan($request, $user)) {
+            return $this->restrictedResponse($request, $next);
         }
 
         if (! $request->hasSession()) {
@@ -77,6 +86,34 @@ class EnsurePublicUserIsActive
         $request->session()->flash('error', $logoutMessage);
 
         return new RedirectResponse(public_route('login.show'));
+    }
+
+    /**
+     * Keep a fresh restricted login; never reuse the active session invalidated when the ban was imposed.
+     *
+     * @throws QueryException If the owner's local ban association cannot be read.
+     */
+    private function canInspectBan(Request $request, User $user): bool
+    {
+        return $user->email_verified_at !== null && $this->hasCurrentSessionVersion($request, $user)
+            && ! $this->isSessionIndependentTokenRoute($request) && $this->accountBan->allowsRestrictedLogin($user);
+    }
+
+    /**
+     * A positive allowlist also blocks crafted POSTs and Livewire updates from previously loaded account forms.
+     *
+     * @param  Closure(Request): Response  $next
+     */
+    private function restrictedResponse(Request $request, Closure $next): Response
+    {
+        if ($request->isMethod('GET') && $request->routeIs('account.dashboard', 'localized.account.dashboard')) {
+            return $next($request);
+        }
+        if ($request->isMethod('POST') && $request->routeIs('logout', 'localized.logout', 'locale.switch')) {
+            return $next($request);
+        }
+
+        return new RedirectResponse(public_route('account.dashboard'));
     }
 
     /**

@@ -36,6 +36,8 @@ The current application includes:
 - import and reconstruction of existing game accounts through single-use recovery links, with admin review,
   resend, and revocation;
 - a private game-account dashboard showing link status and owned characters from local projections;
+- [game-account bans](docs/bans.md), with independent synchronization, external-ban enforcement, admin moderation,
+  private owner-facing ban details, and uncertain-write recovery;
 - atomic bulk character synchronization and dry-run preview for the verified Nekiro profile, publishing a local
   read model independently of account reconstruction or LAAC ownership;
 - localized, rate-limited character search, public profiles, and capped level/skill highscores with vocation filters;
@@ -45,8 +47,8 @@ The current application includes:
 - private XML-derived vocation names and promotion groups, optional technical-vocation aliases, and character-level
   visibility rules that exclude staff without hiding ordinary characters on privileged accounts;
 
-The current runtime supports one game world. Guild pages and ban publication are
-not implemented; see the [near-term roadmap](docs/roadmap.md).
+The current runtime supports one game world. Guild pages are not implemented; see the
+[near-term roadmap](docs/roadmap.md).
 
 The project currently uses Laravel 12.x, PHP 8.4 in the local container, Livewire 4, and Filament 5. Laravel 12 remains
 the selected baseline because the quality-tool dependency set is not yet compatible with Laravel 13's Symfony 8 chain.

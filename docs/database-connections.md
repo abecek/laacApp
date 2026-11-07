@@ -2,6 +2,12 @@
 
 The application uses one application connection and two least-privilege views of the game database.
 
+Independent account-ban synchronization reads `account_bans` and verifies source identities through `game`.
+Explicitly enabled moderation writes use the existing runtime connection and transactional `account_bans` /
+`account_ban_history` tables. They require narrower grants than a database administrator. See
+[Game Account Bans](bans.md#setup) for the exact privileges and the requirement that read/runtime connections address
+the same authoritative database. Their local snapshot, ownership tokens, and operation journal live only in `app`.
+
 ## Application Database
 
 The `app` connection stores Laravel application data such as users, sessions, queues, cache metadata, settings,

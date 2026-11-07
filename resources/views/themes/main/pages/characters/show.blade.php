@@ -11,5 +11,6 @@
         :$lastLoginLabel
         :$experienceLabel
         :$profileSections
+        :game-account-banned="$character->gameAccountBanned"
     />
 </article>

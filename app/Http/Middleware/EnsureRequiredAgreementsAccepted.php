@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Application\Consent\RequiredAgreementResolver;
+use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -29,6 +30,11 @@ class EnsureRequiredAgreementsAccepted
     {
         /** @var User|null $user */
         $user = $request->user();
+
+        if ($user?->status === PublicUserStatus::Banned
+            && $request->routeIs('account.dashboard', 'localized.account.dashboard')) {
+            return $next($request);
+        }
 
         if ($user === null || $this->agreementResolver->hasMissingForUser($user) === false) {
             return $next($request);

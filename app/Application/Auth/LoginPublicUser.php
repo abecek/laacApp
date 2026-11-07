@@ -12,9 +12,11 @@ use App\Application\Auth\Exceptions\PublicLoginFailedException;
 use App\Application\Auth\Exceptions\PublicLoginPendingVerificationException;
 use App\Application\Auth\Exceptions\PublicLoginSuspendedException;
 use App\Application\Consent\RequiredAgreementResolver;
+use App\Application\GameBan\ReadAccountGameBan;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Illuminate\Contracts\Hashing\Hasher;
+use Illuminate\Database\QueryException;
 
 /**
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
@@ -33,16 +35,18 @@ class LoginPublicUser
         private readonly PublicTwoFactorConfiguration $mfaConfig,
         private readonly PendingPublicTwoFactorChallenge $pendingMfa,
         private readonly CompletePublicUserLogin $completeLogin,
+        private readonly ReadAccountGameBan $accountBan,
     ) {}
 
     /**
-     * Authenticate an active public user and create the session-side login state.
+     * Authenticate an active account, or a verified owner's strictly restricted ban-inspection session.
      *
      * @throws PublicAuthRateLimitExceededException
      * @throws PublicLoginFailedException
      * @throws PublicLoginAgreementRequiredException
      * @throws PublicLoginPendingVerificationException
      * @throws PublicLoginSuspendedException
+     * @throws QueryException If identity, agreements, or private ban ownership cannot be read.
      */
     public function login(
         string $identifier,
@@ -76,7 +80,7 @@ class LoginPublicUser
             $this->rejectLogin($ipAddress, $identifier, 'inactive_account');
         }
 
-        if ($this->agreementResolver->hasMissingForUser($user)) {
+        if ($this->requiresAgreements($user)) {
             $this->accountLogger->publicLoginRejected($identifier, 'missing_required_agreements', $ipAddress);
 
             throw new PublicLoginAgreementRequiredException($user);
@@ -91,6 +95,12 @@ class LoginPublicUser
         $this->completeLogin->complete($user, $identifier, $ipAddress, $userAgent);
 
         return new PublicLoginResult($user, requiresTwoFactor: false);
+    }
+
+    /** Restricted ban inspection does not grant account access or require accepting new agreements. */
+    private function requiresAgreements(User $user): bool
+    {
+        return $user->status !== PublicUserStatus::Banned && $this->agreementResolver->hasMissingForUser($user);
     }
 
     /**
@@ -139,12 +149,14 @@ class LoginPublicUser
     }
 
     /**
-     * Allow only active and verified public users to create sessions.
+     * Allow verified active users, or an explicitly restricted session for a verified owned game ban.
+     *
+     * @throws QueryException If the local ban ownership cannot be verified.
      */
     private function canLogin(User $user): bool
     {
-        return $user->getRawOriginal('status') === PublicUserStatus::Active->value
-            && $user->getRawOriginal('email_verified_at') !== null;
+        return $user->email_verified_at !== null
+            && ($user->status === PublicUserStatus::Active || $this->accountBan->allowsRestrictedLogin($user));
     }
 
     /**

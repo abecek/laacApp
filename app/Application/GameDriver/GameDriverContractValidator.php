@@ -9,6 +9,7 @@ use App\Application\GameDriver\Contracts\GameCharacterDeltaReaderInterface;
 use App\Application\GameDriver\Contracts\GameDeathSnapshotReaderInterface;
 use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Domain\GameBan\Contracts\GameBanSourceInterface;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverDescriptor;
@@ -52,6 +53,9 @@ final class GameDriverContractValidator
             GameDeathSnapshotReaderInterface::class,
         );
         $this->accountContracts->validate($driver);
+        $this->capabilityMatchesInterface(
+            $driver, GameDriverCapability::AccountBanManagement, GameBanSourceInterface::class,
+        );
     }
 
     /** @param list<string> $capabilityValues */

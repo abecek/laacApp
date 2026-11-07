@@ -13,7 +13,10 @@ use Carbon\CarbonInterface;
  */
 final readonly class PublicCharacterData
 {
-    /** @param list<PublicCharacterDeathData>|null $recentDeaths */
+    /**
+     * @param  list<PublicCharacterDeathData>|null  $recentDeaths
+     * @param  list<PublicCharacterSkillData>  $skills
+     */
     public function __construct(
         public string $worldKey,
         public string $worldName,
@@ -27,5 +30,6 @@ final readonly class PublicCharacterData
         public ?CarbonInterface $lastLogoutAt,
         public ?bool $online = null,
         public ?array $recentDeaths = null,
+        public array $skills = [],
     ) {}
 }

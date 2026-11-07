@@ -19,6 +19,8 @@ use App\Models\Content\NavigationMenu;
 use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
 use Database\Seeders\NavigationMenuSeeder;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
@@ -145,6 +147,41 @@ class PublicNavigationTest extends TestCase
         ]);
 
         $this->get(route('home'))->assertSee('Fresh cached link');
+    }
+
+    public function test_mobile_menu_and_back_to_top_are_shared_and_localized(): void
+    {
+        $menu = NavigationMenu::query()->where('key', 'topbar')->firstOrFail();
+        $this->item($menu, 'news.index', NavigationAudience::Everyone, 10, 'News', 'Aktualności');
+
+        $response = $this->get('/pl/characters/online')->assertOk()
+            ->assertSee('id="public-page-top"', false)
+            ->assertSee('href="#public-page-top"', false)
+            ->assertSee('aria-label="Wróć na górę"', false);
+        $guestMenu = $this->mobileMenuXPath($response->getContent() ?: '');
+        $this->assertSame(1.0, $guestMenu->evaluate('count(//details[@id="public-mobile-navigation"][not(@open)])'));
+        $this->assertSame(1.0, $guestMenu->evaluate('count(//*[@data-mobile-topbar-links]//a[
+            @href="https://laac.test/pl/news"
+        ])'));
+        $this->assertSame(1.0, $guestMenu->evaluate('count(//details[@id="public-mobile-navigation"]//a[
+            @href="https://laac.test/pl/login"
+        ])'));
+
+        $this->actingAs(User::factory()->create());
+        $response = $this->get('/br/news')->assertOk()->assertSee('aria-label="Voltar ao topo"', false);
+        $accountMenu = $this->mobileMenuXPath($response->getContent() ?: '');
+        $this->assertSame(1.0, $accountMenu->evaluate('count(//details[@id="public-mobile-navigation"]//form[
+            @action="https://laac.test/br/logout" and @method="POST"
+        ])'));
+    }
+
+    /** Inspect the mobile disclosure rather than matching a duplicate link in the desktop sidebar. */
+    private function mobileMenuXPath(string $html): DOMXPath
+    {
+        $document = new DOMDocument;
+        $this->assertTrue($document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET));
+
+        return new DOMXPath($document);
     }
 
     private function item(

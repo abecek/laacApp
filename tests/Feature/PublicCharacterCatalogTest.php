@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Application\GameCharacter\Data\HighscoreCategoryData;
+use App\Application\GameCharacter\PublicCharacterConfiguration;
+use App\Application\GameCharacter\PublicCharacterPresentation;
 use App\Application\GameCharacter\SearchPublicCharacters;
+use App\Application\GameCharacter\ShowPublicCharacter;
+use App\Application\GameDriver\GameHighscoreRegistry;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Domain\GameAccount\GameAccountReconstructionStatus;
@@ -14,6 +19,8 @@ use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\ComponentSlot;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -109,11 +116,12 @@ class PublicCharacterCatalogTest extends TestCase
             ->assertOk()
             ->assertSee('Profile Knight')
             ->assertSee('42')
-            ->assertSee('123456789012345678')
+            ->assertSee('123,456,789,012,345,678')
             ->assertSee('Druid')
             ->assertDontSee('>12<', false)
             ->assertSee('Female')
             ->assertSee('Never')
+            ->assertSeeInOrder(['Guild', 'No data', 'House', 'No data'])
             ->assertDontSee('Unknown')
             ->assertDontSee('>90<', false);
 
@@ -146,6 +154,97 @@ class PublicCharacterCatalogTest extends TestCase
             ->assertDontSee('Primary');
 
         $this->get('/pl/characters/primary/Warlock')->assertNotFound();
+    }
+
+    public function test_profile_shows_observed_skills_in_catalog_order_without_opening_the_game_database(): void
+    {
+        config([
+            'game-driver.driver' => 'tfs',
+            'game-driver.profile' => 'custom-skills',
+        ]);
+        app(GameHighscoreRegistry::class)->register('tfs', 'custom-skills', [
+            new HighscoreCategoryData('level', 'Level'),
+            new HighscoreCategoryData('alchemy', 'Alchemy'),
+            new HighscoreCategoryData('magic_level', 'Magic Level'),
+            new HighscoreCategoryData('not_observed', 'Not observed'),
+        ]);
+        $character = $this->eligibleCharacter('primary', '1', '101', 'Profile Knight');
+        $character->forceFill(['driver_profile' => 'custom-skills', 'experience' => '123456789012345678'])->save();
+        $other = $this->eligibleCharacter('primary', '2', '102', 'Other Knight');
+        foreach ([
+            [$character->id, 'magic_level', 55],
+            [$character->id, 'alchemy', 0],
+            [$character->id, 'not_in_catalog', 999],
+            [$other->id, 'not_observed', 99],
+        ] as [$id, $key, $value]) {
+            DB::connection('app')->table('game_character_skills')->insert([
+                'game_character_id' => $id, 'skill_key' => $key, 'value' => $value, 'progress' => 1234,
+            ]);
+        }
+        DB::listen(fn ($query) => $this->assertSame('app', $query->connectionName));
+
+        $this->get('/characters/Profile%20Knight')->assertOk()
+            ->assertSeeInOrder(['Character profile', 'Skills', 'Alchemy', 'Magic Level', 'Recent deaths'])
+            ->assertSee('123,456,789,012,345,678')->assertSee('aria-labelledby="character-skills"', false)
+            ->assertViewHas('character', static fn ($profile): bool => array_column($profile->skills, 'value') === [
+                0, 55,
+            ])
+            ->assertDontSee('Not observed')->assertDontSee('1234');
+        $this->get('/pl/characters/Profile%20Knight')->assertOk()->assertSee('Umiejętności')
+            ->assertSee("123\u{202F}456\u{202F}789\u{202F}012\u{202F}345\u{202F}678");
+        $this->get('/br/characters/Profile%20Knight')->assertOk()->assertSee('Habilidades')
+            ->assertSee('123.456.789.012.345.678');
+        $this->get('/characters/Other%20Knight')->assertOk()->assertDontSee('character-skills', false);
+    }
+
+    public function test_profile_experience_formatting_preserves_unsigned_precision(): void
+    {
+        $this->assertSame(
+            '18,446,744,073,709,551,615',
+            app(PublicCharacterPresentation::class)->experienceLabel('18446744073709551615', 'en'),
+        );
+    }
+
+    public function test_profile_flags_independently_show_placeholders_when_data_is_unavailable(): void
+    {
+        $this->eligibleCharacter('primary', '1', '101', 'Profile Knight');
+        $path = '/characters/Profile%20Knight';
+        config(['game-characters.profile.show_outfit' => false, 'game-characters.profile.show_equipment' => false]);
+        $this->get($path)->assertOk()->assertDontSee('character-outfit')->assertDontSee('character-equipment');
+
+        config(['game-characters.profile.show_outfit' => true]);
+        $this->get($path)->assertOk()->assertSee('Outfit information is not available yet.')
+            ->assertDontSee('character-equipment');
+
+        config(['game-characters.profile.show_equipment' => true]);
+        $this->get($path)->assertOk()->assertSee('Outfit information is not available yet.')
+            ->assertSee('Equipment information is not available yet.');
+
+        config(['game-characters.profile.show_outfit' => false]);
+        $this->get('/pl'.$path)->assertOk()->assertDontSee('character-outfit')
+            ->assertSee('Dane o ekwipunku nie są jeszcze dostępne.');
+    }
+
+    public function test_optional_profile_slots_require_content_and_independent_operator_flags(): void
+    {
+        $this->eligibleCharacter('primary', '1', '101', 'Profile Knight');
+        $data = [
+            'character' => app(ShowPublicCharacter::class)->find('Profile Knight'),
+            'vocationLabel' => 'Knight', 'sexLabel' => 'Male', 'lastLoginLabel' => 'Never', 'experienceLabel' => '100',
+            'guild' => new ComponentSlot('Known guild'),
+            'house' => new ComponentSlot(' '),
+            'outfit' => new ComponentSlot('Provided outfit'),
+            'equipment' => new ComponentSlot('Provided equipment'),
+        ];
+        $config = app(PublicCharacterConfiguration::class);
+        config(['game-characters.profile.show_outfit' => true, 'game-characters.profile.show_equipment' => false]);
+        $this->view('components.character.profile', $data + ['profileSections' => $config->profileSections()])
+            ->assertSeeInOrder(['Guild', 'Known guild', 'House', 'No data'])
+            ->assertSee('Provided outfit')->assertDontSee('Provided equipment');
+
+        config(['game-characters.profile.show_outfit' => false, 'game-characters.profile.show_equipment' => true]);
+        $this->view('components.character.profile', $data + ['profileSections' => $config->profileSections()])
+            ->assertSee('Provided equipment')->assertDontSee('Provided outfit');
     }
 
     public function test_ambiguous_character_name_fails_closed_instead_of_selecting_an_arbitrary_profile(): void

@@ -9,7 +9,7 @@
     };
 @endphp
 
-<div class="flex flex-wrap items-center gap-2">
+<div class="flex min-w-0 flex-wrap items-center gap-2 wrap-anywhere">
     <span @class([
         'rounded border px-2 py-0.5 text-xs font-semibold',
         'border-red-700 bg-red-950 text-red-200' => $death->cause === PublicDeathCause::Player,

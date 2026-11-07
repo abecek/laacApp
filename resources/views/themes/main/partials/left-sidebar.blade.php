@@ -1,8 +1,14 @@
 <section class="rounded border border-stone-700 bg-stone-900/90 p-4">
-    <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">
-        {{ __('Navigation') }}
-    </h2>
-    <div class="mt-4 space-y-5 text-sm text-stone-300">
+    @unless ($inMobileMenu ?? false)
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">
+            {{ __('Navigation') }}
+        </h2>
+    @endunless
+    <div @class([
+        'space-y-5 text-sm text-stone-300',
+        'mt-4' => !($inMobileMenu ?? false),
+        'wrap-anywhere [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center' => $inMobileMenu ?? false,
+    ])>
         @if ($publicNavigation['sidebar'] ?? [])
             <ul class="space-y-2">
                 @foreach ($publicNavigation['sidebar'] as $item)

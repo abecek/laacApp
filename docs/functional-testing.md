@@ -507,6 +507,23 @@ allowance: profile handling must not return a throttle response. Character searc
 Restore the enabled default afterwards. Check source-IP handling through the deployment's trusted proxy boundary.
 Automated coverage lives in `PublicCharacterProfileRateLimitTest`.
 
+### Public character profile layout
+
+Open a public profile at 360 px, 390 px, and desktop widths. Check the content appears before the sidebars on mobile,
+long names and professions wrap, and details, skills, and recent deaths are readable without horizontal scrolling.
+Verify EN/PL/BR experience formatting and labels. Check observed zero skills, missing skills, and stale online data.
+Switch each optional display flag independently: an enabled section without data shows an unavailable message;
+a disabled section does not render.
+The profile should remain available from published projections with the game database unreachable.
+
+### Public mobile navigation
+
+At 360 px and 390 px, open the homepage, a character profile, and an account page. The top bar stays reachable
+while scrolling; its Menu disclosure starts closed and contains the same links as the desktop navigation and
+sidebars. Open nested sections, check that a long menu scrolls internally, and dismiss it with Escape or an outside
+tap. Verify the account actions change for a signed-in player and that locale switching still works. Scroll down
+and use Back to top. On desktop, confirm the regular sidebars remain visible and the mobile controls are hidden.
+
 ### GA-19. Online snapshots
 
 Prepare the GA-16 character read model and make a local app snapshot before altering fixtures. Start with online

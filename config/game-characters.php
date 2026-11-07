@@ -6,6 +6,8 @@ return [
     'profile' => [
         'rate_limit_enabled' => env('GAME_CHARACTER_PROFILE_RATE_LIMIT_ENABLED', true),
         'rate_limit_per_minute' => env('GAME_CHARACTER_PROFILE_RATE_LIMIT_PER_MINUTE', 60),
+        'show_outfit' => env('GAME_CHARACTER_SHOW_OUTFIT', false),
+        'show_equipment' => env('GAME_CHARACTER_SHOW_EQUIPMENT', false),
     ],
     'search' => [
         'minimum_length' => env('GAME_CHARACTER_SEARCH_MINIMUM_LENGTH', 2),

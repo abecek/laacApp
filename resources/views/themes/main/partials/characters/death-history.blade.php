@@ -4,15 +4,27 @@
     </p>
 @elseif (count($history) === 0)
     <p class="rounded border border-stone-700 p-5 text-stone-300">{{ __('No recent deaths.') }}</p>
+@elseif (!$showVictim)
+    <ol class="divide-y divide-stone-800 rounded-lg border border-stone-700/80 bg-stone-950/45">
+        @foreach ($history as $death)
+            <li class="grid min-w-0 gap-2 px-3 py-3 @lg:grid-cols-[12rem_minmax(0,1fr)] @lg:items-center @sm:px-4">
+                <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-stone-400">
+                    <time class="wrap-anywhere tabular-nums" datetime="{{ $death->diedAt->toAtomString() }}">
+                        {{ $death->diedAt->format('Y-m-d H:i') }} UTC
+                    </time>
+                    <span>{{ __('Level :level', ['level' => $death->level]) }}</span>
+                </div>
+                @include('themes.main.partials.characters.death-cause', ['death' => $death])
+            </li>
+        @endforeach
+    </ol>
 @else
     <div class="overflow-x-auto rounded border border-stone-700 bg-stone-900/80">
         <table class="min-w-full divide-y divide-stone-700 text-left text-sm">
             <thead class="text-xs uppercase text-stone-400">
                 <tr>
                     <th class="px-4 py-3" scope="col">{{ __('Time (UTC)') }}</th>
-                    @if ($showVictim)
-                        <th class="px-4 py-3" scope="col">{{ __('Character') }}</th>
-                    @endif
+                    <th class="px-4 py-3" scope="col">{{ __('Character') }}</th>
                     <th class="px-4 py-3" scope="col">{{ __('Level at death') }}</th>
                     <th class="px-4 py-3" scope="col">{{ __('Killer') }}</th>
                 </tr>
@@ -25,14 +37,12 @@
                                 {{ $death->diedAt->format('Y-m-d H:i:s') }}
                             </time>
                         </td>
-                        @if ($showVictim)
-                            <td class="px-4 py-3">
-                                <a
-                                    class="underline decoration-stone-500 underline-offset-2 hover:text-amber-300"
-                                    href="{{ public_route('characters.show', ['characterName' => $death->victimName]) }}"
-                                >{{ $death->victimName }}</a>
-                            </td>
-                        @endif
+                        <td class="px-4 py-3">
+                            <a
+                                class="underline decoration-stone-500 underline-offset-2 hover:text-amber-300"
+                                href="{{ public_route('characters.show', ['characterName' => $death->victimName]) }}"
+                            >{{ $death->victimName }}</a>
+                        </td>
                         <td class="px-4 py-3">{{ $death->level }}</td>
                         <td class="px-4 py-3">
                             @include('themes.main.partials.characters.death-cause', ['death' => $death])

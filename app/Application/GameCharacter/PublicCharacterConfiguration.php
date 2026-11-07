@@ -37,6 +37,18 @@ final readonly class PublicCharacterConfiguration
         return $this->integer('game-characters.profile.rate_limit_per_minute', 1, 10_000);
     }
 
+    /**
+     * Control whether optional public sections display data or an unavailable state.
+     *
+     * @return array{outfit: bool, equipment: bool}
+     *
+     * @throws InvalidArgumentException If an optional section flag is invalid.
+     */
+    public function profileSections(): array
+    {
+        return ['outfit' => $this->profileSection('outfit'), 'equipment' => $this->profileSection('equipment')];
+    }
+
     public function minimumSearchLength(): int
     {
         return $this->integer('game-characters.search.minimum_length', 1, 64);
@@ -101,6 +113,7 @@ final readonly class PublicCharacterConfiguration
     {
         $this->profileRateLimitEnabled();
         $this->profileRateLimitPerMinute();
+        $this->profileSections();
 
         if ($this->minimumSearchLength() > $this->maximumSearchLength()) {
             throw new InvalidArgumentException('The minimum character-search length cannot exceed the maximum.');
@@ -114,6 +127,23 @@ final readonly class PublicCharacterConfiguration
         if (! in_array($this->highscoreResultsPerPage(), $this->highscoreResultsPerPageOptions(), true)) {
             throw new InvalidArgumentException('The default highscore page size must be one of the allowed options.');
         }
+    }
+
+    /**
+     * @throws InvalidArgumentException If the optional profile section flag is not boolean.
+     */
+    private function profileSection(string $section): bool
+    {
+        $enabled = filter_var(
+            $this->config->get('game-characters.profile.show_'.$section, false),
+            FILTER_VALIDATE_BOOL,
+            FILTER_NULL_ON_FAILURE,
+        );
+        if ($enabled === null) {
+            throw new InvalidArgumentException("Character profile section [{$section}] must be a boolean.");
+        }
+
+        return $enabled;
     }
 
     private function integer(string $key, int $minimum, int $maximum): int

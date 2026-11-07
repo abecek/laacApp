@@ -30,23 +30,31 @@
         @livewireStyles
     </head>
     <body class="min-h-screen bg-stone-950 text-stone-100 antialiased">
-        <div class="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(120,113,108,0.25),_transparent_34rem)]">
-            @include($partialViews['header'])
-            @include($partialViews['stickyTopbar'])
+        <div id="public-page-top" tabindex="-1" class="flex min-h-screen flex-col pb-16 outline-none lg:pb-0
+            bg-[radial-gradient(circle_at_top,_rgba(120,113,108,0.25),_transparent_34rem)]">
+            <div class="-order-2 sticky top-0 z-30 lg:-order-1">
+                @include($partialViews['stickyTopbar'])
+            </div>
+            <div class="-order-1 lg:-order-2">
+                @include($partialViews['header'])
+            </div>
             @include($partialViews['announcement'])
 
-            <main class="mx-auto grid w-full max-w-7xl gap-5 px-4 py-6 lg:grid-cols-[17rem_minmax(0,1fr)_18rem]">
-                <aside class="order-1 space-y-4 lg:sticky lg:top-20 lg:self-start">
+            <main class="mx-auto grid w-full max-w-7xl grid-cols-1 gap-5 px-4 py-6
+                lg:grid-cols-[17rem_minmax(0,1fr)_18rem]">
+                @if ($prioritizeMainContent ?? false)
+                    @include('themes.main.layouts.main-content')
+                @endif
+
+                <aside class="hidden min-w-0 space-y-4 lg:order-1 lg:block lg:sticky lg:top-20 lg:self-start">
                     @include($partialViews['leftSidebar'])
                 </aside>
 
-                <section class="order-3 min-w-0 rounded border border-stone-700/70 bg-stone-900/90 p-5 shadow-xl shadow-black/20 lg:order-2">
-                    @isset($pageView)
-                        @include($pageView)
-                    @endisset
-                </section>
+                @unless ($prioritizeMainContent ?? false)
+                    @include('themes.main.layouts.main-content')
+                @endunless
 
-                <aside class="order-2 space-y-4 lg:order-3 lg:sticky lg:top-20 lg:self-start">
+                <aside class="hidden min-w-0 space-y-4 lg:order-3 lg:block lg:sticky lg:top-20 lg:self-start">
                     @include($partialViews['rightSidebar'])
                 </aside>
             </main>
@@ -54,6 +62,7 @@
             @include($partialViews['footer'])
         </div>
 
+        @include('themes.main.partials.back-to-top')
         @livewireScripts
     </body>
 </html>

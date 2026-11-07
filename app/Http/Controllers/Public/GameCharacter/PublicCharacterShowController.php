@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Public\GameCharacter;
 
+use App\Application\GameCharacter\PublicCharacterConfiguration;
 use App\Application\GameCharacter\PublicCharacterPresentation;
 use App\Application\GameCharacter\ShowPublicCharacter;
 use App\Application\Localization\PublicLocalizationViewData;
@@ -22,9 +23,11 @@ final class PublicCharacterShowController extends PublicThemeController
         ShowPublicCharacter $showCharacter,
         PublicCharacterPresentation $presentation,
         PublicLocalizationViewData $localizationViewData,
+        PublicCharacterConfiguration $configuration,
     ): View {
         $character = $showCharacter->find($characterName);
-        $publicLocalization = $localizationViewData->forRequest($request, app()->getLocale());
+        $locale = app()->getLocale();
+        $publicLocalization = $localizationViewData->forRequest($request, $locale);
         $publicLocalization['seo_title'] = $character->name;
 
         return $this->renderThemePage($themeViews, 'characters.show', [
@@ -32,6 +35,9 @@ final class PublicCharacterShowController extends PublicThemeController
             'sexLabel' => $presentation->sexLabel($character->sexKey),
             'vocationLabel' => $presentation->vocationLabel($character->vocationName),
             'lastLoginLabel' => $presentation->lastLoginLabel($character->lastLoginAt),
+            'experienceLabel' => $presentation->experienceLabel($character->experience, $locale),
+            'profileSections' => $configuration->profileSections(),
+            'prioritizeMainContent' => true,
             'publicLocalization' => $publicLocalization,
             'backUrl' => $this->backUrl(
                 $request,

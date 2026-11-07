@@ -1,4 +1,5 @@
 import { highscoreLocaleTarget } from './highscore-locale-target.js';
+import './public-navigation.js';
 
 window.highscoreLocaleTarget = (target) => highscoreLocaleTarget(target, window.location.href);
 

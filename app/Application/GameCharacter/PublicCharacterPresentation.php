@@ -29,4 +29,16 @@ final readonly class PublicCharacterPresentation
     {
         return $lastLoginAt?->format('Y-m-d H:i') ?? __('Never');
     }
+
+    /** Group a potentially unsigned 64-bit experience value without converting it to an int or float. */
+    public function experienceLabel(string $experience, string $locale): string
+    {
+        $separator = match ($locale) {
+            'pl' => "\u{202F}",
+            'br' => '.',
+            default => ',',
+        };
+
+        return preg_replace('/\B(?=(?:[0-9]{3})+$)/', $separator, $experience) ?? $experience;
+    }
 }

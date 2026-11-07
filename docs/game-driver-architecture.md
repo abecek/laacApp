@@ -140,7 +140,7 @@ defaults to false and does not stop collection. Older snapshots are not backfill
 
 ## Public Character Reads
 
-The public character catalog reads only the published `app.game_characters` projection. It never opens the game
+The public character catalog reads published projections from the app database. It never opens the game
 connection. Search is a literal, normalized name-prefix query bounded to 20 results per page by default. The composite
 `server_key`, source-availability, and normalized-name index keeps the query selective for the expected tens of
 thousands of rows without a separate search engine.
@@ -152,6 +152,16 @@ reconstruction state do not decide whether game-owned character data is public. 
 
 The Nekiro reader also normalizes `players.sex` value `0` to `female` and `1` to `male`. A zero login timestamp becomes
 `null` in the read model and is presented publicly as "never logged in" rather than as unknown data.
+
+The character profile places current status, level, and vocation in its heading, followed by details, skills,
+and recent deaths. Skills come from `app.game_character_skills` in the compatible profile's catalog order.
+Only observed values are shown, including zero. Rank filters, the highscore cap, and raw skill progress do not
+affect the profile. The layout puts character content before sidebars on small screens.
+
+Guild and house fields show an unavailable state until a public read model supplies their details.
+Outfit and equipment slots are independently gated by `GAME_CHARACTER_SHOW_OUTFIT` and
+`GAME_CHARACTER_SHOW_EQUIPMENT`. Both default to false. Enabled sections without data show an unavailable message.
+Enabling them does not start synchronization; there is no outfit, equipment, guild, or house data provider yet.
 
 For this profile, the package resolves numeric `players.vocation` values through the deployment-owned private
 `vocations.xml`. The read model retains the source key, a public name, and the transitive `fromvoc` root used as the

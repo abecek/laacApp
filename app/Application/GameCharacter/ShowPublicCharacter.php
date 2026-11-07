@@ -17,6 +17,7 @@ final readonly class ShowPublicCharacter
         private PublicCharacterEligibility $eligibility,
         private ReadPublicOnlineSnapshot $online,
         private ReadPublicCharacterDeaths $deaths,
+        private ReadPublicCharacterSkills $skills,
     ) {}
 
     /** Find one eligible character without revealing why another source row is unavailable.
@@ -59,6 +60,7 @@ final readonly class ShowPublicCharacter
             $character->last_logout_at,
             $this->online->status($character->external_character_id),
             $this->deaths->forCharacter($character->external_character_id),
+            $this->skills->forCharacter($character),
         );
     }
 }

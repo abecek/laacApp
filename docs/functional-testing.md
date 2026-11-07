@@ -1,5 +1,54 @@
 # Functional Testing Scenarios
 
+## Character creation configuration diagnostics
+
+1. Open **System Status → Game accounts → Character creation** as a super admin. Confirm enablement matches
+   `GAME_CHARACTER_CREATION_ENABLED`, and source mode/starter count match the active configuration.
+2. Keep creation disabled with a valid JSON catalog. Local checks should pass independently of enablement and show
+   **TFS not tested**. Opening the page must not connect to TFS, even when it is unavailable.
+3. Use a missing JSON path, malformed JSON, empty catalog, missing position or invalid equipment. Confirm
+   **requires attention** and safe configuration guidance; restore the operator configuration afterward.
+4. Click **Validate TFS configuration**. JSON starters require existing source towns; database starters also require
+   existing sample players and valid equipment. No new player/equipment rows should appear. Repeat immediately to
+   verify the cooldown. Remote failures must not expose credentials or raw SQL.
+5. As a non-super admin with `system.status.view`, confirm local diagnostics remain visible but the remote action is
+   unavailable. Recheck after corrections and test actual creation separately on the test server.
+
+## Character creation and visibility
+
+Configure forbidden fragments (e.g. `['god', 'tutor']`): `God Piotrek`, `GOD Piotrek`, `Tutor Piotr` and `Verygodlike`
+must fail without a source write or journal row. Set `[]` and confirm an otherwise valid name is accepted; reserved
+route names must still fail. Verify custom terms appear in the browser exclusions and malformed lists appear in
+System Status. On My Account, creation belongs below the list at the right, including the zero-character case.
+Open each row's action button with mouse/keyboard, then close with Escape or an outside click. Delete must be disabled
+and show an unavailable message. Check four columns at mobile widths and the form's standard Back link in EN/PL/BR.
+
+Set `name_minimum_letters`/`name_maximum_length` in `config/game-character-creation.php` and refresh configuration.
+Verify the hint and HTML limits follow the settings, and forged submissions still fail backend validation. With
+defaults, accept `Abcd`, `Sir Aldor` and five three-letter words; reject `AA BB C D`, six words, double spaces,
+digits, punctuation and invisible whitespace. Edge ASCII spaces must be trimmed before storing the name; submitting
+the same request with/without those edge spaces must not create another character. Test blur and Enter trimming.
+
+Verify the Rook-only catalog auto-selects its single starter without a profession selector. Publish the four-vocation
+example and select its path in a disposable setup: four radio choices must appear in configured order, with no promoted
+or XML-only professions added automatically. Switching choices must update only the selected description/image;
+test the same behavior with multiple configured database samples. Sex also uses radio buttons.
+Add a local 64×64 `img_src`, then omit it: verify image and theme fallback respectively. HTML in descriptions must
+render as text; unsafe image URLs and malformed metadata must fail configuration validation. Check EN/PL/BR, keyboard
+radio navigation, visible focus, touch targets and narrow mobile widths without horizontal overflow.
+The four-vocation example must create level-8 characters with 4200 experience, 185 HP, 35 MP, magic level 0 and skills 10;
+its equipment is empty until configured. Restore the operator's original active catalog after testing.
+
+See [setup and failure semantics](character-creation.md). With disposable accounts/templates, test JSON/database
+modes, both sexes, Rook/custom vocations, nested equipment, explicit town/spawn and permitted storage/spells.
+After success check TFS and My Account immediately without bulk sync. Double-submit and simulate source/local
+failures: confirmed writes retry sync only; unknown commits require review, never a blind insert. Test unverified,
+suspended and banned users, including a TFS-only ban and a stale open form.
+
+Hide a character in admin and check search, profile, rankings, online lists/counts and death names; the owner/admin
+still see it. Run bulk/account sync and verify the override persists. Test staff-account hidden defaults, ordinary
+Tutor defaults, individual overrides, the user-grid filter, dedicated permission and the visibility audit row.
+
 This document tracks manual functional scenarios that require controlled infrastructure failures or behavior that is
 more useful to verify through the browser than through the normal automated suite. Run these scenarios only in a local
 development environment.
@@ -313,7 +362,7 @@ resulting TFS hash.
 
 Finally set `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=false`, clear configuration, and register another disposable account.
 Its link and native engine hash should be active immediately, while normal LAAC email verification remains required for
-portal login and future character creation.
+portal login and character creation.
 
 ### GA-13. Reconstruction import and classification
 

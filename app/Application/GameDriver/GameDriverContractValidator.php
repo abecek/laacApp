@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\GameDriver;
 
 use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface;
+use App\Application\GameDriver\Contracts\GameCharacterCreatorInterface;
 use App\Application\GameDriver\Contracts\GameCharacterDeltaReaderInterface;
 use App\Application\GameDriver\Contracts\GameDeathSnapshotReaderInterface;
 use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface;
@@ -53,6 +54,9 @@ final class GameDriverContractValidator
             GameDeathSnapshotReaderInterface::class,
         );
         $this->accountContracts->validate($driver);
+        $this->capabilityMatchesInterface(
+            $driver, GameDriverCapability::CharacterCreate, GameCharacterCreatorInterface::class,
+        );
         $this->capabilityMatchesInterface(
             $driver, GameDriverCapability::AccountBanManagement, GameBanSourceInterface::class,
         );

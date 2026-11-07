@@ -1,5 +1,11 @@
 # Game Driver Architecture
 
+Character creation is exposed by `GameCharacterCreatorInterface` and `characters.create`. Nekiro supports trusted
+database samples and private JSON templates through replaceable package/profile contracts. A durable LAAC journal
+separates confirmed source creation from account-scoped publication and prevents blind retries after unknown commits.
+`public_visible` is LAAC-owned and survives source upserts; profile defaults are applied only once. See
+[Character creation](character-creation.md) for configuration, boundaries, source schema assumptions and recovery.
+
 LAAC separates database transport from game-engine integration. `GameDatabase` configures and tests the direct or SSH-
 forwarded connection. `GameDriver` understands a supported schema, maps engine rows to canonical LAAC data, and declares
 only the operations that it can perform safely.

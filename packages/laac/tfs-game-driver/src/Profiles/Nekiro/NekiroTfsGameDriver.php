@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace Laac\TfsGameDriver\Profiles\Nekiro;
 
-use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface as BulkReader;
+use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface as Bulk;
+use App\Application\GameDriver\Contracts\GameCharacterCreationDiagnosticsInterface as Checks;
+use App\Application\GameDriver\Contracts\GameCharacterCreatorInterface as Creates;
 use App\Application\GameDriver\Contracts\GameDeathSnapshotReaderInterface as Deaths;
 use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface as Online;
 use App\Application\GameDriver\Contracts\GameVocationCatalogInterface as Catalog;
+use App\Application\GameDriver\Data\CharacterCreationDiagnosticData;
 use App\Application\GameDriver\Data\GameCharacterBatchData;
+use App\Application\GameDriver\Data\GameCharacterData;
 use App\Application\GameDriver\Data\GameCharacterDeathData;
+use App\Application\GameDriver\Data\GameCharacterTemplateData;
 use App\Application\GameDriver\Data\GameOnlineBatchData;
 use App\Application\GameDriver\Data\GameSchemaValidationResultData;
 use App\Application\GameDriver\Data\GameSyncCursorData;
@@ -25,6 +30,9 @@ use App\Domain\GameDriver\GameDriverDescriptor;
 use App\Domain\GameDriver\GameDriverFailureCategory;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\QueryException;
+use JsonException;
+use Laac\TfsGameDriver\Contracts\TfsCharacterCreationValidatorInterface;
+use Laac\TfsGameDriver\Contracts\TfsCharacterCreatorInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSkillProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsPublicVocationPolicyInterface;
@@ -32,9 +40,10 @@ use Laac\TfsGameDriver\TfsAccountIdentityPolicy;
 use Laac\TfsGameDriver\TfsAccountImportReader;
 use Laac\TfsGameDriver\TfsAccountSchemaProfile;
 use Laac\TfsGameDriver\TfsCharacterBulkReader;
-use Laac\TfsGameDriver\TfsGameDriver;
+use Laac\TfsGameDriver\TfsGameDriver as Driver;
 use Laac\TfsGameDriver\TfsWriteFailureClassifier;
 use PDOException;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -44,7 +53,7 @@ use Throwable;
  * @SuppressWarnings("PHPMD.StaticAccess")
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
  */
-final readonly class NekiroTfsGameDriver extends TfsGameDriver implements Bans, BulkReader, Catalog, Deaths, Online
+final readonly class NekiroTfsGameDriver extends Driver implements Bans, Bulk, Catalog, Checks, Creates, Deaths, Online
 {
     /**
      * Explicit profile composition keeps schema, vocation, skill, and reader contracts replaceable.
@@ -65,6 +74,8 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements Bans, 
         ?TfsAccountSchemaProfile $accountSchema = null,
         private NekiroTfsDeathSnapshotReader $deathReader = new NekiroTfsDeathSnapshotReader,
         private NekiroAccountBans $bans = new NekiroAccountBans,
+        private ?TfsCharacterCreatorInterface $characterCreator = null,
+        private ?TfsCharacterCreationValidatorInterface $creationValidator = null,
     ) {
         parent::__construct(
             $configuredProfile, $container, $failureClassifier, $importReader, $identityPolicy, $accountSchema,
@@ -134,8 +145,73 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements Bans, 
                 GameDriverCapability::OnlineSnapshotRead,
                 GameDriverCapability::DeathSnapshotRead,
                 GameDriverCapability::AccountBanManagement,
+                GameDriverCapability::CharacterCreate,
             ],
         );
+    }
+
+    /**
+     * @return array<string, GameCharacterTemplateData> Operator-approved starters, without source reads/private paths.
+     *
+     * @throws JsonException If the private template document is malformed.
+     * @throws RuntimeException If configured starter definitions or presentation are invalid.
+     */
+    public function characterTemplates(): array
+    {
+        return $this->characterCreator?->choices() ?? [];
+    }
+
+    /**
+     * Inspect profile-owned creation settings; only an explicit probe opens the runtime connection, read-only.
+     *
+     * @throws RuntimeException If the runtime source connection cannot be inspected.
+     *
+     * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
+     */
+    public function characterCreationDiagnostic(bool $checkDatabase = false): CharacterCreationDiagnosticData
+    {
+        if ($this->creationValidator === null) {
+            return new CharacterCreationDiagnosticData('unavailable', 0, [
+                'The configured custom character creator does not provide configuration diagnostics.',
+            ]);
+        }
+
+        return $this->creationValidator->inspect($checkDatabase ? $this->runtimeConnection() : null);
+    }
+
+    /** @throws RuntimeException If configured source creation cannot be confirmed. */
+    public function createCharacter(string $accountId, string $accountName, string $email,
+        string $name, int $sex, string $template, int $maximum): string
+    {
+        if ($this->characterCreator === null) {
+            throw new RuntimeException('Character creation is not configured.');
+        }
+
+        return $this->characterCreator->create($this->runtimeConnection(), $accountId, $accountName, $email,
+            $name, $sex, $template, $maximum);
+    }
+
+    /**
+     * Read only the linked account; never use a global bulk cursor or silently truncate it.
+     *
+     * @return list<GameCharacterData>
+     *
+     * @throws RuntimeException If the complete source snapshot cannot be read.
+     */
+    public function readAccountCharacters(string $accountId): array
+    {
+        $items = [];
+        $cursor = null;
+        do {
+            $batch = $this->characterReader->read($this->readConnection(), $cursor, 500, $accountId);
+            $items = [...$items, ...$batch->characters];
+            $cursor = $batch->nextCursor;
+            if (count($items) > 10_000) {
+                throw new RuntimeException('The account character snapshot exceeds its safety bound.');
+            }
+        } while (! $batch->complete);
+
+        return $items;
     }
 
     /** Expose the active profile's configured mappings without opening a source connection. */

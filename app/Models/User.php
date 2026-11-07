@@ -20,12 +20,14 @@ use App\Models\GameAccount\GameAccountOperation;
 use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\GameBan\GameAccountBanControl;
 use App\Models\GameBan\GameAccountBanOperation;
+use App\Models\GameDriver\GameCharacter;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketAttachment;
 use App\Models\Support\SupportTicketMessage;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -125,6 +127,20 @@ class User extends Authenticatable
     public function loginEvents(): HasMany
     {
         return $this->hasMany(UserLoginEvent::class);
+    }
+
+    /**
+     * Match source ownership by account and scope, not a coincidentally equal account ID.
+     *
+     * @return HasManyThrough<GameCharacter, UserGameAccountLink, $this>
+     */
+    public function gameCharacters(): HasManyThrough
+    {
+        return $this->hasManyThrough(GameCharacter::class, UserGameAccountLink::class,
+            'user_id', 'external_account_id', 'id', 'external_account_id')
+            ->whereColumn('game_characters.server_key', 'user_game_account_links.server_key')
+            ->whereColumn('game_characters.driver_key', 'user_game_account_links.driver_key')
+            ->whereColumn('game_characters.driver_profile', 'user_game_account_links.driver_profile');
     }
 
     /**

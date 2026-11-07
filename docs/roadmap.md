@@ -59,8 +59,8 @@ independent display flags and show an unavailable message when enabled without d
 ### 10.2.5.3 — Game Account Dashboard
 
 The private account dashboard shows compatible game-account links and owned characters from LAAC projections.
-Existing character rows do not depend on a bulk sync checkpoint to appear. Character creation is a separate
-write workflow that must publish the confirmed character to the local projection.
+Existing character rows do not depend on a bulk sync checkpoint to appear. Runtime creation publishes a confirmed
+character through an immediate account snapshot; see [Character creation](character-creation.md).
 
 ### 10.2.5.4 — Game Account Bans
 
@@ -77,9 +77,16 @@ only into a private ban-information view. Engine-side kicking of already-online 
 Ban impositions, shortenings, and early lifts use a durable private email outbox and queued delivery, including first observations
 of linked external bans. Repeated synchronization does not repeat notices; ordinary expiry sends no mail.
 
+### 10.2.6 — Runtime Character Creation and Public Visibility
+
+Delivered: verified active users can create characters through profile-owned database/JSON templates with starter
+equipment, explicit spawn/town and optional initial storage/spells. Confirmed writes trigger an immediate account
+snapshot; durable intents prevent unsafe insert retries. Admin per-character visibility is audited and survives sync.
+See [Character creation](character-creation.md) for activation, profile extension points and recovery requirements.
+
 ## Upcoming Work
 
-### 10.2.6 — Guild Read Model and Public Catalog
+### 10.2.7 — Guild Read Model and Public Catalog
 
 Inventory guilds, ranks, leaders, and membership, then publish a local read-only guild catalog and detail pages.
 Character profiles can display public guild membership. Guild creation and membership management require separate

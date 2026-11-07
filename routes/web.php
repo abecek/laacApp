@@ -21,6 +21,7 @@ use App\Http\Controllers\Public\Account\PublicAccountSupportCreateController;
 use App\Http\Controllers\Public\Account\PublicAccountSupportIndexController;
 use App\Http\Controllers\Public\Account\PublicAccountSupportShowController;
 use App\Http\Controllers\Public\Account\PublicAgreementPreferenceController;
+use App\Http\Controllers\Public\Account\PublicCharacterCreateController;
 use App\Http\Controllers\Public\Account\PublicPasswordChangeController;
 use App\Http\Controllers\Public\Account\PublicPasswordChangeShowController;
 use App\Http\Controllers\Public\Account\PublicRecoveryKeyChangeReportController;
@@ -229,6 +230,9 @@ $registerPublicRoutes = static function (): void {
     Route::get('/account/two-factor', PublicTwoFactorSetupController::class)
         ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
         ->name('account.two-factor.setup');
+    Route::get('/account/characters/create', PublicCharacterCreateController::class)
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
+        ->name('account.characters.create');
     Route::get('/account', PublicAccountDashboardController::class)
         ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.dashboard');

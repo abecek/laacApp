@@ -6,6 +6,7 @@ namespace Laac\TfsGameDriver;
 
 use App\Application\GameDriver\Data\GameCharacterData;
 use DateTimeImmutable;
+use Laac\TfsGameDriver\Contracts\TfsAccountVisibilityProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsPublicVocationPolicyInterface;
 
@@ -37,6 +38,8 @@ final readonly class TfsCharacterRowMapper
             vocationGroupKey: $vocation->groupKey,
             vocationGroupName: $vocation->groupName,
             skills: $skills,
+            defaultPublicVisible: ! ($this->schema instanceof TfsAccountVisibilityProfileInterface)
+                || $this->schema->publicAccountType((int) ($row->account_type ?? 1)),
         );
     }
 

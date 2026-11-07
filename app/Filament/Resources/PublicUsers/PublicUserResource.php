@@ -15,6 +15,7 @@ use App\Filament\Resources\PublicUsers\Pages\ViewPublicUser;
 use App\Filament\Resources\PublicUsers\RelationManagers\CurrentGameBanRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\EmailChangeHistoryRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\GameBanHistoryRelationManager;
+use App\Filament\Resources\PublicUsers\RelationManagers\GameCharactersRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\LoginEventsRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\RecoveryKeyChangeRequestsRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\SupportTicketsRelationManager;
@@ -101,6 +102,13 @@ class PublicUserResource extends Resource
                     ->sortable(),
             ])
             ->filters([
+                TernaryFilter::make('hidden_characters')->label('Has non-public characters')
+                    ->queries(
+                        true: fn (Builder $query): Builder => $query->whereHas('gameCharacters',
+                            fn (Builder $characters): Builder => $characters->where('public_visible', false)),
+                        false: fn (Builder $query): Builder => $query->whereDoesntHave('gameCharacters',
+                            fn (Builder $characters): Builder => $characters->where('public_visible', false)),
+                    ),
                 SelectFilter::make('status')
                     ->options(self::statusOptions()),
                 SelectFilter::make('country_code')
@@ -251,6 +259,7 @@ class PublicUserResource extends Resource
                 CurrentGameBanRelationManager::class,
                 GameBanHistoryRelationManager::class,
             ]),
+            GameCharactersRelationManager::class,
         ];
     }
 

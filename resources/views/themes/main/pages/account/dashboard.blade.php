@@ -16,6 +16,11 @@
 @endphp
 
 <section class="space-y-6">
+    @if (session('status'))
+        <p role="status" class="rounded border border-emerald-700 bg-emerald-950/40 p-4 text-emerald-200">
+            {{ session('status') }}
+        </p>
+    @endif
     @include('themes.main.partials.content.section-header', [
         'eyebrow' => __('Account'),
         'title' => __('My Account'),

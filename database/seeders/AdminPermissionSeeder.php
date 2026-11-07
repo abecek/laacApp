@@ -35,6 +35,11 @@ class AdminPermissionSeeder extends Seeder
     {
         return [
             [
+                'key' => AdminPermissionKey::GameCharactersVisibilityManage->value,
+                'name' => 'Manage character public visibility',
+                'description' => 'Allows changing LAAC public visibility without editing game-owned character data.',
+            ],
+            [
                 'key' => AdminPermissionKey::AdminAccess->value,
                 'name' => 'Admin panel access',
                 'description' => 'Allows an active admin identity to authenticate into the Filament panel.',

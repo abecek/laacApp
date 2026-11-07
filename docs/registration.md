@@ -183,8 +183,10 @@ confirmation or a later authenticated retry, used only for that request, and nev
 See
 [Game account integration](game-account-integration.md) for configuration, transaction limits, and failure behavior.
 
+Character creation runs separately from registration through the configured profile's database/JSON starter templates.
+See [Character creation](character-creation.md).
+
 ## Not Implemented Yet
 
 - CAPTCHA provider integration; Turnstile is implemented separately through the shared human-challenge boundary
 - full recovery-key account recovery beyond emergency email change
-- character creation; bulk character read-model synchronization is implemented separately from registration

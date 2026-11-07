@@ -161,6 +161,7 @@ final readonly class DatabaseGameCharacterProjectionWriter implements GameCharac
             'sex_key' => $character->sexKey,
             'visible' => $character->visible,
             'privileged' => $character->privileged,
+            'initial_public_visible' => $character->defaultPublicVisible && ! $character->privileged,
             'last_login_at' => $this->databaseDate($character->lastLoginAt),
             'last_logout_at' => $this->databaseDate($character->lastLogoutAt),
             'created_at' => $timestamp,
@@ -196,6 +197,17 @@ final readonly class DatabaseGameCharacterProjectionWriter implements GameCharac
             ->where('sync_run_id', $context->runId)
             ->orderBy('id')
             ->chunkById(500, function (Collection $stagingRows) use ($context): void {
+                $initial = $this->connection()->table('game_characters')->where('server_key', $context->serverKey)
+                    ->whereIn('external_character_id', $stagingRows->pluck('external_character_id')->all())
+                    ->where('public_visibility_initialized', false);
+                $hidden = $stagingRows->filter(fn (object $row): bool => ! $row->initial_public_visible)
+                    ->pluck('external_character_id')->all();
+                (clone $initial)->whereIn('external_character_id', $hidden)->update([
+                    'public_visible' => false, 'public_visibility_initialized' => true,
+                ]);
+                (clone $initial)->whereNotIn('external_character_id', $hidden)->update([
+                    'public_visible' => true, 'public_visibility_initialized' => true,
+                ]);
                 $rows = $stagingRows->map(function (object $staged) use ($context): array {
                     $row = [];
 
@@ -204,6 +216,8 @@ final readonly class DatabaseGameCharacterProjectionWriter implements GameCharac
                     }
 
                     $row['source_missing_at'] = null;
+                    $row['public_visible'] = (bool) $staged->initial_public_visible;
+                    $row['public_visibility_initialized'] = true;
                     $row['last_sync_run_id'] = $context->runId;
                     $row['created_at'] = $staged->created_at;
                     $row['updated_at'] = now()->format('Y-m-d H:i:s');

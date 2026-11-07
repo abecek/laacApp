@@ -1,0 +1,65 @@
+{
+    "version": 1,
+    "templates": {
+        "knight": {
+            "label": "Knight",
+            "description": "A resilient melee fighter who relies on weapons, armor and close combat.",
+            "img_src": null,
+            "player": {
+                "level": 8, "vocation": 4, "experience": "4200",
+                "health": 185, "healthmax": 185, "mana": 35, "manamax": 35,
+                "maglevel": 0,
+                "skill_fist": 10, "skill_club": 10, "skill_sword": 10, "skill_axe": 10,
+                "skill_dist": 10, "skill_shielding": 10, "skill_fishing": 10,
+                "town_id": 1, "posx": 100, "posy": 100, "posz": 7
+            },
+            "items": [],
+            "storage": {}, "spells": []
+        },
+        "paladin": {
+            "label": "Paladin",
+            "description": "A versatile ranged fighter who combines distance weapons with supportive magic.",
+            "img_src": null,
+            "player": {
+                "level": 8, "vocation": 3, "experience": "4200",
+                "health": 185, "healthmax": 185, "mana": 35, "manamax": 35,
+                "maglevel": 0,
+                "skill_fist": 10, "skill_club": 10, "skill_sword": 10, "skill_axe": 10,
+                "skill_dist": 10, "skill_shielding": 10, "skill_fishing": 10,
+                "town_id": 1, "posx": 100, "posy": 100, "posz": 7
+            },
+            "items": [],
+            "storage": {}, "spells": []
+        },
+        "druid": {
+            "label": "Druid",
+            "description": "A spellcaster who combines nature's destructive power with healing and support.",
+            "img_src": null,
+            "player": {
+                "level": 8, "vocation": 2, "experience": "4200",
+                "health": 185, "healthmax": 185, "mana": 35, "manamax": 35,
+                "maglevel": 0,
+                "skill_fist": 10, "skill_club": 10, "skill_sword": 10, "skill_axe": 10,
+                "skill_dist": 10, "skill_shielding": 10, "skill_fishing": 10,
+                "town_id": 1, "posx": 100, "posy": 100, "posz": 7
+            },
+            "items": [],
+            "storage": {}, "spells": []
+        },
+        "sorcerer": {
+            "label": "Sorcerer",
+            "description": "An offensive spellcaster who specializes in powerful elemental magic.",
+            "img_src": null,
+            "player": {
+                "level": 8, "vocation": 1, "experience": "4200",
+                "health": 185, "healthmax": 185, "mana": 35, "manamax": 35,
+                "maglevel": 0,
+                "skill_fist": 10, "skill_club": 10, "skill_sword": 10, "skill_axe": 10,
+                "skill_dist": 10, "skill_shielding": 10, "skill_fishing": 10,
+                "town_id": 1, "posx": 100, "posy": 100, "posz": 7
+            },
+            "items": [],
+            "storage": {}, "spells": []
+        }
+    }
+}

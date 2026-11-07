@@ -56,15 +56,19 @@
                 <div class="rounded border border-stone-700 bg-stone-950/50">
                     <table aria-labelledby="owned-characters-title" class="w-full table-fixed text-left text-sm">
                         <colgroup>
-                            <col class="w-[42%]">
-                            <col class="w-[39%]">
-                            <col class="w-[19%]">
+                            <col class="w-[35%] @md:w-[42%]">
+                            <col>
+                            <col class="w-12 @md:w-16">
+                            <col class="w-12 @md:w-14">
                         </colgroup>
                         <thead class="border-b border-stone-700 text-xs text-stone-400">
                             <tr>
                                 <th scope="col" class="px-2 py-2 wrap-anywhere @md:px-3">{{ __('Character') }}</th>
                                 <th scope="col" class="px-2 py-2 wrap-anywhere @md:px-3">{{ __('Vocation') }}</th>
                                 <th scope="col" class="px-2 py-2 text-right wrap-anywhere @md:px-3">{{ __('Level') }}</th>
+                                <th scope="col" class="py-2 text-center">
+                                    <span class="sr-only">{{ __('Actions') }}</span>
+                                </th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-stone-700">
@@ -87,10 +91,49 @@
                                     </td>
                                     <td class="px-2 py-3 text-right font-medium wrap-anywhere text-amber-200
                                         tabular-nums @md:px-3">{{ $character->level }}</td>
+                                    <td class="py-1 text-right">
+                                        <details name="owned-character-actions" class="relative" x-data
+                                            x-on:click.outside="$el.open = false"
+                                            x-on:keydown.escape.stop="$el.open = false; $el.querySelector('summary').focus()">
+                                            <summary class="mx-auto grid size-11 cursor-pointer list-none place-items-center
+                                                rounded text-stone-400 transition hover:bg-stone-800 hover:text-amber-200
+                                                focus-visible:outline-2 focus-visible:outline-amber-400
+                                                [&::-webkit-details-marker]:hidden"
+                                                aria-label="{{ __('Actions for :character', ['character' => $character->name]) }}">
+                                                <svg class="size-5" aria-hidden="true" viewBox="0 0 24 24" fill="none"
+                                                    stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                                                    <path d="M5 6h14M5 12h14M5 18h14" />
+                                                </svg>
+                                            </summary>
+                                            <div class="absolute right-0 z-20 mt-1 w-44 rounded-lg border
+                                                border-stone-600 bg-stone-950 p-2 text-left shadow-lg shadow-black/40">
+                                                {{-- TODO: Add an authorized runtime character-deletion flow. --}}
+                                                <button type="button" disabled class="flex min-h-11 w-full items-center
+                                                    rounded px-3 py-2 text-sm text-red-300/60 disabled:cursor-not-allowed"
+                                                    aria-describedby="character-delete-help-{{ $loop->index }}">
+                                                    {{ __('Delete') }}
+                                                </button>
+                                                <p id="character-delete-help-{{ $loop->index }}"
+                                                    class="px-3 pb-2 text-xs leading-5 text-stone-400">
+                                                    {{ __('Not available yet') }}
+                                                </p>
+                                            </div>
+                                        </details>
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+            @endif
+            @if ($canCreateCharacter ?? false)
+                <div class="flex justify-end">
+                    <a href="{{ public_route('account.characters.create') }}"
+                        class="inline-flex min-h-11 items-center justify-center rounded border border-amber-500/50
+                            bg-amber-950/30 px-4 py-2 text-sm font-semibold text-amber-200 hover:border-amber-300
+                            focus-visible:outline-2 focus-visible:outline-amber-300">
+                        {{ __('Create character') }}
+                    </a>
                 </div>
             @endif
         </section>

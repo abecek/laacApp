@@ -17,7 +17,8 @@ engine profile may omit unsupported fields, but it must not silently reverse own
 | Account name | LAAC workflow | Registration provisions the supported game profile synchronously |
 | Account email | LAAC workflow | Confirmed changes update a linked profile with email capability |
 | Account password | LAAC workflow | LAAC and engine hashes are derived during the live request; plaintext is never persisted |
-| Character creation/deletion | LAAC workflow | Explicit future capability; configurable deletion quarantine |
+| Character creation | LAAC runtime workflow | Profile-owned templates; TFS write followed by account snapshot |
+| Character deletion | Future LAAC workflow | Configurable deletion quarantine; not implemented |
 | Premium entitlement | LAAC commerce workflow | Future synchronous, idempotent projection to the game account |
 | Portal TOTP | LAAC `app` database | Portal authentication only |
 | Game-client 2FA | Future capability | Requires compatible engine/client; independent of portal TOTP |

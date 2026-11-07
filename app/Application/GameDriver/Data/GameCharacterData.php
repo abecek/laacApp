@@ -33,5 +33,6 @@ final readonly class GameCharacterData
         public ?string $vocationGroupKey = null,
         public ?string $vocationGroupName = null,
         public ?array $skills = null,
+        public bool $defaultPublicVisible = true,
     ) {}
 }

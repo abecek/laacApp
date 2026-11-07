@@ -9,6 +9,7 @@ use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Auth\AdminTwoFactorConfiguration;
 use App\Application\Auth\PublicTwoFactorConfiguration;
 use App\Application\GameAccount\GameAccountConfiguration;
+use App\Application\GameCharacter\ReadCharacterCreationConfiguration;
 use App\Application\GameDatabase\Data\GameDatabaseTestResult;
 use App\Application\GameDatabase\GameDatabaseConnectionConfiguration;
 use App\Application\GameDatabase\RunAdminGameDatabaseDiagnostic;
@@ -23,6 +24,7 @@ use App\Domain\GameDatabase\GameDatabaseTestStatus;
 use App\Domain\GameDatabase\GameDatabaseTransport;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverFailureCategory;
+use App\Filament\Pages\Sections\CharacterCreationStatusSection;
 use App\Models\AdminUser;
 use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\User;
@@ -33,9 +35,11 @@ use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Contracts\Container\CircularDependencyException;
 use InvalidArgumentException;
+use Livewire\Attributes\Locked;
 use UnitEnum;
 
 /** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
@@ -50,6 +54,10 @@ class SystemStatus extends Page
     protected static string $routePath = '/system-status';
 
     protected ?string $heading = 'System Status';
+
+    /** @var array{enabled: bool, mode: string, templates: int, issues: list<string>, databaseChecked: bool}|null */
+    #[Locked]
+    public ?array $creationDiagnostic = null;
 
     /**
      * Only admins with the technical status permission may see this page.
@@ -105,6 +113,7 @@ class SystemStatus extends Page
                             ->badge()
                             ->color($gameAccountStatus['color']),
                         Text::make($gameAccountStatus['description']),
+                        app(CharacterCreationStatusSection::class)->make($this, $this->currentAdminIsSuperAdmin()),
                     ]),
                 Section::make('Admin two-factor authentication')
                     ->schema([
@@ -122,7 +131,8 @@ class SystemStatus extends Page
                             ->color($lookupIsReady ? 'success' : 'danger'),
                         Text::make($lookupIsReady
                             ? 'Recovery-key generation, change, and use are available.'
-                            : 'Recovery-key generation, change, and use are unavailable until the lookup secret is configured in .env and the configuration cache is rebuilt.'),
+                            : 'Recovery-key generation, change, and use are unavailable until the lookup secret is '
+                                .'configured in .env and the configuration cache is rebuilt.'),
                     ]),
                 Section::make('Public-user two-factor authentication')
                     ->schema([
@@ -132,6 +142,19 @@ class SystemStatus extends Page
                         Text::make($publicMfaStatus['description']),
                     ]),
             ]);
+    }
+
+    /**
+     * Delegate explicit remote validation to the authorized application service and refresh displayed results.
+     *
+     * @throws AuthorizationException If a non-super admin invokes the probe directly.
+     */
+    public function validateCharacterCreation(): void
+    {
+        $this->creationDiagnostic = app(ReadCharacterCreationConfiguration::class)
+            ->testDatabase(app(AdminPermissionChecker::class)->currentAdminUser());
+        // Text components hold values, so rebuild the cached schema after the probe.
+        $this->cacheSchema('content');
     }
 
     /** @return array<Action> */
@@ -234,7 +257,8 @@ class SystemStatus extends Page
             return [
                 'label' => 'globally disabled',
                 'color' => 'warning',
-                'description' => 'Stored public-user TOTP enrollments are inactive and public logins use only passwords.',
+                'description' => 'Stored public-user TOTP enrollments are inactive '
+                    .'and public logins use only passwords.',
             ];
         }
 
@@ -273,7 +297,8 @@ class SystemStatus extends Page
             return [
                 'label' => 'misconfigured',
                 'color' => 'danger',
-                'description' => 'Game database operations are unavailable until the environment configuration is corrected.',
+                'description' => 'Game database operations are unavailable '
+                    .'until the environment configuration is corrected.',
             ];
         }
 
@@ -302,7 +327,8 @@ class SystemStatus extends Page
                 return [
                     'label' => 'globally disabled',
                     'color' => 'warning',
-                    'description' => 'No engine-specific driver is active and scheduled game-data reads remain disabled.',
+                    'description' => 'No engine-specific driver is active '
+                        .'and scheduled game-data reads remain disabled.',
                 ];
             }
 
@@ -381,7 +407,8 @@ class SystemStatus extends Page
             'label' => $requiresAttention === 0 ? 'enabled' : 'attention required',
             'color' => $requiresAttention === 0 ? 'success' : 'danger',
             'description' => sprintf(
-                '%d active; %d awaiting email verification; %d require reconciliation. Runtime writes use separate game DB credentials.',
+                '%d active; %d awaiting email verification; %d require reconciliation. '
+                    .'Runtime writes use separate game DB credentials.',
                 $active,
                 $pendingVerification,
                 $requiresAttention,
@@ -391,9 +418,7 @@ class SystemStatus extends Page
 
     private function currentAdminIsSuperAdmin(): bool
     {
-        $adminUser = Filament::auth()->user();
-
-        return $adminUser instanceof AdminUser && $adminUser->isSuperAdmin();
+        return (bool) app(AdminPermissionChecker::class)->currentAdminUser()?->isSuperAdmin();
     }
 
     private function sshTunnelIsSelected(): bool

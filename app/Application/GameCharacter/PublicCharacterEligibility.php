@@ -27,6 +27,7 @@ final readonly class PublicCharacterEligibility
             ->select('game_characters.*')
             ->where('game_characters.server_key', $serverKey)
             ->where('game_characters.visible', true)
+            ->where('game_characters.public_visible', true)
             ->where('game_characters.privileged', false)
             ->whereNull('game_characters.source_missing_at');
     }

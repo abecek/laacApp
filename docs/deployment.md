@@ -1,5 +1,12 @@
 # Deployment Notes
 
+## Character creation and visibility
+
+Apply character visibility/creation-journal app migrations and rerun `AdminPermissionSeeder`. Publish the
+`tfs-character-creation` config, configure offline database samples or the private JSON file, verify spawns and starter
+equipment, then enable `GAME_CHARACTER_CREATION_ENABLED=true`. Review staff-account initial visibility before sync.
+See [Character creation](character-creation.md) for runtime grants, safe recovery, JSON format and read-only repair.
+
 ## Account-ban deployment
 
 The app-only historical-ban migration is required. Ban sync reads `account_ban_history` with `SELECT` privileges;

@@ -14,6 +14,16 @@ final class TfsGameDriverServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->mergeConfigFrom(__DIR__.'/../config/character-creation.php', 'tfs-character-creation');
+        $this->publishes([
+            __DIR__.'/../config/character-creation.php' => config_path('tfs-character-creation.php'),
+            __DIR__.'/../resources/character-templates.example.json' => storage_path(
+                'app/private/game-drivers/tfs/nekiro-1.5-8.6/character-templates.json',
+            ),
+            __DIR__.'/../resources/character-templates.four-vocations.example.json' => storage_path(
+                'app/private/game-drivers/tfs/nekiro-1.5-8.6/character-templates.four-vocations.json',
+            ),
+        ], 'tfs-character-creation');
         $this->app->singleton(TfsProfileRegistry::class);
     }
 

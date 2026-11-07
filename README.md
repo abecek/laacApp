@@ -5,6 +5,9 @@ Livewire, Filament, Tailwind CSS, MariaDB, Redis, and Mailpit.
 
 The current application includes:
 
+- runtime [character creation](docs/character-creation.md) from database/JSON templates with starter equipment,
+  account-scoped refresh, and per-character public visibility controls;
+
 - a public theme with homepage, news, changelog, registration, authentication, account, and support pages;
 - email verification, authenticated email change, password change/reset, required agreements, and optional agreement
   preferences;

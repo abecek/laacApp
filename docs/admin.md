@@ -1,5 +1,9 @@
 # Admin Panel and ACL
 
+Per-character public visibility is managed on **Public Users → View → Game Characters** with
+`game.characters.visibility.manage` plus `public.users.view`. The user grid supports **Has non-public characters**.
+Changes are audited locally and survive synchronization without editing TFS. See [Character creation](character-creation.md).
+
 The Filament admin foundation includes admin-user invitations, role/permission management, public-user inspection and
 moderation, support ticket administration, recovery-key change cancellation, manual public-account suspension, admin
 TOTP, localized content editing, safe game-database connection diagnostics, and dedicated game-account ban actions.
@@ -356,6 +360,13 @@ or raw exceptions. Each attempt creates a `game_database.ssh_tunnel.tested` or
 The separate Game Driver section reports the selected registry key, profile, API version, server key, and declared read
 capabilities. It shows disabled or invalid configuration prominently, but does not query the remote database during page
 rendering. Super admins and operators can run `game:driver:schema-check` explicitly when a real driver is configured.
+
+Under **Game accounts**, **Character creation** reports enabled/disabled state independently from starter configuration
+validity, selected mode, starter count and configuration issues. Rendering validates local configuration without
+connecting to TFS. **Validate TFS configuration** is restricted to active super admins, uses the creation runtime
+connection for read-only schema/sample/town checks and enforces a ten-second per-admin cooldown. It never writes test
+characters or locks source rows. Passing checks do not prove INSERT grants, transaction support, map spawns or engine
+item definitions. See [Character Creation](character-creation.md#configuration-diagnostics) for scope and limitations.
 
 ## Account Reconstructions
 

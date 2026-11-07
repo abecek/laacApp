@@ -4,15 +4,26 @@ declare(strict_types=1);
 
 namespace Laac\TfsGameDriver\Profiles\Nekiro;
 
-use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
+use Laac\TfsGameDriver\Contracts\TfsAccountVisibilityProfileInterface as AccountVisibility;
+use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface as CharacterSchema;
 
 /** Define the verified Nekiro 1.5/8.6 players schema and its public value semantics. */
-final readonly class NekiroTfsCharacterSchemaProfile implements TfsCharacterSchemaProfileInterface
+final readonly class NekiroTfsCharacterSchemaProfile implements AccountVisibility, CharacterSchema
 {
     public const string KEY = 'nekiro-1.5-8.6';
 
     /** Standard Nekiro groups without staff access. */
     public const array DEFAULT_PUBLIC_GROUP_IDS = [1, 2, 3];
+
+    public function accountTypeColumn(): string
+    {
+        return 'type';
+    }
+
+    public function publicAccountType(int $type): bool
+    {
+        return in_array($type, [1, 2, 3], true);
+    }
 
     public function requiredColumns(): array
     {

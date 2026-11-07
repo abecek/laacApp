@@ -76,7 +76,7 @@ class AdminPanelAccessTest extends TestCase
             ->assertOk();
     }
 
-    public function test_system_status_reports_misconfigured_recovery_key_lookup_without_exposing_validation_details(): void
+    public function test_system_status_reports_invalid_recovery_lookup_without_exposing_validation_details(): void
     {
         config()->set('accounts.recovery_key.lookup.current_key_id', 'private-key-id');
         config()->set('accounts.recovery_key.lookup.keys', '');
@@ -89,7 +89,8 @@ class AdminPanelAccessTest extends TestCase
             ->assertSee('Recovery-key lookup: misconfigured')
             ->assertSee('fi-color-danger', false)
             ->assertSee(
-                'Recovery-key generation, change, and use are unavailable until the lookup secret is configured in .env and the configuration cache is rebuilt.',
+                'Recovery-key generation, change, and use are unavailable until the lookup secret is '
+                    .'configured in .env and the configuration cache is rebuilt.',
             )
             ->assertDontSee('private-key-id')
             ->assertDontSee('ACCOUNTS_RECOVERY_KEY_LOOKUP_KEYS');
@@ -142,7 +143,10 @@ class AdminPanelAccessTest extends TestCase
 
         Livewire::test(SystemStatus::class)
             ->assertActionHidden('testGameDatabaseSshTunnel')
-            ->assertActionHidden('testGameDatabaseConnection');
+            ->assertActionHidden('testGameDatabaseConnection')
+            ->assertDontSee('Validate TFS configuration')
+            ->call('validateCharacterCreation')
+            ->assertForbidden();
     }
 
     public function test_admin_user_detail_displays_assigned_roles(): void

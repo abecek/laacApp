@@ -1,5 +1,26 @@
 # LAAC TFS Game Driver
 
+## Character creation
+
+The Nekiro profile implements `GameCharacterCreatorInterface` and `characters.create`. It composes a replaceable
+`TfsCharacterCreatorInterface` with profile-owned safe starting fields, database/JSON templates and equipment graph
+handling. Custom profile factories may supply the `creator` argument rather than edit core code. Publish
+`--tag=tfs-character-creation` and configure private templates before enabling the app feature. No arbitrary source
+player IDs/SQL are accepted from public forms. See [Character creation](../../../docs/character-creation.md) for the
+JSON example, binary attributes, source grants, account snapshots, visibility defaults and unknown-commit recovery.
+
+Two JSON catalogs are publishable: the default Rook example and `character-templates.four-vocations.example.json`
+(standard unpromoted Knight/Paladin/Druid/Sorcerer, level 8). The alternate catalog is installed beside the default;
+it becomes active only when selected by `json_path`. Town/spawn/equipment must be customized. Optional `description`
+and local public `img_src` work in JSON and database definitions. Public choices return `GameCharacterTemplateData`,
+not source rows; the form derives radio choices and a responsive 64×64 outfit/description preview from this metadata.
+
+System Status also uses `GameCharacterCreationDiagnosticsInterface` for local configuration checks and explicit
+read-only runtime probes. The package validator implements `TfsCharacterCreationValidatorInterface`, uses the same
+creation profile/equipment rules and never inserts test characters or locks samples. Custom creators require a
+matching validator; the default factory does not claim its built-in checks validate a replacement writer.
+See [configuration diagnostics](../../../docs/character-creation.md#configuration-diagnostics) for limitations.
+
 ## Account bans
 
 `GameBanSourceInterface::readAccountBanHistory()` reads bounded Nekiro `account_ban_history` rows and issuer names.

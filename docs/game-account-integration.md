@@ -51,13 +51,14 @@ the persisted link, never a matching name or email. Source-hidden, deleted, or m
 character gets a profile link only if its public name is unambiguous and the profile is accessible.
 
 The dashboard only reads LAAC. Locally published rows can appear before the first bulk sync; the compatible
-character checkpoint supplies the last successful synchronization time and distinguishes unavailable data from
+character checkpoint or newer account-refresh timestamp supplies the last sync time and distinguishes unavailable data from
 a synchronized empty list. Disabling account writes does not hide an existing compatible link or its characters.
 Opening the dashboard does not contact the engine or schedule synchronization.
 
 Registration starts in LAAC. Import and reconstruction are for onboarding existing TFS accounts. Character
-creation is not implemented; a future LAAC creation workflow must publish the newly confirmed character locally
-without waiting for a bulk sync. If local publication fails, retry publication without creating another game character.
+creation uses database/JSON templates and immediately publishes an account snapshot without waiting for bulk.
+A failed local publication retries the read/publication, not another insert. See
+[Character creation](character-creation.md) for setup, equipment and unknown-commit recovery.
 
 ## One-time linking for existing installations
 

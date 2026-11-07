@@ -76,6 +76,7 @@ class GameCharacter extends Model
             'level' => 'integer',
             'experience' => 'decimal:0',
             'visible' => 'boolean',
+            'public_visible' => 'boolean',
             'privileged' => 'boolean',
             'last_login_at' => 'datetime',
             'last_logout_at' => 'datetime',

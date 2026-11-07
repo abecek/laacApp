@@ -21,6 +21,7 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 use PDOException;
+use Throwable;
 
 /** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
 final readonly class ReadGameAccountDashboard
@@ -37,7 +38,7 @@ final readonly class ReadGameAccountDashboard
      * Read ownership, characters, and sync metadata consistently without opening any game connection.
      *
      * @throws InvalidArgumentException When the default public world configuration is invalid.
-     * @throws QueryException|PDOException When the local dashboard cannot be read.
+     * @throws QueryException|PDOException|Throwable When the local dashboard cannot be read.
      */
     public function forUser(User $user): GameAccountDashboardData
     {
@@ -133,6 +134,11 @@ final readonly class ReadGameAccountDashboard
             ->where('dataset', GameSyncDataset::Characters)
             ->first(['last_successful_sync_at']);
 
-        return $checkpoint === null ? null : $checkpoint->last_successful_sync_at->toImmutable()->utc();
+        $accountTime = $link->getAttribute('last_character_sync_at');
+        $globalTime = $checkpoint?->last_successful_sync_at?->toImmutable()->utc();
+        $accountTime = $accountTime === null ? null : new CarbonImmutable($accountTime, 'UTC');
+
+        return $accountTime !== null && ($globalTime === null || $accountTime->greaterThan($globalTime))
+            ? $accountTime : $globalTime;
     }
 }

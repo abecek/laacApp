@@ -7,13 +7,19 @@ namespace Laac\TfsGameDriver\Profiles\Nekiro;
 use App\Application\GameDriver\GameOnlineConfiguration;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\Container;
+use Laac\TfsGameDriver\Contracts\TfsCharacterCreationValidatorInterface;
+use Laac\TfsGameDriver\Contracts\TfsCharacterCreatorInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSkillProfileInterface;
 use Laac\TfsGameDriver\TfsAccountIdentityPolicy;
 use Laac\TfsGameDriver\TfsAccountImportReader;
 use Laac\TfsGameDriver\TfsAccountSchemaProfile;
 use Laac\TfsGameDriver\TfsCharacterBulkReader;
+use Laac\TfsGameDriver\TfsCharacterCreationValidator;
+use Laac\TfsGameDriver\TfsCharacterCreator;
 use Laac\TfsGameDriver\TfsCharacterRowMapper;
+use Laac\TfsGameDriver\TfsCharacterTemplates;
+use Laac\TfsGameDriver\TfsStarterEquipment;
 use Laac\TfsGameDriver\TfsVocationCatalog;
 use Laac\TfsGameDriver\TfsWriteFailureClassifier;
 
@@ -31,6 +37,8 @@ final readonly class NekiroTfsProfileFactory
         string $profile = NekiroTfsCharacterSchemaProfile::KEY,
         ?TfsCharacterSkillProfileInterface $skills = null,
         ?TfsCharacterSchemaProfileInterface $schema = null,
+        ?TfsCharacterCreatorInterface $creator = null,
+        ?TfsCharacterCreationValidatorInterface $creationValidator = null,
     ): NekiroTfsGameDriver {
         $profiles = $this->configuration->get('game-vocations.profiles', []);
         $settings = is_array($profiles) ? ($profiles[$profile] ?? []) : [];
@@ -44,6 +52,9 @@ final readonly class NekiroTfsProfileFactory
         $publicVocations = new NekiroTfsPublicVocationPolicy($vocations, $aliases);
         $mapper = new TfsCharacterRowMapper($schema, $publicVocations);
         $skills ??= new NekiroTfsCharacterSkillProfile;
+        $creationProfile = new NekiroTfsCharacterCreationProfile;
+        $templates = new TfsCharacterTemplates($this->configuration->get('tfs-character-creation', []));
+        $equipment = new TfsStarterEquipment;
 
         return new NekiroTfsGameDriver(
             $profile, $this->container, new TfsWriteFailureClassifier,
@@ -52,6 +63,9 @@ final readonly class NekiroTfsProfileFactory
             new NekiroTfsOnlineSnapshotReader($schema, $publicVocations, $mapper, $this->online->maximumCharacters()),
             $skills,
             TfsAccountSchemaProfile::Nekiro1586,
+            characterCreator: $creator ?? new TfsCharacterCreator($creationProfile, $templates, $equipment),
+            creationValidator: $creationValidator ?? ($creator === null
+                ? new TfsCharacterCreationValidator($creationProfile, $templates, $equipment) : null),
         );
     }
 }

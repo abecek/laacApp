@@ -10,12 +10,16 @@ use App\Application\GameDriver\Data\GameSyncCursorData;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameDriver\GameDriverFailureCategory;
 use Illuminate\Database\Connection;
+use Laac\TfsGameDriver\Contracts\TfsAccountVisibilityProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSkillProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsPublicVocationPolicyInterface;
 use Throwable;
 
-/** @SuppressWarnings("PHPMD.StaticAccess") */
+/**
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 final readonly class TfsCharacterBulkReader
 {
     public function __construct(
@@ -30,6 +34,7 @@ final readonly class TfsCharacterBulkReader
         Connection $connection,
         ?GameSyncCursorData $cursor,
         int $limit,
+        ?string $accountId = null,
     ): GameCharacterBatchData {
         $this->publicVocations->ensureIsValid();
         $afterId = $this->cursorCharacterId($cursor);
@@ -42,6 +47,14 @@ final readonly class TfsCharacterBulkReader
                 ->orderBy('id')->limit($limit);
             if ($afterId !== null) {
                 $query->where('id', '>', $afterId);
+            }
+            if ($accountId !== null) {
+                $query->where('account_id', $accountId);
+            }
+            if ($this->schema instanceof TfsAccountVisibilityProfileInterface
+                && $connection->getSchemaBuilder()->hasTable('accounts')) {
+                $query->selectSub($connection->table('accounts')->select($this->schema->accountTypeColumn())
+                    ->whereColumn('accounts.id', 'players.account_id'), 'account_type');
             }
             $rows = $query->get()->all();
         } catch (Throwable $exception) {

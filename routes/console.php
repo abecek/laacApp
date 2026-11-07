@@ -105,6 +105,8 @@ if ($gameDriverConfig->onlineEnabled()) {
         ->withoutOverlapping(max(1, intdiv($gameDriverConfig->lockSeconds() + 59, 60)));
 }
 
+Schedule::command('game:bans:dispatch-notifications')->everyMinute()->withoutOverlapping(5);
+
 if (app(GameBanConfiguration::class)->syncEnabled()) {
     Schedule::command('game:sync:account-bans')
         ->cron((string) config('game-account-bans.schedule', '*/5 * * * *'))->withoutOverlapping(5);

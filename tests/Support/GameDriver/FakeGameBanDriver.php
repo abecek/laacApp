@@ -8,6 +8,7 @@ use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface;
 use App\Application\GameDriver\Data\GameSchemaValidationResultData;
 use App\Domain\GameBan\Contracts\GameBanSourceInterface;
 use App\Domain\GameBan\GameBanConflict;
+use App\Domain\GameBan\GameBanHistoryRecord;
 use App\Domain\GameBan\GameBanIdentity;
 use App\Domain\GameBan\GameBanRecord;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
@@ -18,6 +19,14 @@ use RuntimeException;
 
 final class FakeGameBanDriver implements GameBanSourceInterface, GameDriverInterface, GameDriverSchemaInspectorInterface
 {
+    /** @var list<GameBanHistoryRecord> */
+    public array $history = [];
+
+    public function readAccountBanHistory(int $limit): array
+    {
+        return array_slice($this->history, 0, $limit + 1);
+    }
+
     /** @var array<int|string, GameBanRecord> */
     public array $bans = [];
 

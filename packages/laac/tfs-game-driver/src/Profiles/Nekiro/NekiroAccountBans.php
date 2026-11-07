@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Laac\TfsGameDriver\Profiles\Nekiro;
 
 use App\Domain\GameBan\GameBanConflict;
+use App\Domain\GameBan\GameBanHistoryRecord;
 use App\Domain\GameBan\GameBanIdentity;
 use App\Domain\GameBan\GameBanRecord;
 use Illuminate\Database\Connection;
@@ -15,6 +16,27 @@ use Throwable;
 
 final class NekiroAccountBans
 {
+    /**
+     * Read bounded historical rows; actual removal time is not the originally scheduled expiry.
+     *
+     * @return list<GameBanHistoryRecord>
+     *
+     * @throws QueryException If the historical table or moderator names cannot be read.
+     */
+    public function history(Connection $connection, int $limit): array
+    {
+        return $connection->table('account_ban_history as history')
+            ->leftJoin('players as moderator', 'moderator.id', '=', 'history.banned_by')
+            ->orderBy('history.id')->limit($limit + 1)
+            ->get(['history.*', 'moderator.name as moderator_name'])
+            ->map(fn (stdClass $row): GameBanHistoryRecord => new GameBanHistoryRecord(
+                (string) $row->id,
+                new GameBanRecord((string) $row->account_id, (string) $row->reason, (int) $row->banned_at,
+                    0, (string) $row->banned_by, $row->moderator_name),
+                (int) $row->expired_at,
+            ))->all();
+    }
+
     /** @return list<GameBanRecord> */
     public function snapshot(Connection $connection, int $timestamp, int $limit): array
     {

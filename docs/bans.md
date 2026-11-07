@@ -26,6 +26,7 @@ Configuration lives in `config/game-account-bans.php`:
 GAME_ACCOUNT_BANS_SYNC_ENABLED=true
 GAME_ACCOUNT_BANS_SYNC_SCHEDULE="*/5 * * * *"
 GAME_ACCOUNT_BANS_MAXIMUM_ROWS=10000
+GAME_ACCOUNT_BANS_HISTORY_MAXIMUM_ROWS=10000
 GAME_ACCOUNT_BANS_STALE_AFTER_SECONDS=900
 GAME_ACCOUNT_BANS_PUBLIC_BADGE=true
 GAME_ACCOUNT_BANS_WRITES_ENABLED=true
@@ -45,7 +46,7 @@ groups 4, 5, or 6. The actual acting LAAC admin ID and change reason are separat
 Do not delete that technical TFS character: Nekiro's `ON DELETE CASCADE` foreign key would delete its active bans and
 their engine history. Protect the technical character operationally.
 
-The read connection needs `SELECT` on `account_bans`, `accounts`, and `players` (the ban issuer's character name).
+The read connection needs `SELECT` on `account_bans`, `account_ban_history`, `accounts`, and `players`.
 The runtime connection selected by the existing
 game-account runtime configuration needs `SELECT` on `accounts`, `players`, and `account_bans`; `INSERT`, `UPDATE`,
 and `DELETE` on `account_bans`; and `INSERT` on `account_ban_history`. Use transactional InnoDB tables. No schema
@@ -91,6 +92,9 @@ private moderation data, available only to authorized admins and the affected au
 covered by the deployment's restricted access and retention policy.
 
 ## Bans imposed outside LAAC
+
+Both confirmed LAAC bans and first observations of linked external bans create private email notifications.
+See [Email notifications](#email-notifications) for deduplication, delivery, and expiry behavior.
 
 A successful sync mirrors an active TFS ban into portal `Banned` when a compatible active local link exists and
 the current engine nickname/email verifies that link. This includes linked privileged game accounts: staff-target
@@ -140,21 +144,41 @@ and `game.bans.view` permissions:
 
 - **Current Game Ban** shows the last confirmed tracked ban, including external bans, with start/expiry in UTC,
   original reason, issuer label, source, and last verification. An expired observation is not proof of release.
-- **Ban History (LAAC)** is a paginated list of completed `impose` journal entries belonging to that user and the
-  configured source scope. It retains the original reason/expiry and captured issuer label after lifting, shortening,
-  or renaming the admin. Its timestamp is explicitly the journal's recording time, not a guessed engine timestamp.
-  Failed, pending, review, shorten, and lift entries are not presented as additional confirmed bans.
+- **Ban History** combines completed LAAC impositions and imported TFS archives in the configured source scope.
+  It shows source, reason, issuer, recorded time, available source start, original planned expiry (LAAC), and actual
+  end (TFS). TFS `expired_at` is an actual end/removal time, never presented as an original scheduled expiry.
+  Exact matched LAAC/TFS records appear once. Failed, pending, review, shorten, and lift attempts are not new bans.
 
 Both sections are read-only and appear only on the view page. Shortening/lifting changes and uncertain attempts
-remain in the operation journal. This is not a complete TFS historical-ban import: external bans disappear from
-the current section after verified release, and `account_ban_history` is not imported or fabricated as LAAC history.
+remain in the operation journal. Historical observations are imported into `game_account_ban_history`, not fabricated
+as LAAC operations, and do not send mail, change status, or invalidate sessions.
+
+The existing `game:sync:account-bans` command (including its scheduler and `--dry-run`) reads active bans and bounded
+history before publication. `GAME_ACCOUNT_BANS_HISTORY_MAXIMUM_ROWS` independently limits history to 10,000 rows by
+default (1–100,000). Missing grants/tables, malformed history, or overflow fail the sync without partial publication;
+monitor failures and raise the bound deliberately before the historical table outgrows it. Dry runs write nothing.
+Apply the app history migration before deployment. No TFS schema changes or writes are made by history import.
+
+Imported observations are append-only and deduplicated by scope, account, start, reason, and engine issuer ID, not by
+source row ID or mutable moderator name. Reused source IDs after rollback cannot overwrite different archived bans.
+Identical duplicate source rows collapse; for a corrected ending time the first imported observation is retained.
+Entries survive source deletion, cascade cleanup, and rollback. This is not an authoritative reconstruction of changes
+that were never observed. Identical bans at the same start timestamp cannot be distinguished without an engine event ID.
+
+Ownership uses an active compatible link and current verified TFS nickname/email; unlinked observations remain local
+but are not shown under an arbitrary user. Later syncs may associate them after linking. Once associated, a record
+is never transferred to a different user. TFS history contains no old account nickname/email, so historical ownership
+before a first import cannot be proven if an account ID was already reused; operators must validate migration data.
+Correlation with a LAAC imposition requires a unique exact original source fingerprint reconstructed with the original
+planned expiry, even after shortening. Ambiguous/nonmatching observations remain explicitly separate, rather than
+silently merging unrelated bans. Source deletion never deletes the independent LAAC audit.
 
 **Users → Game Bans** shows the local snapshot, engine account ID, associated LAAC user if any, private reason,
 issuer, expiry, and last source-check time. **Banned by** uses the captured LAAC administrator nickname only when
 the locally owned ban matches the exact source fingerprint; otherwise it uses the observed TFS moderator name.
 Missing issuer data displays **Unavailable**. The associated user links to their moderation view.
 The issuer label consistently links to the original LAAC administrator's detail view in this grid, Current Game Ban,
-and Ban History (LAAC), provided that administrator exists and the viewer has `admin.users.view` permission.
+and Ban History, provided that administrator exists and the viewer has `admin.users.view` permission.
 Deleting/renaming the admin does not replace the captured label with a different identity; external TFS names never
 become LAAC admin links merely because their nicknames match.
 All dates in the ban grids, journal, and user ban relation tables use `YYYY-MM-DD HH:mm:ss` in UTC,
@@ -213,6 +237,69 @@ When a verified source check or a confirmed lift releases a managed block, the p
 The sole activation exception is a prior `PendingEmailVerification` state whose mailbox was confirmed during the ban:
 it becomes `Active` only when that ban is released. Unconfirmed accounts remain pending; prior suspension or an
 independent ban is not cleared by mailbox confirmation.
+
+## Email notifications
+
+Confirmed impositions create one email for the affected linked LAAC user. This also applies to a ban originally
+issued in TFS, including an existing active ban first synchronized after deployment. Unlinked or identity-mismatched
+accounts are not guessed by email. A first successful sync also records notices for previously mirrored controls;
+historical bans that have already ended are not backfilled. Unverified email addresses may receive the notice, just
+as they may receive activation links; the mail does not verify the address or grant account access.
+
+Confirmed explicit LAAC lifts and externally observed early removals create a removal notice. Source removal before
+the recorded deadline can also result from rollback; the mail does not invent a lifting administrator or promise
+unrestricted account access. A permanent ban has no expiry, so verified removal is treated as a lift. Ordinary timed
+expiry creates **no email** and there are **no advance-expiry reminders**. When a source row disappears after its
+recorded expiry, LAAC cannot distinguish expiry from an unobserved manual lift and deliberately sends no removal mail.
+Each confirmed shortening sends a separate notice with the previous and new UTC deadline; a previous zero expiry
+is shown as **Permanent**. This includes an earlier deadline observed in TFS for the same ban start timestamp.
+The original TFS issuer is not guessed to be the person who shortened the ban. A first import has no previous
+deadline and sends only the imposition notice; skipped intermediate source changes are not reconstructed.
+Extensions do not create shortening notices, and expiry still produces no mail. A confirmed explicit LAAC lift
+remains a lift even if recovery confirms the operation after the former expiry time.
+
+The app transaction records a durable intent in `game_ban_notification_outbox` alongside the portal transition.
+No SMTP or queue dispatch runs inside the ban-management transaction. A mail/Redis outage cannot undo a ban or cause
+the TFS write to repeat. Notification intent insertion failure rolls back local publication and uses the existing
+pending-operation recovery flow rather than losing the mail silently.
+
+Laravel Scheduler runs `game:bans:dispatch-notifications` every minute, independently of the ban-sync enable flag.
+It queues up to 100 pending rows per invocation on the configured default queue. Run a normal queue worker:
+
+```bash
+bin/artisan migrate
+bin/artisan queue:work --timeout=30
+# Optional manual dispatch; it only queues delivery and never reads or writes TFS:
+bin/artisan game:bans:dispatch-notifications
+```
+
+Keep the worker supervised and Scheduler running. Use a durable asynchronous backend such as the default Redis queue,
+a shared cache for unique-job locks, and `retry_after` longer than the 30-second job timeout. SMTP timeouts should be
+bounded below that timeout. Each job retries up to five times with 60/300/900/1800-second delays; pending outbox rows
+remain available for subsequent dispatch after a failure or lost queue job (unique locks expire after one hour).
+The `sync` queue driver delivers during the dispatcher command, not during the ban action. Configure real SMTP rather
+than a logging transport when private ban mail must reach users; Mailpit captures it locally.
+
+A unique message key includes the source scope, engine account ID, source ban start timestamp, verified owner identity,
+and event kind. Imposition keys exclude mutable reason/expiry fields, so repeating syncs, retries, and shortening
+do not create another imposition notice. Shortening keys additionally include the previous/new deadline pair, so
+each distinct observed reduction notifies once, and replaying the same transition does not send it again. A source
+extension followed by the identical reduction pair is deduplicated because TFS exposes no revision/event ID.
+A later ban with a different source start time is a new event. Nekiro has no immutable ban
+ID: an identical-account ban replaced with the same start timestamp cannot be reliably distinguished and is deduplicated.
+Pending notices use the latest confirmed details; delivered snapshots are not overwritten. Retain terminal outbox rows
+as deduplication tombstones: deleting them can allow a still-active ban to be notified again.
+
+Jobs contain only the outbox ID. Before delivery, LAAC rechecks the recipient email, active source-compatible link,
+and identity fingerprint. Missing/deleted recipients, changed addresses/owners, and obsolete or already-expired
+imposition/shortening notices are permanently marked `discarded_at`, never redirected to another address. Mail includes the
+private reason, available issuer, UTC dates, and an absolute My Account link; it exposes no credentials or tokens.
+Restrict access and retention for outbox data just as for the ban journal.
+
+The row lock and `sent_at` prevent repeated completed deliveries, including after another sync or duplicate job.
+SMTP itself is not transactional: a worker dying after SMTP acceptance but before committing `sent_at`, or an ambiguous
+SMTP timeout, can still cause a retry duplicate. Exactly-once delivery would require a mail provider with an idempotent
+send API; LAAC does not claim that guarantee. Normal sync reruns do not produce duplicate mail.
 
 ## Failure and edge-case behavior
 

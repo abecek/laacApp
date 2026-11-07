@@ -16,6 +16,8 @@ The current application includes:
   reset;
 - admin management for admin users, roles, permissions, public-user moderation, and support tickets;
 - manual public-account suspension with isolated external-security-reporter support access;
+- durable queued ban, shortening, and lift emails for linked LAAC and external TFS bans, with sync deduplication;
+- append-only TFS ban-history import and a unified, deduplicated private admin history without retrospective emails;
 - public `en`/`pl`/`br` locale routing, a persistent language switcher, and canonical language metadata;
 - localized News/Changelog and CMS Page editing with publication workflow, sanitized rich text, a reusable
   storage-neutral Media Library with reusable albums, a visual thumbnail picker, asset/variant inspection, linked

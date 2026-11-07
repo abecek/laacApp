@@ -64,14 +64,18 @@ write workflow that must publish the confirmed character to the local projection
 
 ### 10.2.5.4 — Game Account Bans
 
-Independent account-ban snapshots, optional fresh public profile badges, a read-only admin grid and operation
-journal, and synchronous impose/shorten/lift actions use explicit game-write opt-in and separate permissions.
-Managed portal bans restore their exact prior status only after authoritative verification. Unknown commits are
+Independent account-ban snapshots, configurable fresh public profile badges, a read-only admin grid and operation
+journal, and synchronous impose/shorten/lift actions require a configured technical moderator and separate permissions
+for writes. Managed portal bans restore prior restrictions only after authoritative verification, accounting for
+email activation completed during the ban. Unknown commits are
 reconciled without replaying game writes. See [Game Account Bans](bans.md) for setup and failure behavior.
 
 Verified linked external bans are mirrored too, preserving older portal restrictions. Affected owners can authenticate
 only into a private ban-information view. Engine-side kicking of already-online characters remains an explicit
 [integration TODO](bans.md#todo--engine-side-online-ban-enforcement), not a property of the SQL ban workflow.
+
+Ban impositions, shortenings, and early lifts use a durable private email outbox and queued delivery, including first observations
+of linked external bans. Repeated synchronization does not repeat notices; ordinary expiry sends no mail.
 
 ## Upcoming Work
 

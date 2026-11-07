@@ -14,6 +14,7 @@ use App\Application\Auth\VerifyPublicUserEmail;
 use App\Application\GameBan\FinalizeGameBan;
 use App\Application\GameBan\FindGameBanImposition;
 use App\Application\GameBan\GameBanConfiguration;
+use App\Application\GameBan\ListGameBanHistory;
 use App\Application\GameBan\ManageGameAccountBan;
 use App\Application\GameBan\ReadAccountGameBan;
 use App\Application\GameBan\ReadPublicGameBan;
@@ -26,6 +27,7 @@ use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Domain\GameBan\GameBanAction;
 use App\Domain\GameBan\GameBanConflict;
+use App\Domain\GameBan\GameBanHistoryRecord;
 use App\Domain\GameBan\GameBanIdentity;
 use App\Domain\GameBan\GameBanPending;
 use App\Domain\GameBan\GameBanRecord;
@@ -48,7 +50,9 @@ use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
 use App\Models\GameBan\GameAccountBan;
 use App\Models\GameBan\GameAccountBanControl;
+use App\Models\GameBan\GameAccountBanHistory;
 use App\Models\GameBan\GameAccountBanOperation;
+use App\Models\GameBan\GameBanNotification;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
@@ -1027,6 +1031,108 @@ class GameAccountBansTest extends TestCase
         $this->assertNotNull($this->user->email_verified_at);
         $this->assertSame(GameAccountLinkStatus::PendingEmailVerification, $link->refresh()->status);
         $this->assertSame(1, $this->driver->writes);
+    }
+
+    public function test_imported_history_is_append_only_deduplicated_and_silent(): void
+    {
+        $row = new GameBanHistoryRecord('1', new GameBanRecord('42', 'Historical',
+            now()->subDays(3)->timestamp, 0, '99', 'Old moderator'), now()->subDay()->timestamp);
+        $this->driver->history = [$row, $row];
+        $this->sync();
+        $this->sync();
+        $this->assertDatabaseCount('game_account_ban_history', 1);
+        $this->assertDatabaseCount('game_ban_notification_outbox', 0);
+        $entries = app(ListGameBanHistory::class)->forUser($this->user->id)->get();
+        $this->assertCount(1, $entries);
+        $this->assertSame('Historical', $entries->first()->getAttribute('change_reason'));
+        $this->driver->history = [new GameBanHistoryRecord('999', $row->ban, $row->endedAt + 1)];
+        $this->sync();
+        $this->assertDatabaseCount('game_account_ban_history', 1);
+        $this->assertSame(PublicUserStatus::Active, $this->user->refresh()->status);
+        $this->actingAs($this->admin, 'admin');
+        Livewire::test(GameBanHistoryRelationManager::class, [
+            'ownerRecord' => $this->user, 'pageClass' => ViewPublicUser::class,
+        ])->assertCountTableRecords(1)->assertSee('Historical')->assertSee('Old moderator')->assertSee('TFS');
+        $this->driver->history = [];
+        $this->sync();
+        $this->assertDatabaseCount('game_account_ban_history', 1);
+    }
+
+    public function test_imported_archive_merges_with_original_laac_ban_even_after_shortening(): void
+    {
+        $this->impose();
+        $original = $this->driver->bans['42'];
+        $this->manageBan(GameBanAction::Shorten, now()->addHour()->timestamp, $original->fingerprint());
+        $this->manageBan(GameBanAction::Lift, null, $this->driver->bans['42']->fingerprint());
+        $this->driver->history = [new GameBanHistoryRecord('1', $original, now()->timestamp)];
+        $mailCount = GameBanNotification::query()->count();
+        $this->sync();
+        $this->sync();
+        $this->assertDatabaseCount('game_account_ban_history', 1);
+        $entries = app(ListGameBanHistory::class)->forUser($this->user->id)->get();
+        $this->assertCount(1, $entries);
+        $this->assertSame('LAAC', $entries->first()->getAttribute('source'));
+        $this->assertSame(now()->timestamp, $entries->first()->getAttribute('ended_at'));
+        $this->assertSame($mailCount, GameBanNotification::query()->count());
+    }
+
+    public function test_history_deduplication_does_not_trust_reused_source_ids(): void
+    {
+        $this->driver->history = [new GameBanHistoryRecord('1', new GameBanRecord('42', 'Old',
+            now()->subDays(4)->timestamp, 0, '99'), now()->subDays(3)->timestamp)];
+        $this->sync();
+        $this->driver->history = [new GameBanHistoryRecord('1', new GameBanRecord('42', 'Different',
+            now()->subDays(2)->timestamp, 0, '99'), now()->subDay()->timestamp)];
+        $this->sync();
+        $this->assertDatabaseCount('game_account_ban_history', 2);
+        $this->assertSame(2, app(ListGameBanHistory::class)->forUser($this->user->id)->count());
+    }
+
+    public function test_history_dry_run_and_identity_mismatch_do_not_assign_private_records(): void
+    {
+        $this->driver->history = [new GameBanHistoryRecord('1', new GameBanRecord('42', 'Private',
+            now()->subDays(2)->timestamp, 0, '99'), now()->subDay()->timestamp)];
+        app(SynchronizeGameAccountBans::class)->synchronize(true);
+        $this->assertDatabaseCount('game_account_ban_history', 0);
+        $this->driver->identity = new GameBanIdentity('42', 'SomeoneElse', 'other@example.com');
+        $this->sync();
+        $this->assertNull(GameAccountBanHistory::query()->sole()->getAttribute('user_id'));
+        $this->assertSame(0, app(ListGameBanHistory::class)->forUser($this->user->id)->count());
+        $this->driver->identity = new GameBanIdentity('42', 'TESTER', 'test@example.com');
+        $this->sync();
+        $this->assertSame(1, app(ListGameBanHistory::class)->forUser($this->user->id)->count());
+    }
+
+    public function test_imported_history_is_never_transferred_to_a_replacement_portal_user(): void
+    {
+        $this->driver->history = [new GameBanHistoryRecord('1', new GameBanRecord('42', 'Old owner',
+            now()->subDays(2)->timestamp, 0, '99'), now()->subDay()->timestamp)];
+        $this->sync();
+        $oldId = $this->user->id;
+        $link = $this->user->gameAccountLinks()->sole()->toArray();
+        $this->user->gameAccountLinks()->delete();
+        $this->user->delete();
+        $newUser = User::factory()->create(['nickname' => 'Tester', 'email' => 'test@example.com']);
+        unset($link['id'], $link['user_id'], $link['created_at'], $link['updated_at']);
+        $newUser->gameAccountLinks()->create($link);
+        $this->sync();
+        $this->assertSame($oldId, GameAccountBanHistory::query()->sole()->getAttribute('user_id'));
+        $this->assertSame(0, app(ListGameBanHistory::class)->forUser($newUser->id)->count());
+    }
+
+    public function test_history_overflow_or_malformed_rows_do_not_partially_publish(): void
+    {
+        $this->driver->history = [new GameBanHistoryRecord('1', new GameBanRecord('42', 'Invalid',
+            now()->timestamp, 0, '99'), now()->subDay()->timestamp)];
+        $this->assertSame(GameSyncStatus::Failed, app(SynchronizeGameAccountBans::class)->synchronize(false)->status);
+        $this->assertDatabaseCount('game_account_ban_history', 0);
+        config()->set('game-account-bans.maximum_rows', 1);
+        $row = new GameBanHistoryRecord('1', new GameBanRecord('42', 'Old',
+            now()->subDays(2)->timestamp, 0, '99'), now()->subDay()->timestamp);
+        config()->set('game-account-bans.history_maximum_rows', 1);
+        $this->driver->history = [$row, $row];
+        $this->assertSame(GameSyncStatus::Failed, app(SynchronizeGameAccountBans::class)->synchronize(false)->status);
+        $this->assertDatabaseCount('game_account_ban_history', 0);
     }
 
     /** Verify the same original administrator target across the listing and both user detail sections. */

@@ -696,3 +696,37 @@ map them later if an installation defines and documents ownership.
 The initial authenticated request still asks for the new password twice. The email confirmation page previously asked
 for it twice again; its redundant confirmation field and backend `confirmed` rule were removed. The final page now asks
 once because plaintext is required only to verify the pending one-way hash and derive the TFS compatibility hash.
+
+## Ban notification delivery
+
+### Historical ban import
+
+Run `game:sync:account-bans --dry-run`, then a real sync against a disposable TFS history fixture. Confirm archived
+external bans appear in the user's admin Ban History without status/session changes or new mail intents. Repeat the
+sync: identical source entries, including duplicate rows with other source IDs, must appear once. Archive a LAAC ban
+after shortening: it must remain one LAAC history entry with original expiry and separate actual end time. Delete
+source history or simulate reused source IDs: local observations and LAAC audit must remain intact. Verify another
+user/source scope cannot see the imported private reason. Missing permissions, malformed rows, and configured history
+overflow must preserve existing projections and report a failed sync rather than publish a partial result.
+
+### Email delivery
+
+Use Mailpit and a disposable linked account. Apply app migrations, run the normal queue worker, and keep Scheduler
+running (or invoke `bin/artisan game:bans:dispatch-notifications` manually after each event).
+
+1. Impose a timed ban in LAAC. Expect one email with the private reason, issuer, UTC dates, and My Account link.
+   Rerun `game:sync:account-bans` and the dispatcher twice: expect no extra mail for the same ban.
+2. Impose a ban directly in the test TFS database on a verified linked account, then synchronize. Expect one notice,
+   including on first import; repeated syncs do not repeat it. Unlinked accounts must produce no notification.
+3. Shorten a ban. Expect a separate shortening email with both deadlines, but no second imposition notice. Test a
+   permanent-to-timed ban and two successive reductions, including a change made directly in TFS. Repeat sync and
+   dispatch: expect no duplicate notice for the same reduction. If imposition delivery was still pending, it uses
+   the latest confirmed deadline. Lift explicitly: expect one removal email, even after another sync/dispatcher run.
+4. Remove a permanent or not-yet-expired ban in the test engine, then synchronize: expect one removal email without
+   an invented LAAC issuer. Let a timed ban expire normally, with or without the source row retained: expect no mail.
+5. Stop the worker or use a failing test mail transport. Ban publication must still succeed and leave a pending outbox
+   row. Restore delivery and dispatch again: expect eventual delivery without a second TFS ban write.
+6. Change the recipient address/remove the link before delivery, or end the ban before its imposition notice is sent.
+   Expect `discarded_at` and no disclosure to an old or unrelated address. A later distinct ban can notify again.
+7. Run ban sync with `--dry-run`: no outbox writes or mails. Check that a rejected or uncertain ban request creates
+   no notice until authoritative recovery confirms the operation. Existing owner-login restrictions must remain intact.

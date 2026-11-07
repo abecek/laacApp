@@ -156,6 +156,21 @@ class PublicCharacterCatalogTest extends TestCase
         $this->get('/pl/characters/primary/Warlock')->assertNotFound();
     }
 
+    public function test_profile_labels_no_vocation_without_changing_source_data(): void
+    {
+        $character = $this->eligibleCharacter('primary', '1', '101', 'Rook Player');
+        $character->forceFill(['vocation_key' => '0', 'vocation_name' => 'None'])->save();
+        $this->get('/characters/Rook%20Player')->assertOk()->assertViewHas('vocationLabel', 'No Vocation');
+        $this->get('/pl/characters/Rook%20Player')->assertOk()->assertViewHas('vocationLabel', 'Brak profesji');
+        $this->get('/br/characters/Rook%20Player')->assertOk()->assertViewHas('vocationLabel', 'Sem vocação');
+        $this->assertSame('None', $character->refresh()->vocation_name);
+        $presentation = app(PublicCharacterPresentation::class);
+        app()->setLocale('en');
+        $this->assertSame('Knight', $presentation->vocationLabel('Knight'));
+        $this->assertSame('No Vocation', $presentation->vocationLabel('No Vocation'));
+        $this->assertSame('Unknown', $presentation->vocationLabel(null));
+    }
+
     public function test_profile_shows_observed_skills_in_catalog_order_without_opening_the_game_database(): void
     {
         config([

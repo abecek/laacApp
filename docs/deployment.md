@@ -2,6 +2,11 @@
 
 ## Account-ban deployment
 
+The app-only historical-ban migration is required. Ban sync reads `account_ban_history` with `SELECT` privileges;
+set `GAME_ACCOUNT_BANS_HISTORY_MAXIMUM_ROWS` for the deployment's complete historical row count (default 10,000).
+History import is append-only, deduplicates LAAC/TFS overlap, and never sends retrospective emails. Missing historical
+read permissions or exceeded limits fail publication safely; monitor the sync before enabling it in production.
+
 Apply application migrations and refresh `AdminPermissionSeeder` for the dedicated ban permissions. Independent
 ban synchronization runs every five minutes by default; public ban badges and the runtime write flag are also enabled.
 Runtime writes remain unavailable until `GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_ID` is set to an existing TFS
@@ -9,6 +14,13 @@ Runtime writes remain unavailable until `GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_I
 persistent technical character from deletion, and verify runtime grants, shared cache, and Scheduler. Start with
 `game:sync:account-bans --dry-run`. See [Game Account Bans](bans.md) for all keys, setup commands, recovery rules,
 the TFS no-kick limitation, and rollback precautions. No TFS DDL is applied by LAAC.
+
+Ban mail uses the app-only `game_ban_notification_outbox` migration. Scheduler dispatches pending notices every
+minute via `game:bans:dispatch-notifications`; keep a supervised default-queue worker running with `--timeout=30`,
+shared-cache unique locks, bounded SMTP timeouts, and queue `retry_after` above 30 seconds. First synchronization of
+existing linked active bans notifies their owners once. Impositions, shortenings, and early lifts notify; expiry does not.
+Shortening notices need the additional `previous_expires_at` app migration; restart long-running workers after deployment.
+Mail outages leave retryable intents and do not roll back bans. See [ban email delivery](bans.md#email-notifications).
 
 Production is assumed to run on Ubuntu with Nginx, PHP-FPM, Redis, and MariaDB. Production Docker is not assumed at this stage.
 

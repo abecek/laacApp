@@ -16,6 +16,7 @@ use App\Application\GameDriver\Data\GameSyncCursorData;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameBan\Contracts\GameBanSourceInterface as Bans;
 use App\Domain\GameBan\GameBanConflict;
+use App\Domain\GameBan\GameBanHistoryRecord;
 use App\Domain\GameBan\GameBanIdentity;
 use App\Domain\GameBan\GameBanRecord;
 use App\Domain\GameBan\GameBanSourceFailure;
@@ -79,6 +80,18 @@ final readonly class NekiroTfsGameDriver extends TfsGameDriver implements Bans, 
     public function readAccountBans(int $timestamp, int $limit): array
     {
         return $this->banCall(fn (): array => $this->bans->snapshot($this->readConnection(), $timestamp, $limit));
+    }
+
+    /**
+     * Read historical source rows without treating their actual end as a planned expiry.
+     *
+     * @return list<GameBanHistoryRecord>
+     *
+     * @throws GameBanSourceFailure If the bounded engine ban history cannot be read.
+     */
+    public function readAccountBanHistory(int $limit): array
+    {
+        return $this->banCall(fn (): array => $this->bans->history($this->readConnection(), $limit));
     }
 
     /** @throws GameBanSourceFailure If the engine ban state cannot be read. */

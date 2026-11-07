@@ -20,10 +20,10 @@ cannot set or remove `Banned`. The actions require separate `game.bans.view`, `g
 link. See [Game Account Bans](bans.md) for setup, source protection, expiry, and uncertain-write behavior.
 
 The public-user view also has a read-only **Game Bans** relation group: **Current Game Ban** presents the last
-tracked local/external ban, and **Ban History (LAAC)** lists confirmed LAAC impositions with recording date,
-original expiry, reason, and issuer. Both require public-user view and ban view permissions, and are paginated.
-Failed attempts are not listed as bans; the operation journal retains change history. Historical external TFS bans
-are not imported by this view.
+tracked local/external ban, and **Ban History** combines confirmed LAAC impositions and synchronized TFS archives,
+deduplicating exact correlated records. Original planned expiry and actual end time are separate fields.
+Both require public-user view and ban view permissions, and are paginated. Failed attempts are not listed as bans;
+the operation journal retains change history. Historical import never sends notifications or changes account status.
 
 External TFS bans on verified links also restrict the portal after a successful sync; they remain read-only here.
 Affected owners may authenticate with password/existing 2FA only into a private ban-information view showing the

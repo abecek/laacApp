@@ -9,5 +9,6 @@ return [
     'writes_enabled' => env('GAME_ACCOUNT_BANS_WRITES_ENABLED', true),
     'moderator_character_id' => env('GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_ID'),
     'maximum_rows' => env('GAME_ACCOUNT_BANS_MAXIMUM_ROWS', 10_000),
+    'history_maximum_rows' => env('GAME_ACCOUNT_BANS_HISTORY_MAXIMUM_ROWS', 10_000),
     'stale_after_seconds' => env('GAME_ACCOUNT_BANS_STALE_AFTER_SECONDS', 900),
 ];

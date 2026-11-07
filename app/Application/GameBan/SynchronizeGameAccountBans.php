@@ -30,6 +30,7 @@ final readonly class SynchronizeGameAccountBans
         private GameBanProjection $projection,
         private RecoverGameBans $recovery,
         private DatabaseManager $database,
+        private ImportGameBanHistory $history,
     ) {}
 
     /**
@@ -53,6 +54,8 @@ final readonly class SynchronizeGameAccountBans
             $observedAt = now()->timestamp;
             $bans = $source->readAccountBans($observedAt, $this->configuration->maximumRows());
             $this->validate($bans, $observedAt);
+            $history = $source->readAccountBanHistory($this->configuration->historyMaximumRows());
+            $this->history->validate($history);
             $result = new GameSyncResultData(GameSyncStatus::Completed, $dryRun
                 ? 'Account ban dry run completed; no data was written.' : 'Account bans synchronized.',
                 $run?->id, read: count($bans));
@@ -62,9 +65,10 @@ final readonly class SynchronizeGameAccountBans
                     GameSyncDataset::AccountBans, GameSyncMode::Snapshot,
                 );
                 $this->database->connection('app')->transaction(function () use (
-                    $bans, $observedAt, $context, $run, $result,
+                    $bans, $history, $source, $observedAt, $context, $run, $result,
                 ): void {
                     $this->projection->replace($bans, $observedAt);
+                    $this->history->import($history, $source);
                     $this->checkpoints->recordSuccess($context, null);
                     $this->runs->complete($run, $result, null);
                 });

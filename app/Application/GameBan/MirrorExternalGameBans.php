@@ -26,6 +26,7 @@ final readonly class MirrorExternalGameBans
         private DatabaseManager $database,
         private GameBanConfiguration $configuration,
         private GameBanTargets $targets,
+        private RecordGameBanNotification $notifications,
     ) {}
 
     /**
@@ -81,11 +82,12 @@ final readonly class MirrorExternalGameBans
             $previous = $user->status;
             $version = $user->auth_session_version + 1;
             $user->forceFill(['status' => PublicUserStatus::Banned, 'auth_session_version' => $version])->save();
-            GameAccountBanControl::query()->create($this->configuration->scope() + $this->details($ban) + [
+            $control = GameAccountBanControl::query()->create($this->configuration->scope() + $this->details($ban) + [
                 'external_account_id' => $identity->accountId, 'user_id' => $user->id, 'link_id' => $link->id,
                 'previous_status' => $previous, 'session_version' => $version,
                 'identity_fingerprint' => $identity->fingerprint(), 'origin' => 'external',
             ]);
+            $this->notifications->imposed($user, $control);
         });
     }
 
@@ -105,10 +107,16 @@ final readonly class MirrorExternalGameBans
                 $details['moderator_name'] = $control->moderator_name ?? $ban->moderatorName;
             }
             $control->update($details);
+            $this->notifications->imposed($user, $control);
 
             return;
         }
+        if ($control->banned_at === $ban->bannedAt) {
+            // TFS does not identify who edited an existing ban; do not attribute this to its original issuer.
+            $this->notifications->shortened($user, $control, $ban->expiresAt);
+        }
         $control->update($details + ['origin' => 'external', 'imposition_operation_id' => null]);
+        $this->notifications->imposed($user, $control);
     }
 
     /** @return array<string, int|string|null> */

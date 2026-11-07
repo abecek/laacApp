@@ -18,10 +18,14 @@ final readonly class PublicCharacterPresentation
         };
     }
 
-    /** Do not expose an engine-specific numeric identifier when an older row has not been refreshed yet. */
+    /** Label the standard no-vocation name without changing synchronized IDs or custom vocation names. */
     public function vocationLabel(?string $vocationName): string
     {
-        return $vocationName ?? __('Unknown');
+        return match ($vocationName) {
+            'None', 'No Vocation' => __('No Vocation'),
+            null => __('Unknown'),
+            default => $vocationName,
+        };
     }
 
     /** A missing TFS timestamp means the character has never logged in. */

@@ -5,12 +5,20 @@ declare(strict_types=1);
 namespace App\Domain\GameBan\Contracts;
 
 use App\Domain\GameBan\GameBanConflict;
+use App\Domain\GameBan\GameBanHistoryRecord;
 use App\Domain\GameBan\GameBanIdentity;
 use App\Domain\GameBan\GameBanRecord;
 use App\Domain\GameBan\GameBanSourceFailure;
 
 interface GameBanSourceInterface
 {
+    /**
+     * @return list<GameBanHistoryRecord> At most limit plus one archived rows.
+     *
+     * @throws GameBanSourceFailure If the complete bounded history cannot be read.
+     */
+    public function readAccountBanHistory(int $limit): array;
+
     /**
      * @return list<GameBanRecord> At most limit plus one active rows.
      *

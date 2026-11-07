@@ -5,13 +5,12 @@ declare(strict_types=1);
 namespace App\Filament\Resources\PublicUsers\RelationManagers;
 
 use App\Application\Admin\AdminPermissionChecker;
-use App\Application\GameBan\GameBanConfiguration;
+use App\Application\GameBan\ListGameBanHistory;
 use App\Domain\Auth\AdminPermissionKey;
-use App\Domain\GameBan\GameBanAction;
 use App\Filament\Resources\PublicUsers\Pages\ViewPublicUser;
 use App\Filament\Support\GameBanIssuerLink;
 use App\Filament\Tables\Columns\ReasonColumn;
-use App\Models\GameBan\GameAccountBanOperation;
+use App\Models\GameBan\GameBanHistoryEntry;
 use App\Models\User;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
@@ -27,7 +26,7 @@ class GameBanHistoryRelationManager extends RelationManager
 {
     protected static string $relationship = 'gameBanOperations';
 
-    protected static ?string $title = 'Ban History (LAAC)';
+    protected static ?string $title = 'Ban History';
 
     protected static bool $isLazy = false;
 
@@ -50,24 +49,31 @@ class GameBanHistoryRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table->description(
-            'Confirmed LAAC bans with their original expiry. External bans are shown in Current Game Ban; '
-            .'their historical records are not imported. Shortening and lifting remain in the operation journal.',
-        )->modifyQueryUsing(fn (Builder $query): Builder => $query
-            ->where(app(GameBanConfiguration::class)->scope())
-            ->where('action', GameBanAction::Impose)->where('state', 'completed')->with('admin'))
-            ->defaultSort('created_at', 'desc')->columns([
+            'Confirmed LAAC bans and imported TFS history. Original expiry and actual end are distinct; '
+            .'changes remain in the operation journal.',
+        )->relationship(null)->query(fn () => app(ListGameBanHistory::class)
+            ->forUser($this->getOwnerRecord()->getKey()))
+            ->defaultSort(fn (Builder $query): Builder => $query->orderByDesc('created_at')->orderByDesc('id'))
+            ->columns([
                 TextColumn::make('created_at')->label('Recorded at (UTC)')
                     ->dateTime('Y-m-d H:i:s')->timezone('UTC')->sortable(),
+                TextColumn::make('banned_at')->label('Banned at (UTC)')->placeholder('Unavailable')
+                    ->formatStateUsing(fn (int $state): string => gmdate('Y-m-d H:i:s', $state)),
                 TextColumn::make('after_expires_at')->label('Original expiry (UTC)')->placeholder('Unavailable')
                     ->formatStateUsing(fn (int $state): string => $state === 0
                         ? 'Permanent' : gmdate('Y-m-d H:i:s', $state)),
                 ReasonColumn::make('change_reason')->label('Ban reason'),
                 TextColumn::make('issuer_name')->label('Banned by')->wrap()->placeholder('Unavailable')
-                    ->state(function (GameAccountBanOperation $record): ?string {
-                        return $record->admin_display_name ?? $record->admin?->nickname;
+                    ->state(function (GameBanHistoryEntry $record): ?string {
+                        return $record->admin_display_name ?? $record->operation?->admin?->nickname;
                     })
-                    ->url(fn (GameAccountBanOperation $record): ?string => GameBanIssuerLink::forOperation($record)),
-            ])->recordUrl(null)->emptyStateHeading('No confirmed LAAC bans')->paginated([5, 10, 25, 50])
+                    ->url(function (GameBanHistoryEntry $record): ?string {
+                        return GameBanIssuerLink::forOperation($record->operation);
+                    }),
+                TextColumn::make('ended_at')->label('Ended at (UTC)')->placeholder('Unavailable')
+                    ->formatStateUsing(fn (int $state): string => gmdate('Y-m-d H:i:s', $state)),
+                TextColumn::make('source')->label('Source')->badge(),
+            ])->recordUrl(null)->emptyStateHeading('No confirmed bans')->paginated([5, 10, 25, 50])
             ->defaultPaginationPageOption(5);
     }
 }

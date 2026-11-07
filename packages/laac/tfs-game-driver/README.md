@@ -2,6 +2,11 @@
 
 ## Account bans
 
+`GameBanSourceInterface::readAccountBanHistory()` reads bounded Nekiro `account_ban_history` rows and issuer names.
+The source `expired_at` is the actual end/removal timestamp, not an original deadline. History joins active-ban sync
+as read-only import; the read connection needs `SELECT` on the history table. LAAC retains imported archives after
+source cleanup, deduplicates correlated local bans, and does not send historical notification emails.
+
 The Nekiro profile implements core `GameBanSourceInterface` and advertises `accounts.bans.manage`. Its
 `NekiroAccountBans` adapter independently reads `account_bans`, verifies account identity and staff boundaries,
 and writes ban changes transactionally through the configured runtime connection. SQL failures are translated to
@@ -17,6 +22,11 @@ moderator foreign keys, required grants, public flags, and edge cases.
 > potentially allowing banned accounts to log into the game again. Protect this character from manual deletion
 > and automated cleanup. Verify the foreign keys in the deployed database before changing or removing it;
 > changing the configured ID does not update existing bans that still reference the old character.
+
+TODO: add IP-ban support as a separate integration from account bans: verify each profile's source schema and IP
+representation, then implement synchronization and dedicated admin impose/lift actions with audit and recovery.
+An IP can be shared by unrelated users, so an IP ban must not automatically set their LAAC account status to `Banned`.
+IP bans are not currently supported.
 
 TODO: implement profile-verified engine-side kicking of already-online banned accounts, through a suitable TFS-side
 Lua event or authenticated command bridge. SQL account bans alone do not disconnect players. See the

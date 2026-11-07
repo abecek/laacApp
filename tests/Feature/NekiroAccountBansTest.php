@@ -105,6 +105,19 @@ class NekiroAccountBansTest extends TestCase
         $this->assertNotNull($this->adapter->current($this->source, '42'));
     }
 
+    public function test_history_reads_actual_end_and_moderator_without_using_planned_expiry(): void
+    {
+        $this->source->table('account_ban_history')->insert([
+            'account_id' => 42, 'reason' => 'Historical', 'banned_at' => 100, 'expired_at' => 200, 'banned_by' => 99,
+        ]);
+        $rows = $this->adapter->history($this->source, 10);
+        $this->assertCount(1, $rows);
+        $this->assertSame(100, $rows[0]->ban->bannedAt);
+        $this->assertSame(200, $rows[0]->endedAt);
+        $this->assertSame('Game Moderator', $rows[0]->ban->moderatorName);
+        $this->assertSame('42', $rows[0]->ban->accountId);
+    }
+
     public static function allowedRoles(): array
     {
         return [[1], [2], [3]];

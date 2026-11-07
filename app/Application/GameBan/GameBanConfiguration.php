@@ -50,6 +50,11 @@ final readonly class GameBanConfiguration
         return max(1, min(100_000, (int) $this->config->get('game-account-bans.maximum_rows', 10_000)));
     }
 
+    public function historyMaximumRows(): int
+    {
+        return max(1, min(100_000, (int) $this->config->get('game-account-bans.history_maximum_rows', 10_000)));
+    }
+
     public function staleAfterSeconds(): int
     {
         return max(60, (int) $this->config->get('game-account-bans.stale_after_seconds', 900));

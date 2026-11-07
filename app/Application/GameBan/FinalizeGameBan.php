@@ -15,6 +15,7 @@ use Illuminate\Database\QueryException;
 use PDOException;
 use Throwable;
 
+/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
 final readonly class FinalizeGameBan
 {
     public function __construct(
@@ -22,6 +23,7 @@ final readonly class FinalizeGameBan
         private GameBanConfiguration $configuration,
         private GameBanTargets $targets,
         private GameBanProjection $projection,
+        private RecordGameBanNotification $notifications,
     ) {}
 
     /**
@@ -84,6 +86,7 @@ final readonly class FinalizeGameBan
                 && $this->targets->stillMatches(
                     $user, $control->link_id, $control->external_account_id, $control->identity_fingerprint,
                 )) {
+                $this->notifications->removed($user, $control);
                 $this->restore($user, $control);
             }
         });
@@ -106,13 +109,18 @@ final readonly class FinalizeGameBan
             return false;
         }
         if (! $active) {
+            if ($operation->action === GameBanAction::Lift) {
+                $this->notifications->lifted($user, $control, $operation->admin_display_name);
+            }
             $this->restore($user, $control);
 
             return true;
         }
+        $this->notifications->shortened($user, $control, $ban->expiresAt, $operation->admin_display_name);
         $control->update([
             'source_fingerprint' => $ban->fingerprint(), 'expires_at' => $ban->expiresAt, 'observed_at' => now('UTC'),
         ]);
+        $this->notifications->imposed($user, $control);
 
         return true;
     }
@@ -135,7 +143,7 @@ final readonly class FinalizeGameBan
     {
         $version = $user->auth_session_version + 1;
         $user->forceFill(['status' => PublicUserStatus::Banned, 'auth_session_version' => $version])->save();
-        GameAccountBanControl::query()->create($this->configuration->scope() + [
+        $control = GameAccountBanControl::query()->create($this->configuration->scope() + [
             'external_account_id' => $operation->external_account_id, 'user_id' => $user->id,
             'link_id' => $operation->link_id, 'previous_status' => $operation->previous_status,
             'session_version' => $version, 'identity_fingerprint' => $operation->identity_fingerprint,
@@ -145,6 +153,7 @@ final readonly class FinalizeGameBan
             'expires_at' => $ban->expiresAt, 'moderator_name' => $operation->admin_display_name,
             'observed_at' => now('UTC'),
         ]);
+        $this->notifications->imposed($user, $control);
     }
 
     /**

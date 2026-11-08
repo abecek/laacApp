@@ -23,7 +23,7 @@ class CreateCharacterForm extends Component
 {
     public string $name = '';
 
-    public int $sex = 0;
+    public ?int $sex = null;
 
     public string $template = '';
 
@@ -64,10 +64,14 @@ class CreateCharacterForm extends Component
             $templates = [];
         }
 
+        $hasSelectedSex = in_array($this->sex, [0, 1], true);
+        $selectedTemplate = $hasSelectedSex ? ($templates[$this->template] ?? null) : null;
+
         return view('livewire.public.account.create-character-form', [
             'templates' => $templates,
-            'selectedTemplate' => $templates[$this->template] ?? null,
-            'selectedTemplateImage' => ($templates[$this->template] ?? null)?->imageForSex($this->sex),
+            'hasSelectedSex' => $hasSelectedSex,
+            'selectedTemplate' => $selectedTemplate,
+            'selectedTemplateImage' => $this->sex === null ? null : $selectedTemplate?->imageForSex($this->sex),
             'nameConstraints' => $names->constraints(),
         ]);
     }

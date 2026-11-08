@@ -19,7 +19,12 @@ Refresh the configuration cache and restart long-running processes after configu
 disabled by default because town/spawn/equipment must be selected for the actual server. My Account shows a
 **Create character** link for a verified user with an active compatible game link. The private form is localized and
 uses the existing theme/mobile shell. One starter is selected automatically; multiple starters expose radio choices.
-Sex is selected through radio buttons. Choosing a starter updates its optional description/outfit preview without
+Sex has no default selection and must be explicitly selected through radio buttons, even with a single starter.
+When multiple starters are available, their radio controls remain disabled until a valid sex is selected. No outfit
+preview or creation submission is enabled before that selection. Missing/out-of-range sex is also rejected by the
+application action before a creation journal or source write, including tampered Livewire submissions.
+Switching between valid sexes preserves the chosen starter and updates its image; clearing the selection disables
+starter controls and creation again. Choosing a starter updates its optional description/outfit preview without
 submitting the form. The preview sits beside choices when space permits and below them on narrow screens.
 
 Core settings in `config/game-character-creation.php`: 10 characters per account and three creation requests per

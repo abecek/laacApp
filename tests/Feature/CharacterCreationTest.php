@@ -89,7 +89,7 @@ class CharacterCreationTest extends TestCase
             $message = 'You have reached the limit of '.$maximum.' characters per account. '
                 .'Characters pending deletion still count toward this limit.';
             Livewire::actingAs($this->user)->test(CreateCharacterForm::class)
-                ->set('name', 'Extra Knight')->call('submit')->assertHasErrors(['creation_rejected'])
+                ->set('sex', 0)->set('name', 'Extra Knight')->call('submit')->assertHasErrors(['creation_rejected'])
                 ->assertSee($message)->assertDontSee(
                     'Character creation was rejected. Check the name, account limit and selected template.');
         }
@@ -201,6 +201,40 @@ class CharacterCreationTest extends TestCase
         $this->get('/account')->assertOk()->assertSee('Form Player');
     }
 
+    public function test_sex_is_explicitly_required_even_with_a_single_automatically_selected_template(): void
+    {
+        Livewire::actingAs($this->user)->test(CreateCharacterForm::class)
+            ->assertSet('sex', null)->assertSet('template', 'rook')->assertDontSeeHtml(' checked')
+            ->set('name', 'Explicit Knight')->call('submit')->assertHasErrors(['sex'])
+            ->assertSeeHtml('id="creation-form-errors" role="alert"');
+        $this->assertSame(0, $this->driver->writes);
+        $this->assertDatabaseCount('game_character_creation_operations', 0);
+        Livewire::test(CreateCharacterForm::class)->set('name', 'Explicit Knight')->set('sex', 0)
+            ->call('submit')->assertHasNoErrors()->assertRedirect();
+        $this->assertSame(1, $this->driver->writes);
+    }
+
+    public function test_professions_require_valid_sex_and_forged_selection_cannot_bypass_validation(): void
+    {
+        $this->driver->templates = [
+            'knight' => new GameCharacterTemplateData('Knight'), 'druid' => new GameCharacterTemplateData('Druid'),
+        ];
+        $component = Livewire::actingAs($this->user)->test(CreateCharacterForm::class)
+            ->assertSet('sex', null)->assertSet('template', '')->assertDontSeeHtml(' checked')
+            ->assertSeeHtml('value="knight" disabled')->assertSeeHtml('value="druid" disabled');
+        foreach ([null, -1, 2] as $sex) {
+            $component->set('sex', $sex)->set('name', 'Forged Knight')->set('template', 'knight')
+                ->call('submit')->assertHasErrors(['sex'])->assertSeeHtml('value="knight" disabled');
+        }
+        $this->assertSame(0, $this->driver->writes);
+        $this->assertDatabaseCount('game_character_creation_operations', 0);
+        $component->set('sex', 1)->assertDontSeeHtml('value="knight" disabled')
+            ->set('sex', null)->assertSeeHtml('value="knight" disabled')
+            ->call('submit')->assertHasErrors(['sex']);
+        $component->set('sex', 1)->set('template', '')->call('submit')->assertHasErrors(['template']);
+        $this->assertSame(0, $this->driver->writes);
+    }
+
     public function test_preview_follows_sex_and_template_without_creating_a_character(): void
     {
         $this->driver->templates = [
@@ -212,7 +246,7 @@ class CharacterCreationTest extends TestCase
             ]),
         ];
         Livewire::actingAs($this->user)->test(CreateCharacterForm::class)
-            ->assertSeeHtml('wire:model.live="sex"')->set('template', 'knight')
+            ->assertSeeHtml('wire:model.live="sex"')->assertSet('sex', null)->set('sex', 0)->set('template', 'knight')
             ->assertSeeHtml('src="'.asset('images/starters/knight-female.png').'"')
             ->set('sex', 1)->assertSeeHtml('src="'.asset('images/starters/knight.png').'"')
             ->assertDontSeeHtml('src="'.asset('images/starters/knight-female.png').'"')
@@ -234,7 +268,8 @@ class CharacterCreationTest extends TestCase
             ->assertSet('template', '')
             ->assertSee('name="character-template"', false)->assertSee('wire:model.live="template"', false)
             ->assertDontSee('<select', false)
-            ->assertSee('Choose a starting character to see its details.')
+            ->assertSet('sex', null)->assertSee('Choose a sex before selecting a starting character.')
+            ->set('sex', 1)->assertSee('Choose a starting character to see its details.')
             ->assertDontSee('Close combat.')->assertDontSee('Healing magic.')
             ->set('template', 'knight')->assertSee('Close combat.')
             ->assertSee('/images/starters/knight.gif')->assertDontSee('Healing magic.')
@@ -251,11 +286,12 @@ class CharacterCreationTest extends TestCase
         ];
         $this->actingAs($this->user, 'web');
         Livewire::test(CreateCharacterForm::class)->assertSet('template', 'rook')
+            ->set('sex', 0)
             ->assertSee('<script>alert("unsafe")</script>')
             ->assertDontSee('<script>alert("unsafe")</script>', false)
             ->assertDontSee('<img', false);
         $this->driver->templates = ['rook' => new GameCharacterTemplateData('Rook')];
-        Livewire::test(CreateCharacterForm::class)->assertSet('template', 'rook')->assertSee('Rook');
+        Livewire::test(CreateCharacterForm::class)->assertSet('template', 'rook')->set('sex', 0)->assertSee('Rook');
     }
 
     public function test_tampered_input_reserved_names_and_rate_limit_do_not_create_extra_rows(): void

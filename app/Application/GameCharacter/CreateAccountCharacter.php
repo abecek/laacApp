@@ -45,7 +45,7 @@ final readonly class CreateAccountCharacter
      * @throws QueryException If the durable journal cannot be read or updated.
      * @throws InvalidArgumentException If character-name limits are misconfigured.
      */
-    public function create(User $user, string $requestKey, string $name, int $sex, string $template): bool
+    public function create(User $user, string $requestKey, string $name, ?int $sex, string $template): bool
     {
         $name = $this->names->normalize($name);
         $constraints = $this->names->constraints();

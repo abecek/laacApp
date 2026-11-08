@@ -51,6 +51,7 @@
                             has-checked:bg-amber-950/35 has-checked:text-amber-100
                             focus-within:ring-2 focus-within:ring-amber-400/50">
                             <input type="radio" name="character-sex" wire:model.live="sex" value="{{ $value }}"
+                                aria-required="true"
                                 @checked($sex === $value) class="size-4 shrink-0 accent-amber-400">
                             {{ $label }}
                         </label>
@@ -64,8 +65,11 @@
             ])>
                 @if (count($templates) > 1)
                     <fieldset class="min-w-0 space-y-3"
+                        @disabled(! $hasSelectedSex)
                         aria-invalid="{{ $errors->has('template') ? 'true' : 'false' }}"
-                        @if ($errors->has('template')) aria-describedby="creation-form-errors" @endif>
+                        aria-describedby="{{ ! $hasSelectedSex ? 'starter-sex-help ' : '' }}{{
+                            $errors->has('template') ? 'creation-form-errors' : ''
+                        }}">
                         <legend class="mb-3 flex items-center gap-3 font-semibold text-amber-100">
                             <span aria-hidden="true" class="grid size-7 shrink-0 place-items-center rounded-full
                                 border border-amber-500/30 bg-amber-950/40 text-xs text-amber-300">3</span>
@@ -76,9 +80,11 @@
                                 items-center gap-3 rounded-lg border border-stone-600 bg-stone-950/50 px-4 py-3
                                 text-sm font-medium text-stone-200 transition hover:border-amber-500/60
                                 has-checked:border-amber-400/70 has-checked:bg-amber-950/35
-                                has-checked:text-amber-100 focus-within:ring-2 focus-within:ring-amber-400/50">
+                                has-checked:text-amber-100 focus-within:ring-2 focus-within:ring-amber-400/50
+                                has-disabled:cursor-not-allowed has-disabled:opacity-50">
                                 <input type="radio" name="character-template" wire:model.live="template"
-                                    value="{{ $key }}" @checked($template === $key)
+                                    value="{{ $key }}" @disabled(! $hasSelectedSex)
+                                    @checked($hasSelectedSex && $template === $key)
                                     aria-controls="starter-preview" class="size-4 shrink-0 accent-amber-400">
                                 <span class="min-w-0 break-words">{{ __($choice->label) }}</span>
                             </label>
@@ -123,6 +129,10 @@
                                 }}</p>
                             @endif
                         </div>
+                    @elseif (! $hasSelectedSex)
+                        <p id="starter-sex-help" class="text-sm leading-7 text-stone-400">
+                            {{ __('Choose a sex before selecting a starting character.') }}
+                        </p>
                     @else
                         <p class="text-sm leading-7 text-stone-400">
                             {{ __('Choose a starting character to see its details.') }}

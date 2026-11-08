@@ -89,6 +89,12 @@ equipment, explicit spawn/town and optional initial storage/spells. Confirmed wr
 snapshot; durable intents prevent unsafe insert retries. Admin per-character visibility is audited and survives sync.
 See [Character creation](character-creation.md) for activation, profile extension points and recovery requirements.
 
+### Character Profile Images
+
+Character avatar/background uploads are implemented independently of guild work: private modal previews,
+configurable raster validation, owner removal, permission-controlled admin moderation, audit and orphan cleanup.
+See [Character images](character-images.md) for configuration and functional checks.
+
 ## Upcoming Work
 
 Delayed character removal is implemented separately from guild work: fresh password/TOTP confirmation, a configurable

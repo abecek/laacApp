@@ -36,6 +36,7 @@ final class CharacterDeletionTicketTemplate implements SupportTicketTemplateInte
             subject: 'Character deletion assistance: '.$deletion->character_name,
             message: "Hello Support,\n\nI need help with the scheduled deletion of my character.\n\n"
                 .'Character name: '.$deletion->character_name."\n"
+                .'LAAC public user ID: '.$user->getKey()."\n"
                 .'LAAC character ID: '.$context."\n"
                 .'Game character ID: '.$deletion->external_character_id."\n"
                 .'Deletion request ID: '.$deletion->getKey()."\n"

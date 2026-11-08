@@ -1,5 +1,12 @@
 # Functional Testing Scenarios
 
+## Character avatars and backgrounds
+
+Follow the eight [character-image scenarios](character-images.md#functional-checks-and-fixtures), including mobile
+modal behavior, malformed files, visibility/ownership, owner removal and both admin grids. Six ready-to-upload PNGs
+are provided in [the fixture directory](../tests/Fixtures/character-images/README.md); never upload them by a seeder
+or assign them automatically to real characters. Image changes require no game database access or queue worker.
+
 ## Delayed character deletion
 
 Use [the deletion checklist](character-deletion.md#functional-checks) with disposable source characters and a snapshot.

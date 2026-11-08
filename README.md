@@ -5,6 +5,9 @@ Livewire, Filament, Tailwind CSS, MariaDB, Redis, and Mailpit.
 
 The current application includes:
 
+- per-character [avatars and header backgrounds](docs/character-images.md) with private validated uploads,
+  owner removal and audited admin moderation;
+
 - delayed [character deletion](docs/character-deletion.md) with password/TOTP confirmation, support-admin cancellation,
   source login blocking, scheduled purge and durable scheduling/completion emails;
 

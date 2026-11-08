@@ -22,6 +22,11 @@ use Livewire\Features\SupportFileUploads\WithFileUploads;
 use LogicException;
 use Throwable;
 
+/**
+ * Exception-only imports document template failures and raise PHPMD's count above the runtime coupling threshold.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 final class SupportTicketForm extends Component
 {
     use WithFileUploads;
@@ -203,7 +208,8 @@ final class SupportTicketForm extends Component
             category: $this->category,
             subject: $this->subject,
             messageBody: $this->messageBody,
-            contactEmail: $authenticatedUser !== null ? $authenticatedUser->email : $this->emptyToNull($this->contactEmail),
+            contactEmail: $authenticatedUser !== null
+                ? $authenticatedUser->email : $this->emptyToNull($this->contactEmail),
             gamePositionX: $this->nullableInteger($this->gamePositionX),
             gamePositionY: $this->nullableInteger($this->gamePositionY),
             gamePositionZ: $this->nullableInteger($this->gamePositionZ),

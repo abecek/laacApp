@@ -1,5 +1,15 @@
 # Deployment Notes
 
+## Character profile images
+
+Apply the character-image migration, rerun `AdminPermissionSeeder`, rebuild frontend assets, and keep the configured
+private `local` disk durable across releases. Do not publish or symlink `character-images` into the web root.
+`CHARACTER_IMAGES_ENABLED` defaults to true; avatar size, background maxima, byte limits, formats and mutation rate
+are adjustable in `.env`. No source grants, TFS writes or queue worker are required for image changes.
+Scheduler runs `game:characters:cleanup-images` hourly, removing bounded batches of retired/staged files after at
+least an hour while preserving current references. Monitor command failures for storage/metadata problems.
+Back up image metadata and private files together. See [Character images](character-images.md) for the full setup.
+
 ## Delayed character deletion
 
 Apply the app deletion/outbox migration, rerun `AdminPermissionSeeder`, rebuild frontend assets, and review

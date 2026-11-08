@@ -60,7 +60,8 @@ At or above the configured capacity, the dashboard renders a disabled grey butto
 still occupy slots. This local UI hint does not replace authoritative source enforcement when opening/submitting a form.
 Each row has an accessible expandable action button in a fourth column. Its ordered entries are **View**, **Set Avatar**,
 **Set Background**, then **Delete**. View links to the public profile only when publicly available; otherwise it is
-disabled. Avatar/background entries are disabled placeholders and perform no writes. Delete opens the confirmed delayed
+disabled. Avatar/background entries open the private [image upload modal](character-images.md), with owner removal
+and permission-controlled admin moderation. Delete opens the confirmed delayed
 deletion flow when allowed; see [Character deletion](character-deletion.md). The creation form uses the standard
 **Back** link styling and returns to My Account.
 Public route names are reserved case-insensitively.

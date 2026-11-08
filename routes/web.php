@@ -6,11 +6,13 @@ use App\Application\Admin\AdminPanelPath;
 use App\Application\Localization\PublicLocaleRegistry;
 use App\Application\Security\ContentSecurityPolicyConfiguration;
 use App\Http\Controllers\Admin\AdminActivationController;
+use App\Http\Controllers\Admin\AdminCharacterImageController;
 use App\Http\Controllers\Admin\Consent\AdminAgreementPreviewController;
 use App\Http\Controllers\Admin\Content\AdminContentPreviewController;
 use App\Http\Controllers\Admin\Support\AdminSupportTicketAttachmentPreviewController;
 use App\Http\Controllers\Public\Account\PublicAccountAgreementAcceptController;
 use App\Http\Controllers\Public\Account\PublicAccountAgreementController;
+use App\Http\Controllers\Public\Account\PublicAccountCharacterImageController;
 use App\Http\Controllers\Public\Account\PublicAccountDashboardController;
 use App\Http\Controllers\Public\Account\PublicAccountEmailController;
 use App\Http\Controllers\Public\Account\PublicAccountPasswordController;
@@ -55,6 +57,7 @@ use App\Http\Controllers\Public\Content\PublicNewsShowController;
 use App\Http\Controllers\Public\Content\PublicRobotsController;
 use App\Http\Controllers\Public\GameCharacter\PublicCharacterDeathsController;
 use App\Http\Controllers\Public\GameCharacter\PublicCharacterHighscoresController;
+use App\Http\Controllers\Public\GameCharacter\PublicCharacterImageController;
 use App\Http\Controllers\Public\GameCharacter\PublicCharacterIndexController;
 use App\Http\Controllers\Public\GameCharacter\PublicCharacterOnlineController;
 use App\Http\Controllers\Public\GameCharacter\PublicCharacterShowController;
@@ -94,6 +97,9 @@ if ($cspConfiguration->reportingEnabled()) {
         ])
         ->name('security.csp.report');
 }
+
+Route::get('/character-images/{image}', PublicCharacterImageController::class)
+    ->where('image', '[0-9A-HJKMNP-TV-Z]{26}')->name('character-images.show');
 
 $registerPublicRoutes = static function (): void {
     // Public static pages.
@@ -234,6 +240,9 @@ $registerPublicRoutes = static function (): void {
     Route::get('/account/characters/create', PublicCharacterCreateController::class)
         ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.characters.create');
+    Route::get('/account/character-images/{image}', PublicAccountCharacterImageController::class)
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
+        ->name('account.character-images.show');
     Route::get('/account/characters/{characterId}/delete', PublicCharacterDeleteController::class)
         ->where('characterId', '[1-9][0-9]{0,17}')
         ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
@@ -332,6 +341,8 @@ Route::middleware([
     'auth:admin',
     EnsureAdminSessionIsCurrent::class,
 ])->group(function () use ($adminPanelPath): void {
+    Route::get('/'.$adminPanelPath.'/character-images/{image}', AdminCharacterImageController::class)
+        ->name('admin.character-images.show');
     Route::get(
         '/'.$adminPanelPath.'/support-attachments/{attachment}/preview',
         AdminSupportTicketAttachmentPreviewController::class,

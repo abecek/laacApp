@@ -127,4 +127,5 @@
     </div>
 
     @include('themes.main.partials.account.game-account-summary')
+    <livewire:public.account.character-image-form />
 </section>

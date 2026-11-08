@@ -26,6 +26,7 @@ final readonly class ListPublicCharacterHighscores
 
     /**
      * @return LengthAwarePaginator<int, PublicCharacterHighscoreEntryData>
+     *
      * @throws Throwable
      */
     public function list(

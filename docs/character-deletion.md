@@ -142,7 +142,8 @@ and reconcile deliberately; do not bulk-clear source flags, delete journals or r
 ## Functional checks
 
 The pending character's **Contact support** link opens the authenticated ticket creation form with an editable English
-subject and message containing the character name, local and TFS IDs, request ID and scheduled UTC deadline. The
+subject and message containing the character name, LAAC public-user ID, local and game character IDs, request ID,
+and scheduled UTC deadline. The external identifier uses the engine-neutral label **Game character ID**. The
 `template=character-deletion` selects the registered support template and `context` contains only the local ID;
 the server loads the owner's ongoing request.
 Foreign, invalid or completed request references leave the standard form blank. Opening the form creates no ticket

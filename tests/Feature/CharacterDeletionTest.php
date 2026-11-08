@@ -132,7 +132,7 @@ class CharacterDeletionTest extends TestCase
         Livewire::withQueryParams($parameters)->test(SupportTicketForm::class, ['mode' => 'account'])
             ->assertSet('subject', 'Character deletion assistance: Hero Knight')
             ->assertSet('category', 'account_access')
-            ->assertSet('messageBody', fn (string $message): bool => str_contains($message, 'TFS character ID: 42')
+            ->assertSet('messageBody', fn (string $message): bool => str_contains($message, 'Game character ID: 42')
                 && str_contains($message, 'LAAC public user ID: '.$this->user->id)
                 && str_contains($message, 'LAAC character ID: '.$this->character->id)
                 && str_contains($message, 'Deletion request ID: '.$deletion->id));

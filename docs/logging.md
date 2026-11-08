@@ -219,6 +219,10 @@ Scheduled tasks that write operational summaries are documented in [Deployment](
 
 ## Deferred Work
 
+Character image changes have a dedicated local `character_image_audit` table for upload, owner removal and admin
+removal, with actor IDs and timestamps. The modal reports caught operational failures through Laravel's exception
+handler and shows sanitized messages. See [Character images](character-images.md) for transactional/file semantics.
+
 - future game-facing channels for players, guilds, runtime writes, and mail;
 - correlation propagation into queued jobs;
 - database-backed log profiles and a read-only admin activity browser UI;

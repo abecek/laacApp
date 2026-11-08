@@ -7,7 +7,7 @@ namespace App\Application\GameCharacter\Data;
 use Carbon\CarbonInterface;
 
 /**
- * Expose only game-owned character fields approved for public rendering.
+ * Expose approved character fields and visibility-checked portal image URLs for public rendering.
  *
  * @SuppressWarnings("PHPMD.ExcessiveParameterList")
  * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
@@ -33,5 +33,7 @@ final readonly class PublicCharacterData
         public ?array $recentDeaths = null,
         public array $skills = [],
         public bool $gameAccountBanned = false,
+        public ?string $avatarUrl = null,
+        public ?string $backgroundUrl = null,
     ) {}
 }

@@ -13,8 +13,11 @@ protected character and public visibility (yes/no/all). Public-user filtering us
 Filters combine with each other, search and pagination; pending-deletion filtering remains available.
 Invalid or reversed level bounds return no records rather than widening a query. Filters read only the LAAC database.
 It offers no generic create, edit or immediate-delete operations and does not read TFS to render the listing.
-Both character grids expose row operations in an **Actions** dropdown, currently containing **Cancel deletion**
-when the request state and admin permissions allow it. The cancellation confirmation dialog remains required.
+Both character grids expose row operations in an **Actions** dropdown: **Cancel deletion**, **Remove avatar**, and
+**Remove background** when their state and admin permissions allow them. Confirmation remains required.
+Avatar/background thumbnail columns link to authenticated full-size previews. Image removal requires
+`game.characters.images.manage` plus `public.users.view`; it remains available during bans and pending deletion.
+See [Character images](character-images.md) for file constraints, private delivery, cleanup and audit behavior.
 
 Per-character public visibility is managed on **Public Users → View → Game Characters** with
 `game.characters.visibility.manage` plus `public.users.view`. The user grid supports **Has non-public characters**.

@@ -390,7 +390,7 @@ class CharacterCreationTest extends TestCase
         $this->actingAs($this->user)->get('/account')->assertOk()
             ->assertSeeInOrder(['View', 'Set Avatar', 'Set Background', 'Delete'])
             ->assertSeeHtml('title="Public profile unavailable"')
-            ->assertSeeHtml('title="Not available yet"')
+            ->assertSee('edit-character-image')
             ->assertDontSeeHtml('href="'.public_route('characters.show', ['characterName' => 'Hidden Knight']).'"')
             ->assertDontSeeHtml('wire:click="setAvatar')->assertDontSeeHtml('wire:click="setBackground');
     }

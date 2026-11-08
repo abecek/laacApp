@@ -26,14 +26,7 @@ final readonly class GameCharacterTemplateData
             || ($description !== null && mb_strlen($description) > 2000)) {
             throw new RuntimeException('Invalid starter label or description.');
         }
-        if ($imgSrc !== null && ! $this->validImagePath($imgSrc)) {
-            throw new RuntimeException('Starter images must use a local public image path.');
-        }
-        foreach ($imgSrcBySex as $sex => $path) {
-            if (! in_array($sex, ['female', 'male'], true) || ! is_string($path) || ! $this->validImagePath($path)) {
-                throw new RuntimeException('Starter sex-specific images must use female/male keys and local paths.');
-            }
-        }
+        $this->validateImageSources();
     }
 
     /** Resolve the selected sex without falling back to the opposite sex's image. */
@@ -46,6 +39,23 @@ final readonly class GameCharacterTemplateData
         };
 
         return $key === null ? null : ($this->imgSrcBySex[$key] ?? $this->imgSrc);
+    }
+
+    /**
+     * Apply the same path allowlist to shared images and each explicitly supported sex override.
+     *
+     * @throws RuntimeException If a presentation image uses an unsafe path or an unknown sex key.
+     */
+    private function validateImageSources(): void
+    {
+        if ($this->imgSrc !== null && ! $this->validImagePath($this->imgSrc)) {
+            throw new RuntimeException('Starter images must use a local public image path.');
+        }
+        foreach ($this->imgSrcBySex as $sex => $path) {
+            if (! in_array($sex, ['female', 'male'], true) || ! is_string($path) || ! $this->validImagePath($path)) {
+                throw new RuntimeException('Starter sex-specific images must use female/male keys and local paths.');
+            }
+        }
     }
 
     /** Allow common raster assets while rejecting hosts, schemes, traversal, queries and encoded path tricks. */

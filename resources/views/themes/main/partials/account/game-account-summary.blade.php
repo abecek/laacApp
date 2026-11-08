@@ -156,13 +156,30 @@
                                                         {{ __('View') }}
                                                     </button>
                                                 @endif
-                                                @foreach (['Set Avatar', 'Set Background'] as $placeholder)
-                                                    <button type="button" disabled aria-disabled="true"
-                                                        title="{{ __('Not available yet') }}"
-                                                        class="flex min-h-11 w-full cursor-not-allowed items-center
-                                                            rounded px-3 py-2 text-sm text-stone-500">
-                                                        {{ __($placeholder) }}
-                                                    </button>
+                                                @foreach ([
+                                                    'avatar' => 'Set Avatar', 'background' => 'Set Background',
+                                                ] as $kind => $label)
+                                                    @if (config('character-images.enabled')
+                                                        && ! $character->deletionPending)
+                                                        <button type="button"
+                                                            x-on:click="$dispatch('edit-character-image', {
+                                                                characterId: {{ $character->localId }},
+                                                                kind: '{{ $kind }}'
+                                                            }); $el.closest('details').open = false"
+                                                            class="flex min-h-11 w-full items-center rounded px-3 py-2
+                                                                text-sm text-stone-200 hover:bg-stone-800">
+                                                            {{ __($label) }}
+                                                        </button>
+                                                    @else
+                                                        <button type="button" disabled aria-disabled="true"
+                                                            title="{{ $character->deletionPending
+                                                                ? __('Deletion in progress')
+                                                                : __('Not available yet') }}"
+                                                            class="flex min-h-11 w-full cursor-not-allowed items-center
+                                                                rounded px-3 py-2 text-sm text-stone-500">
+                                                            {{ __($label) }}
+                                                        </button>
+                                                    @endif
                                                 @endforeach
                                                 @if (($canDeleteCharacters ?? false) && ! $character->deletionPending)
                                                     <a href="{{ public_route('account.characters.delete', [

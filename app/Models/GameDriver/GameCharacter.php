@@ -6,6 +6,7 @@ namespace App\Models\GameDriver;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
@@ -82,6 +83,12 @@ class GameCharacter extends Model
     public function deletionRequest(): HasOne
     {
         return $this->hasOne(GameCharacterDeletion::class, 'character_id')->latestOfMany();
+    }
+
+    /** @return HasMany<CharacterProfileImage, $this> */
+    public function profileImages(): HasMany
+    {
+        return $this->hasMany(CharacterProfileImage::class);
     }
 
     /** @return array<string, string> */

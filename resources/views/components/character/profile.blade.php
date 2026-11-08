@@ -5,48 +5,63 @@
 
 <header class="rounded-lg border border-amber-500/25 bg-linear-to-br from-stone-800 via-stone-900 to-stone-950">
     <div @class([
-        'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 p-4 @sm:gap-5 @sm:p-6',
-        '@md:grid-cols-[auto_minmax(0,3fr)_minmax(0,2fr)]' => $profileSections['outfit'],
+        'grid min-w-0 grid-cols-1 items-start gap-3 p-4 @sm:gap-5 @sm:p-6',
+        '@md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' => $profileSections['outfit'],
     ])>
-        {{-- TODO: Decide what should replace the shield placeholder in the character profile header. --}}
-        <div class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-amber-500/25
-            bg-stone-950/60 text-amber-300 @sm:size-16">
-            <svg class="size-7 @sm:size-9" aria-hidden="true" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 3 19 6v5c0 4.2-2.8 7.6-7 10-4.2-2.4-7-5.8-7-10V6l7-3Z" />
-                <path d="M12 7v8m-4-4h8" />
-            </svg>
-        </div>
-        <div class="min-w-0">
-            <p class="text-xs font-semibold tracking-widest text-amber-300 uppercase">{{ __('Character profile') }}</p>
-            <h1 class="mt-1 text-2xl leading-tight font-bold wrap-anywhere text-stone-50 @sm:text-4xl">
-                {{ $character->name }}
-            </h1>
-            <div class="mt-3 flex flex-wrap items-center gap-2">
-                <span class="rounded bg-amber-400/10 px-2 py-1 text-sm font-semibold text-amber-200">
-                    {{ __('Level :level', ['level' => $character->level]) }}
-                </span>
-                <span class="min-w-0 text-sm wrap-anywhere text-stone-200">{{ $vocationLabel }}</span>
-                @if ($publicRoleLabel !== null)
-                    <span class="rounded-full border border-sky-500/40 bg-sky-950 px-2 py-0.5
-                        text-xs font-semibold wrap-anywhere text-sky-200">
-                        {{ $publicRoleLabel }}
-                    </span>
+        <div class="relative isolate grid min-h-[150px] min-w-0 grid-cols-[auto_minmax(0,1fr)]
+            items-start gap-3 rounded-lg @sm:gap-5">
+            @if ($character->backgroundUrl)
+                <img src="{{ $character->backgroundUrl }}" alt="" aria-hidden="true"
+                    data-character-profile-background
+                    class="pointer-events-none absolute inset-0 z-0 h-full w-full rounded-lg object-cover
+                        opacity-80 [mask-image:radial-gradient(ellipse_at_center,#000_50%,transparent_100%)]">
+            @endif
+            <div class="relative z-10 grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg
+                border border-amber-500/25 bg-stone-950/60 text-amber-300 @sm:size-16">
+                @if ($character->avatarUrl)
+                    <img src="{{ $character->avatarUrl }}" alt="{{ __('Character avatar') }}"
+                        class="size-full object-cover" width="64" height="64">
+                @else
+                    <svg class="size-7 @sm:size-9" aria-hidden="true" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 3 19 6v5c0 4.2-2.8 7.6-7 10-4.2-2.4-7-5.8-7-10V6l7-3Z" />
+                        <path d="M12 7v8m-4-4h8" />
+                    </svg>
                 @endif
-                @if ($character->online !== null)
-                    <span @class([
-                        'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold',
-                        'border-emerald-500/40 bg-emerald-950 text-emerald-200' => $character->online,
-                        'border-stone-600 bg-stone-950 text-stone-300' => !$character->online,
-                    ])>
-                        <span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>
-                        {{ $character->online ? __('Online') : __('Offline') }}
+            </div>
+            <div class="relative z-10 min-w-0 drop-shadow-sm">
+                <p class="text-xs font-semibold tracking-widest text-amber-300 uppercase">
+                    {{ __('Character profile') }}
+                </p>
+                <h1 class="mt-1 text-2xl leading-tight font-bold wrap-anywhere text-stone-50 @sm:text-4xl">
+                    {{ $character->name }}
+                </h1>
+                <div class="mt-3 flex flex-wrap items-center gap-2">
+                    <span class="rounded bg-amber-400/10 px-2 py-1 text-sm font-semibold text-amber-200">
+                        {{ __('Level :level', ['level' => $character->level]) }}
                     </span>
-                @endif
+                    <span class="min-w-0 text-sm wrap-anywhere text-stone-200">{{ $vocationLabel }}</span>
+                    @if ($publicRoleLabel !== null)
+                        <span class="rounded-full border border-sky-500/40 bg-sky-950 px-2 py-0.5
+                            text-xs font-semibold wrap-anywhere text-sky-200">
+                            {{ $publicRoleLabel }}
+                        </span>
+                    @endif
+                    @if ($character->online !== null)
+                        <span @class([
+                            'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold',
+                            'border-emerald-500/40 bg-emerald-950 text-emerald-200' => $character->online,
+                            'border-stone-600 bg-stone-950 text-stone-300' => !$character->online,
+                        ])>
+                            <span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>
+                            {{ $character->online ? __('Online') : __('Offline') }}
+                        </span>
+                    @endif
+                </div>
             </div>
         </div>
         @if ($profileSections['outfit'])
-            <section aria-labelledby="character-outfit" class="col-span-2 min-h-[128px] min-w-0 space-y-2 rounded-lg
+            <section aria-labelledby="character-outfit" class="min-h-[128px] min-w-0 space-y-2 rounded-lg
                 border border-stone-700/80 bg-stone-950/45 p-3 self-stretch @md:col-span-1">
                 <h2 id="character-outfit" class="text-sm font-semibold text-stone-100">{{ __('Outfit') }}</h2>
                 @if (isset($outfit) && $outfit->hasActualContent())

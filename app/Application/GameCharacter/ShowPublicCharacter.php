@@ -8,8 +8,15 @@ use App\Application\GameBan\ReadPublicGameBan;
 use App\Application\GameCharacter\Data\PublicCharacterData;
 use App\Models\GameDriver\GameCharacter;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
+use InvalidArgumentException;
 use Throwable;
 
+/**
+ * Compose bounded, local profile projections; exception imports keep each read failure explicit.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 final readonly class ShowPublicCharacter
 {
     public function __construct(
@@ -20,10 +27,15 @@ final readonly class ShowPublicCharacter
         private ReadPublicCharacterDeaths $deaths,
         private ReadPublicCharacterSkills $skills,
         private ReadPublicGameBan $bans,
+        private ReadCharacterImages $images,
     ) {}
 
-    /** Find one eligible character without revealing why another source row is unavailable.
-     * @throws Throwable
+    /**
+     * Find one eligible character without revealing why another source row is unavailable.
+     *
+     * @throws ModelNotFoundException If no unique public character matches the supplied name.
+     * @throws InvalidArgumentException If configured world or projection limits are invalid.
+     * @throws QueryException|Throwable If a local character, skill, image or snapshot projection cannot be read.
      */
     public function find(string $characterName): PublicCharacterData
     {
@@ -48,6 +60,7 @@ final readonly class ShowPublicCharacter
 
         /** @var GameCharacter $character */
         $character = $characters->firstOrFail();
+        $images = $this->images->forCharacter($character);
 
         return new PublicCharacterData(
             $world->key,
@@ -64,6 +77,9 @@ final readonly class ShowPublicCharacter
             $this->deaths->forCharacter($character->external_character_id),
             $this->skills->forCharacter($character),
             $this->bans->forCharacter($character),
+            isset($images['avatar']) ? route('character-images.show', ['image' => $images['avatar']->id]) : null,
+            isset($images['background'])
+                ? route('character-images.show', ['image' => $images['background']->id]) : null,
         );
     }
 }

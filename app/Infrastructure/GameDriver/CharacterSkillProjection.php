@@ -70,7 +70,8 @@ final readonly class CharacterSkillProjection
     /**
      * Replace complete observed skill sets only after their parent rows have been published in the same transaction.
      *
-     * @param Collection<int, stdClass> $stagingRows
+     * @param  Collection<int, stdClass>  $stagingRows
+     *
      * @throws \JsonException
      */
     public function publish(GameSyncContextData $context, Collection $stagingRows): void

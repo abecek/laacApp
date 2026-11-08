@@ -1,7 +1,9 @@
 import { highscoreLocaleTarget } from './highscore-locale-target.js';
+import { characterImageDialog } from './character-image-dialog.js';
 import './public-navigation.js';
 
 window.highscoreLocaleTarget = (target) => highscoreLocaleTarget(target, window.location.href);
+window.characterImageDialog = characterImageDialog;
 
 let turnstileScriptPromise;
 

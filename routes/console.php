@@ -107,6 +107,7 @@ if ($gameDriverConfig->onlineEnabled()) {
 }
 
 Schedule::command('game:bans:dispatch-notifications')->everyMinute()->withoutOverlapping(5);
+Schedule::command('game:characters:cleanup-images')->hourly()->withoutOverlapping(10);
 Schedule::command('game:characters:process-deletions')
     ->cron(app(CharacterDeletionConfiguration::class)->schedule())->withoutOverlapping(5);
 

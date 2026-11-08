@@ -1,5 +1,13 @@
 # Security Model
 
+## Character profile images
+
+Character avatars/backgrounds use bounded raster decoding and re-encoding, not raw uploaded containers. Files remain
+private; public delivery rechecks current character visibility and scoped owner association, while previews require
+owner/admin authorization. Mutations revalidate lifecycle and ownership under database locks, and admin removal has
+a separate permission and local audit. Limits, allowed formats, failure/cleanup behavior and residual source-ID reuse
+limitations are documented in [Character images](character-images.md). No image operation writes to the game database.
+
 This document collects the security-relevant rules that individual feature documents apply, so the overall posture can
 be reviewed in one place. Feature behavior stays in [Auth model](auth-model.md), [Support](support.md),
 [Content](content.md), [Admin](admin.md), and [Human challenge](human-challenge.md).

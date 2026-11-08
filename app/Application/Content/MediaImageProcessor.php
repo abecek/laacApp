@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Content;
 
 use App\Application\Content\Data\ProcessedMediaImageData;
+use App\Application\Media\Data\ImageUploadPolicy;
+use App\Application\Media\RasterImageCodec;
 use GdImage;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -21,23 +23,29 @@ final readonly class MediaImageProcessor
 
     public function __construct(
         private ContentMediaConfiguration $configuration,
+        private RasterImageCodec $codec,
     ) {}
 
     /**
      * Decode and re-encode an uploaded image, stripping metadata and producing a bounded thumbnail.
+     *
+     * @throws ValidationException If the uploaded raster violates media limits or cannot be decoded/encoded.
+     * @throws RuntimeException If a thumbnail cannot be allocated or resampled.
      */
     public function process(UploadedFile $file): ProcessedMediaImageData
     {
-        [$contents, $mimeType, $width, $height] = $this->readImage($file);
-        $this->validateImage($mimeType, $width, $height);
-        $image = $this->decodeImage($contents);
+        [$image, $mimeType, $width, $height] = $this->codec->decode($file, new ImageUploadPolicy(
+            $this->configuration->maxFileSizeKilobytes() * 1024,
+            $this->configuration->maxWidth(), $this->configuration->maxHeight(),
+            $this->configuration->maxPixels(), $this->configuration->acceptedMimeTypes(), rejectAnimation: false,
+        ));
 
         try {
-            $originalContents = $this->encode($image, $mimeType);
+            $originalContents = $this->codec->encode($image, $mimeType);
             [$thumbnail, $thumbnailWidth, $thumbnailHeight] = $this->thumbnail($image, $width, $height);
 
             try {
-                $thumbnailContents = $this->encode($thumbnail, $mimeType);
+                $thumbnailContents = $this->codec->encode($thumbnail, $mimeType);
             } finally {
                 imagedestroy($thumbnail);
             }
@@ -57,47 +65,13 @@ final readonly class MediaImageProcessor
         );
     }
 
-    /** @return array{string,string,int,int} */
-    private function readImage(UploadedFile $file): array
-    {
-        $path = $file->getRealPath();
-        $contents = is_string($path) ? file_get_contents($path) : false;
-        $details = is_string($path) ? getimagesize($path) : false;
-
-        if (! is_string($contents) || ! is_array($details)) {
-            throw ValidationException::withMessages(['upload' => 'The uploaded file is not a readable image.']);
-        }
-
-        return [$contents, $details['mime'], $details[0], $details[1]];
-    }
-
-    private function validateImage(string $mimeType, int $width, int $height): void
-    {
-        if (! in_array($mimeType, $this->configuration->acceptedMimeTypes(), true)
-            || ! isset(self::EXTENSIONS[$mimeType])) {
-            throw ValidationException::withMessages(['upload' => 'Only JPEG, PNG, and WebP images are allowed.']);
-        }
-
-        if ($width < 1 || $height < 1
-            || $width > $this->configuration->maxWidth()
-            || $height > $this->configuration->maxHeight()
-            || ($width * $height) > $this->configuration->maxPixels()) {
-            throw ValidationException::withMessages(['upload' => 'The image dimensions exceed the configured limits.']);
-        }
-    }
-
-    private function decodeImage(string $contents): GdImage
-    {
-        $image = imagecreatefromstring($contents);
-
-        if (! $image instanceof GdImage) {
-            throw ValidationException::withMessages(['upload' => 'The uploaded image could not be decoded safely.']);
-        }
-
-        return $image;
-    }
-
-    /** @return array{GdImage,int,int} */
+    /**
+     * Preserve alpha while producing a thumbnail without upscaling smaller images.
+     *
+     * @return array{GdImage,int,int}
+     *
+     * @throws RuntimeException If GD cannot allocate or resample the thumbnail.
+     */
     private function thumbnail(GdImage $source, int $width, int $height): array
     {
         $maximum = $this->configuration->thumbnailMaxSize();
@@ -132,30 +106,5 @@ final readonly class MediaImageProcessor
         }
 
         return [$thumbnail, $targetWidth, $targetHeight];
-    }
-
-    private function encode(GdImage $image, string $mimeType): string
-    {
-        ob_start();
-
-        try {
-            $encoded = match ($mimeType) {
-                'image/jpeg' => imagejpeg($image, null, 90),
-                'image/png' => imagepng($image, null, 6),
-                'image/webp' => function_exists('imagewebp') && imagewebp($image, null, 88),
-                default => false,
-            };
-            $contents = ob_get_contents();
-        } finally {
-            ob_end_clean();
-        }
-
-        if (! $encoded || ! is_string($contents)) {
-            throw ValidationException::withMessages([
-                'upload' => 'This image format is not supported by the configured PHP image library.',
-            ]);
-        }
-
-        return $contents;
     }
 }

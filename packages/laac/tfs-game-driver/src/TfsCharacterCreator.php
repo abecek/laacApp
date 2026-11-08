@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Laac\TfsGameDriver;
 
 use App\Application\GameDriver\Data\GameCharacterTemplateData;
-use App\Domain\GameCharacter\CharacterCreationRejected;
+use App\Domain\GameCharacter\CharacterCreationRejectedException;
+use App\Domain\GameCharacter\CharacterLimitReachedException;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
@@ -38,7 +39,8 @@ final readonly class TfsCharacterCreator implements TfsCharacterCreatorInterface
      *
      * @throws RuntimeException If source ownership, ban state, name, template, or character limit rejects creation.
      * @throws JsonException If the configured private JSON document is malformed.
-     * @throws CharacterCreationRejected If authoritative account identity, bans, limits, or name reject creation.
+     * @throws CharacterCreationRejectedException If source account identity, bans, limits, or name reject creation.
+     * @throws CharacterLimitReachedException If the locked source account already occupies every allowed slot.
      * @throws QueryException If a statement or the commit cannot be confirmed; do not replay the insert.
      * @throws ValidationException If configured starting values fail profile validation.
      *
@@ -75,11 +77,17 @@ final readonly class TfsCharacterCreator implements TfsCharacterCreatorInterface
         $account = $connection->table('accounts')->where('id', $accountId)->lockForUpdate()->first();
         if ($account === null || mb_strtolower(trim($account->name)) !== mb_strtolower(trim($name))
             || mb_strtolower(trim($account->email)) !== mb_strtolower(trim($email))) {
-            throw new CharacterCreationRejected('Game account identity changed.');
+            throw new CharacterCreationRejectedException('Game account identity changed.');
         }
     }
 
-    /** Source enforcement also catches bans not yet observed by the LAAC scheduler. */
+    /**
+     * Source enforcement also catches bans not yet observed by the LAAC scheduler.
+     *
+     * @throws CharacterCreationRejectedException If an active ban, duplicate name or unsupported sex rejects creation.
+     * @throws CharacterLimitReachedException If source characters, including pending deletions, fill the account limit.
+     * @throws QueryException If authoritative source guards cannot be read.
+     */
     private function assertCreation(
         Connection $connection,
         string $accountId,
@@ -90,10 +98,15 @@ final readonly class TfsCharacterCreator implements TfsCharacterCreatorInterface
         $banned = $connection->table('account_bans')->where('account_id', $accountId)
             ->where(fn ($query) => $query->where('expires_at', 0)->orWhere('expires_at', '>=', now()->timestamp))
             ->exists();
-        if ($banned || $connection->table('players')->where('account_id', $accountId)->count() >= $maximum
-            || $connection->table('players')->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->exists()
+        if ($banned) {
+            throw new CharacterCreationRejectedException('Game character creation rejected.');
+        }
+        if ($connection->table('players')->where('account_id', $accountId)->count() >= $maximum) {
+            throw new CharacterLimitReachedException($maximum);
+        }
+        if ($connection->table('players')->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->exists()
             || ! in_array($sex, [0, 1], true)) {
-            throw new CharacterCreationRejected('Game character creation rejected.');
+            throw new CharacterCreationRejectedException('Game character creation rejected.');
         }
     }
 

@@ -9,6 +9,7 @@ use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\Container;
 use Laac\TfsGameDriver\Contracts\TfsCharacterCreationValidatorInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterCreatorInterface;
+use Laac\TfsGameDriver\Contracts\TfsCharacterDeletionInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSkillProfileInterface;
 use Laac\TfsGameDriver\TfsAccountIdentityPolicy;
@@ -39,6 +40,7 @@ final readonly class NekiroTfsProfileFactory
         ?TfsCharacterSchemaProfileInterface $schema = null,
         ?TfsCharacterCreatorInterface $creator = null,
         ?TfsCharacterCreationValidatorInterface $creationValidator = null,
+        ?TfsCharacterDeletionInterface $deletion = null,
     ): NekiroTfsGameDriver {
         $profiles = $this->configuration->get('game-vocations.profiles', []);
         $settings = is_array($profiles) ? ($profiles[$profile] ?? []) : [];
@@ -66,6 +68,7 @@ final readonly class NekiroTfsProfileFactory
             characterCreator: $creator ?? new TfsCharacterCreator($creationProfile, $templates, $equipment),
             creationValidator: $creationValidator ?? ($creator === null
                 ? new TfsCharacterCreationValidator($creationProfile, $templates, $equipment) : null),
+            characterDeletion: $deletion ?? new NekiroCharacterDeletion($schema, $this->configuration),
         );
     }
 }

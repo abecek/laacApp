@@ -1,4 +1,4 @@
-<form wire:submit="submit" class="@container min-w-0 overflow-hidden rounded-xl border border-stone-700
+<form wire:submit="submit" novalidate class="@container min-w-0 overflow-hidden rounded-xl border border-stone-700
     bg-stone-900/90 shadow-lg shadow-black/20">
     @if ($templates === [])
         <div role="status" class="space-y-4 p-5 sm:p-6">
@@ -18,13 +18,14 @@
                         border border-amber-500/30 bg-amber-950/40 text-xs text-amber-300">1</span>
                     {{ __('Character name') }}
                 </label>
-                <input id="character-name" wire:model="name" required
+                <input id="character-name" wire:model="name" aria-required="true"
                     minlength="{{ $nameConstraints['minimum'] }}" maxlength="{{ $nameConstraints['maximum'] }}"
                     pattern="{{ $nameConstraints['pattern'] }}"
                     title="{{ $nameConstraints['message'] }}"
                     x-on:blur="$el.value = $el.value.replace(/^ +| +$/g, ''); $wire.set('name', $el.value, false)"
                     x-on:keydown.enter="$el.value = $el.value.replace(/^ +| +$/g, ''); $wire.set('name', $el.value, false)"
-                    autocomplete="off" spellcheck="false" aria-describedby="character-name-help"
+                    autocomplete="off" spellcheck="false"
+                    aria-describedby="character-name-help{{ $errors->has('name') ? ' creation-form-errors' : '' }}"
                     aria-invalid="{{ $errors->has('name') ? 'true' : 'false' }}"
                     class="min-h-12 w-full min-w-0 rounded-lg border border-stone-600 bg-stone-950/80 px-4 py-3
                         text-stone-100 shadow-inner outline-none transition focus:border-amber-400
@@ -34,7 +35,9 @@
                 </p>
             </div>
 
-            <fieldset class="min-w-0 space-y-3">
+            <fieldset class="min-w-0 space-y-3"
+                aria-invalid="{{ $errors->has('sex') ? 'true' : 'false' }}"
+                @if ($errors->has('sex')) aria-describedby="creation-form-errors" @endif>
                 <legend class="mb-3 flex items-center gap-3 font-semibold text-amber-100">
                     <span aria-hidden="true" class="grid size-7 shrink-0 place-items-center rounded-full
                         border border-amber-500/30 bg-amber-950/40 text-xs text-amber-300">2</span>
@@ -47,8 +50,8 @@
                             transition hover:border-amber-500/60 has-checked:border-amber-400/70
                             has-checked:bg-amber-950/35 has-checked:text-amber-100
                             focus-within:ring-2 focus-within:ring-amber-400/50">
-                            <input type="radio" name="character-sex" wire:model="sex" value="{{ $value }}"
-                                required @checked($sex === $value) class="size-4 shrink-0 accent-amber-400">
+                            <input type="radio" name="character-sex" wire:model.live="sex" value="{{ $value }}"
+                                @checked($sex === $value) class="size-4 shrink-0 accent-amber-400">
                             {{ $label }}
                         </label>
                     @endforeach
@@ -60,7 +63,9 @@
                 '@xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]' => count($templates) > 1,
             ])>
                 @if (count($templates) > 1)
-                    <fieldset class="min-w-0 space-y-3">
+                    <fieldset class="min-w-0 space-y-3"
+                        aria-invalid="{{ $errors->has('template') ? 'true' : 'false' }}"
+                        @if ($errors->has('template')) aria-describedby="creation-form-errors" @endif>
                         <legend class="mb-3 flex items-center gap-3 font-semibold text-amber-100">
                             <span aria-hidden="true" class="grid size-7 shrink-0 place-items-center rounded-full
                                 border border-amber-500/30 bg-amber-950/40 text-xs text-amber-300">3</span>
@@ -73,7 +78,7 @@
                                 has-checked:border-amber-400/70 has-checked:bg-amber-950/35
                                 has-checked:text-amber-100 focus-within:ring-2 focus-within:ring-amber-400/50">
                                 <input type="radio" name="character-template" wire:model.live="template"
-                                    value="{{ $key }}" required @checked($template === $key)
+                                    value="{{ $key }}" @checked($template === $key)
                                     aria-controls="starter-preview" class="size-4 shrink-0 accent-amber-400">
                                 <span class="min-w-0 break-words">{{ __($choice->label) }}</span>
                             </label>
@@ -88,12 +93,12 @@
                         {{ __('Your starting character') }}
                     </p>
                     @if ($selectedTemplate)
-                        <div wire:key="starter-preview-{{ $template }}" class="space-y-4">
+                        <div wire:key="starter-preview-{{ $template }}-{{ $sex }}" class="space-y-4">
                             <div class="flex min-w-0 items-center gap-4">
                                 <div class="grid size-20 shrink-0 place-items-center rounded-lg border
                                     border-amber-500/20 bg-stone-900/80">
-                                    @if ($selectedTemplate->imgSrc)
-                                        <img src="{{ asset(ltrim($selectedTemplate->imgSrc, '/')) }}"
+                                    @if ($selectedTemplateImage)
+                                        <img src="{{ asset(ltrim($selectedTemplateImage, '/')) }}"
                                             alt="{{ __('Outfit preview for :vocation', [
                                                 'vocation' => __($selectedTemplate->label),
                                             ]) }}"
@@ -127,7 +132,8 @@
             </div>
 
             @if ($errors->any())
-                <ul role="alert" class="space-y-2 rounded-lg border border-red-700/60 bg-red-950/40
+                <ul id="creation-form-errors" role="alert"
+                    class="space-y-2 rounded-lg border border-red-700/60 bg-red-950/40
                     p-4 text-sm leading-6 text-red-200">
                     @foreach ($errors->all() as $error)
                         <li>{{ $error }}</li>

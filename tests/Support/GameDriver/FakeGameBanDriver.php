@@ -7,7 +7,7 @@ namespace Tests\Support\GameDriver;
 use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface;
 use App\Application\GameDriver\Data\GameSchemaValidationResultData;
 use App\Domain\GameBan\Contracts\GameBanSourceInterface;
-use App\Domain\GameBan\GameBanConflict;
+use App\Domain\GameBan\GameBanConflictException;
 use App\Domain\GameBan\GameBanHistoryRecord;
 use App\Domain\GameBan\GameBanIdentity;
 use App\Domain\GameBan\GameBanRecord;
@@ -78,7 +78,7 @@ final class FakeGameBanDriver implements GameBanSourceInterface, GameDriverInter
     {
         if ($this->reject || $identity->fingerprint() !== $this->identity?->fingerprint()
             || $this->readAccountBan($identity->accountId)?->fingerprint() !== $before?->fingerprint()) {
-            throw new GameBanConflict('Rejected by the engine.');
+            throw new GameBanConflictException('Rejected by the engine.');
         }
         $this->writes++;
         unset($this->bans[$identity->accountId]);

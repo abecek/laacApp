@@ -6,7 +6,8 @@ namespace App\Application\GameCharacter;
 
 use App\Application\GameDriver\Contracts\GameCharacterCreatorInterface;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
-use App\Domain\GameCharacter\CharacterCreationRejected;
+use App\Domain\GameCharacter\CharacterCreationRejectedException;
+use App\Domain\GameCharacter\CharacterLimitReachedException;
 use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\GameDriver\GameCharacterCreationOperation;
 use App\Models\User;
@@ -114,11 +115,13 @@ final readonly class CreateAccountCharacter
                     max(1, min(100, (int) config('game-character-creation.maximum_per_account', 10))));
                 $operation->update(['external_character_id' => $id, 'state' => 'game_committed']);
             });
-        } catch (CharacterCreationRejected) {
+        } catch (CharacterCreationRejectedException $exception) {
             $operation->refresh()->update(['state' => 'failed']);
-            throw ValidationException::withMessages(['creation_rejected' => __(
-                'Character creation was rejected. Check the name, account limit and selected template.',
-            )]);
+            $message = $exception instanceof CharacterLimitReachedException
+                ? __('You have reached the limit of :maximum characters per account. '
+                    .'Characters pending deletion still count toward this limit.', ['maximum' => $exception->maximum])
+                : __('Character creation was rejected. Check the name, account limit and selected template.');
+            throw ValidationException::withMessages(['creation_rejected' => $message]);
         } catch (Throwable) {
             $operation->refresh()->update(['state' => 'review']);
             throw ValidationException::withMessages(['creation' => __(

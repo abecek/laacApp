@@ -26,10 +26,10 @@ use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Domain\GameBan\GameBanAction;
-use App\Domain\GameBan\GameBanConflict;
+use App\Domain\GameBan\GameBanConflictException;
 use App\Domain\GameBan\GameBanHistoryRecord;
 use App\Domain\GameBan\GameBanIdentity;
-use App\Domain\GameBan\GameBanPending;
+use App\Domain\GameBan\GameBanPendingException;
 use App\Domain\GameBan\GameBanRecord;
 use App\Domain\GameDriver\GameSyncDataset;
 use App\Domain\GameDriver\GameSyncStatus;
@@ -129,7 +129,7 @@ class GameAccountBansTest extends TestCase
         try {
             $this->impose();
             $this->fail('Expected rejection.');
-        } catch (GameBanConflict) {
+        } catch (GameBanConflictException) {
             $this->assertSame(PublicUserStatus::Active, $this->user->refresh()->status);
             $this->assertSame(0, $this->user->auth_session_version);
             $this->assertDatabaseCount('game_account_bans', 0);
@@ -288,7 +288,7 @@ class GameAccountBansTest extends TestCase
     {
         $this->driver->bans['42'] = new GameBanRecord('42', 'External', now()->timestamp, 0, '99');
         $this->sync();
-        $this->expectException(GameBanConflict::class);
+        $this->expectException(GameBanConflictException::class);
         $this->manageBan(GameBanAction::Lift, null, $this->driver->bans['42']->fingerprint());
     }
 
@@ -395,7 +395,7 @@ class GameAccountBansTest extends TestCase
         $this->impose();
         $stale = $this->driver->bans['42']->fingerprint();
         $this->manageBan(GameBanAction::Shorten, now()->addHour()->timestamp, $stale);
-        $this->expectException(GameBanConflict::class);
+        $this->expectException(GameBanConflictException::class);
         $this->manageBan(GameBanAction::Lift, null, $stale);
     }
 
@@ -855,7 +855,7 @@ class GameAccountBansTest extends TestCase
     public function test_no_permission_or_write_opt_in_cannot_mutate_tfs(): void
     {
         $this->admin = AdminUser::factory()->create();
-        $this->expectException(GameBanConflict::class);
+        $this->expectException(GameBanConflictException::class);
         $this->impose();
     }
 
@@ -891,7 +891,7 @@ class GameAccountBansTest extends TestCase
         Livewire::test(ListGameBanOperations::class)->assertSuccessful();
         Livewire::test(ViewPublicUser::class, ['record' => $this->user->id])->assertForbidden();
         $this->admin = $reader;
-        $this->expectException(GameBanConflict::class);
+        $this->expectException(GameBanConflictException::class);
         $this->impose();
     }
 
@@ -902,7 +902,7 @@ class GameAccountBansTest extends TestCase
         try {
             $this->impose();
             $this->fail('Ban writes require an explicitly configured moderator character.');
-        } catch (GameBanConflict) {
+        } catch (GameBanConflictException) {
             $this->assertSame(0, $this->driver->writes);
             $this->assertSame(0, GameAccountBanOperation::query()->count());
             $this->assertSame(PublicUserStatus::Active, $this->user->refresh()->status);
@@ -915,12 +915,12 @@ class GameAccountBansTest extends TestCase
         try {
             $this->impose();
             $this->fail('Writes must respect the disabled configuration flag.');
-        } catch (GameBanConflict) {
+        } catch (GameBanConflictException) {
             $this->assertSame(0, $this->driver->writes);
         }
         config()->set('game-account-bans.writes_enabled', true);
         $this->user->gameAccountLinks()->delete();
-        $this->expectException(GameBanConflict::class);
+        $this->expectException(GameBanConflictException::class);
         $this->impose();
     }
 
@@ -931,7 +931,7 @@ class GameAccountBansTest extends TestCase
         try {
             $this->impose();
             $this->fail('Expected a busy rejection.');
-        } catch (GameBanConflict) {
+        } catch (GameBanConflictException) {
             $this->assertSame(0, $this->driver->writes);
             $this->assertDatabaseCount('game_account_ban_operations', 0);
         } finally {
@@ -1162,7 +1162,7 @@ class GameAccountBansTest extends TestCase
         try {
             $this->impose();
             $this->fail('Expected a pending result.');
-        } catch (GameBanPending) {
+        } catch (GameBanPendingException) {
             $this->assertDatabaseHas('game_account_ban_operations', ['state' => 'pending']);
         }
     }

@@ -5,6 +5,9 @@ Livewire, Filament, Tailwind CSS, MariaDB, Redis, and Mailpit.
 
 The current application includes:
 
+- delayed [character deletion](docs/character-deletion.md) with password/TOTP confirmation, support-admin cancellation,
+  source login blocking, scheduled purge and durable scheduling/completion emails;
+
 - runtime [character creation](docs/character-creation.md) from database/JSON templates with starter equipment,
   account-scoped refresh, and per-character public visibility controls;
 

@@ -11,11 +11,11 @@ use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameBan\Contracts\GameBanSourceInterface;
 use App\Domain\GameBan\GameBanAction;
-use App\Domain\GameBan\GameBanConflict;
+use App\Domain\GameBan\GameBanConflictException;
 use App\Domain\GameBan\GameBanIdentity;
-use App\Domain\GameBan\GameBanPending;
+use App\Domain\GameBan\GameBanPendingException;
 use App\Domain\GameBan\GameBanRecord;
-use App\Domain\GameBan\GameBanSourceFailure;
+use App\Domain\GameBan\GameBanSourceFailureException;
 use App\Domain\GameDriver\GameSyncDataset;
 use App\Models\AdminUser;
 use App\Models\GameBan\GameAccountBanControl;
@@ -42,12 +42,12 @@ final readonly class ManageGameAccountBan
     /**
      * Persist the intent before touching TFS; only a confirmed engine result may change the portal state.
      *
-     * @throws GameBanConflict When authorization, validation, or the current source state rejects the request.
-     * @throws GameBanPending When the write or local finalization outcome requires verification.
+     * @throws GameBanConflictException When authorization, validation, or the current source state rejects the request.
+     * @throws GameBanPendingException When the write or local finalization outcome requires verification.
      * @throws GameDriverOperationException If the configured game driver cannot be resolved.
      * @throws PDOException If state cannot be inspected before writing.
      * @throws QueryException If local state or the durable intent cannot be persisted.
-     * @throws GameBanSourceFailure If authoritative state cannot be read before writing.
+     * @throws GameBanSourceFailureException If authoritative state cannot be read before writing.
      */
     public function execute(
         AdminUser $actor,
@@ -60,23 +60,25 @@ final readonly class ManageGameAccountBan
         $this->authorize($actor, $action);
         $reason = trim($reason);
         if ($reason === '' || mb_strlen($reason) > 255) {
-            throw new GameBanConflict('Enter a reason between 1 and 255 characters.');
+            throw new GameBanConflictException('Enter a reason between 1 and 255 characters.');
         }
         $lock = $this->locks->acquire(GameSyncDataset::AccountBans);
         if ($lock === null) {
-            throw new GameBanConflict('Another account ban operation is in progress. Try again after it completes.');
+            throw new GameBanConflictException(
+                'Another account ban operation is in progress. Try again after it completes.');
         }
 
         try {
             $driver = $this->source->resolve();
             $link = $this->targets->link($target);
             if ($link === null || $link->external_account_id === null) {
-                throw new GameBanConflict('An active compatible game account link is required.');
+                throw new GameBanConflictException('An active compatible game account link is required.');
             }
             $identity = $this->targets->identity($target, $link->external_account_id);
             $before = $driver->readAccountBan($identity->accountId);
             if ($before?->fingerprint() !== $expectedFingerprint) {
-                throw new GameBanConflict('The game ban changed or an expired row exists. Refresh before retrying.');
+                throw new GameBanConflictException(
+                    'The game ban changed or an expired row exists. Refresh before retrying.');
             }
             $after = $this->desiredBan($action, $identity, $reason, $before, $expiresAt);
             $operation = $this->prepare($actor, $target, $link->id, $identity, $action, $reason, $before, $after);
@@ -87,19 +89,19 @@ final readonly class ManageGameAccountBan
         }
     }
 
-    /** @throws GameBanConflict If the actor cannot execute the requested game write. */
+    /** @throws GameBanConflictException If the actor cannot execute the requested game write. */
     private function authorize(AdminUser $actor, GameBanAction $action): void
     {
         $permission = $action === GameBanAction::Impose ? AdminPermissionKey::GameBansImpose
             : AdminPermissionKey::GameBansManage;
         if (! $this->permissions->can($actor, $permission) || ! $this->configuration->writesEnabled()) {
-            throw new GameBanConflict('Game ban writes are unavailable or not permitted.');
+            throw new GameBanConflictException('Game ban writes are unavailable or not permitted.');
         }
     }
 
     /**
-     * @throws GameBanConflict If the engine explicitly rejects the transaction.
-     * @throws GameBanPending If either commit result cannot be confirmed.
+     * @throws GameBanConflictException If the engine explicitly rejects the transaction.
+     * @throws GameBanPendingException If either commit result cannot be confirmed.
      * @throws PDOException If recording a known rejection fails.
      */
     private function writeAndFinalize(
@@ -111,7 +113,7 @@ final readonly class ManageGameAccountBan
     ): void {
         try {
             $driver->writeAccountBan($identity, $before, $after);
-        } catch (GameBanConflict $exception) {
+        } catch (GameBanConflictException $exception) {
             $operation->update(['state' => 'failed']);
 
             throw $exception;
@@ -131,7 +133,7 @@ final readonly class ManageGameAccountBan
     /**
      * Never extend a ban, replace an expired source row, or overwrite the original reason on shortening.
      *
-     * @throws GameBanConflict When the requested transition or expiry is invalid.
+     * @throws GameBanConflictException When the requested transition or expiry is invalid.
      */
     private function desiredBan(
         GameBanAction $action,
@@ -146,14 +148,15 @@ final readonly class ManageGameAccountBan
         }
 
         if ($before === null || ! $before->isActiveAt($now)) {
-            throw new GameBanConflict('Only an active game ban can be shortened or lifted.');
+            throw new GameBanConflictException('Only an active game ban can be shortened or lifted.');
         }
         if ($action === GameBanAction::Lift) {
             return null;
         }
         if ($expiresAt === null || $expiresAt <= $now
             || ($before->expiresAt !== 0 && $expiresAt >= $before->expiresAt)) {
-            throw new GameBanConflict('The new expiry must be in the future and earlier than the current expiry.');
+            throw new GameBanConflictException(
+                'The new expiry must be in the future and earlier than the current expiry.');
         }
 
         return new GameBanRecord(
@@ -161,7 +164,7 @@ final readonly class ManageGameAccountBan
         );
     }
 
-    /** @throws GameBanConflict If an existing row prevents insertion or the expiry is invalid. */
+    /** @throws GameBanConflictException If an existing row prevents insertion or the expiry is invalid. */
     private function newBan(
         GameBanIdentity $identity,
         string $reason,
@@ -171,7 +174,7 @@ final readonly class ManageGameAccountBan
         $moderator = $this->configuration->moderatorId();
         if ($before !== null || $moderator === null || $expiresAt === null
             || ($expiresAt !== 0 && $expiresAt <= now()->timestamp)) {
-            throw new GameBanConflict('A new ban requires no existing row and a future or permanent expiry.');
+            throw new GameBanConflictException('A new ban requires no existing row and a future or permanent expiry.');
         }
 
         return new GameBanRecord($identity->accountId, $reason, now()->timestamp, $expiresAt, $moderator);
@@ -180,7 +183,7 @@ final readonly class ManageGameAccountBan
     /**
      * Lock the target and record the exact before/after fingerprints with the moderator's audit reason.
      *
-     * @throws GameBanConflict When the local state no longer permits the requested ban change.
+     * @throws GameBanConflictException When the local state no longer permits the requested ban change.
      * @throws PDOException If the durable intent cannot be committed.
      *
      * @SuppressWarnings("PHPMD.ExcessiveParameterList")
@@ -202,12 +205,12 @@ final readonly class ManageGameAccountBan
             if ($user === null || ! $this->targets->stillMatches(
                 $user, $linkId, $identity->accountId, $identity->fingerprint(),
             )) {
-                throw new GameBanConflict('The local account or link changed. Refresh before retrying.');
+                throw new GameBanConflictException('The local account or link changed. Refresh before retrying.');
             }
             $scope = $this->configuration->scope();
             if (GameAccountBanOperation::query()->where($scope)->where('external_account_id', $identity->accountId)
                 ->where('state', 'pending')->exists()) {
-                throw new GameBanConflict('A previous ban operation still requires verification.');
+                throw new GameBanConflictException('A previous ban operation still requires verification.');
             }
 
             $this->assertLocalTransition($user, $action, $identity, $before);
@@ -224,7 +227,7 @@ final readonly class ManageGameAccountBan
         });
     }
 
-    /** @throws GameBanConflict If the portal status or ban ownership cannot safely be changed. */
+    /** @throws GameBanConflictException If the portal status or ban ownership cannot safely be changed. */
     private function assertLocalTransition(
         User $user,
         GameBanAction $action,
@@ -235,14 +238,14 @@ final readonly class ManageGameAccountBan
         if ($action === GameBanAction::Impose) {
             if ($control !== null
                 || in_array($user->status, [PublicUserStatus::Banned, PublicUserStatus::Deleted], true)) {
-                throw new GameBanConflict('This portal account cannot receive a new managed ban.');
+                throw new GameBanConflictException('This portal account cannot receive a new managed ban.');
             }
 
             return;
         }
 
         if ($control === null || ! $this->ownsControl($user, $control, $identity, $before)) {
-            throw new GameBanConflict('Only an unchanged, LAAC-managed ban can be edited here.');
+            throw new GameBanConflictException('Only an unchanged, LAAC-managed ban can be edited here.');
         }
     }
 
@@ -260,8 +263,9 @@ final readonly class ManageGameAccountBan
             && $control->source_fingerprint === $before?->fingerprint();
     }
 
-    private function pending(): GameBanPending
+    private function pending(): GameBanPendingException
     {
-        return new GameBanPending('The result requires verification. Wait for account ban sync before retrying.');
+        return new GameBanPendingException(
+            'The result requires verification. Wait for account ban sync before retrying.');
     }
 }

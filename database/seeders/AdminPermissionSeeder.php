@@ -35,6 +35,11 @@ class AdminPermissionSeeder extends Seeder
     {
         return [
             [
+                'key' => AdminPermissionKey::GameCharactersDeletionCancel->value,
+                'name' => 'Cancel pending character deletion',
+                'description' => 'Allows source-verified cancellation before a permanent character purge begins.',
+            ],
+            [
                 'key' => AdminPermissionKey::GameCharactersVisibilityManage->value,
                 'name' => 'Manage character public visibility',
                 'description' => 'Allows changing LAAC public visibility without editing game-owned character data.',

@@ -20,6 +20,7 @@ return [
     // Example: 'rook' => ['label' => 'Rook', 'player_id' => 123].
     // Samples supply stats, vocation, skills, appearance, town, spawn and complete equipment/container contents.
     // Optional description (plain text) and img_src (e.g. '/images/starters/knight.gif') drive the form preview.
+    // Optional img_src_by_sex: ['female' => '/images/female.png', 'male' => '/images/male.png'] overrides img_src.
     // Supply local public 64x64 outfit files under public/; remote image URLs are rejected.
     // Keep samples offline and publicly hidden. One starter is automatic; multiple starters show radio choices.
     'database_templates' => [],

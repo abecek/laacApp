@@ -14,5 +14,7 @@ final readonly class GameAccountDashboardData
         public ?GameAccountLinkStatus $status,
         public array $characters = [],
         public ?CarbonImmutable $lastCharacterSyncAt = null,
+        public int $characterCount = 0,
+        public int $maximumCharacters = 10,
     ) {}
 }

@@ -9,7 +9,7 @@ use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Domain\GameBan\Contracts\GameBanSourceInterface;
 use App\Domain\GameBan\GameBanIdentity;
 use App\Domain\GameBan\GameBanRecord;
-use App\Domain\GameBan\GameBanSourceFailure;
+use App\Domain\GameBan\GameBanSourceFailureException;
 use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\GameBan\GameAccountBan;
 use App\Models\GameBan\GameAccountBanControl;
@@ -33,7 +33,7 @@ final readonly class MirrorExternalGameBans
      * Respect authoritative bans without writing to TFS or confusing an existing independent portal block.
      * Call after snapshot publication, while holding the account_bans dataset lock.
      *
-     * @throws GameBanSourceFailure If source identity/current state cannot be verified.
+     * @throws GameBanSourceFailureException If source identity/current state cannot be verified.
      * @throws PDOException|QueryException If local ownership cannot be committed.
      */
     public function synchronize(GameBanSourceInterface $source): void

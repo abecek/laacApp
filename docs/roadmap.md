@@ -3,6 +3,11 @@
 This roadmap separates the delivered baseline from upcoming work. Future scope can change after schema inventory
 and design review. The application targets one game world; multi-world is outside the current roadmap.
 
+Operator-facing non-secret settings currently supplied through `.env` and Laravel configuration are intended to move
+to database-backed settings editable in the admin panel in a separate future milestone. Keep configuration access
+behind application services so that changing storage does not spread environment reads through business logic.
+Credentials and secrets remain in `.env`; this future settings milestone does not move them into the admin database.
+
 ## Delivered Baseline
 
 ### 10.2.3 — Character Highscores
@@ -85,6 +90,10 @@ snapshot; durable intents prevent unsafe insert retries. Admin per-character vis
 See [Character creation](character-creation.md) for activation, profile extension points and recovery requirements.
 
 ## Upcoming Work
+
+Delayed character removal is implemented separately from guild work: fresh password/TOTP confirmation, a configurable
+7-day default delay, source login blocking, admin-only source-verified cancellation, scheduled purge, two durable owner
+emails and slot counters. See [Delayed Character Deletion](character-deletion.md) for guarantees and limitations.
 
 ### 10.2.7 — Guild Read Model and Public Catalog
 

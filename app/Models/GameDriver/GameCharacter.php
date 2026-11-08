@@ -6,6 +6,7 @@ namespace App\Models\GameDriver;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -35,6 +36,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_logout_at
  * @property Carbon|null $source_missing_at
  * @property int|null $last_sync_run_id
+ * @property bool $deletion_pending
+ * @property-read GameCharacterDeletion|null $deletionRequest
  */
 class GameCharacter extends Model
 {
@@ -69,6 +72,16 @@ class GameCharacter extends Model
         return $query->whereNull('source_missing_at')->where('visible', true);
     }
 
+    /**
+     * Latest request remains visible in admin after cancellation; hard deletion retains its separate tombstone.
+     *
+     * @return HasOne<GameCharacterDeletion, $this>
+     */
+    public function deletionRequest(): HasOne
+    {
+        return $this->hasOne(GameCharacterDeletion::class, 'character_id')->latestOfMany();
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {
@@ -77,6 +90,7 @@ class GameCharacter extends Model
             'experience' => 'decimal:0',
             'visible' => 'boolean',
             'public_visible' => 'boolean',
+            'deletion_pending' => 'boolean',
             'privileged' => 'boolean',
             'last_login_at' => 'datetime',
             'last_logout_at' => 'datetime',

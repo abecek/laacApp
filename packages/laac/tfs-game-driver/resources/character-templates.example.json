@@ -4,7 +4,11 @@
         "rook": {
             "label": "Rook",
             "description": "Begin without a vocation and choose your path as your character grows.",
-            "img_src": null,
+            "img_src": "/images/starters/rook.png",
+            "img_src_by_sex": {
+                "female": "/images/starters/rook-female.png",
+                "male": "/images/starters/rook.png"
+            },
             "player": {
                 "level": 1, "vocation": 0, "experience": "0",
                 "health": 150, "healthmax": 150, "mana": 0, "manamax": 0,

@@ -109,9 +109,12 @@ final readonly class TfsCharacterTemplates
                 throw new RuntimeException('Invalid starter presentation metadata.');
             }
         }
+        if (isset($definition['img_src_by_sex']) && ! is_array($definition['img_src_by_sex'])) {
+            throw new RuntimeException('Starter sex-specific images must be a map.');
+        }
 
         return new GameCharacterTemplateData($definition['label'], $definition['description'] ?? null,
-            $definition['img_src'] ?? null);
+            $definition['img_src'] ?? null, $definition['img_src_by_sex'] ?? []);
     }
 
     /**

@@ -1,5 +1,13 @@
 # Functional Testing Scenarios
 
+## Delayed character deletion
+
+Use [the deletion checklist](character-deletion.md#functional-checks) with disposable source characters and a snapshot.
+Check scheduled, completed and cancelled mail events, admin-only cancellation, password/TOTP replay protection,
+pending slot counts and blocking,
+fresh source dependency guards, purge deadlines, uncertain commits and rollback tombstones. Never test permanent
+purges against valuable characters. Enabling the queue worker alone does not replace running the scheduled processor.
+
 ## Character creation configuration diagnostics
 
 1. Open **System Status → Game accounts → Character creation** as a super admin. Confirm enablement matches

@@ -11,8 +11,8 @@ use App\Application\GameBan\ManageGameAccountBan;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameBan\GameBanAction;
-use App\Domain\GameBan\GameBanConflict;
-use App\Domain\GameBan\GameBanPending;
+use App\Domain\GameBan\GameBanConflictException;
+use App\Domain\GameBan\GameBanPendingException;
 use App\Filament\Resources\PublicUsers\PublicUserResource;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -107,7 +107,7 @@ final class GameBanActions
             );
             Notification::make()->success()->title('Game and portal ban updated.')->send();
             $livewire->redirect(PublicUserResource::getUrl('view', ['record' => $user]));
-        } catch (GameBanConflict|GameBanPending $exception) {
+        } catch (GameBanConflictException|GameBanPendingException $exception) {
             Notification::make()->danger()->title($exception->getMessage())->send();
         } catch (Throwable) {
             Notification::make()->danger()->title('Could not confirm the operation. Check the ban journal.')->send();

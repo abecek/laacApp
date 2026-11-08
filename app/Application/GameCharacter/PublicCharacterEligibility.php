@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 final readonly class PublicCharacterEligibility
 {
+    public function __construct(private CharacterDeletionGuard $deletions) {}
+
     /**
      * Publish source-visible ordinary characters independently from account ownership or reconstruction state.
      *
@@ -23,12 +25,12 @@ final readonly class PublicCharacterEligibility
     /** @return Builder<GameCharacter> */
     public function queryForServer(string $serverKey): Builder
     {
-        return GameCharacter::query()
+        return $this->deletions->publicQuery(GameCharacter::query()
             ->select('game_characters.*')
             ->where('game_characters.server_key', $serverKey)
             ->where('game_characters.visible', true)
             ->where('game_characters.public_visible', true)
             ->where('game_characters.privileged', false)
-            ->whereNull('game_characters.source_missing_at');
+            ->whereNull('game_characters.source_missing_at'));
     }
 }

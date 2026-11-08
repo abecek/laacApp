@@ -11,6 +11,7 @@ use App\Application\Content\SitemapConfiguration;
 use App\Application\GameAccount\GameAccountConfiguration;
 use App\Application\GameAccount\GameAccountReconstructionConfiguration;
 use App\Application\GameBan\GameBanConfiguration;
+use App\Application\GameCharacter\CharacterDeletionConfiguration;
 use App\Application\GameDriver\GameDeathsConfiguration;
 use App\Application\GameDriver\GameDriverConfiguration;
 use App\Application\GameDriver\GameServerStatus;
@@ -106,6 +107,8 @@ if ($gameDriverConfig->onlineEnabled()) {
 }
 
 Schedule::command('game:bans:dispatch-notifications')->everyMinute()->withoutOverlapping(5);
+Schedule::command('game:characters:process-deletions')
+    ->cron(app(CharacterDeletionConfiguration::class)->schedule())->withoutOverlapping(5);
 
 if (app(GameBanConfiguration::class)->syncEnabled()) {
     Schedule::command('game:sync:account-bans')

@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Public\Account;
 use App\Application\GameAccount\ReadGameAccountDashboard;
 use App\Application\GameBan\ReadAccountGameBan;
 use App\Application\GameCharacter\CharacterCreationAccess;
+use App\Application\GameCharacter\CharacterDeletionAccess;
 use App\Application\Theme\ResolveThemeView;
 use App\Domain\Account\EmailChangeRequestStatus;
 use App\Domain\Account\RecoveryKeyChangeStatus;
@@ -36,6 +37,7 @@ final class PublicAccountDashboardController extends PublicThemeController
         ReadGameAccountDashboard $gameAccount,
         ReadAccountGameBan $accountBan,
         CharacterCreationAccess $characterCreation,
+        CharacterDeletionAccess $characterDeletion,
     ): View {
         /** @var User $user */
         $user = $request->user();
@@ -50,6 +52,7 @@ final class PublicAccountDashboardController extends PublicThemeController
             'pendingRecoveryKeyChange' => $this->pendingRecoveryKeyChange($user),
             'gameAccount' => $gameAccount->forUser($user),
             'canCreateCharacter' => $characterCreation->available($user),
+            'canDeleteCharacters' => $characterDeletion->available($user),
         ]);
     }
 

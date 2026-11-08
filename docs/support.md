@@ -1,5 +1,19 @@
 # Support
 
+## Ticket templates
+
+Authenticated creation accepts `?template=<registered-key>&context=<record-id>`. The form uses
+`ResolveSupportTicketTemplate` and does not know individual use cases. Templates are registered in
+`config/support-ticket-templates.php`; URL parameters cannot select arbitrary classes or supply trusted content.
+
+To add a template, implement `SupportTicketTemplateInterface` under `app/Application/Support/Templates`, return
+`SupportTicketTemplateData` (subject, message and category), and register a unique key in the configuration map.
+Each implementation validates its context, ownership and eligible record state before returning content; return null
+for unavailable or foreign context. Unknown keys and malformed query parameters leave the normal form blank.
+Templates apply only on initial account-form mounting, remain editable, and never submit tickets or perform domain
+actions automatically. Guest support does not load account templates. See `docs/character-deletion.md` for the
+`character-deletion` template.
+
 Milestone 7.0 adds the first application-database support ticket foundation. The Support context is intentionally kept
 inside the Laravel app database and does not read from or mutate the TFS/game database.
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Domain\GameBan\GameBanConflict;
+use App\Domain\GameBan\GameBanConflictException;
 use App\Domain\GameBan\GameBanIdentity;
 use App\Domain\GameBan\GameBanRecord;
 use Illuminate\Database\Connection;
@@ -127,7 +127,7 @@ class NekiroAccountBansTest extends TestCase
     public function test_staff_account_or_character_is_protected(string $table, string $column): void
     {
         $this->source->table($table)->where('id', 42)->update([$column => 4]);
-        $this->expectException(GameBanConflict::class);
+        $this->expectException(GameBanConflictException::class);
         $this->writeNew();
     }
 
@@ -142,12 +142,12 @@ class NekiroAccountBansTest extends TestCase
         try {
             $this->writeNew();
             $this->fail('Expected identity rejection.');
-        } catch (GameBanConflict) {
+        } catch (GameBanConflictException) {
             $this->assertNull($this->adapter->current($this->source, '42'));
         }
         $this->source->table('accounts')->where('id', 42)->update(['email' => 'test@example.com']);
         $this->source->table('players')->where('id', 99)->delete();
-        $this->expectException(GameBanConflict::class);
+        $this->expectException(GameBanConflictException::class);
         $this->writeNew();
     }
 
@@ -157,7 +157,7 @@ class NekiroAccountBansTest extends TestCase
         $this->source->table('account_bans')->update(['expires_at' => now()->subMinute()->timestamp]);
         $this->assertCount(0, $this->adapter->snapshot($this->source, now()->timestamp, 100));
         $expired = $this->adapter->current($this->source, '42');
-        $this->expectException(GameBanConflict::class);
+        $this->expectException(GameBanConflictException::class);
         $this->adapter->write($this->source, new GameBanIdentity('42', 'tester', 'test@example.com'), $expired, null);
     }
 

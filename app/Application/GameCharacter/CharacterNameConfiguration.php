@@ -76,7 +76,7 @@ final readonly class CharacterNameConfiguration
     }
 
     /**
-     * Keep future storage changes behind this service; current values are operator-controlled PHP config.
+     * Keep future storage changes behind this service; current values use environment-backed Laravel config.
      *
      * @return list<string>
      *

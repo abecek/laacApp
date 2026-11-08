@@ -67,6 +67,7 @@ class CreateCharacterForm extends Component
         return view('livewire.public.account.create-character-form', [
             'templates' => $templates,
             'selectedTemplate' => $templates[$this->template] ?? null,
+            'selectedTemplateImage' => ($templates[$this->template] ?? null)?->imageForSex($this->sex),
             'nameConstraints' => $names->constraints(),
         ]);
     }

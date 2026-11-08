@@ -7,7 +7,7 @@ namespace App\Application\GameBan;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameDriver\ResolveActiveGameDriver;
 use App\Domain\GameBan\Contracts\GameBanSourceInterface;
-use App\Domain\GameBan\GameBanConflict;
+use App\Domain\GameBan\GameBanConflictException;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 
 final readonly class ResolveGameBanSource
@@ -17,7 +17,7 @@ final readonly class ResolveGameBanSource
     /**
      * Accept only a driver implementing the independent ban contract for the exact configured profile.
      *
-     * @throws GameBanConflict If the active profile has no supported ban integration.
+     * @throws GameBanConflictException If the active profile has no supported ban integration.
      * @throws GameDriverOperationException If the active driver cannot be resolved.
      */
     public function resolve(): GameBanSourceInterface&GameDriverInterface
@@ -25,7 +25,7 @@ final readonly class ResolveGameBanSource
         $driver = $this->driver->resolve();
         if (! $driver instanceof GameBanSourceInterface
             || $driver->descriptor()->profile !== $this->configuration->scope()['driver_profile']) {
-            throw new GameBanConflict('The configured game driver does not support account bans.');
+            throw new GameBanConflictException('The configured game driver does not support account bans.');
         }
 
         return $driver;

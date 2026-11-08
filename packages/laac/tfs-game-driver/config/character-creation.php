@@ -27,6 +27,7 @@ return [
     // Example: 'rook' => ['label' => 'Rook', 'player_id' => 123].
     // Use dedicated offline, publicly hidden samples. These operator-owned IDs never come from the public form.
     // Optional description (plain text) and img_src (e.g. '/images/starters/knight.gif') drive the form preview.
+    // Optional img_src_by_sex: ['female' => '/images/female.png', 'male' => '/images/male.png'] overrides img_src.
     // Images must be local public asset paths; supply your own 64x64 outfit files under public/.
     // One starter is selected automatically; multiple starters show radio choices.
     'database_templates' => [],

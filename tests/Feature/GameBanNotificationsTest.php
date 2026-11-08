@@ -14,9 +14,9 @@ use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Domain\GameBan\GameBanAction;
-use App\Domain\GameBan\GameBanConflict;
+use App\Domain\GameBan\GameBanConflictException;
 use App\Domain\GameBan\GameBanIdentity;
-use App\Domain\GameBan\GameBanPending;
+use App\Domain\GameBan\GameBanPendingException;
 use App\Domain\GameBan\GameBanRecord;
 use App\Domain\GameDriver\GameSyncStatus;
 use App\Jobs\GameBan\SendGameBanNotification;
@@ -180,7 +180,7 @@ class GameBanNotificationsTest extends TestCase
         try {
             $this->manage(GameBanAction::Shorten, now()->addDay()->timestamp);
             $this->fail('Expected uncertain shortening.');
-        } catch (GameBanPending) {
+        } catch (GameBanPendingException) {
             $this->assertSame(0, GameBanNotification::query()->where('event', 'shortened')->count());
         }
         $this->driver->loseConfirmation = false;
@@ -227,7 +227,7 @@ class GameBanNotificationsTest extends TestCase
         try {
             $this->manage(GameBanAction::Impose, 0);
             $this->fail('Expected write rejection.');
-        } catch (GameBanConflict) {
+        } catch (GameBanConflictException) {
             $this->assertDatabaseCount('game_ban_notification_outbox', 0);
         }
         config()->set('game-account-bans.writes_enabled', true);
@@ -235,7 +235,7 @@ class GameBanNotificationsTest extends TestCase
         try {
             $this->manage(GameBanAction::Impose, 0);
             $this->fail('Expected uncertain result.');
-        } catch (GameBanPending) {
+        } catch (GameBanPendingException) {
             $this->assertDatabaseCount('game_ban_notification_outbox', 0);
         }
         $this->driver->loseConfirmation = false;

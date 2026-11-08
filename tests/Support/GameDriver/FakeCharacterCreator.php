@@ -8,6 +8,7 @@ use App\Application\GameDriver\Contracts\GameCharacterCreatorInterface;
 use App\Application\GameDriver\Data\GameCharacterData;
 use App\Application\GameDriver\Data\GameCharacterSkillData;
 use App\Application\GameDriver\Data\GameCharacterTemplateData;
+use App\Domain\GameCharacter\CharacterLimitReachedException;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverDescriptor;
@@ -55,6 +56,11 @@ final class FakeCharacterCreator implements GameCharacterCreatorInterface, GameD
     public function createCharacter(string $accountId, string $accountName, string $email,
         string $name, int $sex, string $template, int $maximum): string
     {
+        $owned = array_filter($this->characters,
+            static fn (GameCharacterData $character): bool => $character->externalAccountId === $accountId);
+        if (count($owned) >= $maximum) {
+            throw new CharacterLimitReachedException($maximum);
+        }
         $this->writes++;
         $id = (string) $this->writes;
         $this->characters[] = new GameCharacterData($id, $accountId, $name, 1, '0', '0',

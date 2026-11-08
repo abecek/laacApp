@@ -339,6 +339,11 @@ tokens, raw email addresses, or game database data.
 
 ## System Status Page
 
+Character deletion is managed on **Public Users → View → Game Characters**: state, UTC deadline, attention details,
+pending filter and source-verified **Cancel deletion**. Cancellation requires `game.characters.deletion.cancel` plus
+`public.users.view` and is unavailable once purge begins. Visibility changes are blocked while deletion is active.
+See [Delayed Character Deletion](character-deletion.md) for support handling, audit and ambiguous source outcomes.
+
 `/{ADMIN_PANEL_PATH}/system-status` is a protected technical status page; its default path is
 `/admin/system-status`. It is guarded by `system.status.view`. In addition to basic application/runtime status,
 it reports whether recovery-key lookup is configured. A misconfigured lookup secret keeps recovery-key generation,

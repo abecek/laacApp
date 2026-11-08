@@ -15,7 +15,8 @@ use Throwable;
 
 final readonly class ChangeCharacterPublicVisibility
 {
-    public function __construct(private AdminPermissionChecker $permissions, private DatabaseManager $database) {}
+    public function __construct(private AdminPermissionChecker $permissions, private DatabaseManager $database,
+        private CharacterDeletionGuard $deletions) {}
 
     /**
      * Persist an explicit operator override and audit atomically; source flags and TFS are never edited.
@@ -31,6 +32,10 @@ final readonly class ChangeCharacterPublicVisibility
         }
 
         return $this->database->connection('app')->transaction(function () use ($actor, $character, $visible): bool {
+            $character = GameCharacter::query()->lockForUpdate()->findOrFail($character->id);
+            if ($this->deletions->blocks($character)) {
+                throw new AuthorizationException('Character deletion is in progress.');
+            }
             GameCharacter::query()->whereKey($character->id)->update([
                 'public_visible' => $visible, 'public_visibility_initialized' => true,
             ]);

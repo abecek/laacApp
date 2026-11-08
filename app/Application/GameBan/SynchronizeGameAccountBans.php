@@ -9,7 +9,7 @@ use App\Application\GameDriver\Data\GameSyncResultData;
 use App\Application\GameDriver\GameSyncCheckpointRepository;
 use App\Application\GameDriver\GameSyncLock;
 use App\Application\GameDriver\GameSyncRunRecorder;
-use App\Domain\GameBan\GameBanConflict;
+use App\Domain\GameBan\GameBanConflictException;
 use App\Domain\GameBan\GameBanRecord;
 use App\Domain\GameDriver\GameDriverFailureCategory;
 use App\Domain\GameDriver\GameSyncDataset;
@@ -95,29 +95,29 @@ final readonly class SynchronizeGameAccountBans
      *
      * @param  list<GameBanRecord>  $bans
      *
-     * @throws GameBanConflict If the source violates snapshot limits or row invariants.
+     * @throws GameBanConflictException If the source violates snapshot limits or row invariants.
      */
     private function validate(array $bans, int $observedAt): void
     {
         if (count($bans) > $this->configuration->maximumRows()) {
-            throw new GameBanConflict('The account ban snapshot exceeds its configured limit.');
+            throw new GameBanConflictException('The account ban snapshot exceeds its configured limit.');
         }
         $seen = [];
         foreach ($bans as $ban) {
             $this->validateRow($ban, $observedAt);
             if (isset($seen[$ban->accountId])) {
-                throw new GameBanConflict('The source returned a duplicate account ban.');
+                throw new GameBanConflictException('The source returned a duplicate account ban.');
             }
             $seen[$ban->accountId] = true;
         }
     }
 
-    /** @throws GameBanConflict If an engine row cannot safely be projected. */
+    /** @throws GameBanConflictException If an engine row cannot safely be projected. */
     private function validateRow(GameBanRecord $ban, int $observedAt): void
     {
         if (trim($ban->accountId) === '' || strlen($ban->accountId) > 128 || $ban->bannedAt < 0
             || $ban->expiresAt < 0 || mb_strlen($ban->reason) > 255 || ! $ban->isActiveAt($observedAt)) {
-            throw new GameBanConflict('The source returned an invalid account ban.');
+            throw new GameBanConflictException('The source returned an invalid account ban.');
         }
     }
 }

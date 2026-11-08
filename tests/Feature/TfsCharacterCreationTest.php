@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Domain\GameCharacter\CharacterLimitReachedException;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -131,6 +132,29 @@ class TfsCharacterCreationTest extends TestCase
         $this->assertSame(0, $this->source->table('player_spells')->where('player_id', $id)->count());
     }
 
+    public function test_example_previews_reference_bundled_64_pixel_png_assets(): void
+    {
+        foreach (['character-templates.example.json', 'character-templates.four-vocations.example.json'] as $example) {
+            $creator = $this->creator(['mode' => 'json',
+                'json_path' => base_path('packages/laac/tfs-game-driver/resources/'.$example)]);
+            foreach ($creator->choices() as $key => $choice) {
+                $this->assertSame('/images/starters/'.$key.'.png', $choice->imgSrc);
+                $path = public_path(ltrim($choice->imgSrc, '/'));
+                $this->assertFileExists($path);
+                $metadata = getimagesize($path);
+                $this->assertNotFalse($metadata);
+                $this->assertSame([64, 64, IMAGETYPE_PNG], array_slice($metadata, 0, 3));
+                foreach ([0 => '-female', 1 => ''] as $sex => $suffix) {
+                    $this->assertSame('/images/starters/'.$key.$suffix.'.png', $choice->imageForSex($sex));
+                    $path = public_path(ltrim($choice->imageForSex($sex), '/'));
+                    $metadata = getimagesize($path);
+                    $this->assertNotFalse($metadata);
+                    $this->assertSame([64, 64, IMAGETYPE_PNG], array_slice($metadata, 0, 3));
+                }
+            }
+        }
+    }
+
     public function test_four_vocation_example_creates_level_eight_mainland_characters_with_rook_stats(): void
     {
         $settings = ['mode' => 'json', 'json_path' => base_path(
@@ -162,7 +186,8 @@ class TfsCharacterCreationTest extends TestCase
     {
         $creator = $this->creator(['mode' => 'database', 'database_templates' => [
             'knight' => ['label' => 'Knight', 'player_id' => 9999, 'description' => 'Close combat.',
-                'img_src' => '/images/starters/knight.gif'],
+                'img_src' => '/images/starters/knight.gif',
+                'img_src_by_sex' => ['female' => '/images/starters/knight-female.png']],
             'druid' => ['label' => 'Druid', 'player_id' => 9998],
         ]]);
         $this->source->enableQueryLog();
@@ -170,10 +195,13 @@ class TfsCharacterCreationTest extends TestCase
         $this->assertSame(['knight', 'druid'], array_keys($choices));
         $this->assertSame('Close combat.', $choices['knight']->description);
         $this->assertSame('/images/starters/knight.gif', $choices['knight']->imgSrc);
+        $this->assertSame('/images/starters/knight-female.png', $choices['knight']->imageForSex(0));
+        $this->assertSame('/images/starters/knight.gif', $choices['knight']->imageForSex(1));
         $this->assertNull($choices['druid']->description);
         $this->assertNull($choices['druid']->imgSrc);
         $this->assertSame([], $this->source->getQueryLog());
-        $this->assertSame(['label', 'description', 'imgSrc'], array_keys(get_object_vars($choices['knight'])));
+        $this->assertSame(['label', 'description', 'imgSrc', 'imgSrcBySex'],
+            array_keys(get_object_vars($choices['knight'])));
     }
 
     public function test_invalid_equipment_rolls_back_the_already_inserted_player(): void
@@ -207,8 +235,13 @@ class TfsCharacterCreationTest extends TestCase
         }
         $this->source->table('account_bans')->delete();
         $this->sample();
-        $this->expectException(RuntimeException::class);
-        $creator->create($this->source, '42', 'Tester', 'test@example.com', 'New Player', 0, 'rook', 1);
+        try {
+            $creator->create($this->source, '42', 'Tester', 'test@example.com', 'New Player', 0, 'rook', 1);
+            $this->fail('Expected authoritative character limit rejection.');
+        } catch (CharacterLimitReachedException $exception) {
+            $this->assertSame(1, $exception->maximum);
+            $this->assertSame(1, $this->source->table('players')->count());
+        }
     }
 
     public function test_json_configuration_checks_are_local_and_source_probe_uses_selects_only(): void
@@ -280,6 +313,9 @@ class TfsCharacterCreationTest extends TestCase
             ['player' => $player, 'description' => ['not-a-string']],
             ['player' => $player, 'description' => str_repeat('x', 2001)],
             ['player' => $player, 'img_src' => 'https://untrusted.example/outfit.png'],
+            ['player' => $player, 'img_src_by_sex' => 'not-a-map'],
+            ['player' => $player, 'img_src_by_sex' => ['female' => 'https://untrusted.example/outfit.png']],
+            ['player' => $player, 'img_src_by_sex' => ['other' => '/images/outfit.png']],
         ];
         try {
             $validator = $this->validator(['mode' => 'json', 'json_path' => $path]);

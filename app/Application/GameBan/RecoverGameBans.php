@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Application\GameBan;
 
 use App\Domain\GameBan\Contracts\GameBanSourceInterface;
-use App\Domain\GameBan\GameBanSourceFailure;
+use App\Domain\GameBan\GameBanSourceFailureException;
 use App\Models\GameBan\GameAccountBanControl;
 use App\Models\GameBan\GameAccountBanOperation;
 use Illuminate\Database\QueryException;
@@ -24,7 +24,7 @@ final readonly class RecoverGameBans
      *
      * Call only while holding the account_bans dataset lock.
      *
-     * @throws GameBanSourceFailure If a source read cannot be confirmed; remaining states are preserved.
+     * @throws GameBanSourceFailureException If a source read cannot be confirmed; remaining states are preserved.
      * @throws PDOException|QueryException If local recovery cannot be committed.
      */
     public function reconcile(GameBanSourceInterface $source): void
@@ -59,7 +59,7 @@ final readonly class RecoverGameBans
     /**
      * Verify one pending operation; diverging source identity or state requires a human decision.
      *
-     * @throws GameBanSourceFailure If authoritative verification fails.
+     * @throws GameBanSourceFailureException If authoritative verification fails.
      * @throws PDOException|QueryException If local finalization fails.
      */
     private function verify(GameBanSourceInterface $source, GameAccountBanOperation $operation): void

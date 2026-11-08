@@ -20,7 +20,8 @@
         </h2>
         <p @class([
             'rounded border px-2.5 py-1 text-sm wrap-anywhere',
-            'border-emerald-600/50 bg-emerald-950 text-emerald-200' => $gameAccount->status === GameAccountLinkStatus::Active,
+            'border-emerald-600/50 bg-emerald-950 text-emerald-200' =>
+                $gameAccount->status === GameAccountLinkStatus::Active,
             'border-stone-700 bg-stone-950/50 text-stone-300' => $gameAccount->status !== GameAccountLinkStatus::Active,
         ])>{{ $statusLabel }}</p>
     </div>
@@ -37,6 +38,11 @@
             border-t border-stone-700 pt-4">
             <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <h3 id="owned-characters-title" class="font-semibold text-stone-100">{{ __('My characters') }}</h3>
+                <p class="text-sm text-stone-300">
+                    {{ __(':count of :maximum characters', [
+                        'count' => $gameAccount->characterCount, 'maximum' => $gameAccount->maximumCharacters,
+                    ]) }}
+                </p>
                 @if ($gameAccount->lastCharacterSyncAt !== null)
                     <p class="text-xs text-stone-400">
                         {{ __('Last character sync') }}:
@@ -65,7 +71,9 @@
                             <tr>
                                 <th scope="col" class="px-2 py-2 wrap-anywhere @md:px-3">{{ __('Character') }}</th>
                                 <th scope="col" class="px-2 py-2 wrap-anywhere @md:px-3">{{ __('Vocation') }}</th>
-                                <th scope="col" class="px-2 py-2 text-right wrap-anywhere @md:px-3">{{ __('Level') }}</th>
+                                <th scope="col" class="px-2 py-2 text-right wrap-anywhere @md:px-3">
+                                    {{ __('Level') }}
+                                </th>
                                 <th scope="col" class="py-2 text-center">
                                     <span class="sr-only">{{ __('Actions') }}</span>
                                 </th>
@@ -74,7 +82,8 @@
                         <tbody class="divide-y divide-stone-700">
                             @foreach ($gameAccount->characters as $character)
                                 <tr class="align-top">
-                                    <th scope="row" class="px-2 py-3 font-semibold wrap-anywhere text-stone-100 @md:px-3">
+                                    <th scope="row"
+                                        class="px-2 py-3 font-semibold wrap-anywhere text-stone-100 @md:px-3">
                                         @if ($character->hasPublicProfile)
                                             <a class="underline decoration-stone-500 underline-offset-2
                                                 hover:text-amber-300"
@@ -85,6 +94,27 @@
                                         @else
                                             {{ $character->name }}
                                         @endif
+                                        @if ($character->deletionPending)
+                                            <p class="mt-2 text-xs font-normal leading-5 text-red-200">
+                                                {{ match ($character->deletionState) {
+                                                    'marking' => __('Deletion requested'),
+                                                    'cancelling' => __('Restoration in progress'),
+                                                    default => __('Pending deletion'),
+                                                } }}
+                                                @if ($character->deletionDueAt)
+                                                    <time datetime="{{ $character->deletionDueAt->toAtomString() }}">
+                                                        {{ $character->deletionDueAt->format('Y-m-d H:i') }} UTC
+                                                    </time>
+                                                @endif
+                                            </p>
+                                            <a href="{{ public_route('account.support.create', [
+                                                'template' => 'character-deletion',
+                                                'context' => $character->localId,
+                                            ]) }}"
+                                                class="text-xs font-normal text-amber-200 underline">
+                                                {{ __('Contact support') }}
+                                            </a>
+                                        @endif
                                     </th>
                                     <td class="px-2 py-3 wrap-anywhere text-stone-300 @md:px-3">
                                         {{ $character->vocationName ?? __('Unknown') }}
@@ -94,12 +124,16 @@
                                     <td class="py-1 text-right">
                                         <details name="owned-character-actions" class="relative" x-data
                                             x-on:click.outside="$el.open = false"
-                                            x-on:keydown.escape.stop="$el.open = false; $el.querySelector('summary').focus()">
-                                            <summary class="mx-auto grid size-11 cursor-pointer list-none place-items-center
-                                                rounded text-stone-400 transition hover:bg-stone-800 hover:text-amber-200
+                                            x-on:keydown.escape.stop="$el.open = false;
+                                                $el.querySelector('summary').focus()">
+                                            <summary class="mx-auto grid size-11 cursor-pointer list-none
+                                                place-items-center rounded text-stone-400 transition
+                                                hover:bg-stone-800 hover:text-amber-200
                                                 focus-visible:outline-2 focus-visible:outline-amber-400
                                                 [&::-webkit-details-marker]:hidden"
-                                                aria-label="{{ __('Actions for :character', ['character' => $character->name]) }}">
+                                                aria-label="{{ __('Actions for :character', [
+                                                    'character' => $character->name,
+                                                ]) }}">
                                                 <svg class="size-5" aria-hidden="true" viewBox="0 0 24 24" fill="none"
                                                     stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
                                                     <path d="M5 6h14M5 12h14M5 18h14" />
@@ -107,9 +141,17 @@
                                             </summary>
                                             <div class="absolute right-0 z-20 mt-1 w-44 rounded-lg border
                                                 border-stone-600 bg-stone-950 p-2 text-left shadow-lg shadow-black/40">
-                                                {{-- TODO: Add an authorized runtime character-deletion flow. --}}
+                                                @if (($canDeleteCharacters ?? false) && ! $character->deletionPending)
+                                                    <a href="{{ public_route('account.characters.delete', [
+                                                        'characterId' => $character->localId,
+                                                    ]) }}" class="flex min-h-11 items-center rounded px-3 py-2
+                                                        text-sm text-red-200 hover:bg-red-950/50">
+                                                        {{ __('Delete') }}
+                                                    </a>
+                                                @else
                                                 <button type="button" disabled class="flex min-h-11 w-full items-center
-                                                    rounded px-3 py-2 text-sm text-red-300/60 disabled:cursor-not-allowed"
+                                                    rounded px-3 py-2 text-sm text-red-300/60
+                                                    disabled:cursor-not-allowed"
                                                     aria-describedby="character-delete-help-{{ $loop->index }}">
                                                     {{ __('Delete') }}
                                                 </button>
@@ -117,6 +159,7 @@
                                                     class="px-3 pb-2 text-xs leading-5 text-stone-400">
                                                     {{ __('Not available yet') }}
                                                 </p>
+                                                @endif
                                             </div>
                                         </details>
                                     </td>
@@ -128,12 +171,36 @@
             @endif
             @if ($canCreateCharacter ?? false)
                 <div class="flex justify-end">
-                    <a href="{{ public_route('account.characters.create') }}"
-                        class="inline-flex min-h-11 items-center justify-center rounded border border-amber-500/50
-                            bg-amber-950/30 px-4 py-2 text-sm font-semibold text-amber-200 hover:border-amber-300
-                            focus-visible:outline-2 focus-visible:outline-amber-300">
-                        {{ __('Create character') }}
-                    </a>
+                    @if ($gameAccount->characterCount >= $gameAccount->maximumCharacters)
+                        <div x-data="{ showLimit: false }" class="relative max-w-full rounded"
+                            tabindex="0" role="group" aria-label="{{ __('Create character') }}"
+                            aria-describedby="character-creation-limit-tooltip"
+                            x-on:mouseenter="showLimit = true" x-on:mouseleave="showLimit = false"
+                            x-on:focusin="showLimit = true" x-on:focusout="showLimit = false"
+                            x-on:keydown.escape="showLimit = false">
+                            <button type="button" disabled aria-disabled="true"
+                                class="inline-flex min-h-11 cursor-not-allowed items-center justify-center rounded
+                                    border border-stone-700 bg-stone-950/30 px-4 py-2 text-sm font-semibold
+                                    text-stone-500">
+                                {{ __('Create character') }}
+                            </button>
+                            <span id="character-creation-limit-tooltip" role="tooltip" x-cloak x-show="showLimit"
+                                class="absolute right-0 bottom-full z-20 mb-2 w-64 max-w-[calc(100vw-3rem)]
+                                    rounded-lg border border-amber-700/60 bg-stone-950 px-3 py-2 text-sm
+                                    leading-6 text-amber-100 shadow-lg shadow-black/40">
+                                {{ __('Character limit reached (:maximum per account).', [
+                                    'maximum' => $gameAccount->maximumCharacters,
+                                ]) }}
+                            </span>
+                        </div>
+                    @else
+                        <a href="{{ public_route('account.characters.create') }}"
+                            class="inline-flex min-h-11 items-center justify-center rounded border border-amber-500/50
+                                bg-amber-950/30 px-4 py-2 text-sm font-semibold text-amber-200 hover:border-amber-300
+                                focus-visible:outline-2 focus-visible:outline-amber-300">
+                            {{ __('Create character') }}
+                        </a>
+                    @endif
                 </div>
             @endif
         </section>

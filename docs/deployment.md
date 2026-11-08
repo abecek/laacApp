@@ -1,10 +1,24 @@
 # Deployment Notes
 
+## Delayed character deletion
+
+Apply the app deletion/outbox migration, rerun `AdminPermissionSeeder`, rebuild frontend assets, and review
+`GAME_CHARACTER_DELETION_DELAY_DAYS` (7-day default) and `GAME_CHARACTER_DELETION_ENABLED` (true by default).
+They feed `config/game-character-deletion.php`. Scheduler runs
+`game:characters:process-deletions` every minute; it performs real due deletions and dispatches durable mail jobs.
+Keep a supervised default queue worker running. Verify source InnoDB/FKs/triggers and runtime SELECT/UPDATE/DELETE
+grants; creation-only grants are insufficient. Do not run the processor casually on production data.
+See [Delayed Character Deletion](character-deletion.md) for online-session limitations, support-only cancellation,
+source rollback procedure, retention and SMTP edge cases.
+
 ## Character creation and visibility
 
 Apply character visibility/creation-journal app migrations and rerun `AdminPermissionSeeder`. Publish the
 `tfs-character-creation` config, configure offline database samples or the private JSON file, verify spawns and starter
 equipment, then enable `GAME_CHARACTER_CREATION_ENABLED=true`. Review staff-account initial visibility before sync.
+Review the `GAME_CHARACTER_CREATION_MAXIMUM_PER_ACCOUNT`, `GAME_CHARACTER_CREATION_NAME_MINIMUM_LETTERS`,
+`GAME_CHARACTER_CREATION_NAME_MAXIMUM_LENGTH` and comma-separated `GAME_CHARACTER_CREATION_NAME_FORBIDDEN_FRAGMENTS`
+environment settings. Refresh config cache and restart long-running workers after configuration changes.
 See [Character creation](character-creation.md) for runtime grants, safe recovery, JSON format and read-only repair.
 
 ## Account-ban deployment

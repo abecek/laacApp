@@ -6,6 +6,7 @@ namespace App\Application\GameAccount;
 
 use App\Application\GameAccount\Data\GameAccountDashboardData;
 use App\Application\GameAccount\Data\OwnedGameCharacterData;
+use App\Application\GameCharacter\CharacterDeletionGuard;
 use App\Application\GameCharacter\PublicCharacterEligibility;
 use App\Application\GameCharacter\PublicCharacterNameNormalizer;
 use App\Application\GameCharacter\PublicGameWorldRegistry;
@@ -32,6 +33,7 @@ final readonly class ReadGameAccountDashboard
         private PublicCharacterEligibility $eligibility,
         private PublicCharacterNameNormalizer $normalizer,
         private DatabaseManager $database,
+        private CharacterDeletionGuard $deletions,
     ) {}
 
     /**
@@ -65,6 +67,13 @@ final readonly class ReadGameAccountDashboard
                 GameAccountLinkStatus::Active,
                 $this->characters($link),
                 $this->lastSyncAt($link),
+                $this->deletions->ownerQuery(GameCharacter::query()->from('game_characters as owned')
+                    ->where('owned.server_key', $link->server_key)->where('owned.driver_key', $link->driver_key)
+                    ->where('owned.driver_profile', $link->driver_profile)
+                    ->where('owned.external_account_id', $link->external_account_id)
+                    ->where(fn ($query) => $query->whereNull('owned.source_missing_at')
+                        ->orWhere('owned.deletion_pending', true)))->count(),
+                max(1, min(100, (int) config('game-character-creation.maximum_per_account', 10))),
             );
         });
     }
@@ -85,18 +94,20 @@ final readonly class ReadGameAccountDashboard
             ->whereColumn('game_characters.name_normalized', 'owned.name_normalized')
             ->whereColumn('game_characters.server_key', 'owned.server_key');
 
-        return GameCharacter::query()->from('game_characters as owned')
+        return $this->deletions->ownerQuery(GameCharacter::query()->from('game_characters as owned'))
+            ->with('deletionRequest')
             ->select([
                 'owned.server_key', 'owned.driver_key', 'owned.driver_profile', 'owned.external_account_id',
-                'owned.name', 'owned.name_normalized', 'owned.level', 'owned.vocation_name', 'owned.privileged',
+                'owned.id', 'owned.name', 'owned.name_normalized', 'owned.level', 'owned.vocation_name',
+                'owned.privileged', 'owned.deletion_pending',
             ])
             ->addSelect(['public_profile_matches' => $publicMatches])
             ->where('owned.server_key', $link->server_key)
             ->where('owned.driver_key', $link->driver_key)
             ->where('owned.driver_profile', $link->driver_profile)
             ->where('owned.external_account_id', $link->external_account_id)
-            ->where('owned.visible', true)
-            ->whereNull('owned.source_missing_at')
+            ->where(fn ($query) => $query->where(fn ($normal) => $normal->where('owned.visible', true)
+                ->whereNull('owned.source_missing_at'))->orWhere('owned.deletion_pending', true))
             ->orderBy('owned.name_normalized')->orderBy('owned.external_character_id')
             ->get()
             // Indexed string comparisons can be case-insensitive under the application database collation.
@@ -105,6 +116,8 @@ final readonly class ReadGameAccountDashboard
                 && $row->external_account_id === $link->external_account_id)
             ->map(fn (GameCharacter $row): OwnedGameCharacterData => new OwnedGameCharacterData(
                 $row->name, $row->level, $row->vocation_name, $this->hasPublicProfile($row),
+                $row->id, $row->deletion_pending, $row->deletionRequest?->due_at,
+                $row->deletionRequest?->state,
             ))
             ->values()
             ->all();

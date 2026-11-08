@@ -6,6 +6,7 @@ namespace App\Application\GameDriver;
 
 use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface;
 use App\Application\GameDriver\Contracts\GameCharacterCreatorInterface;
+use App\Application\GameDriver\Contracts\GameCharacterDeletionInterface;
 use App\Application\GameDriver\Contracts\GameCharacterDeltaReaderInterface;
 use App\Application\GameDriver\Contracts\GameDeathSnapshotReaderInterface;
 use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface;
@@ -16,6 +17,11 @@ use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverDescriptor;
 use App\Domain\GameDriver\GameDriverFailureCategory;
 
+/**
+ * Central capability validation necessarily references each supported operation contract.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 final class GameDriverContractValidator
 {
     public function __construct(private readonly GameAccountDriverContractValidator $accountContracts) {}
@@ -56,6 +62,9 @@ final class GameDriverContractValidator
         $this->accountContracts->validate($driver);
         $this->capabilityMatchesInterface(
             $driver, GameDriverCapability::CharacterCreate, GameCharacterCreatorInterface::class,
+        );
+        $this->capabilityMatchesInterface(
+            $driver, GameDriverCapability::CharacterDelete, GameCharacterDeletionInterface::class,
         );
         $this->capabilityMatchesInterface(
             $driver, GameDriverCapability::AccountBanManagement, GameBanSourceInterface::class,

@@ -7,4 +7,4 @@ namespace App\Domain\GameBan;
 use RuntimeException;
 
 /** A known rejection before the game transaction can commit. */
-final class GameBanConflict extends RuntimeException {}
+final class GameBanConflictException extends RuntimeException {}

@@ -7,10 +7,10 @@ namespace App\Application\GameBan;
 use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Domain\GameBan\Contracts\GameBanSourceInterface;
 use App\Domain\GameBan\GameBanAction;
-use App\Domain\GameBan\GameBanConflict;
+use App\Domain\GameBan\GameBanConflictException;
 use App\Domain\GameBan\GameBanHistoryRecord;
 use App\Domain\GameBan\GameBanRecord;
-use App\Domain\GameBan\GameBanSourceFailure;
+use App\Domain\GameBan\GameBanSourceFailureException;
 use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\GameBan\GameAccountBanHistory;
 use App\Models\GameBan\GameAccountBanOperation;
@@ -27,17 +27,17 @@ final readonly class ImportGameBanHistory
      *
      * @param  list<GameBanHistoryRecord>  $rows
      *
-     * @throws GameBanConflict If the source truncates history or supplies malformed timestamps/reasons.
+     * @throws GameBanConflictException If the source truncates history or supplies malformed timestamps/reasons.
      */
     public function validate(array $rows): void
     {
         if (count($rows) > $this->configuration->historyMaximumRows()) {
-            throw new GameBanConflict('Account ban history exceeds its configured row limit.');
+            throw new GameBanConflictException('Account ban history exceeds its configured row limit.');
         }
         foreach ($rows as $row) {
             if ($row->ban->bannedAt < 0 || $row->endedAt < $row->ban->bannedAt
                 || $row->endedAt > now()->timestamp || ! $this->validFields($row)) {
-                throw new GameBanConflict('Invalid account ban history row.');
+                throw new GameBanConflictException('Invalid account ban history row.');
             }
         }
     }
@@ -47,7 +47,7 @@ final readonly class ImportGameBanHistory
      *
      * @param  list<GameBanHistoryRecord>  $rows
      *
-     * @throws GameBanSourceFailure If an identity cannot be checked.
+     * @throws GameBanSourceFailureException If an identity cannot be checked.
      * @throws QueryException If an observation cannot be stored.
      */
     public function import(array $rows, GameBanSourceInterface $source): void
@@ -104,7 +104,7 @@ final readonly class ImportGameBanHistory
     /**
      * Verify each source account once per import, not once per historical ban.
      *
-     * @throws GameBanSourceFailure If authoritative identity cannot be read.
+     * @throws GameBanSourceFailureException If authoritative identity cannot be read.
      * @throws QueryException If the compatible local link cannot be read.
      */
     private function owner(string $accountId, GameBanSourceInterface $source): ?User

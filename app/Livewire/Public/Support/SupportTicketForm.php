@@ -7,15 +7,19 @@ namespace App\Livewire\Public\Support;
 use App\Application\Support\CreateSupportTicket;
 use App\Application\Support\Data\CreateSupportTicketData;
 use App\Application\Support\Exceptions\SupportTicketRateLimitExceededException;
+use App\Application\Support\ResolveSupportTicketTemplate;
 use App\Application\Support\SupportConfiguration;
 use App\Domain\Support\SupportTicketCategoryKey;
 use App\Models\Support\SupportTicket;
 use App\Models\User;
+use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\WithFileUploads;
+use LogicException;
 use Throwable;
 
 final class SupportTicketForm extends Component
@@ -55,8 +59,12 @@ final class SupportTicketForm extends Component
 
     /**
      * Seed authenticated account contact data only for the dedicated account support creation flow.
+     *
+     * @throws BindingResolutionException If a registered template cannot be constructed.
+     * @throws LogicException If a registered template violates the contract.
+     * @throws QueryException If the owner's template context cannot be read.
      */
-    public function mount(string $mode = 'guest'): void
+    public function mount(ResolveSupportTicketTemplate $templates, string $mode = 'guest'): void
     {
         $this->mode = $mode === 'account' ? 'account' : 'guest';
 
@@ -64,6 +72,12 @@ final class SupportTicketForm extends Component
 
         if ($user instanceof User) {
             $this->contactEmail = $user->email;
+            $template = $templates->forUser($user, request()->query('template'), request()->query('context'));
+            if ($template !== null) {
+                $this->subject = $template->subject;
+                $this->messageBody = $template->message;
+                $this->category = $template->category->value;
+            }
         }
     }
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Laac\TfsGameDriver\Profiles\Nekiro;
 
-use App\Domain\GameBan\GameBanConflict;
+use App\Domain\GameBan\GameBanConflictException;
 use App\Domain\GameBan\GameBanHistoryRecord;
 use App\Domain\GameBan\GameBanIdentity;
 use App\Domain\GameBan\GameBanRecord;
@@ -78,7 +78,7 @@ final class NekiroAccountBans
     /**
      * Compare the complete previous row under lock. Only SQL on the runtime game connection is written.
      *
-     * @throws GameBanConflict When the identity, privileges, moderator, or source state fails validation.
+     * @throws GameBanConflictException When the identity, privileges, moderator, or source state fails validation.
      * @throws QueryException|Throwable When the engine transaction cannot be confirmed.
      */
     public function write(
@@ -93,7 +93,8 @@ final class NekiroAccountBans
             $current = $this->current($connection, $identity->accountId, lock: true);
             if ($current?->fingerprint() !== $before?->fingerprint()
                 || ($current !== null && ! $current->isActiveAt(now()->timestamp))) {
-                throw new GameBanConflict('The game ban changed or expired. Refresh before attempting this action.');
+                throw new GameBanConflictException(
+                    'The game ban changed or expired. Refresh before attempting this action.');
             }
 
             if ($before === null) {
@@ -111,14 +112,14 @@ final class NekiroAccountBans
      * Archive early removal in the same transaction; shortening retains the original source reason.
      *
      * @throws QueryException If a source write fails.
-     * @throws GameBanConflict If the locked row cannot be changed exactly once.
+     * @throws GameBanConflictException If the locked row cannot be changed exactly once.
      */
     private function changeExisting(Connection $connection, GameBanRecord $before, ?GameBanRecord $after): void
     {
         $query = $connection->table('account_bans')->where('account_id', $before->accountId);
         if ($after !== null) {
             if ($query->update(['expires_at' => $after->expiresAt]) !== 1) {
-                throw new GameBanConflict('The game ban could not be changed.');
+                throw new GameBanConflictException('The game ban could not be changed.');
             }
 
             return;
@@ -129,11 +130,11 @@ final class NekiroAccountBans
             'banned_by' => $before->moderatorId,
         ]);
         if ($query->delete() !== 1) {
-            throw new GameBanConflict('The game ban could not be removed.');
+            throw new GameBanConflictException('The game ban could not be removed.');
         }
     }
 
-    /** @throws GameBanConflict If the requested row does not describe the same target and safe transition. */
+    /** @throws GameBanConflictException If the requested row does not describe the same target and safe transition. */
     private function assertTransition(
         GameBanIdentity $identity,
         ?GameBanRecord $before,
@@ -141,11 +142,11 @@ final class NekiroAccountBans
     ): void {
         foreach ([$before, $after] as $record) {
             if ($record !== null && $record->accountId !== $identity->accountId) {
-                throw new GameBanConflict('A game ban operation must target exactly one verified account.');
+                throw new GameBanConflictException('A game ban operation must target exactly one verified account.');
             }
         }
         if ($before === null && $after === null) {
-            throw new GameBanConflict('An empty game ban operation is invalid.');
+            throw new GameBanConflictException('An empty game ban operation is invalid.');
         }
         if ($before === null || $after === null) {
             return;
@@ -153,45 +154,46 @@ final class NekiroAccountBans
         $this->assertShortening($before, $after);
     }
 
-    /** @throws GameBanConflict If an existing ban would be extended or have original details replaced. */
+    /** @throws GameBanConflictException If an existing ban would be extended or have original details replaced. */
     private function assertShortening(GameBanRecord $before, GameBanRecord $after): void
     {
         if ($before->reason !== $after->reason || $before->bannedAt !== $after->bannedAt
             || $before->moderatorId !== $after->moderatorId || $after->expiresAt <= now()->timestamp
             || ($before->expiresAt !== 0 && $after->expiresAt >= $before->expiresAt)) {
-            throw new GameBanConflict('Only shortening the expiry without changing original ban details is supported.');
+            throw new GameBanConflictException(
+                'Only shortening the expiry without changing original ban details is supported.');
         }
     }
 
-    /** @throws GameBanConflict If the engine identity changed or can bypass an account ban. */
+    /** @throws GameBanConflictException If the engine identity changed or can bypass an account ban. */
     private function assertEligible(Connection $connection, GameBanIdentity $identity): void
     {
         $account = $connection->table('accounts')->where('id', $identity->accountId)
             ->lockForUpdate()->first(['id', 'name', 'email', 'type']);
         if ($account === null || ! in_array((int) $account->type, [1, 2, 3], true)) {
-            throw new GameBanConflict('The game account is missing or has a protected account type.');
+            throw new GameBanConflictException('The game account is missing or has a protected account type.');
         }
 
         $actual = new GameBanIdentity((string) $account->id, (string) $account->name, (string) $account->email);
         if ($actual->fingerprint() !== $identity->fingerprint()) {
-            throw new GameBanConflict('The linked game account identity could not be verified.');
+            throw new GameBanConflictException('The linked game account identity could not be verified.');
         }
         $characters = $connection->table('players')->where('account_id', $identity->accountId)
             ->lockForUpdate()->get(['group_id']);
         foreach ($characters as $character) {
             if (! in_array((int) $character->group_id, [1, 2, 3], true)) {
-                throw new GameBanConflict('The game account contains a protected character group.');
+                throw new GameBanConflictException('The game account contains a protected character group.');
             }
         }
     }
 
-    /** @throws GameBanConflict If the configured moderator character is not valid. */
+    /** @throws GameBanConflictException If the configured moderator character is not valid. */
     private function insert(Connection $connection, GameBanRecord $ban): void
     {
         $moderator = $connection->table('players')->where('id', $ban->moderatorId)
             ->whereIn('group_id', [4, 5, 6])->lockForUpdate()->first(['id']);
         if ($moderator === null) {
-            throw new GameBanConflict('The configured TFS moderator character is missing or not staff.');
+            throw new GameBanConflictException('The configured TFS moderator character is missing or not staff.');
         }
 
         $connection->table('account_bans')->insert([

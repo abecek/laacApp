@@ -4,7 +4,11 @@
         "knight": {
             "label": "Knight",
             "description": "A resilient melee fighter who relies on weapons, armor and close combat.",
-            "img_src": null,
+            "img_src": "/images/starters/knight.png",
+            "img_src_by_sex": {
+                "female": "/images/starters/knight-female.png",
+                "male": "/images/starters/knight.png"
+            },
             "player": {
                 "level": 8, "vocation": 4, "experience": "4200",
                 "health": 185, "healthmax": 185, "mana": 35, "manamax": 35,
@@ -19,7 +23,11 @@
         "paladin": {
             "label": "Paladin",
             "description": "A versatile ranged fighter who combines distance weapons with supportive magic.",
-            "img_src": null,
+            "img_src": "/images/starters/paladin.png",
+            "img_src_by_sex": {
+                "female": "/images/starters/paladin-female.png",
+                "male": "/images/starters/paladin.png"
+            },
             "player": {
                 "level": 8, "vocation": 3, "experience": "4200",
                 "health": 185, "healthmax": 185, "mana": 35, "manamax": 35,
@@ -34,7 +42,11 @@
         "druid": {
             "label": "Druid",
             "description": "A spellcaster who combines nature's destructive power with healing and support.",
-            "img_src": null,
+            "img_src": "/images/starters/druid.png",
+            "img_src_by_sex": {
+                "female": "/images/starters/druid-female.png",
+                "male": "/images/starters/druid.png"
+            },
             "player": {
                 "level": 8, "vocation": 2, "experience": "4200",
                 "health": 185, "healthmax": 185, "mana": 35, "manamax": 35,
@@ -49,7 +61,11 @@
         "sorcerer": {
             "label": "Sorcerer",
             "description": "An offensive spellcaster who specializes in powerful elemental magic.",
-            "img_src": null,
+            "img_src": "/images/starters/sorcerer.png",
+            "img_src_by_sex": {
+                "female": "/images/starters/sorcerer-female.png",
+                "male": "/images/starters/sorcerer.png"
+            },
             "player": {
                 "level": 8, "vocation": 1, "experience": "4200",
                 "health": 185, "healthmax": 185, "mana": 35, "manamax": 35,

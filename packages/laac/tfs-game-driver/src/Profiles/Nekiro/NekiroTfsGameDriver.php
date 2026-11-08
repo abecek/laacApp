@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace Laac\TfsGameDriver\Profiles\Nekiro;
 
 use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface as Bulk;
-use App\Application\GameDriver\Contracts\GameCharacterCreationDiagnosticsInterface as Checks;
-use App\Application\GameDriver\Contracts\GameCharacterCreatorInterface as Creates;
+use App\Application\GameDriver\Contracts\GameCharacterCreationDiagnosticsInterface as Check;
+use App\Application\GameDriver\Contracts\GameCharacterLifecycleInterface as Lifecycle;
 use App\Application\GameDriver\Contracts\GameDeathSnapshotReaderInterface as Deaths;
 use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface as Online;
 use App\Application\GameDriver\Contracts\GameVocationCatalogInterface as Catalog;
 use App\Application\GameDriver\Data\CharacterCreationDiagnosticData;
+use App\Application\GameDriver\Data\CharacterDeletionTarget;
 use App\Application\GameDriver\Data\GameCharacterBatchData;
 use App\Application\GameDriver\Data\GameCharacterData;
 use App\Application\GameDriver\Data\GameCharacterDeathData;
@@ -20,11 +21,16 @@ use App\Application\GameDriver\Data\GameSchemaValidationResultData;
 use App\Application\GameDriver\Data\GameSyncCursorData;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameBan\Contracts\GameBanSourceInterface as Bans;
-use App\Domain\GameBan\GameBanConflict;
+use App\Domain\GameBan\GameBanConflictException;
 use App\Domain\GameBan\GameBanHistoryRecord;
 use App\Domain\GameBan\GameBanIdentity;
 use App\Domain\GameBan\GameBanRecord;
-use App\Domain\GameBan\GameBanSourceFailure;
+use App\Domain\GameBan\GameBanSourceFailureException;
+use App\Domain\GameCharacter\CharacterCreationRejectedException;
+use App\Domain\GameCharacter\CharacterDeletionAction;
+use App\Domain\GameCharacter\CharacterDeletionBlockedException;
+use App\Domain\GameCharacter\CharacterDeletionRejectedException;
+use App\Domain\GameCharacter\CharacterLimitReachedException;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverDescriptor;
 use App\Domain\GameDriver\GameDriverFailureCategory;
@@ -33,6 +39,7 @@ use Illuminate\Database\QueryException;
 use JsonException;
 use Laac\TfsGameDriver\Contracts\TfsCharacterCreationValidatorInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterCreatorInterface;
+use Laac\TfsGameDriver\Contracts\TfsCharacterDeletionInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSkillProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsPublicVocationPolicyInterface;
@@ -53,7 +60,7 @@ use Throwable;
  * @SuppressWarnings("PHPMD.StaticAccess")
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
  */
-final readonly class NekiroTfsGameDriver extends Driver implements Bans, Bulk, Catalog, Checks, Creates, Deaths, Online
+final readonly class NekiroTfsGameDriver extends Driver implements Bans, Bulk, Catalog, Check, Deaths, Lifecycle, Online
 {
     /**
      * Explicit profile composition keeps schema, vocation, skill, and reader contracts replaceable.
@@ -76,6 +83,7 @@ final readonly class NekiroTfsGameDriver extends Driver implements Bans, Bulk, C
         private NekiroAccountBans $bans = new NekiroAccountBans,
         private ?TfsCharacterCreatorInterface $characterCreator = null,
         private ?TfsCharacterCreationValidatorInterface $creationValidator = null,
+        private ?TfsCharacterDeletionInterface $characterDeletion = null,
     ) {
         parent::__construct(
             $configuredProfile, $container, $failureClassifier, $importReader, $identityPolicy, $accountSchema,
@@ -86,7 +94,7 @@ final readonly class NekiroTfsGameDriver extends Driver implements Bans, Bulk, C
     /**
      * @return list<GameBanRecord>
      *
-     * @throws GameBanSourceFailure If the independent account-ban snapshot cannot be read.
+     * @throws GameBanSourceFailureException If the independent account-ban snapshot cannot be read.
      */
     public function readAccountBans(int $timestamp, int $limit): array
     {
@@ -98,20 +106,20 @@ final readonly class NekiroTfsGameDriver extends Driver implements Bans, Bulk, C
      *
      * @return list<GameBanHistoryRecord>
      *
-     * @throws GameBanSourceFailure If the bounded engine ban history cannot be read.
+     * @throws GameBanSourceFailureException If the bounded engine ban history cannot be read.
      */
     public function readAccountBanHistory(int $limit): array
     {
         return $this->banCall(fn (): array => $this->bans->history($this->readConnection(), $limit));
     }
 
-    /** @throws GameBanSourceFailure If the engine ban state cannot be read. */
+    /** @throws GameBanSourceFailureException If the engine ban state cannot be read. */
     public function readAccountBan(string $accountId): ?GameBanRecord
     {
         return $this->banCall(fn (): ?GameBanRecord => $this->bans->current($this->readConnection(), $accountId));
     }
 
-    /** @throws GameBanSourceFailure If the engine identity cannot be read. */
+    /** @throws GameBanSourceFailureException If the engine identity cannot be read. */
     public function readBanIdentity(string $accountId): ?GameBanIdentity
     {
         return $this->banCall(fn (): ?GameBanIdentity => $this->bans->identity($this->readConnection(), $accountId));
@@ -120,8 +128,8 @@ final readonly class NekiroTfsGameDriver extends Driver implements Bans, Bulk, C
     /**
      * Revalidate the target under the engine transaction; a missing confirmation is never a safe retry.
      *
-     * @throws GameBanConflict If the verified identity or source state no longer permits the transition.
-     * @throws GameBanSourceFailure If the engine transaction result cannot be confirmed.
+     * @throws GameBanConflictException If the verified identity or source state no longer permits the transition.
+     * @throws GameBanSourceFailureException If the engine transaction result cannot be confirmed.
      */
     public function writeAccountBan(GameBanIdentity $identity, ?GameBanRecord $before, ?GameBanRecord $after): void
     {
@@ -146,15 +154,47 @@ final readonly class NekiroTfsGameDriver extends Driver implements Bans, Bulk, C
                 GameDriverCapability::DeathSnapshotRead,
                 GameDriverCapability::AccountBanManagement,
                 GameDriverCapability::CharacterCreate,
+                GameDriverCapability::CharacterDelete,
             ],
         );
     }
 
     /**
-     * @return array<string, GameCharacterTemplateData> Operator-approved starters, without source reads/private paths.
+     * Inspect the profile-owned source using runtime credentials without changing its deletion state.
      *
-     * @throws JsonException If the private template document is malformed.
-     * @throws RuntimeException If configured starter definitions or presentation are invalid.
+     * @throws RuntimeException If the source or deletion adapter is unavailable.
+     * @throws CharacterDeletionRejectedException If source identity or an existing marker rejects scheduling.
+     * @throws CharacterDeletionBlockedException If online status or protected dependencies reject scheduling.
+     */
+    public function deletionFingerprint(CharacterDeletionTarget $target): string
+    {
+        if ($this->characterDeletion === null) {
+            throw new RuntimeException('Character deletion is not configured.');
+        }
+
+        return $this->characterDeletion->fingerprint($this->runtimeConnection(), $target);
+    }
+
+    /**
+     * Apply the profile-owned guarded deletion transition using runtime credentials.
+     *
+     * @throws RuntimeException If a source statement/commit cannot be confirmed.
+     * @throws CharacterDeletionRejectedException If source identity, fingerprint or marker no longer matches.
+     * @throws CharacterDeletionBlockedException If online status or dependencies prevent marking or purging.
+     */
+    public function changeCharacterDeletion(CharacterDeletionTarget $target, CharacterDeletionAction $action): void
+    {
+        if ($this->characterDeletion === null) {
+            throw new RuntimeException('Character deletion is not configured.');
+        }
+        $this->characterDeletion->change($this->runtimeConnection(), $target, $action);
+    }
+
+    /**
+     * @return array<string, GameCharacterTemplateData> Public presentation only.
+     *
+     * @throws JsonException If JSON is malformed.
+     * @throws RuntimeException If templates are invalid.
      */
     public function characterTemplates(): array
     {
@@ -179,7 +219,13 @@ final readonly class NekiroTfsGameDriver extends Driver implements Bans, Bulk, C
         return $this->creationValidator->inspect($checkDatabase ? $this->runtimeConnection() : null);
     }
 
-    /** @throws RuntimeException If configured source creation cannot be confirmed. */
+    /**
+     * Create through the profile adapter and expose known source rejections distinctly from uncertain writes.
+     *
+     * @throws RuntimeException If configured source creation cannot be confirmed.
+     * @throws CharacterCreationRejectedException If source checks reject creation before commit.
+     * @throws CharacterLimitReachedException If the source account has no available character slots.
+     */
     public function createCharacter(string $accountId, string $accountName, string $email,
         string $name, int $sex, string $template, int $maximum): string
     {
@@ -304,15 +350,16 @@ final readonly class NekiroTfsGameDriver extends Driver implements Bans, Bulk, C
      * @param  callable(): TResult  $operation
      * @return TResult
      *
-     * @throws GameBanConflict When the target is explicitly rejected before commit.
-     * @throws GameBanSourceFailure When a source operation cannot be confirmed.
+     * @throws GameBanConflictException When the target is explicitly rejected before commit.
+     * @throws GameBanSourceFailureException When a source operation cannot be confirmed.
      */
     private function banCall(callable $operation): mixed
     {
         try {
             return $operation();
         } catch (PDOException|QueryException $exception) {
-            throw new GameBanSourceFailure('The game ban source result could not be confirmed.', previous: $exception);
+            throw new GameBanSourceFailureException(
+                'The game ban source result could not be confirmed.', previous: $exception);
         }
     }
 

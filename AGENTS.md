@@ -80,6 +80,8 @@ This repository contains a Laravel + Livewire + Filament Account Maker / Web Por
   `@throws`, even if the types are referenced only in the docblock. Types in the same namespace need no import.
 - Do not use `@inheritdoc` or `{@inheritdoc}`. Write method-specific documentation where needed, including
   any exception behavior relevant to callers, rather than relying on an inheritance tag.
+- Name every custom exception class with the `Exception` suffix, including subclasses of other custom exceptions.
+  Match the PSR-4 filename to the class name and use that name consistently in imports, catches, PHPDoc and tests.
 - Prefer `use` imports plus short class names; tolerate full FQCN mostly in templates and only when it keeps existing code clearer.
 
 ## Milestone closeout

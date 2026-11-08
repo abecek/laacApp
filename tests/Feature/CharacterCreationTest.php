@@ -55,6 +55,70 @@ class CharacterCreationTest extends TestCase
             'credentials_managed' => true]);
     }
 
+    public function test_dashboard_disables_creation_at_or_above_capacity_and_enables_it_below_capacity(): void
+    {
+        $this->assertTrue(app(CreateAccountCharacter::class)->create(
+            $this->user, (string) Str::uuid(), 'First Knight', 0, 'rook'));
+        foreach ([1, 2] as $maximum) {
+            config()->set('game-character-creation.maximum_per_account', $maximum);
+            $response = $this->actingAs($this->user)->get('/account')->assertOk();
+            if ($maximum === 1) {
+                $response->assertSeeHtml('type="button" disabled aria-disabled="true"')
+                    ->assertSeeHtml('aria-describedby="character-creation-limit-tooltip"')
+                    ->assertSeeHtml('role="tooltip"')->assertSee('Character limit reached (1 per account).')
+                    ->assertDontSeeHtml('href="'.public_route('account.characters.create').'"');
+            } else {
+                $response->assertSeeHtml('href="'.public_route('account.characters.create').'"')
+                    ->assertDontSeeHtml('role="tooltip"');
+            }
+        }
+        $this->assertTrue(app(CreateAccountCharacter::class)->create(
+            $this->user, (string) Str::uuid(), 'Second Knight', 0, 'rook'));
+        config()->set('game-character-creation.maximum_per_account', 1);
+        $this->actingAs($this->user)->get('/account')->assertOk()
+            ->assertSeeHtml('type="button" disabled aria-disabled="true"')
+            ->assertDontSeeHtml('href="'.public_route('account.characters.create').'"');
+    }
+
+    public function test_source_limit_rejection_shows_capacity_even_with_an_empty_local_projection(): void
+    {
+        foreach ([10, 12] as $maximum) {
+            config()->set('game-character-creation.maximum_per_account', $maximum);
+            $this->driver->characters = array_fill(0, $maximum,
+                new GameCharacterData('1', '42', 'Existing Knight', 8, '4200', '4', 'male', true));
+            $message = 'You have reached the limit of '.$maximum.' characters per account. '
+                .'Characters pending deletion still count toward this limit.';
+            Livewire::actingAs($this->user)->test(CreateCharacterForm::class)
+                ->set('name', 'Extra Knight')->call('submit')->assertHasErrors(['creation_rejected'])
+                ->assertSee($message)->assertDontSee(
+                    'Character creation was rejected. Check the name, account limit and selected template.');
+        }
+        $this->assertSame(0, $this->driver->writes);
+        $this->assertDatabaseCount('game_characters', 0);
+        $this->assertSame(2, GameCharacterCreationOperation::query()->where('state', 'failed')->count());
+    }
+
+    public function test_creation_uses_themed_errors_for_all_input_fields_without_browser_validation_popups(): void
+    {
+        $this->driver->templates = [
+            'knight' => new GameCharacterTemplateData('Knight'),
+            'druid' => new GameCharacterTemplateData('Druid'),
+        ];
+        foreach (['', 'Jedenasty GM', 'Jedena sty!', 'Jedena  sty', str_repeat('A', 30)] as $name) {
+            Livewire::actingAs($this->user)->test(CreateCharacterForm::class)
+                ->assertSeeHtml('wire:submit="submit" novalidate')
+                ->set('template', 'knight')->set('name', $name)->call('submit')->assertHasErrors(['name'])
+                ->assertSeeHtml('id="creation-form-errors" role="alert"')
+                ->assertSeeHtml('aria-describedby="character-name-help creation-form-errors"');
+        }
+        Livewire::test(CreateCharacterForm::class)->set('name', 'Valid Knight')->set('sex', 9)
+            ->call('submit')->assertHasErrors(['sex', 'template'])
+            ->assertSeeHtml('aria-describedby="creation-form-errors"');
+        $this->assertDatabaseCount('game_character_creation_operations', 0);
+        $this->assertDatabaseCount('game_characters', 0);
+        $this->assertSame(0, $this->driver->writes);
+    }
+
     public function test_creation_publishes_character_and_skills_and_duplicate_request_never_inserts_twice(): void
     {
         $request = (string) Str::uuid();
@@ -135,6 +199,28 @@ class CharacterCreationTest extends TestCase
             ->set('name', 'Form Player')->set('sex', 1)->call('submit')->assertHasNoErrors()->assertRedirect();
         $this->assertDatabaseHas('game_characters', ['name' => 'Form Player']);
         $this->get('/account')->assertOk()->assertSee('Form Player');
+    }
+
+    public function test_preview_follows_sex_and_template_without_creating_a_character(): void
+    {
+        $this->driver->templates = [
+            'knight' => new GameCharacterTemplateData('Knight', imgSrcBySex: [
+                'female' => '/images/starters/knight-female.png', 'male' => '/images/starters/knight.png',
+            ]),
+            'druid' => new GameCharacterTemplateData('Druid', imgSrcBySex: [
+                'female' => '/images/starters/druid-female.png', 'male' => '/images/starters/druid.png',
+            ]),
+        ];
+        Livewire::actingAs($this->user)->test(CreateCharacterForm::class)
+            ->assertSeeHtml('wire:model.live="sex"')->set('template', 'knight')
+            ->assertSeeHtml('src="'.asset('images/starters/knight-female.png').'"')
+            ->set('sex', 1)->assertSeeHtml('src="'.asset('images/starters/knight.png').'"')
+            ->assertDontSeeHtml('src="'.asset('images/starters/knight-female.png').'"')
+            ->set('template', 'druid')->assertSeeHtml('src="'.asset('images/starters/druid.png').'"')
+            ->set('sex', 0)->assertSeeHtml('src="'.asset('images/starters/druid-female.png').'"')
+            ->set('sex', 2)->assertDontSeeHtml('<img');
+        $this->assertSame(0, $this->driver->writes);
+        $this->assertDatabaseCount('game_character_creation_operations', 0);
     }
 
     public function test_form_builds_radio_choices_and_updates_only_the_selected_starter_preview(): void

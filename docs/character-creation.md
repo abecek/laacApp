@@ -1,5 +1,8 @@
 # Character Creation and Public Visibility
 
+See [Delayed Character Deletion](character-deletion.md) for lifecycle locks, source login blocking, slot retention,
+support-only cancellation, scheduled purge and owner notifications. Pending characters still count toward creation limits.
+
 ## Setup
 
 ```bash
@@ -20,26 +23,36 @@ Sex is selected through radio buttons. Choosing a starter updates its optional d
 submitting the form. The preview sits beside choices when space permits and below them on narrow screens.
 
 Core settings in `config/game-character-creation.php`: 10 characters per account and three creation requests per
-minute per user. Names require at least four ASCII letters (A–Z/a–z), excluding spaces from that minimum, and at most
-29 total characters by default. Set `name_minimum_letters` and `name_maximum_length` in the same configuration file
-to change these limits; both must be integers from 1 to 255, with minimum no greater than maximum. Match the maximum
+minute per user. The source enforces capacity under the account lock; reaching it produces a specific message with
+the configured maximum, even if LAAC's character projection is incomplete. Characters awaiting deletion occupy slots
+until physically removed. Other source rejections retain a sanitized generic error.
+Names require at least four ASCII letters (A–Z/a–z), excluding spaces from that minimum, and at most
+29 total characters by default. Set `GAME_CHARACTER_CREATION_MAXIMUM_PER_ACCOUNT` (default 10),
+`GAME_CHARACTER_CREATION_NAME_MINIMUM_LETTERS` (4) and `GAME_CHARACTER_CREATION_NAME_MAXIMUM_LENGTH` (29) in `.env`.
+These feed `maximum_per_account`, `name_minimum_letters` and `name_maximum_length` in the configuration file.
+Both name limits must be integers from 1 to 255, with minimum no greater than maximum. Match the maximum
 to the deployed engine/client. Each word independently requires at least three letters, and at most four single ASCII
 spaces are allowed (five words). `Sir Aldor` is valid; `AA BB C D` is not. Ordinary leading/trailing spaces are trimmed
 before validation and request fingerprinting. Interior double spaces are rejected, not collapsed. Digits, punctuation,
 accented/non-Latin letters, tabs, newlines and invisible whitespace are rejected. The frontend uses the same generated
 pattern and lengths as the backend, trims edge spaces on blur/Enter, and displays a localized dynamic hint.
+The form disables native browser validation popups; name, sex and starter errors use the themed Livewire error panel.
 Server validation remains authoritative; malformed name configuration fails closed and appears in System Status.
 
 `name_forbidden_fragments` in the same file defines literal ASCII substrings, matched anywhere in the normalized
 name without case sensitivity. Defaults are `god`, `gamemaster`, `tutor` and `admin`. Thus `God Piotrek`, `GOD Piotrek`,
 `Tutor Piotr` and `Verygodlike` are rejected; `god` also blocks `Godric`. Choose terms carefully to avoid false positives.
-Use `[]` to disable this configurable list; fixed reserved route names remain blocked. Entries contain ASCII letters
+Set `GAME_CHARACTER_CREATION_NAME_FORBIDDEN_FRAGMENTS="god,gamemaster,tutor,admin"` in `.env`; separate terms with
+commas (edge spaces around terms are trimmed). An empty value disables the list; fixed reserved route names remain
+blocked. Entries contain ASCII letters
 and optional single internal spaces, at most 64 characters each and 100 entries total. Regex syntax/empty entries are
 rejected. Backend errors say the name is reserved; the browser pattern includes the same case-insensitive exclusions.
-These are non-secret settings. Editing the configuration and refreshing its cache requires no application-code change;
+These are non-secret settings. Editing `.env` and refreshing configuration cache requires no application-code change;
 database/admin-managed configuration is a future extension behind `CharacterNameConfiguration`, not implemented yet.
 
 My Account places **Create character** below the character list on the right, including an empty list when eligible.
+At or above the configured capacity, the dashboard renders a disabled grey button instead of a link. Pending deletions
+still occupy slots. This local UI hint does not replace authoritative source enforcement when opening/submitting a form.
 Each row has an accessible expandable action button in a fourth column. **Delete** is a disabled placeholder with
 an unavailable notice: no deletion route, Livewire action or TFS write exists. The creation form uses the standard
 **Back** link styling and returns to My Account.
@@ -128,7 +141,8 @@ This example defines Knight 4, Paladin 3, Druid 2 and Sorcerer 1, matching the s
 server vocation IDs**. All start at level 8, 4200 experience, 185/185 HP, 35/35 MP, magic level 0 and all seven skills 10.
 HP/MP reflect seven no-vocation level gains (+5 each) before choosing a mainland vocation. Equipment starts empty
 (`items: []`) for operator customization. Set town/spawn/equipment for the actual server before using it; the example
-does not install outfit image files. Existing catalogs/configuration are never replaced without explicit `--force`.
+references bundled 64×64 PNG previews in `public/images/starters`. Existing catalogs/configuration are never replaced
+without explicit `--force`.
 Refresh the configuration cache after selecting a different path.
 
 The document has `version: 1` and a `templates` object. Each keyed definition supplies:
@@ -136,17 +150,36 @@ The document has `version: 1` and a `templates` object. Each keyed definition su
 - `label`: display text;
 - `description`: optional plain-text preview, at most 2000 characters; omit or use `null` when unnecessary;
 - `img_src`: optional local public asset path for a 64×64 outfit preview; omit or use `null` for the theme fallback;
+- `img_src_by_sex`: optional `female`/`male` map of local preview paths, overriding `img_src` for the selected sex;
 - `player`: approved starting stats including `vocation`, `town_id`, and `posx`/`posy`/`posz`;
 - `items`: root entries with `slot` (1–10), `itemtype`, `count`, optional `attributes_base64`, and nested `contents`;
 - `storage`: explicit numeric key/integer value pairs; `spells`: an explicit list of spell names.
 
-For example, put your image at `public/images/starters/knight.gif` and set
-`"img_src": "/images/starters/knight.gif"`. Do not put a private filesystem path here: the browser must be able to
+The bundled rook and four-vocation examples use `/images/starters/rook.png`, `knight.png`, `paladin.png`, `druid.png`
+and `sorcerer.png`, with corresponding `*-female.png` variants. The bundled catalogs configure both sexes.
+Preview assets and generator links/third-party attribution are in `public/images/starters/README.md`.
+Selecting sex updates the preview through Livewire without creating a character. For a custom preview, put the file
+in `public/images/starters` and set its `/images/starters/...` path.
+Do not put a private filesystem path here: the browser must be able to
 read the image as a public asset. PNG, GIF, JPEG, WebP and AVIF are accepted; paths are bounded to 512 characters.
 Remote/protocol-relative URLs, SVG/data/script URLs, traversal, encoded paths, queries and fragments are rejected.
 The form renders images at 64×64 with aspect ratio preserved. Description text is escaped, not interpreted as HTML.
 Labels/descriptions pass through Laravel translation lookup; custom text without a translation uses its original value.
-Both optional fields also work inside `database_templates` and do not require reading the sample to render the form.
+Optional description/image fields also work inside `database_templates` without reading the sample to render the form.
+The sex-specific map also works in database mode. Example metadata:
+
+```json
+"img_src": "/images/starters/knight.png",
+"img_src_by_sex": {
+    "female": "/images/starters/knight-female.png",
+    "male": "/images/starters/knight.png"
+}
+```
+
+Only `female` and `male` keys are accepted; every value uses the same local-image validation as `img_src`.
+Missing overrides fall back to the shared `img_src`, then the theme placeholder if no shared image exists.
+They never fall back to the opposite sex's override. Older string-only `img_src` configurations still work for both
+sexes. This metadata controls previews only; the driver/profile controls the actual created character's sex/appearance.
 Presentation is returned through `GameCharacterTemplateData`; source sample IDs, stats and equipment stay private.
 
 The writer allocates item references for nested JSON containers. Binary attributes use strict base64, never PHP

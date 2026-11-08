@@ -1,5 +1,14 @@
 # LAAC TFS Game Driver
 
+## Character deletion
+
+Nekiro implements `GameCharacterDeletionInterface`/`characters.delete` through a replaceable
+`TfsCharacterDeletionInterface` adapter in its profile factory. It owns `players.deletion` marker semantics and guarded
+source transactions, not the portal's retention/MFA/mail workflow. The existing nonzero marker blocks normal source
+logins but does not kick existing sessions. FKs, penalty issuers, guild/house ownership and online state must be verified
+before purge. See [Delayed Character Deletion](../../../docs/character-deletion.md) for grants, unsupported-source
+behavior, rollback/commit ambiguity and engine cooperation TODOs.
+
 ## Character creation
 
 The Nekiro profile implements `GameCharacterCreatorInterface` and `characters.create`. It composes a replaceable
@@ -8,6 +17,10 @@ handling. Custom profile factories may supply the `creator` argument rather than
 `--tag=tfs-character-creation` and configure private templates before enabling the app feature. No arbitrary source
 player IDs/SQL are accepted from public forms. See [Character creation](../../../docs/character-creation.md) for the
 JSON example, binary attributes, source grants, account snapshots, visibility defaults and unknown-commit recovery.
+The example JSON catalogs reference the application's local 64×64 starter previews in `public/images/starters`.
+JSON and database metadata support `img_src_by_sex` female/male overrides with a shared `img_src` fallback;
+changing the form's sex radio immediately selects the matching preview. The examples supply both variants.
+See that directory's README for generator links and third-party artwork attribution; previews do not set player looktypes.
 
 Two JSON catalogs are publishable: the default Rook example and `character-templates.four-vocations.example.json`
 (standard unpromoted Knight/Paladin/Druid/Sorcerer, level 8). The alternate catalog is installed beside the default;
@@ -31,7 +44,7 @@ source cleanup, deduplicates correlated local bans, and does not send historical
 The Nekiro profile implements core `GameBanSourceInterface` and advertises `accounts.bans.manage`. Its
 `NekiroAccountBans` adapter independently reads `account_bans`, verifies account identity and staff boundaries,
 and writes ban changes transactionally through the configured runtime connection. SQL failures are translated to
-`GameBanSourceFailure`: a failed confirmation must never be interpreted as proof of rollback. Tutors and senior
+`GameBanSourceFailureException`: a failed confirmation must never be interpreted as proof of rollback. Tutors and senior
 tutors remain normal targets; protected account types/character groups are rejected. Other profiles must explicitly
 implement the contract and declare the capability. See [Game Account Bans](../../../docs/bans.md) for schema,
 moderator foreign keys, required grants, public flags, and edge cases.

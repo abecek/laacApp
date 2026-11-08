@@ -6,7 +6,8 @@ namespace App\Application\GameDriver\Contracts;
 
 use App\Application\GameDriver\Data\GameCharacterData;
 use App\Application\GameDriver\Data\GameCharacterTemplateData;
-use App\Domain\GameCharacter\CharacterCreationRejected;
+use App\Domain\GameCharacter\CharacterCreationRejectedException;
+use App\Domain\GameCharacter\CharacterLimitReachedException;
 use JsonException;
 use RuntimeException;
 
@@ -23,7 +24,8 @@ interface GameCharacterCreatorInterface
     /**
      * Create atomically, including equipment; never replay an earlier unknown commit as a new request.
      *
-     * @throws CharacterCreationRejected If authoritative checks reject the request before commit.
+     * @throws CharacterCreationRejectedException If authoritative checks reject the request before commit.
+     * @throws CharacterLimitReachedException If the source account already occupies the configured maximum.
      * @throws RuntimeException If configured creation or its commit cannot be confirmed.
      */
     public function createCharacter(string $accountId, string $accountName, string $email,

@@ -1,4 +1,9 @@
 {
+    "Deletion in progress": "Deletion in progress",
+    "View": "View",
+    "Set Avatar": "Set Avatar",
+    "Set Background": "Set Background",
+    "Public profile unavailable": "Public profile unavailable",
     "Choose a sex before selecting a starting character.": "Choose a sex before selecting a starting character.",
     "Character limit reached (:maximum per account).": "Character limit reached (:maximum per account).",
     "You have reached the limit of :maximum characters per account. Characters pending deletion still count toward this limit.": "You have reached the limit of :maximum characters per account. Characters pending deletion still count toward this limit.",

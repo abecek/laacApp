@@ -1,4 +1,9 @@
 {
+    "Deletion in progress": "Exclusão em andamento",
+    "View": "Visualizar",
+    "Set Avatar": "Definir avatar",
+    "Set Background": "Definir fundo",
+    "Public profile unavailable": "Perfil público indisponível",
     "Choose a sex before selecting a starting character.": "Escolha o sexo antes de selecionar um personagem inicial.",
     "Character limit reached (:maximum per account).": "Limite de personagens atingido (:maximum por conta).",
     "You have reached the limit of :maximum characters per account. Characters pending deletion still count toward this limit.": "Você atingiu o limite de :maximum personagens por conta. Personagens aguardando exclusão ainda contam para esse limite.",

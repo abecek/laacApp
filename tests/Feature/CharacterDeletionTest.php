@@ -16,6 +16,7 @@ use App\Application\GameCharacter\RequestCharacterDeletion;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameCharacter\CharacterDeletionAction;
+use App\Filament\Resources\GameCharacters\Pages\ListGameCharacters;
 use App\Filament\Resources\PublicUsers\Pages\ViewPublicUser;
 use App\Filament\Resources\PublicUsers\RelationManagers\GameCharactersRelationManager;
 use App\Jobs\GameCharacter\SendCharacterDeletionNotification;
@@ -27,6 +28,8 @@ use App\Models\GameDriver\GameCharacter;
 use App\Models\GameDriver\GameCharacterDeletion;
 use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
+use Filament\Actions\ActionGroup;
+use Filament\Tables\Contracts\HasTable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Schema\Blueprint;
@@ -104,7 +107,8 @@ class CharacterDeletionTest extends TestCase
         $this->assertTrue($dashboard->characters[0]->deletionPending);
         config()->set('game-character-creation.maximum_per_account', 12);
         $this->actingAs($this->user)->get('/account')->assertOk()->assertSee('1 of 12 characters')
-            ->assertSee('Pending deletion')->assertSee('Contact support');
+            ->assertSee('Pending deletion')->assertSee('Contact support')
+            ->assertSee('Deletion in progress');
         app(ProcessCharacterDeletion::class)->process($request->id);
         $this->assertTrue($this->source->table('players')->where('id', 42)->exists());
         $this->travel(8)->days();
@@ -370,6 +374,40 @@ class CharacterDeletionTest extends TestCase
         $this->assertFalse(app(PublicCharacterEligibility::class)->queryForServer('primary')->exists());
         $this->assertSame([], app(ReadGameAccountDashboard::class)->forUser($this->user)->characters);
         $this->assertModelExists($restored);
+    }
+
+    public function test_both_character_grids_group_cancellation_in_an_extensible_actions_dropdown(): void
+    {
+        $this->request();
+        $this->actingAs($this->admin(), 'admin');
+        foreach ([
+            [ListGameCharacters::class, []],
+            [GameCharactersRelationManager::class, [
+                'ownerRecord' => $this->user, 'pageClass' => ViewPublicUser::class,
+            ]],
+        ] as [$class, $parameters]) {
+            $component = Livewire::test($class, $parameters);
+            $component->assertTableActionVisible('cancelDeletion', $this->character);
+            $page = $component->instance();
+            assert($page instanceof HasTable);
+            $group = $page->getTable()->getRecordActions()[0];
+            $this->assertInstanceOf(ActionGroup::class, $group);
+            $this->assertSame('Actions', $group->getLabel());
+            $this->assertArrayHasKey('cancelDeletion', $group->getFlatActions());
+        }
+    }
+
+    public function test_global_character_page_lists_pending_deletions_and_supports_source_verified_cancellation(): void
+    {
+        $request = $this->request();
+        $this->actingAs($this->admin(), 'admin');
+        Livewire::test(ListGameCharacters::class)->assertCanSeeTableRecords([$this->character])
+            ->filterTable('deletion_pending', true)->assertCanSeeTableRecords([$this->character])
+            ->assertTableActionVisible('cancelDeletion', $this->character)
+            ->callTableAction('cancelDeletion', $this->character)->assertHasNoTableActionErrors()
+            ->assertCanNotSeeTableRecords([$this->character]);
+        $this->assertSame('cancelled', $request->refresh()->state);
+        $this->assertSame(0, $this->source->table('players')->value('deletion'));
     }
 
     public function test_admin_user_grid_exposes_cancellation_only_while_the_request_is_cancellable(): void

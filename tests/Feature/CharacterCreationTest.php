@@ -375,10 +375,24 @@ class CharacterCreationTest extends TestCase
     {
         app(CreateAccountCharacter::class)->create($this->user, (string) Str::uuid(), 'Sir Aldor', 0, 'rook');
         $this->actingAs($this->user)->get('/account')->assertOk()
-            ->assertSeeInOrder(['My characters', 'Sir Aldor', 'Actions for Sir Aldor', 'Delete', 'Create character'])
+            ->assertSeeInOrder(['My characters', 'Sir Aldor', 'Actions for Sir Aldor',
+                'View', 'Set Avatar', 'Set Background', 'Delete', 'Create character'])
+            ->assertSeeHtml('href="'.public_route('characters.show', ['characterName' => 'Sir Aldor']).'"')
             ->assertSee('details name="owned-character-actions"', false)
             ->assertSee('button type="button" disabled', false)->assertSee('Not available yet')
             ->assertDontSee('wire:click="delete', false);
+    }
+
+    public function test_hidden_character_view_is_disabled_and_cosmetic_menu_entries_are_placeholders(): void
+    {
+        app(CreateAccountCharacter::class)->create($this->user, (string) Str::uuid(), 'Hidden Knight', 0, 'rook');
+        GameCharacter::query()->update(['public_visible' => false]);
+        $this->actingAs($this->user)->get('/account')->assertOk()
+            ->assertSeeInOrder(['View', 'Set Avatar', 'Set Background', 'Delete'])
+            ->assertSeeHtml('title="Public profile unavailable"')
+            ->assertSeeHtml('title="Not available yet"')
+            ->assertDontSeeHtml('href="'.public_route('characters.show', ['characterName' => 'Hidden Knight']).'"')
+            ->assertDontSeeHtml('wire:click="setAvatar')->assertDontSeeHtml('wire:click="setBackground');
     }
 
     public function test_custom_limits_apply_to_the_form_and_cannot_be_bypassed_on_the_backend(): void

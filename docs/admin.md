@@ -1,8 +1,26 @@
 # Admin Panel and ACL
 
+**Users → Game Characters** opens the standalone `/admin/game-characters` page directly below **Public Users**.
+It lists every locally synchronized character, including unlinked, protected, non-public and source-missing rows.
+It requires `public.users.view`, supports name search/sorting, level sorting, pending-deletion filtering and 10/25/50-row
+pagination. Columns and actions are shared with the per-user character grid, with eager-loaded deletion metadata.
+Immediately after Level, the standalone grid shows **Public user** with the linked nickname and a link to the user's
+admin view. Unlinked characters show **No linked user**; matching uses account ID, server, driver and profile together.
+Owner labels/IDs are fetched in the paginated listing query rather than one query per character.
+The standalone grid additionally filters by actual synchronized vocation name, inclusive minimum/maximum level,
+protected character and public visibility (yes/no/all). Public-user filtering uses bounded nickname/ID search
+(up to 50 matches) or **No linked user**, with the same full source-scope match as the owner column.
+Filters combine with each other, search and pagination; pending-deletion filtering remains available.
+Invalid or reversed level bounds return no records rather than widening a query. Filters read only the LAAC database.
+It offers no generic create, edit or immediate-delete operations and does not read TFS to render the listing.
+Both character grids expose row operations in an **Actions** dropdown, currently containing **Cancel deletion**
+when the request state and admin permissions allow it. The cancellation confirmation dialog remains required.
+
 Per-character public visibility is managed on **Public Users → View → Game Characters** with
 `game.characters.visibility.manage` plus `public.users.view`. The user grid supports **Has non-public characters**.
 Changes are audited locally and survive synchronization without editing TFS. See [Character creation](character-creation.md).
+The standalone character page uses the same visibility permission and audited action. Source-verified cancellation
+also requires `game.characters.deletion.cancel`; viewing the list never grants write permissions implicitly.
 
 The Filament admin foundation includes admin-user invitations, role/permission management, public-user inspection and
 moderation, support ticket administration, recovery-key change cancellation, manual public-account suspension, admin

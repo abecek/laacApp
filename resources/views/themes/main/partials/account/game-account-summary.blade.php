@@ -141,6 +141,29 @@
                                             </summary>
                                             <div class="absolute right-0 z-20 mt-1 w-44 rounded-lg border
                                                 border-stone-600 bg-stone-950 p-2 text-left shadow-lg shadow-black/40">
+                                                @if ($character->hasPublicProfile)
+                                                    <a href="{{ public_route('characters.show', [
+                                                        'characterName' => $character->name,
+                                                    ]) }}" class="flex min-h-11 items-center rounded px-3 py-2
+                                                        text-sm text-stone-200 hover:bg-stone-800 hover:text-amber-200">
+                                                        {{ __('View') }}
+                                                    </a>
+                                                @else
+                                                    <button type="button" disabled aria-disabled="true"
+                                                        title="{{ __('Public profile unavailable') }}"
+                                                        class="flex min-h-11 w-full cursor-not-allowed items-center
+                                                            rounded px-3 py-2 text-sm text-stone-500">
+                                                        {{ __('View') }}
+                                                    </button>
+                                                @endif
+                                                @foreach (['Set Avatar', 'Set Background'] as $placeholder)
+                                                    <button type="button" disabled aria-disabled="true"
+                                                        title="{{ __('Not available yet') }}"
+                                                        class="flex min-h-11 w-full cursor-not-allowed items-center
+                                                            rounded px-3 py-2 text-sm text-stone-500">
+                                                        {{ __($placeholder) }}
+                                                    </button>
+                                                @endforeach
                                                 @if (($canDeleteCharacters ?? false) && ! $character->deletionPending)
                                                     <a href="{{ public_route('account.characters.delete', [
                                                         'characterId' => $character->localId,
@@ -157,7 +180,9 @@
                                                 </button>
                                                 <p id="character-delete-help-{{ $loop->index }}"
                                                     class="px-3 pb-2 text-xs leading-5 text-stone-400">
-                                                    {{ __('Not available yet') }}
+                                                    {{ $character->deletionPending
+                                                        ? __('Deletion in progress')
+                                                        : __('Not available yet') }}
                                                 </p>
                                                 @endif
                                             </div>

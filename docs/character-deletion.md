@@ -84,7 +84,10 @@ sessions and privileged administrative mutations. Do not pretend a database flag
 ## Support/admin cancellation
 
 **Public Users → View → Game Characters** shows deletion state, UTC deadline, sanitized attention details and a pending
-filter. `public.users.view` plus `game.characters.deletion.cancel` permits **Cancel deletion** before a permanent purge
+filter. The same columns/actions are available on the standalone **Users → Game Characters** page at
+`/admin/game-characters`, including characters without a linked public user. Both lists use the same table definition.
+The standalone list requires `public.users.view`; cancellation still requires the additional permission below.
+`public.users.view` plus `game.characters.deletion.cancel` permits **Cancel deletion** before a permanent purge
 intent begins. No owner, ordinary admin or visibility permission alone can authorize cancellation.
 
 Cancellation is an intent first. LAAC clears only its own marker in TFS and publishes `cancelled` only after source

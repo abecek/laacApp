@@ -37,6 +37,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $source_missing_at
  * @property int|null $last_sync_run_id
  * @property bool $deletion_pending
+ * @property-read int|null $public_user_id Owner ID selected by the admin listing query.
+ * @property-read string|null $public_user_nickname Owner nickname selected by the admin listing query.
  * @property-read GameCharacterDeletion|null $deletionRequest
  */
 class GameCharacter extends Model

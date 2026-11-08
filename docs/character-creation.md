@@ -58,8 +58,10 @@ database/admin-managed configuration is a future extension behind `CharacterName
 My Account places **Create character** below the character list on the right, including an empty list when eligible.
 At or above the configured capacity, the dashboard renders a disabled grey button instead of a link. Pending deletions
 still occupy slots. This local UI hint does not replace authoritative source enforcement when opening/submitting a form.
-Each row has an accessible expandable action button in a fourth column. **Delete** is a disabled placeholder with
-an unavailable notice: no deletion route, Livewire action or TFS write exists. The creation form uses the standard
+Each row has an accessible expandable action button in a fourth column. Its ordered entries are **View**, **Set Avatar**,
+**Set Background**, then **Delete**. View links to the public profile only when publicly available; otherwise it is
+disabled. Avatar/background entries are disabled placeholders and perform no writes. Delete opens the confirmed delayed
+deletion flow when allowed; see [Character deletion](character-deletion.md). The creation form uses the standard
 **Back** link styling and returns to My Account.
 Public route names are reserved case-insensitively.
 Every submit rechecks Active status, verified email and the current source-compatible link. TFS checks identity,

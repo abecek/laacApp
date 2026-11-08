@@ -1,4 +1,9 @@
 {
+    "Deletion in progress": "Usuwanie w toku",
+    "View": "Podgląd",
+    "Set Avatar": "Ustaw awatar",
+    "Set Background": "Ustaw tło",
+    "Public profile unavailable": "Profil publiczny niedostępny",
     "Choose a sex before selecting a starting character.": "Wybierz płeć przed wybraniem postaci startowej.",
     "Character limit reached (:maximum per account).": "Osiągnięto limit postaci (:maximum na konto).",
     "You have reached the limit of :maximum characters per account. Characters pending deletion still count toward this limit.": "Osiągnięto limit :maximum postaci na konto. Postacie oczekujące na usunięcie nadal wliczają się do tego limitu.",

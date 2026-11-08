@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\GameCharacters\Tables;
+
+use App\Application\Admin\AdminPermissionChecker;
+use App\Application\GameCharacter\CancelCharacterDeletion;
+use App\Application\GameCharacter\ChangeCharacterPublicVisibility;
+use App\Domain\Auth\AdminPermissionKey;
+use App\Filament\Resources\PublicUsers\PublicUserResource;
+use App\Models\AdminUser;
+use App\Models\GameDriver\GameCharacter;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
+use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
+use Filament\Tables\Columns\Column;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ToggleColumn;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
+final class GameCharactersTable
+{
+    /** Add owner navigation and cross-account filters only to the standalone global listing. */
+    public static function configureGlobal(Table $table): Table
+    {
+        return self::configure($table, [
+            TextColumn::make('public_user_nickname')->label('Public user')->placeholder('No linked user')
+                ->url(fn (GameCharacter $record): ?string => $record->public_user_id !== null
+                    && PublicUserResource::canAccess()
+                    ? PublicUserResource::getUrl('view', ['record' => $record->public_user_id]) : null),
+        ])->pushFilters(GameCharacterFilters::make());
+    }
+
+    /**
+     * Share character columns and authorized actions, allowing caller-specific columns immediately after level.
+     *
+     * @param  list<Column>  $afterLevelColumns
+     */
+    public static function configure(Table $table, array $afterLevelColumns = []): Table
+    {
+        return $table->modifyQueryUsing(fn (Builder $query): Builder => $query->with('deletionRequest'))->columns([
+            TextColumn::make('name')->searchable()->sortable(),
+            TextColumn::make('vocation_name'), TextColumn::make('level')->sortable(),
+            ...$afterLevelColumns,
+            TextColumn::make('privileged')->label('Protected character')->badge(),
+            TextColumn::make('deletionRequest.state')->label('Deletion state')->badge(),
+            TextColumn::make('deletionRequest.due_at')->label('Deletion due (UTC)')
+                ->dateTime('Y-m-d H:i')->timezone('UTC'),
+            TextColumn::make('deletionRequest.last_error')->label('Deletion attention')->limit(50)
+                ->tooltip(fn (GameCharacter $record) => $record->deletionRequest?->last_error),
+            ToggleColumn::make('public_visible')->label('Public visibility')
+                ->disabled(fn (GameCharacter $record): bool => $record->deletion_pending
+                    || ! app(AdminPermissionChecker::class)
+                        ->currentCan(AdminPermissionKey::GameCharactersVisibilityManage))
+                ->updateStateUsing(function (GameCharacter $record, bool $state): bool {
+                    $actor = Filament::auth()->user();
+                    assert($actor instanceof AdminUser);
+
+                    return app(ChangeCharacterPublicVisibility::class)->change($actor, $record, $state);
+                }),
+        ])->filters([TernaryFilter::make('deletion_pending')->label('Pending deletion')])
+            ->recordActions([
+                ActionGroup::make([
+                    Action::make('cancelDeletion')->label('Cancel deletion')->color('warning')->requiresConfirmation()
+                        ->visible(fn (GameCharacter $record): bool => $record->deletion_pending
+                            && in_array($record->deletionRequest?->state, ['marking', 'pending'], true)
+                            && app(AdminPermissionChecker::class)
+                                ->currentCan(AdminPermissionKey::GameCharactersDeletionCancel))
+                        ->action(function (GameCharacter $record): void {
+                            $actor = Filament::auth()->user();
+                            assert($actor instanceof AdminUser);
+                            $cancelled = app(CancelCharacterDeletion::class)->cancel($actor, $record);
+                            Notification::make()->title($cancelled ? 'Deletion cancelled'
+                                : 'Cancellation awaits source verification')
+                                ->color($cancelled ? 'success' : 'warning')->send();
+                        }),
+                ])->label('Actions')->icon('heroicon-m-chevron-down')->button()->color('gray'),
+            ])->description('Deletion cancellation is source-verified; purge cannot be cancelled once it begins.')
+            ->recordUrl(null)->defaultSort('name')->paginated([10, 25, 50]);
+    }
+}

@@ -78,5 +78,6 @@ count of newly observed unique deaths. Logs use the existing game sync channel w
 queries. Dry-run validates the same source stream but does not write a run, staging rows, or checkpoint.
 Use REPEATABLE READ on app so checkpoint and row reads see the same publication.
 
-Guild-war events are a separate future dataset. Nekiro guildwar_kills has its own ID and war ID, but no
-death ID; do not merge the two histories by participant name and timestamp.
+Guild-war events use the independent `guild_wars` snapshot described in [Guilds and guild wars](guilds.md).
+Nekiro `guildwar_kills` has its own ID and war ID, but no death ID; the histories are not merged by participant
+name and timestamp.

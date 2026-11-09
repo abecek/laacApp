@@ -20,7 +20,11 @@ final readonly class ResolveActiveGameDriver
         private GameDriverContractValidator $contractValidator,
     ) {}
 
-    /** Resolve and validate a configured driver without instantiating arbitrary environment-provided classes. */
+    /**
+     * Resolve and validate a configured driver without instantiating arbitrary environment-provided classes.
+     *
+     * @throws GameDriverOperationException If configuration, registration, API compatibility or initialization fails.
+     */
     public function resolve(): GameDriverInterface
     {
         try {

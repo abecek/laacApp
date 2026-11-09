@@ -58,7 +58,7 @@ on supported profiles; limits and scheduling are configurable. See [Character De
 ### 10.2.5.2 — Character Profile Presentation and Mobile Navigation
 
 The mobile-first public profile brings together character identity, observed skills, and recent deaths from local
-projections. Guild and house fields show an unavailable state until data is supplied. Outfit and equipment have
+projections. Guild membership links come from the guild read model; house fields remain unavailable. Outfit and equipment have
 independent display flags and show an unavailable message when enabled without data.
 
 ### 10.2.5.3 — Game Account Dashboard
@@ -95,17 +95,26 @@ Character avatar/background uploads are implemented independently of guild work:
 configurable raster validation, owner removal, permission-controlled admin moderation, audit and orphan cleanup.
 See [Character images](character-images.md) for configuration and functional checks.
 
-## Upcoming Work
+## Guilds and Character Lifecycle
 
 Delayed character removal is implemented separately from guild work: fresh password/TOTP confirmation, a configurable
 7-day default delay, source login blocking, admin-only source-verified cancellation, scheduled purge, two durable owner
 emails and slot counters. See [Delayed Character Deletion](character-deletion.md) for guarantees and limitations.
 
-### 10.2.7 — Guild Read Model and Public Catalog
+### 10.2.7 — Guilds, Recruitment and Guild Wars
 
-Inventory guilds, ranks, leaders, and membership, then publish a local read-only guild catalog and detail pages.
-Character profiles can display public guild membership. Guild creation and membership management require separate
-write workflows and are outside this milestone.
+Guild/rank/member/invitation and war/kill snapshots feed localized public pages and character guild links independently
+of LAAC account reconstruction. Eligible offline founders can create guilds through a journaled source transaction
+and immediate guild refresh. Local descriptions, private avatars, recruitment settings, applications and invitations
+support fresh source-authority checks and permission-controlled admin grids/moderation. See [Guilds](guilds.md).
+
+Existing source membership, rank/leadership changes and declaring/ending wars are intentionally blocked pending an
+engine acknowledgement/cache-refresh integration; a SQL commit is not proof of effective in-game activation.
+
+### Next minor milestone — Guild Deletion
+
+Define source-verified, audited guild deletion/cancellation semantics, member/invitation/war prerequisites,
+engine cache activation and history/image retention. No destructive guild action is available in the current UI/API.
 
 ## Future Infrastructure Research — Object Storage
 

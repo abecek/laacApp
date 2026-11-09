@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\GameGuilds;
+
+use App\Application\Admin\AdminPermissionChecker;
+use App\Application\GameGuild\ListAdminGuilds;
+use App\Domain\Auth\AdminPermissionKey;
+use App\Filament\Resources\GameGuilds\Pages\EditGameGuild;
+use App\Filament\Resources\GameGuilds\Pages\ListGameGuilds;
+use App\Filament\Resources\GameGuilds\Pages\ViewGameGuild;
+use App\Filament\Resources\GameGuilds\RelationManagers\MembershipsRelationManager;
+use App\Filament\Resources\GameGuilds\RelationManagers\OperationsRelationManager;
+use App\Filament\Resources\GameGuilds\RelationManagers\RanksRelationManager;
+use App\Filament\Resources\GameGuilds\RelationManagers\RecruitmentRequestsRelationManager;
+use App\Filament\Resources\PublicUsers\PublicUserResource;
+use App\Models\GameGuild\GameGuild;
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\ImageColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use UnitEnum;
+
+/**
+ * Filament schema composition references component types; all mutations delegate to permission-checked use cases.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ * @SuppressWarnings("PHPMD.UnusedFormalParameter")
+ */
+final class GameGuildResource extends Resource
+{
+    protected static ?string $model = GameGuild::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Users';
+
+    protected static ?string $navigationLabel = 'Guilds';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?int $navigationSort = 32;
+
+    /** @return Builder<GameGuild> */
+    public static function getEloquentQuery(): Builder
+    {
+        return app(ListAdminGuilds::class)->query();
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->columns([
+            ImageColumn::make('avatar_preview')->label('Avatar')->width(128)->height(128)
+                ->state(fn (GameGuild $record): ?string => $record->avatar_path === null ? null
+                    : route('admin.guild-images.show', ['image' => pathinfo($record->avatar_path, PATHINFO_FILENAME)])),
+            TextColumn::make('name')->searchable()->sortable(),
+            TextColumn::make('leader_name')->label('Leader')->placeholder('Character not synchronized')
+                ->url(fn (GameGuild $record): ?string => $record->leader_user_id !== null
+                    && PublicUserResource::canAccess()
+                    ? PublicUserResource::getUrl('view', ['record' => $record->leader_user_id]) : null),
+            TextColumn::make('members_total')->label('Members')->sortable(),
+            TextColumn::make('recruitment_mode')->label('Recruitment')->badge(),
+            TextColumn::make('active_wars')->label('Active wars'),
+            TextColumn::make('source_missing_at')->label('Source missing since')
+                ->dateTime('Y-m-d H:i')->timezone('UTC'),
+            TextColumn::make('observed_at')->label('Last sync (UTC)')->dateTime('Y-m-d H:i')->timezone('UTC'),
+        ])->filters([
+            SelectFilter::make('recruitment_mode')->options(['open' => 'Open',
+                'invitation_only' => 'Invitation only', 'closed' => 'Closed']),
+            TernaryFilter::make('source_missing_at')->label('Missing from source')->nullable(),
+        ])->recordActions([ViewAction::make(), EditAction::make()])
+            ->defaultSort('name')->paginated([10, 25, 50]);
+    }
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            TextInput::make('name')->disabled()->dehydrated(false),
+            Textarea::make('description')->maxLength(5000)->columnSpanFull(),
+            Select::make('recruitment_mode')->options(['open' => 'Open', 'invitation_only' => 'Invitation only',
+                'closed' => 'Closed'])->required(),
+            Select::make('inviter_role')->options(['leader' => 'Leader', 'vice_leader' => 'Leader and Vice-Leader',
+                'member' => 'All members'])->required(),
+            TextInput::make('minimum_level')->numeric()->minValue(1)->maxValue(1000000)->required(),
+            Toggle::make('premium_required'),
+            Textarea::make('reason')->label('Audit reason')->required()->maxLength(1000)->columnSpanFull(),
+        ]);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema->components([Section::make('Guild')->schema([
+            TextEntry::make('name'), TextEntry::make('external_id')->label('TFS guild ID'),
+            TextEntry::make('leader_name')->label('Leader'), TextEntry::make('members_total')->label('Members'),
+            TextEntry::make('description')->columnSpanFull(),
+            TextEntry::make('recruitment_mode'), TextEntry::make('inviter_role'),
+            TextEntry::make('minimum_level'), TextEntry::make('premium_required'),
+            TextEntry::make('source_missing_at')->dateTime('Y-m-d H:i')->timezone('UTC'),
+            TextEntry::make('integration_notice')->state('Source membership, ranks and war changes require engine '
+                .'integration and are blocked. Guild deletion is reserved for the next minor milestone.')
+                ->columnSpanFull(),
+        ])->columns(2)]);
+    }
+
+    public static function canViewAny(): bool
+    {
+        return app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::GameGuildsView);
+    }
+
+    public static function canView(Model $record): bool
+    {
+        return self::canViewAny();
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return self::canViewAny() && $record->getAttribute('source_missing_at') === null
+            && app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::GameGuildsManage);
+    }
+
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ListGameGuilds::route('/'), 'view' => ViewGameGuild::route('/{record}'),
+            'edit' => EditGameGuild::route('/{record}/edit')];
+    }
+
+    public static function getRelations(): array
+    {
+        return [MembershipsRelationManager::class, RanksRelationManager::class,
+            RecruitmentRequestsRelationManager::class, OperationsRelationManager::class];
+    }
+}

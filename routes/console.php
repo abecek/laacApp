@@ -33,6 +33,12 @@ $contentMediaConfig = app(ContentMediaConfiguration::class);
 $contentPublicationConfig = app(ContentPublicationConfiguration::class);
 $sitemapConfig = app(SitemapConfiguration::class);
 $gameDriverConfig = app(GameDriverConfiguration::class);
+if (config('game-guilds.sync_enabled')) {
+    Schedule::command('game:sync:guilds')->cron(config('game-guilds.sync_schedule'))->withoutOverlapping(10);
+}
+if (config('game-guilds.wars_sync_enabled')) {
+    Schedule::command('game:sync:guild-wars')->cron(config('game-guilds.wars_sync_schedule'))->withoutOverlapping(10);
+}
 $gameAccountConfig = app(GameAccountConfiguration::class);
 $reconstructionConfig = app(GameAccountReconstructionConfiguration::class);
 
@@ -107,6 +113,8 @@ if ($gameDriverConfig->onlineEnabled()) {
 }
 
 Schedule::command('game:bans:dispatch-notifications')->everyMinute()->withoutOverlapping(5);
+Schedule::command('game:guilds:cleanup-images')->hourly()->withoutOverlapping(10);
+Schedule::command('game:guilds:expire-requests')->everyFiveMinutes()->withoutOverlapping(5);
 Schedule::command('game:characters:cleanup-images')->hourly()->withoutOverlapping(10);
 Schedule::command('game:characters:process-deletions')
     ->cron(app(CharacterDeletionConfiguration::class)->schedule())->withoutOverlapping(5);

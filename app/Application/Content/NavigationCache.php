@@ -13,14 +13,25 @@ final readonly class NavigationCache
 
     public function key(string $locale, bool $authenticated): string
     {
-        return "public-navigation:$locale:".($authenticated ? 'authenticated' : 'guest');
+        $guilds = (int) (bool) config('game-guilds.enabled');
+        $wars = (int) (bool) config('game-guilds.wars_enabled');
+
+        return $this->baseKey($locale, $authenticated).":guilds-$guilds-$wars";
     }
 
     public function clear(): void
     {
         foreach ($this->locales->codes() as $locale) {
-            $this->cache->forget($this->key($locale, false));
-            $this->cache->forget($this->key($locale, true));
+            foreach (['0-0', '0-1', '1-0', '1-1'] as $flags) {
+                $this->cache->forget($this->baseKey($locale, false).':guilds-'.$flags);
+                $this->cache->forget($this->baseKey($locale, true).':guilds-'.$flags);
+            }
         }
+    }
+
+    /** Module variants must all be invalidated when an administrator edits a shared menu. */
+    private function baseKey(string $locale, bool $authenticated): string
+    {
+        return "public-navigation:$locale:".($authenticated ? 'authenticated' : 'guest');
     }
 }

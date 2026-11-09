@@ -184,3 +184,20 @@ capability.
 
 See [Game account integration](../../../docs/game-account-integration.md) and
 [Game driver architecture](../../../docs/game-driver-architecture.md).
+
+## Guild capabilities
+
+Nekiro declares `guilds.read.snapshot`, `guild_wars.read.snapshot` and `guilds.create` through application contracts.
+Its profile adapters implement package `TfsGuildReaderInterface`, `TfsGuildCreatorInterface` and
+`TfsGuildAuthorityInterface`; other profiles can provide different schema/authorization adapters without changing UI.
+Readers normalize complete bounded snapshots in a source transaction. Runtime creation revalidates the offline
+founder, uses one source transaction and coexists with the standard default-rank trigger. Leadership is the source
+owner ID, vice authority is rank level 2; custom labels do not grant authority.
+The authority contract also returns current roles keyed by individual character ID, scoped to verified linked
+accounts and the guild's source creation identity. Recruitment uses this map for the explicit sender/cancelling
+character selection; aggregate account authority must never be assigned to every owned character. Deleted,
+deletion-pending, privileged and currently banned source characters cannot authorize these actions.
+
+SQL-only existing membership/rank/leadership and war mutations are deliberately not implemented: the running engine
+caches those values. Guild deletion is also deferred. See [Guilds and guild wars](../../../docs/guilds.md) for source
+tables, local ownership, recruitment, scoring, configuration and the required future engine-acknowledgement bridge.

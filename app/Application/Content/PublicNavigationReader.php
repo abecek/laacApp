@@ -86,8 +86,24 @@ final readonly class PublicNavigationReader
             return false;
         }
 
+        if (! $this->routeEnabled($item)) {
+            return false;
+        }
+
         return $item->link_type !== NavigationLinkType::CmsPage
             || ContentEntry::query()->effectivelyPublished()->whereKey($item->content_entry_id)->exists();
+    }
+
+    /** Keep administrator-managed system links consistent with module visibility flags. */
+    private function routeEnabled(NavigationItem $item): bool
+    {
+        if ($item->link_type !== NavigationLinkType::SystemRoute
+            || ! str_starts_with($item->route_name ?? '', 'guilds.')) {
+            return true;
+        }
+
+        return (bool) config('game-guilds.enabled')
+            && ($item->route_name !== 'guilds.wars' || (bool) config('game-guilds.wars_enabled'));
     }
 
     /** @return array<string,mixed>|null */

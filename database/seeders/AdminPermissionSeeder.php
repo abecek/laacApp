@@ -34,6 +34,14 @@ class AdminPermissionSeeder extends Seeder
     private function permissions(): array
     {
         return [
+            ['key' => AdminPermissionKey::GameGuildsView->value, 'name' => 'View game guilds',
+                'description' => 'View guilds, source observations and recruitment audit.'],
+            ['key' => AdminPermissionKey::GameGuildsManage->value, 'name' => 'Manage guild presentation',
+                'description' => 'Edit local guild description, avatar and recruitment settings with an audit reason.'],
+            ['key' => AdminPermissionKey::GameGuildsRecruitmentManage->value, 'name' => 'Moderate guild recruitment',
+                'description' => 'Reject or cancel pending guild recruitment requests.'],
+            ['key' => AdminPermissionKey::GameGuildWarsView->value, 'name' => 'View guild wars',
+                'description' => 'Inspect synchronized war history and source-identified kills.'],
             [
                 'key' => AdminPermissionKey::GameCharactersImagesManage->value,
                 'name' => 'Remove character profile images',

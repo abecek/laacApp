@@ -1,0 +1,381 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Application\GameAccount\ReadGameAccountDashboard;
+use App\Application\GameDriver\GameDriverRegistry;
+use App\Application\GameGuild\Data\GameGuildSnapshotData;
+use App\Application\GameGuild\GuildQueries;
+use App\Application\GameGuild\ManageGuildRecruitment;
+use App\Application\GameGuild\ManageGuildSettings;
+use App\Application\GameGuild\ReadRecruitmentCharacters;
+use App\Domain\Auth\AdminRoleKey;
+use App\Domain\GameGuild\GuildActionRejectedException;
+use App\Filament\Resources\AdminUsers\AdminUserResource;
+use App\Filament\Resources\GameGuilds\Pages\EditGameGuild;
+use App\Filament\Resources\GameGuilds\Pages\ListGameGuilds;
+use App\Filament\Resources\GameGuilds\Pages\ViewGameGuild;
+use App\Filament\Resources\GameGuilds\RelationManagers\MembershipsRelationManager;
+use App\Filament\Resources\GameGuilds\RelationManagers\OperationsRelationManager;
+use App\Filament\Resources\GuildOperations\Pages\ListGuildOperations;
+use App\Filament\Resources\PublicUsers\PublicUserResource;
+use App\Livewire\Public\GameGuild\AccountGuilds;
+use App\Livewire\Public\GameGuild\GuildApplicationForm;
+use App\Livewire\Public\GameGuild\GuildManagement;
+use App\Livewire\Public\GameGuild\GuildRecruitment;
+use App\Models\AdminUser;
+use App\Models\Auth\AdminRole;
+use App\Models\GameDriver\GameCharacter;
+use App\Models\GameGuild\GameGuild;
+use App\Models\GameGuild\GameGuildInvite;
+use App\Models\GameGuild\GameGuildMembership;
+use App\Models\GameGuild\GameGuildRank;
+use App\Models\GameGuild\GuildOperation;
+use App\Models\GameGuild\GuildRecruitmentRequest;
+use App\Models\User;
+use Database\Seeders\AdminRoleSeeder;
+use DOMDocument;
+use DOMXPath;
+use Filament\Facades\Filament;
+use Filament\Tables\Contracts\HasTable;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\Support\GameDriver\FakeGuildDriver;
+use Tests\TestCase;
+
+class GuildCatalogTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private FakeGuildDriver $driver;
+
+    private GameGuild $guild;
+
+    private User $user;
+
+    private GameCharacter $character;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config()->set(['game-driver.driver' => 'guild-test', 'game-driver.profile' => 'test']);
+        $this->driver = new FakeGuildDriver;
+        app(GameDriverRegistry::class)->register('guild-test', fn () => $this->driver);
+        $this->driver->guilds = new GameGuildSnapshotData(['guilds' => [['external_id' => '1', 'name' => 'Knights',
+            'leader_id' => '42', 'creationdata' => 1000]], 'ranks' => [], 'memberships' => [], 'invites' => []]);
+        $this->artisan('game:sync:guilds')->assertSuccessful();
+        $this->guild = GameGuild::query()->sole();
+        $this->user = User::factory()->create();
+        $this->user->gameAccountLinks()->create(['server_key' => 'primary', 'driver_key' => 'guild-test',
+            'driver_profile' => 'test', 'external_account_id' => '100', 'status' => 'active']);
+        $this->character = GameCharacter::query()->create(['server_key' => 'primary', 'driver_key' => 'guild-test',
+            'driver_profile' => 'test', 'external_character_id' => '42', 'external_account_id' => '100',
+            'name' => 'Test Knight', 'name_normalized' => 'test knight', 'level' => 25, 'experience' => '4200',
+            'vocation_key' => '4', 'vocation_name' => 'Knight', 'sex_key' => 'male', 'visible' => true,
+            'privileged' => false]);
+    }
+
+    public function test_public_catalog_profile_and_localized_routes_render_without_source_reads(): void
+    {
+        $this->driver->fail = true;
+        $this->get('/guilds')->assertOk()->assertSee('Knights');
+        $this->get('/pl/guilds')->assertOk()->assertSee('Knights');
+        $this->get('/guilds/'.$this->guild->id)->assertOk()->assertSee('Knights');
+        $this->get('/guilds/wars')->assertOk();
+        config()->set('game-guilds.wars_enabled', false);
+        $this->get('/guilds/wars')->assertNotFound();
+        $this->get('/guilds/'.$this->guild->id)->assertOk();
+        config()->set('game-guilds.enabled', false);
+        $this->get('/guilds')->assertNotFound();
+        $this->get('/guilds/'.$this->guild->id)->assertNotFound();
+    }
+
+    public function test_settings_are_plain_text_audited_and_require_fresh_source_leadership(): void
+    {
+        $input = ['description' => '<script>alert(1)</script>', 'recruitment_mode' => 'open',
+            'inviter_role' => 'member', 'minimum_level' => 20, 'premium_required' => false];
+        app(ManageGuildSettings::class)->update($this->user, $this->guild, $input);
+        $this->get('/guilds/'.$this->guild->id)->assertOk()->assertSee('&lt;script&gt;', false)
+            ->assertDontSee('<script>alert(1)</script>', false);
+        $this->assertDatabaseHas('guild_operations', ['action' => 'settings', 'user_id' => $this->user->id]);
+        $this->driver->role = 'outsider';
+        $this->expectException(AuthorizationException::class);
+        app(ManageGuildSettings::class)->update($this->user, $this->guild, $input);
+    }
+
+    public function test_applications_are_deduplicated_and_admission_is_explicitly_blocked(): void
+    {
+        $this->guild->update(['recruitment_mode' => 'open']);
+        $recruitment = app(ManageGuildRecruitment::class);
+        $recruitment->apply($this->user, $this->guild, $this->character->id, 'Hello!');
+        $this->assertSame('Hello!', GuildOperation::query()->where('action', 'recruitment_application')
+            ->sole()->payload['after']['message']);
+        $request = GuildRecruitmentRequest::query()->sole();
+        try {
+            $recruitment->apply($this->user, $this->guild, $this->character->id, 'Again');
+            $this->fail('A duplicate pending request was accepted.');
+        } catch (GuildActionRejectedException) {
+            $this->assertDatabaseCount('guild_recruitment_requests', 1);
+        }
+        try {
+            $recruitment->decide($this->user, $request, 'accept');
+            $this->fail('Engine membership was changed without integration.');
+        } catch (GuildActionRejectedException) {
+            $this->assertSame('pending', $request->refresh()->state);
+            $this->assertSame(0, $this->driver->writes);
+        }
+        $recruitment->decide($this->user, $request, 'cancel');
+        $this->assertNull($request->refresh()->active_key);
+        $payload = GuildOperation::query()->where('action', 'recruitment_cancel')->sole()->payload;
+        $this->assertSame('pending', $payload['before']['state']);
+        $this->assertSame('cancelled', $payload['after']['state']);
+    }
+
+    public function test_member_invitations_require_officer_review_and_closed_recruitment_rejects_them(): void
+    {
+        $this->guild->update(['recruitment_mode' => 'invitation_only', 'inviter_role' => 'member']);
+        $this->driver->role = 'member';
+        $recruitment = app(ManageGuildRecruitment::class);
+        $recruitment->invite($this->user, $this->guild, 'Test Knight', 'Join us', $this->character->id);
+        $request = GuildRecruitmentRequest::query()->sole();
+        $this->assertSame('officer_review', $request->state);
+        $this->driver->role = 'vice_leader';
+        $recruitment->decide($this->user, $request, 'approve_invitation');
+        $this->assertSame('pending', $request->refresh()->state);
+        $this->guild->update(['recruitment_mode' => 'closed']);
+        $this->expectException(GuildActionRejectedException::class);
+        $recruitment->invite($this->user, $this->guild, 'Test Knight', 'Again', $this->character->id);
+    }
+
+    public function test_admin_grid_is_permission_controlled_and_has_no_delete_action(): void
+    {
+        $this->seed(AdminRoleSeeder::class);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $denied = AdminUser::factory()->create();
+        $this->actingAs($denied, 'admin')->get('/admin/game-guilds')->assertForbidden();
+        $admin = AdminUser::factory()->create();
+        $admin->roles()->attach(AdminRole::query()->where('key', AdminRoleKey::SuperAdmin->value)->valueOrFail('id'));
+        $this->actingAs($admin, 'admin');
+        $component = Livewire::test(ListGameGuilds::class);
+        $component->assertSuccessful();
+        $component->assertCanSeeTableRecords([$this->guild])->assertTableActionDoesNotExist('delete');
+        $component->assertTableActionDoesNotExist('setAvatar')->assertTableActionDoesNotExist('removeAvatar');
+        Livewire::test(ViewGameGuild::class, ['record' => $this->guild->id])->assertSee('Knights');
+        Livewire::test(EditGameGuild::class, ['record' => $this->guild->id])
+            ->fillForm(['description' => 'Moderated description', 'reason' => 'Support request'])
+            ->call('save')->assertHasNoFormErrors();
+        $this->assertSame('Moderated description', $this->guild->refresh()->description);
+        $this->assertDatabaseHas('guild_operations', ['action' => 'settings', 'admin_id' => $admin->id,
+            'reason' => 'Support request']);
+        $operation = GuildOperation::query()->where('action', 'settings')->sole();
+        $operation->update(['user_id' => $this->user->id]);
+        $journal = Livewire::test(OperationsRelationManager::class, ['ownerRecord' => $this->guild,
+            'pageClass' => ViewGameGuild::class]);
+        $journal->assertCanSeeTableRecords([$operation])->assertSee('Data')->assertSee('Copy data');
+        $journal->assertSee($this->user->nickname)->assertSee($admin->nickname)
+            ->assertDontSee('LAAC user ID')->assertDontSee('Admin ID');
+        $journal->assertDontSee('@js(', false);
+        $page = $journal->instance();
+        assert($page instanceof HasTable);
+        $this->assertSame(PublicUserResource::getUrl('view', ['record' => $this->user]),
+            $page->getTable()->getColumn('user.nickname')->record($operation)->getUrl());
+        $this->assertSame(AdminUserResource::getUrl('view', ['record' => $admin]),
+            $page->getTable()->getColumn('admin.nickname')->record($operation)->getUrl());
+        $globalJournal = Livewire::test(ListGuildOperations::class);
+        $globalJournal->assertCanSeeTableRecords([$operation])->assertSee($this->user->nickname)
+            ->assertSee($admin->nickname)->assertDontSee('LAAC user ID')->assertDontSee('Admin ID');
+        $globalJournal->searchTable($this->user->nickname)->assertCanSeeTableRecords([$operation]);
+        $globalJournal->searchTable($admin->nickname)->assertCanSeeTableRecords([$operation]);
+        $globalJournal->searchTable('Nonexistent actor')->assertCanNotSeeTableRecords([$operation]);
+        $this->assertSame(json_encode($operation->payload,
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            $page->getTable()->getColumn('payload')->record($operation)->getState());
+        $scope = ['server_key' => 'primary', 'driver_key' => 'guild-test', 'driver_profile' => 'test',
+            'last_sync_run_id' => 1, 'observed_at' => now()];
+        GameGuildRank::query()->create([...$scope, 'external_id' => '10', 'guild_id' => '1',
+            'data' => ['name' => 'Leader', 'level' => 3]]);
+        $member = GameGuildMembership::query()->create([...$scope, 'external_id' => '42', 'guild_id' => '1',
+            'character_id' => '42', 'data' => ['rank_id' => '10', 'nick' => '']]);
+        Livewire::test(MembershipsRelationManager::class, ['ownerRecord' => $this->guild,
+            'pageClass' => ViewGameGuild::class])->assertCanSeeTableRecords([$member])
+            ->assertSee('Test Knight')->assertSee('Leader');
+    }
+
+    public function test_public_members_are_paginated_and_shared_visibility_hides_the_leader(): void
+    {
+        foreach (range(1, 30) as $index) {
+            $character = $this->character->replicate();
+            $character->forceFill(['external_character_id' => (string) (100 + $index),
+                'name' => sprintf('Knight %02d', $index), 'name_normalized' => sprintf('knight %02d', $index)])
+                ->save();
+            GameGuildMembership::query()->create(['server_key' => 'primary', 'driver_key' => 'guild-test',
+                'driver_profile' => 'test', 'external_id' => $character->external_character_id, 'guild_id' => '1',
+                'character_id' => $character->external_character_id, 'data' => ['rank_id' => '10', 'nick' => ''],
+                'last_sync_run_id' => 1, 'observed_at' => now()]);
+        }
+        $this->character->forceFill(['public_visible' => false])->save();
+        $queries = app(GuildQueries::class);
+        $this->assertNull($queries->leader($this->guild));
+        $page = $queries->memberPage($this->guild, 1, 25);
+        $this->assertSame(30, $page->total());
+        $this->assertCount(25, $page->items());
+        $this->assertCount(5, $queries->memberPage($this->guild, 2, 25)->items());
+        $this->get('/guilds/'.$this->guild->id)->assertOk()->assertSee('Knight 01')->assertDontSee('Test Knight');
+        $this->get('/guilds')->assertOk()->assertDontSee('Test Knight');
+    }
+
+    public function test_search_treats_sql_and_like_characters_as_literal_input(): void
+    {
+        $queries = app(GuildQueries::class);
+        $this->assertSame(1, $queries->page('Kni', 1, 25)->total());
+        foreach (["' OR 1=1 --", '%', '_'] as $input) {
+            $this->assertSame(0, $queries->page($input, 1, 25)->total());
+        }
+    }
+
+    public function test_member_counter_includes_unimported_members_without_exposing_hidden_names(): void
+    {
+        foreach (['42', '999'] as $characterId) {
+            GameGuildMembership::query()->create(['server_key' => 'primary', 'driver_key' => 'guild-test',
+                'driver_profile' => 'test', 'external_id' => $characterId, 'guild_id' => '1',
+                'character_id' => $characterId, 'data' => ['rank_id' => '10', 'nick' => ''],
+                'last_sync_run_id' => 1, 'observed_at' => now()]);
+        }
+        $this->character->forceFill(['public_visible' => false])->save();
+        $this->assertSame(2, app(GuildQueries::class)->memberCount($this->guild));
+        $this->assertSame(2, (int) app(GuildQueries::class)->page('', 1, 25)->items()[0]->members_total);
+        $back = route('guilds.index', ['page' => 3]);
+        $this->withHeader('referer', $back)->get('/guilds/'.$this->guild->id)->assertOk()
+            ->assertSee('href="'.$back.'"', false)->assertDontSee('Public members')->assertDontSee('Test Knight');
+    }
+
+    public function test_source_hidden_characters_cannot_be_resolved_as_invitation_targets(): void
+    {
+        $this->guild->update(['inviter_role' => 'member']);
+        $this->character->forceFill(['public_visible' => false])->save();
+        $this->expectException(GuildActionRejectedException::class);
+        app(ManageGuildRecruitment::class)->invite(
+            $this->user, $this->guild, 'Test Knight', 'Hello', $this->character->id);
+    }
+
+    public function test_guild_application_uses_a_clean_modal_and_preserves_server_validation(): void
+    {
+        $this->guild->update(['recruitment_mode' => 'open']);
+        $this->actingAs($this->user);
+        $form = Livewire::test(GuildApplicationForm::class, ['guildId' => $this->guild->id]);
+        $form->assertSet('showModal', false)->assertSee('Apply to guild')->assertDontSee('Submit application');
+        $form->call('openModal')->assertSet('showModal', true)->assertSee('Submit application')
+            ->call('submit')->assertHasErrors('characterId')->assertSet('showModal', true);
+        $form->set('characterId', $this->character->id)->set('message', 'Hello!')
+            ->call('submit')->assertHasNoErrors()->assertSee('Your application has been submitted.');
+        $this->assertDatabaseCount('guild_recruitment_requests', 1);
+        $form->call('closeModal')->assertSet('showModal', false)->assertSet('statusMessage', null)
+            ->assertSet('characterId', null)->assertDontSee('Submit application');
+        $this->guild->update(['recruitment_mode' => 'closed']);
+        $form->call('openModal')->assertForbidden();
+    }
+
+    public function test_closed_application_dialog_cannot_be_submitted_directly(): void
+    {
+        $this->actingAs($this->user);
+        Livewire::test(GuildApplicationForm::class, ['guildId' => $this->guild->id])
+            ->set('characterId', $this->character->id)->call('submit')->assertStatus(409);
+        $this->assertDatabaseCount('guild_recruitment_requests', 0);
+    }
+
+    public function test_application_cta_shares_the_back_navigation_row_and_preserves_eligibility(): void
+    {
+        $this->guild->update(['recruitment_mode' => 'open']);
+        $response = $this->actingAs($this->user)->get('/guilds/'.$this->guild->id)->assertOk();
+        $document = new DOMDocument;
+        $html = $response->getContent();
+        $this->assertIsString($html);
+        $document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+        $xpath = new DOMXPath($document);
+        foreach (['//*[@data-guild-profile-actions]//a[text()="Back"]',
+            '//*[@data-guild-profile-actions]/div[@class="ml-auto"]//button[contains(text(), "Apply to guild")]',
+            '//button[contains(text(), "Apply to guild")]'] as $selector) {
+            $matches = $xpath->query($selector);
+            $this->assertNotFalse($matches);
+            $this->assertCount(1, $matches);
+        }
+        $this->guild->update(['recruitment_mode' => 'invitation_only']);
+        $this->get('/guilds/'.$this->guild->id)->assertOk()->assertDontSee('Apply to guild');
+        $this->guild->update(['recruitment_mode' => 'open']);
+        auth()->logout();
+        $this->get('/guilds/'.$this->guild->id)->assertOk()->assertDontSee('Apply to guild');
+    }
+
+    public function test_settings_and_recruitment_are_separate_and_recheck_source_permissions(): void
+    {
+        $this->actingAs($this->user);
+        $this->get(public_route('account.guilds.recruitment', ['guildId' => $this->guild->id]))
+            ->assertOk()->assertSee('Invite character');
+        $settings = Livewire::test(GuildManagement::class, ['guildId' => $this->guild->id]);
+        $settings->assertSee('Description')->assertDontSee('Invite character')->assertDontSee('Recruitment requests');
+        $settings->set('description', 'Updated by the leader')->call('save')->assertHasNoErrors()
+            ->assertSee('Guild settings saved.');
+        $settings->set('description', str_repeat('a', 5001))->call('save')->assertHasErrors('description')
+            ->assertSet('statusMessage', null)->assertDontSee('Guild settings saved.');
+        $recruitment = Livewire::test(GuildRecruitment::class, ['guildId' => $this->guild->id]);
+        $recruitment->assertSee('Invite character')->assertSee('Recruitment requests')->assertDontSee('Guild avatar');
+        $recruitment->set('inviterCharacterId', $this->character->id)
+            ->set('characterName', $this->character->name)->set('message', 'Hello')->call('invite')
+            ->assertHasNoErrors()->assertSee('Invitation recorded.');
+        $request = GuildRecruitmentRequest::query()->sole();
+        $recruitment->call('openCancellation', $request->id)->set('cancelCharacterId', $this->character->id)
+            ->call('cancelInvitation')->assertHasNoErrors()
+            ->assertSet('feedbackRequestId', $request->id)->assertSee('Recruitment request updated.');
+        $this->driver->role = 'vice_leader';
+        Livewire::test(GuildManagement::class, ['guildId' => $this->guild->id])->assertForbidden();
+        Livewire::test(GuildRecruitment::class, ['guildId' => $this->guild->id])->assertSuccessful();
+        $this->driver->role = 'outsider';
+        Livewire::test(GuildRecruitment::class, ['guildId' => $this->guild->id])->assertForbidden();
+    }
+
+    public function test_account_character_table_contains_current_guild_and_public_pages_use_avatar_placeholders(): void
+    {
+        GameGuildMembership::query()->create(['server_key' => 'primary', 'driver_key' => 'guild-test',
+            'driver_profile' => 'test', 'external_id' => '42', 'guild_id' => '1', 'character_id' => '42',
+            'data' => ['rank_id' => '10', 'nick' => ''], 'last_sync_run_id' => 1, 'observed_at' => now()]);
+        $dashboard = app(ReadGameAccountDashboard::class)->forUser($this->user);
+        $this->assertSame('Knights', $dashboard->characters[0]->guildName);
+        $this->assertStringEndsWith('/guilds/'.$this->guild->id, $dashboard->characters[0]->guildUrl);
+        $this->actingAs($this->user)->get('/guilds')->assertOk()
+            ->assertDontSee('Create guild')->assertDontSee('Recruitment')
+            ->assertSee('block h-full', false)->assertSee('size-32', false);
+        $this->get('/guilds/'.$this->guild->id)->assertOk()->assertSee('Manage guild')
+            ->assertDontSee('All wars')->assertSee('size-32', false);
+        $html = view('themes.main.partials.account.game-account-summary', ['gameAccount' => $dashboard])->render();
+        $this->assertStringContainsString('Knights', $html);
+        $this->assertStringContainsString($dashboard->characters[0]->guildUrl, $html);
+        config()->set('game-guilds.enabled', false);
+        $this->assertNull(app(ReadGameAccountDashboard::class)->forUser($this->user)->characters[0]->guildName);
+    }
+
+    public function test_private_recruitment_and_account_invites_use_names_and_links_instead_of_ids(): void
+    {
+        app(ManageGuildRecruitment::class)->invite(
+            $this->user, $this->guild, $this->character->name, 'Hello', $this->character->id);
+        GameGuildInvite::query()->create(['server_key' => 'primary', 'driver_key' => 'guild-test',
+            'driver_profile' => 'test', 'external_id' => '42:1', 'guild_id' => '1', 'character_id' => '42',
+            'data' => [], 'last_sync_run_id' => 1, 'observed_at' => now()]);
+        $this->actingAs($this->user);
+        $url = public_route('characters.show', ['characterName' => $this->character->name]);
+        Livewire::test(GuildRecruitment::class, ['guildId' => $this->guild->id])
+            ->assertSee('Test Knight')->assertSee('href="'.$url.'"', false)->assertDontSee('Game character ID');
+        Livewire::test(AccountGuilds::class)->assertSee('Knights')->assertSee('Test Knight')
+            ->assertSee('href="'.$url.'"', false)->assertDontSee('TFS guild ID')->assertDontSee('Game character ID');
+        $this->character->forceFill(['public_visible' => false])->save();
+        $names = app(ReadRecruitmentCharacters::class)->forIds(['42']);
+        $this->assertSame('Test Knight', $names['42']['name']);
+        $this->assertNull($names['42']['url']);
+        $this->character->forceFill(['source_missing_at' => now()])->save();
+        Livewire::test(GuildRecruitment::class, ['guildId' => $this->guild->id])
+            ->assertSee('Character unavailable')->assertSee('Invited by')->assertSee('Test Knight')
+            ->assertDontSee('Game character ID');
+    }
+}

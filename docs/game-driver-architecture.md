@@ -164,7 +164,7 @@ and recent deaths. Skills come from `app.game_character_skills` in the compatibl
 Only observed values are shown, including zero. Rank filters, the highscore cap, and raw skill progress do not
 affect the profile. The layout puts character content before sidebars on small screens.
 
-Guild and house fields show an unavailable state until a public read model supplies their details.
+Guild membership links and rank labels come from the separate local guild read model. House fields remain unavailable.
 The profile header also accepts an approved public role label and a confirmed game-account ban indicator.
 Both stay hidden without published data. Nekiro tutor promotions change `accounts.type`, not `players.group_id`;
 group IDs still control public character eligibility. An account ban is not the same as an IP ban, a name lock, or
@@ -173,7 +173,11 @@ and optional profile indicator; LAAC-origin and verified linked external bans ow
 owner-facing details remain separate from public profile data. See [Game Account Bans](bans.md).
 Outfit and equipment slots are independently gated by `GAME_CHARACTER_SHOW_OUTFIT` and
 `GAME_CHARACTER_SHOW_EQUIPMENT`. Both default to false. Enabled sections without data show an unavailable message.
-Enabling them does not start synchronization; there is no outfit, equipment, guild, or house data provider yet.
+Enabling them does not start synchronization; there is no outfit, equipment or house data provider yet.
+Guild source readers, creation and authority checks belong to the active profile behind application/package
+contracts, not the UI. Guild and war snapshots have separate datasets/locks and preserve local presentation and
+recruitment settings. Existing membership/rank/war writes remain blocked pending engine cache activation support;
+see [Guilds and guild wars](guilds.md) for the schema boundary and capability contract.
 
 For this profile, the package resolves numeric `players.vocation` values through the deployment-owned private
 `vocations.xml`. The read model retains the source key, a public name, and the transitive `fromvoc` root used as the

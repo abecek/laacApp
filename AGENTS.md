@@ -76,6 +76,10 @@ This repository contains a Laravel + Livewire + Filament Account Maker / Web Por
 - When a method catches and handles an exception, do not list it as escaping. If the method wraps or translates
   it, document the resulting exception type. Use the most specific applicable types; do not use a broad
   `@throws Throwable` or `@throws Exception` to hide known, more specific exceptions.
+- An open framework boundary (for example Laravel transaction lifecycle listeners) may genuinely propagate
+  `Throwable`. Document that residual contract explicitly with its cause, alongside known specific exception types;
+  do not replace them with the broad type, suppress IDE warnings, or catch/wrap programming errors merely to narrow
+  PHPDoc. Propagate the documented contract through callers unless they actually handle or translate the failure.
 - Import exception types referenced in PHPDoc with `use` and use their short names (or import aliases) in
   `@throws`, even if the types are referenced only in the docblock. Types in the same namespace need no import.
 - Do not use `@inheritdoc` or `{@inheritdoc}`. Write method-specific documentation where needed, including

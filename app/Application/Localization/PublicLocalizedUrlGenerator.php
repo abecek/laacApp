@@ -16,6 +16,7 @@ final readonly class PublicLocalizedUrlGenerator
         private PublicLocaleRegistry $locales,
         private UrlGenerator $urls,
         private GameOnlineConfiguration $onlineConfiguration,
+        private GuildLocalizedQuery $guildQueries,
     ) {}
 
     /**
@@ -123,6 +124,7 @@ final readonly class PublicLocalizedUrlGenerator
             ...$query,
             ...$this->characterSearchQuery($request),
             ...$this->characterHighscoreQuery($request),
+            ...$this->guildQueries->forRequest($request, $this->requestRouteName($request)),
         ];
     }
 

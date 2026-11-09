@@ -18,11 +18,17 @@ engine profile may omit unsupported fields, but it must not silently reverse own
 | Account email | LAAC workflow | Confirmed changes update a linked profile with email capability |
 | Account password | LAAC workflow | LAAC and engine hashes are derived during the live request; plaintext is never persisted |
 | Character creation | LAAC runtime workflow | Profile-owned templates; TFS write followed by account snapshot |
-| Character deletion | Future LAAC workflow | Configurable deletion quarantine; not implemented |
+| Character deletion | LAAC runtime workflow | Configurable quarantine, source blocking, scheduled purge and reconciliation |
 | Premium entitlement | LAAC commerce workflow | Future synchronous, idempotent projection to the game account |
 | Portal TOTP | LAAC `app` database | Portal authentication only |
 | Game-client 2FA | Future capability | Requires compatible engine/client; independent of portal TOTP |
-| Guild membership changed in game | Game engine | Read to LAAC unless a profile explicitly allows writes |
+| Guild identity/ranks/membership/native invites | Game engine | Complete snapshot to LAAC; offline-founder creation is journaled |
+| Guild description/avatar/recruitment | LAAC `app` database | Local edits/audit; not overwritten by source sync |
+| Guild wars and recorded war kills | Game engine | Independent snapshot; observed scores follow source corrections |
+| Existing membership/rank/war mutations | Future engine integration | Blocked until effective cache updates can be acknowledged |
+
+Guild identity includes the source creation timestamp so a reused source ID does not inherit old portal metadata.
+Missing-source rows retain historical local identity instead of being destructively removed. See [Guilds](guilds.md).
 
 One ACID transaction cannot span independent LAAC and game databases. Each side must use its own local transaction.
 Synchronous account writes therefore use a durable, idempotent operation record and reconciliation when the first

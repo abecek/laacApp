@@ -20,6 +20,12 @@ use App\Application\GameDriver\Data\GameOnlineBatchData;
 use App\Application\GameDriver\Data\GameSchemaValidationResultData;
 use App\Application\GameDriver\Data\GameSyncCursorData;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Application\GameGuild\Contracts\GameGuildAuthorityInterface;
+use App\Application\GameGuild\Contracts\GameGuildCreatorInterface;
+use App\Application\GameGuild\Contracts\GameGuildReaderInterface;
+use App\Application\GameGuild\Contracts\GameGuildWarReaderInterface;
+use App\Application\GameGuild\Data\GameGuildSnapshotData;
+use App\Application\GameGuild\Data\GuildCreationData;
 use App\Domain\GameBan\Contracts\GameBanSourceInterface as Bans;
 use App\Domain\GameBan\GameBanConflictException;
 use App\Domain\GameBan\GameBanHistoryRecord;
@@ -34,14 +40,20 @@ use App\Domain\GameCharacter\CharacterLimitReachedException;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverDescriptor;
 use App\Domain\GameDriver\GameDriverFailureCategory;
+use App\Domain\GameGuild\GuildActionRejectedException;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Database\MultipleRecordsFoundException;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\RecordsNotFoundException;
 use JsonException;
 use Laac\TfsGameDriver\Contracts\TfsCharacterCreationValidatorInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterCreatorInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterDeletionInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSkillProfileInterface;
+use Laac\TfsGameDriver\Contracts\TfsGuildAuthorityInterface;
+use Laac\TfsGameDriver\Contracts\TfsGuildCreatorInterface;
+use Laac\TfsGameDriver\Contracts\TfsGuildReaderInterface;
 use Laac\TfsGameDriver\Contracts\TfsPublicVocationPolicyInterface;
 use Laac\TfsGameDriver\TfsAccountIdentityPolicy;
 use Laac\TfsGameDriver\TfsAccountImportReader;
@@ -60,7 +72,18 @@ use Throwable;
  * @SuppressWarnings("PHPMD.StaticAccess")
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
  */
-final readonly class NekiroTfsGameDriver extends Driver implements Bans, Bulk, Catalog, Check, Deaths, Lifecycle, Online
+final readonly class NekiroTfsGameDriver extends Driver implements
+    Bans,
+    Bulk,
+    Catalog,
+    Check,
+    Deaths,
+    GameGuildAuthorityInterface,
+    GameGuildCreatorInterface,
+    GameGuildReaderInterface,
+    GameGuildWarReaderInterface,
+    Lifecycle,
+    Online
 {
     /**
      * Explicit profile composition keeps schema, vocation, skill, and reader contracts replaceable.
@@ -84,13 +107,75 @@ final readonly class NekiroTfsGameDriver extends Driver implements Bans, Bulk, C
         private ?TfsCharacterCreatorInterface $characterCreator = null,
         private ?TfsCharacterCreationValidatorInterface $creationValidator = null,
         private ?TfsCharacterDeletionInterface $characterDeletion = null,
+        private TfsGuildReaderInterface $guildReader = new NekiroGuildReader,
+        private TfsGuildCreatorInterface $guildCreator = new NekiroGuildCreator,
+        private TfsGuildAuthorityInterface $guildAuthority = new NekiroGuildAuthority,
     ) {
         parent::__construct(
             $configuredProfile, $container, $failureClassifier, $importReader, $identityPolicy, $accountSchema,
         );
     }
 
-    /** @return list<GameBanRecord> */
+    /**
+     * @throws GuildActionRejectedException If current source eligibility rejects creation.
+     * @throws QueryException If the source commit cannot be confirmed.
+     * @throws RecordsNotFoundException If the required source leader rank is absent.
+     * @throws MultipleRecordsFoundException If source leader ranks are ambiguous.
+     * @throws PDOException If the source transaction cannot begin, commit or roll back.
+     * @throws Throwable If the profile propagates a transaction lifecycle failure with an unconfirmed write outcome.
+     */
+    public function createGuild(GuildCreationData $request): string
+    {
+        return $this->guildCreator->create($this->runtimeConnection(), $request);
+    }
+
+    /**
+     * @param  list<string>  $accountIds
+     *
+     * @throws QueryException If current engine guild authority cannot be read.
+     */
+    public function guildRole(string $guildId, array $accountIds, int $createdAt): string
+    {
+        return $this->guildAuthority->role($this->runtimeConnection(), $guildId, $accountIds, $createdAt);
+    }
+
+    /**
+     * @param  list<string>  $accountIds
+     * @return array<array-key, string>
+     *
+     * @throws QueryException If current source membership cannot be verified.
+     */
+    public function guildCharacterRoles(string $guildId, array $accountIds, int $createdAt): array
+    {
+        return $this->guildAuthority->characterRoles($this->runtimeConnection(), $guildId, $accountIds, $createdAt);
+    }
+
+    /**
+     * Read profile-owned guild mappings without requiring portal ownership.
+     *
+     * @throws QueryException If guild tables cannot be read.
+     * @throws RuntimeException If the complete snapshot exceeds the supplied bound.
+     * @throws PDOException If the source snapshot transaction cannot begin, commit or roll back.
+     * @throws Throwable If a profile snapshot transaction lifecycle listener propagates another failure.
+     */
+    public function readGuilds(int $maximumRows): GameGuildSnapshotData
+    {
+        return $this->guildReader->read($this->readConnection(), 'guilds', $maximumRows);
+    }
+
+    /**
+     * Preserve historical guild identity at the time of each source-identified kill.
+     *
+     * @throws QueryException If war tables cannot be read.
+     * @throws RuntimeException If the complete snapshot exceeds the supplied bound.
+     * @throws PDOException If the source snapshot transaction cannot begin, commit or roll back.
+     * @throws Throwable If a profile snapshot transaction lifecycle listener propagates another failure.
+     */
+    public function readGuildWars(int $maximumRows): GameGuildSnapshotData
+    {
+        return $this->guildReader->read($this->readConnection(), 'guild_wars', $maximumRows);
+    }
+
     /**
      * @return list<GameBanRecord>
      *
@@ -153,6 +238,9 @@ final readonly class NekiroTfsGameDriver extends Driver implements Bans, Bulk, C
                 GameDriverCapability::OnlineSnapshotRead,
                 GameDriverCapability::DeathSnapshotRead,
                 GameDriverCapability::AccountBanManagement,
+                GameDriverCapability::GuildSnapshotRead,
+                GameDriverCapability::GuildCreate,
+                GameDriverCapability::GuildWarSnapshotRead,
                 GameDriverCapability::CharacterCreate,
                 GameDriverCapability::CharacterDelete,
             ],

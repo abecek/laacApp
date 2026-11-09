@@ -101,7 +101,16 @@
         @foreach (['Guild' => $guild ?? null, 'House' => $house ?? null] as $label => $detail)
             <div class="min-w-0">
                 <dt class="text-xs font-medium text-stone-400">{{ __($label) }}</dt>
-                @if ($detail?->hasActualContent())
+                @if ($label === 'Guild' && $character->guildName && $character->guildUrl)
+                    <dd class="mt-1 text-sm font-semibold wrap-anywhere text-stone-100">
+                        <a class="text-amber-200 hover:text-amber-100" href="{{ $character->guildUrl }}">
+                            {{ $character->guildName }}
+                        </a>
+                        @if ($character->guildRank)
+                            <span class="block text-xs font-medium text-orange-400">{{ $character->guildRank }}</span>
+                        @endif
+                    </dd>
+                @elseif ($detail?->hasActualContent())
                     <dd class="mt-1 text-sm font-semibold wrap-anywhere text-stone-100">{{ $detail }}</dd>
                 @else
                     <dd class="mt-1 text-sm text-stone-400">{{ __('No data') }}</dd>

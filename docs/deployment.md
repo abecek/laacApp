@@ -643,6 +643,22 @@ given, refusal must be as accessible as acceptance, and consent withdrawal must 
 revisited when implementing the optional reCAPTCHA adapter because its provider-specific cookies and processing may
 differ from Turnstile.
 
+## Guild deployment
+
+Apply application migrations, seed `AdminPermissionSeeder`, then run `game:sync:guilds --dry-run` and
+`game:sync:guild-wars --dry-run` before their first normal runs. Both schedules default to every five minutes and
+remain independent from the public visibility flags. The active profile must implement the declared capabilities;
+Nekiro supplies separate guild and war readers plus offline-founder creation. No TFS schema migration is performed.
+
+Read credentials need SELECT on guild/rank/member/invitation/war/kill tables. Creation uses the existing configured
+runtime game connection and transactional guild/rank/membership tables with INSERT grants. Keep private local storage
+writable for sanitized guild avatars. Hourly orphan cleanup and five-minute recruitment expiry run through Scheduler.
+Configuration keys and activation/recovery limitations are documented in [Guilds](guilds.md).
+
+Do not enable SQL-only membership or war mutations: the engine cache/acknowledgement bridge is not implemented.
+Guild deletion remains deferred. Rebuild configuration/route caches and restart long-running scheduler/workers after
+deployment as usual; no guild mail queue is required by this workflow.
+
 ## Public Locale Configuration
 
 Public localization uses:

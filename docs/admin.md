@@ -774,6 +774,16 @@ The current admin panel still defers:
 - database-backed `login.failed` activity events with throttling or deduplication,
 - business dashboard widgets.
 
+## Guild administration
+
+The Users group contains Guilds, Guild Wars and Guild Operations. Guild views include source members/ranks,
+recruitment and local audit history. Local description/recruitment edits require `game.guilds.manage` and a reason;
+avatar upload/removal uses the same private raster validation as the leader form. Recruitment rejection requires
+`game.guilds.recruitment.manage`; views require `game.guilds.view` or `game.guild_wars.view` respectively.
+The global journal also shows ambiguous creations with no local guild ID. Admin pages remain available when public
+guild modules are disabled. Guild deletion and source membership/rank/war writes are not exposed.
+See [Guilds and guild wars](guilds.md) for authority checks, limits and uncertain-write handling.
+
 ## Admin Session Isolation TODO
 
 The `web` and `admin` guards separate identities, providers, and authentication rules, but the panel is served from the

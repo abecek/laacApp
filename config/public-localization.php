@@ -51,6 +51,10 @@ return [
         'characters.deaths',
         'characters.online',
         'characters.show',
+        'guilds.index',
+        'guilds.show',
+        'guilds.wars',
+        'guilds.war',
         'pages.show',
     ],
 

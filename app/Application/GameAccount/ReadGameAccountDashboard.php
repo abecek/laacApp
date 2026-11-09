@@ -11,6 +11,7 @@ use App\Application\GameCharacter\PublicCharacterEligibility;
 use App\Application\GameCharacter\PublicCharacterNameNormalizer;
 use App\Application\GameCharacter\PublicGameWorldRegistry;
 use App\Application\GameDriver\GameDriverConfiguration;
+use App\Application\GameGuild\ReadCharacterGuild;
 use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Domain\GameDriver\GameSyncDataset;
 use App\Models\GameAccount\UserGameAccountLink;
@@ -34,13 +35,16 @@ final readonly class ReadGameAccountDashboard
         private PublicCharacterNameNormalizer $normalizer,
         private DatabaseManager $database,
         private CharacterDeletionGuard $deletions,
+        private ReadCharacterGuild $guilds,
     ) {}
 
     /**
      * Read ownership, characters, and sync metadata consistently without opening any game connection.
      *
      * @throws InvalidArgumentException When the default public world configuration is invalid.
-     * @throws QueryException|PDOException|Throwable When the local dashboard cannot be read.
+     * @throws QueryException If the local dashboard projection cannot be read.
+     * @throws PDOException If the dashboard read transaction cannot begin, commit or roll back.
+     * @throws Throwable If a dashboard transaction lifecycle listener propagates another failure.
      */
     public function forUser(User $user): GameAccountDashboardData
     {
@@ -94,12 +98,13 @@ final readonly class ReadGameAccountDashboard
             ->whereColumn('game_characters.name_normalized', 'owned.name_normalized')
             ->whereColumn('game_characters.server_key', 'owned.server_key');
 
-        return $this->deletions->ownerQuery(GameCharacter::query()->from('game_characters as owned'))
+        $rows = $this->deletions->ownerQuery(GameCharacter::query()->from('game_characters as owned'))
             ->with('deletionRequest')
             ->select([
                 'owned.server_key', 'owned.driver_key', 'owned.driver_profile', 'owned.external_account_id',
                 'owned.id', 'owned.name', 'owned.name_normalized', 'owned.level', 'owned.vocation_name',
                 'owned.privileged', 'owned.deletion_pending',
+                'owned.external_character_id',
             ])
             ->addSelect(['public_profile_matches' => $publicMatches])
             ->where('owned.server_key', $link->server_key)
@@ -113,12 +118,16 @@ final readonly class ReadGameAccountDashboard
             // Indexed string comparisons can be case-insensitive under the application database collation.
             ->filter(static fn (GameCharacter $row): bool => $row->server_key === $link->server_key
                 && $row->driver_key === $link->driver_key && $row->driver_profile === $link->driver_profile
-                && $row->external_account_id === $link->external_account_id)
-            ->map(fn (GameCharacter $row): OwnedGameCharacterData => new OwnedGameCharacterData(
-                $row->name, $row->level, $row->vocation_name, $this->hasPublicProfile($row),
-                $row->id, $row->deletion_pending, $row->deletionRequest?->due_at,
-                $row->deletionRequest?->state,
-            ))
+                && $row->external_account_id === $link->external_account_id);
+        $guilds = $this->guilds->forOwnedCharacters($rows->pluck('external_character_id')->all());
+
+        return $rows->map(fn (GameCharacter $row): OwnedGameCharacterData => new OwnedGameCharacterData(
+            $row->name, $row->level, $row->vocation_name, $this->hasPublicProfile($row),
+            $row->id, $row->deletion_pending, $row->deletionRequest?->due_at,
+            $row->deletionRequest?->state,
+            $guilds[$row->external_character_id]['name'] ?? null,
+            $guilds[$row->external_character_id]['url'] ?? null,
+        ))
             ->values()
             ->all();
     }

@@ -99,6 +99,8 @@ class GameCharacterDeathsTest extends TestCase
         foreach (['/characters/deaths', '/characters/Victim'] as $path) {
             $this->get($path)->assertOk()->assertSee('Public Killer')->assertSee('Player')
                 ->assertSee('href="https://laac.test/characters/Public%20Killer"', false)
+                ->assertSee('border-red-700 bg-red-950 text-amber-200', false)
+                ->assertSee('border-amber-700 bg-amber-950 text-red-200', false)
                 ->assertSee('Monster')->assertSee('Environment')->assertSee('Field effect')
                 ->assertSee('Unknown cause')->assertDontSee('field item')->assertDontSee('Hidden Killer');
         }

@@ -15,8 +15,8 @@
 ])>
     <span @class([
         'rounded border px-2 py-0.5 text-xs font-semibold',
-        'border-red-700 bg-red-950 text-red-200' => $death->cause === PublicDeathCause::Player,
-        'border-amber-700 bg-amber-950 text-amber-200' => $death->cause === PublicDeathCause::Monster,
+        'border-red-700 bg-red-950 text-amber-200' => $death->cause === PublicDeathCause::Player,
+        'border-amber-700 bg-amber-950 text-red-200' => $death->cause === PublicDeathCause::Monster,
         'border-sky-700 bg-sky-950 text-sky-200' => $death->cause === PublicDeathCause::Environment,
         'border-stone-700 bg-stone-950 text-stone-300' => $death->cause === PublicDeathCause::Unknown,
     ])>{{ $causeLabel }}</span>

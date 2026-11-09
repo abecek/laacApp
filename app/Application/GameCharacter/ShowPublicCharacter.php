@@ -6,10 +6,12 @@ namespace App\Application\GameCharacter;
 
 use App\Application\GameBan\ReadPublicGameBan;
 use App\Application\GameCharacter\Data\PublicCharacterData;
+use App\Application\GameGuild\ReadCharacterGuild;
 use App\Models\GameDriver\GameCharacter;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
+use PDOException;
 use Throwable;
 
 /**
@@ -28,6 +30,7 @@ final readonly class ShowPublicCharacter
         private ReadPublicCharacterSkills $skills,
         private ReadPublicGameBan $bans,
         private ReadCharacterImages $images,
+        private ReadCharacterGuild $guilds,
     ) {}
 
     /**
@@ -35,7 +38,9 @@ final readonly class ShowPublicCharacter
      *
      * @throws ModelNotFoundException If no unique public character matches the supplied name.
      * @throws InvalidArgumentException If configured world or projection limits are invalid.
-     * @throws QueryException|Throwable If a local character, skill, image or snapshot projection cannot be read.
+     * @throws QueryException If a local character, skill, image or snapshot projection cannot be read.
+     * @throws PDOException If the online-status read transaction cannot begin, commit or roll back.
+     * @throws Throwable If the online-status reader propagates a transaction lifecycle failure.
      */
     public function find(string $characterName): PublicCharacterData
     {
@@ -61,6 +66,7 @@ final readonly class ShowPublicCharacter
         /** @var GameCharacter $character */
         $character = $characters->firstOrFail();
         $images = $this->images->forCharacter($character);
+        $guild = $this->guilds->forCharacter($character);
 
         return new PublicCharacterData(
             $world->key,
@@ -80,6 +86,9 @@ final readonly class ShowPublicCharacter
             isset($images['avatar']) ? route('character-images.show', ['image' => $images['avatar']->id]) : null,
             isset($images['background'])
                 ? route('character-images.show', ['image' => $images['background']->id]) : null,
+            $guild['name'] ?? null,
+            $guild['url'] ?? null,
+            $guild['rank'] ?? null,
         );
     }
 }

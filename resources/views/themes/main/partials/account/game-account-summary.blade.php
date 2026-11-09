@@ -62,8 +62,9 @@
                 <div class="rounded border border-stone-700 bg-stone-950/50">
                     <table aria-labelledby="owned-characters-title" class="w-full table-fixed text-left text-sm">
                         <colgroup>
-                            <col class="w-[35%] @md:w-[42%]">
+                            <col class="w-[35%] @md:w-[28%]">
                             <col>
+                            <col class="hidden @md:table-column @md:w-[24%]">
                             <col class="w-12 @md:w-16">
                             <col class="w-12 @md:w-14">
                         </colgroup>
@@ -71,6 +72,9 @@
                             <tr>
                                 <th scope="col" class="px-2 py-2 wrap-anywhere @md:px-3">{{ __('Character') }}</th>
                                 <th scope="col" class="px-2 py-2 wrap-anywhere @md:px-3">{{ __('Vocation') }}</th>
+                                <th scope="col" class="hidden px-2 py-2 wrap-anywhere @md:table-cell @md:px-3">
+                                    {{ __('Guild') }}
+                                </th>
                                 <th scope="col" class="px-2 py-2 text-right wrap-anywhere @md:px-3">
                                     {{ __('Level') }}
                                 </th>
@@ -85,14 +89,22 @@
                                     <th scope="row"
                                         class="px-2 py-3 font-semibold wrap-anywhere text-stone-100 @md:px-3">
                                         @if ($character->hasPublicProfile)
-                                            <a class="underline decoration-stone-500 underline-offset-2
-                                                hover:text-amber-300"
+                                            <a class="hover:text-amber-300"
                                                 href="{{ public_route('characters.show', [
                                                     'characterName' => $character->name,
                                                 ]) }}"
                                             >{{ $character->name }}</a>
                                         @else
                                             {{ $character->name }}
+                                        @endif
+                                        @if ($character->guildUrl)
+                                            <div class="mt-2 @md:hidden">
+                                                <span class="block text-xs font-normal text-stone-400">
+                                                    {{ __('Guild') }}
+                                                </span>
+                                                <a class="inline-flex min-h-11 items-center hover:text-amber-300"
+                                                    href="{{ $character->guildUrl }}">{{ $character->guildName }}</a>
+                                            </div>
                                         @endif
                                         @if ($character->deletionPending)
                                             <p class="mt-2 text-xs font-normal leading-5 text-red-200">
@@ -118,6 +130,16 @@
                                     </th>
                                     <td class="px-2 py-3 wrap-anywhere text-stone-300 @md:px-3">
                                         {{ $character->vocationName ?? __('Unknown') }}
+                                    </td>
+                                    <td class="hidden px-2 py-3 font-semibold wrap-anywhere text-stone-100
+                                        @md:table-cell @md:px-3">
+                                        @if ($character->guildUrl)
+                                            <a class="hover:text-amber-300" href="{{ $character->guildUrl }}">
+                                                {{ $character->guildName }}
+                                            </a>
+                                        @else
+                                            <span class="font-normal text-stone-500">—</span>
+                                        @endif
                                     </td>
                                     <td class="px-2 py-3 text-right font-medium wrap-anywhere text-amber-200
                                         tabular-nums @md:px-3">{{ $character->level }}</td>
@@ -236,12 +258,9 @@
                             </span>
                         </div>
                     @else
-                        <a href="{{ public_route('account.characters.create') }}"
-                            class="inline-flex min-h-11 items-center justify-center rounded border border-amber-500/50
-                                bg-amber-950/30 px-4 py-2 text-sm font-semibold text-amber-200 hover:border-amber-300
-                                focus-visible:outline-2 focus-visible:outline-amber-300">
+                        <x-forms.primary-link :href="public_route('account.characters.create')">
                             {{ __('Create character') }}
-                        </a>
+                        </x-forms.primary-link>
                     @endif
                 </div>
             @endif

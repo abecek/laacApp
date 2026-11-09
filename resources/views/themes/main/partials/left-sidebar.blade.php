@@ -74,7 +74,14 @@
                         {{ __('Recent deaths') }}
                     </a>
                 </li>
-                <li><a class="hover:text-amber-300" href="#">{{ __('Guilds') }}</a></li>
+                @if (config('game-guilds.enabled'))
+                    <li><a class="hover:text-amber-300" href="{{ public_route('guilds.index') }}">
+                        {{ __('Guilds') }}</a></li>
+                    @if (config('game-guilds.wars_enabled'))
+                        <li><a class="hover:text-amber-300" href="{{ public_route('guilds.wars') }}">
+                            {{ __('Guild wars') }}</a></li>
+                    @endif
+                @endif
                 <li><a class="hover:text-amber-300" href="#">{{ __('Houses') }}</a></li>
             </ul>
         </div>

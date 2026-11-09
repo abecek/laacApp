@@ -6,6 +6,9 @@ namespace App\Domain\GameDriver;
 
 enum GameDriverCapability: string
 {
+    case GuildSnapshotRead = 'guilds.read.snapshot';
+    case GuildCreate = 'guilds.create';
+    case GuildWarSnapshotRead = 'guild_wars.read.snapshot';
     case CharacterBulkRead = 'characters.read.bulk';
     case CharacterDeltaRead = 'characters.read.delta';
     case OnlineSnapshotRead = 'online.read.snapshot';

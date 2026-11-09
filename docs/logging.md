@@ -5,6 +5,11 @@ context-specific loggers that share one prefix format, one correlation source, a
 
 ## Principles
 
+Guild synchronization uses `guilds` and `guild_wars` run/checkpoint datasets. `guild_operations` is the private durable
+intent/audit journal for creation, settings, avatars and recruitment; unknown creations remain visible in the global
+admin journal even without a local guild row. Source exceptions are reported server-side; commands return a generic
+failure while preserving publication. No guild workflow stores source credentials or private binary uploads in logs.
+
 Game-ban moderation uses `game_account_ban_operations` as its durable, private audit journal, with actor/user/link IDs,
 bounded change reasons, before/after fingerprints, and processing state. It is written before source changes so a
 lost confirmation remains diagnosable without relying on a file-log write. Independent snapshot runs/checkpoints use

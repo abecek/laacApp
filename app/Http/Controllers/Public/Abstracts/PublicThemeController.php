@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Public\Abstracts;
 
 use App\Application\Content\PublicAnnouncementReader;
 use App\Application\Content\PublicNavigationReader;
+use App\Application\Theme\ResolvePublicBackUrl;
 use App\Application\Theme\ResolveThemeView;
 use App\Http\Controllers\Abstracts\Controller;
 use Illuminate\Contracts\View\View;
@@ -76,20 +77,6 @@ abstract class PublicThemeController extends Controller
      */
     protected function backUrl(Request $request, string $fallbackUrl): string
     {
-        $referer = $request->headers->get('referer');
-
-        if ($referer === null || $referer === '') {
-            return $fallbackUrl;
-        }
-
-        $refererHost = parse_url($referer, PHP_URL_HOST);
-        $currentHost = $request->getHost();
-        $refererPath = parse_url($referer, PHP_URL_PATH);
-
-        if ($refererHost !== $currentHost || $refererPath === $request->getPathInfo()) {
-            return $fallbackUrl;
-        }
-
-        return $referer;
+        return app(ResolvePublicBackUrl::class)->resolve($request, $fallbackUrl);
     }
 }

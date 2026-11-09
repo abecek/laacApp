@@ -128,4 +128,7 @@
 
     @include('themes.main.partials.account.game-account-summary')
     <livewire:public.account.character-image-form />
+    @if (config('game-guilds.enabled'))
+        <livewire:public.game-guild.account-guilds />
+    @endif
 </section>

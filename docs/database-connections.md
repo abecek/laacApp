@@ -10,6 +10,11 @@ the same authoritative database. Their local snapshot, ownership tokens, and ope
 
 ## Application Database
 
+Guild/rank/member/native-invite and war/kill snapshots also read through `game`, independently of public feature flags.
+Only offline-founder guild creation uses the runtime connection for guild/rank/membership INSERTs in one source
+transaction. Local presentation, avatars, recruitment and operation journals live exclusively on `app`.
+See [Guilds](guilds.md) for grants, per-table read bounds and blocked runtime mutations.
+
 The `app` connection stores Laravel application data such as users, sessions, queues, cache metadata, settings,
 permissions, content, synchronization journals, and game read models. Character sweeps accumulate unpublished rows in
 `game_character_sync_staging_rows`, then atomically merge them into `game_characters` on this connection.

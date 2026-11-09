@@ -35,5 +35,8 @@ final readonly class PublicCharacterData
         public bool $gameAccountBanned = false,
         public ?string $avatarUrl = null,
         public ?string $backgroundUrl = null,
+        public ?string $guildName = null,
+        public ?string $guildUrl = null,
+        public ?string $guildRank = null,
     ) {}
 }

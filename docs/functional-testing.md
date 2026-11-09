@@ -1,5 +1,12 @@
 # Functional Testing Scenarios
 
+## Guilds, recruitment and wars
+
+Use the nine [guild functional scenarios](guilds.md#functional-checks) with disposable source founders. They cover
+sync/dry-run retention, locale/filter pagination, hidden members, source-authorized creation and retries, recruitment
+expiry/review, private avatars, admin permissions and calculated war scores. Membership/rank/war writes and guild
+deletion must remain unavailable; a local invitation is not a successful admission to the game guild.
+
 ## Character avatars and backgrounds
 
 Follow the eight [character-image scenarios](character-images.md#functional-checks-and-fixtures), including mobile

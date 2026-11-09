@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 return [
     'system_routes' => [
+        'guilds.index',
+        'guilds.wars',
         'home',
         'news.index',
         'changelog.index',

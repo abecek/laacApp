@@ -6,8 +6,12 @@ namespace App\Application\GameAccount\Data;
 
 use Carbon\CarbonImmutable;
 
-/** Private dashboard summary; no engine IDs or source metadata. */
-/** @SuppressWarnings("PHPMD.BooleanArgumentFlag") */
+/**
+ * Flat, immutable dashboard row projection, including optional presentation-only guild links.
+ *
+ * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
+ * @SuppressWarnings("PHPMD.ExcessiveParameterList")
+ */
 final readonly class OwnedGameCharacterData
 {
     public function __construct(
@@ -19,5 +23,7 @@ final readonly class OwnedGameCharacterData
         public bool $deletionPending = false,
         public ?CarbonImmutable $deletionDueAt = null,
         public ?string $deletionState = null,
+        public ?string $guildName = null,
+        public ?string $guildUrl = null,
     ) {}
 }

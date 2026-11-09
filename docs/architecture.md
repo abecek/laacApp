@@ -77,7 +77,7 @@ the correlation context and global helpers.
 | GameAccount       | implemented          | `Application/GameAccount`, `Domain/GameAccount`, `Models/GameAccount` |
 | GameCharacter     | implemented          | `Application/GameCharacter`, public controllers/Livewire, `Models/GameDriver/GameCharacter` |
 | Character         | legacy scaffolding   | README-only directories; implemented features live in `GameCharacter` |
-| Guild             | placeholder          | empty context directories                                    |
+| GameGuild         | implemented          | `Application/GameGuild`, `Domain/GameGuild`, `Models/GameGuild`, profile adapters |
 | House             | placeholder          | empty context directories                                    |
 | Server            | placeholder          | empty context directories                                    |
 | Configuration     | placeholder          | empty context directories                                    |
@@ -254,7 +254,8 @@ Several legacy context directories contain only placeholder READMEs. Planned cle
 - **Remove** placeholder `README.md` files that only restate their layer's purpose. Keep a context README only when it
   documents something specific to that context.
 - **Remove** legacy `Character` scaffolding when convenient; implemented character features live in `GameCharacter`
-  and `GameDriver`. Keep `Guild`, `House`, `Server`, and `Configuration` reservations only while their planned scope
+  and `GameDriver`. Remove legacy `Guild` scaffolding; implemented guild features live in `GameGuild`.
+  Keep `House`, `Server`, and `Configuration` reservations only while their planned scope
   remains relevant. `GameDatabase` owns transport configuration and diagnostics.
 - **Remove** the orphaned empty `Application/Content/` directory at the project root, which is a leftover beside
   `app/` and is not part of any namespace.

@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\GameGuilds\RelationManagers;
+
+use App\Application\Admin\AdminPermissionChecker;
+use App\Application\GameGuild\RejectGuildRecruitmentAsAdmin;
+use App\Domain\Auth\AdminPermissionKey;
+use App\Filament\Tables\Columns\ReasonColumn;
+use App\Models\AdminUser;
+use App\Models\GameGuild\GuildRecruitmentRequest;
+use Filament\Actions\Action;
+use Filament\Facades\Filament;
+use Filament\Forms\Components\Textarea;
+use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+
+/** @SuppressWarnings("PHPMD.StaticAccess") @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
+final class RecruitmentRequestsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'recruitmentRequests';
+
+    protected static ?string $title = 'Recruitment';
+
+    public function isReadOnly(): bool
+    {
+        return false;
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table->columns([
+            TextColumn::make('character_id')->label('TFS character ID')->searchable(),
+            TextColumn::make('kind')->badge(), TextColumn::make('state')->badge(),
+            ReasonColumn::make('message')->label('Message'),
+            TextColumn::make('created_at')->dateTime('Y-m-d H:i')->timezone('UTC'),
+            TextColumn::make('expires_at')->dateTime('Y-m-d H:i')->timezone('UTC'),
+        ])->filters([SelectFilter::make('state')->options(['pending' => 'Pending',
+            'officer_review' => 'Officer review', 'rejected' => 'Rejected', 'cancelled' => 'Cancelled'])])
+            ->recordActions([Action::make('reject')->color('danger')->requiresConfirmation()
+                ->schema([Textarea::make('reason')->required()->maxLength(1000)])
+                ->visible(fn (GuildRecruitmentRequest $record): bool => in_array($record->state,
+                    ['pending', 'officer_review'], true) && app(AdminPermissionChecker::class)
+                    ->currentCan(AdminPermissionKey::GameGuildsRecruitmentManage))
+                ->action(function (GuildRecruitmentRequest $record, array $data): void {
+                    $actor = Filament::auth()->user();
+                    assert($actor instanceof AdminUser);
+                    app(RejectGuildRecruitmentAsAdmin::class)->reject($actor, $record, $data['reason']);
+                })])->defaultSort('created_at', 'desc')->paginated([10, 25, 50]);
+    }
+}

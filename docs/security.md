@@ -14,6 +14,13 @@ be reviewed in one place. Feature behavior stays in [Auth model](auth-model.md),
 
 ## Game Database Transport
 
+Guild public reads use LAAC projections, bound literal search and a sixty-per-minute IP limiter covering Livewire too.
+Private guild actions require active verified ownership and fresh source officer authority, not cached role labels.
+Source creation is restricted to an eligible offline founder, journaled before writes and never blindly replayed after
+an ambiguous commit. Public guild pages apply character visibility rules, including hidden leaders. Local avatars use
+private raster re-encoding and attachment-aware responses. SQL-only membership/rank/war changes are blocked because
+an acknowledged database change does not prove that the running game applied it. See [Guilds](guilds.md).
+
 Game-account moderation is independently gated by explicit write configuration and dedicated permissions. It verifies
 the exact linked source identity under an engine transaction, rejects protected staff, and publishes portal `Banned`
 only after a confirmed game result. Durable pending intents are verified without replaying source writes. General

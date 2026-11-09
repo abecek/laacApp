@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\GameGuild;
+
+use App\Application\Admin\AdminPermissionChecker;
+use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Domain\Auth\AdminPermissionKey;
+use App\Models\AdminUser;
+use App\Models\GameGuild\GameGuild;
+use App\Models\GameGuild\GuildOperation;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use PDOException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Throwable;
+
+/** @SuppressWarnings("PHPMD.StaticAccess") @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
+final readonly class ManageGuildSettings
+{
+    public function __construct(
+        private VerifyGuildOfficer $officers,
+        private GuildConfiguration $configuration,
+        private DatabaseManager $database,
+        private AdminPermissionChecker $permissions,
+        private GuildActionLimiter $limiter,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $input
+     *
+     * @throws AuthorizationException If current source leadership does not authorize settings changes.
+     * @throws GameDriverOperationException If the source driver cannot initialize for the leadership check.
+     * @throws ValidationException If local presentation/recruitment input is invalid.
+     * @throws QueryException If source verification or the audited settings transaction fails.
+     * @throws HttpException If source scope or guild lifecycle changes before persistence.
+     * @throws ModelNotFoundException If the guild row disappears before its lock is acquired.
+     * @throws InvalidArgumentException If the configured management request allowance is malformed.
+     * @throws PDOException If the settings transaction cannot begin, commit or roll back.
+     * @throws Throwable If a settings transaction lifecycle listener propagates another failure.
+     */
+    public function update(User $actor, GameGuild $guild, array $input): void
+    {
+        $this->limiter->management($actor);
+        if ($this->officers->role($actor, $guild) !== 'leader') {
+            throw new AuthorizationException;
+        }
+        $this->persist($guild, $this->validated($input), $actor->id, null, null);
+    }
+
+    /**
+     * Keep moderation independent of public module enablement; never grant TFS write access implicitly.
+     *
+     * @param  array<string, mixed>  $input
+     *
+     * @throws AuthorizationException If the admin lacks guild view/update permission.
+     * @throws ValidationException If the edit or mandatory audit reason is invalid.
+     * @throws QueryException If the audited local edit fails.
+     * @throws HttpException If current guild scope/lifecycle no longer allows editing.
+     * @throws ModelNotFoundException If the guild row disappears before its lock is acquired.
+     * @throws PDOException If the settings transaction cannot begin, commit or roll back.
+     * @throws Throwable If a settings transaction lifecycle listener propagates another failure.
+     */
+    public function updateAsAdmin(AdminUser $actor, GameGuild $guild, array $input, string $reason): void
+    {
+        if (! $this->permissions->can($actor, AdminPermissionKey::GameGuildsView)
+            || ! $this->permissions->can($actor, AdminPermissionKey::GameGuildsManage)) {
+            throw new AuthorizationException;
+        }
+        Validator::make(['reason' => $reason], ['reason' => ['required', 'string', 'max:1000']])->validate();
+        $this->persist($guild, $this->validated($input), null, $actor->id, $reason);
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException If any presentation/recruitment rule is violated.
+     */
+    private function validated(array $input): array
+    {
+        return Validator::make($input, ['description' => ['nullable', 'string', 'max:5000'],
+            'recruitment_mode' => ['required', 'in:open,invitation_only,closed'],
+            'inviter_role' => ['required', 'in:leader,vice_leader,member'],
+            'minimum_level' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'premium_required' => ['required', 'boolean']])->validate();
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     *
+     * @throws QueryException If the local settings or operation audit cannot be committed together.
+     * @throws HttpException If the guild becomes source-missing or belongs to another source profile.
+     * @throws ModelNotFoundException If the guild row disappears before its lock is acquired.
+     * @throws PDOException If the settings transaction cannot begin, commit or roll back.
+     * @throws Throwable If a settings transaction lifecycle listener propagates another failure.
+     */
+    private function persist(GameGuild $guild, array $input, ?int $userId, ?int $adminId, ?string $reason): void
+    {
+        $this->database->connection('app')->transaction(function () use ($guild, $input, $userId,
+            $adminId, $reason): void {
+            $current = GameGuild::query()->whereKey($guild->id)->lockForUpdate()->firstOrFail();
+            abort_unless($current->source_missing_at === null
+                && $current->only(array_keys($this->configuration->scope())) === $this->configuration->scope(), 409);
+            $before = $current->only(array_keys($input));
+            $current->update($input);
+            GuildOperation::query()->create([...$this->configuration->scope(),
+                'operation_key' => (string) Str::ulid(), 'user_id' => $userId, 'admin_id' => $adminId,
+                'guild_id' => $current->id, 'action' => 'settings', 'state' => 'confirmed',
+                'reason' => $reason, 'payload' => ['before' => $before, 'after' => $input]]);
+        });
+    }
+}

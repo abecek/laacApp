@@ -7,6 +7,7 @@ use App\Application\Localization\PublicLocaleRegistry;
 use App\Application\Security\ContentSecurityPolicyConfiguration;
 use App\Http\Controllers\Admin\AdminActivationController;
 use App\Http\Controllers\Admin\AdminCharacterImageController;
+use App\Http\Controllers\Admin\AdminGuildAvatarController;
 use App\Http\Controllers\Admin\Consent\AdminAgreementPreviewController;
 use App\Http\Controllers\Admin\Content\AdminContentPreviewController;
 use App\Http\Controllers\Admin\Support\AdminSupportTicketAttachmentPreviewController;
@@ -61,6 +62,8 @@ use App\Http\Controllers\Public\GameCharacter\PublicCharacterImageController;
 use App\Http\Controllers\Public\GameCharacter\PublicCharacterIndexController;
 use App\Http\Controllers\Public\GameCharacter\PublicCharacterOnlineController;
 use App\Http\Controllers\Public\GameCharacter\PublicCharacterShowController;
+use App\Http\Controllers\Public\GameGuild\PublicGuildAvatarController;
+use App\Http\Controllers\Public\GameGuild\PublicGuildController;
 use App\Http\Controllers\Public\Localization\PublicLocaleSwitchController;
 use App\Http\Controllers\Public\Server\PublicServerRulesController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportAttachmentPreviewController;
@@ -102,6 +105,28 @@ Route::get('/character-images/{image}', PublicCharacterImageController::class)
     ->where('image', '[0-9A-HJKMNP-TV-Z]{26}')->name('character-images.show');
 
 $registerPublicRoutes = static function (): void {
+    Route::get('/guilds', [PublicGuildController::class, 'index'])
+        ->middleware('throttle:60,1')->name('guilds.index');
+    Route::get('/guilds/wars', [PublicGuildController::class, 'wars'])
+        ->middleware('throttle:60,1')->name('guilds.wars');
+    Route::get('/guilds/wars/{warId}', [PublicGuildController::class, 'war'])
+        ->whereNumber('warId')->middleware('throttle:60,1')->name('guilds.war');
+    Route::get('/guilds/images/{image}', PublicGuildAvatarController::class)
+        ->where('image', '[0-9A-HJKMNP-TV-Z]{26}')->name('guilds.avatar');
+    Route::get('/guilds/{guildId}', [PublicGuildController::class, 'show'])
+        ->whereNumber('guildId')->middleware('throttle:60,1')->name('guilds.show');
+    Route::get('/account/guilds/create', [PublicGuildController::class, 'create'])
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
+        ->name('account.guilds.create');
+    Route::get('/account/guilds/{guildId}/manage',
+        [PublicGuildController::class, 'manage'])
+        ->whereNumber('guildId')
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
+        ->name('account.guilds.manage');
+    Route::get('/account/guilds/{guildId}/recruitment', [PublicGuildController::class, 'recruitment'])
+        ->whereNumber('guildId')
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
+        ->name('account.guilds.recruitment');
     // Public static pages.
     Route::get('/', PublicHomeController::class)
         ->name('home');
@@ -341,6 +366,8 @@ Route::middleware([
     'auth:admin',
     EnsureAdminSessionIsCurrent::class,
 ])->group(function () use ($adminPanelPath): void {
+    Route::get('/'.$adminPanelPath.'/guild-images/{image}', AdminGuildAvatarController::class)
+        ->where('image', '[0-9A-HJKMNP-TV-Z]{26}')->name('admin.guild-images.show');
     Route::get('/'.$adminPanelPath.'/character-images/{image}', AdminCharacterImageController::class)
         ->name('admin.character-images.show');
     Route::get(

@@ -1,11 +1,24 @@
 # Functional Testing Scenarios
 
+## TFS bridge round-trip diagnostic
+
+1. Install the SQL/Lua diagnostic handler following the [bridge guide](../integrations/tfs/nekiro-1.5-8.6/README.md).
+   As a super-admin, open **System Status → Game bridge** and click **Run round-trip test**. Expect pending, then success
+   after the Lua consumer acknowledges it; no player/guild records should change.
+2. Repeat a click while pending: reuse the unfinished diagnostic. Reloading System Status alone must not publish
+   a test or access the source connection. Verify the diagnostic remains in **Game Bridge Operations**.
+3. Stop Lua after publishing but before acknowledgement. Expect timeout after 30 seconds, not a false success;
+   restart/reload Lua and let reconciliation collect the rejection/late result without replaying business writes.
+4. Disable the bridge or remove its ping capability and reload Lua: expect an actionable startup failure with no
+   queued diagnostic. An admin without super-admin authority must neither see the CTA nor invoke it through Livewire.
+
 ## Guilds, recruitment and wars
 
 Use the nine [guild functional scenarios](guilds.md#functional-checks) with disposable source founders. They cover
 sync/dry-run retention, locale/filter pagination, hidden members, source-authorized creation and retries, recruitment
-expiry/review, private avatars, admin permissions and calculated war scores. Membership/rank/war writes and guild
-deletion must remain unavailable; a local invitation is not a successful admission to the game guild.
+expiry/review, private avatars, admin permissions and calculated war scores. Live membership/rank/war writes and
+guild deletion remain unavailable. Offline portal admission requires the installed bridge; complete its
+[live-engine checklist](../integrations/tfs/nekiro-1.5-8.6/README.md#functional-checks-before-production).
 
 ## Character avatars and backgrounds
 

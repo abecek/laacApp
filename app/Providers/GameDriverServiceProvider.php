@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Application\GameBridge\FinalizeGameBridgePing;
+use App\Application\GameBridge\GameBridgeConsumers;
 use App\Application\GameDriver\Contracts\GameCharacterProjectionWriterInterface;
 use App\Application\GameDriver\Contracts\GameOnlineProjectionWriterInterface;
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Application\GameDriver\GameHighscoreRegistry;
+use App\Application\GameGuild\FinalizeGuildAdmission;
 use App\Infrastructure\GameDriver\DatabaseGameCharacterProjectionWriter;
 use App\Infrastructure\GameDriver\DatabaseGameOnlineProjectionWriter;
 use Illuminate\Support\ServiceProvider;
+use LogicException;
 
 class GameDriverServiceProvider extends ServiceProvider
 {
@@ -19,6 +23,7 @@ class GameDriverServiceProvider extends ServiceProvider
     {
         $this->app->singleton(GameDriverRegistry::class);
         $this->app->singleton(GameHighscoreRegistry::class);
+        $this->app->singleton(GameBridgeConsumers::class);
         $this->app->bind(
             GameCharacterProjectionWriterInterface::class,
             DatabaseGameCharacterProjectionWriter::class,
@@ -27,5 +32,16 @@ class GameDriverServiceProvider extends ServiceProvider
             GameOnlineProjectionWriterInterface::class,
             DatabaseGameOnlineProjectionWriter::class,
         );
+    }
+
+    /**
+     * Register business result handlers at the composition root; the queue knows no guild-specific rules.
+     *
+     * @throws LogicException If another provider already registered either versioned operation.
+     */
+    public function boot(GameBridgeConsumers $consumers): void
+    {
+        $consumers->register('bridge.ping.v1', FinalizeGameBridgePing::class);
+        $consumers->register('guild.join.v1', FinalizeGuildAdmission::class);
     }
 }

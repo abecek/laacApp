@@ -732,7 +732,7 @@ class GameAccountBansTest extends TestCase
         assert($page instanceof ListGameBanOperations);
         $grid = $page->getTable();
         $operation = GameBanOperationResource::getEloquentQuery()->sole();
-        foreach (['external_account_id', 'user_id'] as $column) {
+        foreach (['external_account_id', 'user.nickname'] as $column) {
             $this->assertSame(PublicUserResource::getUrl('view', ['record' => $this->user]),
                 $grid->getColumn($column)->record($operation)->getUrl());
         }
@@ -743,7 +743,7 @@ class GameAccountBansTest extends TestCase
         $this->assertNull($grid->getColumn('external_account_id')->record($operation)->getUrl());
         $this->user->delete();
         $operation->refresh()->load('user');
-        $this->assertNull($grid->getColumn('user_id')->record($operation)->getUrl());
+        $this->assertNull($grid->getColumn('user.nickname')->record($operation)->getUrl());
     }
 
     public function test_journal_filters_by_each_identifier_action_and_state_and_combines_filters(): void
@@ -826,7 +826,7 @@ class GameAccountBansTest extends TestCase
         assert($page instanceof ListGameBanOperations);
         $grid = $page->getTable();
         $operation = GameBanOperationResource::getEloquentQuery()->sole();
-        foreach (['external_account_id', 'user_id', 'admin_user_id'] as $column) {
+        foreach (['external_account_id', 'user.nickname', 'admin_user_id'] as $column) {
             $this->assertNull($grid->getColumn($column)->record($operation)->getUrl());
         }
     }

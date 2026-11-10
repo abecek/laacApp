@@ -49,7 +49,7 @@ class GameBanOperationResource extends Resource
             TextColumn::make('id')->sortable(),
             TextColumn::make('external_account_id')->label('TFS account ID')->searchable()
                 ->url(fn (GameAccountBanOperation $record): ?string => self::linkedUserUrl($record)),
-            TextColumn::make('user_id')->label('LAAC user ID')
+            TextColumn::make('user.nickname')->label('Public User')->placeholder('—')->searchable()
                 ->url(fn (GameAccountBanOperation $record): ?string => self::userUrl($record->user)),
             TextColumn::make('admin_user_id')->label('Admin ID')
                 ->url(fn (GameAccountBanOperation $record): ?string => $record->admin !== null
@@ -72,7 +72,7 @@ class GameBanOperationResource extends Resource
                 ->dateTime('Y-m-d H:i:s')->timezone('UTC')->sortable(),
         ])->filters([
             self::identifierFilter('external_account_id', 'TFS account ID'),
-            self::identifierFilter('user_id', 'LAAC user ID'),
+            self::identifierFilter('user_id', 'Public User ID'),
             self::identifierFilter('admin_user_id', 'Admin ID'),
             SelectFilter::make('action')->options([
                 GameBanAction::Impose->value => 'Impose', GameBanAction::Shorten->value => 'Shorten',

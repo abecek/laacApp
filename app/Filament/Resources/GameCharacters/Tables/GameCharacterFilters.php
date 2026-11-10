@@ -33,8 +33,8 @@ final class GameCharacterFilters
                     is_scalar($data['maximum'] ?? null) && $data['maximum'] !== ''
                         ? 'Level to: '.$data['maximum'] : null,
                 ])),
-            Filter::make('public_user')->label('Public user')->schema([
-                Select::make('owner')->label('Public user')->searchable()
+            Filter::make('public_user')->label('Public User')->schema([
+                Select::make('owner')->label('Public User')->searchable()
                     ->options(['unlinked' => 'No linked user'])->searchPrompt('Search nickname or user ID')
                     ->getSearchResultsUsing(fn (string $search): array => app(ListAdminGameCharacters::class)
                         ->searchOwners($search))
@@ -45,7 +45,7 @@ final class GameCharacterFilters
                 ->indicateUsing(function (array $data): ?string {
                     $label = app(ListAdminGameCharacters::class)->ownerLabel($data['owner'] ?? null);
 
-                    return $label === null ? null : 'Public user: '.$label;
+                    return $label === null ? null : 'Public User: '.$label;
                 }),
             TernaryFilter::make('privileged')->label('Protected character'),
             TernaryFilter::make('public_visible')->label('Public visibility'),

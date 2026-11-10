@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support\GameDriver;
+
+use App\Application\GameBridge\Contracts\GameBridgeTransportInterface;
+use App\Application\GameBridge\Data\GameBridgeCommandData;
+use App\Domain\GameBridge\GameBridgeException;
+
+final class FakeGameBridgeTransport implements GameBridgeTransportInterface
+{
+    /** @var array<string, GameBridgeCommandData> */
+    public array $commands = [];
+
+    /** @var array<string, string> */
+    public array $states = [];
+
+    public bool $lostResponse = false;
+
+    public bool $stale = false;
+
+    public int $sends = 0;
+
+    /** @throws GameBridgeException If the test simulates a lost delivery response after recording the command. */
+    public function send(GameBridgeCommandData $command): void
+    {
+        $this->sends++;
+        $this->commands[$command->id] = $command;
+        if ($this->lostResponse) {
+            throw new GameBridgeException('Injected lost delivery response.');
+        }
+    }
+
+    /**
+     * @return array{state: string, code: string|null, hash: string, server: string, profile: string,
+     *     operation: string, protocol: int, expiresAt: int, data: array<array-key, mixed>}|null
+     */
+    public function result(string $id): ?array
+    {
+        $command = $this->commands[$id] ?? null;
+        if ($command === null) {
+            return null;
+        }
+        $state = $this->states[$id] ?? 'queued';
+
+        return ['state' => $state, 'code' => match ($state) {
+            'applied' => $command->operation === 'bridge.ping.v1' ? 'pong' : 'joined',
+            'rejected' => 'character_online', default => null,
+        }, 'hash' => $command->hash, 'server' => $command->server, 'profile' => $command->profile,
+            'operation' => $command->operation, 'protocol' => 1, 'expiresAt' => $command->expiresAt, 'data' => []];
+    }
+
+    /** @return array{profile: string, protocol: int, capabilities: list<string>, checkedAt: int} */
+    public function status(string $server): array
+    {
+        return ['profile' => 'test', 'protocol' => 1, 'capabilities' => ['guild.join.v1', 'bridge.ping.v1'],
+            'checkedAt' => time() - ($this->stale ? 1000 : 0)];
+    }
+}

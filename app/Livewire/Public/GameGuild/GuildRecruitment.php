@@ -17,6 +17,7 @@ use App\Models\GameGuild\GuildRecruitmentRequest;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
@@ -26,6 +27,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 use PDOException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 
 /**
@@ -72,9 +74,12 @@ final class GuildRecruitment extends Component
     #[Url(as: 'per_page')]
     public int $perPage = 25;
 
+    protected $listeners = ['guild-admission-requested' => '$refresh'];
+
     /**
      * Require current source membership before displaying private recruitment records.
      *
+     * @throws HttpException If the public account is unauthenticated or has no permitted guild role.
      * @throws AuthorizationException If the actor/source no longer permits guild management.
      * @throws ModelNotFoundException If the guild is absent from the active source scope.
      * @throws QueryException If current source membership cannot be read.
@@ -125,6 +130,8 @@ final class GuildRecruitment extends Component
 
     /**
      * @throws ValidationException If invitation input or current recruitment rules reject this request.
+     * @throws HttpException If there is no authenticated public account.
+     * @throws JsonEncodingException If the invitation audit cannot be serialized by Eloquent.
      * @throws AuthorizationException If the selected inviter no longer has current source authority.
      * @throws GameDriverOperationException If the source driver cannot initialize for the sender-role check.
      * @throws ModelNotFoundException If the guild no longer exists in the active scope.
@@ -156,6 +163,8 @@ final class GuildRecruitment extends Component
 
     /**
      * @throws ValidationException If the scoped request can no longer undergo the selected transition.
+     * @throws HttpException If there is no authenticated public account.
+     * @throws JsonEncodingException If the decision audit cannot be serialized by Eloquent.
      * @throws AuthorizationException If current source authority no longer permits the transition.
      * @throws GameDriverOperationException If the source driver cannot initialize for an officer-role check.
      * @throws ModelNotFoundException If the request is absent or belongs to another guild.
@@ -181,6 +190,7 @@ final class GuildRecruitment extends Component
     /**
      * Open a scoped invitation dialog only when this account has a currently authorized cancelling character.
      *
+     * @throws HttpException If the invitation is not actionable or the current public actor is not authorized.
      * @throws AuthorizationException If the account/source no longer allows guild management.
      * @throws GameDriverOperationException If the source driver cannot initialize for the cancelling-role check.
      * @throws ModelNotFoundException If the guild or its scoped invitation no longer exists.
@@ -209,6 +219,8 @@ final class GuildRecruitment extends Component
 
     /**
      * @throws ValidationException If no character was selected or the invitation can no longer be cancelled.
+     * @throws HttpException If no invitation was selected or no public account is authenticated.
+     * @throws JsonEncodingException If the cancellation audit cannot be serialized by Eloquent.
      * @throws AuthorizationException If the selected character is no longer owned or individually authorized.
      * @throws GameDriverOperationException If the source driver cannot initialize for the cancelling-role check.
      * @throws ModelNotFoundException If the invitation no longer exists in this guild.
@@ -238,6 +250,7 @@ final class GuildRecruitment extends Component
     /**
      * Recheck source authority on every render and restrict ordinary members to their own invitation proposals.
      *
+     * @throws HttpException If there is no authenticated public account.
      * @throws AuthorizationException If the actor/source no longer permits guild management.
      * @throws ModelNotFoundException If the guild is absent from the active source scope.
      * @throws QueryException If current source roles or the local recruitment page cannot be read.
@@ -260,7 +273,11 @@ final class GuildRecruitment extends Component
             'requests' => $page, 'characters' => $names->forIds($page->getCollection()->pluck('character_id')->all())]);
     }
 
-    /** Resolve a fresh public guard identity rather than accepting an actor ID from component state. */
+    /**
+     * Resolve a fresh public guard identity rather than accepting an actor ID from component state.
+     *
+     * @throws HttpException If the public guard has no authenticated user.
+     */
     private function actor(): User
     {
         $actor = auth()->user();

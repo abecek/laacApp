@@ -12,6 +12,32 @@ locale prefixes. IDs in these URLs are LAAC projection IDs, not source IDs. Cata
 parameters and escapes LIKE metacharacters. Catalog and members support 25/50/100 rows; war lists and kill history
 use 25 rows with compact pagination. Public GET and Livewire renders are limited to 60 requests/minute/IP.
 
+Catalog cards show the leader, average public-member level and total source member count beside the avatar;
+the description spans the card below them. Averages exclude hidden/protected/missing characters, matching the guild
+profile. Empty public rosters show an em dash instead of a fabricated zero average.
+
+Member pages sort by source rank level descending, then the local membership record's first-observed timestamp
+ascending, with name/ID tie-breakers before pagination. Nekiro does not store historical join dates. First-import
+ties therefore use alphabetical order; a reused membership record is not proof of continuous tenure in that guild.
+This ordering is an approximation, not a reconstructed TFS join history.
+
+My Account recruitment entries show creation and decision timestamps in UTC (or the admission-request timestamp
+while processing). Completed accepted/cancelled/rejected/expired records remain visible after invitation expiry,
+ordered by latest local activity and paginated ten per page. Pending invitations still respect their expiry.
+
+My Account guild cards list the account's own participating characters beside each avatar. The alphabetical list is
+bounded to the avatar height and scrolls for long rosters; long names truncate instead of widening cards. Only
+uniquely public characters link to a public profile. Guild member admin grids include the scoped linked Public User.
+
+The **Apply to guild** CTA is disabled when no owned, lifecycle-eligible guildless character is available. Its
+tooltip works on hover, keyboard focus and touch; the modal lists only guildless candidates. Opening the modal is
+guarded server-side too, and submission rechecks membership if it changes while the modal is open. These local
+checks use the latest projection; the game handler remains the final membership authority.
+
+On mobile the guild header shows its name, avatar and management actions in that order. A question-mark help button
+beside Recruitment shows a short localized explanation on hover, focus or touch: open applications, invitation
+required, or recruitment closed.
+
 `GAME_GUILDS_ENABLED` controls the public guild module, including account participation. `GAME_GUILD_WARS_ENABLED`
 independently hides public war pages/links inside that module. Neither flag stops synchronization or authorized
 admin inspection. `GAME_GUILDS_CREATION_ENABLED` and `GAME_GUILDS_MANAGEMENT_ENABLED` control account forms.
@@ -162,8 +188,11 @@ There is at most one live portal request per guild/character. Requests/invitatio
 `GAME_GUILDS_INVITATION_DAYS` (default 7); the five-minute `game:guilds:expire-requests` task releases their keys.
 Management allows `GAME_GUILDS_REQUESTS_PER_HOUR` (default 20) mutations per owner per service allowance.
 Native TFS invites are synchronized separately and appear read-only in My Account; no unsafe native-invite
-acceptance or removal endpoint is exposed. Admission, premium eligibility and `GAME_GUILDS_MAXIMUM_MEMBERS` (default
-250, reserved admission cap) require the future admission writer; storing a request is not a membership promise.
+acceptance or removal endpoint is exposed for native invites. Portal admission uses the optional
+[Lua/SQL bridge](../integrations/tfs/README.md) for recipient invitation acceptance and officer application approval.
+The joining character must be offline. Source checks enforce premium, level and `GAME_GUILDS_MAXIMUM_MEMBERS` (250).
+Processing requests retain their active key after TTL; cancellation/rejection/expiry cannot replace them. Source
+rejection restores pending/expired with a safe reason; success refreshes local membership before finalizing acceptance.
 
 Avatars use the shared raster codec: JPEG/PNG/WebP input, actual decoded-pixel validation, exact configurable square
 size (`GAME_GUILDS_AVATAR_SIZE=128`), byte ceiling (`GAME_GUILDS_AVATAR_MAX_KB=256`), PNG re-encoding and private
@@ -197,7 +226,7 @@ Historical guild names remain visible even if their guild no longer exists. No g
 the bounded `player_deaths` table. Pending source wars are not a durable negotiation store: this Nekiro startup
 removes status-0 rows.
 
-**Important: declaring/ending wars, accepting guild membership, changing ranks, transferring leadership and other
+**Important: declaring/ending wars, changing ranks, transferring leadership and other
 existing engine membership mutations remain blocked.** Setting `GAME_GUILD_WARS_WRITES_ENABLED=true` does not
 bypass that boundary. No endpoint performs these SQL writes or advertises them as applied.
 
@@ -206,12 +235,9 @@ Changing SQL would not reliably update that memory. LAAC's cron can refresh the 
 Logging out/in or restarting may reload some state, but LAAC does not promise immediate or restart-scheduled
 activation. Creating a new guild requires an offline founder; existing cached guild changes remain out of scope.
 
-TODO: design an authenticated, idempotent engine command/acknowledgement bridge. Its transport and GlobalEvent queue
-consumer must be generic, with versioned operation handlers supplied by each driver/profile. Guild admission is its
-first planned use, not a hard-coded limit on future commands. The engine must validate/apply the operation,
-refresh all affected cached players/guilds and confirm the effective state. LAAC would distinguish
-requested, database-committed and engine-applied results and reconcile timeouts. This needs work in the TFS engine
-or a proven supported scripting interface, not only another Laravel cron. No engine changes ship here.
+The generic [Lua/SQL bridge](../integrations/tfs/README.md) supplies offline guild admission without core changes.
+Its handler atomically records membership and acknowledgement in one CALL; synchronous Lua checks engine offline
+state. It does not refresh arbitrary cached guild/war state or implement rank/leadership/war/deletion operations.
 
 ## Administration and deferred deletion
 
@@ -257,7 +283,8 @@ Connection overrides are `LAAC_GUILDS_MARIADB_HOST`, `LAAC_GUILDS_MARIADB_USER` 
 5. Change source owner and verify the old leader cannot edit settings/avatar even before sync. Reuse an external
    guild ID with a new creation time and verify old private settings/requests do not transfer.
 6. Exercise open/invitation-only/closed recruitment, member proposal review, duplicate submission, cancellation,
-   rejection and expiration. Confirm that no acceptance changes source membership and the limitation is visible.
+   rejection and expiration. Admission stays unavailable without the optional bridge. With it installed, complete
+   the [live-engine checks](../integrations/tfs/nekiro-1.5-8.6/README.md#functional-checks-before-production).
    Send with an explicit owned guild character; verify **Invited by** and the escaped message on My Account.
    Decline as recipient and verify **Cancelled by** names the invited character. Cancel from recruitment and verify
    the modal requires an authorized officer character; foreign/non-member/departed/member-only actors must fail.

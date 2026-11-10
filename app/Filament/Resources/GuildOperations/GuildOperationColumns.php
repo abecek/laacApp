@@ -17,7 +17,7 @@ final class GuildOperationColumns
      */
     public static function actors(): array
     {
-        return [TextColumn::make('user.nickname')->label('LAAC user')->placeholder('—')->searchable()
+        return [TextColumn::make('user.nickname')->label('Public User')->placeholder('—')->searchable()
             ->url(fn (GuildOperation $record): ?string => $record->user !== null
                 && PublicUserResource::canView($record->user)
                 ? PublicUserResource::getUrl('view', ['record' => $record->user]) : null),

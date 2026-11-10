@@ -21,6 +21,8 @@ use Illuminate\Support\Carbon;
  * @property string $character_id
  * @property Carbon $created_at
  * @property Carbon $updated_at
+ * @property-read int|null $public_user_id
+ * @property-read string|null $public_user_nickname
  */
 final class GameGuildMembership extends Model
 {

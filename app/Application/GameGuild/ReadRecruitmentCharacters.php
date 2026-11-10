@@ -6,6 +6,8 @@ namespace App\Application\GameGuild;
 
 use App\Application\GameCharacter\PublicCharacterEligibility;
 use App\Models\GameDriver\GameCharacter;
+use App\Models\GameGuild\GameGuildMembership;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 
 final readonly class ReadRecruitmentCharacters
@@ -41,6 +43,31 @@ final readonly class ReadRecruitmentCharacters
         }
 
         return $result;
+    }
+
+    /**
+     * Group already-authorized owned characters by current scoped guild, preserving alphabetical character order.
+     *
+     * @param  Collection<int, GameCharacter>  $characters
+     * @return array<array-key, list<array{name: string, url: string|null}>>
+     *
+     * @throws QueryException If current memberships or public profile eligibility cannot be read.
+     */
+    public function byGuild(Collection $characters): array
+    {
+        $ids = $characters->pluck('external_character_id')->all();
+        $memberships = GameGuildMembership::query()->where($this->configuration->scope())
+            ->whereNull('source_missing_at')->whereIn('character_id', $ids)->pluck('guild_id', 'character_id');
+        $labels = $this->forIds($ids);
+        $groups = [];
+        foreach ($characters as $character) {
+            $guildId = $memberships->get($character->external_character_id);
+            if ($guildId !== null && isset($labels[$character->external_character_id])) {
+                $groups[$guildId][] = $labels[$character->external_character_id];
+            }
+        }
+
+        return $groups;
     }
 
     /** Do not link hidden, ambiguous, cross-profile or reserved-route names to an unrelated public page. */

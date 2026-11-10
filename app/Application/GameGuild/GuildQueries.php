@@ -92,7 +92,7 @@ final readonly class GuildQueries
      */
     public function memberPage(GameGuild $guild, int $page, int $size): LengthAwarePaginator
     {
-        $members = $this->members($guild)->orderBy('game_characters.name_normalized')
+        $members = $this->orderedMembers($guild)
             ->paginate($this->pageSize($size), ['game_characters.*'], 'page', max(1, min(100000, $page)));
         $memberships = GameGuildMembership::query()->where($this->configuration->scope())
             ->where('guild_id', $guild->external_id)->whereNull('source_missing_at')
@@ -165,7 +165,45 @@ final readonly class GuildQueries
             $members->whereColumn('game_guild_memberships.'.$field, 'game_guilds.'.$field);
         }
 
+        $average = $this->characters->queryForServer($scope['server_key'])->select([])
+            ->selectRaw('AVG(game_characters.level)')
+            ->whereColumn('game_characters.driver_key', 'game_guilds.driver_key')
+            ->whereColumn('game_characters.driver_profile', 'game_guilds.driver_profile')
+            ->whereExists(function ($query): void {
+                $query->selectRaw('1')->from('game_guild_memberships as average_membership')
+                    ->whereColumn('average_membership.guild_id', 'game_guilds.external_id')
+                    ->whereColumn('average_membership.character_id', 'game_characters.external_character_id')
+                    ->whereNull('average_membership.source_missing_at');
+                foreach (['server_key', 'driver_key', 'driver_profile'] as $field) {
+                    $query->whereColumn('average_membership.'.$field, 'game_guilds.'.$field);
+                }
+            });
+
         return $this->guilds()->select('game_guilds.*')
-            ->addSelect(['leader_name' => $leader->limit(1), 'members_total' => $members]);
+            ->addSelect(['leader_name' => $leader->limit(1), 'members_total' => $members, 'average_level' => $average]);
+    }
+
+    /**
+     * Rank first, then oldest local membership observation; TFS has no historical join timestamp.
+     * Name/ID break first-import timestamp ties deterministically before pagination.
+     *
+     * @return Builder<GameCharacter>
+     */
+    private function orderedMembers(GameGuild $guild): Builder
+    {
+        return $this->members($guild)
+            ->join('game_guild_memberships as sorted_membership', function ($join) use ($guild): void {
+                $join->on('sorted_membership.character_id', '=', 'game_characters.external_character_id')
+                    ->where('sorted_membership.guild_id', $guild->external_id)
+                    ->whereNull('sorted_membership.source_missing_at');
+                foreach (['server_key', 'driver_key', 'driver_profile'] as $field) {
+                    $join->on('sorted_membership.'.$field, '=', 'game_characters.'.$field);
+                }
+            })
+            ->orderByDesc(GameGuildRank::query()->select('data->level')->where($this->configuration->scope())
+                ->where('guild_id', $guild->external_id)->whereNull('source_missing_at')
+                ->whereColumn('external_id', 'sorted_membership.data->rank_id')->limit(1))
+            ->orderBy('sorted_membership.created_at')->orderBy('game_characters.name_normalized')
+            ->orderBy('game_characters.id');
     }
 }

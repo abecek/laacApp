@@ -176,8 +176,10 @@ Outfit and equipment slots are independently gated by `GAME_CHARACTER_SHOW_OUTFI
 Enabling them does not start synchronization; there is no outfit, equipment or house data provider yet.
 Guild source readers, creation and authority checks belong to the active profile behind application/package
 contracts, not the UI. Guild and war snapshots have separate datasets/locks and preserve local presentation and
-recruitment settings. Existing membership/rank/war writes remain blocked pending engine cache activation support;
-see [Guilds and guild wars](guilds.md) for the schema boundary and capability contract.
+recruitment settings. `GameBridgeProviderInterface` exposes an optional profile-provided generic command transport.
+The application bus persists immutable envelopes/results and dispatches versioned local consumers; profile SQL/Lua
+handlers own source rules. Nekiro offline admission is supported; live membership/rank/war writes stay blocked.
+See [the integration bus](../integrations/tfs/README.md) and [Guilds](guilds.md).
 
 For this profile, the package resolves numeric `players.vocation` values through the deployment-owned private
 `vocations.xml`. The read model retains the source key, a public name, and the transitive `fromvoc` root used as the

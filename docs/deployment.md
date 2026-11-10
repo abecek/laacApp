@@ -655,7 +655,11 @@ runtime game connection and transactional guild/rank/membership tables with INSE
 writable for sanitized guild avatars. Hourly orphan cleanup and five-minute recruitment expiry run through Scheduler.
 Configuration keys and activation/recovery limitations are documented in [Guilds](guilds.md).
 
-Do not enable SQL-only membership or war mutations: the engine cache/acknowledgement bridge is not implemented.
+Offline guild admission uses the optional [Lua/SQL bridge](../integrations/tfs/README.md), installed manually in TFS.
+Run local migrations; set `GAME_BRIDGE_ENABLED=true` only after installing source tables, procedure and GlobalEvent.
+`GAME_BRIDGE_COMMAND_TTL_SECONDS=120` and `GAME_BRIDGE_STALE_AFTER_SECONDS=15` bound command/heartbeat validity.
+Keep Scheduler running for ten-second reconciliation; no queue worker is required. System Status has an explicit
+bridge probe, and System / Game Bridge Operations shows its read-only journal. Live membership/war writes remain blocked.
 Guild deletion remains deferred. Rebuild configuration/route caches and restart long-running scheduler/workers after
 deployment as usual; no guild mail queue is required by this workflow.
 

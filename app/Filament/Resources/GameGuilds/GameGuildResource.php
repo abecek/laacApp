@@ -109,8 +109,8 @@ final class GameGuildResource extends Resource
             TextEntry::make('recruitment_mode'), TextEntry::make('inviter_role'),
             TextEntry::make('minimum_level'), TextEntry::make('premium_required'),
             TextEntry::make('source_missing_at')->dateTime('Y-m-d H:i')->timezone('UTC'),
-            TextEntry::make('integration_notice')->state('Source membership, ranks and war changes require engine '
-                .'integration and are blocked. Guild deletion is reserved for the next minor milestone.')
+            TextEntry::make('integration_notice')->state('Offline portal admission requires the optional game bridge. '
+                .'Live membership, rank/leadership/war changes and guild deletion remain unavailable.')
                 ->columnSpanFull(),
         ])->columns(2)]);
     }

@@ -5,6 +5,17 @@ context-specific loggers that share one prefix format, one correlation source, a
 
 ## Principles
 
+`game_bridge_operations` is the private durable command/result journal; guild admission also emits
+`guild_join_requested`, `guild_join_confirmed` and `guild_join_rejected` actions in `guild_operations` with command,
+request and character IDs. The source queue retains stable result codes and attempt metadata. Transport/refresh
+exceptions are reported server-side; public errors and diagnostic UI never expose nested SQL or connection secrets.
+Unconfirmed commands are retained for reconciliation, not recreated or automatically purged. See
+[the integration bus](../integrations/tfs/README.md) for backup/restore and retention requirements.
+
+TFS Lua bridge errors go to the engine console/stdout with `[COMMAND_ULID][LAAC bridge][ERROR]`, or `[bridge]` when
+no command has been selected. Stable error codes omit raw exception text/payloads; native engine errors retain their
+own formatting. Retain stdout via the TFS service manager. See [source logging](../integrations/tfs/README.md#source-error-logging).
+
 Guild synchronization uses `guilds` and `guild_wars` run/checkpoint datasets. `guild_operations` is the private durable
 intent/audit journal for creation, settings, avatars and recruitment; unknown creations remain visible in the global
 admin journal even without a local guild row. Source exceptions are reported server-side; commands return a generic

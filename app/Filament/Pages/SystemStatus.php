@@ -25,6 +25,7 @@ use App\Domain\GameDatabase\GameDatabaseTransport;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverFailureCategory;
 use App\Filament\Pages\Sections\CharacterCreationStatusSection;
+use App\Filament\Pages\Sections\GameBridgeStatusSection;
 use App\Models\AdminUser;
 use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\User;
@@ -33,11 +34,14 @@ use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Contracts\Container\CircularDependencyException;
+use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use UnitEnum;
@@ -59,6 +63,10 @@ class SystemStatus extends Page
     #[Locked]
     public ?array $creationDiagnostic = null;
 
+    /** @var array{ready: bool, description: string}|null */
+    #[Locked]
+    public ?array $bridgeDiagnostic = null;
+
     /**
      * Only admins with the technical status permission may see this page.
      */
@@ -68,7 +76,11 @@ class SystemStatus extends Page
     }
 
     /**
-     * Build a small read-only status page with Filament schema components.
+     * Separate operational prerequisites/security from optional game features, critical configuration first.
+     *
+     * @throws QueryException If MFA enrollment counts or game-account integration counts cannot be read.
+     * @throws BindingResolutionException If a configuration/status service cannot be resolved.
+     * @throws CircularDependencyException If resolving a status service encounters a dependency cycle.
      *
      * @SuppressWarnings("PHPMD.StaticAccess")
      */
@@ -81,67 +93,74 @@ class SystemStatus extends Page
         $gameDriverStatus = $this->gameDriverConfigurationStatus();
         $gameAccountStatus = $this->gameAccountIntegrationStatus();
 
-        return $schema
-            ->components([
-                Section::make('Application')
-                    ->schema([
-                        Text::make('Environment: '.app()->environment()),
-                        Text::make('Debug mode: '.(config('app.debug') ? 'enabled' : 'disabled')),
-                    ]),
-                Section::make('Runtime')
-                    ->schema([
-                        Text::make('PHP: '.PHP_VERSION),
-                        Text::make('Laravel: '.app()->version()),
-                    ]),
-                Section::make('Game database')
-                    ->schema([
-                        Text::make('Transport: '.$gameDatabaseStatus['label'])
-                            ->badge()
-                            ->color($gameDatabaseStatus['color']),
-                        Text::make($gameDatabaseStatus['description']),
-                    ]),
-                Section::make('Game driver')
-                    ->schema([
-                        Text::make('Driver: '.$gameDriverStatus['label'])
-                            ->badge()
-                            ->color($gameDriverStatus['color']),
-                        Text::make($gameDriverStatus['description']),
-                    ]),
-                Section::make('Game accounts')
-                    ->schema([
-                        Text::make('Integration: '.$gameAccountStatus['label'])
-                            ->badge()
-                            ->color($gameAccountStatus['color']),
-                        Text::make($gameAccountStatus['description']),
-                        app(CharacterCreationStatusSection::class)->make($this, $this->currentAdminIsSuperAdmin()),
-                    ]),
-                Section::make('Admin two-factor authentication')
-                    ->schema([
-                        Text::make('Admin TOTP: '.$adminTwoFactorStatus['label'])
-                            ->badge()
-                            ->color($adminTwoFactorStatus['color']),
-                        Text::make($adminTwoFactorStatus['description']),
-                    ]),
-                Section::make('Account recovery')
-                    ->schema([
-                        Text::make(
-                            'Recovery-key lookup: '.($lookupIsReady ? 'configured' : 'misconfigured'),
-                        )
-                            ->badge()
-                            ->color($lookupIsReady ? 'success' : 'danger'),
-                        Text::make($lookupIsReady
-                            ? 'Recovery-key generation, change, and use are available.'
-                            : 'Recovery-key generation, change, and use are unavailable until the lookup secret is '
-                                .'configured in .env and the configuration cache is rebuilt.'),
-                    ]),
-                Section::make('Public-user two-factor authentication')
-                    ->schema([
-                        Text::make('Public TOTP: '.$publicMfaStatus['label'])
-                            ->badge()
-                            ->color($publicMfaStatus['color']),
-                        Text::make($publicMfaStatus['description']),
-                    ]),
-            ]);
+        $infrastructure = [
+            Section::make('Application')
+                ->schema([
+                    Text::make('Environment: '.app()->environment()),
+                    Text::make('Debug mode: '.(config('app.debug') ? 'enabled' : 'disabled')),
+                ]),
+            Section::make('Game database')
+                ->schema([
+                    Text::make('Transport: '.$gameDatabaseStatus['label'])
+                        ->badge()
+                        ->color($gameDatabaseStatus['color']),
+                    Text::make($gameDatabaseStatus['description']),
+                ]),
+            Section::make('Game driver')
+                ->schema([
+                    Text::make('Driver: '.$gameDriverStatus['label'])
+                        ->badge()
+                        ->color($gameDriverStatus['color']),
+                    Text::make($gameDriverStatus['description']),
+                ]),
+            Section::make('Admin two-factor authentication')
+                ->schema([
+                    Text::make('Admin TOTP: '.$adminTwoFactorStatus['label'])
+                        ->badge()
+                        ->color($adminTwoFactorStatus['color']),
+                    Text::make($adminTwoFactorStatus['description']),
+                ]),
+            Section::make('Public-user two-factor authentication')
+                ->schema([
+                    Text::make('Public TOTP: '.$publicMfaStatus['label'])
+                        ->badge()
+                        ->color($publicMfaStatus['color']),
+                    Text::make($publicMfaStatus['description']),
+                ]),
+            Section::make('Account recovery')
+                ->schema([
+                    Text::make(
+                        'Recovery-key lookup: '.($lookupIsReady ? 'configured' : 'misconfigured'),
+                    )
+                        ->badge()
+                        ->color($lookupIsReady ? 'success' : 'danger'),
+                    Text::make($lookupIsReady
+                        ? 'Recovery-key generation, change, and use are available.'
+                        : 'Recovery-key generation, change, and use are unavailable until the lookup secret is '
+                            .'configured in .env and the configuration cache is rebuilt.'),
+                ]),
+            Section::make('Runtime')
+                ->schema([
+                    Text::make('PHP: '.PHP_VERSION),
+                    Text::make('Laravel: '.app()->version()),
+                ]),
+        ];
+        $features = [
+            Section::make('Game accounts')->schema([
+                Text::make('Integration: '.$gameAccountStatus['label'])
+                    ->badge()->color($gameAccountStatus['color']),
+                Text::make($gameAccountStatus['description']),
+                app(CharacterCreationStatusSection::class)->make($this, $this->currentAdminIsSuperAdmin()),
+            ]),
+            app(GameBridgeStatusSection::class)->make($this, $this->currentAdminIsSuperAdmin()),
+        ];
+
+        return $schema->components([
+            Tabs::make('System status')->columnSpanFull()->tabs([
+                Tab::make('Infrastructure & security')->id('infrastructure')->schema($infrastructure),
+                Tab::make('Features')->id('features')->schema($features),
+            ])->persistTabInQueryString('status-tab'),
+        ]);
     }
 
     /**
@@ -194,6 +213,8 @@ class SystemStatus extends Page
      * Summarize admin MFA policy without exposing secrets, recovery hashes, or issuer details.
      *
      * @return array{label: string, color: 'danger'|'success'|'warning', description: string}
+     *
+     * @throws QueryException If the count of unenrolled admin identities cannot be read.
      */
     private function adminTwoFactorStatus(): array
     {
@@ -238,7 +259,11 @@ class SystemStatus extends Page
         ];
     }
 
-    /** @return array{label: string, color: 'danger'|'success'|'warning', description: string} */
+    /**
+     * @return array{label: string, color: 'danger'|'success'|'warning', description: string}
+     *
+     * @throws QueryException If the count of unenrolled verified public users cannot be read.
+     */
     private function publicTwoFactorStatus(): array
     {
         $configuration = app(PublicTwoFactorConfiguration::class);
@@ -367,7 +392,11 @@ class SystemStatus extends Page
         }
     }
 
-    /** @return array{label: string, color: 'danger'|'success'|'warning', description: string} */
+    /**
+     * @return array{label: string, color: 'danger'|'success'|'warning', description: string}
+     *
+     * @throws QueryException If integration-state counts cannot be read from local account links.
+     */
     private function gameAccountIntegrationStatus(): array
     {
         try {

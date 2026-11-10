@@ -8,6 +8,7 @@ use App\Application\GameDriver\GameDriverRegistry;
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
 use App\Application\GameGuild\GuildRecruitmentActors;
 use App\Application\GameGuild\ManageGuildRecruitment;
+use App\Application\GameGuild\ManageGuildSettings;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Domain\GameGuild\GuildRecruitmentAction;
 use App\Livewire\Public\GameGuild\AccountGuilds;
@@ -193,6 +194,35 @@ class GuildRecruitmentActorsTest extends TestCase
         $this->assertCount(2, $actors->choices($this->officer, $this->guild));
         $this->assertSame([$this->leader->id],
             $actors->choices($this->officer, $this->guild, GuildRecruitmentAction::Cancel)->modelKeys());
+    }
+
+    #[DataProvider('officerRoles')]
+    public function test_officer_alt_does_not_grant_officer_permissions_to_regular_alts(string $role): void
+    {
+        $this->driver->role = $role;
+        $this->driver->characterRoles = ['42' => $role, '43' => 'member'];
+        $actors = app(GuildRecruitmentActors::class);
+        $this->assertSame([$this->leader->id],
+            $actors->choices($this->officer, $this->guild, GuildRecruitmentAction::Cancel)->modelKeys());
+        $this->expectException(AuthorizationException::class);
+        $actors->selected($this->officer, $this->guild, $this->member->id, GuildRecruitmentAction::Cancel);
+    }
+
+    public function test_vice_leader_account_with_regular_alts_cannot_edit_leader_only_settings(): void
+    {
+        $this->driver->role = 'vice_leader';
+        $this->driver->characterRoles = ['42' => 'vice_leader', '43' => 'member'];
+        $this->expectException(AuthorizationException::class);
+        app(ManageGuildSettings::class)->update($this->officer, $this->guild, [
+            'description' => 'Forbidden change', 'recruitment_mode' => 'open', 'inviter_role' => 'member',
+            'minimum_level' => 1, 'premium_required' => false,
+        ]);
+    }
+
+    /** @return list<array{string}> */
+    public static function officerRoles(): array
+    {
+        return [['leader'], ['vice_leader']];
     }
 
     public function test_account_requests_paginate_ten_at_a_time_without_exposing_another_owners_requests(): void

@@ -1,4 +1,5 @@
-<div class="min-w-0 space-y-6" x-data="{ cancellationTrigger: null }">
+<div wire:poll.10s.visible
+    class="min-w-0 space-y-6" x-data="{ cancellationTrigger: null }">
     <h2 class="text-xl font-semibold wrap-anywhere text-amber-100">{{ $guild->name }}</h2>
     <form wire:submit="invite" novalidate class="space-y-4 rounded-lg border border-stone-700 p-4">
         <h3 class="font-semibold text-stone-100">{{ __('Invite character') }}</h3>
@@ -33,7 +34,7 @@
             <x-guild.feedback :$statusMessage />
         @endif
         <p class="rounded border border-amber-700/50 bg-amber-950/20 p-4 text-sm text-amber-200">
-            {{ __('Joining, rank changes and leadership transfer require engine integration and are not enabled.') }}
+            {{ __('Rank changes and leadership transfer are not enabled. Guild admission requires the game bridge.') }}
         </p>
         <form wire:submit="filterRequests" novalidate class="space-y-3 rounded-lg border border-stone-700 p-4">
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -46,7 +47,7 @@
                     <select wire:model.live="requestState"
                         class="min-h-11 w-full rounded border border-stone-600 bg-stone-950 p-3">
                         <option value="">{{ __('All request states') }}</option>
-                        @foreach (['pending', 'officer_review', 'rejected', 'cancelled', 'expired'] as $state)
+                        @foreach (['pending', 'officer_review', 'processing', 'accepted', 'rejected', 'cancelled', 'expired'] as $state)
                             <option value="{{ $state }}">{{ __($state) }}</option>
                         @endforeach
                     </select>
@@ -101,10 +102,17 @@
                         <span class="text-xs text-stone-400">{{ __($request->kind) }} · {{ __($request->state) }}</span>
                     </div>
                     <x-guild.recruitment-attribution :$request />
+                    <x-guild.admission-result :code="$request->admission_result_code" />
                     <p class="whitespace-pre-line wrap-anywhere text-stone-200">{{ $request->message }}</p>
                     @if (in_array($role, ['leader', 'vice_leader'])
                         && in_array($request->state, ['pending', 'officer_review']))
                         <div class="flex flex-wrap gap-3">
+                            @if ($request->kind === 'application' && config('game-bridge.enabled'))
+                                <x-forms.primary-button type="button" wire:loading.attr="disabled"
+                                    wire:click="$dispatch('open-guild-admission', { requestId: {{ $request->id }} })">
+                                    {{ __('Accept application') }}
+                                </x-forms.primary-button>
+                            @endif
                             @if ($request->state === 'officer_review')
                                 <x-forms.primary-button type="button" wire:loading.attr="disabled"
                                     wire:click="decide({{ $request->id }}, 'approve_invitation')">
@@ -129,6 +137,7 @@
         </ul>
         {{ $requests->onEachSide(1)->links() }}
     </section>
+    <livewire:public.game-guild.guild-admission-form :guild-id="$guildId" />
     <dialog wire:ignore.self
         x-effect="$wire.cancelRequestId !== null ? (!$el.open && $el.showModal()) : ($el.open && $el.close())"
         x-on:cancel.prevent="$wire.closeCancellation()" x-on:close="cancellationTrigger?.focus()"

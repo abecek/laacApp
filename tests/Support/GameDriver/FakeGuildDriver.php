@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Support\GameDriver;
 
+use App\Application\GameBridge\Contracts\GameBridgeProviderInterface;
+use App\Application\GameBridge\Contracts\GameBridgeTransportInterface;
 use App\Application\GameGuild\Contracts\GameGuildAuthorityInterface;
 use App\Application\GameGuild\Contracts\GameGuildCreatorInterface;
 use App\Application\GameGuild\Contracts\GameGuildReaderInterface;
 use App\Application\GameGuild\Contracts\GameGuildWarReaderInterface;
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
 use App\Application\GameGuild\Data\GuildCreationData;
+use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverApiVersion;
 use App\Domain\GameDriver\GameDriverCapability;
@@ -18,6 +21,7 @@ use App\Domain\GameGuild\GuildActionRejectedException;
 use RuntimeException;
 
 final class FakeGuildDriver implements
+    GameBridgeProviderInterface,
     GameDriverInterface,
     GameGuildAuthorityInterface,
     GameGuildCreatorInterface,
@@ -29,6 +33,8 @@ final class FakeGuildDriver implements
     public GameGuildSnapshotData $wars;
 
     public bool $fail = false;
+
+    public ?GameBridgeTransportInterface $bridge = null;
 
     public string $role = 'leader';
 
@@ -56,6 +62,7 @@ final class FakeGuildDriver implements
                 GameDriverCapability::GuildWarSnapshotRead, GameDriverCapability::GuildCreate]);
     }
 
+    /** @throws RuntimeException If a source failure or row-limit overflow is injected. */
     public function readGuilds(int $maximumRows): GameGuildSnapshotData
     {
         if ($this->fail || count($this->guilds->datasets['guilds']) > $maximumRows) {
@@ -65,6 +72,7 @@ final class FakeGuildDriver implements
         return $this->guilds;
     }
 
+    /** @throws RuntimeException If a source failure or row-limit overflow is injected. */
     public function readGuildWars(int $maximumRows): GameGuildSnapshotData
     {
         if ($this->fail || count($this->wars->datasets['wars']) > $maximumRows) {
@@ -74,6 +82,10 @@ final class FakeGuildDriver implements
         return $this->wars;
     }
 
+    /**
+     * @throws GuildActionRejectedException If the test injects a source business rejection.
+     * @throws RuntimeException If the test simulates a lost response after the source committed.
+     */
     public function createGuild(GuildCreationData $request): string
     {
         if ($this->rejection !== null) {
@@ -99,5 +111,11 @@ final class FakeGuildDriver implements
     {
         return $this->guildRole($guildId, $accountIds, $createdAt) === 'outsider'
             ? [] : ($this->characterRoles ?? ['42' => $this->role]);
+    }
+
+    /** @throws GameBridgeException If the test did not configure a bridge transport. */
+    public function bridgeTransport(): GameBridgeTransportInterface
+    {
+        return $this->bridge ?? throw new GameBridgeException('No test bridge.');
     }
 }

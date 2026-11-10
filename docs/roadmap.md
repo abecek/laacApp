@@ -108,8 +108,14 @@ of LAAC account reconstruction. Eligible offline founders can create guilds thro
 and immediate guild refresh. Local descriptions, private avatars, recruitment settings, applications and invitations
 support fresh source-authority checks and permission-controlled admin grids/moderation. See [Guilds](guilds.md).
 
-Existing source membership, rank/leadership changes and declaring/ending wars are intentionally blocked pending an
-engine acknowledgement/cache-refresh integration; a SQL commit is not proof of effective in-game activation.
+Rank/leadership changes and war writes remain blocked; SQL alone cannot refresh engine caches.
+
+### 10.2.7.1 — Generic Game Bridge and Offline Guild Admission
+
+An opt-in command bus uses profile-provided runtime transport, durable intents and source acknowledgements.
+Operator-installed Lua GlobalEvents dispatch versioned handlers; offline guild admission uses one idempotent SQL
+procedure CALL without core changes. Portal acceptance reserves requests until confirmed and refreshes membership
+after source success. Timeouts reconcile the existing command. See [installation/recovery](../integrations/tfs/README.md).
 
 ### Next minor milestone — Guild Deletion
 

@@ -17,6 +17,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Validator;
@@ -46,6 +47,7 @@ final readonly class ManageGuildRecruitment
      * @throws ValidationException If the message or request rate is invalid.
      * @throws GuildActionRejectedException If recruitment is closed, invite-only or the character already belongs.
      * @throws QueryException If the application and audit cannot be saved together.
+     * @throws JsonEncodingException If the application audit cannot be serialized by Eloquent.
      * @throws InvalidArgumentException If request-rate or expiration settings are malformed.
      * @throws ModelNotFoundException If the guild disappears before the request is saved.
      * @throws PDOException If the request transaction cannot begin, commit or roll back.
@@ -74,6 +76,7 @@ final readonly class ManageGuildRecruitment
      * @throws ValidationException If the invitation text/rate is invalid.
      * @throws GuildActionRejectedException If the target is unavailable/already a member, or recruitment is closed.
      * @throws QueryException If source authorization or local audit fails.
+     * @throws JsonEncodingException If the invitation audit cannot be serialized by Eloquent.
      * @throws InvalidArgumentException If request-rate or expiration settings are malformed.
      * @throws ModelNotFoundException If the guild disappears before the invitation is saved.
      * @throws PDOException If the invitation transaction cannot begin, commit or roll back.
@@ -110,6 +113,7 @@ final readonly class ManageGuildRecruitment
      * @throws GameDriverOperationException If the source driver cannot initialize for an officer decision.
      * @throws GuildActionRejectedException If an expired/decided request is replayed or admission is unsupported.
      * @throws QueryException If request state/audit cannot be committed together.
+     * @throws JsonEncodingException If the decision audit cannot be serialized by Eloquent.
      * @throws ValidationException If repeated recruitment mutations exceed the account's allowance.
      * @throws InvalidArgumentException If the configured request allowance is malformed.
      * @throws ModelNotFoundException If the guild or request disappears before locking.
@@ -236,6 +240,7 @@ final readonly class ManageGuildRecruitment
      * @throws ValidationException If the optional plain-text message is too long.
      * @throws GuildActionRejectedException If this character already has a live request for the same guild.
      * @throws QueryException If the application/invitation and audit cannot be committed.
+     * @throws JsonEncodingException If the request audit cannot be serialized by Eloquent.
      * @throws InvalidArgumentException If the invitation lifetime is malformed.
      * @throws ModelNotFoundException If the guild disappears before the request is locked.
      * @throws PDOException If the request transaction cannot begin, commit or roll back.
@@ -255,6 +260,7 @@ final readonly class ManageGuildRecruitment
             }
             $key = $guild->id.':'.$characterId;
             GuildRecruitmentRequest::query()->where('active_key', $key)->whereNotNull('expires_at')
+                ->whereIn('state', ['pending', 'officer_review'])
                 ->where('expires_at', '<=', now())->update(['active_key' => null, 'state' => 'expired']);
             if (GuildRecruitmentRequest::query()->where('active_key', $key)->exists()) {
                 throw new GuildActionRejectedException(

@@ -198,6 +198,7 @@ accounts and the guild's source creation identity. Recruitment uses this map for
 character selection; aggregate account authority must never be assigned to every owned character. Deleted,
 deletion-pending, privileged and currently banned source characters cannot authorize these actions.
 
-SQL-only existing membership/rank/leadership and war mutations are deliberately not implemented: the running engine
-caches those values. Guild deletion is also deferred. See [Guilds and guild wars](../../../docs/guilds.md) for source
-tables, local ownership, recruitment, scoring, configuration and the required future engine-acknowledgement bridge.
+Nekiro implements `GameBridgeProviderInterface` with a generic SQL transport. Operator-installed
+[Lua/SQL handlers](../../../integrations/tfs/README.md) supply offline guild admission through one atomic idempotent
+CALL and durable acknowledgement, without core changes. Snapshots remain independent of bridge setup.
+Live membership/rank/leadership/war mutations and guild deletion stay unavailable. See [Guilds](../../../docs/guilds.md).

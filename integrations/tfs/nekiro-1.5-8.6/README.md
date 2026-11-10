@@ -1,0 +1,137 @@
+# Nekiro 1.5 / 8.60 bridge installation
+
+Read the [generic protocol, security and recovery guide](../README.md) first. This profile supports MariaDB 10.6+
+and the supplied Nekiro `players`, `accounts`, `guilds`, `guild_ranks`, `guild_membership`, `guild_invites`,
+`players_online` and `account_bans` schema. All source and bridge tables participating in writes must be **InnoDB**.
+Custom schemas require another handler/profile, not edits to the generic dispatcher. `players_online` may use the
+engine's normal MEMORY storage; the eight source/queue tables checked by the handler must be InnoDB. Missing or
+nontransactional required tables disable the advertised handler; SQL also rechecks them before starting a write.
+
+## 1. Prepare and install the SQL
+
+Take a source DB backup. Use an installation administrator with CREATE TABLE and CREATE ROUTINE privileges.
+Recommended deployment: keep the SQL installers alongside the Lua integration in your TFS directory, under
+`data/laac-bridge/sql/`. This makes installation possible on the game host without cloning the whole LAAC repository.
+Create that directory and copy these files there (repository paths below are relative to the LAAC repository root):
+
+| Repository file | TFS destination |
+| --- | --- |
+| `integrations/tfs/sql/001_bridge.sql` | `data/laac-bridge/sql/001_bridge.sql` |
+| `integrations/tfs/nekiro-1.5-8.6/sql/002_guild_join.sql` | `data/laac-bridge/sql/002_guild_join.sql` |
+| `integrations/tfs/sql/003_ping.sql` | `data/laac-bridge/sql/003_ping.sql` |
+
+On the game host, start in the **TFS root directory**, then run the files in order from the SQL directory.
+Replace `GAME_DB_HOST`, `INSTALLER` and `GAME_DB_NAME` with actual values. Always explicitly select the
+**game database**, not LAAC, with `-D`; omitting it causes `ERROR 1046: No database selected`.
+Use `-p` without an inline password so the client prompts securely rather than storing it in shell history:
+
+```bash
+cd data/laac-bridge/sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 001_bridge.sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 002_guild_join.sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 003_ping.sql
+```
+
+The procedure scripts create versioned handlers and deliberately do not drop existing ones. Do not overwrite a
+live handler. SQL installation is manual; `artisan migrate` only creates LAAC's local journal/reservation columns.
+TFS does not read or execute these SQL files automatically. Keep them outside any public web directory and do not
+store passwords or database dumps beside them. Install only the scripts shipped for your selected profile.
+
+TFS credentials need EXECUTE on `laac_bridge_guild_join_v1` and `laac_bridge_ping_v1`,
+SELECT/UPDATE on the command table, SELECT/INSERT/UPDATE
+on heartbeat, SELECT on source predicate tables, INSERT on guild_membership and DELETE on guild_invites. The procedure
+uses SQL SECURITY INVOKER, not elevated definer privileges. Check engine-specific existing grants before restricting
+them: normal TFS gameplay still needs its existing DB privileges.
+
+LAAC runtime credentials need SELECT/INSERT on commands and UPDATE of **only the id column** for no-op duplicate
+delivery; SELECT on status. They do not need EXECUTE on the procedure, UPDATE on command payload/results or bridge DDL.
+LAAC's other account/character features still require their separate existing source privileges. Prefer separate
+runtime and engine accounts; never publish their passwords in these files.
+
+## 2. Install the Lua files
+
+Inside your TFS directory create `data/laac-bridge/`. Copy:
+
+| Repository file | TFS destination |
+| --- | --- |
+| `../lua/bridge.lua` | `data/laac-bridge/bridge.lua` |
+| `../lua/ping.lua` | `data/laac-bridge/ping.lua` |
+| `lua/guild_join.lua` | `data/laac-bridge/guild_join.lua` |
+| `lua/bridge-settings.lua` | `data/laac-bridge/bridge-settings.lua` |
+| `lua/laac_bridge.lua` | `data/globalevents/scripts/laac_bridge.lua` |
+
+Set `server` and `profile` in `bridge-settings.lua` to match LAAC (`primary`, `nekiro-1.5-8.6` by default).
+Copy this file without renaming it. It contains no database credentials. For an older installation, replace the
+entry script with the current `laac_bridge.lua` and move your existing `config.lua` values to `bridge-settings.lua`.
+`batch` defaults to 10 and is bounded to 1–100. Register once in `data/globalevents/globalevents.xml`:
+
+```xml
+<globalevent name="LaacBridge" interval="2000" script="laac_bridge.lua" />
+```
+
+Restart TFS or use its supported GlobalEvent reload. No core source files are changed. The handler is advertised
+only when its SQL procedure is visible to the engine credentials. If installed afterwards, reload the Lua scripts.
+
+## 3. Enable LAAC
+
+Run local migrations, then configure:
+
+```dotenv
+GAME_BRIDGE_ENABLED=true
+GAME_BRIDGE_COMMAND_TTL_SECONDS=120
+GAME_BRIDGE_STALE_AFTER_SECONDS=15
+```
+
+Rebuild/clear configuration caches as appropriate and restart the scheduler.
+In admin **System Status → Features → Game bridge**,
+a super-admin can use **Check bridge status** to check protocol/profile/heartbeat/capabilities without publishing.
+Ordinary page rendering does not open a source connection.
+**Run round-trip test** sends a harmless `bridge.ping.v1` command and polls its result every two
+seconds for up to 30 seconds. Success requires the running TFS Lua consumer to acknowledge the command; the test
+does not change player/guild data. It checks round-trip transport, not guild-handler business privileges.
+Missing `003_ping.sql`, missing `ping.lua`, an outdated entry script or missing EXECUTE privileges prevent the test.
+For an existing installation, install the new procedure, copy `ping.lua` and the updated `laac_bridge.lua`, then reload
+GlobalEvents. No new app migration is needed for this diagnostic.
+
+**System → Game Bridge Operations** provides the local journal, including diagnostic attempts and late results.
+A timeout is not proof that the source never handled the command. Automatic polling stops, but the normal reconciler
+can still collect a late acknowledgement. For a manual pass:
+
+```bash
+bin/artisan game:bridge:reconcile
+```
+
+## Admission behavior and restrictions
+
+Only portal invitations/applications are accepted by this first handler. Native TFS invitations remain read-only
+in LAAC. The recipient accepts an invitation as the invited character; an officer accepting an application selects
+an owned current leader/vice-leader. This is checked both in LAAC and in the source handler.
+
+The target must be offline. Lua checks `Game.getPlayers()` GUIDs (avoiding ambiguous `Player(number)` resolution),
+then makes one synchronous CALL on the game dispatcher. SQL additionally checks players_online, target ownership,
+deletion flags, public player groups 1/2/3, level, account bans, premium, source guild creation identity, officer
+ownership/role, base rank and capacity. Target/guild row locks serialize competing joins/capacity changes.
+
+The stored local grant is immutable while processing: it represents the verified consent/approval at submission,
+valid for its short TTL. Lua has no access to LAAC's user database. Portal-only changes after submission do not
+retroactively revoke an already issued source command; source ownership, roles and bans are rechecked at execution.
+Coordinate account unlinking/restores with outstanding operations. A permanent source rejection allows a new
+explicit attempt; uncertain results must not be forcibly released from the UI.
+
+On success, SQL adds rank-level-1 membership and removes the target's native invites in the same transaction as
+the acknowledgement. The character loads source guild/rank/war state on its next login. This handler does not
+mutate any already logged-in player's guild memory and does not offer live joins, rank changes or wars.
+
+## Functional checks before production
+
+1. Verify heartbeat after restart and that missing/stale/mismatched profiles reject new commands.
+   Click **Run round-trip test** and verify success, then stop the consumer after publishing a ping and verify timeout.
+2. Accept an invitation with the target offline; verify one source membership, accepted request, public guild link
+   and correct guild after logging in with the game client. Repeat for officer-approved applications.
+3. Repeat while online, banned, already a member, without required premium, below level or with full capacity.
+4. Change source owner/account/rank before execution; verify rejection and no partial membership.
+5. Stop the consumer, submit, restart; test duplicate delivery and local synchronization failure after source success.
+6. Test processing beyond TTL: do not manually reset it; allow the source to confirm expiry/rejection.
+7. Inspect member counts and guild channels with other guild members online during offline admission.
+
+Unit/integration tests do not substitute for this live-engine/client smoke test on your exact custom server.

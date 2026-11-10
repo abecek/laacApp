@@ -16,6 +16,8 @@ use Illuminate\Support\Carbon;
  * @property string $kind
  * @property string $state
  * @property string|null $active_key
+ * @property string|null $bridge_operation_id
+ * @property string|null $admission_result_code
  * @property string|null $message
  * @property string|null $invited_by_character_id
  * @property string|null $invited_by_character_name

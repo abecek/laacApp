@@ -1,5 +1,26 @@
 # Admin Panel and ACL
 
+Account-identity columns use **Public User** consistently (including guild members/operations, bans, characters,
+support and reconstructions). Numeric account-ID filters use **Public User ID**; nickname form fields still describe
+the actual nickname attribute. Guild **Members (source)** shows the linked public account immediately after Name,
+with a permission-controlled link. Ownership is resolved by the full server/driver/profile/account scope, not email.
+
+**System → Game Bridge Operations** is a read-only durable command journal requiring `system.status.view`.
+It shows command identity, operation/state, safe result/error codes, copyable payload and UTC timestamps, with
+state filtering/search. No destructive reset or replay action is exposed for uncertain commands. System Status
+has an explicit super-admin-only bridge probe; normal page rendering does not open the game connection.
+The **Check bridge status** CTA reads the connection/consumer heartbeat without publishing a command.
+System Status opens on **Infrastructure & security**: application settings, game database/driver, authentication,
+recovery and runtime versions. **Features** contains game accounts/character creation and the game bridge.
+Sections follow operational priority; `status-tab` in the URL preserves the selected tab across reloads.
+The bridge enablement badge is green for **Enabled** and red for **Disabled**. A disabled status probe explicitly
+reports the configuration setting and does not attempt a TFS connection; enablement is not proof of connectivity.
+The **Run round-trip test** CTA performs an actual queue → Lua → acknowledgement round trip with `bridge.ping.v1`.
+It automatically refreshes its pending result for up to 30 seconds and never changes player/guild data. Install
+the ping SQL/Lua handler first; test attempts remain in the operation journal. Success verifies transport only,
+not all business-handler permissions. Timeout does not prove non-execution; normal reconciliation collects late results.
+See [bridge installation/recovery](../integrations/tfs/README.md).
+
 **Users → Game Characters** opens the standalone `/admin/game-characters` page directly below **Public Users**.
 It lists every locally synchronized character, including unlinked, protected, non-public and source-missing rows.
 It requires `public.users.view`, supports name search/sorting, level sorting, pending-deletion filtering and 10/25/50-row

@@ -18,8 +18,10 @@ Guild public reads use LAAC projections, bound literal search and a sixty-per-mi
 Private guild actions require active verified ownership and fresh source officer authority, not cached role labels.
 Source creation is restricted to an eligible offline founder, journaled before writes and never blindly replayed after
 an ambiguous commit. Public guild pages apply character visibility rules, including hidden leaders. Local avatars use
-private raster re-encoding and attachment-aware responses. SQL-only membership/rank/war changes are blocked because
-an acknowledged database change does not prove that the running game applied it. See [Guilds](guilds.md).
+private raster re-encoding and attachment-aware responses. Offline portal admission uses an opt-in SQL/Lua bridge
+with trusted DB credentials, immutable commands, source ownership/role checks and atomic acknowledgements. It adds
+no public HTTP endpoint or arbitrary SQL/Lua execution. Lua checks live offline state and refuses nested engine
+transactions. Live membership/rank/war changes remain blocked. See [bridge security/recovery](../integrations/tfs/README.md).
 
 Game-account moderation is independently gated by explicit write configuration and dedicated permissions. It verifies
 the exact linked source identity under an engine transaction, rejects protected staff, and publishes portal `Banned`

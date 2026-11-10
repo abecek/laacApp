@@ -79,6 +79,7 @@ class PublicUserResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('nickname')
+                    ->label('Public User')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('email')

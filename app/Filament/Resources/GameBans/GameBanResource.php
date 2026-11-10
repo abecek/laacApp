@@ -41,7 +41,7 @@ class GameBanResource extends Resource
     {
         return $table->defaultSort('banned_at', 'desc')->columns([
             TextColumn::make('external_account_id')->label('TFS account ID')->searchable(),
-            TextColumn::make('portal_nickname')->label('LAAC user')->placeholder('No active link')
+            TextColumn::make('portal_nickname')->label('Public User')->placeholder('No active link')
                 ->url(fn (GameAccountBan $record): ?string => $record->portal_user_id !== null
                     && PublicUserResource::canAccess()
                     ? PublicUserResource::getUrl('view', ['record' => $record->portal_user_id]) : null),

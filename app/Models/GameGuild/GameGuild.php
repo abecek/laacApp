@@ -33,6 +33,7 @@ use Illuminate\Support\Carbon;
  * @property-read string|null $leader_name
  * @property-read int|null $leader_user_id
  * @property-read int $members_total
+ * @property-read float|string|null $average_level
  */
 final class GameGuild extends Model
 {

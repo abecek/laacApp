@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Laac\TfsGameDriver\Profiles\Nekiro;
 
+use App\Application\GameBridge\Contracts\GameBridgeProviderInterface;
+use App\Application\GameBridge\Contracts\GameBridgeTransportInterface;
 use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface as Bulk;
 use App\Application\GameDriver\Contracts\GameCharacterCreationDiagnosticsInterface as Check;
 use App\Application\GameDriver\Contracts\GameCharacterLifecycleInterface as Lifecycle;
@@ -32,6 +34,7 @@ use App\Domain\GameBan\GameBanHistoryRecord;
 use App\Domain\GameBan\GameBanIdentity;
 use App\Domain\GameBan\GameBanRecord;
 use App\Domain\GameBan\GameBanSourceFailureException;
+use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameCharacter\CharacterCreationRejectedException;
 use App\Domain\GameCharacter\CharacterDeletionAction;
 use App\Domain\GameCharacter\CharacterDeletionBlockedException;
@@ -46,6 +49,7 @@ use Illuminate\Database\MultipleRecordsFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\RecordsNotFoundException;
 use JsonException;
+use Laac\TfsGameDriver\Bridge\DatabaseBridgeTransport;
 use Laac\TfsGameDriver\Contracts\TfsCharacterCreationValidatorInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterCreatorInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterDeletionInterface;
@@ -71,6 +75,7 @@ use Throwable;
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  * @SuppressWarnings("PHPMD.StaticAccess")
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ * @SuppressWarnings("PHPMD.TooManyMethods") Profile facade delegates independent capability contracts to adapters.
  */
 final readonly class NekiroTfsGameDriver extends Driver implements
     Bans,
@@ -78,6 +83,7 @@ final readonly class NekiroTfsGameDriver extends Driver implements
     Catalog,
     Check,
     Deaths,
+    GameBridgeProviderInterface,
     GameGuildAuthorityInterface,
     GameGuildCreatorInterface,
     GameGuildReaderInterface,
@@ -127,6 +133,16 @@ final readonly class NekiroTfsGameDriver extends Driver implements
     public function createGuild(GuildCreationData $request): string
     {
         return $this->guildCreator->create($this->runtimeConnection(), $request);
+    }
+
+    /** @throws GameBridgeException If the profile's runtime SQL connection cannot be initialized. */
+    public function bridgeTransport(): GameBridgeTransportInterface
+    {
+        try {
+            return new DatabaseBridgeTransport($this->runtimeConnection());
+        } catch (Throwable $exception) {
+            throw new GameBridgeException('Game bridge runtime connection is unavailable.', previous: $exception);
+        }
     }
 
     /**

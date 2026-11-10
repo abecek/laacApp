@@ -33,7 +33,7 @@ final class GameCharactersTable
     public static function configureGlobal(Table $table): Table
     {
         return self::configure($table, [
-            TextColumn::make('public_user_nickname')->label('Public user')->placeholder('No linked user')
+            TextColumn::make('public_user_nickname')->label('Public User')->placeholder('No linked user')
                 ->url(fn (GameCharacter $record): ?string => $record->public_user_id !== null
                     && PublicUserResource::canAccess()
                     ? PublicUserResource::getUrl('view', ['record' => $record->public_user_id]) : null),

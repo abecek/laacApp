@@ -21,12 +21,19 @@
                 <a href="{{ public_route('guilds.show', ['guildId' => $guild->id]) }}"
                     class="block h-full rounded-lg border border-stone-700 bg-stone-950/40 p-4
                         transition hover:border-amber-500/50 focus-visible:outline-2 focus-visible:outline-amber-300">
-                <x-guild.avatar :$guild class="mb-4" />
-                <span class="font-semibold wrap-anywhere text-amber-200">{{ $guild->name }}</span>
-                <p class="mt-2 text-sm text-stone-300">{{ __('Members') }}: {{ $guild->members_total }}</p>
-                @if ($guild->leader_name !== null)
-                    <p class="mt-1 text-sm wrap-anywhere text-stone-300">{{ __('Leader') }}: {{ $guild->leader_name }}</p>
-                @endif
+                <h2 class="mb-3 font-semibold wrap-anywhere text-amber-200">{{ $guild->name }}</h2>
+                <div class="flex min-w-0 flex-wrap items-start gap-4">
+                    <x-guild.avatar :$guild />
+                    <dl class="min-w-0 flex-1 basis-32 space-y-2 text-sm text-stone-300">
+                        <div class="wrap-anywhere"><dt class="inline text-stone-400">{{ __('Leader') }}:</dt>
+                            <dd class="inline">{{ $guild->leader_name ?? __('Unavailable') }}</dd></div>
+                        <div><dt class="inline text-stone-400">{{ __('Average level') }}:</dt>
+                            <dd class="inline">{{ $guild->average_level === null
+                                ? '—' : number_format((float) $guild->average_level, 0) }}</dd></div>
+                        <div><dt class="inline text-stone-400">{{ __('Members') }}:</dt>
+                            <dd class="inline">{{ $guild->members_total }}</dd></div>
+                    </dl>
+                </div>
                 <p class="mt-2 line-clamp-3 text-sm wrap-anywhere text-stone-300">{{ $guild->description }}</p>
                 </a>
             </li>

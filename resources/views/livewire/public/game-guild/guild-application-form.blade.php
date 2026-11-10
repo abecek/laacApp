@@ -1,6 +1,27 @@
-<div x-data>
+<div x-data="{ showReason: false }">
+    @if (count($characters) === 0)
+        <div class="relative max-w-full cursor-not-allowed rounded" tabindex="0" role="group"
+            x-ref="applicationTrigger"
+            aria-label="{{ __('Apply to guild') }}" aria-describedby="guild-application-unavailable-{{ $guildId }}"
+            x-on:mouseenter="showReason = true" x-on:mouseleave="showReason = false"
+            x-on:focusin="showReason = true" x-on:focusout="showReason = false"
+            x-on:click="showReason = true" x-on:click.outside="showReason = false"
+            x-on:keydown.escape="showReason = false">
+            <button type="button" disabled aria-disabled="true"
+                class="pointer-events-none inline-flex min-h-11 items-center justify-center rounded border
+                    border-stone-700 bg-stone-950/30 px-4 py-2 text-sm font-semibold text-stone-500">
+                {{ __('Apply to guild') }}
+            </button>
+            <span id="guild-application-unavailable-{{ $guildId }}" role="tooltip" x-cloak x-show="showReason"
+                class="absolute right-0 bottom-full z-20 mb-2 w-64 max-w-[calc(100vw-3rem)] rounded-lg
+                    border border-amber-700/60 bg-stone-950 px-3 py-2 text-sm text-amber-100 shadow-lg">
+                {{ __('You have no available characters without a guild.') }}
+            </span>
+        </div>
+    @else
     <x-forms.primary-button type="button" wire:click="openModal" wire:loading.attr="disabled"
         x-ref="applicationTrigger">{{ __('Apply to guild') }}</x-forms.primary-button>
+    @endif
 
     <dialog wire:ignore.self
         x-effect="$wire.showModal ? (!$el.open && $el.showModal()) : ($el.open && $el.close())"

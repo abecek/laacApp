@@ -16,7 +16,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 final readonly class ListGuildRecruitmentRequests
 {
-    public const STATES = ['pending', 'officer_review', 'rejected', 'cancelled', 'expired'];
+    public const STATES = ['pending', 'officer_review', 'processing', 'accepted', 'rejected', 'cancelled', 'expired'];
 
     public const KINDS = ['application', 'invitation'];
 

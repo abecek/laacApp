@@ -165,7 +165,7 @@ class GameAccountReconstructionResource extends Resource
                     ->columns(3)
                     ->schema([
                         TextEntry::make('user.nickname')
-                            ->label('LAAC user')
+                            ->label('Public User')
                             ->placeholder('Not created'),
                         TextEntry::make('game_account_link_id')
                             ->label('Game account link ID')

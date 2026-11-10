@@ -1,6 +1,7 @@
 <div class="min-w-0 space-y-6">
     <header class="rounded-lg border border-amber-500/25 bg-stone-950/40 p-5">
-        <div class="mb-5 flex flex-wrap items-start justify-between gap-4">
+        <h2 class="mb-4 text-2xl font-bold wrap-anywhere text-amber-100">{{ $guild->name }}</h2>
+        <div class="mb-5 flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:justify-between">
             <x-guild.avatar :$guild />
             @if ($role !== 'outsider' && config('game-guilds.management_enabled'))
                 <div class="flex flex-wrap justify-end gap-3">
@@ -15,7 +16,6 @@
                 </div>
             @endif
         </div>
-        <h2 class="text-2xl font-bold wrap-anywhere text-amber-100">{{ $guild->name }}</h2>
         <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
             <div><dt class="text-stone-400">{{ __('Leader') }}</dt><dd class="mt-1 text-stone-200">
                 @if ($leader && $leader['url'])
@@ -34,9 +34,7 @@
             <div><dt class="text-stone-400">{{ __('Average level') }}</dt><dd class="mt-1 text-stone-200">
                 {{ $averageLevel === null ? '—' : number_format((float) $averageLevel, 0) }}
             </dd></div>
-            <div><dt class="text-stone-400">{{ __('Recruitment') }}</dt><dd class="mt-1 text-stone-200">
-                {{ __($guild->recruitment_mode) }}
-            </dd></div>
+            <x-guild.recruitment-mode :mode="$guild->recruitment_mode" :tooltip-id="'guild-recruitment-'.$guild->id" />
         </dl>
         <p class="mt-3 whitespace-pre-line text-sm wrap-anywhere text-stone-300">{{ $guild->description }}</p>
     </header>

@@ -17,8 +17,9 @@ The roster uses the shared rank/first-observed ordering and compact pagination (
 
 The source owner ID, not a rank called Leader or a level-three rank alone, defines leadership. The Nekiro profile
 uses authority levels 1 and 2 for destination ranks and requires exactly one destination rank of that level.
-Custom rank names remain untouched. Definition edits, leadership transfer, guild deletion and war writes are not
-implemented. Protected staff characters and characters pending deletion cannot be mutated through this workflow.
+Custom rank names remain untouched. Definition edits and war writes are not implemented. Leadership transfer and
+delayed dissolution use [separate lifecycle actions](guild-leadership-and-deletion.md). Protected staff characters
+and characters pending deletion cannot be mutated through this workflow.
 
 The target must remain **offline** until confirmation. The authorizing officer may be online. Leave acts as the
 owned target itself; other actions require an explicit owned authorizing character in the confirmation modal.
@@ -29,13 +30,16 @@ again at submission; the SQL handler repeats engine-side ownership, lifecycle, r
 Active source wars block Leave and Kick. Pending or ended wars do not. Rank changes do not declare/end wars or
 rewrite their participants/history. A banned actor cannot perform changes; a banned target may still be removed
 by an otherwise authorized officer. No premium/level joining requirements are applied to leaving/removing members.
+Waiting dissolution permits Leave but blocks Kick and rank changes; issued lifecycle commands reserve affected
+characters until their outcome and publication are confirmed.
 
 ## Consent, source execution and confirmation
 
 1. The modal requires an explicit confirmation checkbox and, for officer actions, an actor selection. Validation
    stays in the themed form; browser-native required-field messages are not used.
 2. LAAC stores an immutable bridge intent plus `guild_member_operations` business record in its app transaction.
-3. `guild_character_reservations` reserves one target across member changes and portal admissions. Reservations
+3. `guild_character_reservations` reserves targets across member changes, portal admissions and lifecycle commands.
+   A transfer reserves both changing characters; dissolution reserves its current source members. Reservations
    use full server/driver/profile/character scope, not guild scope alone. Legacy processing admissions are checked
    as well; no automatic backfill/reset of their uncertain state is attempted.
 4. Lua advertises `guild.leave.v1`, `guild.kick.v1` and `guild.rank.change.v1` only after installing the compatible
@@ -47,7 +51,9 @@ by an otherwise authorized officer. No premium/level joining requirements are ap
 
 My Account character-row action menus open the same Leave modal. Guild cards contain no departure controls.
 The leader control is disabled with an explanation.
-The member page displays pending operations and latest stable result messages. When a previously authorized viewer
+The member page displays unresolved operations for as long as they remain pending. Terminal success/rejection
+messages appear for five minutes after the latest operation update, including across polling/page reloads; the
+durable operation history is retained. When a previously authorized viewer
 loses their last guild character, polling returns them to My Account rather than exposing the remaining roster.
 An initially unauthorized visitor is forbidden. Management remains gated by `GAME_GUILDS_ENABLED`,
 `GAME_GUILDS_MANAGEMENT_ENABLED`, `GAME_BRIDGE_ENABLED` and the advertised operation capability.

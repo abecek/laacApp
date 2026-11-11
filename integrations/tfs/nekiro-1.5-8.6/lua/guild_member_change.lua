@@ -25,10 +25,7 @@ return function(Bridge)
             result.free(row)
             local guid = tonumber(text)
             if not guid or not text:match('^[1-9][0-9]*$') or guid > 4294967295 then guid = 0 end
-            local offline = true
-            for _, player in ipairs(Game.getPlayers()) do
-                if player:getGuid() == guid then offline = false; break end
-            end
+            local offline = Bridge.characterOffline(guid)
             Bridge.query('CALL laac_bridge_guild_member_change_v1(' .. db.escapeString(commandId) .. ','
                 .. db.escapeString(config.server) .. ',' .. db.escapeString(config.profile) .. ','
                 .. string.format('%.0f',guid) .. ',' .. (offline and '1' or '0') .. ')',

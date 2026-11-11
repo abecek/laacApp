@@ -24,11 +24,13 @@ use App\Application\GameDriver\Data\GameSyncCursorData;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameGuild\Contracts\GameGuildAuthorityInterface;
 use App\Application\GameGuild\Contracts\GameGuildCreatorInterface;
+use App\Application\GameGuild\Contracts\GameGuildLifecycleReaderInterface;
 use App\Application\GameGuild\Contracts\GameGuildReaderInterface;
 use App\Application\GameGuild\Contracts\GameGuildRecruitmentEligibilityInterface;
 use App\Application\GameGuild\Contracts\GameGuildWarReaderInterface;
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
 use App\Application\GameGuild\Data\GuildCreationData;
+use App\Application\GameGuild\Data\GuildLifecycleSnapshotData;
 use App\Application\GameGuild\Data\GuildRecruitmentRequirementsData;
 use App\Domain\GameBan\Contracts\GameBanSourceInterface as Bans;
 use App\Domain\GameBan\GameBanConflictException;
@@ -60,6 +62,7 @@ use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSkillProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsGuildAuthorityInterface;
 use Laac\TfsGameDriver\Contracts\TfsGuildCreatorInterface;
+use Laac\TfsGameDriver\Contracts\TfsGuildLifecycleReaderInterface;
 use Laac\TfsGameDriver\Contracts\TfsGuildReaderInterface;
 use Laac\TfsGameDriver\Contracts\TfsGuildRecruitmentEligibilityInterface;
 use Laac\TfsGameDriver\Contracts\TfsPublicVocationPolicyInterface;
@@ -90,6 +93,7 @@ final readonly class NekiroTfsGameDriver extends Driver implements
     GameBridgeProviderInterface,
     GameGuildAuthorityInterface,
     GameGuildCreatorInterface,
+    GameGuildLifecycleReaderInterface,
     GameGuildReaderInterface,
     GameGuildRecruitmentEligibilityInterface,
     GameGuildWarReaderInterface,
@@ -122,6 +126,7 @@ final readonly class NekiroTfsGameDriver extends Driver implements
         private TfsGuildCreatorInterface $guildCreator = new NekiroGuildCreator,
         private TfsGuildAuthorityInterface $guildAuthority = new NekiroGuildAuthority,
         private TfsGuildRecruitmentEligibilityInterface $recruitmentCheck = new NekiroGuildRecruitmentEligibility,
+        private TfsGuildLifecycleReaderInterface $lifecycleReader = new NekiroGuildLifecycleReader,
     ) {
         parent::__construct(
             $configuredProfile, $container, $failureClassifier, $importReader, $identityPolicy, $accountSchema,
@@ -161,6 +166,27 @@ final readonly class NekiroTfsGameDriver extends Driver implements
     public function assertGuildRecruitmentEligible(GuildRecruitmentRequirementsData $requirements): void
     {
         $this->recruitmentCheck->assertEligible($this->readConnection(), $requirements);
+    }
+
+    /**
+     * @throws QueryException If the source observation fails.
+     * @throws RuntimeException If a complete membership cannot fit the configured bound.
+     * @throws InvalidArgumentException If the source connection is invalid.
+     * @throws PDOException If snapshot setup or commit fails.
+     * @throws Throwable If transaction lifecycle listeners fail.
+     */
+    public function readGuildLifecycle(string $guildId, int $createdAt, int $maximum): ?GuildLifecycleSnapshotData
+    {
+        return $this->lifecycleReader->read($this->readConnection(), $guildId, $createdAt, $maximum);
+    }
+
+    /**
+     * @throws QueryException If the source acknowledgement cannot be read.
+     * @throws InvalidArgumentException If the read connection is invalid.
+     */
+    public function readGuildJoinTime(string $commandId, string $payloadHash): ?int
+    {
+        return $this->lifecycleReader->joinTime($this->readConnection(), $commandId, $payloadHash);
     }
 
     /** @throws GameBridgeException If the profile's runtime SQL connection cannot be initialized. */

@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Laac\TfsGameDriver\Profiles\Nekiro\NekiroGuildAuthority;
 use Laac\TfsGameDriver\Profiles\Nekiro\NekiroGuildCreator;
+use Laac\TfsGameDriver\Profiles\Nekiro\NekiroGuildLifecycleReader;
 use Laac\TfsGameDriver\Profiles\Nekiro\NekiroGuildReader;
 use Laac\TfsGameDriver\Profiles\Nekiro\NekiroGuildRecruitmentEligibility;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -37,6 +38,7 @@ class NekiroGuildIntegrationTest extends TestCase
         });
         $schema->create('players', function (Blueprint $table): void {
             $table->id();
+            $table->string('name')->default('Source Member');
             $table->unsignedInteger('account_id');
             $table->unsignedInteger('level')->default(25);
             $table->unsignedInteger('group_id')->default(1);
@@ -68,10 +70,22 @@ class NekiroGuildIntegrationTest extends TestCase
             $table->unsignedInteger('guild_id');
             $table->primary(['player_id', 'guild_id']);
         });
+        $schema->create('guild_wars', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedInteger('guild1');
+            $table->unsignedInteger('guild2');
+            $table->unsignedInteger('status');
+            $table->unsignedBigInteger('ended')->default(0);
+        });
         foreach (['players_online' => 'player_id', 'account_bans' => 'account_id'] as $table => $field) {
-            $schema->create($table, function (Blueprint $blueprint) use ($field): void {
+            $schema->create($table, function (Blueprint $blueprint) use ($field, $table): void {
                 $blueprint->unsignedInteger($field)->primary();
                 $blueprint->unsignedBigInteger('expires_at')->default(0);
+                if ($table === 'account_bans') {
+                    $blueprint->unsignedBigInteger('banned_at')->default(0);
+                    $blueprint->unsignedInteger('banned_by')->default(0);
+                    $blueprint->string('reason')->default('');
+                }
             });
         }
         $this->source->table('accounts')->insert(['id' => 1, 'premium_ends_at' => time() + 86400]);
@@ -186,6 +200,32 @@ class NekiroGuildIntegrationTest extends TestCase
         $this->assertArrayNotHasKey(45, $roles);
         $this->assertSame([], $authority->characterRoles($this->source, '1', ['2'], $createdAt));
         $this->assertSame([], $authority->characterRoles($this->source, '1', ['1'], $createdAt + 1));
+    }
+
+    public function test_lifecycle_reader_returns_current_source_members_bans_and_exact_incarnation(): void
+    {
+        $request = $this->request();
+        $id = (new NekiroGuildCreator)->create($this->source, $request);
+        $this->source->table('accounts')->insert(['id' => 2]);
+        $this->source->table('players')->insert(['id' => 50, 'account_id' => 2, 'level' => 99]);
+        $vice = $this->source->table('guild_ranks')->where('guild_id', $id)->where('level', 2)->value('id');
+        $this->source->table('guild_membership')->insert(['player_id' => 50, 'guild_id' => $id,
+            'rank_id' => $vice, 'nick' => '']);
+        $this->source->table('account_bans')->insert(['account_id' => 1, 'expires_at' => 0,
+            'banned_at' => 100, 'banned_by' => 50, 'reason' => 'Permanent']);
+        $reader = new NekiroGuildLifecycleReader;
+        $snapshot = $reader->read($this->source, $id, $request->createdAt, 100);
+        $this->assertNotNull($snapshot);
+        $this->assertCount(2, $snapshot->members);
+        $this->assertSame('42', $snapshot->owner);
+        $this->assertFalse($snapshot->member('42')['eligible']);
+        $this->assertTrue($snapshot->member('50')['eligible']);
+        $this->assertSame(99, $snapshot->member('50')['level']);
+        $this->assertSame(['started' => '100', 'moderator' => '50', 'reason_hash' => hash('sha256', 'Permanent')],
+            $snapshot->permanentBan);
+        $this->assertNull($reader->read($this->source, $id, $request->createdAt + 1, 100));
+        $this->expectException(RuntimeException::class);
+        $reader->read($this->source, $id, $request->createdAt, 1);
     }
 
     #[DataProvider('recruitmentConditions')]

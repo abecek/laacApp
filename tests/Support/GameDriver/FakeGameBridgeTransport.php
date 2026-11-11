@@ -65,7 +65,8 @@ final class FakeGameBridgeTransport implements GameBridgeTransportInterface
     public function status(string $server): array
     {
         return ['profile' => 'test', 'protocol' => 1, 'capabilities' => ['guild.join.v1', 'bridge.ping.v1',
-            'guild.leave.v1', 'guild.kick.v1', 'guild.rank.change.v1'],
+            'guild.leave.v1', 'guild.kick.v1', 'guild.rank.change.v1', 'guild.leadership.v1',
+            'guild.dissolve.v1', 'guild.lifecycle.admin.v1'],
             'checkedAt' => time() - ($this->stale ? 1000 : 0)];
     }
 }

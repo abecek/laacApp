@@ -116,7 +116,7 @@
                             <p class="whitespace-pre-line wrap-anywhere text-stone-200">{{ $request->message }}</p>
                         @endif
                     </div>
-                    @if ($request->state === 'pending')
+                    @if ($request->state === 'pending' && in_array($request->guild_id, $liveRequestGuildIds, true))
                         @if ($request->kind === 'invitation' && config('game-bridge.enabled'))
                             <x-forms.primary-button type="button" wire:click="accept({{ $request->id }})"
                                 wire:loading.attr="disabled">{{ __('Accept invitation') }}</x-forms.primary-button>

@@ -14,5 +14,6 @@ final readonly class PublicGuildMemberData
         public string $title,
         public ?string $publicUrl = null,
         public ?bool $online = null,
+        public bool $banned = false,
     ) {}
 }

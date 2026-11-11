@@ -38,6 +38,7 @@
             </div>
         </form>
         <livewire:public.game-guild.guild-avatar-form :guild-id="$guild->id" />
+        <livewire:public.game-guild.guild-lifecycle-form :guild-id="$guild->id" />
     @endif
     <a class="inline-flex min-h-11 items-center text-sm font-medium text-amber-300 transition hover:text-amber-200"
         href="{{ public_route('guilds.show', ['guildId' => $guild->id]) }}">{{ __('Back') }}</a>

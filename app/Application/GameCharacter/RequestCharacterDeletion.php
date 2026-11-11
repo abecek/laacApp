@@ -73,6 +73,13 @@ final readonly class RequestCharacterDeletion
             User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             [, $currentLink, $current, $fresh] = $this->access->resolve($user, $character->id);
             $current = GameCharacter::query()->lockForUpdate()->findOrFail($current->id);
+            if ($this->database->connection('app')->table('guild_character_reservations')
+                ->where($current->only(['server_key', 'driver_key', 'driver_profile']))
+                ->where('character_id', $current->external_character_id)->exists()) {
+                throw ValidationException::withMessages([
+                    'deletion' => __('A guild operation is already in progress for this character.'),
+                ]);
+            }
             $this->assertUnchanged($user, $fresh, $link, $currentLink, $current);
             $deletion = GameCharacterDeletion::query()->create([
                 ...$current->only(['server_key', 'driver_key', 'driver_profile', 'external_character_id',
@@ -81,7 +88,7 @@ final readonly class RequestCharacterDeletion
                 'user_id' => $user->id, 'link_id' => $link->id, 'character_name' => $current->name,
                 'account_name' => $user->nickname, 'recipient_email' => $user->email,
                 'source_fingerprint' => $fingerprint, 'marker' => $marker,
-                'state' => 'marking', 'due_at' => now('UTC')->addDays($this->configuration->days()),
+                'state' => 'marking', 'due_at' => now('UTC')->addHours($this->configuration->hours()),
             ]);
             $current->forceFill(['deletion_pending' => true])->save();
 

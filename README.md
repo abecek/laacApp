@@ -63,7 +63,9 @@ pages, offline-founder creation, local recruitment/presentation and admin modera
 [Lua/SQL game bridge](integrations/tfs/README.md) supports confirmed offline guild admission, leaving/removal and
 member/vice-leader rank changes without core changes. See [member management](docs/guild-member-management.md).
 See the [recruitment lifecycle](docs/guild-recruitment-lifecycle.md) for invitation/application rules and recovery.
-Live changes, rank-definition edits, leadership transfer, guild deletion and war writes remain blocked.
+Offline leadership transfer, permanent-ban succession and delayed dissolution use profile-owned bridge handlers;
+see [leadership and dissolution](docs/guild-leadership-and-deletion.md). Live changes, rank-definition edits and
+war writes remain blocked.
 
 The project currently uses Laravel 12.x, PHP 8.4 in the local container, Livewire 4, and Filament 5. Laravel 12 remains
 the selected baseline because the quality-tool dependency set is not yet compatible with Laravel 13's Symfony 8 chain.

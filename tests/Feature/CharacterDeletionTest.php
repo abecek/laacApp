@@ -446,10 +446,10 @@ class CharacterDeletionTest extends TestCase
 
     public function test_delay_configuration_is_snapshotted_and_repeated_requests_do_not_move_the_deadline(): void
     {
-        config()->set('game-character-deletion.delay_days', 14);
+        config()->set('game-character-deletion.delay_hours', 1);
         $request = $this->request();
-        $this->assertSame(14, (int) now()->diffInDays($request->due_at));
-        config()->set('game-character-deletion.delay_days', 2);
+        $this->assertSame(3600, $request->due_at->timestamp - now()->timestamp);
+        config()->set('game-character-deletion.delay_hours', 48);
         $this->expectException(ValidationException::class);
         try {
             $this->request();
@@ -457,6 +457,23 @@ class CharacterDeletionTest extends TestCase
             $this->assertDatabaseCount('game_character_deletions', 1);
             $this->assertSame($request->due_at->toAtomString(), $request->refresh()->due_at->toAtomString());
         }
+    }
+
+    public function test_one_hour_delay_does_not_purge_early_and_completes_when_due(): void
+    {
+        $this->freezeTime();
+        config()->set('game-character-deletion.delay_hours', 1);
+        $this->actingAs($this->user)->get('/account/characters/'.$this->character->id.'/delete')
+            ->assertOk()->assertSee('Permanent deletion is scheduled after 1 h.');
+        $request = $this->request();
+        $this->travel(59)->minutes();
+        app(ProcessCharacterDeletion::class)->process($request->id);
+        $this->assertSame('pending', $request->refresh()->state);
+        $this->assertTrue($this->source->table('players')->where('id', 42)->exists());
+        $this->travel(2)->minutes();
+        app(ProcessCharacterDeletion::class)->process($request->id);
+        $this->assertSame('completed', $request->refresh()->state);
+        $this->assertFalse($this->source->table('players')->where('id', 42)->exists());
     }
 
     public function test_processor_command_dispatches_both_events_and_finishes_previously_authorized_requests(): void

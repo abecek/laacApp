@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\GameGuild;
 
+use App\Application\GameBan\ReadPublicGameBan;
 use App\Application\GameCharacter\PublicCharacterEligibility;
 use App\Application\GameCharacter\ReadPublicOnlineSnapshot;
 use App\Application\GameGuild\Data\PublicGuildMemberData;
@@ -29,12 +30,14 @@ final readonly class GuildQueries
         private GuildConfiguration $configuration,
         private PublicCharacterEligibility $characters,
         private ReadPublicOnlineSnapshot $online,
+        private ReadPublicGameBan $bans,
     ) {}
 
     /** @return Builder<GameGuild> */
     public function guilds(): Builder
     {
-        return GameGuild::query()->where($this->configuration->scope())->whereNull('source_missing_at');
+        return GameGuild::query()->where($this->configuration->scope())->whereNull('source_missing_at')
+            ->whereNull('deleted_at');
     }
 
     /** Count all current source memberships, including members not yet imported or hidden from public lists. */
@@ -103,13 +106,14 @@ final readonly class GuildQueries
             ->where('guild_id', $guild->external_id)->whereNull('source_missing_at')
             ->whereIn('external_id', $rankIds)->get()->keyBy('external_id');
         $statuses = $this->online->statuses($members->getCollection()->pluck('external_character_id')->all());
+        $bans = $this->bans->forCharacters($members->getCollection());
         $names = $this->characters->queryForServer($guild->server_key)
             ->whereIn('name_normalized', $members->getCollection()->pluck('name_normalized'))
             ->select('game_characters.name_normalized')->selectRaw('COUNT(*) as total')
             ->groupBy('game_characters.name_normalized')->pluck('total', 'name_normalized');
 
         return $members->through(static function (GameCharacter $character) use (
-            $memberships, $ranks, $statuses, $names,
+            $memberships, $ranks, $statuses, $names, $bans,
         ): PublicGuildMemberData {
             $membership = $memberships->get($character->external_character_id);
             $rank = $ranks->get($membership?->data['rank_id']);
@@ -118,7 +122,8 @@ final readonly class GuildQueries
                 (string) ($rank?->data['name'] ?? ''), (string) ($membership?->data['nick'] ?? ''),
                 (int) $names->get($character->name_normalized, 0) === 1
                     ? public_route('characters.show', ['characterName' => $character->name]) : null,
-                $statuses[$character->external_character_id] ?? ($statuses === null ? null : false));
+                $statuses[$character->external_character_id] ?? ($statuses === null ? null : false),
+                $bans[$character->external_account_id] ?? false);
         });
     }
 

@@ -24,6 +24,7 @@ these installers there. Repository paths below are relative to the LAAC reposito
 | `integrations/tfs/nekiro-1.5-8.6/sql/002_guild_join.sql` | `data/laac-bridge/sql/002_guild_join.sql` |
 | `integrations/tfs/sql/003_ping.sql` | `data/laac-bridge/sql/003_ping.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/004_guild_member_change.sql` | `data/laac-bridge/sql/004_guild_member_change.sql` |
+| `integrations/tfs/nekiro-1.5-8.6/sql/005_guild_lifecycle.sql` | `data/laac-bridge/sql/005_guild_lifecycle.sql` |
 
 Use an installation administrator with CREATE TABLE and CREATE ROUTINE privileges. Replace `GAME_DB_HOST`,
 `INSTALLER` and `GAME_DB_NAME` below. Select the **TFS game database**, not LAAC's database, explicitly with `-D`;
@@ -32,7 +33,7 @@ prompts for it rather than saving the password in shell history.
 
 ### New bridge installation
 
-Starting in the **TFS root directory**, run all four installers in order:
+Starting in the **TFS root directory**, run all five installers in order:
 
 ```bash
 cd data/laac-bridge/sql
@@ -40,11 +41,13 @@ mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 002_guild_join.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 003_ping.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 004_guild_member_change.sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 005_guild_lifecycle.sql
 ```
 
 `001` creates the generic queue/status tables; `002` installs `laac_bridge_guild_join_v1`; `003` installs
-`laac_bridge_ping_v1`; `004` installs `laac_bridge_guild_member_change_v1` for Leave, Kick and rank changes.
-The generic installers are shared, but `002` and `004` are **Nekiro-specific**: other profiles need compatible
+`laac_bridge_ping_v1`; `004` installs `laac_bridge_guild_member_change_v1` for Leave, Kick and rank changes;
+`005` installs `laac_bridge_guild_lifecycle_v1` for leadership transfer/succession and dissolution.
+The generic installers are shared, but `002`, `004` and `005` are **Nekiro-specific**: other profiles need compatible
 handlers rather than blindly installing these procedures.
 
 Procedure installers deliberately use CREATE PROCEDURE without dropping an existing version. Do not rerun the
@@ -55,6 +58,41 @@ The TFS database user needs EXECUTE on the installed procedures and their source
 management this includes SELECT on predicate tables (including `guild_wars`), UPDATE/DELETE on `guild_membership`
 and SELECT/UPDATE on `laac_bridge_commands`. Procedures use SQL SECURITY INVOKER, not elevated definer permissions.
 Preserve normal gameplay grants; do not grant procedure execution or command-result writes to LAAC's runtime user.
+
+Lifecycle handling additionally needs TFS EXECUTE on `laac_bridge_guild_lifecycle_v1`, SELECT on all required predicate
+tables, UPDATE on `guilds`/`guild_membership`, and DELETE on `guilds`, `guild_ranks`, `guild_membership`, `guild_invites`.
+Its required nine source/queue tables must be InnoDB; `players_online` can keep its normal MEMORY engine.
+
+### Existing installation: enable lifecycle operations
+
+After a source backup, copy only the missing installer and execute it in the selected game database:
+
+```bash
+cd data/laac-bridge/sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 005_guild_lifecycle.sql
+```
+
+Do not rerun/drop existing procedures. Install the matching Lua files together in the **TFS root**:
+
+| Repository file | TFS destination |
+| --- | --- |
+| `integrations/tfs/lua/bridge.lua` | `data/laac-bridge/bridge.lua` |
+| `integrations/tfs/lua/ping.lua` | `data/laac-bridge/ping.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/online.lua` | `data/laac-bridge/online.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/guild_join.lua` | `data/laac-bridge/guild_join.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/guild_member_change.lua` | `data/laac-bridge/guild_member_change.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/guild_lifecycle.lua` | `data/laac-bridge/guild_lifecycle.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/bridge-settings.lua` | `data/laac-bridge/bridge-settings.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/laac_bridge.lua` | `data/globalevents/scripts/laac_bridge.lua` |
+
+Preserve operator values in settings. `online.lua` must load before all three guild handlers. Review
+`allow_admin_guild_ops=true`: this explicitly trusts authorized LAAC admins to choose an eligible ordinary member
+as successor or schedule dissolution. Setting it false removes only `guild.lifecycle.admin.v1`; normal leader/system
+operations remain available. Reload GlobalEvents/restart the server, then check capabilities in System Status:
+`guild.leadership.v1`, `guild.dissolve.v1`, and optionally `guild.lifecycle.admin.v1`, alongside existing handlers.
+Run LAAC migrations and `bin/artisan db:seed --class=AdminPermissionSeeder`; keep its scheduler running.
+No source SQL installer runs automatically from LAAC. Functional/recovery rules are in
+[leadership and dissolution](../../docs/guild-leadership-and-deletion.md).
 
 ## Protocol and trust boundary
 
@@ -98,7 +136,8 @@ Procedures must not emit result sets: use `SELECT ... INTO` internally and persi
 Do not silently change an existing operation's meaning or protocol schema. Upgrade compatible consumers before
 publishers. Never drop/replace a running procedure with commands in flight; disable publishing and drain/reconcile
 the queue first. Offline Leave/Kick and member/vice-leader rank assignments use the profile's member-change handler.
-Rank-definition edits, live changes, leadership transfer, war writes and guild deletion are **not implemented**.
+Offline leadership/succession/dissolution use separate versioned handlers. Rank-definition edits, live changes and
+war writes are **not implemented**.
 
 ## Operation and recovery
 
@@ -148,7 +187,7 @@ The engine's native SQL/script loader errors may still use its own format; Lua c
 A false queue read also means an empty queue in the engine API, so it is not treated as an error on every tick.
 Handler exceptions are isolated per command; an unexpected dispatcher exception is caught at the GlobalEvent boundary
 and the next tick can retry. Errors while initially loading a missing Lua/settings file still use TFS's loader log.
-Deploy the updated `bridge.lua`, `ping.lua`, `guild_join.lua` and `laac_bridge.lua` together, then reload GlobalEvents.
+Deploy matching dispatcher, entry script, shared helpers and profile handlers together, then reload GlobalEvents.
 Install `guild_member_change.lua` with `004_guild_member_change.sql` for offline member changes; never advertise an
 operation before installing its atomic source handler. Use the SQL installation commands above;
 [member management](../../docs/guild-member-management.md) describes application behavior and recovery, not installation.
@@ -159,6 +198,8 @@ operation before installing its atomic source handler. Use the SQL installation 
 docker compose exec -e LAAC_TEST_MARIADB_BRIDGE=1 php-fpm php artisan test tests/Feature/GameBridgeMariaDbTest.php
 bin/artisan test tests/Feature/GuildAdmissionBridgeTest.php
 lua5.1 tests/Integration/TfsBridge/consumer.test.lua
+lua5.1 tests/Integration/TfsBridge/lifecycle.test.lua
+docker compose exec -e LAAC_TEST_MARIADB_BRIDGE=1 php-fpm php artisan test tests/Feature/GuildLifecycleMariaDbTest.php
 ```
 
 The MariaDB test creates/drops only its own randomly named disposable database. It never installs anything into the

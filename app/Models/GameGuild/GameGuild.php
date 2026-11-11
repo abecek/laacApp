@@ -21,6 +21,9 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property string $name_normalized
  * @property string $leader_id
+ * @property Carbon|null $deleted_at
+ * @property Carbon|null $lifecycle_checked_at
+ * @property bool $leadership_attention
  * @property int $source_created_at
  * @property string|null $description
  * @property string|null $short_description
@@ -88,6 +91,7 @@ final class GameGuild extends Model
     protected function casts(): array
     {
         return ['data' => 'array', 'source_missing_at' => 'datetime', 'observed_at' => 'datetime',
+            'deleted_at' => 'datetime', 'lifecycle_checked_at' => 'datetime', 'leadership_attention' => 'boolean',
             'minimum_level' => 'integer', 'premium_required' => 'boolean', 'source_created_at' => 'integer'];
     }
 }

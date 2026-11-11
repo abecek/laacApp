@@ -49,6 +49,7 @@ final readonly class ManageGuildRecruitment
         private GuildRecruitmentLocks $locks,
         private GuildCharacterReservations $reservations,
         private VerifyGuildRecruitmentRequirements $requirements,
+        private GuildLifecycleGuard $lifecycle,
     ) {}
 
     /**
@@ -212,6 +213,7 @@ final readonly class ManageGuildRecruitment
      */
     private function validGuild(GameGuild $guild): void
     {
+        $this->lifecycle->mutable($guild);
         if (! $this->configuration->enabled('management_enabled') || $guild->source_missing_at !== null
             || $guild->only(array_keys($this->configuration->scope())) !== $this->configuration->scope()) {
             throw new GuildActionRejectedException('The guild is unavailable.');

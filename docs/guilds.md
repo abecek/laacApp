@@ -255,7 +255,10 @@ Public catalog/profile and My Account cards use a shared 128px avatar frame with
 Previously uploaded smaller avatars remain readable; upload a 128px replacement for full-resolution display.
 Guild creation is linked from My Account only. The owned-character table includes current guild links, read in batches
 from local projections. Public guild member status means online/offline from a fresh compatible online snapshot;
-a dash means no current observation, never an account restriction or guild role.
+**Status unavailable** with an accessible tooltip means a missing/stale online observation, not confirmed offline.
+A **Banned** badge beside the character name uses fresh local game-account ban observations and respects
+`GAME_ACCOUNT_BANS_PUBLIC_BADGE`. Ban lookups are batched per page; no per-member source queries or private ban
+reasons are exposed. Online state and bans are independent: a ban does not kick an already-online character.
 The Members counter includes every current source membership, including unimported/hidden characters; the public
 member list still applies character visibility rules. Recruitment belongs to the guild facts, not its description.
 Guild profile Back uses the shared same-origin GET resolver, preserves list filters and falls back to the catalog
@@ -279,8 +282,8 @@ Historical guild names remain visible even if their guild no longer exists. No g
 the bounded `player_deaths` table. Pending source wars are not a durable negotiation store: this Nekiro startup
 removes status-0 rows.
 
-**Important: declaring/ending wars, editing rank definitions, transferring leadership, live member changes and
-guild deletion remain blocked.** Setting `GAME_GUILD_WARS_WRITES_ENABLED=true` does not
+**Important: declaring/ending wars, editing rank definitions and live member changes remain blocked.**
+Setting `GAME_GUILD_WARS_WRITES_ENABLED=true` does not
 bypass that boundary. No endpoint performs these SQL writes or advertises them as applied.
 
 The game server keeps guild/rank/war information in the memory of logged-in players and shared guild objects.
@@ -294,13 +297,18 @@ member/vice-leader rank assignments without core changes. Each handler records m
 CALL; synchronous Lua checks actual target offline state. See [member management](guild-member-management.md) for
 permissions, private UI, reservations/reconciliation and limitations of cached counts and missing join generations.
 
-## Administration and deferred deletion
+Offline leadership transfer, permanent-ban succession and delayed dissolution use dedicated handlers; see
+[leadership and dissolution](guild-leadership-and-deletion.md). Transfer checks both changing characters offline;
+dissolution checks all members offline. Neither operation refreshes online-player caches or patches the core.
+
+## Administration and dissolution
 
 Under **Users**, **Guilds** provides source-aware listing/view, current members/ranks, recruitment and operation
 journals. Admins can edit local presentation/recruitment settings with an audit reason and moderate pending
 requests. **Guild Wars** provides read-only wars, recorded scores and paginated kill history. **Guild Operations**
 exposes all local intents, including unknown creations. Permission keys are `game.guilds.view`,
-`game.guilds.manage`, `game.guilds.recruitment.manage` and `game.guild_wars.view`.
+`game.guilds.manage`, `game.guilds.recruitment.manage` and `game.guild_wars.view`. Dedicated lifecycle actions use
+`game.guilds.leadership.manage` and `game.guilds.delete`, always with a mandatory admin reason.
 
 The guild listing exposes View/Edit only; avatar moderation remains on the guild detail page. Both operation
 journals show account nicknames instead of actor IDs and link existing actors to permission-controlled public-user/admin
@@ -310,12 +318,14 @@ and browser clipboard rejection have separate feedback. Guild menu entries follo
 and avatar operations capture their resulting data; transitions also retain previous state. Settings already record
 before/after snapshots. Older sparse payloads remain unchanged rather than inventing historical values.
 
-Guild deletion is deliberately reserved for the next minor milestone: no destructive action, bulk delete or public
-delete endpoint exists. Missing source rows are retained, application/audit records are preserved, and private
-image metadata is separated from source projections. The deletion workflow must account for members, invitations,
-active wars, cached engine state, history retention and avatar cleanup before writes are enabled.
+The detail page exposes permission-controlled transfer, delayed dissolution and cancellation actions, not raw or
+bulk model deletion. Deleted source identities remain archived and non-public; audit and private media remain
+retained. Pending state, due dates and leadership attention are visible to authorized administrators.
 
 ## Functional checks
+
+Use the additional [leadership/dissolution scenarios](guild-leadership-and-deletion.md#functional-checks) for
+succession, permanent bans, delayed deletion, external disappearance and ambiguous outcomes.
 
 The opt-in migration regression check runs the complete guild DDL and rollback in its own disposable MariaDB database,
 with strict zero-date rejection and legacy timestamp-default behavior. It never migrates the operator's app database:
@@ -352,4 +362,4 @@ Connection overrides are `LAAC_GUILDS_MARIADB_HOST`, `LAAC_GUILDS_MARIADB_USER` 
 8. Check war pagination, both sides' kills, zero scores, ties, active-vs-ended outcome, source event corrections and
    source failure retention. Declaring/ending wars must remain unavailable.
 9. Verify admin permissions, audited edit/reject/avatar actions, source-missing rows and unknown global intents.
-   No admin or public guild deletion action should exist yet.
+   Verify that lifecycle actions require dedicated permission, reason and compatible source capability.

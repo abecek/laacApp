@@ -75,6 +75,29 @@ class GuildMigrationMariaDbTest extends TestCase
             $lifecycle->down();
             $this->assertFalse($schema->hasColumn('guild_recruitment_requests', 'superseded_reason'));
             $this->assertSame('99', $connection->table('guild_recruitment_requests')->value('character_id'));
+            $schema->create('game_bridge_operations', function (Blueprint $table): void {
+                $table->char('id', 26)->primary();
+            });
+            $members = require database_path('migrations/2026_11_14_000001_create_guild_member_operations.php');
+            $members->up();
+            $leadership = require database_path('migrations/2026_11_15_000001_create_guild_lifecycle_operations.php');
+            $leadership->up();
+            $this->assertTrue($schema->hasTable('guild_lifecycle_operations'));
+            $this->assertTrue($schema->hasColumn('game_guilds', 'deleted_at'));
+            $this->assertTrue($schema->hasColumn('game_guild_memberships', 'joined_at'));
+            $commandId = str_repeat('A', 26);
+            $connection->table('game_bridge_operations')->insert(['id' => $commandId]);
+            foreach (['42', '43'] as $characterId) {
+                $connection->table('guild_character_reservations')->insert([
+                    'server_key' => 'primary', 'driver_key' => 'tfs', 'driver_profile' => 'nekiro-1.5-8.6',
+                    'character_id' => $characterId, 'bridge_operation_id' => $commandId]);
+            }
+            $this->assertSame(2, $connection->table('guild_character_reservations')->count());
+            $connection->table('guild_character_reservations')->where('character_id', '43')->delete();
+            $leadership->down();
+            $this->assertFalse($schema->hasTable('guild_lifecycle_operations'));
+            $this->assertFalse($schema->hasColumn('game_guilds', 'deleted_at'));
+            $members->down();
             $migration->down();
             $this->assertFalse($schema->hasTable('game_guilds'));
             $this->assertFalse($schema->hasTable('guild_operations'));

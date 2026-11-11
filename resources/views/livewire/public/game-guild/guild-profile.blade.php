@@ -1,4 +1,13 @@
 <div class="min-w-0 space-y-6">
+    @if ($guild->leadership_attention && $role !== 'outsider')
+        <aside role="status" class="space-y-3 rounded-lg border border-amber-700/50 bg-amber-950/20 p-4 text-amber-200">
+            <p>{{ __('This guild needs help restoring active leadership. Please contact the administration.') }}</p>
+            <a class="inline-flex min-h-11 items-center font-semibold hover:text-amber-100"
+                href="{{ public_route('account.support.create', ['template' => 'guild-leadership', 'context' => $guild->id]) }}">
+                {{ __('Contact support') }}
+            </a>
+        </aside>
+    @endif
     <header class="rounded-lg border border-amber-500/25 bg-stone-950/40 p-5">
         <h2 class="mb-4 text-2xl font-bold wrap-anywhere text-amber-100">{{ $guild->name }}</h2>
         <div class="mb-5 flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:justify-between">
@@ -69,12 +78,46 @@
                                 @else
                                     {{ $member->name }}
                                 @endif
+                                @if ($member->banned)
+                                    <span class="ml-2 inline-flex rounded border border-red-500/50 bg-red-950/40
+                                        px-2 py-0.5 text-xs font-semibold text-red-200">{{ __('Banned') }}</span>
+                                @endif
                                 <span class="block text-xs wrap-anywhere text-stone-400">{{ $member->title }}</span>
                             </td>
                             <td class="p-3 wrap-anywhere">{{ $member->vocation }}</td>
                             <td class="p-3 tabular-nums">{{ $member->level }}</td>
                             <td class="p-3 text-xs">
-                                {{ $member->online === null ? '—' : ($member->online ? __('Online') : __('Offline')) }}
+                                @if ($member->online === null)
+                                    <span class="relative inline-block" x-data="{ showStatusHelp: false }"
+                                        x-on:click.outside="showStatusHelp = false"
+                                        x-on:scroll.window.capture="showStatusHelp = false"
+                                        x-on:mouseenter="showStatusHelp = true" x-on:mouseleave="showStatusHelp = false"
+                                        x-on:focusin="showStatusHelp = true" x-on:focusout="showStatusHelp = false"
+                                        x-on:keydown.escape.stop="showStatusHelp = false">
+                                        <button type="button" x-ref="statusTrigger"
+                                            class="min-h-11 text-left text-stone-400"
+                                            x-on:click="showStatusHelp = !showStatusHelp"
+                                            aria-describedby="member-status-{{ $loop->index }}">
+                                            {{ __('Status unavailable') }}
+                                        </button>
+                                        <span id="member-status-{{ $loop->index }}" role="tooltip" x-cloak
+                                            x-show="showStatusHelp"
+                                            x-bind:style="'top:' + Math.max(8, Math.min(window.innerHeight - 120,
+                                                $refs.statusTrigger.getBoundingClientRect().bottom + 8)) + 'px;left:'
+                                                + Math.max(8, Math.min(window.innerWidth - 232,
+                                                $refs.statusTrigger.getBoundingClientRect().left)) + 'px'"
+                                            class="fixed z-50
+                                                w-56 rounded border border-stone-600 bg-stone-950 p-3
+                                                text-xs text-stone-200 shadow-lg">
+                                            {{ __('Online information is missing or outdated. This does not mean the character is offline.') }}
+                                        </span>
+                                    </span>
+                                @else
+                                    <span @class(['font-semibold', 'text-emerald-300' => $member->online,
+                                        'text-stone-400' => !$member->online])>
+                                        {{ $member->online ? __('Online') : __('Offline') }}
+                                    </span>
+                                @endif
                             </td>
                         </tr>
                     @empty

@@ -352,6 +352,9 @@ and TFS clocks synchronized; a wrong clock changes expiry and freshness decision
 
 ## TODO — engine-side online ban enforcement
 
+The cross-context implementation plan is [10.2.7.4 — Online Session Enforcement](milestone-10-2-7-4-plan.md).
+It extends the existing command bus rather than introducing a second transport; the behavior below remains pending.
+
 Not implemented: disconnect characters already online when their account is banned through LAAC. A database write
 alone cannot invoke `Game` operations inside the running server. The TSQP status protocol is read-only and must
 not be repurposed into a remote administration channel.

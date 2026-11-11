@@ -118,7 +118,7 @@ final readonly class ManageGuildSettings
         $this->database->connection('app')->transaction(function () use ($guild, $input, $userId,
             $adminId, $reason): void {
             $current = GameGuild::query()->whereKey($guild->id)->lockForUpdate()->firstOrFail();
-            abort_unless($current->source_missing_at === null
+            abort_unless($current->source_missing_at === null && $current->deleted_at === null
                 && $current->only(array_keys($this->configuration->scope())) === $this->configuration->scope(), 409);
             $before = $current->only(array_keys($input));
             $current->update($input);

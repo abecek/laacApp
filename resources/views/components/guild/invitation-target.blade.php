@@ -1,7 +1,7 @@
 @props(['guild' => null, 'character' => null])
 
 <span class="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-    @if ($guild && $guild->source_missing_at === null)
+    @if ($guild && $guild->source_missing_at === null && $guild->deleted_at === null)
         <a class="font-semibold wrap-anywhere text-amber-200 hover:text-amber-100"
             href="{{ public_route('guilds.show', ['guildId' => $guild->id]) }}">{{ $guild->name }}</a>
     @elseif ($guild)

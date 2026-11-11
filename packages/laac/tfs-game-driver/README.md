@@ -208,5 +208,12 @@ Nekiro implements `GameBridgeProviderInterface` with a generic SQL transport. Op
 [Lua/SQL handlers](../../../integrations/tfs/README.md) supply offline guild admission through one atomic idempotent
 CALL and durable acknowledgement, without core changes. `004_guild_member_change.sql` and its profile Lua handler
 also support offline Leave/Kick and member/vice-leader rank assignments with source role, expected-state and war
-guards. Snapshots remain independent of bridge setup. Live changes, definition edits, leadership transfer, war writes
-and guild deletion stay unavailable. See [member management](../../../docs/guild-member-management.md).
+guards. Snapshots remain independent of bridge setup. Live changes, definition edits and war writes stay unavailable.
+See [member management](../../../docs/guild-member-management.md).
+
+`GameGuildLifecycleReaderInterface` delegates complete current source/member/ban observations and acknowledged
+join times through injectable package `TfsGuildLifecycleReaderInterface`. Nekiro's lifecycle adapter never invents
+membership dates for old imports. `005_guild_lifecycle.sql`, `online.lua` and `guild_lifecycle.lua` support offline
+leadership transfer, permanent-ban succession and delayed dissolution; the shared online helper is also required
+by admission/member handlers. Admin intervention is an explicit source-side capability opt-in. See
+[installation](../../../integrations/tfs/README.md) and [lifecycle rules](../../../docs/guild-leadership-and-deletion.md).

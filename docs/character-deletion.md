@@ -11,10 +11,12 @@ bin/npm run build
 ```
 
 `config/game-character-deletion.php` controls new requests (`GAME_CHARACTER_DELETION_ENABLED`, default true),
-`delay_days` (`GAME_CHARACTER_DELETION_DELAY_DAYS`, default 7, range 1–365), `requests_per_minute` (3),
+`delay_hours` (`GAME_CHARACTER_DELETION_DELAY_HOURS`, default 168 hours / 7 days, range 1–8760), `requests_per_minute` (3),
 `batch_size` (100) and `schedule` (every minute). Change the environment value and refresh configuration cache;
 existing requests retain their recorded deadline.
-Refresh cached configuration after edits. The deadline is copied into each request; changing the delay never moves
+Set `GAME_CHARACTER_DELETION_DELAY_HOURS=1` for a one-hour delay. The old `GAME_CHARACTER_DELETION_DELAY_DAYS`
+key is no longer read; replace it with the hours key. Restart long-running scheduler processes after refreshing
+cached configuration. The deadline is copied into each request; changing the delay never moves
 existing deadlines. Disabling new requests does not abandon already-authorized requests: the worker still processes
 them. Pause the scheduler/command explicitly during source rollback or maintenance.
 
@@ -69,6 +71,10 @@ Required guard tables are `players_online`, `guilds.ownerid`, `houses.owner`, `a
 > [!IMPORTANT]
 > In the verified TFS schema, deleting a penalty issuer can cascade-delete active bans and their history, and deleting
 > a guild owner can cascade-delete the guild. Those dependencies block deletion. Do not bypass these checks manually.
+
+A guild leader must [transfer leadership or dissolve the guild](guild-leadership-and-deletion.md) before requesting
+character deletion. The source guard applies at both initial scheduling and final purge; shared guild-command
+reservations also prevent overlapping portal operations on the same character.
 > The source must use verified InnoDB transactions, foreign keys and cleanup triggers. The runtime login needs SELECT
 > on source identity/guard tables plus narrowly scoped UPDATE/DELETE on `players`; existing SELECT/INSERT creation
 > grants alone are not sufficient. Review custom tables and their FK/cleanup behavior before enabling deletion.

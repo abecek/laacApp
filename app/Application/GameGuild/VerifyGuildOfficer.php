@@ -64,6 +64,7 @@ final readonly class VerifyGuildOfficer
         $this->access->user($actor);
         $scope = $this->configuration->scope();
         if ($guild->only(array_keys($scope)) !== $scope || $guild->source_missing_at !== null
+            || $guild->deleted_at !== null
             || ! $this->configuration->enabled('management_enabled')) {
             throw new AuthorizationException;
         }

@@ -16,7 +16,7 @@ Back up image metadata and private files together. See [Character images](charac
 
 ## Delayed character deletion
 
-Review `GAME_CHARACTER_DELETION_DELAY_DAYS` (7-day default) and `GAME_CHARACTER_DELETION_ENABLED` (true by default).
+Review `GAME_CHARACTER_DELETION_DELAY_HOURS` (168-hour / 7-day default) and `GAME_CHARACTER_DELETION_ENABLED` (true by default).
 They feed `config/game-character-deletion.php`. Scheduler runs
 `game:characters:process-deletions` every minute; it performs real due deletions and dispatches durable mail jobs.
 Keep a supervised default queue worker running. Verify source InnoDB/FKs/triggers and runtime SELECT/UPDATE/DELETE
@@ -667,7 +667,12 @@ the bridge installation instructions. Verify the ping, admission and member-chan
 `GAME_BRIDGE_COMMAND_TTL_SECONDS=120` and `GAME_BRIDGE_STALE_AFTER_SECONDS=15` bound command/heartbeat validity.
 Keep Scheduler running for ten-second reconciliation; no queue worker is required. System Status has an explicit
 bridge probe, and System / Game Bridge Operations shows its read-only journal. Live membership/war writes remain blocked.
-Guild deletion remains deferred. Rebuild configuration/route caches and restart long-running scheduler/workers after
+Offline leadership transfer, succession and dissolution require the matching bridge SQL/Lua handlers; installation
+commands and source grants are in the [bridge guide](../integrations/tfs/README.md).
+`GAME_GUILDS_LIFECYCLE_ENABLED=true` enables the minute lifecycle scan; `GAME_GUILDS_DELETION_DELAY_HOURS=24` sets
+the default dissolution delay. Seed current admin permissions and review source `allow_admin_guild_ops` explicitly.
+See [lifecycle operations](guild-leadership-and-deletion.md) for maintenance/restore limitations.
+Rebuild configuration/route caches and restart long-running scheduler/workers after
 deployment as usual; no guild mail queue is required by this workflow.
 
 Member changes require EXECUTE on the installed source procedure, UPDATE/DELETE on guild_membership and SELECT

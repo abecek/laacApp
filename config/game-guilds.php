@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'lifecycle_enabled' => env('GAME_GUILDS_LIFECYCLE_ENABLED', true),
+    'deletion_delay_hours' => env('GAME_GUILDS_DELETION_DELAY_HOURS', 24),
     'enabled' => env('GAME_GUILDS_ENABLED', true),
     'creation_enabled' => env('GAME_GUILDS_CREATION_ENABLED', true),
     'management_enabled' => env('GAME_GUILDS_MANAGEMENT_ENABLED', true),

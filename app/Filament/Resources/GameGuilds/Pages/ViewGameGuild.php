@@ -6,6 +6,7 @@ namespace App\Filament\Resources\GameGuilds\Pages;
 
 use App\Filament\Resources\GameGuilds\GameGuildResource;
 use App\Filament\Resources\GameGuilds\GuildAvatarActions;
+use App\Filament\Resources\GameGuilds\GuildLifecycleActions;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 
@@ -16,6 +17,6 @@ final class ViewGameGuild extends ViewRecord
     /** @SuppressWarnings("PHPMD.StaticAccess") */
     protected function getHeaderActions(): array
     {
-        return [EditAction::make(), ...GuildAvatarActions::make()];
+        return [...GuildLifecycleActions::make(), EditAction::make(), ...GuildAvatarActions::make()];
     }
 }

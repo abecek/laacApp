@@ -108,7 +108,7 @@ of LAAC account reconstruction. Eligible offline founders can create guilds thro
 and immediate guild refresh. Local descriptions, private avatars, recruitment settings, applications and invitations
 support fresh source-authority checks and permission-controlled admin grids/moderation. See [Guilds](guilds.md).
 
-Live changes, rank-definition edits, leadership transfer and war writes remain blocked; SQL alone cannot refresh
+Live changes, rank-definition edits and war writes remain blocked; SQL alone cannot refresh
 arbitrary engine caches. Offline member operations use the bridge described below.
 
 ### 10.2.7.1 — Generic Game Bridge and Offline Guild Admission
@@ -125,10 +125,21 @@ Private member management, profile invitation controls and durable recruitment h
 workflow. See [member management](guild-member-management.md) and the
 [recruitment case matrix](guild-recruitment-lifecycle.md) for rules, permissions and recovery.
 
-### Future milestone — Leadership Transfer and Guild Deletion
+### 10.2.7.3 — Leadership Transfer, Succession and Guild Deletion
 
-Define source-verified, audited guild deletion/cancellation semantics, member/invitation/war prerequisites,
-engine cache activation and history/image retention. No destructive guild action is available in the current UI/API.
+Profile-owned bridge handlers support unilateral offline transfer, deterministic succession after an indefinite
+leader ban, permission-controlled admin intervention and cancellable delayed dissolution. Successful complete
+snapshots archive externally deleted guilds without discarding audit or uncertain commands. See
+[leadership and dissolution](guild-leadership-and-deletion.md) for requirements, source installation and recovery.
+
+### Planned 10.2.7.4 — Online Session Enforcement
+
+Extend the generic bridge with profile-owned Lua session handling and login gates for account bans, character
+deletion and guild mutations. Prefer controlled save/disconnect/relogin over unsafe writes to online-player SQL
+state. Dissolution should not depend on finding a naturally empty guild. Password changes retain active sessions;
+logout must not restore the previous password. No core patch or second queue is assumed. See the
+[implementation plan](milestone-10-2-7-4-plan.md) for phases, failure semantics, versioning and mandatory engine tests.
+This is planned work; existing offline restrictions still apply until compatible handlers are implemented/deployed.
 
 ## Future Infrastructure Research — Object Storage
 

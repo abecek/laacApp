@@ -76,6 +76,12 @@ final class GameGuildResource extends Resource
             TextColumn::make('members_total')->label('Members')->sortable(),
             TextColumn::make('recruitment_mode')->label('Recruitment')->badge(),
             TextColumn::make('active_wars')->label('Active wars'),
+            TextColumn::make('lifecycle_state')->label('Leadership / dissolution')->badge()->placeholder('—'),
+            TextColumn::make('dissolution_due_at')->label('Dissolution due (UTC)')
+                ->dateTime('Y-m-d H:i')->timezone('UTC')->placeholder('—'),
+            TextColumn::make('leadership_attention')->label('Leadership needs attention')->badge()
+                ->formatStateUsing(fn (bool $state): string => $state ? 'Yes' : 'No'),
+            TextColumn::make('deleted_at')->label('Deleted (UTC)')->dateTime('Y-m-d H:i')->timezone('UTC'),
             TextColumn::make('source_missing_at')->label('Source missing since')
                 ->dateTime('Y-m-d H:i')->timezone('UTC'),
             TextColumn::make('observed_at')->label('Last sync (UTC)')->dateTime('Y-m-d H:i')->timezone('UTC'),
@@ -83,6 +89,8 @@ final class GameGuildResource extends Resource
             SelectFilter::make('recruitment_mode')->options(['open' => 'Open',
                 'invitation_only' => 'Invitation only', 'closed' => 'Closed']),
             TernaryFilter::make('source_missing_at')->label('Missing from source')->nullable(),
+            TernaryFilter::make('leadership_attention')->label('Leadership needs attention'),
+            TernaryFilter::make('deleted_at')->label('Deleted')->nullable(),
         ])->recordActions([ViewAction::make(), EditAction::make()])
             ->defaultSort('name')->paginated([10, 25, 50]);
     }
@@ -115,10 +123,17 @@ final class GameGuildResource extends Resource
             TextEntry::make('description')->columnSpanFull(),
             TextEntry::make('recruitment_mode'), TextEntry::make('inviter_role'),
             TextEntry::make('minimum_level'), TextEntry::make('premium_required'),
+            TextEntry::make('lifecycle_state')->label('Leadership / dissolution')->placeholder('—'),
+            TextEntry::make('dissolution_due_at')->label('Dissolution due (UTC)')
+                ->dateTime('Y-m-d H:i')->timezone('UTC')->placeholder('—'),
+            TextEntry::make('leadership_attention')->label('Leadership needs attention')
+                ->formatStateUsing(fn (bool $state): string => $state ? 'Yes' : 'No'),
+            TextEntry::make('deleted_at')->label('Deleted (UTC)')->dateTime('Y-m-d H:i')->timezone('UTC'),
             TextEntry::make('source_missing_at')->dateTime('Y-m-d H:i')->timezone('UTC'),
             TextEntry::make('integration_notice')->state('Offline admission, leaving, removal and member/vice-leader '
-                .'rank changes require the game bridge. Live changes, leadership transfer, rank-definition edits, '
-                .'war writes and guild deletion remain unavailable.')
+                .'rank changes, leadership transfer and delayed dissolution require compatible game bridge handlers. '
+                .'Changed characters must be offline; dissolution requires all members offline. '
+                .'Live changes, rank-definition edits and war writes remain unavailable.')
                 ->columnSpanFull(),
         ])->columns(2)]);
     }
@@ -136,6 +151,7 @@ final class GameGuildResource extends Resource
     public static function canEdit(Model $record): bool
     {
         return self::canViewAny() && $record->getAttribute('source_missing_at') === null
+            && $record->getAttribute('deleted_at') === null
             && app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::GameGuildsManage);
     }
 

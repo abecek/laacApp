@@ -33,6 +33,7 @@ result = {
 Game = { getPlayers = function() return players end }
 local function load()
     local bridge = dofile('integrations/tfs/lua/bridge.lua')
+    dofile('integrations/tfs/nekiro-1.5-8.6/lua/online.lua')(bridge)
     dofile('integrations/tfs/lua/ping.lua')(bridge)
     dofile('integrations/tfs/nekiro-1.5-8.6/lua/guild_join.lua')(bridge)
     dofile('integrations/tfs/nekiro-1.5-8.6/lua/guild_member_change.lua')(bridge)

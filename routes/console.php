@@ -118,6 +118,9 @@ if (config('game-bridge.enabled')) {
     Schedule::command('game:bridge:reconcile')->everyTenSeconds()->withoutOverlapping(1);
 }
 Schedule::command('game:guilds:expire-requests')->everyFiveMinutes()->withoutOverlapping(5);
+if (config('game-guilds.lifecycle_enabled')) {
+    Schedule::command('game:guilds:process-lifecycle')->everyMinute()->withoutOverlapping(10);
+}
 Schedule::command('game:characters:cleanup-images')->hourly()->withoutOverlapping(10);
 Schedule::command('game:characters:process-deletions')
     ->cron(app(CharacterDeletionConfiguration::class)->schedule())->withoutOverlapping(5);

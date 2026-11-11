@@ -152,6 +152,7 @@ These private database journals complement file logs:
 | --- | --- |
 | `game_bridge_operations` | Immutable command identity/payload, source result codes, delivery attempts and local finalization |
 | `guild_operations` | Guild action, actor/target IDs, before/after data and related request/bridge IDs |
+| `guild_lifecycle_operations` | Durable transfer/succession/dissolution consent, due time, source evidence and result |
 | `game_account_ban_operations` | Ban action, actor/user/link IDs, reason, before/after fingerprints and processing state |
 
 Guild admission events use `guild_join_{requested|confirmed|rejected}`. Member events use
@@ -159,6 +160,9 @@ Guild admission events use `guild_join_{requested|confirmed|rejected}`. Member e
 `recruitment_superseded` or `recruitment_expired`, with reason, origin, previous/new state and optional destination
 guild; they do not invent a user/admin actor. See [recruitment](guild-recruitment-lifecycle.md) for transition semantics
 and [bans](bans.md) for ban-journal retention and recovery.
+
+Lifecycle transitions use `guild_{transfer|succession|dissolve}_{transition}` in Guild Operations, linked by
+`lifecycle_id` and `bridge_id`. See [lifecycle evidence/recovery](guild-leadership-and-deletion.md#scheduling-evidence-and-recovery).
 
 TFS bridge errors go to engine stdout with `[COMMAND_ULID][LAAC bridge][ERROR]`, or `[bridge]` before command selection.
 Retain stdout via the TFS service manager. See [source logging](../integrations/tfs/README.md#source-error-logging)

@@ -10,6 +10,7 @@ use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;
 use App\Models\GameGuild\GameGuildMembership;
 use App\Models\GameGuild\GameGuildWar;
+use App\Models\GameGuild\GuildLifecycleOperation;
 use Illuminate\Database\Eloquent\Builder;
 
 final readonly class ListAdminGuilds
@@ -50,6 +51,10 @@ final readonly class ListAdminGuilds
 
         return GameGuild::query()->where($this->configuration->scope())->select('game_guilds.*')
             ->addSelect(['leader_name' => $leader->limit(1), 'leader_user_id' => $owner->limit(1),
-                'members_total' => $members, 'active_wars' => $wars]);
+                'members_total' => $members, 'active_wars' => $wars,
+                'lifecycle_state' => GuildLifecycleOperation::query()->select('state')
+                    ->whereColumn('active_guild_id', 'game_guilds.id')->limit(1),
+                'dissolution_due_at' => GuildLifecycleOperation::query()->select('due_at')->where('action', 'dissolve')
+                    ->whereColumn('active_guild_id', 'game_guilds.id')->limit(1)]);
     }
 }

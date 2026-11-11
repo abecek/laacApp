@@ -7,6 +7,7 @@ namespace App\Application\GameGuild;
 use App\Application\GameDriver\Data\GameSyncContextData;
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\QueryException;
 use JsonException;
 use Throwable;
@@ -20,6 +21,7 @@ final readonly class GuildProjection
     public function __construct(
         private DatabaseManager $database,
         private PublishCreatedGuildDescriptions $descriptions,
+        private GuildLifecycleProjection $lifecycle,
     ) {}
 
     /**
@@ -27,6 +29,7 @@ final readonly class GuildProjection
      *
      * @throws QueryException If any projection write fails; caller owns the publication transaction.
      * @throws JsonException If a source row cannot be serialized losslessly.
+     * @throws JsonEncodingException If archival lifecycle evidence cannot be serialized in its audit row.
      * @throws Throwable If a model listener fails while binding pending confirmed creation metadata.
      */
     public function publish(GameGuildSnapshotData $snapshot, GameSyncContextData $context): void
@@ -37,6 +40,9 @@ final readonly class GuildProjection
         foreach ($snapshot->datasets as $kind => $rows) {
             $table = self::TABLES[$kind];
             foreach (array_chunk($rows, 250) as $chunk) {
+                if ($kind === 'memberships') {
+                    $this->lifecycle->beforeMemberships($scope, $chunk);
+                }
                 $values = [];
                 foreach ($chunk as $row) {
                     $values[] = [...$scope, ...$this->columns($kind, $row), 'external_id' => $row['external_id'],
@@ -58,6 +64,7 @@ final readonly class GuildProjection
         }
         if (isset($snapshot->datasets['guilds'])) {
             $this->descriptions->publish($scope);
+            $this->lifecycle->publish($scope);
         }
     }
 

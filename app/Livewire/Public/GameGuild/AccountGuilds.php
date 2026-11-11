@@ -131,6 +131,8 @@ final class AccountGuilds extends Component
         return view('livewire.public.game-guild.account-guilds', [
             'guilds' => $guilds, 'guildCharacters' => $guildCharacters,
             'requests' => $requests,
+            'liveRequestGuildIds' => $queries->guilds()
+                ->whereIn('id', $requests->getCollection()->pluck('guild_id'))->pluck('id')->all(),
             'creationUnavailableReason' => $configuration->enabled('creation_enabled')
                 ? $creation->reason($actor, $owned) : null,
             'sourceInvites' => $sourceInvites, 'characters' => $names->forIds($characterIds),

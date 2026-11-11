@@ -5,7 +5,7 @@
         @if ($character->deletion_pending && $character->deletionRequest)
             <p>{{ __('Deletion date') }}: {{ $character->deletionRequest->due_at->format('Y-m-d H:i') }} UTC</p>
         @else
-            <p>{{ __('Permanent deletion is scheduled after :days days.', ['days' => $delayDays]) }}</p>
+            <p>{{ __('Permanent deletion is scheduled after :hours h.', ['hours' => $delayHours]) }}</p>
         @endif
         <p>{{ __('You cannot cancel this yourself. Contact support by opening a ticket.') }}</p>
         <p>{{ __('The character will be blocked from login and changes while deletion is pending.') }}</p>

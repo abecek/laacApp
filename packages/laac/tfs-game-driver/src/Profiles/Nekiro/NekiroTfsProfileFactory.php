@@ -12,6 +12,7 @@ use Laac\TfsGameDriver\Contracts\TfsCharacterCreatorInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterDeletionInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSkillProfileInterface;
+use Laac\TfsGameDriver\Contracts\TfsGuildLifecycleReaderInterface;
 use Laac\TfsGameDriver\Contracts\TfsGuildRecruitmentEligibilityInterface;
 use Laac\TfsGameDriver\TfsAccountIdentityPolicy;
 use Laac\TfsGameDriver\TfsAccountImportReader;
@@ -45,6 +46,7 @@ final readonly class NekiroTfsProfileFactory
         ?TfsCharacterCreationValidatorInterface $creationValidator = null,
         ?TfsCharacterDeletionInterface $deletion = null,
         ?TfsGuildRecruitmentEligibilityInterface $recruitmentCheck = null,
+        ?TfsGuildLifecycleReaderInterface $lifecycleReader = null,
     ): NekiroTfsGameDriver {
         $profiles = $this->configuration->get('game-vocations.profiles', []);
         $settings = is_array($profiles) ? ($profiles[$profile] ?? []) : [];
@@ -74,6 +76,7 @@ final readonly class NekiroTfsProfileFactory
                 ? new TfsCharacterCreationValidator($creationProfile, $templates, $equipment) : null),
             characterDeletion: $deletion ?? new NekiroCharacterDeletion($schema, $this->configuration),
             recruitmentCheck: $recruitmentCheck ?? new NekiroGuildRecruitmentEligibility,
+            lifecycleReader: $lifecycleReader ?? new NekiroGuildLifecycleReader,
         );
     }
 }

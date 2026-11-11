@@ -21,6 +21,9 @@ use Illuminate\Support\Carbon;
  * @property string $character_id
  * @property Carbon $created_at
  * @property Carbon $updated_at
+ * @property int|null $joined_at
+ * @property string|null $joined_provenance
+ * @property int|null $joined_guild_birth
  * @property-read int|null $public_user_id
  * @property-read string|null $public_user_nickname
  */
@@ -35,6 +38,7 @@ final class GameGuildMembership extends Model
     /** Cast persistence fields without embedding guild authorization or source behavior in models. */
     protected function casts(): array
     {
-        return ['data' => 'array', 'source_missing_at' => 'datetime', 'observed_at' => 'datetime'];
+        return ['data' => 'array', 'source_missing_at' => 'datetime', 'observed_at' => 'datetime',
+            'joined_at' => 'integer', 'joined_guild_birth' => 'integer'];
     }
 }

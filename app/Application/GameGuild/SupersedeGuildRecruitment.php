@@ -77,7 +77,8 @@ final readonly class SupersedeGuildRecruitment
                 $membership = GameGuildMembership::query()->where($scope)->where('character_id', $characterId)
                     ->whereNull('source_missing_at')->first();
                 $joined = $membership === null ? null : GameGuild::query()->where($scope)
-                    ->where('external_id', $membership->guild_id)->whereNull('source_missing_at')->first();
+                    ->where('external_id', $membership->guild_id)->whereNull('source_missing_at')
+                    ->whereNull('deleted_at')->first();
                 $deleting = ($character->deletion_pending ?? false) || GameCharacterDeletion::query()
                     ->where($scope)->where('external_character_id', $characterId)
                     ->whereNotIn('state', ['cancelled', 'failed'])->exists();
@@ -151,7 +152,8 @@ final readonly class SupersedeGuildRecruitment
             return new GuildRecruitmentClosureData(GuildRecruitmentClosureReason::JoinedGuild,
                 $joined->id, $joined->name);
         }
-        if (GameGuild::query()->whereKey($request->guild_id)->whereNotNull('source_missing_at')->exists()) {
+        if (GameGuild::query()->whereKey($request->guild_id)->where(fn ($query) => $query
+            ->whereNotNull('source_missing_at')->orWhereNotNull('deleted_at'))->exists()) {
             return new GuildRecruitmentClosureData(GuildRecruitmentClosureReason::GuildUnavailable);
         }
         if ($character !== null && $character->source_missing_at === null && $request->target_account_id !== null

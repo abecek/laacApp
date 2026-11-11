@@ -35,6 +35,11 @@ use Throwable;
  */
 final readonly class RequestGuildAdmission
 {
+    /**
+     * Admission coordinates independent security/atomicity guards.
+     *
+     * @SuppressWarnings("PHPMD.ExcessiveParameterList")
+     */
     public function __construct(
         private GameBridgeConnection $bridge,
         private GuildActorAccess $access,
@@ -45,6 +50,7 @@ final readonly class RequestGuildAdmission
         private ReconcileGameBridgeOperation $reconcile,
         private GuildCharacterReservations $reservations,
         private GuildRecruitmentLocks $locks,
+        private GuildLifecycleGuard $lifecycle,
     ) {}
 
     /**
@@ -77,6 +83,7 @@ final readonly class RequestGuildAdmission
             $guild = GameGuild::query()->where($this->configuration->scope())->whereKey($selection->guild_id)
                 ->whereNull('source_missing_at')->lockForUpdate()->firstOrFail();
             $current = GuildRecruitmentRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
+            $this->lifecycle->mutable($guild);
             if (! $this->configuration->enabled('management_enabled') || $current->state !== 'pending'
                 || $current->expires_at === null || $current->expires_at->isPast()) {
                 throw new GuildActionRejectedException('This recruitment request is no longer pending.');

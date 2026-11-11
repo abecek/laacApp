@@ -20,6 +20,7 @@ Create that directory and copy these files there (repository paths below are rel
 | `integrations/tfs/nekiro-1.5-8.6/sql/002_guild_join.sql` | `data/laac-bridge/sql/002_guild_join.sql` |
 | `integrations/tfs/sql/003_ping.sql` | `data/laac-bridge/sql/003_ping.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/004_guild_member_change.sql` | `data/laac-bridge/sql/004_guild_member_change.sql` |
+| `integrations/tfs/nekiro-1.5-8.6/sql/005_guild_lifecycle.sql` | `data/laac-bridge/sql/005_guild_lifecycle.sql` |
 
 On the game host, start in the **TFS root directory**, then run the files in order from the SQL directory.
 Replace `GAME_DB_HOST`, `INSTALLER` and `GAME_DB_NAME` with actual values. Always explicitly select the
@@ -32,6 +33,7 @@ mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 002_guild_join.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 003_ping.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 004_guild_member_change.sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 005_guild_lifecycle.sql
 ```
 
 The procedure scripts create versioned handlers and deliberately do not drop existing ones. Do not overwrite a
@@ -40,10 +42,10 @@ TFS does not read or execute these SQL files automatically. Keep them outside an
 store passwords or database dumps beside them. Install only the scripts shipped for your selected profile.
 
 TFS credentials need EXECUTE on `laac_bridge_guild_join_v1`, `laac_bridge_ping_v1` and
-`laac_bridge_guild_member_change_v1`,
+`laac_bridge_guild_member_change_v1` and `laac_bridge_guild_lifecycle_v1`,
 SELECT/UPDATE on the command table, SELECT/INSERT/UPDATE
 on heartbeat, SELECT on source predicate tables (including guild_wars), INSERT/UPDATE/DELETE on guild_membership
-and DELETE on guild_invites. The procedure
+DELETE on guild_invites, UPDATE/DELETE on guilds and DELETE on guild_ranks for lifecycle actions. The procedure
 uses SQL SECURITY INVOKER, not elevated definer privileges. Check engine-specific existing grants before restricting
 them: normal TFS gameplay still needs its existing DB privileges.
 
@@ -60,8 +62,10 @@ Inside your TFS directory create `data/laac-bridge/`. Copy:
 | --- | --- |
 | `../lua/bridge.lua` | `data/laac-bridge/bridge.lua` |
 | `../lua/ping.lua` | `data/laac-bridge/ping.lua` |
+| `lua/online.lua` | `data/laac-bridge/online.lua` |
 | `lua/guild_join.lua` | `data/laac-bridge/guild_join.lua` |
 | `lua/guild_member_change.lua` | `data/laac-bridge/guild_member_change.lua` |
+| `lua/guild_lifecycle.lua` | `data/laac-bridge/guild_lifecycle.lua` |
 | `lua/bridge-settings.lua` | `data/laac-bridge/bridge-settings.lua` |
 | `lua/laac_bridge.lua` | `data/globalevents/scripts/laac_bridge.lua` |
 
@@ -76,6 +80,8 @@ entry script with the current `laac_bridge.lua` and move your existing `config.l
 
 Restart TFS or use its supported GlobalEvent reload. No core source files are changed. The handler is advertised
 only when its SQL procedure is visible to the engine credentials. If installed afterwards, reload the Lua scripts.
+Load `online.lua` before the guild handlers; it centralizes the live GUID/guild offline checks. Review
+`allow_admin_guild_ops` explicitly before granting the `guild.lifecycle.admin.v1` capability to LAAC administrators.
 
 ## 3. Enable LAAC
 
@@ -143,6 +149,12 @@ See [member management](../../../docs/guild-member-management.md) for the author
 failure/restore/ABA behavior and the cached member-count limitation visible to already-online players.
 
 ## Functional checks before production
+
+Offline transfer, succession and dissolution additionally use `005_guild_lifecycle.sql` with `guild_lifecycle.lua`.
+For an existing installation, use the [exact lifecycle installation commands](../README.md#existing-installation-enable-lifecycle-operations)
+without rerunning earlier procedures. Transfer checks old/new leader offline; dissolution checks all members offline.
+Both use one atomic CALL, source identity/role/ban checks and independent `players_online` verification.
+Complete the [lifecycle functional checks](../../../docs/guild-leadership-and-deletion.md#functional-checks) too.
 
 1. Verify heartbeat after restart and that missing/stale/mismatched profiles reject new commands.
    Click **Run round-trip test** and verify success, then stop the consumer after publishing a ping and verify timeout.

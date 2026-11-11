@@ -34,8 +34,10 @@ publication: local descriptions must survive and original creation metadata must
 
 Use the nine [guild functional scenarios](guilds.md#functional-checks) with disposable source founders. They cover
 sync/dry-run retention, locale/filter pagination, hidden members, source-authorized creation and retries, recruitment
-expiry/review, private avatars, admin permissions and calculated war scores. Live member/rank-definition/war writes and
-guild deletion remain unavailable. Offline portal admission requires the installed bridge; complete its
+expiry/review, private avatars, admin permissions and calculated war scores. Live member/rank-definition/war writes
+remain unavailable. Complete the [leadership/dissolution checks](guild-leadership-and-deletion.md#functional-checks)
+for permanent-ban succession, transfer, delay/cancellation and external deletion.
+Offline portal mutations require the installed bridge; complete its
 [live-engine checklist](../integrations/tfs/nekiro-1.5-8.6/README.md#functional-checks-before-production).
 
 On a public guildless character profile, check **Invite to guild** opposite Back: it is absent for guests and accounts

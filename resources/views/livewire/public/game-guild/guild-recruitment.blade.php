@@ -8,8 +8,7 @@
             <x-guild.feedback :$statusMessage />
         @endif
         <p class="rounded border border-amber-700/50 bg-amber-950/20 p-4 text-sm text-amber-200">
-            {{ __('Offline membership changes require the game bridge. '
-                .'Leadership transfer and guild deletion are not enabled.') }}
+            {{ __('Offline membership, leadership changes and dissolution require compatible game bridge handlers.') }}
         </p>
         <form wire:submit="filterRequests" novalidate class="space-y-3 rounded-lg border border-stone-700 p-4">
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

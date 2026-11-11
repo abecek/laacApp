@@ -83,7 +83,8 @@ final readonly class GuildActorAccess
     {
         $characters = $this->characters($actor);
         $scope = $this->configuration->scope();
-        if ($guild->source_missing_at !== null || $guild->only(array_keys($scope)) !== $scope) {
+        if ($guild->source_missing_at !== null || $guild->deleted_at !== null
+            || $guild->only(array_keys($scope)) !== $scope) {
             throw new AuthorizationException;
         }
         $ids = $characters->pluck('external_character_id')->all();

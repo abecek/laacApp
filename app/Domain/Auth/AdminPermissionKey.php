@@ -25,6 +25,8 @@ enum AdminPermissionKey: string
     case GameBansView = 'game.bans.view';
     case GameGuildsView = 'game.guilds.view';
     case GameGuildsManage = 'game.guilds.manage';
+    case GameGuildsLeadershipManage = 'game.guilds.leadership.manage';
+    case GameGuildsDelete = 'game.guilds.delete';
     case GameGuildsRecruitmentManage = 'game.guilds.recruitment.manage';
     case GameGuildWarsView = 'game.guild_wars.view';
     case GameCharactersVisibilityManage = 'game.characters.visibility.manage';

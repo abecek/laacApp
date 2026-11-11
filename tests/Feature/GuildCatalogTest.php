@@ -30,6 +30,7 @@ use App\Livewire\Public\GameGuild\GuildManagement;
 use App\Livewire\Public\GameGuild\GuildRecruitment;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminRole;
+use App\Models\GameBan\GameAccountBan;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;
 use App\Models\GameGuild\GameGuildInvite;
@@ -82,6 +83,37 @@ class GuildCatalogTest extends TestCase
             'name' => 'Test Knight', 'name_normalized' => 'test knight', 'level' => 25, 'experience' => '4200',
             'vocation_key' => '4', 'vocation_name' => 'Knight', 'sex_key' => 'male', 'visible' => true,
             'privileged' => false]);
+    }
+
+    #[DataProvider('publicBanCases')]
+    public function test_guild_member_badge_respects_public_ban_rules(string $condition, bool $expected): void
+    {
+        $this->freezeTime();
+        GameGuildMembership::query()->create(['server_key' => 'primary', 'driver_key' => 'guild-test',
+            'driver_profile' => 'test', 'external_id' => '42', 'guild_id' => '1', 'character_id' => '42',
+            'data' => ['rank_id' => '10'], 'last_sync_run_id' => 1, 'observed_at' => now()]);
+        config()->set('game-account-bans.public_badge', $condition !== 'disabled');
+        GameAccountBan::query()->create(['server_key' => 'primary',
+            'driver_key' => $condition === 'foreign' ? 'other' : 'guild-test', 'driver_profile' => 'test',
+            'external_account_id' => '100', 'reason' => 'Private reason must not be public', 'banned_at' => time(),
+            'expires_at' => match ($condition) {
+                'temporary' => time() + 3600, 'expired' => time() - 1, default => 0,
+            }, 'source_fingerprint' => str_repeat('a', 64),
+            'observed_at' => match ($condition) {
+                'stale' => now()->subDay(), 'future' => now()->addMinute(), default => now(),
+            }]);
+        $member = app(GuildQueries::class)->memberPage($this->guild, 1, 25)->items()[0];
+        $this->assertSame($expected, $member->banned);
+        $this->get('/guilds/'.$this->guild->id)->assertOk()->assertSee('Status unavailable')
+            ->assertSee('Online information is missing or outdated.')
+            ->assertDontSee('Private reason must not be public');
+    }
+
+    /** @return list<array{string, bool}> */
+    public static function publicBanCases(): array
+    {
+        return [['permanent', true], ['temporary', true], ['expired', false], ['stale', false],
+            ['future', false], ['disabled', false], ['foreign', false]];
     }
 
     #[DataProvider('creationUnavailableCases')]

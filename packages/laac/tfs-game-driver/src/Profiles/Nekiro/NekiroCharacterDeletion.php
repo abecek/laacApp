@@ -157,7 +157,11 @@ final readonly class NekiroCharacterDeletion implements TfsCharacterDeletionInte
                 throw new CharacterDeletionBlockedException('Starter template characters cannot be deleted.');
             }
         }
-        foreach (['players_online' => 'player_id', 'guilds' => 'ownerid', 'houses' => 'owner',
+        if ($connection->table('guilds')->where('ownerid', $player->id)->lockForUpdate()->first(['id']) !== null) {
+            throw new CharacterDeletionBlockedException(
+                'Transfer leadership or dissolve your guild before deleting this character.');
+        }
+        foreach (['players_online' => 'player_id', 'houses' => 'owner',
             'account_bans' => 'banned_by', 'account_ban_history' => 'banned_by', 'ip_bans' => 'banned_by',
             'player_namelocks' => 'namelocked_by'] as $table => $column) {
             if ($connection->table($table)->where($column, $player->id)->lockForUpdate()->first([$column]) !== null) {

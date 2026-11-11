@@ -34,6 +34,10 @@ class AdminPermissionSeeder extends Seeder
     private function permissions(): array
     {
         return [
+            ['key' => AdminPermissionKey::GameGuildsLeadershipManage->value, 'name' => 'Manage guild leadership',
+                'description' => 'Select an eligible guild member as leader with a mandatory reason.'],
+            ['key' => AdminPermissionKey::GameGuildsDelete->value, 'name' => 'Dissolve game guilds',
+                'description' => 'Schedule or cancel delayed guild dissolution with a mandatory reason.'],
             ['key' => AdminPermissionKey::GameGuildsView->value, 'name' => 'View game guilds',
                 'description' => 'View guilds, source observations and recruitment audit.'],
             ['key' => AdminPermissionKey::GameGuildsManage->value, 'name' => 'Manage guild presentation',

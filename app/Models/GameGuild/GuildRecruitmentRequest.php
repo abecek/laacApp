@@ -50,7 +50,8 @@ final class GuildRecruitmentRequest extends Model
      */
     public function supersedingGuild(): BelongsTo
     {
-        return $this->belongsTo(GameGuild::class, 'superseded_by_guild_id')->whereNull('source_missing_at');
+        return $this->belongsTo(GameGuild::class, 'superseded_by_guild_id')->whereNull('source_missing_at')
+            ->whereNull('deleted_at');
     }
 
     /** Cast persistence fields without embedding guild authorization or source behavior in models. */

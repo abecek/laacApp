@@ -20,18 +20,39 @@ final readonly class ReadPublicGameBan
      */
     public function forCharacter(GameCharacter $character): bool
     {
+        return $this->forCharacters([$character])[$character->external_account_id] ?? false;
+    }
+
+    /**
+     * Resolve a whole listing with one local query, sharing profile freshness and privacy rules.
+     *
+     * @param  iterable<GameCharacter>  $characters
+     * @return array<array-key, bool>
+     *
+     * @throws QueryException If current public ban observations cannot be read.
+     */
+    public function forCharacters(iterable $characters): array
+    {
         $scope = $this->configuration->scope();
-        if (! $this->configuration->publicBadge() || $scope !== [
-            'server_key' => $character->server_key, 'driver_key' => $character->driver_key,
-            'driver_profile' => $character->driver_profile,
-        ]) {
-            return false;
+        if (! $this->configuration->publicBadge()) {
+            return [];
+        }
+        $accounts = [];
+        foreach ($characters as $character) {
+            if ($character->only(array_keys($scope)) === $scope) {
+                $accounts[] = $character->external_account_id;
+            }
+        }
+        if ($accounts === []) {
+            return [];
         }
 
-        return GameAccountBan::query()->where($scope)->where('external_account_id', $character->external_account_id)
+        $banned = GameAccountBan::query()->where($scope)->whereIn('external_account_id', array_unique($accounts))
             ->where('observed_at', '>=', now('UTC')->subSeconds($this->configuration->staleAfterSeconds()))
             ->where('observed_at', '<=', now('UTC'))
             ->where(fn (Builder $query): Builder => $query->where('expires_at', 0)
-                ->orWhere('expires_at', '>=', now()->timestamp))->exists();
+                ->orWhere('expires_at', '>=', now()->timestamp))->pluck('external_account_id')->all();
+
+        return array_fill_keys($banned, true);
     }
 }

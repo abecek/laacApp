@@ -17,10 +17,10 @@ final readonly class CharacterDeletionConfiguration
         return $this->config->get('game-character-deletion.enabled') === true;
     }
 
-    /** @throws InvalidArgumentException If delay is not a supported positive day count. */
-    public function days(): int
+    /** @throws InvalidArgumentException If delay is not a supported positive hour count. */
+    public function hours(): int
     {
-        return $this->integer('delay_days', 365);
+        return $this->integer('delay_hours', 8760);
     }
 
     /** @throws InvalidArgumentException If the configured rate limit is invalid. */

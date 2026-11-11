@@ -83,9 +83,20 @@ final readonly class ReadGuildMemberManagement
 
             return new ManagedGuildMemberData($target->id, $target->name, (string) ($rank?->data['name'] ?? ''),
                 $target->vocation_name ?? '', $target->level, $actions, $processing,
-                $this->messages->result($operation?->result_code),
+                $this->recentResult($operation),
                 $role === 'leader' && $owned->has($target->external_character_id));
         });
+    }
+
+    /** Completed/rejected feedback is temporary; unresolved operations keep their separate pending indicator. */
+    private function recentResult(?GuildMemberOperation $operation): ?string
+    {
+        if ($operation === null || $operation->state === 'processing'
+            || $operation->updated_at->lt(now()->subMinutes(5))) {
+            return null;
+        }
+
+        return $this->messages->result($operation->result_code);
     }
 
     /**

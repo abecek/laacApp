@@ -44,7 +44,7 @@ class DeleteCharacterForm extends Component
 
         return view('livewire.public.account.delete-character-form', [
             'character' => $character, 'requiresTwoFactor' => $user->hasPublicTwoFactorAuthentication(),
-            'delayDays' => $configuration->days(),
+            'delayHours' => $configuration->hours(),
         ]);
     }
 

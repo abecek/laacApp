@@ -16,6 +16,7 @@ use App\Livewire\Public\GameGuild\GuildAdmissionForm;
 use App\Models\GameBridge\GameBridgeOperation;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;
+use App\Models\GameGuild\GameGuildMembership;
 use App\Models\GameGuild\GuildOperation;
 use App\Models\GameGuild\GuildRecruitmentRequest;
 use App\Models\User;
@@ -100,6 +101,23 @@ class GuildAdmissionBridgeTest extends TestCase
         app(ReconcileGameBridgeOperation::class)->run($operation);
         $this->assertSame(1, GuildOperation::query()->where('action', 'guild_join_confirmed')->count());
         $this->assertSame(1, $this->bridge->sends);
+    }
+
+    public function test_reliable_tenure_uses_source_acknowledgement_time_not_request_or_import_time(): void
+    {
+        $this->start();
+        $operation = GameBridgeOperation::query()->sole();
+        $this->bridge->states[$operation->id] = 'applied';
+        $this->driver->joinTime = time() - 30;
+        $this->joinedSnapshot();
+        app(ReconcileGameBridgeOperation::class)->run($operation);
+        $membership = GameGuildMembership::query()->where('character_id', '99')->sole();
+        $this->assertSame($this->driver->joinTime, $membership->joined_at);
+        $this->assertSame('bridge_acknowledgement', $membership->joined_provenance);
+        $this->assertSame(1000, $membership->joined_guild_birth);
+        $this->driver->joinTime += 100;
+        app(ReconcileGameBridgeOperation::class)->run($operation);
+        $this->assertSame($membership->joined_at, $membership->refresh()->joined_at);
     }
 
     #[DataProvider('pendingRequestKinds')]

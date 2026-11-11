@@ -29,6 +29,7 @@ final readonly class AuthorizeGuildMemberChange
         private GuildConfiguration $configuration,
         private CharacterDeletionGuard $deletions,
         private GuildMemberPolicy $policy,
+        private GuildLifecycleGuard $lifecycle,
     ) {}
 
     /**
@@ -68,6 +69,7 @@ final readonly class AuthorizeGuildMemberChange
     public function options(User $user, GameGuild $guild, int $targetId, GuildMemberAction $action): array
     {
         $this->access->user($user);
+        $this->lifecycle->mutable($guild, $action->value);
         if (! $this->configuration->enabled('management_enabled') || $guild->source_missing_at !== null
             || $guild->only(array_keys($this->configuration->scope())) !== $this->configuration->scope()) {
             throw new GuildActionRejectedException('Guild management is unavailable.');

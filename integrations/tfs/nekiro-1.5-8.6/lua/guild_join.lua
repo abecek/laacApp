@@ -34,10 +34,7 @@ return function(Bridge)
             -- The procedure records a validated invalid-payload result; do not interpolate untrusted numbers.
             guid = 0
         end
-        local offline = true
-        for _, player in ipairs(Game.getPlayers()) do
-            if player:getGuid() == guid then offline = false; break end
-        end
+        local offline = Bridge.characterOffline(guid)
         -- One CALL owns all transactional writes and the durable acknowledgement. Replays are idempotent.
         Bridge.query('CALL laac_bridge_guild_join_v1(' .. db.escapeString(commandId) .. ','
             .. db.escapeString(config.server) .. ',' .. db.escapeString(config.profile) .. ','

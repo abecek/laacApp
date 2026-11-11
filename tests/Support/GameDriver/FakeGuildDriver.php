@@ -8,11 +8,13 @@ use App\Application\GameBridge\Contracts\GameBridgeProviderInterface;
 use App\Application\GameBridge\Contracts\GameBridgeTransportInterface;
 use App\Application\GameGuild\Contracts\GameGuildAuthorityInterface;
 use App\Application\GameGuild\Contracts\GameGuildCreatorInterface;
+use App\Application\GameGuild\Contracts\GameGuildLifecycleReaderInterface;
 use App\Application\GameGuild\Contracts\GameGuildReaderInterface;
 use App\Application\GameGuild\Contracts\GameGuildRecruitmentEligibilityInterface;
 use App\Application\GameGuild\Contracts\GameGuildWarReaderInterface;
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
 use App\Application\GameGuild\Data\GuildCreationData;
+use App\Application\GameGuild\Data\GuildLifecycleSnapshotData;
 use App\Application\GameGuild\Data\GuildRecruitmentRequirementsData;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
@@ -30,6 +32,7 @@ final class FakeGuildDriver implements
     GameDriverInterface,
     GameGuildAuthorityInterface,
     GameGuildCreatorInterface,
+    GameGuildLifecycleReaderInterface,
     GameGuildReaderInterface,
     GameGuildRecruitmentEligibilityInterface,
     GameGuildWarReaderInterface
@@ -41,6 +44,10 @@ final class FakeGuildDriver implements
     public bool $fail = false;
 
     public bool $failAuthority = false;
+
+    public ?GuildLifecycleSnapshotData $lifecycle = null;
+
+    public ?int $joinTime = null;
 
     /** @var (Closure(): void)|null */
     public ?Closure $beforeGuildRead = null;
@@ -80,6 +87,21 @@ final class FakeGuildDriver implements
         return new GameDriverDescriptor('guild-test', 'Guild test driver', 'built-in', '1.0.0',
             GameDriverApiVersion::CURRENT, 'test', [GameDriverCapability::GuildSnapshotRead,
                 GameDriverCapability::GuildWarSnapshotRead, GameDriverCapability::GuildCreate]);
+    }
+
+    /** @throws RuntimeException If a source snapshot failure is injected. */
+    public function readGuildLifecycle(string $guildId, int $createdAt, int $maximum): ?GuildLifecycleSnapshotData
+    {
+        if ($this->fail) {
+            throw new RuntimeException('Injected source snapshot failure.');
+        }
+
+        return $this->lifecycle;
+    }
+
+    public function readGuildJoinTime(string $commandId, string $payloadHash): ?int
+    {
+        return $this->joinTime;
     }
 
     /**

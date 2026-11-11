@@ -99,7 +99,7 @@ final readonly class ManageGuildAvatar
      */
     private function authorize(User|AdminUser $actor, GameGuild $guild): void
     {
-        if ($guild->source_missing_at !== null
+        if ($guild->source_missing_at !== null || $guild->deleted_at !== null
             || $guild->only(array_keys($this->configuration->scope())) !== $this->configuration->scope()) {
             throw new AuthorizationException;
         }

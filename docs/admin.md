@@ -803,7 +803,11 @@ and a reason; text limits are shared with public create/edit forms. Guild detail
 Avatar upload/removal uses the same private raster validation as the leader form. Recruitment rejection requires
 `game.guilds.recruitment.manage`; views require `game.guilds.view` or `game.guild_wars.view` respectively.
 The global journal also shows ambiguous creations with no local guild ID. Admin pages remain available when public
-guild modules are disabled. Guild deletion and source membership/rank/war writes are not exposed.
+guild modules are disabled. Source member/rank-definition and war-write controls are not admin-grid actions.
+Guild detail exposes reason-required **Transfer leadership**, **Dissolve guild** and **Cancel dissolution** actions,
+gated respectively by `game.guilds.leadership.manage` and `game.guilds.delete`. The grid/detail show lifecycle state,
+UTC dissolution due date, leadership attention and archival timestamps. See
+[leadership and dissolution](guild-leadership-and-deletion.md) for eligibility, delays and source capability opt-in.
 See [Guilds and guild wars](guilds.md) for authority checks, limits and uncertain-write handling.
 
 Recruitment grids include the **No longer applicable** (`superseded`) state, a closure reason and UTC

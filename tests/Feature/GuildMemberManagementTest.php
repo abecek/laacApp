@@ -210,6 +210,8 @@ class GuildMemberManagementTest extends TestCase
 
     public function test_promote_and_demote_confirm_the_exact_rank_in_the_refreshed_projection(): void
     {
+        $this->freezeTime();
+        $this->actingAs($this->owner);
         foreach ([[GuildMemberAction::Promote, '2'], [GuildMemberAction::Demote, '1']] as [$action, $rank]) {
             app(RequestGuildMemberChange::class)->request($this->owner, $this->guild->id,
                 $this->characters['99']->id, $action, $this->characters['42']->id);
@@ -227,8 +229,22 @@ class GuildMemberManagementTest extends TestCase
             app(ReconcileGameBridgeOperation::class)->run($operation);
             $this->assertNotNull($operation->refresh()->finalized_at);
             $this->assertDatabaseCount('guild_character_reservations', 0);
+            Livewire::test(GuildMembers::class, ['guildId' => $this->guild->id])->assertSee('Guild rank changed.');
+            $this->travel(6)->minutes();
+            Livewire::test(GuildMembers::class, ['guildId' => $this->guild->id])
+                ->assertDontSee('Guild rank changed.')->call('$refresh')->assertDontSee('Guild rank changed.');
         }
         $this->assertSame(2, $this->bridge->sends);
+    }
+
+    public function test_old_unresolved_member_operation_keeps_its_pending_indicator(): void
+    {
+        app(RequestGuildMemberChange::class)->request($this->owner, $this->guild->id,
+            $this->characters['99']->id, GuildMemberAction::Promote, $this->characters['42']->id);
+        GuildMemberOperation::query()->update(['updated_at' => now()->subDay()]);
+        $this->actingAs($this->owner);
+        Livewire::test(GuildMembers::class, ['guildId' => $this->guild->id])
+            ->assertSee('Guild operation in progress.')->assertDontSee('Guild rank changed.');
     }
 
     public function test_existing_join_intent_blocks_member_changes_without_creating_a_second_command(): void

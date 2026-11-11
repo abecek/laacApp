@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\GameGuild;
 
 use App\Application\GameBridge\Contracts\GameBridgeResultConsumerInterface;
+use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameGuild\Data\GuildRecruitmentClosureData;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameDriver\GameSyncDataset;
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use JsonException;
 use PDOException;
 use Throwable;
@@ -36,6 +38,7 @@ final readonly class FinalizeGuildAdmission implements GameBridgeResultConsumerI
         private GuildCharacterReservations $reservations,
         private GuildRecruitmentLocks $locks,
         private SupersedeGuildRecruitment $obsolete,
+        private RecordGuildMembershipTenure $tenure,
     ) {}
 
     /**
@@ -48,6 +51,8 @@ final readonly class FinalizeGuildAdmission implements GameBridgeResultConsumerI
      * @throws QueryException If result/projection metadata cannot be read or persisted.
      * @throws PDOException If the local finalization transaction cannot begin, commit or roll back.
      * @throws Throwable If a transaction listener or synchronization cache/log extension fails.
+     * @throws GameDriverOperationException If the active game profile cannot initialize.
+     * @throws InvalidArgumentException If source or lifecycle configuration is invalid.
      */
     public function consume(GameBridgeOperation $operation): void
     {
@@ -72,6 +77,9 @@ final readonly class FinalizeGuildAdmission implements GameBridgeResultConsumerI
                 throw new GameBridgeException('Local admission state requires operator verification.');
             }
             $this->applyOutcome($current, $request);
+            if ($current->state === 'applied') {
+                $this->tenure->record($current, $request);
+            }
             $this->retireSiblings($current, $request, $scope);
             $this->reservations->release($current->id);
             GuildOperation::query()->create([...$scope, 'guild_id' => $request->guild_id,

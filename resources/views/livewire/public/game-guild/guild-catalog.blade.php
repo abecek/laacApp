@@ -34,7 +34,7 @@
                             <dd class="inline">{{ $guild->members_total }}</dd></div>
                     </dl>
                 </div>
-                <p class="mt-2 line-clamp-3 text-sm wrap-anywhere text-stone-300">{{ $guild->description }}</p>
+                <p class="mt-2 line-clamp-3 text-sm wrap-anywhere text-stone-300">{{ $guild->short_description }}</p>
                 </a>
             </li>
         @empty

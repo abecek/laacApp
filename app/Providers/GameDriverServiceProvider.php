@@ -11,6 +11,7 @@ use App\Application\GameDriver\Contracts\GameOnlineProjectionWriterInterface;
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Application\GameDriver\GameHighscoreRegistry;
 use App\Application\GameGuild\FinalizeGuildAdmission;
+use App\Application\GameGuild\FinalizeGuildMemberChange;
 use App\Infrastructure\GameDriver\DatabaseGameCharacterProjectionWriter;
 use App\Infrastructure\GameDriver\DatabaseGameOnlineProjectionWriter;
 use Illuminate\Support\ServiceProvider;
@@ -43,5 +44,8 @@ class GameDriverServiceProvider extends ServiceProvider
     {
         $consumers->register('bridge.ping.v1', FinalizeGameBridgePing::class);
         $consumers->register('guild.join.v1', FinalizeGuildAdmission::class);
+        foreach (['guild.leave.v1', 'guild.kick.v1', 'guild.rank.change.v1'] as $operation) {
+            $consumers->register($operation, FinalizeGuildMemberChange::class);
+        }
     }
 }

@@ -16,7 +16,8 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 final readonly class ListGuildRecruitmentRequests
 {
-    public const STATES = ['pending', 'officer_review', 'processing', 'accepted', 'rejected', 'cancelled', 'expired'];
+    public const STATES = ['pending', 'officer_review', 'processing', 'accepted', 'rejected', 'cancelled',
+        'expired', 'superseded'];
 
     public const KINDS = ['application', 'invitation'];
 
@@ -42,7 +43,7 @@ final readonly class ListGuildRecruitmentRequests
         if (! in_array($role, ['leader', 'vice_leader', 'member'], true)) {
             throw new AuthorizationException;
         }
-        $requests = GuildRecruitmentRequest::query()->where('guild_id', $guild->id)
+        $requests = GuildRecruitmentRequest::query()->with('supersedingGuild')->where('guild_id', $guild->id)
             ->when($role === 'member', fn ($query) => $query->where('actor_user_id', $actor->id));
         if (in_array($filters['state'], self::STATES, true)) {
             $requests->where('state', $filters['state']);

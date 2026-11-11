@@ -12,11 +12,11 @@ use App\Application\GameGuild\Data\GuildCreationData;
 use App\Domain\GameDriver\GameSyncDataset;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Models\GameDriver\GameCharacter;
-use App\Models\GameGuild\GameGuild;
 use App\Models\GameGuild\GuildOperation;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
@@ -35,24 +35,31 @@ final readonly class CreateGuild
         private GameSyncLock $locks,
         private SynchronizeGuilds $sync,
         private GuildActionLimiter $limiter,
+        private GuildCreationAvailability $availability,
+        private GuildDescriptionValidator $descriptions,
     ) {}
 
     /**
      * Persist intent before touching TFS. Prepared/unknown writes are never automatically replayed.
      *
+     * @param  array<string, mixed>  $presentation
+     *
      * @throws AuthorizationException If fresh portal ownership or verification is missing.
-     * @throws ValidationException If the configured name policy rejects input.
+     * @throws ValidationException If configured name or description policies reject input.
      * @throws GuildActionRejectedException If creation is disabled, busy, unsupported or needs source verification.
      * @throws QueryException If the local operation journal cannot be persisted.
+     * @throws JsonEncodingException If creation metadata cannot be serialized by the journal cast.
      * @throws InvalidArgumentException If operator limits or source scope are malformed.
      * @throws GameDriverOperationException If the active driver cannot be resolved before any source write.
      * @throws ModelNotFoundException If the actor disappears while acquiring the local intent lock.
      * @throws PDOException If the local intent transaction cannot begin, commit or roll back.
      * @throws Throwable If a local transaction listener fails; source-write failures are translated separately.
      */
-    public function create(User $actor, int $characterId, string $name, string $key): GuildOperation
+    public function create(User $actor, int $characterId, string $name, string $key,
+        array $presentation = []): GuildOperation
     {
         $name = $this->name($name);
+        $descriptions = $this->descriptions->validate($presentation);
         if (! $this->configuration->enabled('creation_enabled') || ! preg_match('/^[0-9A-HJKMNP-TV-Z]{26}$/D', $key)) {
             throw new GuildActionRejectedException('Guild creation is unavailable.');
         }
@@ -62,19 +69,13 @@ final readonly class CreateGuild
             throw new GuildActionRejectedException('Guild synchronization is busy. Please try again.');
         }
         try {
-            $operation = $this->write($actor, $characterId, $name, $key);
+            $operation = $this->write($actor, $characterId, $name, $key, $descriptions);
         } finally {
             $lock->release();
         }
         $this->sync->synchronize(GameSyncDataset::Guilds);
-        $guild = GameGuild::query()->where($this->configuration->scope())
-            ->where('external_id', $operation->payload['external_guild_id'])
-            ->where('source_created_at', $operation->payload['created_at'])->whereNull('source_missing_at')->first();
-        if ($guild !== null) {
-            $operation->update(['guild_id' => $guild->id]);
-        }
 
-        return $operation;
+        return $operation->refresh();
     }
 
     /**
@@ -103,9 +104,12 @@ final readonly class CreateGuild
     }
 
     /**
+     * @param  array{description: string|null, short_description: string|null}  $descriptions
+     *
      * @throws AuthorizationException If ownership/lifecycle changes before the intent is committed.
      * @throws GuildActionRejectedException If a prior attempt cannot safely be replayed or source rejects creation.
      * @throws QueryException If local journaling fails.
+     * @throws JsonEncodingException If the immutable presentation payload cannot be serialized.
      * @throws ValidationException If a known source rejection is translated into public form feedback.
      * @throws InvalidArgumentException If operator limits or source scope are malformed.
      * @throws GameDriverOperationException If the source driver cannot be resolved before writing intent.
@@ -113,34 +117,35 @@ final readonly class CreateGuild
      * @throws PDOException If the local intent transaction cannot begin, commit or roll back.
      * @throws Throwable If a local transaction lifecycle listener fails before the source-write catch boundary.
      */
-    private function write(User $actor, int $characterId, string $name, string $key): GuildOperation
-    {
+    private function write(
+        User $actor,
+        int $characterId,
+        string $name,
+        string $key,
+        array $descriptions,
+    ): GuildOperation {
         $driver = $this->drivers->resolve();
         if (! $driver instanceof GameGuildCreatorInterface) {
             throw new GuildActionRejectedException('The active game profile cannot create guilds.');
         }
         $character = $this->access->character($actor, $characterId);
         $scope = $this->configuration->scope();
-        $prior = $this->previous($actor, $character, $name, $key);
+        $prior = $this->previous($actor, $character, $name, $key, $descriptions);
         if ($prior !== null) {
             return $prior;
         }
         $this->limiter->creation($actor);
         $operation = $this->database->connection('app')->transaction(function () use ($actor, $scope,
-            $character, $name, $key): GuildOperation {
+            $character, $name, $key, $descriptions): GuildOperation {
             User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
             $this->access->character($actor, $character->id);
-            $pending = GuildOperation::query()->where($scope)->where('user_id', $actor->id)
-                ->where('action', 'create')->whereIn('state', ['prepared', 'unknown'])->exists();
-            $recent = GuildOperation::query()->where($scope)->where('user_id', $actor->id)->where('action', 'create')
-                ->where('state', 'game_committed')->where('created_at', '>', now()->subHours(
-                    $this->configuration->number('creation_cooldown_hours', 0, 8760)))->exists();
-            if ($pending || $recent) {
-                throw new GuildActionRejectedException('A prior guild creation is pending or the cooldown is active.');
+            $reason = $this->availability->accountReason($actor);
+            if ($reason !== null) {
+                throw new GuildActionRejectedException($reason);
             }
 
             return GuildOperation::query()->create([...$scope, 'operation_key' => $key, 'user_id' => $actor->id,
-                'action' => 'create', 'state' => 'prepared', 'payload' => ['name' => $name,
+                'action' => 'create', 'state' => 'prepared', 'payload' => [...$descriptions, 'name' => $name,
                     'account_id' => $character->external_account_id,
                     'character_id' => $character->external_character_id, 'created_at' => now()->timestamp]]);
         });
@@ -167,15 +172,20 @@ final readonly class CreateGuild
     /**
      * An acknowledged engine write can retry projection only, with the exact same actor/source request.
      *
+     * @param  array{description: string|null, short_description: string|null}  $descriptions
+     *
      * @throws GuildActionRejectedException If a prior intent is ambiguous or belongs to another request.
      * @throws QueryException If the durable intent cannot be read.
      */
-    private function previous(User $actor, GameCharacter $character, string $name, string $key): ?GuildOperation
+    private function previous(User $actor, GameCharacter $character, string $name, string $key,
+        array $descriptions): ?GuildOperation
     {
         $prior = GuildOperation::query()->where('operation_key', $key)->first();
         if ($prior !== null && ((int) $prior->user_id !== $actor->id || $prior->payload['name'] !== $name
             || $prior->payload['character_id'] !== $character->external_character_id
             || $prior->payload['account_id'] !== $character->external_account_id
+            || ['description' => $prior->payload['description'] ?? null,
+                'short_description' => $prior->payload['short_description'] ?? null] !== $descriptions
             || $prior->only(array_keys($this->configuration->scope())) !== $this->configuration->scope()
             || $prior->state !== 'game_committed')) {
             throw new GuildActionRejectedException('This guild operation requires source verification.');

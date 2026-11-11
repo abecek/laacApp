@@ -25,5 +25,8 @@ final readonly class OwnedGameCharacterData
         public ?string $deletionState = null,
         public ?string $guildName = null,
         public ?string $guildUrl = null,
+        public ?int $guildId = null,
+        public bool $isGuildLeader = false,
+        public bool $canLeaveGuild = false,
     ) {}
 }

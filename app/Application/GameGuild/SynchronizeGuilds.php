@@ -21,7 +21,9 @@ use Illuminate\Database\QueryException;
 use RuntimeException;
 use Throwable;
 
-/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 final readonly class SynchronizeGuilds
 {
     public function __construct(
@@ -33,6 +35,7 @@ final readonly class SynchronizeGuilds
         private GuildSnapshotValidator $validator,
         private GuildProjection $projection,
         private DatabaseManager $database,
+        private SupersedeGuildRecruitment $recruitment,
     ) {}
 
     /**
@@ -55,6 +58,7 @@ final readonly class SynchronizeGuilds
             $maximum = $this->configuration->number('maximum_rows');
             $run = $dryRun ? null : $this->runs->start($scope['server_key'], $driver->descriptor(),
                 $dataset, GameSyncMode::Snapshot, null);
+            $cutoffs = $this->recruitmentCutoffs($dataset, $scope);
             $snapshot = match (true) {
                 $dataset === GameSyncDataset::Guilds && $driver instanceof GuildReader => $driver->readGuilds($maximum),
                 $dataset === GameSyncDataset::GuildWars && $driver instanceof Wars => $driver->readGuildWars($maximum),
@@ -70,8 +74,11 @@ final readonly class SynchronizeGuilds
                 $scope['driver_profile'], $dataset, GameSyncMode::Snapshot);
             $result = new GameSyncResultData(GameSyncStatus::Completed,
                 'Guild data synchronized.', $run->id, read: $read);
-            $this->database->connection('app')->transaction(function () use ($snapshot, $context, $run, $result): void {
+            $this->database->connection('app')->transaction(function () use (
+                $snapshot, $context, $run, $result, $scope, $cutoffs
+            ): void {
                 $this->projection->publish($snapshot, $context);
+                $this->recruitment->reconcile($scope, $cutoffs);
                 $this->checkpoints->recordSuccess($context, null);
                 $this->runs->complete($run, $result, null);
             });
@@ -88,5 +95,18 @@ final readonly class SynchronizeGuilds
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * A war snapshot is not a new membership observation. Dry-run captures are read-only and never published.
+     *
+     * @param  array{server_key: string, driver_key: string, driver_profile: string}  $scope
+     * @return array<array-key, int>
+     *
+     * @throws QueryException If pending recruitment cannot be observed before the source read.
+     */
+    private function recruitmentCutoffs(GameSyncDataset $dataset, array $scope): array
+    {
+        return $dataset === GameSyncDataset::Guilds ? $this->recruitment->capture($scope) : [];
     }
 }

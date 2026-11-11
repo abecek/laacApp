@@ -66,6 +66,15 @@ final class PublicGuildController extends PublicThemeController
             ['guild' => $queries->guilds()->findOrFail($guildId)]);
     }
 
+    /** Private member controls recheck source authority inside the Livewire boundary before disclosing a roster. */
+    public function members(int $guildId, ResolveThemeView $themes, GuildConfiguration $configuration,
+        GuildQueries $queries): View
+    {
+        abort_unless($configuration->enabled() && $configuration->enabled('management_enabled'), 404);
+
+        return $this->renderThemePage($themes, 'guilds.members', ['guild' => $queries->guilds()->findOrFail($guildId)]);
+    }
+
     /** War views remain independently switchable without disabling their scheduled source reads. */
     public function wars(ResolveThemeView $themes, GuildConfiguration $configuration): View
     {

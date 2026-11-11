@@ -10,6 +10,9 @@
                     {{ __('Manage guild') }}
                 </x-forms.primary-link>
                 @endif
+                <x-forms.primary-link :href="public_route('account.guilds.members', ['guildId' => $guild->id])">
+                    {{ __('Members') }}
+                </x-forms.primary-link>
                 <x-forms.primary-link :href="public_route('account.guilds.recruitment', ['guildId' => $guild->id])">
                     {{ __('Recruitment') }}
                 </x-forms.primary-link>

@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Livewire\Public\GameGuild;
 
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Application\GameGuild\GuildConfiguration;
 use App\Application\GameGuild\GuildQueries;
 use App\Application\GameGuild\ManageGuildSettings;
 use App\Application\GameGuild\VerifyGuildOfficer;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
@@ -34,6 +36,8 @@ final class GuildManagement extends Component
 
     public string $description = '';
 
+    public string $shortDescription = '';
+
     public string $recruitmentMode = 'invitation_only';
 
     public string $inviterRole = 'vice_leader';
@@ -55,6 +59,7 @@ final class GuildManagement extends Component
         $guild = $queries->guilds()->findOrFail($this->guildId);
         abort_unless($officers->role($this->actor(), $guild) === 'leader', 403);
         $this->description = $guild->description ?? '';
+        $this->shortDescription = $guild->short_description ?? '';
         $this->recruitmentMode = $guild->recruitment_mode;
         $this->inviterRole = $guild->inviter_role;
         $this->minimumLevel = $guild->minimum_level;
@@ -67,6 +72,7 @@ final class GuildManagement extends Component
      * @throws ValidationException If presentation settings or the management rate are invalid.
      * @throws ModelNotFoundException If the scoped guild disappears before reading or locking.
      * @throws QueryException If current authority or the local settings/audit cannot be persisted.
+     * @throws JsonEncodingException If the settings audit cannot be serialized by Eloquent.
      * @throws InvalidArgumentException If the configured management allowance is malformed.
      * @throws HttpException If source scope or guild lifecycle changes before persistence.
      * @throws PDOException If the settings transaction cannot begin, commit or roll back.
@@ -77,7 +83,8 @@ final class GuildManagement extends Component
         $this->statusMessage = null;
         $this->resetValidation();
         $settings->update($this->actor(), $queries->guilds()->findOrFail($this->guildId), [
-            'description' => $this->description, 'recruitment_mode' => $this->recruitmentMode,
+            'description' => $this->description, 'short_description' => $this->shortDescription,
+            'recruitment_mode' => $this->recruitmentMode,
             'inviter_role' => $this->inviterRole, 'minimum_level' => $this->minimumLevel,
             'premium_required' => $this->premiumRequired,
         ]);
@@ -89,15 +96,18 @@ final class GuildManagement extends Component
      * @throws ModelNotFoundException If the guild is absent from the active source scope.
      * @throws QueryException If current ownership/source leadership cannot be read.
      * @throws GameDriverOperationException If the source driver cannot initialize for the leadership check.
+     * @throws InvalidArgumentException If configured description limits are invalid.
      */
-    public function render(GuildQueries $queries, VerifyGuildOfficer $officers): View
+    public function render(GuildQueries $queries, VerifyGuildOfficer $officers, GuildConfiguration $configuration): View
     {
         $guild = $queries->guilds()->findOrFail($this->guildId);
         $actor = $this->actor();
         $role = $officers->role($actor, $guild);
         abort_unless($role === 'leader', 403);
 
-        return view('livewire.public.game-guild.guild-management', ['guild' => $guild, 'role' => $role]);
+        return view('livewire.public.game-guild.guild-management', ['guild' => $guild, 'role' => $role,
+            'shortDescriptionMaximumLength' => $configuration->shortDescriptionMaximumLength(),
+            'descriptionMaximumLength' => $configuration->descriptionMaximumLength()]);
     }
 
     /** Resolve a fresh public guard identity rather than accepting an actor ID from component state. */

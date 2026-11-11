@@ -49,6 +49,7 @@ class GameBridgeMariaDbTest extends TestCase
             'guild_invites (player_id INT, guild_id INT)',
             'players_online (player_id INT PRIMARY KEY)',
             'account_bans (account_id INT PRIMARY KEY, expires_at BIGINT)',
+            'guild_wars (id INT PRIMARY KEY, guild1 INT, guild2 INT, status INT, ended BIGINT)',
         ] as $definition) {
             $this->source->unprepared('CREATE TABLE '.$definition.' ENGINE=InnoDB');
         }
@@ -60,6 +61,9 @@ class GameBridgeMariaDbTest extends TestCase
         $ping = (string) file_get_contents($base.'sql/003_ping.sql');
         $ping = preg_replace('/^DELIMITER.*$/m', '', $ping);
         $this->source->unprepared(str_replace('END$$', 'END', (string) $ping));
+        $members = (string) file_get_contents($base.'nekiro-1.5-8.6/sql/004_guild_member_change.sql');
+        $members = preg_replace('/^DELIMITER.*$/m', '', $members);
+        $this->source->unprepared(str_replace('END$$', 'END', (string) $members));
         $this->source->table('accounts')->insert([['id' => 1], ['id' => 2]]);
         $this->source->table('players')->insert([['id' => 10, 'account_id' => 1], ['id' => 20, 'account_id' => 2]]);
         $this->source->table('guilds')->insert(['id' => 1, 'ownerid' => 10, 'creationdata' => 1000]);
@@ -103,6 +107,35 @@ class GameBridgeMariaDbTest extends TestCase
         $this->source->unprepared('DROP TRIGGER fail_join');
         $this->execute($id);
         $this->assertSame('applied', $this->source->table('laac_bridge_commands')->value('state'));
+    }
+
+    public function test_admission_removes_all_native_target_invites_but_replay_does_not_delete_new_data(): void
+    {
+        $this->source->table('guild_invites')->insert([
+            ['player_id' => 20, 'guild_id' => 1], ['player_id' => 20, 'guild_id' => 2],
+            ['player_id' => 10, 'guild_id' => 1],
+        ]);
+        $id = $this->command();
+        $this->execute($id);
+        $this->assertSame(0, $this->source->table('guild_invites')->where('player_id', 20)->count());
+        $this->assertSame(1, $this->source->table('guild_invites')->where('player_id', 10)->count());
+        $this->source->table('guild_invites')->insert(['player_id' => 20, 'guild_id' => 3]);
+        $this->execute($id);
+        $this->assertSame(1, $this->source->table('guild_invites')->where('player_id', 20)->count());
+    }
+
+    public function test_rival_guild_admission_is_rejected_after_first_commit_without_removing_membership(): void
+    {
+        $this->source->table('guilds')->insert(['id' => 2, 'ownerid' => 10, 'creationdata' => 1000]);
+        $this->source->table('guild_ranks')->insert(['id' => 2, 'guild_id' => 2, 'level' => 1]);
+        $first = $this->command();
+        $second = $this->command(['guild_id' => '2']);
+        $this->execute($first);
+        $this->execute($second);
+        $this->assertSame('already_member', $this->source->table('laac_bridge_commands')
+            ->where('id', $second)->value('result_code'));
+        $this->assertSame(1, (int) $this->source->table('guild_membership')->where('player_id', 20)->value('guild_id'));
+        $this->assertSame(1, $this->source->table('guild_membership')->where('player_id', 20)->count());
     }
 
     public function test_online_and_stale_ownership_are_rejected_without_membership_writes(): void
@@ -243,6 +276,172 @@ class GameBridgeMariaDbTest extends TestCase
         }
         $this->assertFalse($this->source->table('accounts')->where('id', 3)->exists());
         $this->assertSame('queued', $this->source->table('laac_bridge_commands')->value('state'));
+    }
+
+    #[DataProvider('memberActions')]
+    public function test_member_change_commits_once_and_replays_without_mutating_again(string $action): void
+    {
+        $this->memberFixtures();
+        if ($action === 'demote') {
+            $this->source->table('guild_membership')->where('player_id', 20)->update(['rank_id' => 2]);
+        }
+        $id = $this->memberCommand($action, ['expected_rank' => $action === 'demote' ? '2' : '1']);
+        $this->memberCall($id);
+        $this->assertSame('applied', $this->source->table('laac_bridge_commands')->where('id', $id)->value('state'));
+        $before = (array) $this->source->table('guild_membership')->where('player_id', 20)->first();
+        DB::purge('bridge_test');
+        $this->source = DB::connection('bridge_test');
+        $this->memberCall($id);
+        $this->assertSame($before, (array) $this->source->table('guild_membership')->where('player_id', 20)->first());
+        if (in_array($action, ['leave', 'kick'], true)) {
+            $this->assertSame([], $before);
+        } else {
+            $this->assertSame($action === 'promote' ? 2 : 1, (int) $before['rank_id']);
+        }
+    }
+
+    #[DataProvider('memberRejections')]
+    public function test_member_change_rejects_stale_or_unauthorized_source_state(string $condition, string $code): void
+    {
+        $this->memberFixtures();
+        $overrides = [];
+        match ($condition) {
+            'online' => $this->source->table('players_online')->insert(['player_id' => 20]),
+            'war' => $this->source->table('guild_wars')->insert([
+                'id' => 1, 'guild1' => 1, 'guild2' => 2, 'status' => 1, 'ended' => 0]),
+            'actor' => $overrides = ['actor_id' => '20', 'actor_account' => '2'],
+            'ownership' => $this->source->table('players')->where('id', 20)->update(['account_id' => 1]),
+            'rank' => $this->source->table('guild_membership')->where('player_id', 20)->update(['rank_id' => 2]),
+            'leader' => $overrides = ['character_id' => '10', 'account_id' => '1', 'expected_rank' => '3'],
+            'deletion' => $this->source->table('players')->where('id', 20)->update(['deletion' => 1]),
+            'protected' => $this->source->table('players')->where('id', 20)->update(['group_id' => 4]),
+            'banned' => $this->source->table('account_bans')->insert(['account_id' => 1, 'expires_at' => 0]),
+            'malformed' => $overrides = ['character_id' => '20 OR 1=1'],
+            'guild' => $this->source->table('guilds')->update(['creationdata' => 1234]),
+            default => null,
+        };
+        $id = $this->memberCommand('kick', $overrides);
+        $this->memberCall($id, $condition === 'leader' ? 10 : 20);
+        $this->assertSame($code, $this->source->table('laac_bridge_commands')->where('id', $id)->value('result_code'));
+        $this->assertSame(2, $this->source->table('guild_membership')->count());
+    }
+
+    public function test_member_write_error_rolls_back_and_keeps_command_queued_for_same_id_retry(): void
+    {
+        $this->memberFixtures();
+        $id = $this->memberCommand('kick');
+        $this->source->unprepared("CREATE TRIGGER deny_remove BEFORE DELETE ON guild_membership FOR EACH ROW
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Injected removal failure'");
+        try {
+            $this->memberCall($id);
+            $this->fail('Injected SQL error did not escape.');
+        } catch (QueryException) {
+            $this->assertSame('queued', $this->source->table('laac_bridge_commands')->where('id', $id)->value('state'));
+            $this->assertSame(2, $this->source->table('guild_membership')->count());
+        }
+        $this->source->unprepared('DROP TRIGGER deny_remove');
+        $this->memberCall($id);
+        $this->assertSame('applied', $this->source->table('laac_bridge_commands')->where('id', $id)->value('state'));
+    }
+
+    public function test_vice_leader_can_remove_only_regular_members_and_banned_targets_can_still_be_removed(): void
+    {
+        $this->memberFixtures();
+        $this->source->table('players')->insert(['id' => 30, 'account_id' => 1]);
+        $this->source->table('guilds')->update(['ownerid' => 30]);
+        $this->source->table('guild_membership')->where('player_id', 10)->update(['rank_id' => 2]);
+        $this->source->table('guild_membership')->where('player_id', 20)->update(['rank_id' => 2]);
+        $id = $this->memberCommand('kick', ['guild_owner' => '30', 'expected_rank' => '2']);
+        $this->memberCall($id);
+        $this->assertSame('authority_changed', (new DatabaseBridgeTransport($this->source))->result($id)['code']);
+        $this->source->table('guild_membership')->where('player_id', 20)->update(['rank_id' => 1]);
+        $this->source->table('account_bans')->insert(['account_id' => 2, 'expires_at' => 0]);
+        $second = $this->memberCommand('kick', ['guild_owner' => '30']);
+        $this->memberCall($second);
+        $this->assertSame('applied', (new DatabaseBridgeTransport($this->source))->result($second)['state']);
+    }
+
+    public function test_member_operation_refuses_nested_transactions_and_expired_commands(): void
+    {
+        $this->memberFixtures();
+        $id = $this->memberCommand('kick');
+        $this->source->beginTransaction();
+        try {
+            $this->source->table('accounts')->insert(['id' => 3]);
+            try {
+                $this->memberCall($id);
+                $this->fail('Nested member handler transaction was accepted.');
+            } catch (QueryException) {
+                $this->assertTrue($this->source->getPdo()->inTransaction());
+                $this->assertTrue($this->source->table('accounts')->where('id', 3)->exists());
+            }
+        } finally {
+            $this->source->rollBack();
+        }
+        $this->source->table('laac_bridge_commands')->where('id', $id)->update(['expires_at' => time() - 1]);
+        $this->memberCall($id);
+        $this->assertSame('expired', (new DatabaseBridgeTransport($this->source))->result($id)['code']);
+        $this->assertSame(2, $this->source->table('guild_membership')->count());
+    }
+
+    public function test_rank_change_rejects_duplicate_destination_ranks_without_partial_mutation(): void
+    {
+        $this->memberFixtures();
+        $this->source->table('guild_ranks')->insert(['id' => 4, 'guild_id' => 1, 'level' => 2]);
+        $id = $this->memberCommand('promote');
+        $this->memberCall($id);
+        $this->assertSame('rank_invalid', (new DatabaseBridgeTransport($this->source))->result($id)['code']);
+        $this->assertSame(1, (int) $this->source->table('guild_membership')->where('player_id', 20)->value('rank_id'));
+    }
+
+    /** @return list<array{string}> */
+    public static function memberActions(): array
+    {
+        return [['leave'], ['kick'], ['promote'], ['demote']];
+    }
+
+    /** @return list<array{string, string}> */
+    public static function memberRejections(): array
+    {
+        return [['online', 'character_online'], ['war', 'active_war'], ['actor', 'authority_changed'],
+            ['ownership', 'ownership_changed'], ['rank', 'membership_changed'], ['leader', 'leader_protected'],
+            ['deletion', 'character_ineligible'], ['protected', 'character_ineligible'], ['banned', 'banned'],
+            ['malformed', 'invalid_payload'], ['guild', 'guild_changed']];
+    }
+
+    private function memberFixtures(): void
+    {
+        $this->source->table('guild_ranks')->insert([
+            ['id' => 2, 'guild_id' => 1, 'level' => 2], ['id' => 3, 'guild_id' => 1, 'level' => 3],
+        ]);
+        $this->source->table('guild_membership')->insert([
+            ['player_id' => 10, 'guild_id' => 1, 'rank_id' => 3, 'nick' => ''],
+            ['player_id' => 20, 'guild_id' => 1, 'rank_id' => 1, 'nick' => ''],
+        ]);
+    }
+
+    /** @param array<string, string> $overrides */
+    private function memberCommand(string $action, array $overrides = []): string
+    {
+        $id = (string) Str::ulid();
+        $payload = json_encode(['action' => $action, 'character_id' => '20', 'account_id' => '2',
+            'actor_id' => $action === 'leave' ? '20' : '10', 'actor_account' => $action === 'leave' ? '2' : '1',
+            'guild_id' => '1', 'guild_created' => '1000', 'guild_owner' => '10', 'expected_rank' => '1',
+            ...$overrides], JSON_THROW_ON_ERROR);
+        $operation = match ($action) {
+            'leave' => 'guild.leave.v1', 'kick' => 'guild.kick.v1', default => 'guild.rank.change.v1',
+        };
+        (new DatabaseBridgeTransport($this->source))->send(new GameBridgeCommandData(
+            $id, 'primary', 'test', $operation, $payload, hash('sha256', $payload), time(), time() + 120,
+        ));
+
+        return $id;
+    }
+
+    private function memberCall(string $id, int $target = 20): void
+    {
+        $this->source->statement('CALL laac_bridge_guild_member_change_v1(?, ?, ?, ?, ?)',
+            [$id, 'primary', 'test', $target, 1]);
     }
 
     /** @return list<array{string, string}> */

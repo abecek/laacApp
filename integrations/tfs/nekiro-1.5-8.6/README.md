@@ -4,7 +4,7 @@ Read the [generic protocol, security and recovery guide](../README.md) first. Th
 and the supplied Nekiro `players`, `accounts`, `guilds`, `guild_ranks`, `guild_membership`, `guild_invites`,
 `players_online` and `account_bans` schema. All source and bridge tables participating in writes must be **InnoDB**.
 Custom schemas require another handler/profile, not edits to the generic dispatcher. `players_online` may use the
-engine's normal MEMORY storage; the eight source/queue tables checked by the handler must be InnoDB. Missing or
+engine's normal MEMORY storage; each handler's required source/queue tables must be InnoDB. Missing or
 nontransactional required tables disable the advertised handler; SQL also rechecks them before starting a write.
 
 ## 1. Prepare and install the SQL
@@ -19,6 +19,7 @@ Create that directory and copy these files there (repository paths below are rel
 | `integrations/tfs/sql/001_bridge.sql` | `data/laac-bridge/sql/001_bridge.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/002_guild_join.sql` | `data/laac-bridge/sql/002_guild_join.sql` |
 | `integrations/tfs/sql/003_ping.sql` | `data/laac-bridge/sql/003_ping.sql` |
+| `integrations/tfs/nekiro-1.5-8.6/sql/004_guild_member_change.sql` | `data/laac-bridge/sql/004_guild_member_change.sql` |
 
 On the game host, start in the **TFS root directory**, then run the files in order from the SQL directory.
 Replace `GAME_DB_HOST`, `INSTALLER` and `GAME_DB_NAME` with actual values. Always explicitly select the
@@ -30,6 +31,7 @@ cd data/laac-bridge/sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 001_bridge.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 002_guild_join.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 003_ping.sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 004_guild_member_change.sql
 ```
 
 The procedure scripts create versioned handlers and deliberately do not drop existing ones. Do not overwrite a
@@ -37,9 +39,11 @@ live handler. SQL installation is manual; `artisan migrate` only creates LAAC's 
 TFS does not read or execute these SQL files automatically. Keep them outside any public web directory and do not
 store passwords or database dumps beside them. Install only the scripts shipped for your selected profile.
 
-TFS credentials need EXECUTE on `laac_bridge_guild_join_v1` and `laac_bridge_ping_v1`,
+TFS credentials need EXECUTE on `laac_bridge_guild_join_v1`, `laac_bridge_ping_v1` and
+`laac_bridge_guild_member_change_v1`,
 SELECT/UPDATE on the command table, SELECT/INSERT/UPDATE
-on heartbeat, SELECT on source predicate tables, INSERT on guild_membership and DELETE on guild_invites. The procedure
+on heartbeat, SELECT on source predicate tables (including guild_wars), INSERT/UPDATE/DELETE on guild_membership
+and DELETE on guild_invites. The procedure
 uses SQL SECURITY INVOKER, not elevated definer privileges. Check engine-specific existing grants before restricting
 them: normal TFS gameplay still needs its existing DB privileges.
 
@@ -57,6 +61,7 @@ Inside your TFS directory create `data/laac-bridge/`. Copy:
 | `../lua/bridge.lua` | `data/laac-bridge/bridge.lua` |
 | `../lua/ping.lua` | `data/laac-bridge/ping.lua` |
 | `lua/guild_join.lua` | `data/laac-bridge/guild_join.lua` |
+| `lua/guild_member_change.lua` | `data/laac-bridge/guild_member_change.lua` |
 | `lua/bridge-settings.lua` | `data/laac-bridge/bridge-settings.lua` |
 | `lua/laac_bridge.lua` | `data/globalevents/scripts/laac_bridge.lua` |
 
@@ -91,7 +96,7 @@ seconds for up to 30 seconds. Success requires the running TFS Lua consumer to a
 does not change player/guild data. It checks round-trip transport, not guild-handler business privileges.
 Missing `003_ping.sql`, missing `ping.lua`, an outdated entry script or missing EXECUTE privileges prevent the test.
 For an existing installation, install the new procedure, copy `ping.lua` and the updated `laac_bridge.lua`, then reload
-GlobalEvents. No new app migration is needed for this diagnostic.
+GlobalEvents.
 
 **System → Game Bridge Operations** provides the local journal, including diagnostic attempts and late results.
 A timeout is not proof that the source never handled the command. Automatic polling stops, but the normal reconciler
@@ -120,7 +125,22 @@ explicit attempt; uncertain results must not be forcibly released from the UI.
 
 On success, SQL adds rank-level-1 membership and removes the target's native invites in the same transaction as
 the acknowledgement. The character loads source guild/rank/war state on its next login. This handler does not
-mutate any already logged-in player's guild memory and does not offer live joins, rank changes or wars.
+mutate any already logged-in player's guild memory. This handler offers admission only; the separate member-change
+handler below supports offline existing-rank assignments and departure/removal, not live changes or wars.
+
+## Offline member changes
+
+`004_guild_member_change.sql` plus `guild_member_change.lua` supply `guild.leave.v1`, `guild.kick.v1` and
+`guild.rank.change.v1`. For an existing installation, install **only the new procedure** (do not rerun/drop existing
+procedures), grant its EXECUTE/source DML privileges, copy the new handler and current entry script, reload
+GlobalEvents and run LAAC migrations. Verify all three capabilities alongside ping/join in System Status.
+Missing/nontransactional `guild_wars` prevents handler advertisement; `players_online` can remain MEMORY.
+
+The target must be offline; the authorizing officer may remain online. The handler protects the actual owner,
+checks expected target rank/account and guild creation/owner, and blocks Leave/Kick during active wars. No rank
+definitions, leadership, guild metadata, invitations or war records are mutated. No separate source table is added.
+See [member management](../../../docs/guild-member-management.md) for the authority matrix, pending reservations,
+failure/restore/ABA behavior and the cached member-count limitation visible to already-online players.
 
 ## Functional checks before production
 

@@ -108,7 +108,8 @@ of LAAC account reconstruction. Eligible offline founders can create guilds thro
 and immediate guild refresh. Local descriptions, private avatars, recruitment settings, applications and invitations
 support fresh source-authority checks and permission-controlled admin grids/moderation. See [Guilds](guilds.md).
 
-Rank/leadership changes and war writes remain blocked; SQL alone cannot refresh engine caches.
+Live changes, rank-definition edits, leadership transfer and war writes remain blocked; SQL alone cannot refresh
+arbitrary engine caches. Offline member operations use the bridge described below.
 
 ### 10.2.7.1 — Generic Game Bridge and Offline Guild Admission
 
@@ -117,7 +118,14 @@ Operator-installed Lua GlobalEvents dispatch versioned handlers; offline guild a
 procedure CALL without core changes. Portal acceptance reserves requests until confirmed and refreshes membership
 after source success. Timeouts reconcile the existing command. See [installation/recovery](../integrations/tfs/README.md).
 
-### Next minor milestone — Guild Deletion
+### 10.2.7.2 — Guild Member Management
+
+Versioned profile handlers support offline Leave/Kick and assignments between existing member/vice-leader ranks.
+Private member management, profile invitation controls and durable recruitment history cover the account-facing
+workflow. See [member management](guild-member-management.md) and the
+[recruitment case matrix](guild-recruitment-lifecycle.md) for rules, permissions and recovery.
+
+### Future milestone — Leadership Transfer and Guild Deletion
 
 Define source-verified, audited guild deletion/cancellation semantics, member/invitation/war prerequisites,
 engine cache activation and history/image retention. No destructive guild action is available in the current UI/API.

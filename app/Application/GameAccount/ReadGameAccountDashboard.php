@@ -127,6 +127,10 @@ final readonly class ReadGameAccountDashboard
             $row->deletionRequest?->state,
             $guilds[$row->external_character_id]['name'] ?? null,
             $guilds[$row->external_character_id]['url'] ?? null,
+            $guilds[$row->external_character_id]['id'] ?? null,
+            $guilds[$row->external_character_id]['leader'] ?? false,
+            isset($guilds[$row->external_character_id]) && ! $row->privileged && ! $row->deletion_pending
+                && ! $guilds[$row->external_character_id]['leader'],
         ))
             ->values()
             ->all();

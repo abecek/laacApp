@@ -193,6 +193,12 @@ Its profile adapters implement package `TfsGuildReaderInterface`, `TfsGuildCreat
 Readers normalize complete bounded snapshots in a source transaction. Runtime creation revalidates the offline
 founder, uses one source transaction and coexists with the standard default-rank trigger. Leadership is the source
 owner ID, vice authority is rank level 2; custom labels do not grant authority.
+The creator contracts also expose a read-only eligibility preview for My Account. Nekiro reuses its write-time
+predicates without opening a transaction or changing source data; creation still rechecks under locks.
+Recruitment preflight implements `GameGuildRecruitmentEligibilityInterface`, delegating through
+`TfsGuildRecruitmentEligibilityInterface` to the profile's read-only candidate/account check. Both invitations and
+applications use current source level/premium and expected ownership. Custom profiles can inject their own adapter
+through the profile factory; do not apply founder-only rules or require offline status merely to send a request.
 The authority contract also returns current roles keyed by individual character ID, scoped to verified linked
 accounts and the guild's source creation identity. Recruitment uses this map for the explicit sender/cancelling
 character selection; aggregate account authority must never be assigned to every owned character. Deleted,
@@ -200,5 +206,7 @@ deletion-pending, privileged and currently banned source characters cannot autho
 
 Nekiro implements `GameBridgeProviderInterface` with a generic SQL transport. Operator-installed
 [Lua/SQL handlers](../../../integrations/tfs/README.md) supply offline guild admission through one atomic idempotent
-CALL and durable acknowledgement, without core changes. Snapshots remain independent of bridge setup.
-Live membership/rank/leadership/war mutations and guild deletion stay unavailable. See [Guilds](../../../docs/guilds.md).
+CALL and durable acknowledgement, without core changes. `004_guild_member_change.sql` and its profile Lua handler
+also support offline Leave/Kick and member/vice-leader rank assignments with source role, expected-state and war
+guards. Snapshots remain independent of bridge setup. Live changes, definition edits, leadership transfer, war writes
+and guild deletion stay unavailable. See [member management](../../../docs/guild-member-management.md).

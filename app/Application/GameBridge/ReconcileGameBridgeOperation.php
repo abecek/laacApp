@@ -36,12 +36,18 @@ final readonly class ReconcileGameBridgeOperation
             if (! in_array($operation->state, ['applied', 'rejected'], true)) {
                 $this->receive($operation);
             }
+            if ($operation->finalized_at !== null) {
+                return;
+            }
             if (in_array($operation->state, ['applied', 'rejected'], true)) {
                 $this->consumers->resolve($operation->operation)->consume($operation);
             }
         } catch (Throwable $exception) {
             report($exception);
             $operation->refresh();
+            if ($operation->finalized_at !== null) {
+                return;
+            }
             $operation->update(['checked_at' => now(),
                 'state' => in_array($operation->state, ['applied', 'rejected'], true) ? $operation->state : 'unknown',
                 'last_error' => 'Operation requires reconciliation; no new command will be created.']);

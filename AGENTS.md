@@ -99,3 +99,7 @@ This repository contains a Laravel + Livewire + Filament Account Maker / Web Por
 - Write reference documentation in present tense describing the current state. Do not phrase it as a changelog: the git
   history records when a feature arrived, so prefer "X works as follows" over "Milestone N adds X".
 - When a milestone touches a document that still contains milestone narration, clean the sections it touches.
+- Respect each document's scope: shared guides explain common mechanisms and genuine exceptions, not a per-feature
+  inventory of behavior that already follows those mechanisms. Keep functional rules in the owning context docs;
+  use short links from other guides instead of duplicating workflows. Deployment describes installing and operating
+  the complete current application, not applying individual development-milestone migrations.

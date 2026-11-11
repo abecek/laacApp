@@ -3,6 +3,7 @@ local config = dofile('data/laac-bridge/bridge-settings.lua')
 local Bridge = dofile('data/laac-bridge/bridge.lua')
 dofile('data/laac-bridge/ping.lua')(Bridge)
 dofile('data/laac-bridge/guild_join.lua')(Bridge)
+dofile('data/laac-bridge/guild_member_change.lua')(Bridge)
 
 function onThink(interval)
     return Bridge.run(config)

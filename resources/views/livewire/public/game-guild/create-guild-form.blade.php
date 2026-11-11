@@ -9,6 +9,7 @@
             <span>{{ __('Guild name') }}</span>
             <input wire:model="name" class="min-h-11 w-full rounded border border-stone-600 bg-stone-950 p-3">
         </label>
+        <x-guild.description-fields :$shortDescriptionMaximumLength :$descriptionMaximumLength />
         <fieldset class="space-y-3">
             <legend class="mb-3 text-sm font-semibold text-stone-200">{{ __('Select guild leader') }}</legend>
             @forelse ($characters as $character)

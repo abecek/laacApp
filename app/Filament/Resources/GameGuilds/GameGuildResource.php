@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\GameGuilds;
 
 use App\Application\Admin\AdminPermissionChecker;
+use App\Application\GameGuild\GuildConfiguration;
 use App\Application\GameGuild\ListAdminGuilds;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Filament\Resources\GameGuilds\Pages\EditGameGuild;
@@ -33,6 +34,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 use UnitEnum;
 
 /**
@@ -85,11 +87,15 @@ final class GameGuildResource extends Resource
             ->defaultSort('name')->paginated([10, 25, 50]);
     }
 
+    /** @throws InvalidArgumentException If configured guild description limits exceed storage-safe bounds. */
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
             TextInput::make('name')->disabled()->dehydrated(false),
-            Textarea::make('description')->maxLength(5000)->columnSpanFull(),
+            TextInput::make('short_description')->label(__('Short description'))
+                ->maxLength(app(GuildConfiguration::class)->shortDescriptionMaximumLength())->columnSpanFull(),
+            Textarea::make('description')->maxLength(app(GuildConfiguration::class)->descriptionMaximumLength())
+                ->columnSpanFull(),
             Select::make('recruitment_mode')->options(['open' => 'Open', 'invitation_only' => 'Invitation only',
                 'closed' => 'Closed'])->required(),
             Select::make('inviter_role')->options(['leader' => 'Leader', 'vice_leader' => 'Leader and Vice-Leader',
@@ -105,12 +111,14 @@ final class GameGuildResource extends Resource
         return $schema->components([Section::make('Guild')->schema([
             TextEntry::make('name'), TextEntry::make('external_id')->label('TFS guild ID'),
             TextEntry::make('leader_name')->label('Leader'), TextEntry::make('members_total')->label('Members'),
+            TextEntry::make('short_description')->label(__('Short description'))->columnSpanFull(),
             TextEntry::make('description')->columnSpanFull(),
             TextEntry::make('recruitment_mode'), TextEntry::make('inviter_role'),
             TextEntry::make('minimum_level'), TextEntry::make('premium_required'),
             TextEntry::make('source_missing_at')->dateTime('Y-m-d H:i')->timezone('UTC'),
-            TextEntry::make('integration_notice')->state('Offline portal admission requires the optional game bridge. '
-                .'Live membership, rank/leadership/war changes and guild deletion remain unavailable.')
+            TextEntry::make('integration_notice')->state('Offline admission, leaving, removal and member/vice-leader '
+                .'rank changes require the game bridge. Live changes, leadership transfer, rank-definition edits, '
+                .'war writes and guild deletion remain unavailable.')
                 ->columnSpanFull(),
         ])->columns(2)]);
     }

@@ -1,5 +1,8 @@
 # Security Model
 
+This document collects security boundaries and guarantees. Feature workflows and recovery procedures belong in
+their context documentation; references below identify those owning documents.
+
 ## Character profile images
 
 Character avatars/backgrounds use bounded raster decoding and re-encoding, not raw uploaded containers. Files remain
@@ -8,29 +11,7 @@ owner/admin authorization. Mutations revalidate lifecycle and ownership under da
 a separate permission and local audit. Limits, allowed formats, failure/cleanup behavior and residual source-ID reuse
 limitations are documented in [Character images](character-images.md). No image operation writes to the game database.
 
-This document collects the security-relevant rules that individual feature documents apply, so the overall posture can
-be reviewed in one place. Feature behavior stays in [Auth model](auth-model.md), [Support](support.md),
-[Content](content.md), [Admin](admin.md), and [Human challenge](human-challenge.md).
-
 ## Game Database Transport
-
-Guild public reads use LAAC projections, bound literal search and a sixty-per-minute IP limiter covering Livewire too.
-Private guild actions require active verified ownership and fresh source officer authority, not cached role labels.
-Source creation is restricted to an eligible offline founder, journaled before writes and never blindly replayed after
-an ambiguous commit. Public guild pages apply character visibility rules, including hidden leaders. Local avatars use
-private raster re-encoding and attachment-aware responses. Offline portal admission uses an opt-in SQL/Lua bridge
-with trusted DB credentials, immutable commands, source ownership/role checks and atomic acknowledgements. It adds
-no public HTTP endpoint or arbitrary SQL/Lua execution. Lua checks live offline state and refuses nested engine
-transactions. Live membership/rank/war changes remain blocked. See [bridge security/recovery](../integrations/tfs/README.md).
-
-Game-account moderation is independently gated by explicit write configuration and dedicated permissions. It verifies
-the exact linked source identity under an engine transaction, rejects protected staff, and publishes portal `Banned`
-only after a confirmed game result. Durable pending intents are verified without replaying source writes. General
-status editing and email activation cannot bypass bans. Verified linked external bans are mirrored into portal
-`Banned` with the exact prior status retained. Password and existing 2FA can grant only a tightly allowlisted private
-ban-information session; they do not unlock account actions, including previously opened Livewire forms.
-Public profiles expose only an optional fresh positive badge, never private reasons. See [Game Account Bans](bans.md)
-for rollback, stale-token, uncertain-commit, and expiry behavior.
 
 The game database can be reached directly on loopback, a Unix socket, or an operator-controlled private network. A
 remote installation without a VPN/VPC should use the persistent SSH tunnel so MariaDB does not need a public listener.
@@ -44,6 +25,21 @@ Neither key nor passphrase is passed to PHP, the database, process arguments, ad
 sidecar runs with a read-only filesystem, no Linux capabilities, and `no-new-privileges`. Super-admin diagnostics probe
 the already-running forward and execute `SELECT 1`; they cannot replace connection parameters. See
 [Game Database Transport](game-database-transport.md) for deployment and key-rotation requirements.
+
+## Game-facing authorization
+
+Guild mutations authorize the selected owned character against current source state, not the highest role of
+another character on the account. The source handler rechecks ownership, guild identity and operation predicates
+inside its transaction. Recruitment consent does not transfer private application history or authority to a new
+character owner. See [member management](guild-member-management.md) and [recruitment](guild-recruitment-lifecycle.md).
+
+The optional bridge accepts allowlisted versioned commands, not arbitrary SQL or Lua. It uses trusted database
+credentials and adds no public engine HTTP endpoint. Uncertain outcomes retain their immutable intent and target
+reservation instead of authorizing an automatic replay. See [bridge security](../integrations/tfs/README.md).
+
+Ban management requires explicit write configuration and dedicated admin permissions. Ordinary status editing or
+email activation cannot bypass a ban. A banned user's authenticated session grants only the allowlisted ban-information
+view, not account actions; public profiles never expose private reasons. See [ban enforcement](bans.md).
 
 ## Game Driver Boundary
 

@@ -203,6 +203,25 @@
                                                         </button>
                                                     @endif
                                                 @endforeach
+                                                @if ($character->guildId !== null && config('game-guilds.enabled')
+                                                    && config('game-guilds.management_enabled')
+                                                    && config('game-bridge.enabled'))
+                                                    <button type="button" @disabled(! $character->canLeaveGuild)
+                                                        title="{{ $character->isGuildLeader
+                                                            ? __('The guild leader must transfer leadership before leaving.')
+                                                            : ($character->deletionPending
+                                                                ? __('Deletion in progress')
+                                                                : __('Leave guild')) }}"
+                                                        x-on:click="$dispatch('open-guild-member-change', {
+                                                            guildId: {{ $character->guildId }},
+                                                            targetId: {{ $character->localId }}, action: 'leave'
+                                                        }); $el.closest('details').open = false"
+                                                        class="flex min-h-11 w-full items-center rounded px-3 py-2
+                                                            text-sm text-stone-200 hover:bg-stone-800
+                                                            disabled:cursor-not-allowed disabled:text-stone-500">
+                                                        {{ __('Leave guild') }}
+                                                    </button>
+                                                @endif
                                                 @if (($canDeleteCharacters ?? false) && ! $character->deletionPending)
                                                     <a href="{{ public_route('account.characters.delete', [
                                                         'characterId' => $character->localId,

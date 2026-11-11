@@ -49,7 +49,7 @@ final readonly class ReadRecruitmentCharacters
      * Group already-authorized owned characters by current scoped guild, preserving alphabetical character order.
      *
      * @param  Collection<int, GameCharacter>  $characters
-     * @return array<array-key, list<array{name: string, url: string|null}>>
+     * @return array<array-key, list<array{name: string, url: string|null, id: int, external_id: string}>>
      *
      * @throws QueryException If current memberships or public profile eligibility cannot be read.
      */
@@ -63,7 +63,8 @@ final readonly class ReadRecruitmentCharacters
         foreach ($characters as $character) {
             $guildId = $memberships->get($character->external_character_id);
             if ($guildId !== null && isset($labels[$character->external_character_id])) {
-                $groups[$guildId][] = $labels[$character->external_character_id];
+                $groups[$guildId][] = [...$labels[$character->external_character_id],
+                    'id' => $character->id, 'external_id' => $character->external_character_id];
             }
         }
 

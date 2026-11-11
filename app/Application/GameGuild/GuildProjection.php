@@ -9,6 +9,7 @@ use App\Application\GameGuild\Data\GameGuildSnapshotData;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\QueryException;
 use JsonException;
+use Throwable;
 
 final readonly class GuildProjection
 {
@@ -16,13 +17,17 @@ final readonly class GuildProjection
         'memberships' => 'game_guild_memberships', 'invites' => 'game_guild_invites',
         'wars' => 'game_guild_wars', 'kills' => 'game_guild_war_kills'];
 
-    public function __construct(private DatabaseManager $database) {}
+    public function __construct(
+        private DatabaseManager $database,
+        private PublishCreatedGuildDescriptions $descriptions,
+    ) {}
 
     /**
-     * Publish only source-owned columns; local recruitment, description and avatar survive every source refresh.
+     * Publish source-owned columns; both local descriptions, recruitment and avatar survive source refreshes.
      *
      * @throws QueryException If any projection write fails; caller owns the publication transaction.
      * @throws JsonException If a source row cannot be serialized losslessly.
+     * @throws Throwable If a model listener fails while binding pending confirmed creation metadata.
      */
     public function publish(GameGuildSnapshotData $snapshot, GameSyncContextData $context): void
     {
@@ -43,12 +48,16 @@ final readonly class GuildProjection
                 if ($kind === 'guilds') {
                     $identity[] = 'source_created_at';
                 }
-                $updates = array_diff(array_keys($values[0]), [...$identity, 'created_at', 'description']);
+                $updates = array_diff(array_keys($values[0]),
+                    [...$identity, 'created_at', 'description', 'short_description']);
                 $connection->table($table)->upsert($values,
                     $identity, array_values($updates));
             }
             $connection->table($table)->where($scope)->where('last_sync_run_id', '!=', $context->runId)
                 ->whereNull('source_missing_at')->update(['source_missing_at' => now(), 'updated_at' => now()]);
+        }
+        if (isset($snapshot->datasets['guilds'])) {
+            $this->descriptions->publish($scope);
         }
     }
 

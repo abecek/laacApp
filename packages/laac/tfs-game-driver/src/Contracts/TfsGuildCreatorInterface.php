@@ -16,6 +16,14 @@ use Throwable;
 interface TfsGuildCreatorInterface
 {
     /**
+     * Inspect eligibility without a transaction, locks, journals or source mutations.
+     *
+     * @throws GuildActionRejectedException If current source requirements are not met.
+     * @throws QueryException If eligibility cannot be read.
+     */
+    public function assertEligible(Connection $connection, GuildCreationData $request): void;
+
+    /**
      * Write only a new guild for an eligible offline source character; never overwrite cached existing guild state.
      *
      * @throws GuildActionRejectedException If eligibility changed before writing.

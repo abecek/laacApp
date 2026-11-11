@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Application\GameAccount\ReadGameAccountDashboard;
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
+use App\Application\GameGuild\GuildDescriptionValidator;
 use App\Application\GameGuild\GuildQueries;
 use App\Application\GameGuild\ListAdminGuildMembers;
 use App\Application\GameGuild\ManageGuildRecruitment;
@@ -24,6 +25,7 @@ use App\Filament\Resources\GuildOperations\Pages\ListGuildOperations;
 use App\Filament\Resources\PublicUsers\PublicUserResource;
 use App\Livewire\Public\GameGuild\AccountGuilds;
 use App\Livewire\Public\GameGuild\GuildApplicationForm;
+use App\Livewire\Public\GameGuild\GuildInvitationForm;
 use App\Livewire\Public\GameGuild\GuildManagement;
 use App\Livewire\Public\GameGuild\GuildRecruitment;
 use App\Models\AdminUser;
@@ -43,7 +45,10 @@ use Filament\Facades\Filament;
 use Filament\Tables\Contracts\HasTable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\GameDriver\FakeGuildDriver;
 use Tests\TestCase;
 
@@ -79,6 +84,71 @@ class GuildCatalogTest extends TestCase
             'privileged' => false]);
     }
 
+    #[DataProvider('creationUnavailableCases')]
+    public function test_create_guild_button_is_disabled_with_an_explanation(string $condition, string $reason): void
+    {
+        config()->set('game-guilds.creation_cooldown_hours', 24);
+        $this->actingAs($this->user);
+        if ($condition === 'membership') {
+            GameGuildMembership::query()->create(['server_key' => 'primary', 'driver_key' => 'guild-test',
+                'driver_profile' => 'test', 'external_id' => '42', 'guild_id' => '1', 'character_id' => '42',
+                'data' => ['rank_id' => '10'], 'last_sync_run_id' => 1, 'observed_at' => now()]);
+        } elseif ($condition === 'level') {
+            config()->set('game-guilds.minimum_level', 26);
+        } elseif ($condition === 'deleting') {
+            $this->character->forceFill(['deletion_pending' => true])->save();
+        } elseif ($condition === 'protected') {
+            $this->character->update(['privileged' => true]);
+        } elseif ($condition === 'unavailable') {
+            $this->driver->fail = true;
+        } elseif (in_array($condition, ['prepared', 'unknown', 'game_committed'], true)) {
+            GuildOperation::query()->create(['server_key' => 'primary', 'driver_key' => 'guild-test',
+                'driver_profile' => 'test', 'operation_key' => (string) Str::ulid(),
+                'user_id' => $this->user->id, 'action' => 'create', 'state' => $condition, 'payload' => []]);
+        } else {
+            $this->driver->rejection = $reason;
+        }
+        Livewire::test(AccountGuilds::class)->assertSet('statusMessage', null)
+            ->assertViewHas('creationUnavailableReason', $reason)
+            ->assertSee('id="guild-creation-unavailable"', false)->assertSee($reason)
+            ->assertDontSee(public_route('account.guilds.create'), false);
+        $this->assertSame(0, $this->driver->writes);
+    }
+
+    public function test_create_guild_button_is_enabled_when_at_least_one_character_qualifies(): void
+    {
+        $this->actingAs($this->user);
+        $other = $this->character->replicate();
+        $other->external_character_id = '43';
+        $other->level = 1;
+        $other->save();
+        Livewire::test(AccountGuilds::class)->assertViewHas('creationUnavailableReason', null)
+            ->assertSee(public_route('account.guilds.create'), false)
+            ->assertDontSee('id="guild-creation-unavailable"', false);
+        $this->assertSame(0, $this->driver->writes);
+        $this->assertDatabaseCount('guild_operations', 0);
+    }
+
+    /** @return list<array{string, string}> */
+    public static function creationUnavailableCases(): array
+    {
+        return [
+            ['membership', 'You have no available characters without a guild.'],
+            ['deleting', 'You have no available characters without a guild.'],
+            ['protected', 'You have no available characters without a guild.'],
+            ['level', 'You need a character without a guild at level 26 or higher.'],
+            ['premium', 'Premium is required to create a guild.'],
+            ['age', 'The selected character is too new to create a guild.'],
+            ['limit', 'The account has reached its guild leadership limit.'],
+            ['offline', 'The selected character must be offline and without a guild.'],
+            ['banned', 'The game account is banned.'],
+            ['prepared', 'A guild creation is awaiting confirmation.'],
+            ['unknown', 'A guild creation is awaiting confirmation.'],
+            ['game_committed', 'The guild creation cooldown is still active.'],
+            ['unavailable', 'Guild creation requirements could not be checked. Try again later.'],
+        ];
+    }
+
     public function test_public_catalog_profile_and_localized_routes_render_without_source_reads(): void
     {
         $this->driver->fail = true;
@@ -105,6 +175,55 @@ class GuildCatalogTest extends TestCase
         $this->driver->role = 'outsider';
         $this->expectException(AuthorizationException::class);
         app(ManageGuildSettings::class)->update($this->user, $this->guild, $input);
+    }
+
+    public function test_catalog_uses_only_short_description_and_profile_keeps_the_full_escaped_text(): void
+    {
+        $this->guild->update(['short_description' => '<b>Short motto</b>',
+            'description' => '<script>Full guild story</script>']);
+        $this->get('/guilds')->assertOk()->assertSee('&lt;b&gt;Short motto&lt;/b&gt;', false)
+            ->assertDontSee('Full guild story')->assertDontSee('<b>Short motto</b>', false);
+        $this->get('/guilds/'.$this->guild->id)->assertOk()
+            ->assertSee('&lt;script&gt;Full guild story&lt;/script&gt;', false)
+            ->assertDontSee('<script>Full guild story</script>', false);
+        $this->guild->update(['short_description' => null]);
+        $this->get('/guilds')->assertOk()->assertDontSee('Full guild story');
+    }
+
+    public function test_leader_form_uses_configured_character_limits_and_both_descriptions_survive_sync(): void
+    {
+        config()->set(['game-guilds.short_description_maximum_length' => 4,
+            'game-guilds.description_maximum_length' => 10]);
+        $this->guild->update(['short_description' => 'Old', 'description' => 'Old story']);
+        $this->actingAs($this->user);
+        $form = Livewire::test(GuildManagement::class, ['guildId' => $this->guild->id])
+            ->assertSet('shortDescription', 'Old')->assertSet('description', 'Old story')
+            ->assertSee('maxlength="4"', false)->assertSee('maxlength="10"', false);
+        $form->set('shortDescription', 'ąąąąą')->call('save')->assertHasErrors('short_description');
+        $form->set('shortDescription', 'ąąąą')->set('description', str_repeat('界', 11))
+            ->call('save')->assertHasErrors('description');
+        $form->set('description', str_repeat('界', 10))->call('save')->assertHasNoErrors();
+        $operation = GuildOperation::query()->where('action', 'settings')->sole();
+        $this->assertSame('ąąąą', $operation->payload['after']['short_description']);
+        $this->assertSame('Old', $operation->payload['before']['short_description']);
+        $this->artisan('game:sync:guilds')->assertSuccessful();
+        $this->assertSame('ąąąą', $this->guild->refresh()->short_description);
+        $this->assertSame(str_repeat('界', 10), $this->guild->description);
+    }
+
+    #[DataProvider('invalidDescriptionLimits')]
+    public function test_description_configuration_cannot_exceed_storage_bounds(string $key, int $value): void
+    {
+        config()->set('game-guilds.'.$key, $value);
+        $this->expectException(InvalidArgumentException::class);
+        app(GuildDescriptionValidator::class)->validate([]);
+    }
+
+    /** @return list<array{string, int}> */
+    public static function invalidDescriptionLimits(): array
+    {
+        return [['short_description_maximum_length', 256], ['short_description_maximum_length', 0],
+            ['description_maximum_length', 16001], ['description_maximum_length', 0]];
     }
 
     public function test_applications_are_deduplicated_and_admission_is_explicitly_blocked(): void
@@ -166,9 +285,14 @@ class GuildCatalogTest extends TestCase
         $component->assertTableActionDoesNotExist('setAvatar')->assertTableActionDoesNotExist('removeAvatar');
         Livewire::test(ViewGameGuild::class, ['record' => $this->guild->id])->assertSee('Knights');
         Livewire::test(EditGameGuild::class, ['record' => $this->guild->id])
-            ->fillForm(['description' => 'Moderated description', 'reason' => 'Support request'])
+            ->fillForm(['short_description' => 'Moderated motto',
+                'description' => 'Moderated description', 'reason' => 'Support request'])
             ->call('save')->assertHasNoFormErrors();
         $this->assertSame('Moderated description', $this->guild->refresh()->description);
+        $this->assertSame('Moderated motto', $this->guild->short_description);
+        Livewire::test(EditGameGuild::class, ['record' => $this->guild->id])
+            ->fillForm(['short_description' => str_repeat('a', 39), 'reason' => 'Too long'])
+            ->call('save')->assertHasFormErrors(['short_description' => 'max']);
         $this->assertDatabaseHas('guild_operations', ['action' => 'settings', 'admin_id' => $admin->id,
             'reason' => 'Support request']);
         $operation = GuildOperation::query()->where('action', 'settings')->sole();
@@ -438,7 +562,8 @@ class GuildCatalogTest extends TestCase
             ->assertSet('statusMessage', null)->assertDontSee('Guild settings saved.');
         $recruitment = Livewire::test(GuildRecruitment::class, ['guildId' => $this->guild->id]);
         $recruitment->assertSee('Invite character')->assertSee('Recruitment requests')->assertDontSee('Guild avatar');
-        $recruitment->set('inviterCharacterId', $this->character->id)
+        Livewire::test(GuildInvitationForm::class, ['guildId' => $this->guild->id])
+            ->set('inviterCharacterId', $this->character->id)
             ->set('characterName', $this->character->name)->set('message', 'Hello')->call('invite')
             ->assertHasNoErrors()->assertSee('Invitation recorded.');
         $request = GuildRecruitmentRequest::query()->sole();
@@ -468,8 +593,44 @@ class GuildCatalogTest extends TestCase
         $html = view('themes.main.partials.account.game-account-summary', ['gameAccount' => $dashboard])->render();
         $this->assertStringContainsString('Knights', $html);
         $this->assertStringContainsString($dashboard->characters[0]->guildUrl, $html);
+        config()->set('game-bridge.enabled', true);
+        $this->assertSame($this->guild->id, $dashboard->characters[0]->guildId);
+        $this->assertTrue($dashboard->characters[0]->isGuildLeader);
+        $this->assertFalse($dashboard->characters[0]->canLeaveGuild);
+        $html = view('themes.main.partials.account.game-account-summary', ['gameAccount' => $dashboard])->render();
+        $this->assertStringContainsString('open-guild-member-change', $html);
+        $this->assertStringContainsString('The guild leader must transfer leadership before leaving.', $html);
+        Livewire::test(AccountGuilds::class)->assertDontSee('open-guild-member-change', false)
+            ->assertDontSee(public_route('account.guilds.members', ['guildId' => $this->guild->id]), false);
+        $this->guild->update(['leader_id' => '99']);
+        $memberDashboard = app(ReadGameAccountDashboard::class)->forUser($this->user);
+        $this->assertTrue($memberDashboard->characters[0]->canLeaveGuild);
+        $this->character->forceFill(['deletion_pending' => true])->save();
+        $this->assertFalse(app(ReadGameAccountDashboard::class)->forUser($this->user)->characters[0]->canLeaveGuild);
         config()->set('game-guilds.enabled', false);
         $this->assertNull(app(ReadGameAccountDashboard::class)->forUser($this->user)->characters[0]->guildName);
+    }
+
+    #[DataProvider('recruitmentDateCases')]
+    public function test_recruitment_shows_request_creation_time(string $kind, string $role): void
+    {
+        $created = now('UTC')->subDays(2)->setTime(9, 37);
+        GuildRecruitmentRequest::query()->create(['guild_id' => $this->guild->id, 'character_id' => '42',
+            'user_id' => $this->user->id, 'kind' => $kind, 'state' => 'pending',
+            'active_key' => $this->guild->id.':42', 'created_at' => $created, 'expires_at' => now()->addDays(5)]);
+        $this->driver->role = $role;
+        $this->actingAs($this->user);
+        Livewire::test(GuildRecruitment::class, ['guildId' => $this->guild->id])
+            ->assertSee($kind === 'application' ? 'Applied on' : 'Invited on')
+            ->assertDontSee('Request created')->assertSee($created->format('Y-m-d H:i').' UTC')
+            ->assertSee('datetime="'.$created->toIso8601String().'"', false);
+    }
+
+    /** @return list<array{string, string}> */
+    public static function recruitmentDateCases(): array
+    {
+        return [['application', 'leader'], ['application', 'vice_leader'],
+            ['invitation', 'leader'], ['invitation', 'vice_leader']];
     }
 
     public function test_private_recruitment_and_account_invites_use_names_and_links_instead_of_ids(): void

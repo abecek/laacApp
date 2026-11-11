@@ -22,6 +22,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\GameDriver\FakeGameBridgeTransport;
 use Tests\Support\GameDriver\FakeGuildDriver;
 use Tests\TestCase;
@@ -88,6 +89,7 @@ class GuildAdmissionBridgeTest extends TestCase
     public function test_confirmed_join_refreshes_projection_and_finalizes_only_once(): void
     {
         $this->start();
+        $this->guild->update(['recruitment_mode' => 'closed']);
         $operation = GameBridgeOperation::query()->sole();
         $this->bridge->states[$operation->id] = 'applied';
         $this->joinedSnapshot();
@@ -100,6 +102,41 @@ class GuildAdmissionBridgeTest extends TestCase
         $this->assertSame(1, $this->bridge->sends);
     }
 
+    #[DataProvider('pendingRequestKinds')]
+    public function test_closed_recruitment_blocks_old_pending_grants_until_reopened(string $kind): void
+    {
+        $officer = $this->character->replicate();
+        $officer->forceFill(['external_character_id' => '42', 'name' => 'Officer Knight',
+            'name_normalized' => 'officer knight'])->save();
+        $this->driver->characterRoles = ['42' => 'leader'];
+        $this->request->update(['kind' => $kind, 'user_id' => $this->owner->id]);
+        // Close via another model instance: the action must inspect the current locked guild, not cached state.
+        GameGuild::query()->whereKey($this->guild->id)->update(['recruitment_mode' => 'closed']);
+        try {
+            app(RequestGuildAdmission::class)->request($this->owner, $this->request, $officer->id);
+            $this->fail('An old pending grant bypassed closed recruitment.');
+        } catch (GuildActionRejectedException $exception) {
+            $this->assertSame('Recruitment is closed.', $exception->getMessage());
+        }
+        $this->assertSame('pending', $this->request->refresh()->state);
+        $this->assertNull($this->request->bridge_operation_id);
+        $this->assertNotNull($this->request->active_key);
+        $this->assertDatabaseCount('game_bridge_operations', 0);
+        $this->assertDatabaseCount('guild_character_reservations', 0);
+        $this->assertDatabaseCount('guild_operations', 0);
+        $this->assertSame(0, $this->bridge->sends);
+        GameGuild::query()->whereKey($this->guild->id)->update(['recruitment_mode' => 'open']);
+        app(RequestGuildAdmission::class)->request($this->owner, $this->request, $officer->id);
+        $this->assertSame('processing', $this->request->refresh()->state);
+        $this->assertSame(1, $this->bridge->sends);
+    }
+
+    /** @return list<array{string}> */
+    public static function pendingRequestKinds(): array
+    {
+        return [['invitation'], ['application']];
+    }
+
     public function test_accepted_request_history_survives_invitation_expiry_and_shows_event_dates(): void
     {
         $created = now()->subDays(10)->startOfMinute();
@@ -107,7 +144,7 @@ class GuildAdmissionBridgeTest extends TestCase
         $this->request->update(['state' => 'accepted', 'active_key' => null, 'created_at' => $created,
             'expires_at' => now()->subDays(3), 'decided_at' => $decided]);
         $this->actingAs($this->owner);
-        Livewire::test(AccountGuilds::class)->assertSee('Accepted')->assertSee('Request created')
+        Livewire::test(AccountGuilds::class)->assertSee('Accepted')->assertSee('Invited on')
             ->assertSee($created->format('Y-m-d H:i'))->assertSee('Decision recorded')
             ->assertSee($decided->format('Y-m-d H:i'));
     }

@@ -16,6 +16,12 @@ final class FakeGameBridgeTransport implements GameBridgeTransportInterface
     /** @var array<string, string> */
     public array $states = [];
 
+    /** @var array<string, array<array-key, mixed>> */
+    public array $resultData = [];
+
+    /** @var array<string, string> */
+    public array $resultCodes = [];
+
     public bool $lostResponse = false;
 
     public bool $stale = false;
@@ -44,17 +50,22 @@ final class FakeGameBridgeTransport implements GameBridgeTransportInterface
         }
         $state = $this->states[$id] ?? 'queued';
 
-        return ['state' => $state, 'code' => match ($state) {
-            'applied' => $command->operation === 'bridge.ping.v1' ? 'pong' : 'joined',
+        return ['state' => $state, 'code' => $this->resultCodes[$id] ?? match ($state) {
+            'applied' => match ($command->operation) {
+                'bridge.ping.v1' => 'pong', 'guild.join.v1' => 'joined',
+                'guild.rank.change.v1' => 'rank_changed', default => 'member_removed',
+            },
             'rejected' => 'character_online', default => null,
         }, 'hash' => $command->hash, 'server' => $command->server, 'profile' => $command->profile,
-            'operation' => $command->operation, 'protocol' => 1, 'expiresAt' => $command->expiresAt, 'data' => []];
+            'operation' => $command->operation, 'protocol' => 1, 'expiresAt' => $command->expiresAt,
+            'data' => $this->resultData[$id] ?? []];
     }
 
     /** @return array{profile: string, protocol: int, capabilities: list<string>, checkedAt: int} */
     public function status(string $server): array
     {
-        return ['profile' => 'test', 'protocol' => 1, 'capabilities' => ['guild.join.v1', 'bridge.ping.v1'],
+        return ['profile' => 'test', 'protocol' => 1, 'capabilities' => ['guild.join.v1', 'bridge.ping.v1',
+            'guild.leave.v1', 'guild.kick.v1', 'guild.rank.change.v1'],
             'checkedAt' => time() - ($this->stale ? 1000 : 0)];
     }
 }

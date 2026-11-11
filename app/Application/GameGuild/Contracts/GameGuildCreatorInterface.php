@@ -9,11 +9,21 @@ use App\Domain\GameGuild\GuildActionRejectedException;
 use Illuminate\Database\MultipleRecordsFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\RecordsNotFoundException;
+use InvalidArgumentException;
 use PDOException;
 use Throwable;
 
 interface GameGuildCreatorInterface
 {
+    /**
+     * Read-only preview of current source requirements; creation must repeat these checks under source locks.
+     *
+     * @throws GuildActionRejectedException If this source character/account is not eligible.
+     * @throws QueryException If source eligibility cannot be read.
+     * @throws InvalidArgumentException If the configured source connection is invalid.
+     */
+    public function assertGuildCreationEligible(GuildCreationData $request): void;
+
     /**
      * Create guild/default ranks/leader membership atomically, rechecking all source requirements under locks.
      *

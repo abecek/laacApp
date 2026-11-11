@@ -174,13 +174,6 @@ owner-facing details remain separate from public profile data. See [Game Account
 Outfit and equipment slots are independently gated by `GAME_CHARACTER_SHOW_OUTFIT` and
 `GAME_CHARACTER_SHOW_EQUIPMENT`. Both default to false. Enabled sections without data show an unavailable message.
 Enabling them does not start synchronization; there is no outfit, equipment or house data provider yet.
-Guild source readers, creation and authority checks belong to the active profile behind application/package
-contracts, not the UI. Guild and war snapshots have separate datasets/locks and preserve local presentation and
-recruitment settings. `GameBridgeProviderInterface` exposes an optional profile-provided generic command transport.
-The application bus persists immutable envelopes/results and dispatches versioned local consumers; profile SQL/Lua
-handlers own source rules. Nekiro offline admission is supported; live membership/rank/war writes stay blocked.
-See [the integration bus](../integrations/tfs/README.md) and [Guilds](guilds.md).
-
 For this profile, the package resolves numeric `players.vocation` values through the deployment-owned private
 `vocations.xml`. The read model retains the source key, a public name, and the transitive `fromvoc` root used as the
 public filter group. This supports classic promotions, additional base vocations such as Monk, and arbitrary custom
@@ -204,6 +197,15 @@ See [Highscores](highscores.md) for exact publication semantics, configuration, 
 The `PublicGameWorldRegistry` internally maps the single public world to `GAME_SERVER_KEY`. The public URL stays
 `/characters/{characterName}` without a world segment or query parameter. Only one runtime source is supported;
 multi-world routing, connection resolution, and workflows are outside current scope.
+
+## Guild integration boundary
+
+Guild/war snapshot readers, creation and current actor authority are profile capabilities behind application/package
+contracts. Independent datasets/locks publish source-owned data without overwriting LAAC presentation or recruitment.
+`GameBridgeProviderInterface` supplies optional command transport; the application bus owns durable envelopes/results
+and versioned local consumers. Profile SQL/Lua handlers own source tables, role mappings and atomic mutations.
+Admission and member operations share local target reservations. See [the bus](../integrations/tfs/README.md) for
+protocol/extension rules and [guilds](guilds.md) for supported workflows.
 
 ## Scheduling and Operations
 

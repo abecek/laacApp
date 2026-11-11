@@ -12,6 +12,7 @@ use Laac\TfsGameDriver\Contracts\TfsCharacterCreatorInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterDeletionInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSkillProfileInterface;
+use Laac\TfsGameDriver\Contracts\TfsGuildRecruitmentEligibilityInterface;
 use Laac\TfsGameDriver\TfsAccountIdentityPolicy;
 use Laac\TfsGameDriver\TfsAccountImportReader;
 use Laac\TfsGameDriver\TfsAccountSchemaProfile;
@@ -24,7 +25,9 @@ use Laac\TfsGameDriver\TfsStarterEquipment;
 use Laac\TfsGameDriver\TfsVocationCatalog;
 use Laac\TfsGameDriver\TfsWriteFailureClassifier;
 
-/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 final readonly class NekiroTfsProfileFactory
 {
     public function __construct(
@@ -41,6 +44,7 @@ final readonly class NekiroTfsProfileFactory
         ?TfsCharacterCreatorInterface $creator = null,
         ?TfsCharacterCreationValidatorInterface $creationValidator = null,
         ?TfsCharacterDeletionInterface $deletion = null,
+        ?TfsGuildRecruitmentEligibilityInterface $recruitmentCheck = null,
     ): NekiroTfsGameDriver {
         $profiles = $this->configuration->get('game-vocations.profiles', []);
         $settings = is_array($profiles) ? ($profiles[$profile] ?? []) : [];
@@ -69,6 +73,7 @@ final readonly class NekiroTfsProfileFactory
             creationValidator: $creationValidator ?? ($creator === null
                 ? new TfsCharacterCreationValidator($creationProfile, $templates, $equipment) : null),
             characterDeletion: $deletion ?? new NekiroCharacterDeletion($schema, $this->configuration),
+            recruitmentCheck: $recruitmentCheck ?? new NekiroGuildRecruitmentEligibility,
         );
     }
 }

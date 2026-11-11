@@ -15,7 +15,8 @@
                     <ul class="max-h-32 min-w-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pr-2 text-sm"
                         tabindex="0" aria-label="{{ __('My characters') }}">
                         @foreach ($guildCharacters[$guild->external_id] ?? [] as $character)
-                            <li class="min-w-0">
+                            <li class="flex min-w-0 items-center gap-2">
+                                <span class="min-w-0 flex-1">
                                 @if ($character['url'] !== null)
                                     <a class="block truncate font-semibold text-amber-200 hover:text-amber-100"
                                         href="{{ $character['url'] }}" title="{{ $character['name'] }}">
@@ -26,6 +27,7 @@
                                         {{ $character['name'] }}
                                     </span>
                                 @endif
+                                </span>
                             </li>
                         @endforeach
                     </ul>
@@ -37,9 +39,29 @@
     </ul>
     @if (config('game-guilds.creation_enabled'))
         <div class="flex justify-end">
-            <x-forms.primary-link :href="public_route('account.guilds.create')">
-                {{ __('Create guild') }}
-            </x-forms.primary-link>
+            @if ($creationUnavailableReason !== null)
+                <div x-data="{ showReason: false }" class="relative max-w-full rounded" tabindex="0" role="group"
+                    aria-label="{{ __('Create guild') }}" aria-describedby="guild-creation-unavailable"
+                    x-on:mouseenter="showReason = true" x-on:mouseleave="showReason = false"
+                    x-on:focusin="showReason = true" x-on:focusout="showReason = false"
+                    x-on:click="showReason = !showReason" x-on:keydown.escape="showReason = false">
+                    <button type="button" disabled aria-disabled="true"
+                        class="inline-flex min-h-11 cursor-not-allowed items-center justify-center rounded
+                            border border-stone-700 bg-stone-950/30 px-4 py-2 text-sm font-semibold text-stone-500">
+                        {{ __('Create guild') }}
+                    </button>
+                    <span id="guild-creation-unavailable" role="tooltip" x-cloak x-show="showReason"
+                        class="absolute right-0 bottom-full z-20 mb-2 w-72 max-w-[calc(100vw-3rem)] rounded-lg
+                            border border-amber-700/60 bg-stone-950 px-3 py-2 text-sm leading-6 text-amber-100
+                            shadow-lg shadow-black/40">
+                        {{ $creationUnavailableReason }}
+                    </span>
+                </div>
+            @else
+                <x-forms.primary-link :href="public_route('account.guilds.create')">
+                    {{ __('Create guild') }}
+                </x-forms.primary-link>
+            @endif
         </div>
     @endif
     @if ($sourceInvites->isNotEmpty())
@@ -68,14 +90,14 @@
                             :character="$characters[$request->character_id] ?? null" />
                         <p class="text-xs text-stone-400">{{ __($request->kind) }} · {{ __($request->state) }}</p>
                         <p class="text-xs text-stone-400">
-                            {{ __('Request created') }}:
+                            {{ $request->kind === 'application' ? __('Applied on') : __('Invited on') }}:
                             <time datetime="{{ $request->created_at->toIso8601String() }}">
                                 {{ $request->created_at->utc()->format('Y-m-d H:i') }} UTC
                             </time>
                         </p>
                         @if ($request->decided_at !== null)
                             <p class="text-xs text-stone-400">
-                                {{ __('Decision recorded') }}:
+                                {{ $request->state === 'superseded' ? __('No longer applicable since') : __('Decision recorded') }}:
                                 <time datetime="{{ $request->decided_at->toIso8601String() }}">
                                     {{ $request->decided_at->utc()->format('Y-m-d H:i') }} UTC
                                 </time>
@@ -86,7 +108,10 @@
                             </p>
                         @endif
                         <x-guild.recruitment-attribution :$request />
-                        <x-guild.admission-result :code="$request->admission_result_code" />
+                        <x-guild.recruitment-closure :$request />
+                        @if ($request->state !== 'superseded')
+                            <x-guild.admission-result :code="$request->admission_result_code" />
+                        @endif
                         @if ($request->message)
                             <p class="whitespace-pre-line wrap-anywhere text-stone-200">{{ $request->message }}</p>
                         @endif

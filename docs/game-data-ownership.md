@@ -23,9 +23,11 @@ engine profile may omit unsupported fields, but it must not silently reverse own
 | Portal TOTP | LAAC `app` database | Portal authentication only |
 | Game-client 2FA | Future capability | Requires compatible engine/client; independent of portal TOTP |
 | Guild identity/ranks/membership/native invites | Game engine | Complete snapshot to LAAC; offline-founder creation is journaled |
-| Guild description/avatar/recruitment | LAAC `app` database | Local edits/audit; not overwritten by source sync |
+| Guild short/full descriptions, avatar, recruitment | LAAC `app` database | Local edits/audit; not overwritten by source sync |
 | Guild wars and recorded war kills | Game engine | Independent snapshot; observed scores follow source corrections |
-| Existing membership/rank/war mutations | Future engine integration | Blocked until effective cache updates can be acknowledged |
+| Offline guild membership and member/vice-leader assignment | Game engine | Versioned bridge command -> source acknowledgement -> LAAC refresh |
+| Portal invitations and applications | LAAC `app` database | Consent/history; accepted membership requires source confirmation |
+| Live guild changes, leadership, rank definitions and war writes | Game engine | Not exposed for mutation by LAAC |
 
 Guild identity includes the source creation timestamp so a reused source ID does not inherit old portal metadata.
 Missing-source rows retain historical local identity instead of being destructively removed. See [Guilds](guilds.md).

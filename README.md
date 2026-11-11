@@ -60,8 +60,10 @@ The current application includes:
 
 The current runtime supports one game world. [Guilds and guild wars](docs/guilds.md) provide synchronized public
 pages, offline-founder creation, local recruitment/presentation and admin moderation. The optional
-[Lua/SQL game bridge](integrations/tfs/README.md) supports confirmed offline guild admission without core changes.
-Live membership, rank/leadership changes and war writes remain blocked.
+[Lua/SQL game bridge](integrations/tfs/README.md) supports confirmed offline guild admission, leaving/removal and
+member/vice-leader rank changes without core changes. See [member management](docs/guild-member-management.md).
+See the [recruitment lifecycle](docs/guild-recruitment-lifecycle.md) for invitation/application rules and recovery.
+Live changes, rank-definition edits, leadership transfer, guild deletion and war writes remain blocked.
 
 The project currently uses Laravel 12.x, PHP 8.4 in the local container, Livewire 4, and Filament 5. Laravel 12 remains
 the selected baseline because the quality-tool dependency set is not yet compatible with Laravel 13's Symfony 8 chain.

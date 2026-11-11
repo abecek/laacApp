@@ -12,6 +12,7 @@ use App\Application\GameGuild\ManageGuildSettings;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Domain\GameGuild\GuildRecruitmentAction;
 use App\Livewire\Public\GameGuild\AccountGuilds;
+use App\Livewire\Public\GameGuild\GuildInvitationForm;
 use App\Livewire\Public\GameGuild\GuildRecruitment;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;
@@ -70,7 +71,7 @@ class GuildRecruitmentActorsTest extends TestCase
     public function test_inviter_selection_is_required_and_message_is_visible_and_escaped_for_recipient(): void
     {
         $this->actingAs($this->officer);
-        $form = Livewire::test(GuildRecruitment::class, ['guildId' => $this->guild->id]);
+        $form = Livewire::test(GuildInvitationForm::class, ['guildId' => $this->guild->id]);
         $form->set('characterName', $this->target->name)->set('message', '<b>Join our guild!</b>')
             ->call('invite')->assertHasErrors('inviterCharacterId');
         $this->assertDatabaseCount('guild_recruitment_requests', 0);

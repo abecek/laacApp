@@ -2,11 +2,7 @@
     <h2 class="text-xl font-semibold wrap-anywhere text-amber-100">{{ $guild->name }}</h2>
     @if ($role === 'leader')
         <form wire:submit="save" novalidate class="space-y-4 rounded-lg border border-stone-700 p-4">
-            <label class="block space-y-2 text-sm text-stone-300">
-                <span>{{ __('Description') }}</span>
-                <textarea wire:model="description" rows="5" maxlength="5000"
-                    class="w-full rounded border border-stone-600 bg-stone-950 p-3"></textarea>
-            </label>
+            <x-guild.description-fields :$shortDescriptionMaximumLength :$descriptionMaximumLength />
             <div class="grid gap-4 sm:grid-cols-2">
                 <label class="space-y-2 text-sm text-stone-300"><span>{{ __('Recruitment') }}</span>
                     <select wire:model="recruitmentMode"
@@ -33,7 +29,7 @@
                     {{ __('Premium required') }}
                 </label>
             </div>
-            <p class="text-sm leading-6 text-stone-400">
+            <p class="text-sm leading-6 text-amber-300">
                 {{ __('Only the leader and vice-leaders can review recruitment requests. Member invitations require their approval.') }}
             </p>
             <x-guild.feedback :$statusMessage />

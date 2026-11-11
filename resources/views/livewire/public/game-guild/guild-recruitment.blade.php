@@ -1,40 +1,15 @@
 <div wire:poll.10s.visible
     class="min-w-0 space-y-6" x-data="{ cancellationTrigger: null }">
     <h2 class="text-xl font-semibold wrap-anywhere text-amber-100">{{ $guild->name }}</h2>
-    <form wire:submit="invite" novalidate class="space-y-4 rounded-lg border border-stone-700 p-4">
-        <h3 class="font-semibold text-stone-100">{{ __('Invite character') }}</h3>
-        <label class="block space-y-2 text-sm text-stone-300"><span>{{ __('Invite as') }}</span>
-            <select wire:model="inviterCharacterId"
-                class="min-h-11 w-full rounded border border-stone-600 bg-stone-950 p-3">
-                <option value="">{{ __('Select character') }}</option>
-                @foreach ($invitingCharacters as $inviter)
-                    <option value="{{ $inviter->id }}">{{ $inviter->name }}</option>
-                @endforeach
-            </select>
-        </label>
-        <label class="block space-y-2 text-sm text-stone-300"><span>{{ __('Character name') }}</span>
-            <input wire:model="characterName" class="min-h-11 w-full rounded border border-stone-600 bg-stone-950 p-3">
-        </label>
-        <label class="block space-y-2 text-sm text-stone-300"><span>{{ __('Message') }}</span>
-            <textarea wire:model="message" rows="3" maxlength="2000"
-                class="w-full rounded border border-stone-600 bg-stone-950 p-3"></textarea>
-        </label>
-        @if ($feedbackRequestId === null)
-            <x-guild.feedback :$statusMessage />
-        @endif
-        <div class="flex justify-end">
-            <x-forms.primary-button wire:loading.attr="disabled" :disabled="$invitingCharacters->isEmpty()">
-                {{ __('Send invitation') }}
-            </x-forms.primary-button>
-        </div>
-    </form>
+    <livewire:public.game-guild.guild-invitation-form :guild-id="$guildId" :key="'guild-invitation-'.$guildId" />
     <section class="space-y-3">
         <h3 class="font-semibold text-stone-100">{{ __('Recruitment requests') }}</h3>
         @if ($feedbackRequestId !== null && ! $requests->getCollection()->contains('id', $feedbackRequestId))
             <x-guild.feedback :$statusMessage />
         @endif
         <p class="rounded border border-amber-700/50 bg-amber-950/20 p-4 text-sm text-amber-200">
-            {{ __('Rank changes and leadership transfer are not enabled. Guild admission requires the game bridge.') }}
+            {{ __('Offline membership changes require the game bridge. '
+                .'Leadership transfer and guild deletion are not enabled.') }}
         </p>
         <form wire:submit="filterRequests" novalidate class="space-y-3 rounded-lg border border-stone-700 p-4">
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -47,7 +22,8 @@
                     <select wire:model.live="requestState"
                         class="min-h-11 w-full rounded border border-stone-600 bg-stone-950 p-3">
                         <option value="">{{ __('All request states') }}</option>
-                        @foreach (['pending', 'officer_review', 'processing', 'accepted', 'rejected', 'cancelled', 'expired'] as $state)
+                        @foreach (['pending', 'officer_review', 'processing', 'accepted', 'rejected', 'cancelled',
+                            'expired', 'superseded'] as $state)
                             <option value="{{ $state }}">{{ __($state) }}</option>
                         @endforeach
                     </select>
@@ -101,8 +77,25 @@
                         @endif
                         <span class="text-xs text-stone-400">{{ __($request->kind) }} · {{ __($request->state) }}</span>
                     </div>
+                    <p class="text-xs text-stone-400">
+                        {{ $request->kind === 'application' ? __('Applied on') : __('Invited on') }}:
+                        <time datetime="{{ $request->created_at->toIso8601String() }}">
+                            {{ $request->created_at->utc()->format('Y-m-d H:i') }} UTC
+                        </time>
+                    </p>
                     <x-guild.recruitment-attribution :$request />
-                    <x-guild.admission-result :code="$request->admission_result_code" />
+                    <x-guild.recruitment-closure :$request />
+                    @if ($request->state !== 'superseded')
+                        <x-guild.admission-result :code="$request->admission_result_code" />
+                    @endif
+                    @if ($request->decided_at !== null)
+                        <p class="text-xs text-stone-400">
+                            {{ $request->state === 'superseded' ? __('No longer applicable since') : __('Decision recorded') }}:
+                            <time datetime="{{ $request->decided_at->toIso8601String() }}">
+                                {{ $request->decided_at->utc()->format('Y-m-d H:i') }} UTC
+                            </time>
+                        </p>
+                    @endif
                     <p class="whitespace-pre-line wrap-anywhere text-stone-200">{{ $request->message }}</p>
                     @if (in_array($role, ['leader', 'vice_leader'])
                         && in_array($request->state, ['pending', 'officer_review']))

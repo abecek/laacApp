@@ -27,6 +27,18 @@ final readonly class GuildConfiguration
         return filter_var($this->configuration->get('game-guilds.'.$feature, false), FILTER_VALIDATE_BOOL);
     }
 
+    /** @throws InvalidArgumentException If the summary limit exceeds its VARCHAR storage capacity. */
+    public function shortDescriptionMaximumLength(): int
+    {
+        return $this->number('short_description_maximum_length', 1, 255);
+    }
+
+    /** @throws InvalidArgumentException If the limit cannot safely fit four-byte UTF-8 characters in TEXT. */
+    public function descriptionMaximumLength(): int
+    {
+        return $this->number('description_maximum_length', 1, 16000);
+    }
+
     /** @throws InvalidArgumentException If an operator setting is malformed or exceeds its declared bound. */
     public function number(string $key, int $minimum = 1, int $maximum = 100000): int
     {

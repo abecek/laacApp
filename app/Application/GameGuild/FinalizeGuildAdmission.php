@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Application\GameGuild;
 
 use App\Application\GameBridge\Contracts\GameBridgeResultConsumerInterface;
+use App\Application\GameGuild\Data\GuildRecruitmentClosureData;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameDriver\GameSyncDataset;
 use App\Domain\GameDriver\GameSyncStatus;
+use App\Domain\GameGuild\GuildRecruitmentClosureReason;
 use App\Models\GameBridge\GameBridgeOperation;
+use App\Models\GameGuild\GameGuild;
 use App\Models\GameGuild\GameGuildMembership;
 use App\Models\GameGuild\GuildOperation;
 use App\Models\GameGuild\GuildRecruitmentRequest;
@@ -21,10 +24,19 @@ use JsonException;
 use PDOException;
 use Throwable;
 
-/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") @SuppressWarnings("PHPMD.StaticAccess") */
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ */
 final readonly class FinalizeGuildAdmission implements GameBridgeResultConsumerInterface
 {
-    public function __construct(private SynchronizeGuilds $sync, private DatabaseManager $database) {}
+    public function __construct(
+        private SynchronizeGuilds $sync,
+        private DatabaseManager $database,
+        private GuildCharacterReservations $reservations,
+        private GuildRecruitmentLocks $locks,
+        private SupersedeGuildRecruitment $obsolete,
+    ) {}
 
     /**
      * Do not mark a confirmed source join locally complete until its scoped projection is available.
@@ -52,12 +64,16 @@ final readonly class FinalizeGuildAdmission implements GameBridgeResultConsumerI
             if ($current->finalized_at !== null) {
                 return;
             }
-            $request = GuildRecruitmentRequest::query()->where('bridge_operation_id', $current->id)
+            $selected = GuildRecruitmentRequest::query()->where('bridge_operation_id', $current->id)->firstOrFail();
+            $this->locks->character($scope, $selected->character_id, $selected->guild_id);
+            $request = GuildRecruitmentRequest::query()->whereKey($selected->id)
                 ->lockForUpdate()->firstOrFail();
             if (! in_array($current->state, ['applied', 'rejected'], true) || $request->state !== 'processing') {
                 throw new GameBridgeException('Local admission state requires operator verification.');
             }
             $this->applyOutcome($current, $request);
+            $this->retireSiblings($current, $request, $scope);
+            $this->reservations->release($current->id);
             GuildOperation::query()->create([...$scope, 'guild_id' => $request->guild_id,
                 'operation_key' => (string) Str::ulid(), 'user_id' => $current->user_id,
                 'action' => $current->state === 'applied' ? 'guild_join_confirmed' : 'guild_join_rejected',
@@ -65,7 +81,7 @@ final readonly class FinalizeGuildAdmission implements GameBridgeResultConsumerI
                 'payload' => ['bridge_id' => $current->id, 'request_id' => $request->id,
                     'result_code' => $current->result_code, 'after' => ['state' => $request->state]]]);
             $current->update(['finalized_at' => now(), 'checked_at' => now(), 'last_error' => null]);
-        });
+        }, 3);
     }
 
     /**
@@ -103,5 +119,50 @@ final readonly class FinalizeGuildAdmission implements GameBridgeResultConsumerI
             'bridge_operation_id' => $success ? $operation->id : null,
             'admission_result_code' => $success ? null : $operation->result_code,
             'decided_at' => $terminal ? now() : null]);
+    }
+
+    /**
+     * Preserve the exact rejected command as historical evidence when its result definitively retires the grant.
+     *
+     * @param  array{server_key: string, driver_key: string, driver_profile: string}  $scope
+     *
+     * @throws ModelNotFoundException If the confirmed destination guild is unavailable locally.
+     * @throws QueryException If retirement or source-evidence linkage cannot be persisted.
+     * @throws JsonEncodingException If a retirement audit cannot be serialized.
+     * @throws Throwable If request/audit model listeners fail inside the finalization transaction.
+     */
+    private function retireSiblings(
+        GameBridgeOperation $operation,
+        GuildRecruitmentRequest $request,
+        array $scope,
+    ): void {
+        $reason = $this->closureReason($operation);
+        if ($reason === null) {
+            return;
+        }
+        $joined = $reason === GuildRecruitmentClosureReason::JoinedGuild
+            ? GameGuild::query()->findOrFail($request->guild_id) : null;
+        if ($operation->state === 'rejected') {
+            $request->update(['bridge_operation_id' => $operation->id]);
+        }
+        $this->obsolete->afterOutcome($scope, $request->character_id,
+            new GuildRecruitmentClosureData($reason, $joined?->id, $joined?->name), $operation->id,
+            $reason === GuildRecruitmentClosureReason::GuildUnavailable ? $request->guild_id : null);
+        $request->refresh();
+    }
+
+    /** Only definitive source outcomes justify retirement; timeouts, online rejection and unknown failures do not. */
+    private function closureReason(GameBridgeOperation $operation): ?GuildRecruitmentClosureReason
+    {
+        if ($operation->state === 'applied') {
+            return GuildRecruitmentClosureReason::JoinedGuild;
+        }
+
+        return match ($operation->result_code) {
+            'already_member' => GuildRecruitmentClosureReason::AlreadyMember,
+            'ownership_changed' => GuildRecruitmentClosureReason::OwnershipChanged,
+            'guild_changed' => GuildRecruitmentClosureReason::GuildUnavailable,
+            default => null,
+        };
     }
 }

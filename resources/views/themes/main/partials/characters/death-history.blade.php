@@ -16,7 +16,7 @@
                 <span class="text-center text-xs wrap-anywhere text-stone-400 tabular-nums">
                     {{ __('Level :level', ['level' => $death->level]) }}
                 </span>
-                @include('themes.main.partials.characters.death-cause', ['death' => $death, 'alignEnd' => true])
+                @include('themes.main.partials.characters.death-cause', ['death' => $death])
             </li>
         @endforeach
     </ol>

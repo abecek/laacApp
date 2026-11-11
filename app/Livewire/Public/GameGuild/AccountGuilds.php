@@ -7,12 +7,15 @@ namespace App\Livewire\Public\GameGuild;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameGuild\GuildActorAccess;
 use App\Application\GameGuild\GuildConfiguration;
+use App\Application\GameGuild\GuildCreationAvailability;
 use App\Application\GameGuild\GuildQueries;
+use App\Application\GameGuild\ListAccountGuildRecruitment;
 use App\Application\GameGuild\ManageGuildRecruitment;
 use App\Application\GameGuild\ReadRecruitmentCharacters;
 use App\Application\GameGuild\RequestGuildAdmission;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameGuild\GuildActionRejectedException;
+use App\Models\GameGuild\GameGuild;
 use App\Models\GameGuild\GameGuildInvite;
 use App\Models\GameGuild\GuildRecruitmentRequest;
 use App\Models\User;
@@ -100,9 +103,11 @@ final class AccountGuilds extends Component
      * @throws HttpException If there is no authenticated public account.
      * @throws AuthorizationException If current account eligibility no longer permits guild participation.
      * @throws QueryException If ownership, memberships, invitations or character names cannot be read.
+     * @throws InvalidArgumentException If configured guild creation requirements are malformed.
      */
     public function render(GuildActorAccess $access, GuildQueries $queries, GuildConfiguration $configuration,
-        ReadRecruitmentCharacters $names): View
+        ReadRecruitmentCharacters $names, GuildCreationAvailability $creation,
+        ListAccountGuildRecruitment $history): View
     {
         $actor = auth()->user();
         abort_unless($actor instanceof User, 403);
@@ -110,27 +115,24 @@ final class AccountGuilds extends Component
         $ids = $owned->pluck('external_character_id');
         $guildCharacters = $names->byGuild($owned);
         $guilds = $queries->guilds()->whereIn('external_id', array_keys($guildCharacters))->orderBy('name')->get();
-        $requests = GuildRecruitmentRequest::query()->whereIn('character_id', $ids)
-            ->whereIn('guild_id', $queries->guilds()->select('id'))
-            ->where(fn ($query) => $query->where('state', 'processing')
-                ->orWhereIn('state', ['accepted', 'cancelled', 'rejected', 'expired'])
-                ->orWhere(fn ($pending) => $pending->where('state', 'pending')
-                    ->where('expires_at', '>', now())))
-            ->orderByDesc('updated_at')->orderByDesc('id')->paginate(10, ['*'], 'guildRequestsPage');
+        $requests = $history->page($actor, $owned, $this->getPage('guildRequestsPage'));
 
         $sourceInvites = GameGuildInvite::query()->where($configuration->scope())
             ->whereNull('source_missing_at')->whereIn('character_id', $ids)
             ->whereIn('guild_id', $queries->guilds()->select('external_id'))
             ->latest('id')->paginate(10, ['*'], 'sourceInvitesPage');
 
-        $inviters = $queries->guilds()->where(fn ($query) => $query
+        $inviters = GameGuild::query()->where($configuration->scope())->where(fn ($query) => $query
             ->whereIn('id', $requests->getCollection()->pluck('guild_id'))
             ->orWhereIn('external_id', $sourceInvites->getCollection()->pluck('guild_id')))->get();
         $characterIds = $requests->getCollection()->pluck('character_id')
             ->merge($sourceInvites->getCollection()->pluck('character_id'))->unique()->values()->all();
 
-        return view('livewire.public.game-guild.account-guilds', ['guilds' => $guilds, 'guildCharacters' => $guildCharacters,
+        return view('livewire.public.game-guild.account-guilds', [
+            'guilds' => $guilds, 'guildCharacters' => $guildCharacters,
             'requests' => $requests,
+            'creationUnavailableReason' => $configuration->enabled('creation_enabled')
+                ? $creation->reason($actor, $owned) : null,
             'sourceInvites' => $sourceInvites, 'characters' => $names->forIds($characterIds),
             'requestGuilds' => $inviters->keyBy('id'), 'sourceGuilds' => $inviters->keyBy('external_id')]);
     }

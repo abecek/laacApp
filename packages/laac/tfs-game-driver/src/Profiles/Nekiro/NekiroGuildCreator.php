@@ -17,6 +17,20 @@ use Throwable;
 final class NekiroGuildCreator implements TfsGuildCreatorInterface
 {
     /**
+     * Reuse the write-time predicates without source writes; this observation is not an authorization grant.
+     *
+     * @throws GuildActionRejectedException If current source requirements are not met.
+     * @throws QueryException If the source cannot be read.
+     */
+    public function assertEligible(Connection $connection, GuildCreationData $request): void
+    {
+        $account = $connection->table('accounts')->where('id', $request->accountId)->first();
+        $player = $connection->table('players')->where('id', $request->characterId)
+            ->where('account_id', $request->accountId)->first();
+        $this->eligible($connection, $request, $account, $player);
+    }
+
+    /**
      * Existing trigger-created ranks are reused, never duplicated; the account lock serializes capacity checks.
      *
      * @throws GuildActionRejectedException If source eligibility or required rank structure is invalid.

@@ -92,7 +92,7 @@ final readonly class GuildQueries
      */
     public function memberPage(GameGuild $guild, int $page, int $size): LengthAwarePaginator
     {
-        $members = $this->orderedMembers($guild)
+        $members = $this->orderMembers($this->members($guild), $guild)
             ->paginate($this->pageSize($size), ['game_characters.*'], 'page', max(1, min(100000, $page)));
         $memberships = GameGuildMembership::query()->where($this->configuration->scope())
             ->where('guild_id', $guild->external_id)->whereNull('source_missing_at')
@@ -150,6 +150,30 @@ final readonly class GuildQueries
         return in_array($size, [25, 50, 100], true) ? $size : 25;
     }
 
+    /**
+     * Apply shared rank/first-observed ordering before pagination to an already-authorized character query.
+     *
+     * @param  Builder<GameCharacter>  $query
+     * @return Builder<GameCharacter>
+     */
+    public function orderMembers(Builder $query, GameGuild $guild): Builder
+    {
+        return $query
+            ->join('game_guild_memberships as sorted_membership', function ($join) use ($guild): void {
+                $join->on('sorted_membership.character_id', '=', 'game_characters.external_character_id')
+                    ->where('sorted_membership.guild_id', $guild->external_id)
+                    ->whereNull('sorted_membership.source_missing_at');
+                foreach (['server_key', 'driver_key', 'driver_profile'] as $field) {
+                    $join->on('sorted_membership.'.$field, '=', 'game_characters.'.$field);
+                }
+            })
+            ->orderByDesc(GameGuildRank::query()->select('data->level')->where($this->configuration->scope())
+                ->where('guild_id', $guild->external_id)->whereNull('source_missing_at')
+                ->whereColumn('external_id', 'sorted_membership.data->rank_id')->limit(1))
+            ->orderBy('sorted_membership.created_at')->orderBy('game_characters.name_normalized')
+            ->orderBy('game_characters.id');
+    }
+
     /** Count source memberships and resolve visible leaders without a per-card lookup.
      * @return Builder<GameGuild>
      */
@@ -181,29 +205,5 @@ final readonly class GuildQueries
 
         return $this->guilds()->select('game_guilds.*')
             ->addSelect(['leader_name' => $leader->limit(1), 'members_total' => $members, 'average_level' => $average]);
-    }
-
-    /**
-     * Rank first, then oldest local membership observation; TFS has no historical join timestamp.
-     * Name/ID break first-import timestamp ties deterministically before pagination.
-     *
-     * @return Builder<GameCharacter>
-     */
-    private function orderedMembers(GameGuild $guild): Builder
-    {
-        return $this->members($guild)
-            ->join('game_guild_memberships as sorted_membership', function ($join) use ($guild): void {
-                $join->on('sorted_membership.character_id', '=', 'game_characters.external_character_id')
-                    ->where('sorted_membership.guild_id', $guild->external_id)
-                    ->whereNull('sorted_membership.source_missing_at');
-                foreach (['server_key', 'driver_key', 'driver_profile'] as $field) {
-                    $join->on('sorted_membership.'.$field, '=', 'game_characters.'.$field);
-                }
-            })
-            ->orderByDesc(GameGuildRank::query()->select('data->level')->where($this->configuration->scope())
-                ->where('guild_id', $guild->external_id)->whereNull('source_missing_at')
-                ->whereColumn('external_id', 'sorted_membership.data->rank_id')->limit(1))
-            ->orderBy('sorted_membership.created_at')->orderBy('game_characters.name_normalized')
-            ->orderBy('game_characters.id');
     }
 }

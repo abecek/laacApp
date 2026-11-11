@@ -27,9 +27,17 @@ use InvalidArgumentException;
 use PDOException;
 use Throwable;
 
-/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") @SuppressWarnings("PHPMD.StaticAccess") */
+/**
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ */
 final readonly class ManageGuildRecruitment
 {
+    /**
+     * Keep authorization, source verification and persistence guards explicit in this workflow coordinator.
+     *
+     * @SuppressWarnings("PHPMD.ExcessiveParameterList")
+     */
     public function __construct(
         private GuildActorAccess $access,
         private VerifyGuildOfficer $officers,
@@ -38,20 +46,23 @@ final readonly class ManageGuildRecruitment
         private RateLimiter $limiter,
         private PublicCharacterEligibility $publicCharacters,
         private GuildRecruitmentActors $actors,
+        private GuildRecruitmentLocks $locks,
+        private GuildCharacterReservations $reservations,
+        private VerifyGuildRecruitmentRequirements $requirements,
     ) {}
 
     /**
-     * Applications are portal records, never evidence of an engine membership change.
+     * Applications require current source level/premium, but never prove an engine membership change.
      *
      * @throws AuthorizationException If the candidate is not currently owned and eligible for portal actions.
      * @throws ValidationException If the message or request rate is invalid.
-     * @throws GuildActionRejectedException If recruitment is closed, invite-only or the character already belongs.
+     * @throws GuildActionRejectedException If recruitment, membership or current source requirements reject submission.
      * @throws QueryException If the application and audit cannot be saved together.
      * @throws JsonEncodingException If the application audit cannot be serialized by Eloquent.
      * @throws InvalidArgumentException If request-rate or expiration settings are malformed.
      * @throws ModelNotFoundException If the guild disappears before the request is saved.
      * @throws PDOException If the request transaction cannot begin, commit or roll back.
-     * @throws Throwable If a request transaction lifecycle listener propagates another failure.
+     * @throws Throwable If transaction listeners or source-error reporting extensions propagate a failure.
      */
     public function apply(User $actor, GameGuild $guild, int $characterId, string $message): void
     {
@@ -61,26 +72,23 @@ final readonly class ManageGuildRecruitment
         if ($guild->recruitment_mode !== 'open') {
             throw new GuildActionRejectedException('This guild only accepts invitations or recruitment is closed.');
         }
-        if ($character->level < (int) $guild->minimum_level) {
-            throw new GuildActionRejectedException('The selected character does not meet the recruitment level.');
-        }
         $this->nonMember($character->external_character_id);
-        $this->record($guild, $character->external_character_id, 'application', $message, $actor->id, $actor->id);
+        $this->record($guild, $character, 'application', $message, $actor->id, $actor->id);
     }
 
     /**
-     * Invitations to members without portal accounts remain claimable only by a future verified character owner.
+     * Invitations require current source level/premium even when the recipient has no portal account yet.
      *
      * @throws AuthorizationException If current source membership does not allow invitations.
      * @throws GameDriverOperationException If the source driver cannot initialize for the sender-role check.
      * @throws ValidationException If the invitation text/rate is invalid.
-     * @throws GuildActionRejectedException If the target is unavailable/already a member, or recruitment is closed.
+     * @throws GuildActionRejectedException If the target or current source requirements reject the invitation.
      * @throws QueryException If source authorization or local audit fails.
      * @throws JsonEncodingException If the invitation audit cannot be serialized by Eloquent.
      * @throws InvalidArgumentException If request-rate or expiration settings are malformed.
      * @throws ModelNotFoundException If the guild disappears before the invitation is saved.
      * @throws PDOException If the invitation transaction cannot begin, commit or roll back.
-     * @throws Throwable If an invitation transaction lifecycle listener propagates another failure.
+     * @throws Throwable If transaction listeners or source-error reporting extensions propagate a failure.
      */
     public function invite(User $actor, GameGuild $guild, string $characterName, string $message,
         int $inviterCharacterId): void
@@ -102,16 +110,16 @@ final readonly class ManageGuildRecruitment
         $candidate = $candidates->first();
         $this->nonMember($candidate->external_character_id);
         $state = $selection->role === 'member' ? 'officer_review' : 'pending';
-        $this->record($guild, $candidate->external_character_id, 'invitation', $message, null,
+        $this->record($guild, $candidate, 'invitation', $message, null,
             $actor->id, $state, $inviter);
     }
 
     /**
-     * Reject/cancel never writes source membership; admission stays blocked until engine activation is supported.
+     * Reject/cancel and proposal approval update portal consent only; admission uses its separate bridge workflow.
      *
      * @throws AuthorizationException If the actor is neither current owner nor authorized source officer.
      * @throws GameDriverOperationException If the source driver cannot initialize for an officer decision.
-     * @throws GuildActionRejectedException If an expired/decided request is replayed or admission is unsupported.
+     * @throws GuildActionRejectedException If the grant is no longer actionable or the requested transition is invalid.
      * @throws QueryException If request state/audit cannot be committed together.
      * @throws JsonEncodingException If the decision audit cannot be serialized by Eloquent.
      * @throws ValidationException If repeated recruitment mutations exceed the account's allowance.
@@ -140,6 +148,7 @@ final readonly class ManageGuildRecruitment
         $this->database->connection('app')->transaction(function () use (
             $request, $actor, $decision, $guild, $canceller
         ): void {
+            $this->locks->character($this->configuration->scope(), $request->character_id, $guild->id);
             $currentGuild = GameGuild::query()->whereKey($guild->id)->lockForUpdate()->firstOrFail();
             $this->validGuild($currentGuild);
             $current = GuildRecruitmentRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
@@ -238,20 +247,29 @@ final readonly class ManageGuildRecruitment
 
     /**
      * @throws ValidationException If the optional plain-text message is too long.
-     * @throws GuildActionRejectedException If this character already has a live request for the same guild.
+     * @throws GuildActionRejectedException If a live grant exists or current source requirements cannot be satisfied.
      * @throws QueryException If the application/invitation and audit cannot be committed.
      * @throws JsonEncodingException If the request audit cannot be serialized by Eloquent.
      * @throws InvalidArgumentException If the invitation lifetime is malformed.
      * @throws ModelNotFoundException If the guild disappears before the request is locked.
      * @throws PDOException If the request transaction cannot begin, commit or roll back.
-     * @throws Throwable If a request transaction lifecycle listener propagates another failure.
+     * @throws Throwable If transaction listeners or source-error reporting extensions propagate a failure.
      */
-    private function record(GameGuild $guild, string $characterId, string $kind, string $message,
+    private function record(GameGuild $guild, GameCharacter $character, string $kind, string $message,
         ?int $userId, int $actorId, string $state = 'pending', ?GameCharacter $inviter = null): void
     {
         Validator::make(['message' => $message], ['message' => ['nullable', 'string', 'max:2000']])->validate();
-        $this->database->connection('app')->transaction(function () use ($guild, $characterId, $kind, $message,
+        $this->database->connection('app')->transaction(function () use ($guild, $character, $kind, $message,
             $userId, $actorId, $state, $inviter): void {
+            $fresh = $this->locks->character($this->configuration->scope(), $character->external_character_id,
+                $guild->id);
+            if ($fresh === null || $fresh->source_missing_at !== null || $fresh->deletion_pending || $fresh->privileged
+                || $fresh->external_account_id !== $character->external_account_id) {
+                throw new GuildActionRejectedException('The character is protected or pending deletion.');
+            }
+            $this->reservations->assertAvailable($fresh);
+            $characterId = $fresh->external_character_id;
+            $this->nonMember($characterId);
             $currentGuild = GameGuild::query()->whereKey($guild->id)->lockForUpdate()->firstOrFail();
             $this->validGuild($currentGuild);
             if ($currentGuild->only(['recruitment_mode', 'inviter_role', 'minimum_level', 'premium_required'])
@@ -259,6 +277,7 @@ final readonly class ManageGuildRecruitment
                 throw new GuildActionRejectedException('Guild recruitment settings changed. Please try again.');
             }
             $key = $guild->id.':'.$characterId;
+            $this->requirements->verify($currentGuild, $fresh);
             GuildRecruitmentRequest::query()->where('active_key', $key)->whereNotNull('expires_at')
                 ->whereIn('state', ['pending', 'officer_review'])
                 ->where('expires_at', '<=', now())->update(['active_key' => null, 'state' => 'expired']);
@@ -267,6 +286,7 @@ final readonly class ManageGuildRecruitment
                     'A pending request already exists for this character and guild.');
             }
             $request = GuildRecruitmentRequest::query()->create(['guild_id' => $guild->id,
+                'target_account_id' => $fresh->external_account_id,
                 'character_id' => $characterId, 'user_id' => $userId, 'actor_user_id' => $actorId,
                 'invited_by_character_id' => $inviter?->external_character_id,
                 'invited_by_character_name' => $inviter?->name,
@@ -275,7 +295,7 @@ final readonly class ManageGuildRecruitment
             $this->audit($guild, $actorId, 'recruitment_'.$kind, ['request_id' => $request->id,
                 'after' => $request->only(['character_id', 'kind', 'state', 'message', 'expires_at',
                     'invited_by_character_id', 'invited_by_character_name'])]);
-        });
+        }, 3);
     }
 
     /**

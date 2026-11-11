@@ -1,5 +1,12 @@
 # Functional Testing Scenarios
 
+## Offline guild member operations
+
+Follow the eight [member-management scenarios](guild-member-management.md#deployment-and-functional-checks):
+Leave/Kick, leader-only promotion/demotion, multi-character authority, online targets, bans/deletion/war guards,
+changed ownership/roles, retries, projection failures, shared admission reservations and responsive modal controls.
+Install the required source handler first and verify client state on the next login; app tests do not replace that check.
+
 ## TFS bridge round-trip diagnostic
 
 1. Install the SQL/Lua diagnostic handler following the [bridge guide](../integrations/tfs/nekiro-1.5-8.6/README.md).
@@ -14,11 +21,28 @@
 
 ## Guilds, recruitment and wars
 
+Use the [recruitment lifecycle matrix](guild-recruitment-lifecycle.md#functional-case-matrix) for cross-guild cases.
+Test both invitation/application winners, duplicate inviters, a second character on the same account, source-only
+membership, leaving and re-inviting, ownership/deletion changes, Closed, and timeout/local-finalization retry.
+Only the confirmed winning request becomes accepted; other obsolete grants retain visible reasons/dates and no
+actions. An unapproved member proposal must not appear as a received invitation, even after system closure.
+
+Check short descriptions on guild catalog cards and full descriptions only on the individual guild profile.
+Exercise create/leader-edit/admin-edit forms at the configured limits (defaults 38/5000), including multibyte text,
+one character over, clearing optional fields and escaped HTML. Repeat syncs and recover an initially failed creation
+publication: local descriptions must survive and original creation metadata must not overwrite later edits.
+
 Use the nine [guild functional scenarios](guilds.md#functional-checks) with disposable source founders. They cover
 sync/dry-run retention, locale/filter pagination, hidden members, source-authorized creation and retries, recruitment
-expiry/review, private avatars, admin permissions and calculated war scores. Live membership/rank/war writes and
+expiry/review, private avatars, admin permissions and calculated war scores. Live member/rank-definition/war writes and
 guild deletion remain unavailable. Offline portal admission requires the installed bridge; complete its
 [live-engine checklist](../integrations/tfs/nekiro-1.5-8.6/README.md#functional-checks-before-production).
+
+On a public guildless character profile, check **Invite to guild** opposite Back: it is absent for guests and accounts
+without a source-authorized inviter. Test leader/vice/member invitation settings, closed recruitment, multiple guilds,
+explicit inviter selection, locked target, escaped messages and authority/ownership changes after opening the modal.
+Verify successful sending on both the profile modal and inline recruitment form, including officer-review proposals,
+duplicate rejection, mobile scrolling, keyboard dismissal/focus restoration and listing-filter independence.
 
 ## Character avatars and backgrounds
 

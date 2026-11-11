@@ -22,6 +22,8 @@ return [
     'name_minimum_length' => env('GAME_GUILDS_NAME_MINIMUM_LENGTH', 4),
     'name_maximum_length' => env('GAME_GUILDS_NAME_MAXIMUM_LENGTH', 29),
     'name_forbidden_fragments' => env('GAME_GUILDS_NAME_FORBIDDEN_FRAGMENTS', ''),
+    'short_description_maximum_length' => env('GAME_GUILDS_SHORT_DESCRIPTION_MAXIMUM_LENGTH', 38),
+    'description_maximum_length' => env('GAME_GUILDS_DESCRIPTION_MAXIMUM_LENGTH', 5000),
     'maximum_members' => env('GAME_GUILDS_MAXIMUM_MEMBERS', 250),
     'invitation_days' => env('GAME_GUILDS_INVITATION_DAYS', 7),
     'requests_per_hour' => env('GAME_GUILDS_REQUESTS_PER_HOUR', 20),

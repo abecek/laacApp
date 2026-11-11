@@ -47,8 +47,34 @@ class GuildMigrationMariaDbTest extends TestCase
             $connection->table('game_guilds')->insert(['server_key' => 'primary', 'driver_key' => 'tfs',
                 'driver_profile' => 'nekiro-1.5-8.6', 'external_id' => '1', 'data' => '{}', 'last_sync_run_id' => 1,
                 'observed_at' => '2026-11-08 12:00:00', 'name' => 'Knights', 'name_normalized' => 'knights',
-                'leader_id' => '42']);
+                'leader_id' => '42', 'description' => 'Original full description']);
+            $summaries = require database_path('migrations/2026_11_14_000002_add_short_description_to_game_guilds.php');
+            $summaries->up();
+            $this->assertTrue($schema->hasColumn('game_guilds', 'short_description'));
+            $this->assertNull($connection->table('game_guilds')->value('short_description'));
+            $connection->table('game_guilds')->update(['short_description' => str_repeat('ą', 255)]);
+            $this->assertSame(str_repeat('ą', 255), $connection->table('game_guilds')->value('short_description'));
+            $summaries->down();
+            $this->assertFalse($schema->hasColumn('game_guilds', 'short_description'));
+            $this->assertSame('Original full description', $connection->table('game_guilds')->value('description'));
             $this->assertSame('2026-11-08 12:00:00', $connection->table('game_guilds')->value('observed_at'));
+            $guildId = $connection->table('game_guilds')->value('id');
+            $connection->table('guild_recruitment_requests')->insert(['guild_id' => $guildId,
+                'character_id' => '99', 'kind' => 'invitation', 'state' => 'pending',
+                'expires_at' => '2026-11-15 12:00:00']);
+            $lifecycle = require database_path('migrations/2026_11_14_000003_add_guild_recruitment_obsolescence.php');
+            $lifecycle->up();
+            foreach (['target_account_id', 'superseded_reason', 'superseded_from_state',
+                'superseded_by_guild_id', 'superseded_guild_name'] as $column) {
+                $this->assertTrue($schema->hasColumn('guild_recruitment_requests', $column));
+                $this->assertNull($connection->table('guild_recruitment_requests')->value($column));
+            }
+            $connection->table('guild_recruitment_requests')->update(['state' => 'superseded',
+                'superseded_reason' => 'joined_guild', 'superseded_from_state' => 'pending',
+                'superseded_by_guild_id' => $guildId, 'superseded_guild_name' => 'Knights']);
+            $lifecycle->down();
+            $this->assertFalse($schema->hasColumn('guild_recruitment_requests', 'superseded_reason'));
+            $this->assertSame('99', $connection->table('guild_recruitment_requests')->value('character_id'));
             $migration->down();
             $this->assertFalse($schema->hasTable('game_guilds'));
             $this->assertFalse($schema->hasTable('guild_operations'));

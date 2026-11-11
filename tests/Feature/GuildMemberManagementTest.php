@@ -1,0 +1,290 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Application\GameBridge\Contracts\GameBridgeResultConsumerInterface;
+use App\Application\GameBridge\GameBridgeConsumers;
+use App\Application\GameBridge\ReconcileGameBridgeOperation;
+use App\Application\GameDriver\GameDriverRegistry;
+use App\Application\GameGuild\Data\GameGuildSnapshotData;
+use App\Application\GameGuild\RequestGuildAdmission;
+use App\Application\GameGuild\RequestGuildMemberChange;
+use App\Domain\GameGuild\GuildActionRejectedException;
+use App\Domain\GameGuild\GuildMemberAction;
+use App\Livewire\Public\GameGuild\GuildMemberChangeForm;
+use App\Livewire\Public\GameGuild\GuildMembers;
+use App\Models\GameBridge\GameBridgeOperation;
+use App\Models\GameDriver\GameCharacter;
+use App\Models\GameGuild\GameGuild;
+use App\Models\GameGuild\GameGuildMembership;
+use App\Models\GameGuild\GuildMemberOperation;
+use App\Models\GameGuild\GuildOperation;
+use App\Models\GameGuild\GuildRecruitmentRequest;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
+use RuntimeException;
+use Tests\Support\GameDriver\FakeGameBridgeTransport;
+use Tests\Support\GameDriver\FakeGuildDriver;
+use Tests\TestCase;
+
+class GuildMemberManagementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private FakeGuildDriver $driver;
+
+    private FakeGameBridgeTransport $bridge;
+
+    private User $owner;
+
+    private GameGuild $guild;
+
+    /** @var array<int, GameCharacter> */
+    private array $characters = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config()->set(['game-bridge.enabled' => true, 'game-driver.driver' => 'guild-test',
+            'game-driver.profile' => 'test']);
+        $this->driver = new FakeGuildDriver;
+        $this->driver->bridge = $this->bridge = new FakeGameBridgeTransport;
+        $this->driver->characterRoles = ['42' => 'leader', '43' => 'member'];
+        app(GameDriverRegistry::class)->register('guild-test', fn () => $this->driver);
+        $this->driver->guilds = new GameGuildSnapshotData([
+            'guilds' => [['external_id' => '1', 'name' => 'Knights', 'leader_id' => '42', 'creationdata' => 1000]],
+            'ranks' => array_map(fn (int $level): array => ['external_id' => (string) $level,
+                'guild_id' => '1', 'name' => 'Rank '.$level, 'level' => $level], [1, 2, 3]),
+            'memberships' => array_map(fn (string $id): array => ['external_id' => $id, 'character_id' => $id,
+                'guild_id' => '1', 'rank_id' => $id === '42' ? '3' : '1', 'nick' => ''], ['42', '43', '99']),
+            'invites' => [],
+        ]);
+        $this->artisan('game:sync:guilds')->assertSuccessful();
+        $this->guild = GameGuild::query()->sole();
+        $this->owner = User::factory()->create();
+        $this->owner->gameAccountLinks()->create(['server_key' => 'primary', 'driver_key' => 'guild-test',
+            'driver_profile' => 'test', 'external_account_id' => '100', 'status' => 'active']);
+        foreach (['42', '43', '99'] as $id) {
+            $this->characters[$id] = GameCharacter::query()->create(['server_key' => 'primary',
+                'driver_key' => 'guild-test', 'driver_profile' => 'test', 'external_character_id' => $id,
+                'external_account_id' => $id === '99' ? '200' : '100', 'name' => 'Knight '.$id,
+                'name_normalized' => 'knight '.$id, 'level' => 25, 'experience' => '4200', 'vocation_key' => '4',
+                'sex_key' => 'male', 'visible' => true, 'privileged' => false]);
+        }
+    }
+
+    public function test_kick_reserves_one_target_and_duplicate_requests_cannot_create_a_second_command(): void
+    {
+        $this->request();
+        $this->assertDatabaseCount('guild_character_reservations', 1);
+        $this->assertDatabaseCount('guild_member_operations', 1);
+        $this->assertSame(1, $this->bridge->sends);
+        try {
+            $this->request();
+            $this->fail('Competing operation was accepted.');
+        } catch (GuildActionRejectedException) {
+            $this->assertDatabaseCount('game_bridge_operations', 1);
+        }
+    }
+
+    public function test_regular_alt_cannot_borrow_the_owners_leader_role(): void
+    {
+        $this->expectException(AuthorizationException::class);
+        app(RequestGuildMemberChange::class)->request($this->owner, $this->guild->id, $this->characters['99']->id,
+            GuildMemberAction::Kick, $this->characters['43']->id);
+    }
+
+    public function test_regular_own_character_can_leave_but_leader_cannot_leave(): void
+    {
+        app(RequestGuildMemberChange::class)->request($this->owner, $this->guild->id, $this->characters['43']->id,
+            GuildMemberAction::Leave, null);
+        $payload = json_decode(GameBridgeOperation::query()->sole()->payload, true, 32, JSON_THROW_ON_ERROR);
+        $this->assertSame('43', $payload['actor_id']);
+        $this->expectException(AuthorizationException::class);
+        app(RequestGuildMemberChange::class)->request($this->owner, $this->guild->id, $this->characters['42']->id,
+            GuildMemberAction::Leave, null);
+    }
+
+    public function test_pending_deletion_rejects_the_operation_before_source_delivery(): void
+    {
+        $this->characters['99']->forceFill(['deletion_pending' => true])->save();
+        try {
+            $this->request();
+            $this->fail('Deleting target was accepted.');
+        } catch (GuildActionRejectedException) {
+            $this->assertSame(0, $this->bridge->sends);
+            $this->assertDatabaseCount('game_bridge_operations', 0);
+        }
+    }
+
+    public function test_source_success_refreshes_and_finalizes_once_without_replaying_the_removal(): void
+    {
+        $this->request();
+        $operation = GameBridgeOperation::query()->sole();
+        $this->bridge->states[$operation->id] = 'applied';
+        $this->removedSnapshot();
+        app(ReconcileGameBridgeOperation::class)->run($operation);
+        app(ReconcileGameBridgeOperation::class)->run($operation->refresh());
+        $this->assertSame('completed', GuildMemberOperation::query()->sole()->state);
+        $this->assertDatabaseCount('guild_character_reservations', 0);
+        $this->assertSame(1, GuildOperation::query()->where('action', 'guild_member_kick_completed')->count());
+        $this->assertSame(1, $this->bridge->sends);
+    }
+
+    public function test_refresh_failure_retains_success_and_reservation_until_refresh_only_retry(): void
+    {
+        $this->request();
+        $operation = GameBridgeOperation::query()->sole();
+        $this->bridge->states[$operation->id] = 'applied';
+        $this->driver->fail = true;
+        app(ReconcileGameBridgeOperation::class)->run($operation);
+        $this->assertSame('applied', $operation->refresh()->state);
+        $this->assertNull($operation->finalized_at);
+        $this->assertDatabaseCount('guild_character_reservations', 1);
+        $this->driver->fail = false;
+        $this->removedSnapshot();
+        app(ReconcileGameBridgeOperation::class)->run($operation);
+        $this->assertNotNull($operation->refresh()->finalized_at);
+        $this->assertSame(1, $this->bridge->sends);
+    }
+
+    public function test_online_rejection_releases_reservation_but_does_not_retry_automatically(): void
+    {
+        $this->request();
+        $operation = GameBridgeOperation::query()->sole();
+        $this->bridge->states[$operation->id] = 'rejected';
+        app(ReconcileGameBridgeOperation::class)->run($operation);
+        $this->assertSame('rejected', GuildMemberOperation::query()->sole()->state);
+        $this->assertSame('character_online', GuildMemberOperation::query()->sole()->result_code);
+        $this->assertDatabaseCount('guild_character_reservations', 0);
+        $this->assertSame(1, $this->bridge->sends);
+    }
+
+    public function test_modal_requires_confirmation_and_an_individually_authorized_actor(): void
+    {
+        $this->actingAs($this->owner);
+        $form = Livewire::test(GuildMemberChangeForm::class)
+            ->call('open', $this->guild->id, $this->characters['99']->id, 'kick')
+            ->assertSee('Knight 99')->assertSee('Knight 42')
+            ->assertSee('Confirm')->assertSee('Close')->assertDontSee('border-red-500/50', false);
+        $form->call('submit')->assertHasErrors(['confirmed', 'actorId']);
+        $form->set('confirmed', true)->set('actorId', $this->characters['43']->id)->call('submit')->assertForbidden();
+        $this->assertDatabaseCount('game_bridge_operations', 0);
+        $form = Livewire::test(GuildMemberChangeForm::class)
+            ->call('open', $this->guild->id, $this->characters['99']->id, 'kick');
+        $form->set('confirmed', true)->set('actorId', $this->characters['42']->id)->call('submit')
+            ->assertHasNoErrors()->assertSee('Guild operation requested.');
+        $this->assertDatabaseCount('game_bridge_operations', 1);
+    }
+
+    public function test_roster_is_private_and_redirects_after_access_loss(): void
+    {
+        $this->actingAs($this->owner);
+        Livewire::test(GuildMembers::class, ['guildId' => $this->guild->id])->assertSee('Knight 99')
+            ->assertSee('name="guild-member-actions"', false)
+            ->assertSee('<span class="sr-only">Actions</span>', false)
+            ->assertSee('Actions for Knight 99');
+        $this->driver->characterRoles = ['43' => 'member'];
+        $form = Livewire::test(GuildMembers::class, ['guildId' => $this->guild->id])
+            ->assertSee('Knight 43')->assertDontSee('Knight 99');
+        $this->driver->characterRoles = [];
+        $form->call('$refresh')->assertRedirect(public_route('account.dashboard'));
+        Livewire::test(GuildMembers::class, ['guildId' => $this->guild->id])->assertForbidden();
+    }
+
+    public function test_source_authority_loss_while_modal_is_open_prevents_submission(): void
+    {
+        $this->actingAs($this->owner);
+        $form = Livewire::test(GuildMemberChangeForm::class)
+            ->call('open', $this->guild->id, $this->characters['99']->id, 'kick')
+            ->set('confirmed', true)->set('actorId', $this->characters['42']->id);
+        $this->driver->characterRoles = ['43' => 'member'];
+        $form->call('submit')->assertForbidden();
+        $this->assertDatabaseCount('game_bridge_operations', 0);
+    }
+
+    public function test_promote_and_demote_confirm_the_exact_rank_in_the_refreshed_projection(): void
+    {
+        foreach ([[GuildMemberAction::Promote, '2'], [GuildMemberAction::Demote, '1']] as [$action, $rank]) {
+            app(RequestGuildMemberChange::class)->request($this->owner, $this->guild->id,
+                $this->characters['99']->id, $action, $this->characters['42']->id);
+            $operation = GameBridgeOperation::query()->latest('id')->firstOrFail();
+            $this->bridge->states[$operation->id] = 'applied';
+            $this->bridge->resultData[$operation->id] = ['rank_id' => $rank];
+            $datasets = $this->driver->guilds->datasets;
+            foreach ($datasets['memberships'] as &$member) {
+                if ($member['character_id'] === '99') {
+                    $member['rank_id'] = $rank;
+                }
+            }
+            unset($member);
+            $this->driver->guilds = new GameGuildSnapshotData($datasets);
+            app(ReconcileGameBridgeOperation::class)->run($operation);
+            $this->assertNotNull($operation->refresh()->finalized_at);
+            $this->assertDatabaseCount('guild_character_reservations', 0);
+        }
+        $this->assertSame(2, $this->bridge->sends);
+    }
+
+    public function test_existing_join_intent_blocks_member_changes_without_creating_a_second_command(): void
+    {
+        $membership = GameGuildMembership::query()->where('character_id', '99')->sole();
+        $membership->update(['source_missing_at' => now()]);
+        $recipient = User::factory()->create();
+        $recipient->gameAccountLinks()->create(['server_key' => 'primary', 'driver_key' => 'guild-test',
+            'driver_profile' => 'test', 'external_account_id' => '200', 'status' => 'active']);
+        $request = GuildRecruitmentRequest::query()->create(['guild_id' => $this->guild->id, 'character_id' => '99',
+            'kind' => 'invitation', 'state' => 'pending', 'expires_at' => now()->addDay()]);
+        app(RequestGuildAdmission::class)->request($recipient, $request);
+        // The projection can observe membership before the pending bridge result is finalized.
+        $membership->update(['source_missing_at' => null]);
+        try {
+            $this->request();
+            $this->fail('A concurrent member operation bypassed a pending admission.');
+        } catch (GuildActionRejectedException) {
+            $this->assertDatabaseCount('game_bridge_operations', 1);
+            $this->assertDatabaseCount('guild_character_reservations', 1);
+        }
+    }
+
+    public function test_losing_reconciler_does_not_overwrite_a_concurrently_finalized_operations_diagnostics(): void
+    {
+        $consumer = new class implements GameBridgeResultConsumerInterface
+        {
+            /** @throws RuntimeException Simulate a failing worker after another worker has finalized the intent. */
+            public function consume(GameBridgeOperation $operation): void
+            {
+                GameBridgeOperation::query()->whereKey($operation->id)->update(['finalized_at' => now()]);
+                throw new RuntimeException('Injected losing worker.');
+            }
+        };
+        app()->instance($consumer::class, $consumer);
+        app(GameBridgeConsumers::class)->register('test.member.race.v1', $consumer::class);
+        $operation = GameBridgeOperation::query()->create(['server_key' => 'primary', 'driver_key' => 'guild-test',
+            'driver_profile' => 'test', 'id' => (string) Str::ulid(), 'operation' => 'test.member.race.v1',
+            'payload' => '{}', 'payload_hash' => hash('sha256', '{}'),
+            'expires_at' => time() + 120, 'state' => 'applied']);
+        app(ReconcileGameBridgeOperation::class)->run($operation);
+        $this->assertNotNull($operation->refresh()->finalized_at);
+        $this->assertNull($operation->last_error);
+    }
+
+    private function request(): void
+    {
+        app(RequestGuildMemberChange::class)->request($this->owner, $this->guild->id, $this->characters['99']->id,
+            GuildMemberAction::Kick, $this->characters['42']->id);
+    }
+
+    private function removedSnapshot(): void
+    {
+        $datasets = $this->driver->guilds->datasets;
+        $datasets['memberships'] = array_values(array_filter($datasets['memberships'],
+            fn (array $row): bool => $row['character_id'] !== '99'));
+        $this->driver->guilds = new GameGuildSnapshotData($datasets);
+    }
+}

@@ -59,7 +59,7 @@ class GuildRecruitmentListingTest extends TestCase
         $form->set('perPage', 100)->assertViewHas('requests', fn ($page): bool => $page->count() === 53);
     }
 
-    public function test_state_and_kind_filters_combine_and_reset_without_changing_invitation_input(): void
+    public function test_state_and_kind_filters_combine_and_reset_without_replacing_the_invitation_component(): void
     {
         $wanted = $this->request(['kind' => 'invitation', 'state' => 'cancelled']);
         $this->request(['kind' => 'application', 'state' => 'cancelled']);
@@ -69,9 +69,9 @@ class GuildRecruitmentListingTest extends TestCase
             ->assertHasNoErrors()->assertViewHas('requests', function ($page) use ($wanted): bool {
                 return $page->total() === 1 && $page->first()->id === $wanted->id;
             });
-        $form->set('characterName', 'Unsent Invite')->set('message', 'Unsent message')->call('resetFilters')
+        $form->call('resetFilters')
             ->assertSet('requestKind', '')->assertSet('requestState', '')->assertSet('perPage', 25)
-            ->assertSet('characterName', 'Unsent Invite')->assertSet('message', 'Unsent message')
+            ->assertSee('guild-invitation-'.$this->guild->id, false)
             ->assertViewHas('requests', fn ($page): bool => $page->total() === 3);
     }
 

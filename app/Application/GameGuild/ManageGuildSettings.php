@@ -13,6 +13,7 @@ use App\Models\GameGuild\GuildOperation;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Validator;
@@ -23,7 +24,10 @@ use PDOException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 
-/** @SuppressWarnings("PHPMD.StaticAccess") @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
+/**
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 final readonly class ManageGuildSettings
 {
     public function __construct(
@@ -32,6 +36,7 @@ final readonly class ManageGuildSettings
         private DatabaseManager $database,
         private AdminPermissionChecker $permissions,
         private GuildActionLimiter $limiter,
+        private GuildDescriptionValidator $descriptions,
     ) {}
 
     /**
@@ -41,9 +46,10 @@ final readonly class ManageGuildSettings
      * @throws GameDriverOperationException If the source driver cannot initialize for the leadership check.
      * @throws ValidationException If local presentation/recruitment input is invalid.
      * @throws QueryException If source verification or the audited settings transaction fails.
+     * @throws JsonEncodingException If the settings audit cannot be serialized by Eloquent.
      * @throws HttpException If source scope or guild lifecycle changes before persistence.
      * @throws ModelNotFoundException If the guild row disappears before its lock is acquired.
-     * @throws InvalidArgumentException If the configured management request allowance is malformed.
+     * @throws InvalidArgumentException If the configured allowance or description limits are malformed.
      * @throws PDOException If the settings transaction cannot begin, commit or roll back.
      * @throws Throwable If a settings transaction lifecycle listener propagates another failure.
      */
@@ -63,7 +69,9 @@ final readonly class ManageGuildSettings
      *
      * @throws AuthorizationException If the admin lacks guild view/update permission.
      * @throws ValidationException If the edit or mandatory audit reason is invalid.
+     * @throws InvalidArgumentException If configured description limits exceed storage bounds.
      * @throws QueryException If the audited local edit fails.
+     * @throws JsonEncodingException If the settings audit cannot be serialized by Eloquent.
      * @throws HttpException If current guild scope/lifecycle no longer allows editing.
      * @throws ModelNotFoundException If the guild row disappears before its lock is acquired.
      * @throws PDOException If the settings transaction cannot begin, commit or roll back.
@@ -84,10 +92,11 @@ final readonly class ManageGuildSettings
      * @return array<string, mixed>
      *
      * @throws ValidationException If any presentation/recruitment rule is violated.
+     * @throws InvalidArgumentException If configured description limits exceed storage bounds.
      */
     private function validated(array $input): array
     {
-        return Validator::make($input, ['description' => ['nullable', 'string', 'max:5000'],
+        return Validator::make($input, [...$this->descriptions->rules(),
             'recruitment_mode' => ['required', 'in:open,invitation_only,closed'],
             'inviter_role' => ['required', 'in:leader,vice_leader,member'],
             'minimum_level' => ['required', 'integer', 'min:1', 'max:1000000'],
@@ -98,6 +107,7 @@ final readonly class ManageGuildSettings
      * @param  array<string, mixed>  $input
      *
      * @throws QueryException If the local settings or operation audit cannot be committed together.
+     * @throws JsonEncodingException If the before/after settings cannot be serialized by Eloquent.
      * @throws HttpException If the guild becomes source-missing or belongs to another source profile.
      * @throws ModelNotFoundException If the guild row disappears before its lock is acquired.
      * @throws PDOException If the settings transaction cannot begin, commit or roll back.

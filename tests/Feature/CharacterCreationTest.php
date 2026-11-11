@@ -69,7 +69,7 @@ class CharacterCreationTest extends TestCase
                     ->assertDontSeeHtml('href="'.public_route('account.characters.create').'"');
             } else {
                 $response->assertSeeHtml('href="'.public_route('account.characters.create').'"')
-                    ->assertDontSeeHtml('role="tooltip"');
+                    ->assertDontSeeHtml('id="character-creation-limit-tooltip"');
             }
         }
         $this->assertTrue(app(CreateAccountCharacter::class)->create(

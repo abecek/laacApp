@@ -9,16 +9,21 @@ use App\Application\GameBridge\Contracts\GameBridgeTransportInterface;
 use App\Application\GameGuild\Contracts\GameGuildAuthorityInterface;
 use App\Application\GameGuild\Contracts\GameGuildCreatorInterface;
 use App\Application\GameGuild\Contracts\GameGuildReaderInterface;
+use App\Application\GameGuild\Contracts\GameGuildRecruitmentEligibilityInterface;
 use App\Application\GameGuild\Contracts\GameGuildWarReaderInterface;
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
 use App\Application\GameGuild\Data\GuildCreationData;
+use App\Application\GameGuild\Data\GuildRecruitmentRequirementsData;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverApiVersion;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverDescriptor;
 use App\Domain\GameGuild\GuildActionRejectedException;
+use Closure;
+use PDOException;
 use RuntimeException;
+use Throwable;
 
 final class FakeGuildDriver implements
     GameBridgeProviderInterface,
@@ -26,6 +31,7 @@ final class FakeGuildDriver implements
     GameGuildAuthorityInterface,
     GameGuildCreatorInterface,
     GameGuildReaderInterface,
+    GameGuildRecruitmentEligibilityInterface,
     GameGuildWarReaderInterface
 {
     public GameGuildSnapshotData $guilds;
@@ -34,6 +40,11 @@ final class FakeGuildDriver implements
 
     public bool $fail = false;
 
+    public bool $failAuthority = false;
+
+    /** @var (Closure(): void)|null */
+    public ?Closure $beforeGuildRead = null;
+
     public ?GameBridgeTransportInterface $bridge = null;
 
     public string $role = 'leader';
@@ -41,9 +52,18 @@ final class FakeGuildDriver implements
     /** @var array<array-key, string>|null */
     public ?array $characterRoles = null;
 
+    /** @var array<array-key, array<array-key, string>> */
+    public array $characterRolesByGuild = [];
+
     public int $writes = 0;
 
     public ?string $rejection = null;
+
+    public ?string $recruitmentRejection = null;
+
+    public bool $recruitmentUnavailable = false;
+
+    public ?GuildRecruitmentRequirementsData $lastRecruitmentRequirements = null;
 
     public bool $loseWriteResponse = false;
 
@@ -62,9 +82,30 @@ final class FakeGuildDriver implements
                 GameDriverCapability::GuildWarSnapshotRead, GameDriverCapability::GuildCreate]);
     }
 
-    /** @throws RuntimeException If a source failure or row-limit overflow is injected. */
+    /**
+     * @throws GuildActionRejectedException If a current source recruitment rejection is injected.
+     * @throws PDOException If an unavailable source is simulated.
+     */
+    public function assertGuildRecruitmentEligible(GuildRecruitmentRequirementsData $requirements): void
+    {
+        $this->lastRecruitmentRequirements = $requirements;
+        if ($this->recruitmentUnavailable) {
+            throw new PDOException('Injected unavailable recruitment source.');
+        }
+        if ($this->recruitmentRejection !== null) {
+            throw new GuildActionRejectedException($this->recruitmentRejection);
+        }
+    }
+
+    /**
+     * @throws RuntimeException If a source failure or row-limit overflow is injected.
+     * @throws Throwable If the injected pre-read callback fails.
+     */
     public function readGuilds(int $maximumRows): GameGuildSnapshotData
     {
+        if ($this->beforeGuildRead !== null) {
+            ($this->beforeGuildRead)();
+        }
         if ($this->fail || count($this->guilds->datasets['guilds']) > $maximumRows) {
             throw new RuntimeException('Injected source failure.');
         }
@@ -102,15 +143,34 @@ final class FakeGuildDriver implements
         return '10';
     }
 
+    /**
+     * @throws GuildActionRejectedException If the test injects a source requirement rejection.
+     * @throws PDOException If the test simulates an unavailable source.
+     */
+    public function assertGuildCreationEligible(GuildCreationData $request): void
+    {
+        if ($this->fail) {
+            throw new PDOException('Injected unavailable source.');
+        }
+        if ($this->rejection !== null) {
+            throw new GuildActionRejectedException($this->rejection);
+        }
+    }
+
     public function guildRole(string $guildId, array $accountIds, int $createdAt): string
     {
         return $guildId !== '' && $accountIds !== [] && $createdAt >= 0 ? $this->role : 'outsider';
     }
 
+    /** @throws PDOException If the test simulates an unavailable source authority query. */
     public function guildCharacterRoles(string $guildId, array $accountIds, int $createdAt): array
     {
+        if ($this->failAuthority) {
+            throw new PDOException('Injected unavailable source authority.');
+        }
+
         return $this->guildRole($guildId, $accountIds, $createdAt) === 'outsider'
-            ? [] : ($this->characterRoles ?? ['42' => $this->role]);
+            ? [] : ($this->characterRolesByGuild[$guildId] ?? $this->characterRoles ?? ['42' => $this->role]);
     }
 
     /** @throws GameBridgeException If the test did not configure a bridge transport. */

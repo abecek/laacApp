@@ -6,10 +6,12 @@ namespace Tests\Feature;
 
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Application\GameGuild\CreateGuild;
+use App\Application\GameGuild\Data\GameGuildSnapshotData;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Livewire\Public\GameGuild\CreateGuildForm;
 use App\Models\GameDriver\GameCharacter;
+use App\Models\GameGuild\GameGuild;
 use App\Models\GameGuild\GuildOperation;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -136,5 +138,80 @@ class GuildCreationTest extends TestCase
             }
         }
         $this->assertSame(0, GuildOperation::query()->count());
+    }
+
+    public function test_creation_form_validates_both_descriptions_before_source_writes_and_saves_unicode(): void
+    {
+        config()->set(['game-guilds.short_description_maximum_length' => 38,
+            'game-guilds.description_maximum_length' => 5000]);
+        $this->actingAs($this->user);
+        $form = Livewire::test(CreateGuildForm::class)->assertSee('Short description')
+            ->assertSee('maxlength="38"', false)->assertSee('maxlength="5000"', false)
+            ->set('name', 'Knights')->set('characterId', $this->character->id)
+            ->set('shortDescription', str_repeat('ą', 39))->call('submit')->assertHasErrors('short_description');
+        $this->assertSame(0, $this->driver->writes);
+        $this->assertDatabaseCount('guild_operations', 0);
+        $form->set('shortDescription', str_repeat('ą', 38))->set('description', str_repeat('界', 5001))
+            ->call('submit')->assertHasErrors('description');
+        $this->assertSame(0, $this->driver->writes);
+        $form->set('description', str_repeat('界', 5000))->call('submit')->assertHasNoErrors();
+        $guild = GameGuild::query()->sole();
+        $this->assertSame(str_repeat('ą', 38), $guild->short_description);
+        $this->assertSame(str_repeat('界', 5000), $guild->description);
+        $this->assertSame($guild->id, GuildOperation::query()->sole()->guild_id);
+        $this->assertSame(1, $this->driver->writes);
+    }
+
+    public function test_scheduled_sync_recovers_creation_descriptions_once_without_overwriting_later_edits(): void
+    {
+        $this->driver->fail = true;
+        $key = (string) Str::ulid();
+        $texts = ['description' => 'Full guild story', 'short_description' => 'Short motto'];
+        $action = app(CreateGuild::class);
+        $operation = $action->create($this->user, $this->character->id, 'Knights', $key, $texts);
+        $this->assertDatabaseCount('game_guilds', 0);
+        $this->assertNull($operation->guild_id);
+        $this->assertSame('Short motto', $operation->payload['short_description']);
+        $this->driver->fail = false;
+        $this->artisan('game:sync:guilds --dry-run')->assertSuccessful();
+        $this->assertDatabaseCount('game_guilds', 0);
+        $this->assertNull($operation->refresh()->guild_id);
+        $this->artisan('game:sync:guilds')->assertSuccessful();
+        $guild = GameGuild::query()->sole();
+        $this->assertSame('Short motto', $guild->short_description);
+        $this->assertSame('Full guild story', $guild->description);
+        $guild->update(['short_description' => 'Edited motto', 'description' => 'Edited story']);
+        $action->create($this->user, $this->character->id, 'Knights', $key, $texts);
+        $this->assertSame('Edited motto', $guild->refresh()->short_description);
+        $this->assertSame('Edited story', $guild->description);
+        $this->assertSame(1, $this->driver->writes);
+    }
+
+    public function test_retry_cannot_change_confirmed_creation_descriptions(): void
+    {
+        $key = (string) Str::ulid();
+        $action = app(CreateGuild::class);
+        $action->create($this->user, $this->character->id, 'Knights', $key,
+            ['short_description' => 'Original motto']);
+        $this->expectException(GuildActionRejectedException::class);
+        $action->create($this->user, $this->character->id, 'Knights', $key,
+            ['short_description' => 'Different motto']);
+    }
+
+    public function test_unpublished_descriptions_are_not_attached_to_a_reused_source_guild_identity(): void
+    {
+        $this->driver->fail = true;
+        $operation = app(CreateGuild::class)->create($this->user, $this->character->id, 'Knights',
+            (string) Str::ulid(), ['description' => 'Original story', 'short_description' => 'Original motto']);
+        $datasets = $this->driver->guilds->datasets;
+        $datasets['guilds'][0]['creationdata'] = (int) $datasets['guilds'][0]['creationdata'] + 1;
+        $this->driver->guilds = new GameGuildSnapshotData($datasets);
+        $this->driver->fail = false;
+        $this->artisan('game:sync:guilds')->assertSuccessful();
+        $guild = GameGuild::query()->sole();
+        $this->assertNull($guild->short_description);
+        $this->assertNull($guild->description);
+        $this->assertNull($operation->refresh()->guild_id);
+        $this->assertSame(1, $this->driver->writes);
     }
 }

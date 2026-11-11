@@ -43,12 +43,6 @@ final class GuildRecruitment extends Component
     #[Locked]
     public int $guildId;
 
-    public string $characterName = '';
-
-    public string $message = '';
-
-    public ?int $inviterCharacterId = null;
-
     public ?int $cancelCharacterId = null;
 
     #[Locked]
@@ -74,7 +68,7 @@ final class GuildRecruitment extends Component
     #[Url(as: 'per_page')]
     public int $perPage = 25;
 
-    protected $listeners = ['guild-admission-requested' => '$refresh'];
+    protected $listeners = ['guild-admission-requested' => '$refresh', 'guild-invitation-sent' => '$refresh'];
 
     /**
      * Require current source membership before displaying private recruitment records.
@@ -110,7 +104,7 @@ final class GuildRecruitment extends Component
         $this->feedbackRequestId = null;
     }
 
-    /** Clear only listing controls, preserving any unsent invitation fields. */
+    /** Clear only listing controls; invitation inputs belong to their independent child component. */
     public function resetFilters(): void
     {
         $this->reset('requestQuery', 'requestState', 'requestKind', 'requestSort', 'perPage');
@@ -126,39 +120,6 @@ final class GuildRecruitment extends Component
             $this->statusMessage = null;
             $this->feedbackRequestId = null;
         }
-    }
-
-    /**
-     * @throws ValidationException If invitation input or current recruitment rules reject this request.
-     * @throws HttpException If there is no authenticated public account.
-     * @throws JsonEncodingException If the invitation audit cannot be serialized by Eloquent.
-     * @throws AuthorizationException If the selected inviter no longer has current source authority.
-     * @throws GameDriverOperationException If the source driver cannot initialize for the sender-role check.
-     * @throws ModelNotFoundException If the guild no longer exists in the active scope.
-     * @throws QueryException If current authority or the atomic invitation/audit cannot be saved.
-     * @throws InvalidArgumentException If request-rate or invitation-lifetime settings are malformed.
-     * @throws PDOException If the invitation transaction cannot begin, commit or roll back.
-     * @throws Throwable If the invitation action propagates a transaction lifecycle failure.
-     */
-    public function invite(ManageGuildRecruitment $recruitment, GuildQueries $queries): void
-    {
-        $this->feedbackRequestId = null;
-        $this->statusMessage = null;
-        $this->resetValidation();
-        $this->validate(['characterName' => ['required', 'string', 'max:255'],
-            'inviterCharacterId' => ['required', 'integer', 'min:1'],
-            'message' => ['nullable', 'string', 'max:2000']], [], [
-                'characterName' => __('Character name'), 'inviterCharacterId' => __('Invite as'),
-                'message' => __('Message'),
-            ]);
-        try {
-            $recruitment->invite($this->actor(), $queries->guilds()->findOrFail($this->guildId),
-                $this->characterName, $this->message, (int) $this->inviterCharacterId);
-        } catch (GuildActionRejectedException $exception) {
-            throw ValidationException::withMessages(['message' => __($exception->getMessage())]);
-        }
-        $this->reset('characterName', 'message', 'inviterCharacterId');
-        $this->statusMessage = __('Invitation recorded.');
     }
 
     /**
@@ -267,7 +228,6 @@ final class GuildRecruitment extends Component
         $page = $result['requests'];
 
         return view('livewire.public.game-guild.guild-recruitment', ['guild' => $guild, 'role' => $role,
-            'invitingCharacters' => $actors->choices($actor, $guild),
             'cancellingCharacters' => $this->cancelRequestId === null ? []
                 : $actors->choices($actor, $guild, GuildRecruitmentAction::Cancel),
             'requests' => $page, 'characters' => $names->forIds($page->getCollection()->pluck('character_id')->all())]);

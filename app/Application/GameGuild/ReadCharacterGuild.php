@@ -49,7 +49,7 @@ final readonly class ReadCharacterGuild
      * Batch dashboard associations without a source read or per-character query.
      *
      * @param  list<string>  $characterIds
-     * @return array<array-key, array{name: string, url: string}>
+     * @return array<array-key, array{name: string, url: string, id: int, leader: bool}>
      *
      * @throws QueryException If local memberships cannot be read.
      */
@@ -66,7 +66,8 @@ final readonly class ReadCharacterGuild
         foreach ($memberships as $membership) {
             $guild = $rows->get($membership->guild_id);
             if ($guild !== null) {
-                $guilds[$membership->character_id] = ['name' => $guild->name,
+                $guilds[$membership->character_id] = ['name' => $guild->name, 'id' => $guild->id,
+                    'leader' => $membership->character_id === $guild->leader_id,
                     'url' => public_route('guilds.show', ['guildId' => $guild->id])];
             }
         }

@@ -5,28 +5,6 @@ context-specific loggers that share one prefix format, one correlation source, a
 
 ## Principles
 
-`game_bridge_operations` is the private durable command/result journal; guild admission also emits
-`guild_join_requested`, `guild_join_confirmed` and `guild_join_rejected` actions in `guild_operations` with command,
-request and character IDs. The source queue retains stable result codes and attempt metadata. Transport/refresh
-exceptions are reported server-side; public errors and diagnostic UI never expose nested SQL or connection secrets.
-Unconfirmed commands are retained for reconciliation, not recreated or automatically purged. See
-[the integration bus](../integrations/tfs/README.md) for backup/restore and retention requirements.
-
-TFS Lua bridge errors go to the engine console/stdout with `[COMMAND_ULID][LAAC bridge][ERROR]`, or `[bridge]` when
-no command has been selected. Stable error codes omit raw exception text/payloads; native engine errors retain their
-own formatting. Retain stdout via the TFS service manager. See [source logging](../integrations/tfs/README.md#source-error-logging).
-
-Guild synchronization uses `guilds` and `guild_wars` run/checkpoint datasets. `guild_operations` is the private durable
-intent/audit journal for creation, settings, avatars and recruitment; unknown creations remain visible in the global
-admin journal even without a local guild row. Source exceptions are reported server-side; commands return a generic
-failure while preserving publication. No guild workflow stores source credentials or private binary uploads in logs.
-
-Game-ban moderation uses `game_account_ban_operations` as its durable, private audit journal, with actor/user/link IDs,
-bounded change reasons, before/after fingerprints, and processing state. It is written before source changes so a
-lost confirmation remains diagnosable without relying on a file-log write. Independent snapshot runs/checkpoints use
-the ordinary `account_bans` dataset. No raw SQL, credentials, source IPs, or nested driver exceptions are rendered in
-the admin UI or command output. See [Game Account Bans](bans.md) for pending/review procedures and data-retention notes.
-
 - A workflow logs through its context logger, never through the `Log` facade directly.
 - Every entry carries the OS process ID and the request correlation ID.
 - Log messages are stable, machine-greppable event names, not prose.
@@ -166,6 +144,26 @@ safe failure category, and duration. They never include plaintext passwords, eng
 external account IDs, SQL, hosts, credentials, or raw exception messages. The channel rotates daily and retains 30 days
 by default through `GAME_ACCOUNT_OPERATIONS_LOG_RETENTION_DAYS`.
 
+## Game integration journals
+
+These private database journals complement file logs:
+
+| Journal | Recorded context |
+| --- | --- |
+| `game_bridge_operations` | Immutable command identity/payload, source result codes, delivery attempts and local finalization |
+| `guild_operations` | Guild action, actor/target IDs, before/after data and related request/bridge IDs |
+| `game_account_ban_operations` | Ban action, actor/user/link IDs, reason, before/after fingerprints and processing state |
+
+Guild admission events use `guild_join_{requested|confirmed|rejected}`. Member events use
+`guild_member_{leave|kick|promote|demote}_{requested|completed|rejected}`. System recruitment closures emit
+`recruitment_superseded` or `recruitment_expired`, with reason, origin, previous/new state and optional destination
+guild; they do not invent a user/admin actor. See [recruitment](guild-recruitment-lifecycle.md) for transition semantics
+and [bans](bans.md) for ban-journal retention and recovery.
+
+TFS bridge errors go to engine stdout with `[COMMAND_ULID][LAAC bridge][ERROR]`, or `[bridge]` before command selection.
+Retain stdout via the TFS service manager. See [source logging](../integrations/tfs/README.md#source-error-logging)
+for error codes, redaction and retention. No source credentials, raw SQL or uploaded binaries belong in these logs.
+
 ## Database-Backed Admin Audit
 
 File logs are for operators; the admin panel additionally records an immutable audit trail in
@@ -194,6 +192,9 @@ When adding an audit event, add the key to the allowlist deliberately and keep t
 grid column.
 
 ## Snapshot Operations
+
+Guild and war publications use the `guilds` and `guild_wars` datasets; account-ban publications use `account_bans`.
+They share the game-sync event format and run/checkpoint journals rather than separate feature log channels.
 
 Death synchronization uses the same game sync events with dataset `deaths` and mode `snapshot`.
 It records bounded counts and safe failure categories; source names, SQL, and attacker details are not logged.

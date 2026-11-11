@@ -130,5 +130,6 @@
     <livewire:public.account.character-image-form />
     @if (config('game-guilds.enabled'))
         <livewire:public.game-guild.account-guilds />
+        <livewire:public.game-guild.guild-member-change-form />
     @endif
 </section>

@@ -798,12 +798,18 @@ The current admin panel still defers:
 ## Guild administration
 
 The Users group contains Guilds, Guild Wars and Guild Operations. Guild views include source members/ranks,
-recruitment and local audit history. Local description/recruitment edits require `game.guilds.manage` and a reason;
-avatar upload/removal uses the same private raster validation as the leader form. Recruitment rejection requires
+recruitment and local audit history. Local short/full description and recruitment edits require `game.guilds.manage`
+and a reason; text limits are shared with public create/edit forms. Guild detail shows both texts.
+Avatar upload/removal uses the same private raster validation as the leader form. Recruitment rejection requires
 `game.guilds.recruitment.manage`; views require `game.guilds.view` or `game.guild_wars.view` respectively.
 The global journal also shows ambiguous creations with no local guild ID. Admin pages remain available when public
 guild modules are disabled. Guild deletion and source membership/rank/war writes are not exposed.
 See [Guilds and guild wars](guilds.md) for authority checks, limits and uncertain-write handling.
+
+Recruitment grids include the **No longer applicable** (`superseded`) state, a closure reason and UTC
+closure date; state filters include terminal history. These records have no acceptance/rejection actions. Guild
+Operations exposes member-change results and system closure audits. Source member/rank changes are not admin-grid
+actions; see [member management](guild-member-management.md) and [recruitment](guild-recruitment-lifecycle.md).
 
 ## Admin Session Isolation TODO
 

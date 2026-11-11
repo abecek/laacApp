@@ -127,6 +127,9 @@ $registerPublicRoutes = static function (): void {
         ->whereNumber('guildId')
         ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.guilds.recruitment');
+    Route::get('/account/guilds/{guildId}/members', [PublicGuildController::class, 'members'])
+        ->whereNumber('guildId')->middleware(['auth', EnsureRequiredAgreementsAccepted::class,
+            EnsurePublicTwoFactorEnrolled::class, 'throttle:60,1'])->name('account.guilds.members');
     // Public static pages.
     Route::get('/', PublicHomeController::class)
         ->name('home');

@@ -87,7 +87,7 @@ final class GuildApplicationForm extends Component
      * @throws QueryException If application metadata/audit cannot be saved.
      * @throws InvalidArgumentException If request-rate or invitation-lifetime settings are malformed.
      * @throws PDOException If the application transaction cannot begin, commit or roll back.
-     * @throws Throwable If the application action propagates a transaction lifecycle failure.
+     * @throws Throwable If the application action propagates a transaction or error-reporting extension failure.
      */
     public function submit(ManageGuildRecruitment $recruitment, GuildQueries $queries): void
     {

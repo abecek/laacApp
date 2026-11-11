@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Application\GameGuild\Data\GuildCreationData;
+use App\Application\GameGuild\Data\GuildRecruitmentRequirementsData;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Schema\Blueprint;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Schema;
 use Laac\TfsGameDriver\Profiles\Nekiro\NekiroGuildAuthority;
 use Laac\TfsGameDriver\Profiles\Nekiro\NekiroGuildCreator;
 use Laac\TfsGameDriver\Profiles\Nekiro\NekiroGuildReader;
+use Laac\TfsGameDriver\Profiles\Nekiro\NekiroGuildRecruitmentEligibility;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
@@ -84,6 +86,9 @@ class NekiroGuildIntegrationTest extends TestCase
 
     public function test_offline_creation_writes_guild_ranks_and_leader_membership_atomically(): void
     {
+        (new NekiroGuildCreator)->assertEligible($this->source, $this->request());
+        $this->assertSame(0, $this->source->table('guilds')->count());
+        $this->assertSame(0, $this->source->table('guild_membership')->count());
         $id = (new NekiroGuildCreator)->create($this->source, $this->request());
         $this->assertSame('1', $id);
         $this->assertSame(3, $this->source->table('guild_ranks')->count());
@@ -120,6 +125,12 @@ class NekiroGuildIntegrationTest extends TestCase
             'banned' => $this->source->table('account_bans')->insert(['account_id' => 1, 'expires_at' => 0]),
             default => throw new RuntimeException('Unknown fixture.'),
         };
+        try {
+            (new NekiroGuildCreator)->assertEligible($this->source, $this->request());
+            $this->fail('Read-only preview should reject the same source condition.');
+        } catch (GuildActionRejectedException) {
+            $this->assertSame(0, $this->source->table('guilds')->count());
+        }
         try {
             (new NekiroGuildCreator)->create($this->source, $this->request());
             $this->fail('Source eligibility should reject creation.');
@@ -175,6 +186,49 @@ class NekiroGuildIntegrationTest extends TestCase
         $this->assertArrayNotHasKey(45, $roles);
         $this->assertSame([], $authority->characterRoles($this->source, '1', ['2'], $createdAt));
         $this->assertSame([], $authority->characterRoles($this->source, '1', ['1'], $createdAt + 1));
+    }
+
+    #[DataProvider('recruitmentConditions')]
+    public function test_recruitment_checks_current_premium_and_level_without_source_writes(string $condition,
+        ?string $expected): void
+    {
+        if (in_array($condition, ['no_premium', 'optional_premium'], true)) {
+            $this->source->table('accounts')->update(['premium_ends_at' => 0]);
+        } elseif ($condition === 'expired_premium') {
+            $this->source->table('accounts')->update(['premium_ends_at' => time() - 1]);
+        } elseif ($condition === 'low_level') {
+            $this->source->table('players')->update(['level' => 19]);
+        } elseif ($condition === 'at_minimum') {
+            $this->source->table('players')->update(['level' => 20]);
+        } elseif ($condition === 'online') {
+            $this->source->table('players_online')->insert(['player_id' => 42]);
+        } elseif ($condition === 'deleted') {
+            $this->source->table('players')->update(['deleted' => 1]);
+        }
+        $requirements = new GuildRecruitmentRequirementsData('42', $condition === 'owner_changed' ? '2' : '1',
+            20, $condition !== 'optional_premium');
+        $this->source->enableQueryLog();
+        try {
+            (new NekiroGuildRecruitmentEligibility)->assertEligible($this->source, $requirements);
+            $this->assertNull($expected);
+        } catch (GuildActionRejectedException $exception) {
+            $this->assertSame($expected, $exception->getMessage());
+        }
+        $queries = $this->source->getQueryLog();
+        $this->source->disableQueryLog();
+        $this->assertCount(1, $queries);
+        $this->assertStringStartsWith('select ', $queries[0]['query']);
+    }
+
+    /** @return list<array{string, string|null}> */
+    public static function recruitmentConditions(): array
+    {
+        $premium = 'Premium is required to join this guild.';
+        $ownership = 'The character or its ownership has changed.';
+
+        return [['eligible', null], ['no_premium', $premium], ['expired_premium', $premium],
+            ['optional_premium', null], ['low_level', 'The selected character does not meet the recruitment level.'],
+            ['at_minimum', null], ['online', null], ['owner_changed', $ownership], ['deleted', $ownership]];
     }
 
     /** @return list<array{string}> */

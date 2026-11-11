@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property string $leader_id
  * @property int $source_created_at
  * @property string|null $description
+ * @property string|null $short_description
  * @property string|null $avatar_path
  * @property string $recruitment_mode
  * @property string $inviter_role

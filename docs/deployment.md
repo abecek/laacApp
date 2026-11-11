@@ -1,9 +1,13 @@
 # Deployment Notes
 
+This document covers installation, production configuration and runtime requirements. The shared installation
+commands initialize the complete application schema and required seeders; feature sections cover their additional
+configuration and external dependencies.
+
 ## Character profile images
 
-Apply the character-image migration, rerun `AdminPermissionSeeder`, rebuild frontend assets, and keep the configured
-private `local` disk durable across releases. Do not publish or symlink `character-images` into the web root.
+Keep the configured private `local` disk durable across releases. Do not publish or symlink `character-images`
+into the web root.
 `CHARACTER_IMAGES_ENABLED` defaults to true; avatar size, background maxima, byte limits, formats and mutation rate
 are adjustable in `.env`. No source grants, TFS writes or queue worker are required for image changes.
 Scheduler runs `game:characters:cleanup-images` hourly, removing bounded batches of retired/staged files after at
@@ -12,8 +16,7 @@ Back up image metadata and private files together. See [Character images](charac
 
 ## Delayed character deletion
 
-Apply the app deletion/outbox migration, rerun `AdminPermissionSeeder`, rebuild frontend assets, and review
-`GAME_CHARACTER_DELETION_DELAY_DAYS` (7-day default) and `GAME_CHARACTER_DELETION_ENABLED` (true by default).
+Review `GAME_CHARACTER_DELETION_DELAY_DAYS` (7-day default) and `GAME_CHARACTER_DELETION_ENABLED` (true by default).
 They feed `config/game-character-deletion.php`. Scheduler runs
 `game:characters:process-deletions` every minute; it performs real due deletions and dispatches durable mail jobs.
 Keep a supervised default queue worker running. Verify source InnoDB/FKs/triggers and runtime SELECT/UPDATE/DELETE
@@ -23,9 +26,9 @@ source rollback procedure, retention and SMTP edge cases.
 
 ## Character creation and visibility
 
-Apply character visibility/creation-journal app migrations and rerun `AdminPermissionSeeder`. Publish the
-`tfs-character-creation` config, configure offline database samples or the private JSON file, verify spawns and starter
-equipment, then enable `GAME_CHARACTER_CREATION_ENABLED=true`. Review staff-account initial visibility before sync.
+Publish the `tfs-character-creation` config, configure offline database samples or the private JSON file, and verify
+spawns and starter equipment before enabling `GAME_CHARACTER_CREATION_ENABLED=true`.
+Review staff-account initial visibility before sync.
 Review the `GAME_CHARACTER_CREATION_MAXIMUM_PER_ACCOUNT`, `GAME_CHARACTER_CREATION_NAME_MINIMUM_LETTERS`,
 `GAME_CHARACTER_CREATION_NAME_MAXIMUM_LENGTH` and comma-separated `GAME_CHARACTER_CREATION_NAME_FORBIDDEN_FRAGMENTS`
 environment settings. Refresh config cache and restart long-running workers after configuration changes.
@@ -33,25 +36,26 @@ See [Character creation](character-creation.md) for runtime grants, safe recover
 
 ## Account-ban deployment
 
-The app-only historical-ban migration is required. Ban sync reads `account_ban_history` with `SELECT` privileges;
+Ban sync reads `account_ban_history` with `SELECT` privileges;
 set `GAME_ACCOUNT_BANS_HISTORY_MAXIMUM_ROWS` for the deployment's complete historical row count (default 10,000).
 History import is append-only, deduplicates LAAC/TFS overlap, and never sends retrospective emails. Missing historical
 read permissions or exceeded limits fail publication safely; monitor the sync before enabling it in production.
 
-Apply application migrations and refresh `AdminPermissionSeeder` for the dedicated ban permissions. Independent
-ban synchronization runs every five minutes by default; public ban badges and the runtime write flag are also enabled.
+Independent ban synchronization runs every five minutes by default; public ban badges and the runtime write flag
+are also enabled.
 Runtime writes remain unavailable until `GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_ID` is set to an existing TFS
 `players.id` in group 4, 5, or 6, not a TFS account ID or LAAC admin ID. Validate the Nekiro tables, protect that
 persistent technical character from deletion, and verify runtime grants, shared cache, and Scheduler. Start with
 `game:sync:account-bans --dry-run`. See [Game Account Bans](bans.md) for all keys, setup commands, recovery rules,
 the TFS no-kick limitation, and rollback precautions. No TFS DDL is applied by LAAC.
 
-Ban mail uses the app-only `game_ban_notification_outbox` migration. Scheduler dispatches pending notices every
+Ban mail uses a durable application outbox. Scheduler dispatches pending notices every
 minute via `game:bans:dispatch-notifications`; keep a supervised default-queue worker running with `--timeout=30`,
 shared-cache unique locks, bounded SMTP timeouts, and queue `retry_after` above 30 seconds. First synchronization of
 existing linked active bans notifies their owners once. Impositions, shortenings, and early lifts notify; expiry does not.
-Shortening notices need the additional `previous_expires_at` app migration; restart long-running workers after deployment.
 Mail outages leave retryable intents and do not roll back bans. See [ban email delivery](bans.md#email-notifications).
+
+## Installation and runtime
 
 Production is assumed to run on Ubuntu with Nginx, PHP-FPM, Redis, and MariaDB. Production Docker is not assumed at this stage.
 
@@ -71,6 +75,8 @@ composer install --no-dev --optimize-autoloader
 npm ci
 npm run build
 php artisan migrate --force
+php artisan db:seed --class=AdminPermissionSeeder --force
+php artisan db:seed --class=SeoPageSeeder --force
 php artisan storage:link
 php artisan config:cache
 php artisan route:cache
@@ -251,8 +257,8 @@ trusted proxies correctly so visitors are neither grouped under the proxy IP nor
 After changing environment settings, clear or rebuild the Laravel configuration cache.
 
 Highscores cap each filtered category at 200 characters by default, independently from bulk import size. Configure
-category selection/order under `config/game-highscores.php`. Apply the skill read-model migration and run a complete
-bulk synchronization to populate skill categories; online sync alone does not import skills. The schema check
+category selection/order under `config/game-highscores.php`. Run a complete bulk synchronization to populate skill
+categories; online sync alone does not import skills. The schema check
 requires the mapped Nekiro skill/progress columns. See [Highscores](highscores.md) for configuration and custom profiles.
 
 The bundled Nekiro profile treats `players.group_id` values 1, 2, and 3 as public and every other value as privileged
@@ -277,11 +283,9 @@ world definition.
 
 ## Online Snapshot Operations
 
-Apply migrations and seed system SEO routes before exposing the new page:
+Validate source access and populate the character and online projections before exposing the page:
 
 ```bash
-bin/artisan migrate
-bin/artisan db:seed --class=SeoPageSeeder
 bin/artisan game:driver:schema-check
 bin/artisan game:sync:characters --mode=bulk
 bin/artisan game:sync:online --dry-run
@@ -307,8 +311,8 @@ choose a realistic ceiling for the installation. Overflow fails the run rather t
 Public page-size options live in `game-online.page_size_options` (25/50/100 by default); the default must be one of
 those options. Staleness accepts 1–86400 seconds; the source ceiling accepts 1–100000.
 
-Apply the app migration for `game_online_samples` before running online syncs on updated code. Collection starts
-with the next successful sync, regardless of the chart flag. Set `GAME_ONLINE_CHART_ENABLED=true` and refresh
+Online-count sample collection starts with the first successful sync, regardless of the chart flag.
+Set `GAME_ONLINE_CHART_ENABLED=true` and refresh
 cached configuration to show the 24-hour chart. Historic counts are not reconstructed from the run journal.
 
 The public page at `/characters/online` shows the last list with a warning after the freshness threshold. A successful
@@ -333,7 +337,6 @@ or database health. Only the scheduler or the explicit command connects to the s
 
 ## Death History
 
-Apply app migrations and run `bin/artisan db:seed --class=SeoPageSeeder` for localized death-list metadata.
 The Nekiro source needs SELECT access to `player_deaths`. Validate with `game:driver:schema-check`,
 `game:sync:deaths --dry-run`, and a real `game:sync:deaths` before relying on the public list.
 The death schedule defaults to enabled every five minutes for a supporting profile; it does not require
@@ -645,7 +648,7 @@ differ from Turnstile.
 
 ## Guild deployment
 
-Apply application migrations, seed `AdminPermissionSeeder`, then run `game:sync:guilds --dry-run` and
+Run `game:sync:guilds --dry-run` and
 `game:sync:guild-wars --dry-run` before their first normal runs. Both schedules default to every five minutes and
 remain independent from the public visibility flags. The active profile must implement the declared capabilities;
 Nekiro supplies separate guild and war readers plus offline-founder creation. No TFS schema migration is performed.
@@ -654,14 +657,25 @@ Read credentials need SELECT on guild/rank/member/invitation/war/kill tables. Cr
 runtime game connection and transactional guild/rank/membership tables with INSERT grants. Keep private local storage
 writable for sanitized guild avatars. Hourly orphan cleanup and five-minute recruitment expiry run through Scheduler.
 Configuration keys and activation/recovery limitations are documented in [Guilds](guilds.md).
+`GAME_GUILDS_SHORT_DESCRIPTION_MAXIMUM_LENGTH=38` and `GAME_GUILDS_DESCRIPTION_MAXIMUM_LENGTH=5000`
+configure the shared creation/leader/admin text limits; rebuild config caches after changing them.
 
-Offline guild admission uses the optional [Lua/SQL bridge](../integrations/tfs/README.md), installed manually in TFS.
-Run local migrations; set `GAME_BRIDGE_ENABLED=true` only after installing source tables, procedure and GlobalEvent.
+Offline guild admission/member changes use the optional [Lua/SQL bridge](../integrations/tfs/README.md),
+installed manually in TFS.
+Set `GAME_BRIDGE_ENABLED=true` only after installing its source tables, procedures and GlobalEvent according to
+the bridge installation instructions. Verify the ping, admission and member-change capabilities in System Status.
 `GAME_BRIDGE_COMMAND_TTL_SECONDS=120` and `GAME_BRIDGE_STALE_AFTER_SECONDS=15` bound command/heartbeat validity.
 Keep Scheduler running for ten-second reconciliation; no queue worker is required. System Status has an explicit
 bridge probe, and System / Game Bridge Operations shows its read-only journal. Live membership/war writes remain blocked.
 Guild deletion remains deferred. Rebuild configuration/route caches and restart long-running scheduler/workers after
 deployment as usual; no guild mail queue is required by this workflow.
+
+Member changes require EXECUTE on the installed source procedure, UPDATE/DELETE on guild_membership and SELECT
+on predicate tables including guild_wars. See [member operations](guild-member-management.md) for authority,
+source/client checks and recovery limitations.
+
+Scheduler runs recruitment maintenance every five minutes and bridge reconciliation every ten seconds.
+See [recruitment recovery](guild-recruitment-lifecycle.md) before manually intervening in pending operations.
 
 ## Public Locale Configuration
 

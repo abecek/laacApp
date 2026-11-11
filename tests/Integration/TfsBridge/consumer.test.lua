@@ -35,6 +35,7 @@ local function load()
     local bridge = dofile('integrations/tfs/lua/bridge.lua')
     dofile('integrations/tfs/lua/ping.lua')(bridge)
     dofile('integrations/tfs/nekiro-1.5-8.6/lua/guild_join.lua')(bridge)
+    dofile('integrations/tfs/nekiro-1.5-8.6/lua/guild_member_change.lua')(bridge)
     return bridge
 end
 local function countCalls()
@@ -64,6 +65,20 @@ statements = {}
 load().tick(config)
 assert(countCalls() == 1, 'Diagnostic dispatch must issue exactly one CALL')
 assert(statements[#statements]:find('CALL laac_bridge_ping_v1(', 1, true), 'Wrong diagnostic procedure')
+for _, operation in ipairs({ 'guild.leave.v1', 'guild.kick.v1', 'guild.rank.change.v1' }) do
+    commands = { { id = id, operation = operation } }
+    statements = {}
+    players = {}
+    load().tick(config)
+    assert(countCalls() == 1, 'Member operation must use a single idempotent CALL')
+    assert(statements[#statements]:find('CALL laac_bridge_guild_member_change_v1(', 1, true),
+        'Member operation must use the profile-owned procedure')
+    assert(statements[#statements]:find(',20,1)', 1, true), 'Offline target observation missing')
+    players = { { getGuid = function() return 20 end } }
+    statements = {}
+    load().tick(config)
+    assert(statements[#statements]:find(',20,0)', 1, true), 'Online target must not be reported offline')
+end
 installed = false
 statements = {}
 load().tick(config)

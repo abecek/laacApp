@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Resources\GameGuilds\RelationManagers;
 
 use App\Application\Admin\AdminPermissionChecker;
+use App\Application\GameGuild\GuildRecruitmentClosureMessages;
+use App\Application\GameGuild\ListGuildRecruitmentRequests;
 use App\Application\GameGuild\RejectGuildRecruitmentAsAdmin;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Filament\Tables\Columns\ReasonColumn;
@@ -34,12 +36,17 @@ final class RecruitmentRequestsRelationManager extends RelationManager
     {
         return $table->columns([
             TextColumn::make('character_id')->label('TFS character ID')->searchable(),
-            TextColumn::make('kind')->badge(), TextColumn::make('state')->badge(),
+            TextColumn::make('kind')->badge(),
+            TextColumn::make('state')->badge()->formatStateUsing(fn (string $state): string => __($state)),
             ReasonColumn::make('message')->label('Message'),
+            ReasonColumn::make('superseded_reason')->label('Closure reason')
+                ->state(fn (GuildRecruitmentRequest $record): ?string => app(GuildRecruitmentClosureMessages::class)
+                    ->forRequest($record)),
             TextColumn::make('created_at')->dateTime('Y-m-d H:i')->timezone('UTC'),
             TextColumn::make('expires_at')->dateTime('Y-m-d H:i')->timezone('UTC'),
-        ])->filters([SelectFilter::make('state')->options(['pending' => 'Pending',
-            'officer_review' => 'Officer review', 'rejected' => 'Rejected', 'cancelled' => 'Cancelled'])])
+            TextColumn::make('decided_at')->label('Closed at (UTC)')->dateTime('Y-m-d H:i')->timezone('UTC'),
+        ])->filters([SelectFilter::make('state')->options(collect(ListGuildRecruitmentRequests::STATES)
+            ->mapWithKeys(fn (string $state): array => [$state => __($state)])->all())])
             ->recordActions([Action::make('reject')->color('danger')->requiresConfirmation()
                 ->schema([Textarea::make('reason')->required()->maxLength(1000)])
                 ->visible(fn (GuildRecruitmentRequest $record): bool => in_array($record->state,

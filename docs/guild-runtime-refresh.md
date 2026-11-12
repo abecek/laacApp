@@ -1,16 +1,16 @@
 # Guild runtime refresh diagnostic
 
 This explicit proof-of-concept tests LAAC -> game bridge -> `Game.refreshGuild(guildId)` -> LAAC confirmation.
-It does not enable online admission, member changes, leadership or dissolution in the existing business workflows.
-Their offline guards remain unchanged. It performs no guild/member SQL writes and sends no player emails.
+The diagnostic itself does not submit admission, member, leadership or dissolution mutations. Business workflows
+use the separate [runtime integration](guild-runtime.md). It performs no guild/member SQL writes or player notices.
 
 ## Installation
 
 1. Apply the matching [engine patch](../integrations/tfs/patches/README.md), compile/deploy the new binary and restart
    TFS. The new Lua API is not available just by reloading scripts.
 2. Copy `integrations/tfs/nekiro-1.5-8.6/lua/guild_refresh.lua` to `data/laac-bridge/guild_refresh.lua` under the TFS root.
-3. Copy the updated profile `bootstrap.lua` to `data/laac-bridge/bootstrap.lua` alongside it. Keep the existing
-   `bridge-settings.lua`, generic dispatcher, modules and GlobalEvent adapter.
+3. Deploy the complete current Lua set from the [bridge guide](../integrations/tfs/README.md), including `engine.lua`,
+   the bootstrap and notification modules. Preserve operator settings.
 4. Reload GlobalEvents (`/reload globalevents` on the inspected engine) or restart TFS. Check the loading log and
    **System Status -> Check bridge status** for capability `guild.refresh.v1`.
 
@@ -56,7 +56,8 @@ the PoC; this diagnostic does not implement a transaction across engine memory a
 
 ## Functional proof
 
-Use disposable characters/guilds and a source backup. Do not remove current LAAC offline guards for this test.
+Use disposable characters/guilds and a source backup. This is an operator diagnostic, not a substitute for the
+runtime business actions' authority/consent checks.
 
 1. Log in an ordinary member and open its guild channel. Record the original guild/rank IDs.
 2. Through an operator-controlled database connection, change that character's membership `rank_id` to an existing

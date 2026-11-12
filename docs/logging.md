@@ -148,6 +148,10 @@ by default through `GAME_ACCOUNT_OPERATIONS_LOG_RETENTION_DAYS`.
 
 These private database journals complement file logs:
 
+Guild runtime source evidence additionally lives in TFS `laac_bridge_guild_executions` and
+`laac_bridge_guild_notifications`, correlated by command ULID. `runtime_pending` means SQL committed but native
+refresh is unconfirmed; notification failures use bounded `guild.notify.v2` console codes, never raw payloads.
+
 | Journal | Recorded context |
 | --- | --- |
 | `game_bridge_operations` | Immutable command identity/payload, source result codes, delivery attempts and local finalization |

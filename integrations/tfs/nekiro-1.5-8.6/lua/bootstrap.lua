@@ -2,23 +2,33 @@
 local directory = 'data/laac-bridge/'
 
 -- Log successful initialization, not merely an attempted read. Native loader errors retain their file/line details.
+
 local function loadFile(filename, initialize)
     local path = directory .. filename
     local exported = dofile(path)
-    if initialize then initialize(exported) end
+    if initialize then
+        initialize(exported)
+    end
+
     print('[bridge][LAAC bridge][INFO] Loaded: ' .. path)
     return exported
 end
 
 local config = loadFile('bridge-settings.lua')
+local engine = loadFile('engine.lua')
 local Bridge = loadFile('bridge.lua')
+Bridge.engine = engine
 local modules = {
     'online.lua',
+    'guild_messages.lua',
+    'notifications.lua',
+    'guild_notifications.lua',
     'ping.lua',
     'guild_join.lua',
     'guild_member_change.lua',
     'guild_lifecycle.lua',
     'guild_refresh.lua',
+    'guild_runtime.lua',
     'account_runtime.lua',
 }
 
@@ -32,12 +42,16 @@ end
 local runtime = {}
 
 -- GlobalEvent delegates here so its entry script stays unchanged when profile modules or tick work evolve.
+
 function runtime.run()
     Bridge.run(config)
     if Bridge.enforceAccountBans then
         local ok = pcall(Bridge.enforceAccountBans)
-        if not ok then Bridge.logError(nil, 'account.runtime.v1', 'ban_enforcement_exception') end
+        if not ok then
+            Bridge.logError(nil, 'account.runtime.v1', 'ban_enforcement_exception')
+        end
     end
+
     return true
 end
 

@@ -1,0 +1,33 @@
+-- Custom datapack presentation, deliberately not connected to LAAC's portal i18n.
+return function(Bridge)
+    Bridge.messages = {
+        prefix = '[GUILD]: ',
+        join_channel = '{character} has joined {guild}.',
+        leave_channel = '{character} has left {guild}.',
+        kick_channel = '{actor} has removed {character} from {guild}.',
+        promote_channel = '{actor} has changed {character}\'s rank in {guild} to {rank}.',
+        demote_channel = '{actor} has changed {character}\'s rank in {guild} to {rank}.',
+        transfer_channel = '{character} is now the leader of {guild}.',
+        dissolve_channel = '{guild} has been dissolved.',
+        join_self = 'You have joined {guild}.',
+        join_actor = '{character} has joined {guild}.',
+        join_guild = '{character} has joined your guild.',
+        leave_self = 'You have left {guild}.',
+        leave_actor = '{character} has left {guild}.',
+        leave_guild = '{character} has left your guild.',
+        kick_self = '{actor} has removed you from {guild}.',
+        kick_actor = 'You have removed {character} from {guild}.',
+        kick_guild = '{actor} has removed {character} from your guild.',
+        promote_self = 'Your rank in {guild} is now {rank}.',
+        promote_actor = '{character} is now {rank} in {guild}.',
+        promote_guild = '{character} is now {rank} in your guild.',
+        demote_self = 'Your rank in {guild} is now {rank}.',
+        demote_actor = '{character} is now {rank} in {guild}.',
+        demote_guild = '{character} is now {rank} in your guild.',
+        transfer_self = 'You are now the leader of {guild}.',
+        transfer_actor = '{character} is now the leader of {guild}. Your rank is Vice-Leader.',
+        transfer_guild = '{character} is now the leader of your guild.',
+        dissolve_actor = '{guild} has been dissolved. You no longer belong to this guild.',
+        dissolve_guild = '{guild} has been dissolved. You no longer belong to this guild.',
+    }
+end

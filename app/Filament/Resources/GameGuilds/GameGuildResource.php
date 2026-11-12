@@ -130,10 +130,11 @@ final class GameGuildResource extends Resource
                 ->formatStateUsing(fn (bool $state): string => $state ? 'Yes' : 'No'),
             TextEntry::make('deleted_at')->label('Deleted (UTC)')->dateTime('Y-m-d H:i')->timezone('UTC'),
             TextEntry::make('source_missing_at')->dateTime('Y-m-d H:i')->timezone('UTC'),
-            TextEntry::make('integration_notice')->state('Offline admission, leaving, removal and member/vice-leader '
-                .'rank changes, leadership transfer and delayed dissolution require compatible game bridge handlers. '
-                .'Changed characters must be offline; dissolution requires all members offline. '
-                .'Live changes, rank-definition edits and war writes remain unavailable.')
+            TextEntry::make('integration_notice')->state(fn (): string => config('game-guilds.runtime_enabled')
+                ? 'Guild changes support online players through the v2 bridge and the engine refresh extension. '
+                    .'Rank-definition edits and war writes remain unavailable.'
+                : 'Legacy v1 guild changes require offline targets; dissolution requires all members offline. '
+                    .'Enable runtime integration only after installing its engine extension and bridge handlers.')
                 ->columnSpanFull(),
         ])->columns(2)]);
     }

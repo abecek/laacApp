@@ -280,6 +280,40 @@ class GuildAdmissionBridgeTest extends TestCase
         $this->assertNull($operation->finalized_at);
     }
 
+    public function test_runtime_admission_keeps_consent_and_reservation_until_engine_confirmation(): void
+    {
+        config()->set('game-guilds.runtime_enabled', true);
+        $this->start();
+        $operation = GameBridgeOperation::query()->sole();
+        $this->assertSame('guild.join.v2', $operation->operation);
+        $this->bridge->resultCodes[$operation->id] = 'runtime_pending';
+        $this->bridge->resultData[$operation->id] = ['guild_committed' => 1, 'runtime' => 'pending'];
+        $this->joinedSnapshot();
+        app(ReconcileGameBridgeOperation::class)->run($operation);
+        $this->assertSame('processing', $this->request->refresh()->state);
+        $this->assertNull($operation->refresh()->finalized_at);
+        $this->assertDatabaseCount('guild_character_reservations', 1);
+        $this->bridge->states[$operation->id] = 'applied';
+        $this->bridge->resultCodes[$operation->id] = 'joined';
+        app(ReconcileGameBridgeOperation::class)->run($operation);
+        $this->assertSame('accepted', $this->request->refresh()->state);
+        $this->assertNotNull($operation->refresh()->finalized_at);
+        $this->assertDatabaseCount('guild_character_reservations', 0);
+    }
+
+    public function test_runtime_does_not_silently_fall_back_to_offline_protocol(): void
+    {
+        config()->set('game-guilds.runtime_enabled', true);
+        $this->bridge->unsupportedOperations = ['guild.join.v2'];
+        $this->expectException(GameBridgeException::class);
+        try {
+            $this->start();
+        } finally {
+            $this->assertDatabaseCount('game_bridge_operations', 0);
+            $this->assertSame('pending', $this->request->refresh()->state);
+        }
+    }
+
     private function start(): void
     {
         app(RequestGuildAdmission::class)->request($this->owner, $this->request);

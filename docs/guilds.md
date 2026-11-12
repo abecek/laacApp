@@ -202,7 +202,7 @@ Guild settings are local to LAAC: plain-text short/full descriptions, avatar, re
 Source owner ID defines the leader. Rank authority level 2 identifies vice-leaders; rank labels are presentation
 only. The standard TFS ranks are level 3 Leader, 2 Vice-Leader and 1 Member. A rank merely named "Leader" does not
 grant ownership. Leader-only mutations recheck authority in TFS, so a stale local snapshot cannot authorize an
-old leader after transfer. Editing rank definitions/names remains blocked; offline assignments between existing
+old leader after transfer. Editing rank definitions/names remains blocked; assignments between existing
 member/vice-leader ranks use the bridge (see [member management](guild-member-management.md)).
 
 Both invitations and applications verify current source ownership, level and premium against the guild's
@@ -211,7 +211,7 @@ Nekiro reads the candidate and account in one SELECT; `premium_ends_at` must be 
 A stale local level does not decide this check. Missing profile support or unavailable verification rejects submission
 with a safe message and creates no request, audit or bridge command. Admission rechecks the requirements atomically
 in TFS because premium, level and ownership can change after sending. Online candidates may receive invitations;
-the offline restriction applies when they actually join. Existing pending grants are not cancelled by this preflight.
+runtime admission does not require logout. Existing pending grants are not cancelled by this preflight.
 
 Open recruitment accepts applications from eligible owned, non-member characters.
 Invitations target a unique publicly available character. Members may propose invitations only when the leader
@@ -243,7 +243,8 @@ Management allows `GAME_GUILDS_REQUESTS_PER_HOUR` (default 20) mutations per own
 Native TFS invites are synchronized separately and appear read-only in My Account; no unsafe native-invite
 acceptance or removal endpoint is exposed for native invites. Portal admission uses the optional
 [Lua/SQL bridge](../integrations/tfs/README.md) for recipient invitation acceptance and officer application approval.
-The joining character must be offline. Source checks enforce premium, level and `GAME_GUILDS_MAXIMUM_MEMBERS` (250).
+Runtime admission permits online characters; legacy v1 mode requires an offline target. Source checks enforce
+premium, level and `GAME_GUILDS_MAXIMUM_MEMBERS` (250).
 Processing requests retain their active key after TTL; cancellation/rejection/expiry cannot replace them. Source
 rejection restores pending/expired with a safe reason; success refreshes local membership before finalizing acceptance.
 
@@ -282,24 +283,19 @@ Historical guild names remain visible even if their guild no longer exists. No g
 the bounded `player_deaths` table. Pending source wars are not a durable negotiation store: this Nekiro startup
 removes status-0 rows.
 
-**Important: declaring/ending wars, editing rank definitions and live member changes remain blocked.**
+**Important: declaring/ending wars and editing rank definitions remain blocked.**
 Setting `GAME_GUILD_WARS_WRITES_ENABLED=true` does not
 bypass that boundary. No endpoint performs these SQL writes or advertises them as applied.
 
-The game server keeps guild/rank/war information in the memory of logged-in players and shared guild objects.
-Changing SQL would not reliably update that memory. LAAC's cron can refresh the website, not the running game.
-Logging out/in or restarting may reload some state, but LAAC does not promise immediate or restart-scheduled
-activation. Creating a new guild requires an offline founder. Offline membership/rank assignments are supported;
-shared cached definitions and online-player state remain outside this workflow.
+The game server caches guild/rank/war information. SQL alone does not reliably refresh logged-in players.
+The default [runtime integration](guild-runtime.md) uses versioned bridge handlers and the supplied native engine
+refresh extension to apply membership, rank, leadership and dissolution changes without disconnecting players.
+Creating a new guild still requires an offline founder. Explicit legacy v1 mode is offline-only and retains its
+cache limitations; there is no silent downgrade when runtime capabilities are missing.
 
-The generic [Lua/SQL bridge](../integrations/tfs/README.md) supplies offline guild admission, Leave/Kick and existing
-member/vice-leader rank assignments without core changes. Each handler records mutation and acknowledgement in one
-CALL; synchronous Lua checks actual target offline state. See [member management](guild-member-management.md) for
-permissions, private UI, reservations/reconciliation and limitations of cached counts and missing join generations.
-
-Offline leadership transfer, permanent-ban succession and delayed dissolution use dedicated handlers; see
-[leadership and dissolution](guild-leadership-and-deletion.md). Transfer checks both changing characters offline;
-dissolution checks all members offline. Neither operation refreshes online-player caches or patches the core.
+See [member management](guild-member-management.md) and [leadership/dissolution](guild-leadership-and-deletion.md)
+for authority, private UI, reservations and functional rules. Local presentation/recruitment data is not replaced
+by source-only projections. Guild wars and custom rank definitions are not covered by this runtime path.
 
 ## Administration and dissolution
 

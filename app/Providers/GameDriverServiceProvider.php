@@ -53,11 +53,15 @@ class GameDriverServiceProvider extends ServiceProvider
         foreach (['impose', 'shorten', 'lift'] as $action) {
             $consumers->register('account.ban.'.$action.'.v1', FinalizeGameBanCommand::class);
         }
-        $consumers->register('guild.join.v1', FinalizeGuildAdmission::class);
-        foreach (['guild.leadership.v1', 'guild.dissolve.v1', 'guild.lifecycle.admin.v1'] as $operation) {
+        foreach (['v1', 'v2'] as $version) {
+            $consumers->register('guild.join.'.$version, FinalizeGuildAdmission::class);
+        }
+        foreach (['guild.leadership.v1', 'guild.dissolve.v1', 'guild.lifecycle.admin.v1',
+            'guild.leadership.v2', 'guild.dissolve.v2', 'guild.lifecycle.admin.v2'] as $operation) {
             $consumers->register($operation, FinalizeGuildLifecycle::class);
         }
-        foreach (['guild.leave.v1', 'guild.kick.v1', 'guild.rank.change.v1'] as $operation) {
+        foreach (['guild.leave.v1', 'guild.kick.v1', 'guild.rank.change.v1',
+            'guild.leave.v2', 'guild.kick.v2', 'guild.rank.change.v2'] as $operation) {
             $consumers->register($operation, FinalizeGuildMemberChange::class);
         }
     }

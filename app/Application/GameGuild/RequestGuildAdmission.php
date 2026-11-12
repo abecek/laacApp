@@ -73,7 +73,7 @@ final readonly class RequestGuildAdmission
     {
         $this->access->user($actor);
         $this->limiter->management($actor);
-        $this->bridge->requireOperation('guild.join.v1');
+        $this->bridge->requireOperation($this->configuration->bridgeOperation('guild.join.v1'));
         $operation = $this->database->connection('app')->transaction(function () use (
             $actor, $request, $officerId
         ): GameBridgeOperation {
@@ -102,7 +102,8 @@ final readonly class RequestGuildAdmission
             $expiry = min($current->expires_at->timestamp,
                 time() + max(30, min(600, (int) config('game-bridge.command_ttl_seconds', 120))));
             $operation = GameBridgeOperation::query()->create([...$this->configuration->scope(),
-                'id' => (string) Str::ulid(), 'user_id' => $actor->id, 'operation' => 'guild.join.v1',
+                'id' => (string) Str::ulid(), 'user_id' => $actor->id,
+                'operation' => $this->configuration->bridgeOperation('guild.join.v1'),
                 'payload' => $payload, 'payload_hash' => hash('sha256', $payload), 'expires_at' => $expiry]);
             $this->reservations->acquire($target, $operation->id);
             $current->update(['state' => 'processing', 'bridge_operation_id' => $operation->id,

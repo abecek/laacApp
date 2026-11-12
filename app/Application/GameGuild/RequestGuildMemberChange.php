@@ -66,7 +66,7 @@ final readonly class RequestGuildMemberChange
     {
         $this->access->user($user);
         $this->limiter->management($user);
-        $this->bridge->requireOperation($action->operation());
+        $this->bridge->requireOperation($this->configuration->bridgeOperation($action->operation()));
         $operation = $this->database->connection('app')->transaction(function () use (
             $user, $guildId, $targetId, $action, $actorId
         ): GameBridgeOperation {
@@ -83,7 +83,8 @@ final readonly class RequestGuildMemberChange
                 'actor_account' => $change->actor->external_account_id,
                 'expected_rank' => (string) $change->membership->data['rank_id']], JSON_THROW_ON_ERROR);
             $operation = GameBridgeOperation::query()->create([...$this->configuration->scope(),
-                'id' => (string) Str::ulid(), 'user_id' => $user->id, 'operation' => $action->operation(),
+                'id' => (string) Str::ulid(), 'user_id' => $user->id,
+                'operation' => $this->configuration->bridgeOperation($action->operation()),
                 'payload' => $payload, 'payload_hash' => hash('sha256', $payload),
                 'expires_at' => time() + max(30, min(600, (int) config('game-bridge.command_ttl_seconds', 120)))]);
             $this->reservations->acquire($change->target, $operation->id);

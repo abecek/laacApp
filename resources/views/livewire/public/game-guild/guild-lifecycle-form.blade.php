@@ -42,7 +42,9 @@
             </h3>
             @if ($action === 'transfer')
                 <p class="text-sm text-amber-200">
-                    {{ __('The selected vice-leader becomes leader. You become a vice-leader. Both characters must be offline.') }}
+                    {{ (config('game-guilds.runtime_enabled')
+                    ? __('The selected vice-leader becomes leader. You become a vice-leader. Neither character needs to log out.')
+                    : __('The selected vice-leader becomes leader. You become a vice-leader. Both characters must be offline.')) }}
                 </p>
                 <label class="block space-y-2 text-sm text-stone-300">
                     <span>{{ __('New leader') }}</span>

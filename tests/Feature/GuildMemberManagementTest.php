@@ -78,6 +78,19 @@ class GuildMemberManagementTest extends TestCase
         }
     }
 
+    public function test_runtime_member_action_uses_v2_and_waits_for_engine_acknowledgement(): void
+    {
+        config()->set('game-guilds.runtime_enabled', true);
+        $this->request();
+        $operation = GameBridgeOperation::query()->sole();
+        $this->assertSame('guild.kick.v2', $operation->operation);
+        $this->bridge->resultCodes[$operation->id] = 'runtime_pending';
+        $this->bridge->resultData[$operation->id] = ['guild_committed' => 1, 'runtime' => 'pending'];
+        app(ReconcileGameBridgeOperation::class)->run($operation);
+        $this->assertNull($operation->refresh()->finalized_at);
+        $this->assertDatabaseCount('guild_character_reservations', 1);
+    }
+
     public function test_kick_reserves_one_target_and_duplicate_requests_cannot_create_a_second_command(): void
     {
         $this->request();

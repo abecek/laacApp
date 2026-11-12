@@ -90,6 +90,7 @@ local function load()
             else error('Unexpected SQL mutation: ' .. sql) end
             return true
         end }
+    bridge.engine = dofile('integrations/tfs/nekiro-1.5-8.6/lua/engine.lua')
     dofile('integrations/tfs/nekiro-1.5-8.6/lua/account_runtime.lua')(bridge, settings)
     return bridge
 end

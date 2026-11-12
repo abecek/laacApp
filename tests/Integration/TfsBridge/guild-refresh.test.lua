@@ -3,7 +3,7 @@ local originalPrint = print
 local handler, source, updates, calls, errors, freed, failAck, failRead, nativeFailure, throws, query
 local commandId = '01M76K4Y1VHBPRSN1SB9AQMP6V'
 local config = { server = 'primary', profile = 'nekiro-1.5-8.6' }
-local Bridge = {}
+local Bridge = { engine = dofile('integrations/tfs/nekiro-1.5-8.6/lua/engine.lua') }
 function Bridge.logError(_, _, code) errors[#errors + 1] = code end
 function Bridge.register(operation, callback)
     assert(operation == 'guild.refresh.v1')

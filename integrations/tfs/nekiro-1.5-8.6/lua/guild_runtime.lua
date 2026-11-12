@@ -1,0 +1,179 @@
+-- Version 2: atomic business SQL -> native memory refresh -> notices -> source acknowledgement.
+-- Version 1 handlers remain installed for legacy commands; never route a v2 command to SQL-only success.
+return function(Bridge, settings)
+    local Engine = Bridge.engine
+    if not Engine.isGuildRuntimeAvailable() then
+        Bridge.logError(nil, 'guild.runtime.v2', 'runtime_api_missing')
+        return
+    end
+
+    local rows = Engine.storeQuery('SELECT COUNT(*) AS compatible FROM information_schema.ROUTINES '
+        .. 'WHERE ROUTINE_SCHEMA=DATABASE() AND ROUTINE_NAME IN (\'laac_bridge_guild_join_v2\','
+        .. '\'laac_bridge_guild_member_change_v2\',\'laac_bridge_guild_lifecycle_v2\','
+        .. '\'laac_bridge_guild_record_v2\')')
+    if not rows then
+        Bridge.logError(nil, 'guild.runtime.v2', 'schema_probe_unavailable')
+        return
+    end
+
+    local installed = Engine.getResultString(rows, 'compatible') == '4'
+    Engine.resultFree(rows)
+    if not installed then
+        Bridge.logError(nil, 'guild.runtime.v2', 'missing_procedure')
+        return
+    end
+
+    rows = Engine.storeQuery('SELECT COUNT(*) AS compatible FROM information_schema.TABLES '
+        .. 'WHERE TABLE_SCHEMA=DATABASE() AND ENGINE=\'InnoDB\' AND TABLE_NAME IN '
+        .. '(\'players\',\'accounts\',\'guilds\',\'guild_ranks\',\'guild_membership\',\'guild_invites\','
+        .. '\'account_bans\',\'guild_wars\',\'laac_bridge_commands\',\'laac_bridge_guild_executions\','
+        .. '\'laac_bridge_guild_notifications\')')
+    if not rows then
+        Bridge.logError(nil, 'guild.runtime.v2', 'schema_probe_unavailable')
+        return
+    end
+
+    installed = Engine.getResultString(rows, 'compatible') == '11'
+    Engine.resultFree(rows)
+    if not installed then
+        Bridge.logError(nil, 'guild.runtime.v2', 'incompatible_tables')
+        return
+    end
+
+    local function read(sql, names)
+        local row = Engine.storeQuery(sql)
+        if not row then
+            return nil
+        end
+
+        local data = {}
+        for _, name in ipairs(names) do
+            data[name] = Engine.getResultString(row, name)
+        end
+
+        Engine.resultFree(row)
+        return data
+    end
+
+    local function isOnlineIdentitySetUnique(commandId, operation)
+
+        -- Cloned GUIDs cannot be mapped safely to one guild state. Do not commit a fresh business mutation.
+        local seen = {}
+        for _, player in ipairs(Engine.getPlayers()) do
+            local guid = Engine.getPlayerGuid(player)
+            if seen[guid] then
+                Bridge.logError(commandId, operation, 'clones_unsupported')
+                return false
+            end
+
+            seen[guid] = true
+        end
+
+        return true
+    end
+
+    -- SQL is already committed here: a protected native failure keeps this command pending.
+
+    local function refreshCommittedGuild(commandId, operation, proof)
+        local missing = proof.current_created == nil or proof.current_created == ''
+        if (not missing and proof.current_created ~= proof.guild_created)
+            or (missing and proof.action ~= 'dissolve') then
+            Bridge.logError(commandId, operation, 'source_identity_changed')
+            return false
+        end
+
+        -- Repeating a read-side refresh after an uncertain acknowledgement is safe, including after TFS restart.
+        local ok, refreshed, failure = pcall(Engine.refreshGuild, tonumber(proof.guild_id))
+        if not ok or refreshed ~= true or failure ~= nil then
+            local known = { database_unavailable = true, invalid_guild_state = true, source_identity_changed = true,
+                clones_unsupported = true, invalid_guild_id = true }
+            local code = ok and known[failure] and failure or 'runtime_exception'
+            Bridge.query('UPDATE laac_bridge_guild_executions SET last_error=' .. Engine.escapeString(code)
+                .. ' WHERE command_id=' .. Engine.escapeString(commandId),
+                commandId, operation, 'progress_write_unconfirmed')
+            Bridge.logError(commandId, operation, code)
+            return false
+        end
+
+        if not Bridge.query('UPDATE laac_bridge_guild_executions SET runtime_done_at=UNIX_TIMESTAMP(),last_error=NULL'
+            .. ' WHERE command_id=' .. Engine.escapeString(commandId),
+            commandId, operation, 'runtime_confirmation_unconfirmed') then
+            return false
+        end
+
+        return true
+    end
+
+    local function handle(commandId, config, operation, procedure)
+        local escaped = Engine.escapeString(commandId)
+        local guard = 'c.id=' .. escaped .. ' AND c.server_key=' .. Engine.escapeString(config.server)
+            .. ' AND c.profile=' .. Engine.escapeString(config.profile) .. ' AND c.protocol_version=1'
+            .. ' AND c.operation=' .. Engine.escapeString(operation) .. ' AND c.state=\'queued\''
+            .. ' AND JSON_VALID(c.payload) AND BINARY SHA2(c.payload,256)=BINARY c.payload_hash'
+        local command = read('SELECT JSON_UNQUOTE(JSON_EXTRACT(c.payload,\'$.guild_id\')) AS guild_id,'
+            .. 'JSON_UNQUOTE(JSON_EXTRACT(c.payload,\'$.character_id\')) AS character_id '
+            .. 'FROM laac_bridge_commands c WHERE ' .. guard, { 'guild_id', 'character_id' })
+        if not command then
+            Bridge.logError(commandId, operation, 'command_read_unconfirmed')
+            return
+        end
+
+        if not isOnlineIdentitySetUnique(commandId, operation) then
+            return
+        end
+
+        local checked = procedure == 'laac_bridge_guild_lifecycle_v2' and command.guild_id or command.character_id
+        checked = Bridge.parseSourceId(checked or '', true)
+        local extra = procedure == 'laac_bridge_guild_lifecycle_v2'
+            and (config.allow_admin_guild_ops == true and ',1' or ',0') or ''
+        if not Bridge.query('CALL ' .. procedure .. '(' .. escaped .. ',' .. Engine.escapeString(config.server)
+            .. ',' .. Engine.escapeString(config.profile) .. ',' .. string.format('%.0f', checked) .. ',1'
+            .. extra .. ')', commandId, operation, 'sql_call_unconfirmed') then
+            return
+        end
+
+        local proof = read('SELECT e.guild_id,e.guild_created,e.action,e.source_code,e.source_result,'
+            .. 'e.runtime_done_at,CAST(g.creationdata AS CHAR) AS current_created '
+            .. 'FROM laac_bridge_guild_executions e JOIN laac_bridge_commands c ON c.id=e.command_id '
+            .. 'LEFT JOIN guilds g ON g.id=e.guild_id WHERE ' .. guard
+            .. ' AND BINARY e.payload_hash=BINARY c.payload_hash',
+            { 'guild_id','guild_created','action','source_code','source_result','runtime_done_at','current_created' })
+        if not proof then
+            return
+        end -- A rejected command has no runtime work; the portal reads its exact result.
+        if not refreshCommittedGuild(commandId, operation, proof) then
+            return
+        end
+
+        local notified, claimed = pcall(Bridge.deliverGuildNotifications, commandId)
+        if not notified or claimed ~= true then
+            Bridge.logError(commandId, operation, 'notification_delivery_unconfirmed')
+
+            -- Presentation failure must not hold a confirmed business operation hostage.
+        end
+
+        if Bridge.query('UPDATE laac_bridge_commands c JOIN laac_bridge_guild_executions e ON e.command_id=c.id '
+            .. 'SET c.state=\'applied\',c.result_code=e.source_code,c.result_json=e.source_result,'
+            .. 'c.completed_at=UNIX_TIMESTAMP() WHERE ' .. guard .. ' AND e.runtime_done_at IS NOT NULL',
+            commandId, operation, 'acknowledgement_unconfirmed') then
+            print('[' .. commandId .. '][LAAC bridge][INFO] operation=' .. operation .. ' code=runtime_applied')
+        end
+    end
+
+    local operations = {
+        ['guild.join.v2'] = 'laac_bridge_guild_join_v2',
+        ['guild.leave.v2'] = 'laac_bridge_guild_member_change_v2',
+        ['guild.kick.v2'] = 'laac_bridge_guild_member_change_v2',
+        ['guild.rank.change.v2'] = 'laac_bridge_guild_member_change_v2',
+        ['guild.leadership.v2'] = 'laac_bridge_guild_lifecycle_v2',
+        ['guild.dissolve.v2'] = 'laac_bridge_guild_lifecycle_v2',
+    }
+    if settings.allow_admin_guild_ops == true then
+        operations['guild.lifecycle.admin.v2'] = 'laac_bridge_guild_lifecycle_v2'
+    end
+
+    for operation, procedure in pairs(operations) do
+        local name, routine = operation, procedure
+        Bridge.register(name, function(id, config) handle(id, config, name, routine) end)
+    end
+end

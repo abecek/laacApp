@@ -83,6 +83,11 @@ between engines. Do not modify or deploy these reference engines without a scope
 - Do not use cryptic variable names.
 - Use clear camelCase variable and method names.
 - Code comments and technical documentation must be written in English.
+- In Lua, write `if`, `elseif` and `else` bodies on separate indented lines, even for a single assignment or return.
+  Do not compress conditional branches or their closing `end` onto the same line as executable statements.
+- Name Lua boolean predicates with `is...`, getters with `get...`, and setters with `set...`.
+  Keep action verbs for operations with side effects, even when they return a success boolean (for example refresh,
+  save or kick). Do not rename native engine APIs or required engine callbacks; apply this rule to our wrappers.
 - Native PHP parameter types and return types are required whenever possible.
 - Order class methods as constructor, public, protected, then private. Depart from this order only when there is a
   clear readability reason. For example, PHPUnit setup and teardown may precede test methods to show fixture

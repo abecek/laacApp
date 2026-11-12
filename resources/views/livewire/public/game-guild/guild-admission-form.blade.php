@@ -10,7 +10,9 @@
                     {{ __('Accept application') }}
                 </h2>
                 <p class="text-sm text-amber-200">
-                    {{ __('The joining character must be logged out. Admission completes after game confirmation.') }}
+                    {{ (config('game-guilds.runtime_enabled')
+                    ? __('Admission completes after game confirmation. Online characters do not need to log out.')
+                    : __('The joining character must be logged out. Admission completes after game confirmation.')) }}
                 </p>
                 <label class="block space-y-2 text-sm text-stone-300"><span>{{ __('Approve as') }}</span>
                     <select wire:model="characterId" autofocus @disabled($statusMessage !== null)

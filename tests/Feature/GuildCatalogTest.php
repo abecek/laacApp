@@ -42,6 +42,7 @@ use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
 use DOMDocument;
 use DOMXPath;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Tables\Contracts\HasTable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -315,13 +316,21 @@ class GuildCatalogTest extends TestCase
         $component->assertSuccessful();
         $component->assertCanSeeTableRecords([$this->guild])->assertTableActionDoesNotExist('delete');
         $component->assertTableActionDoesNotExist('setAvatar')->assertTableActionDoesNotExist('removeAvatar');
-        Livewire::test(ViewGameGuild::class, ['record' => $this->guild->id])->assertSee('Knights');
+        Livewire::test(ViewGameGuild::class, ['record' => $this->guild->id])->assertSee('Knights')
+            ->assertActionDoesNotExist('setAvatar')->assertActionDoesNotExist('removeAvatar');
         Livewire::test(EditGameGuild::class, ['record' => $this->guild->id])
+            ->assertActionVisible(TestAction::make('setAvatar')
+                ->schemaComponent('guild-management-actions', 'content'))
+            ->assertDontSee('Remove avatar')
             ->fillForm(['short_description' => 'Moderated motto',
                 'description' => 'Moderated description', 'reason' => 'Support request'])
             ->call('save')->assertHasNoFormErrors();
         $this->assertSame('Moderated description', $this->guild->refresh()->description);
         $this->assertSame('Moderated motto', $this->guild->short_description);
+        $this->guild->update(['avatar_path' => 'guild-avatars/test-preview.png']);
+        Livewire::test(EditGameGuild::class, ['record' => $this->guild->id])
+            ->assertActionVisible(TestAction::make('removeAvatar')
+                ->schemaComponent('guild-management-actions', 'content'));
         Livewire::test(EditGameGuild::class, ['record' => $this->guild->id])
             ->fillForm(['short_description' => str_repeat('a', 39), 'reason' => 'Too long'])
             ->call('save')->assertHasFormErrors(['short_description' => 'max']);

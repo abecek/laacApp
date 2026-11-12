@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    // Requires the engine refresh extension and bridge SQL 007; false explicitly retains offline-only v1 commands.
+    'runtime_enabled' => env('GAME_GUILDS_RUNTIME_ENABLED', true),
     'lifecycle_enabled' => env('GAME_GUILDS_LIFECYCLE_ENABLED', true),
     'deletion_delay_hours' => env('GAME_GUILDS_DELETION_DELAY_HOURS', 24),
     'enabled' => env('GAME_GUILDS_ENABLED', true),

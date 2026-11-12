@@ -1,12 +1,12 @@
 # LAAC game integration bus — protocol 1
 
-This is an optional, operator-installed **generic command bus**, not a guild-only queue. No TFS core patch or
-public HTTP endpoint is required. The first operation is `guild.join.v1` for the Nekiro 1.5 / 8.60 profile.
+This is an optional, operator-installed **generic command bus**, not a guild-only queue. Its base transport needs
+no TFS core patch or public HTTP endpoint. The Nekiro 1.5 / 8.60 profile supplies versioned business handlers.
 Other profiles must supply their own source handlers; standard read-only syncs remain independent of this bus.
 
 Optional [guild runtime core patches](patches/README.md) expose `Game.refreshGuild(guildId)` for TFS 1.4.2,
-1.6 and the inspected EK/Nekiro fork. They are separate operator-installed extensions; existing guild business
-handlers retain their offline guards. Only the explicit diagnostic below consumes the new API.
+1.6 and the inspected EK/Nekiro fork. They are separate operator-installed extensions, required by the v2 guild
+runtime handlers and explicit diagnostic. Legacy v1 handlers retain their offline guards.
 
 An explicit [guild runtime refresh diagnostic](../../docs/guild-runtime-refresh.md) can test the extension through
 `guild.refresh.v1` without changing the existing guild business workflows. Install its profile Lua module and updated
@@ -32,15 +32,62 @@ After compiling/deploying the matching engine patch, copy these files into the e
 | `nekiro-1.5-8.6/lua/guild_refresh.lua` | `data/laac-bridge/guild_refresh.lua` |
 | `nekiro-1.5-8.6/lua/bootstrap.lua` | `data/laac-bridge/bootstrap.lua` |
 
-Repository paths in this table are relative to `integrations/tfs/`. Keep the existing dispatcher, settings and other
-modules; copy both files before reloading GlobalEvents (`/reload globalevents`) or restarting TFS. No new SQL
-installer or application migration is needed. Without native `Game.refreshGuild`, the handler logs
+Repository paths in this table are relative to `integrations/tfs/`. Deploy the **complete current Lua set**, including
+the engine adapter and notification modules listed below, before reloading GlobalEvents (`/reload globalevents`) or
+restarting TFS. The read-side diagnostic itself requires no SQL routine. Without native `Game.refreshGuild`, it logs
 `runtime_api_missing` and does not advertise `guild.refresh.v1`; other handlers continue running.
 
 In LAAC, a super administrator with guild view/manage permissions opens **Users -> Guilds -> View -> Refresh in TFS**
 and explicitly starts the diagnostic in its modal. Check the returned command ID in Game Bridge Operations and
-the TFS console. It refreshes engine memory, not SQL membership or LAAC projections. Existing membership/lifecycle
-actions remain offline-only. See [the PoC acceptance procedure](../../docs/guild-runtime-refresh.md).
+the TFS console. It refreshes engine memory, not SQL membership or LAAC projections.
+See [the PoC acceptance procedure](../../docs/guild-runtime-refresh.md).
+
+## Guild runtime installation
+
+First build/deploy the matching [engine extension](patches/README.md) and verify the diagnostic above.
+Back up the game DB. Copy `nekiro-1.5-8.6/sql/007_guild_runtime.sql` to `data/laac-bridge/sql/` in the TFS root.
+For an existing installation with 001–006 already installed, run **only** the new installer:
+
+```bash
+cd data/laac-bridge/sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 007_guild_runtime.sql
+```
+
+It creates `laac_bridge_guild_executions`, `laac_bridge_guild_notifications`, and four new procedures:
+`laac_bridge_guild_join_v2`, `laac_bridge_guild_member_change_v2`, `laac_bridge_guild_lifecycle_v2` and the internal
+`laac_bridge_guild_record_v2`. Existing v1 routines remain untouched. Install once; do not drop live procedures.
+
+TFS credentials need EXECUTE on all four new routines, SELECT/INSERT/UPDATE on both evidence tables, existing
+guild/member/rank/invitation DML and predicate SELECT grants, and command-result UPDATE. Tables used by business
+transactions must be InnoDB. `players_online` is not used by v2 and may retain its normal MEMORY engine.
+LAAC credentials need no new source DML or EXECUTE grant; they continue publishing/reading the queue only.
+
+Copy **all current Lua files** to the destinations in the installation table below, preserving operator settings.
+In addition to existing files, this includes:
+
+| Repository file (relative to `integrations/tfs/`) | TFS destination |
+| --- | --- |
+| `nekiro-1.5-8.6/lua/engine.lua` | `data/laac-bridge/engine.lua` |
+| `nekiro-1.5-8.6/lua/guild_messages.lua` | `data/laac-bridge/guild_messages.lua` |
+| `nekiro-1.5-8.6/lua/guild_notifications.lua` | `data/laac-bridge/guild_notifications.lua` |
+| `lua/notifications.lua` | `data/laac-bridge/notifications.lua` |
+| `nekiro-1.5-8.6/lua/guild_runtime.lua` | `data/laac-bridge/guild_runtime.lua` |
+
+Reload GlobalEvents or restart TFS. Check the advertised `guild.join.v2`, `guild.leave.v2`, `guild.kick.v2`,
+`guild.rank.change.v2`, `guild.leadership.v2`, `guild.dissolve.v2`, and optionally `guild.lifecycle.admin.v2`.
+The last requires `allow_admin_guild_ops=true` in bridge settings.
+
+In LAAC use `GAME_GUILDS_RUNTIME_ENABLED=true` (default) and clear cached configuration with `bin/clear`.
+No new LAAC migration is needed. Missing v2 capability rejects new intents; there is no silent SQL-only fallback.
+`false` explicitly selects legacy offline v1 for new requests. Old intents keep their original protocol.
+See [runtime rules and recovery](../../docs/guild-runtime.md) and complete its live-client checks.
+
+All engine APIs, including DB/results, are wrapped in `engine.lua`. Customize that adapter for API differences.
+`guild_messages.lua` contains custom English `[GUILD]:` messages; `notifications.lua` delivers one orange console
+message per online recipient through `Bridge.notifyPlayer` / `Engine.sendSystemMessage`, plus one third-person
+broadcast on that guild's open channel. Replay does not repeat either delivery; closed channels are not reopened.
+No i18n is involved. Copy the matching dispatcher, notification modules, catalog and engine adapter together;
+this channel extension needs no SQL reinstall or additional engine patch.
 
 ## SQL installation — Nekiro 1.5 / 8.60
 
@@ -55,6 +102,7 @@ these installers there. Repository paths below are relative to the LAAC reposito
 | `integrations/tfs/nekiro-1.5-8.6/sql/004_guild_member_change.sql` | `data/laac-bridge/sql/004_guild_member_change.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/005_guild_lifecycle.sql` | `data/laac-bridge/sql/005_guild_lifecycle.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/006_account_runtime.sql` | `data/laac-bridge/sql/006_account_runtime.sql` |
+| `integrations/tfs/nekiro-1.5-8.6/sql/007_guild_runtime.sql` | `data/laac-bridge/sql/007_guild_runtime.sql` |
 
 Use an installation administrator with CREATE TABLE and CREATE ROUTINE privileges. Replace `GAME_DB_HOST`,
 `INSTALLER` and `GAME_DB_NAME` below. Select the **TFS game database**, not LAAC's database, explicitly with `-D`;
@@ -73,6 +121,7 @@ mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 004_guild_member_change.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 005_guild_lifecycle.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 006_account_runtime.sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 007_guild_runtime.sql
 ```
 
 `001` creates the generic queue/status tables; `002` installs `laac_bridge_guild_join_v1`; `003` installs
@@ -81,6 +130,7 @@ mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_
 `006` installs `laac_bridge_account_action_v1` and its execution evidence table for bans and administrative kicks.
 The generic installers are shared, but `002`, `004`, `005` and `006` are **Nekiro-specific**: other profiles need compatible
 handlers rather than blindly installing these procedures.
+`007` is also profile-specific and installs the durable SQL-to-native guild runtime path described above.
 
 Procedure installers deliberately use CREATE PROCEDURE without dropping an existing version. Do not rerun the
 existing procedure installers or drop a live procedure to work around an "already exists" error.
@@ -110,6 +160,11 @@ Do not rerun/drop existing procedures. Install the matching Lua files together i
 | --- | --- |
 | `integrations/tfs/lua/bridge.lua` | `data/laac-bridge/bridge.lua` |
 | `integrations/tfs/lua/ping.lua` | `data/laac-bridge/ping.lua` |
+| `integrations/tfs/lua/notifications.lua` | `data/laac-bridge/notifications.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/engine.lua` | `data/laac-bridge/engine.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/guild_messages.lua` | `data/laac-bridge/guild_messages.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/guild_notifications.lua` | `data/laac-bridge/guild_notifications.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/guild_runtime.lua` | `data/laac-bridge/guild_runtime.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/online.lua` | `data/laac-bridge/online.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_join.lua` | `data/laac-bridge/guild_join.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_member_change.lua` | `data/laac-bridge/guild_member_change.lua` |
@@ -245,8 +300,8 @@ Procedures must not emit result sets: use `SELECT ... INTO` internally and persi
 Do not silently change an existing operation's meaning or protocol schema. Upgrade compatible consumers before
 publishers. Never drop/replace a running procedure with commands in flight; disable publishing and drain/reconcile
 the queue first. Offline Leave/Kick and member/vice-leader rank assignments use the profile's member-change handler.
-Offline leadership/succession/dissolution use separate versioned handlers. Rank-definition edits, live changes and
-war writes are **not implemented**.
+Leadership/succession/dissolution use separate versioned handlers. Runtime v2 records SQL execution evidence before
+native refresh and final acknowledgement. Rank-definition edits and war writes are **not implemented**.
 
 ## Operation and recovery
 
@@ -325,6 +380,8 @@ lua5.1 tests/Integration/TfsBridge/consumer.test.lua
 lua5.1 tests/Integration/TfsBridge/bootstrap.test.lua
 lua5.1 tests/Integration/TfsBridge/lifecycle.test.lua
 lua5.1 tests/Integration/TfsBridge/account-runtime.test.lua
+lua5.1 tests/Integration/TfsBridge/guild-runtime.test.lua
+lua5.1 tests/Integration/TfsBridge/notifications.test.lua
 bin/artisan test tests/Feature/GameBanRuntimeBridgeTest.php tests/Feature/Admin/CharacterKickTest.php
 docker compose exec -e LAAC_TEST_MARIADB_BRIDGE=1 php-fpm php artisan test tests/Feature/AccountRuntimeMariaDbTest.php
 docker compose exec -e LAAC_TEST_MARIADB_BRIDGE=1 php-fpm php artisan test tests/Feature/GuildLifecycleMariaDbTest.php

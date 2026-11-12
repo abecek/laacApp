@@ -1,11 +1,13 @@
 # Functional Testing Scenarios
 
-## Offline guild member operations
+## Guild runtime and member operations
 
 Follow the eight [member-management scenarios](guild-member-management.md#deployment-and-functional-checks):
 Leave/Kick, leader-only promotion/demotion, multi-character authority, online targets, bans/deletion/war guards,
 changed ownership/roles, retries, projection failures, shared admission reservations and responsive modal controls.
-Install the required source handler first and verify client state on the next login; app tests do not replace that check.
+For the default runtime path, install the native extension and v2 source handlers and complete the
+[online-client acceptance checks](guild-runtime.md#functional-acceptance), including notices and failure recovery.
+Explicit legacy v1 mode requires offline targets and a next-login client check. App tests do not replace either check.
 
 ## TFS bridge round-trip diagnostic
 

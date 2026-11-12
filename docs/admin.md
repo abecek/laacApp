@@ -822,14 +822,19 @@ The guild view's **Refresh in TFS** diagnostic is restricted to super administra
 It tests the optional native refresh API through the bridge without changing SQL membership; see
 [guild runtime refresh](guild-runtime-refresh.md) for installation, feedback and acceptance checks.
 
+Guild mutations use the configured runtime v2 or explicit legacy v1 protocol. A ping/refresh diagnostic is not
+proof that business handlers are installed. See [guild runtime](guild-runtime.md) for pending phases and recovery.
+
 The Users group contains Guilds, Guild Wars and Guild Operations. Guild views include source members/ranks,
 recruitment and local audit history. Local short/full description and recruitment edits require `game.guilds.manage`
 and a reason; text limits are shared with public create/edit forms. Guild detail shows both texts.
-Avatar upload/removal uses the same private raster validation as the leader form. Recruitment rejection requires
+The edit page places **Set avatar**, **Remove avatar** (when present) and **Transfer leadership** above the settings
+form in a wrapping action row. Avatar upload/removal uses the same private raster validation as the leader form.
+Recruitment rejection requires
 `game.guilds.recruitment.manage`; views require `game.guilds.view` or `game.guild_wars.view` respectively.
 The global journal also shows ambiguous creations with no local guild ID. Admin pages remain available when public
 guild modules are disabled. Source member/rank-definition and war-write controls are not admin-grid actions.
-Guild detail exposes reason-required **Transfer leadership**, **Dissolve guild** and **Cancel dissolution** actions,
+Guild edit exposes reason-required **Transfer leadership**; detail retains **Dissolve guild** and **Cancel dissolution**,
 gated respectively by `game.guilds.leadership.manage` and `game.guilds.delete`. The grid/detail show lifecycle state,
 UTC dissolution due date, leadership attention and archival timestamps. See
 [leadership and dissolution](guild-leadership-and-deletion.md) for eligibility, delays and source capability opt-in.

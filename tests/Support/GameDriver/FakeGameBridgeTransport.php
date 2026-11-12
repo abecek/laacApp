@@ -57,8 +57,8 @@ final class FakeGameBridgeTransport implements GameBridgeTransportInterface
 
         return ['state' => $state, 'code' => $this->resultCodes[$id] ?? match ($state) {
             'applied' => match ($command->operation) {
-                'bridge.ping.v1' => 'pong', 'guild.join.v1' => 'joined',
-                'guild.rank.change.v1' => 'rank_changed', default => 'member_removed',
+                'bridge.ping.v1' => 'pong', 'guild.join.v1', 'guild.join.v2' => 'joined',
+                'guild.rank.change.v1', 'guild.rank.change.v2' => 'rank_changed', default => 'member_removed',
             },
             'rejected' => 'character_online', default => null,
         }, 'hash' => $command->hash, 'server' => $command->server, 'profile' => $command->profile,
@@ -72,7 +72,8 @@ final class FakeGameBridgeTransport implements GameBridgeTransportInterface
         $capabilities = ['guild.join.v1', 'bridge.ping.v1', 'guild.refresh.v1',
             'account.ban.impose.v1', 'account.ban.shorten.v1', 'account.ban.lift.v1', 'character.kick.v1',
             'guild.leave.v1', 'guild.kick.v1', 'guild.rank.change.v1', 'guild.leadership.v1',
-            'guild.dissolve.v1', 'guild.lifecycle.admin.v1'];
+            'guild.dissolve.v1', 'guild.lifecycle.admin.v1', 'guild.join.v2', 'guild.leave.v2', 'guild.kick.v2',
+            'guild.rank.change.v2', 'guild.leadership.v2', 'guild.dissolve.v2', 'guild.lifecycle.admin.v2'];
 
         return ['profile' => $this->profile, 'protocol' => 1,
             'capabilities' => array_values(array_diff($capabilities, $this->unsupportedOperations)),

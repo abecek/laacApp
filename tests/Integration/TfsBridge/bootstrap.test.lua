@@ -6,8 +6,9 @@ local missingFile, invalidModule, failingInitializer, failingEnforcement
 local config = { server = 'primary', profile = 'nekiro-1.5-8.6' }
 local bridge = {}
 local directory = 'data/laac-bridge/'
-local expected = { 'bridge-settings.lua', 'bridge.lua', 'online.lua', 'ping.lua', 'guild_join.lua',
-    'guild_member_change.lua', 'guild_lifecycle.lua', 'guild_refresh.lua', 'account_runtime.lua' }
+local expected = { 'bridge-settings.lua', 'engine.lua', 'bridge.lua', 'online.lua', 'guild_messages.lua',
+    'notifications.lua', 'guild_notifications.lua', 'ping.lua', 'guild_join.lua',
+    'guild_member_change.lua', 'guild_lifecycle.lua', 'guild_refresh.lua', 'guild_runtime.lua', 'account_runtime.lua' }
 local shippedSettings = originalDofile('integrations/tfs/nekiro-1.5-8.6/lua/bridge-settings.lua')
 assert(shippedSettings.allow_ban_management == true and shippedSettings.allow_character_kick == true
     and shippedSettings.enforce_external_bans == true, 'Shipped account runtime features must default to enabled')
@@ -41,6 +42,7 @@ dofile = function(path)
     if filename == missingFile then error('Injected missing file: ' .. filename) end
     if filename == 'bridge-settings.lua' then return config end
     if filename == 'bridge.lua' then return bridge end
+    if filename == 'engine.lua' then return {} end
     if filename == invalidModule then return {} end
     return function(instance, settings)
         assert(instance == bridge and settings == config, 'Module dependencies were not supplied')
@@ -51,12 +53,12 @@ end
 
 reset()
 originalDofile('integrations/tfs/nekiro-1.5-8.6/lua/laac_bridge.lua')
-assert(#loaded == #expected and #initialized == #expected - 2, 'Wrong bootstrap module count')
+assert(#loaded == #expected and #initialized == #expected - 3, 'Wrong bootstrap module count')
 for index, filename in ipairs(expected) do
     assert(loaded[index] == filename, 'Module load order changed')
     assert(logs[index] == '[bridge][LAAC bridge][INFO] Loaded: ' .. directory .. filename,
         'Missing or misleading successful-load message')
-    if index > 2 then assert(initialized[index - 2] == filename, 'Module initialization order changed') end
+    if index > 3 then assert(initialized[index - 3] == filename, 'Module initialization order changed') end
 end
 assert(logs[#logs] == '[bridge][LAAC bridge][INFO] Bootstrap ready: ' .. directory .. 'bootstrap.lua')
 local messages = #logs

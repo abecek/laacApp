@@ -11,11 +11,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laac\TfsGameDriver\Bridge\DatabaseBridgeTransport;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\GameDriver\InstallsGuildRuntimeSql;
 use Tests\TestCase;
 
 /** Real procedure checks in disposable schemas only; never configure either operator database here. */
 class GuildLifecycleMariaDbTest extends TestCase
 {
+    use InstallsGuildRuntimeSql;
+
     private Connection $source;
 
     private ?Connection $admin = null;
@@ -249,6 +252,37 @@ class GuildLifecycleMariaDbTest extends TestCase
         $this->assertSame('applied', $this->source->table('laac_bridge_commands')->where('id', $second)
             ->value('state'));
         $this->assertSame(20, (int) $this->source->table('guilds')->value('ownerid'));
+    }
+
+    public function test_runtime_transfer_changes_online_leaders_without_final_acknowledgement(): void
+    {
+        $this->installGuildRuntimeSql($this->source);
+        $id = $this->command();
+        $this->source->table('laac_bridge_commands')->where('id', $id)->update(['operation' => 'guild.leadership.v2']);
+        $this->source->table('players_online')->insert([['player_id' => 10], ['player_id' => 20]]);
+        $this->source->statement('CALL laac_bridge_guild_lifecycle_v2(?,?,?,?,?,?)', [$id, 'primary', 'test', 1, 1, 1]);
+        $this->assertSame(20, $this->source->table('guilds')->value('ownerid'));
+        $this->assertSame('queued', $this->source->table('laac_bridge_commands')->value('state'));
+        $this->assertSame('leadership_transferred',
+            $this->source->table('laac_bridge_guild_executions')->value('source_code'));
+        $this->source->table('laac_bridge_commands')->where('id', $id)->update(['expires_at' => time() - 1]);
+        $this->source->statement('CALL laac_bridge_guild_lifecycle_v2(?,?,?,?,?,?)', [$id, 'primary', 'test', 1, 1, 1]);
+        $this->assertSame('runtime_pending', $this->source->table('laac_bridge_commands')->value('result_code'));
+    }
+
+    public function test_runtime_dissolution_preserves_former_recipients_and_accepts_online_members(): void
+    {
+        $this->installGuildRuntimeSql($this->source);
+        $id = $this->command(['action' => 'dissolve', 'target_id' => '0',
+            'target_account' => '0', 'target_rank' => '0']);
+        $this->source->table('laac_bridge_commands')->where('id', $id)->update(['operation' => 'guild.dissolve.v2']);
+        $this->source->table('players_online')->insert(['player_id' => 20]);
+        $this->source->statement('CALL laac_bridge_guild_lifecycle_v2(?,?,?,?,?,?)', [$id, 'primary', 'test', 1, 1, 1]);
+        $this->assertSame(0, $this->source->table('guilds')->count());
+        $this->assertSame(2, $this->source->table('laac_bridge_guild_notifications')->count());
+        $this->assertSame('runtime_pending', $this->source->table('laac_bridge_commands')->value('result_code'));
+        $this->source->statement('CALL laac_bridge_guild_lifecycle_v2(?,?,?,?,?,?)', [$id, 'primary', 'test', 1, 1, 1]);
+        $this->assertSame(1, $this->source->table('laac_bridge_guild_executions')->count());
     }
 
     /** @param array<string, mixed> $overrides */

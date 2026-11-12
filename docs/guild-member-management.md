@@ -21,7 +21,9 @@ Custom rank names remain untouched. Definition edits and war writes are not impl
 delayed dissolution use [separate lifecycle actions](guild-leadership-and-deletion.md). Protected staff characters
 and characters pending deletion cannot be mutated through this workflow.
 
-The target must remain **offline** until confirmation. The authorizing officer may be online. Leave acts as the
+With `GAME_GUILDS_RUNTIME_ENABLED=true` (default), targets and officers may be online; the engine refresh extension
+and v2 bridge handlers are required. Legacy v1 mode requires the target to stay offline until confirmation.
+See [runtime integration](guild-runtime.md) for installation, notices and recovery. Leave acts as the
 owned target itself; other actions require an explicit owned authorizing character in the confirmation modal.
 Lower-ranked alts cannot inherit another character's authority. Multiple eligible characters on one account are
 supported. Verified active portal status, current compatible account ownership and current source roles are checked
@@ -42,10 +44,11 @@ characters until their outcome and publication are confirmed.
    A transfer reserves both changing characters; dissolution reserves its current source members. Reservations
    use full server/driver/profile/character scope, not guild scope alone. Legacy processing admissions are checked
    as well; no automatic backfill/reset of their uncertain state is attempted.
-4. Lua advertises `guild.leave.v1`, `guild.kick.v1` and `guild.rank.change.v1` only after installing the compatible
-   profile handler. It checks actual online GUIDs and calls the single versioned SQL procedure synchronously.
+4. Lua advertises `guild.leave.v2`, `guild.kick.v2` and `guild.rank.change.v2` only with the native refresh API and
+   compatible SQL routines. Legacy handlers advertise their separate v1 capabilities.
 5. SQL locks the command, guild/player/member/rank records; validates the immutable expected guild creation/owner,
-   target account and original rank; then atomically changes membership and writes its acknowledgement.
+   target account and original rank; then atomically changes membership and records execution evidence.
+   Runtime mode acknowledges success only after native memory refresh, never just after SQL commit.
 6. After source success, LAAC refreshes guild projections and verifies the removal/new rank before finalizing the
    business record, audit and reservation release. It never reruns a confirmed source mutation to repair a read model.
 
@@ -61,9 +64,11 @@ The existing `GAME_GUILDS_REQUESTS_PER_HOUR` allowance applies; no new queue wor
 
 ## Failure and recovery
 
-- Source rejection (online, changed ownership/rank/leader, active war, bans or invalid destination ranks) changes
+- Source rejection (changed ownership/rank/leader, active war, bans or invalid destination ranks) changes
   nothing in membership. LAAC records the rejection and releases the target reservation after receiving it.
-- Online rejection is **not** an automatic wait-for-logout job. Log the target out and explicitly submit again.
+- Legacy v1 online rejection is **not** an automatic wait-for-logout job. Log out and submit again in that mode.
+- Runtime refresh failure after SQL commit keeps the original command pending; retries repeat only the read-side
+  refresh. TTL does not invalidate confirmed execution evidence. Never release reservations to bypass this phase.
 - A delivery/commit timeout is an unknown outcome, not a rejection. Keep the original command and reservation;
   `game:bridge:reconcile` reads its source result before attempting identical-envelope redelivery.
 - After source success plus projection failure, the operation stays processing with the known applied result.
@@ -83,23 +88,18 @@ capture character names. Game Bridge Operations retains delivery, acknowledgemen
 
 ## Engine cache boundary
 
-Only offline target membership/rank assignments are changed. The target loads its current membership and the
-existing rank definition on next login. No online player's guild/rank object or definition is rewritten by SQL.
-In inspected Nekiro, the displayed guild member count is cached on the shared guild object and refreshed while a
-guild member logs in. After an offline departure/removal, already-online players may temporarily see an old count
-in character look text. LAAC's count comes from its refreshed database projection and is independent of that cache.
-TODO: a future engine integration may explicitly refresh cached counts; this minor does not patch the TFS core.
-Complete the live-server/client tests before enabling on a custom server.
+Runtime v2 uses the native extension to reconcile online guild/rank objects, counts, channels and client emblems
+after the source transaction. It never saves, teleports or disconnects players. Legacy v1 is SQL-only: offline
+targets reload on login and already-online players can retain old cached counts. See [runtime integration](guild-runtime.md).
 
 ## Deployment and functional checks
 
-Run LAAC migrations. Copy/install `004_guild_member_change.sql` in the **game** database, grant TFS EXECUTE on
-`laac_bridge_guild_member_change_v1` plus required source DML, copy `guild_member_change.lua` and the updated
-`laac_bridge.lua`, then reload GlobalEvents. Keep all existing bridge files/settings. See the
-[profile installer](../integrations/tfs/nekiro-1.5-8.6/README.md). No TFS schema/core changes are installed automatically.
+Install the native extension, source SQL and complete Lua set from the
+[bridge installer](../integrations/tfs/README.md#guild-runtime-installation). Keep existing handlers/settings.
+No TFS schema/core change is installed automatically. Complete the [online-client checks](guild-runtime.md#functional-acceptance).
 
 1. Verify all three capabilities in System Status. Old/missing handlers must reject new requests without intents.
-2. Leave as an offline member and vice-leader; verify source removal, portal refresh and correct client state on login.
+2. Leave as an online member and vice-leader; verify source removal, portal refresh and immediate client state.
 3. Try leaving/kicking/promoting the leader; try a member alt on an officer's account. Verify no source mutation.
 4. Kick a member as vice-leader; reject kicking another vice-leader. Promote/demote as leader; verify native rank names.
 5. Repeat with online targets (including logging in between modal opening and execution), deleting/protected targets,

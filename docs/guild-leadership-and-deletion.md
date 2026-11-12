@@ -1,7 +1,8 @@
 # Guild leadership, succession and dissolution
 
 These workflows use the optional [game bridge](../integrations/tfs/README.md). TFS remains authoritative for
-ownership, membership, ranks, bans and online state. No core patch, automatic kick or restart-scheduled write is used.
+ownership, membership, ranks, bans and online state. Runtime v2 requires the supplied engine refresh extension;
+guild changes never kick players or depend on a scheduled restart.
 Install the profile's SQL/Lua handlers before enabling actions; a successful ping alone does not prove their presence.
 
 ## Voluntary transfer
@@ -11,11 +12,10 @@ vice-leader and confirms the current password, enabled TOTP and confirmation che
 a second request. The new leader receives the existing level-three rank; the previous owner receives the existing
 level-two rank. Rank IDs/names are per guild; authority is not inferred from their numeric IDs or labels.
 
-Both changing characters must remain offline. Other guild members may be online; no online member/rank object is
-rewritten. A conclusive online rejection ends a voluntary attempt; log both characters out and submit again.
+Runtime mode permits both changing characters online and refreshes their state without logout. Explicit legacy
+v1 mode requires both offline; a conclusive online rejection in that mode requires a new voluntary attempt.
 Ban, deletion, protected group, ownership/account/rank/incarnation changes and conflicting operations reject stale
-consent. A current source candidate need not have a LAAC account. Arbitrary rank definitions and live changes remain
-outside this workflow.
+consent. A current source candidate need not have a LAAC account. Arbitrary rank definitions remain outside this workflow.
 
 ## Automatic succession after an indefinite ban
 
@@ -42,8 +42,8 @@ command. SQL independently verifies current ban, memberships, levels, eligibilit
 Repeated scans do not repeat a completed transfer. Removing/changing a ban before dispatch invalidates unsent consent;
 unbanning a former owner never reverses a completed transfer.
 
-An online selected candidate is **not** replaced with a lower-priority candidate. Automatic succession waits and retries
-after a conclusive online rejection. Both old and new owner must be offline. With no eligible vice-leader, the guild
+An online selected candidate is **not** replaced with a lower-priority candidate. Runtime mode supports online
+successors; explicit legacy mode waits after a conclusive online rejection. With no eligible vice-leader, the guild
 remains intact and enters a leadership-attention state. Members see a help message and **Contact support** on its public
 profile; the support form uses the authorized `guild-leadership` template. Outsiders do not see this internal warning.
 An authorized administrator may select any eligible current member and must provide an audit reason.
@@ -58,14 +58,16 @@ An active source war blocks scheduling and execution, including normal admin int
 delay, the request waits until it ends. Pending/ended wars are retained as history, not deleted as a side effect.
 
 While waiting, new invitations, applications/admissions, rank changes and transfers are blocked. **Leave guild** remains
-available subject to its existing offline/war/owner safeguards. The current leader or an authorized administrator may
-cancel while the intent is waiting and **no source command has been issued**. After dispatch, do not reset local state
+available subject to its war/owner safeguards and legacy offline requirement where selected.
+The current leader or an authorized administrator may cancel while the intent is waiting and **no source command
+has been issued**. After dispatch, do not reset local state
 to cancel an uncertain command. Current actor authority, source identity/owner, war state and conflicts are rechecked
 when due; loss of actor authority rejects unsent consent.
 
-All members must be offline at execution, checked in the running Lua game loop and independently against
-`players_online` in SQL. An online rejection makes dissolution wait and retry, not kick players or switch candidates.
-The atomic source handler removes native invitations, memberships, ranks and the guild, alongside its acknowledgement.
+Runtime execution supports online members and clears their guild state through the native extension. In legacy
+v1 mode all members must be offline, checked in Lua and `players_online`; online rejection causes a retry, not a kick.
+The atomic source handler removes native invitations, memberships, ranks and the guild alongside execution evidence;
+runtime acknowledgement follows successful engine refresh.
 It does not delete player records, recorded wars/frags or unrelated guilds. LAAC then publishes a complete guild snapshot
 and archives the dissolved identity. Scheduling alone does not mean deletion has happened. No guild emails are sent.
 
@@ -78,8 +80,8 @@ and archives the dissolved identity. Scheduling alone does not mean deletion has
 - `game.guilds.view`: access the resource; settings/avatar editing retains its separate existing permissions.
 
 Permissions are rechecked at submission and delayed dispatch; hiding a button is not an authorization boundary.
-The source must explicitly advertise `guild.lifecycle.admin.v1` using `allow_admin_guild_ops=true` in
-`bridge-settings.lua`. This is a trust grant to authorized LAAC admins, not a way to bypass bans, offline rules,
+The source must explicitly advertise `guild.lifecycle.admin.v2` (v1 in legacy mode) using `allow_admin_guild_ops=true` in
+`bridge-settings.lua`. This is a trust grant to authorized LAAC admins, not a way to bypass bans, action rules,
 source identity or active wars. Disable that option if source operators do not want portal administration authority.
 The local grid/detail show pending state, dissolution due date, leadership attention and archival timestamps.
 
@@ -130,27 +132,40 @@ For maintenance, coordinate both applications. See the bridge guide for restore/
 Guild Operations records request, dispatch, cancellation, attention, invalidation and completion/rejection with
 lifecycle/bridge IDs, mode, expected owner/target, reason and due date. Passwords and TOTP never enter the journal.
 
-Source mutation and acknowledgement commit atomically in one versioned procedure CALL. SQL failure rolls both back.
+Source mutation and execution evidence commit atomically in one versioned procedure CALL. SQL failure rolls both back.
+Runtime mode acknowledges only after native memory refresh; [runtime recovery](guild-runtime.md) preserves committed
+work across native failures, TTL and process restarts. Legacy mode acknowledges its offline SQL mutation directly.
 Timeout/unknown results retain the original immutable command and reservations. **Source success plus local sync
 failure retries only publication**, never another transfer/delete. Conclusive automatic online/candidate/TTL rejections
 may create a fresh command after revalidation; a source rejection is not an ambiguous timeout. Do not manually delete
 reservations or reset journals to unblock the UI. A later external source change that prevents confirming an applied
 result requires operator review, not an inferred second mutation.
 
+## TODO — Guild houses when a guild is dissolved
+
+**Important: guild-house handling during guild dissolution is not yet functionally defined or verified.**
+Before supporting this case, define what happens to the house ownership, rent/deposit, stored items and access
+lists. Decide whether dissolution must be blocked until the house is released, or whether a controlled release/
+transfer is part of dissolution; do not silently choose a policy or discard player property.
+
+Verify the active engine/profile's actual ownership model and foreign-key behavior. Cover LAAC-initiated and
+external guild deletion, online occupants, engine-memory refresh, retries and partial failures. Ensure that no
+orphaned ownership or stale access rights remain, and add functional/regression tests for the agreed policy.
+
 ## Functional checks
 
 Use disposable guilds/accounts and a source backup. Automated tests do not replace live TFS/client checks.
 
-1. Transfer as leader to an offline vice with password/TOTP; verify both source ranks, owner, public/account links and
-   client state on next login. Wrong credentials, ordinary members and foreign targets must leave no new intent.
-2. Keep either changing character online: voluntary transfer rejects; automatic succession keeps the selected candidate
-   and retries. Other online guild members alone must not block a transfer.
+1. Transfer as leader to an online vice with password/TOTP; verify both source ranks, owner, public/account links and
+   immediate client state without logout. Wrong credentials, ordinary members and foreign targets leave no new intent.
+2. Keep both changing characters and other guild members online. Verify native refresh and one orange message per
+   recipient. In legacy mode, changing online characters still block the SQL-only operation.
 3. Apply an actual permanent ban externally and through LAAC. Test reliable tenure, one unknown tenure, equal levels,
    unlinked vices, excluded candidates and repeated scans. Unbanning the former leader must not reverse success.
 4. Remove all eligible vices. Verify the member-only warning/support template and admin recovery to an eligible member;
    reject missing permission/reason, ineligible targets and an unavailable administrative capability.
 5. Schedule dissolution; test configured delay, waiting-state restrictions, permitted Leave and leader/admin cancellation.
-   After dispatch cancellation is unavailable. New active wars or online members delay execution without partial deletion.
+   After dispatch cancellation is unavailable. New active wars block execution; online members do not in runtime mode.
 6. Verify dissolution removes only the intended source guild and projections; preserve wars/frags and admin audit.
    Test externally deleting the leader/guild, successful complete sync versus read failure, and hidden archived routes.
 7. Try deleting the leader character before/after transfer; try competing member/admission/deletion commands, revoked

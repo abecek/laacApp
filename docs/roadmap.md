@@ -140,16 +140,35 @@ has no teleport or ban effect. Durable command receipts distinguish source commi
 bounded source reconciliation can also enforce external active bans. Legacy direct writes remain explicit, with no
 automatic fallback. See [runtime bans](bans.md#runtime-enforcement-and-administrative-kick) and
 [operator installation](../integrations/tfs/README.md#existing-installation-enable-account-bans-and-administrative-kick).
-Guild runtime synchronization without disconnection and final character-purge integration are deferred.
+Guild runtime synchronization without disconnection uses the dedicated integration below.
 The operator must install/enable SQL/Lua and complete live-server acceptance before enabling the enhanced path.
 
 ### 10.2.7.5 — Guild Runtime Preparation and Diagnostic PoC
 
 Optional version-specific engine patches expose `Game.refreshGuild(guildId)`. A privileged admin diagnostic sends
 `guild.refresh.v1` through the existing bus and reports confirmed runtime outcomes without modifying SQL membership
-or LAAC projections. Existing admission/member/lifecycle offline guards remain in place; full business runtime
-integration and live engine/client acceptance are separate work. See [the diagnostic](guild-runtime-refresh.md)
+or LAAC projections. The diagnostic itself does not change admission/member/lifecycle guards; business runtime
+integration uses the separate v2 handlers below. See [the diagnostic](guild-runtime-refresh.md)
 and [engine patches](../integrations/tfs/patches/README.md).
+
+### 10.2.7.6 — Guild Runtime Integration
+
+Versioned source handlers support online admission, Leave/Kick, rank assignments, leadership transfer, succession,
+admin intervention and final dissolution through the native refresh API, without disconnection. Durable execution
+evidence separates SQL commit from engine confirmation; recovery never repeats a confirmed business mutation.
+All Lua engine APIs use one profile adapter. A custom message catalog sends single orange console notices with
+durable at-most-one attempts. Legacy offline commands remain supported explicitly. See [guild runtime](guild-runtime.md).
+Live-server/client acceptance is required on the deployed custom engine.
+
+### 10.2.7.7 — Guild Activity Notifications (planned)
+
+Extend member-facing and guild-channel messages to recruitment-setting changes, invitation/application actions,
+automatic succession after a permanent leader ban, and requests to dissolve a guild. Scheduling must announce the
+due time rather than claim that dissolution already happened; succession must distinguish pending and confirmed
+leadership changes. Keep named third-person channel text and durable deduplication across sync/scheduler retries.
+Leader-ban enforcement must also refresh the affected guild in TFS so look information and online/member counts
+are correct before and after any subsequent succession; refreshing only LAAC projections is insufficient.
+See [the notification scope](milestone-10-2-7-7-plan.md).
 
 ## Future Infrastructure Research — Object Storage
 

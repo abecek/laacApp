@@ -27,6 +27,13 @@ final readonly class GuildConfiguration
         return filter_var($this->configuration->get('game-guilds.'.$feature, false), FILTER_VALIDATE_BOOL);
     }
 
+    /** Select one explicit protocol; missing v2 capabilities never silently downgrade an online operation. */
+    public function bridgeOperation(string $legacyOperation): string
+    {
+        return $this->enabled('runtime_enabled') && str_ends_with($legacyOperation, '.v1')
+            ? substr($legacyOperation, 0, -3).'.v2' : $legacyOperation;
+    }
+
     /** @throws InvalidArgumentException If the summary limit exceeds its VARCHAR storage capacity. */
     public function shortDescriptionMaximumLength(): int
     {

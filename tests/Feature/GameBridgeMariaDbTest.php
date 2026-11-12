@@ -12,11 +12,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laac\TfsGameDriver\Bridge\DatabaseBridgeTransport;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\GameDriver\InstallsGuildRuntimeSql;
 use Tests\TestCase;
 
 /** Procedures are tested in a disposable schema, never in either configured application/game database. */
 class GameBridgeMariaDbTest extends TestCase
 {
+    use InstallsGuildRuntimeSql;
+
     private Connection $source;
 
     private ?Connection $admin = null;
@@ -198,14 +201,12 @@ class GameBridgeMariaDbTest extends TestCase
         $this->assertSame('expired', $transport->result($id)['code']);
     }
 
-    private function execute(string $id): void
-    {
-        $this->source->statement('CALL laac_bridge_guild_join_v1(?, ?, ?, ?, ?)', [$id, 'primary', 'test', 20, 1]);
-    }
-
     #[DataProvider('sourceRejections')]
-    public function test_source_predicates_reject_without_partial_membership(string $condition, string $code): void
-    {
+    public function test_source_predicates_reject_without_partial_membership(
+        string $condition,
+        string $code,
+        bool $runtime = false,
+    ): void {
         $payload = [];
         match ($condition) {
             'online' => $this->source->table('players_online')->insert(['player_id' => 20]),
@@ -226,7 +227,13 @@ class GameBridgeMariaDbTest extends TestCase
             $payload['maximum_members'] = 1;
         }
         $id = $this->command($payload, $condition === 'expiry' ? -1 : 120);
-        $this->execute($id);
+        if ($runtime) {
+            $this->installGuildRuntimeSql($this->source);
+            $this->source->table('laac_bridge_commands')->where('id', $id)->update(['operation' => 'guild.join.v2']);
+            $this->source->statement('CALL laac_bridge_guild_join_v2(?,?,?,?,?)', [$id, 'primary', 'test', 20, 1]);
+        } else {
+            $this->execute($id);
+        }
         $this->assertSame('rejected', $this->source->table('laac_bridge_commands')->where('id', $id)->value('state'));
         $this->assertSame($code, $this->source->table('laac_bridge_commands')->where('id', $id)->value('result_code'));
         $this->assertFalse($this->source->table('guild_membership')->where('player_id', 20)->exists());
@@ -301,8 +308,11 @@ class GameBridgeMariaDbTest extends TestCase
     }
 
     #[DataProvider('memberRejections')]
-    public function test_member_change_rejects_stale_or_unauthorized_source_state(string $condition, string $code): void
-    {
+    public function test_member_change_rejects_stale_or_unauthorized_source_state(
+        string $condition,
+        string $code,
+        bool $runtime = false,
+    ): void {
         $this->memberFixtures();
         $overrides = [];
         match ($condition) {
@@ -321,7 +331,14 @@ class GameBridgeMariaDbTest extends TestCase
             default => null,
         };
         $id = $this->memberCommand('kick', $overrides);
-        $this->memberCall($id, $condition === 'leader' ? 10 : 20);
+        if ($runtime) {
+            $this->installGuildRuntimeSql($this->source);
+            $this->source->table('laac_bridge_commands')->where('id', $id)->update(['operation' => 'guild.kick.v2']);
+            $this->source->statement('CALL laac_bridge_guild_member_change_v2(?,?,?,?,?)',
+                [$id, 'primary', 'test', $condition === 'leader' ? 10 : 20, 1]);
+        } else {
+            $this->memberCall($id, $condition === 'leader' ? 10 : 20);
+        }
         $this->assertSame($code, $this->source->table('laac_bridge_commands')->where('id', $id)->value('result_code'));
         $this->assertSame(2, $this->source->table('guild_membership')->count());
     }
@@ -400,13 +417,93 @@ class GameBridgeMariaDbTest extends TestCase
         return [['leave'], ['kick'], ['promote'], ['demote']];
     }
 
-    /** @return list<array{string, string}> */
+    /** @return list<array{string, string, bool}> */
     public static function memberRejections(): array
     {
-        return [['online', 'character_online'], ['war', 'active_war'], ['actor', 'authority_changed'],
+        $cases = [['online', 'character_online'], ['war', 'active_war'], ['actor', 'authority_changed'],
             ['ownership', 'ownership_changed'], ['rank', 'membership_changed'], ['leader', 'leader_protected'],
             ['deletion', 'character_ineligible'], ['protected', 'character_ineligible'], ['banned', 'banned'],
             ['malformed', 'invalid_payload'], ['guild', 'guild_changed']];
+
+        return [...array_map(fn (array $case): array => [...$case, false], $cases),
+            ...array_values(array_map(fn (array $case): array => [...$case, true],
+                array_filter($cases, fn (array $case): bool => $case[0] !== 'online')))];
+    }
+
+    public function test_runtime_join_commits_evidence_but_not_success_and_replays_after_expiry(): void
+    {
+        $this->installGuildRuntimeSql($this->source);
+        $id = $this->command();
+        $this->source->table('laac_bridge_commands')->where('id', $id)->update(['operation' => 'guild.join.v2']);
+        $this->source->table('players_online')->insert(['player_id' => 20]);
+        $this->source->statement('CALL laac_bridge_guild_join_v2(?,?,?,?,?)', [$id, 'primary', 'test', 20, 1]);
+        $this->assertSame('queued', $this->source->table('laac_bridge_commands')->value('state'));
+        $this->assertSame('runtime_pending', $this->source->table('laac_bridge_commands')->value('result_code'));
+        $this->assertNull($this->source->table('laac_bridge_commands')->value('completed_at'));
+        $this->assertSame(1, $this->source->table('guild_membership')->count());
+        $this->assertSame(1, $this->source->table('laac_bridge_guild_executions')->count());
+        $this->source->table('laac_bridge_commands')->where('id', $id)->update(['expires_at' => time() - 100]);
+        $this->source->statement('CALL laac_bridge_guild_join_v2(?,?,?,?,?)', [$id, 'primary', 'test', 20, 1]);
+        $this->assertSame('runtime_pending', $this->source->table('laac_bridge_commands')->value('result_code'));
+        $this->assertSame(1, $this->source->table('laac_bridge_guild_executions')->count());
+        $this->assertSame(1, $this->source->table('laac_bridge_guild_notifications')->count());
+    }
+
+    #[DataProvider('memberActions')]
+    public function test_runtime_changes_accept_online_targets_and_preserve_results(string $action): void
+    {
+        $this->installGuildRuntimeSql($this->source);
+        $this->memberFixtures();
+        if ($action === 'demote') {
+            $this->source->table('guild_membership')->where('player_id', 20)->update(['rank_id' => 2]);
+        }
+        $id = $this->memberCommand($action, ['expected_rank' => $action === 'demote' ? '2' : '1']);
+        $operation = $this->source->table('laac_bridge_commands')->where('id', $id)->value('operation');
+        $this->source->table('laac_bridge_commands')->where('id', $id)->update([
+            'operation' => str_replace('.v1', '.v2', $operation),
+        ]);
+        $this->source->table('players_online')->insert(['player_id' => 20]);
+        $this->source->statement('CALL laac_bridge_guild_member_change_v2(?,?,?,?,?)',
+            [$id, 'primary', 'test', 20, 1]);
+        $this->assertSame('runtime_pending', $this->source->table('laac_bridge_commands')->value('result_code'));
+        $this->assertSame($action, $this->source->table('laac_bridge_guild_executions')->value('action'));
+        $this->assertSame(in_array($action, ['leave', 'kick'], true) ? 'member_removed' : 'rank_changed',
+            $this->source->table('laac_bridge_guild_executions')->value('source_code'));
+        $before = $this->source->table('guild_membership')->get()->toArray();
+        $this->source->statement('CALL laac_bridge_guild_member_change_v2(?,?,?,?,?)',
+            [$id, 'primary', 'test', 20, 1]);
+        $this->assertEquals($before, $this->source->table('guild_membership')->get()->toArray());
+        $this->assertSame(2, $this->source->table('laac_bridge_guild_notifications')->count());
+    }
+
+    public function test_runtime_evidence_and_notifications_roll_back_with_failed_business_sql(): void
+    {
+        $this->installGuildRuntimeSql($this->source);
+        $id = $this->command();
+        $this->source->table('laac_bridge_commands')->where('id', $id)->update(['operation' => 'guild.join.v2']);
+        $this->source->unprepared("CREATE TRIGGER fail_runtime_join BEFORE INSERT ON guild_membership FOR EACH ROW
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Injected write failure'");
+        try {
+            $this->source->statement('CALL laac_bridge_guild_join_v2(?,?,?,?,?)', [$id, 'primary', 'test', 20, 1]);
+            $this->fail('A failed business write was not rolled back.');
+        } catch (QueryException) {
+            $this->assertSame(0, $this->source->table('laac_bridge_guild_executions')->count());
+            $this->assertSame(0, $this->source->table('laac_bridge_guild_notifications')->count());
+            $this->assertNull($this->source->table('laac_bridge_commands')->value('result_code'));
+        }
+    }
+
+    /** @return list<array{string, string, bool}> */
+    public static function sourceRejections(): array
+    {
+        $cases = [['online', 'character_online'], ['banned', 'banned'], ['level', 'character_ineligible'],
+            ['privileged', 'character_ineligible'], ['deleted', 'character_ineligible'], ['guild', 'guild_changed'],
+            ['premium', 'premium_required'], ['malformed', 'invalid_payload'], ['rank', 'rank_invalid'],
+            ['capacity', 'guild_full'], ['actor', 'authority_changed'], ['expiry', 'expired']];
+
+        return [...array_map(fn (array $case): array => [...$case, false], $cases),
+            ...array_values(array_map(fn (array $case): array => [...$case, true],
+                array_filter($cases, fn (array $case): bool => $case[0] !== 'online')))];
     }
 
     private function memberFixtures(): void
@@ -418,6 +515,11 @@ class GameBridgeMariaDbTest extends TestCase
             ['player_id' => 10, 'guild_id' => 1, 'rank_id' => 3, 'nick' => ''],
             ['player_id' => 20, 'guild_id' => 1, 'rank_id' => 1, 'nick' => ''],
         ]);
+    }
+
+    private function execute(string $id): void
+    {
+        $this->source->statement('CALL laac_bridge_guild_join_v1(?, ?, ?, ?, ?)', [$id, 'primary', 'test', 20, 1]);
     }
 
     /** @param array<string, string> $overrides */
@@ -442,15 +544,6 @@ class GameBridgeMariaDbTest extends TestCase
     {
         $this->source->statement('CALL laac_bridge_guild_member_change_v1(?, ?, ?, ?, ?)',
             [$id, 'primary', 'test', $target, 1]);
-    }
-
-    /** @return list<array{string, string}> */
-    public static function sourceRejections(): array
-    {
-        return [['online', 'character_online'], ['banned', 'banned'], ['level', 'character_ineligible'],
-            ['privileged', 'character_ineligible'], ['deleted', 'character_ineligible'], ['guild', 'guild_changed'],
-            ['premium', 'premium_required'], ['malformed', 'invalid_payload'], ['rank', 'rank_invalid'],
-            ['capacity', 'guild_full'], ['actor', 'authority_changed'], ['expiry', 'expired']];
     }
 
     /** @param array<string, mixed> $overrides */

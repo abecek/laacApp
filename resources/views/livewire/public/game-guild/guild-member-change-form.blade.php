@@ -12,7 +12,9 @@
                 </h2>
                 <p class="font-semibold wrap-anywhere text-stone-100">{{ $targetName }}</p>
                 <p class="rounded border border-amber-700/50 bg-amber-950/20 p-3 text-sm text-amber-200">
-                    {{ __('The target character must remain logged out until the game confirms the change.') }}
+                    {{ (config('game-guilds.runtime_enabled')
+                    ? __('The change completes after game confirmation. Online characters do not need to log out.')
+                    : __('The target character must remain logged out until the game confirms the change.')) }}
                 </p>
                 <fieldset @disabled($statusMessage !== null) class="space-y-4">
                     @if ($action !== 'leave')

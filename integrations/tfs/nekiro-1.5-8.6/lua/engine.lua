@@ -1,0 +1,98 @@
+-- The only bridge module allowed to call the engine API. Port this adapter, not business handlers.
+local Engine = {}
+
+function Engine.query(sql)
+    return db.query(sql)
+end
+
+function Engine.storeQuery(sql)
+    return db.storeQuery(sql)
+end
+
+function Engine.escapeString(value)
+    return db.escapeString(value)
+end
+
+function Engine.getResultString(handle, field)
+    return result.getString(handle, field)
+end
+
+function Engine.resultNext(handle)
+    return result.next(handle)
+end
+
+function Engine.resultFree(handle)
+    return result.free(handle)
+end
+
+function Engine.getPlayers()
+    return Game.getPlayers()
+end
+
+function Engine.getPlayerById(id)
+    return Player(id)
+end
+
+function Engine.getPlayerGuid(player)
+    return player:getGuid()
+end
+
+function Engine.getPlayerRuntimeId(player)
+    return player:getId()
+end
+
+function Engine.getPlayerAccountId(player)
+    return player:getAccountId()
+end
+
+function Engine.getPlayerLoginTime(player)
+    return player:getLastLoginSaved()
+end
+
+function Engine.getPlayerName(player)
+    return player:getName()
+end
+
+function Engine.isPlayerAccessEnabled(player)
+    return player:getGroup():getAccess()
+end
+
+function Engine.getPlayerGuildId(player)
+    local guild = player:getGuild()
+    return guild and guild:getId() or nil
+end
+
+function Engine.teleportToTemple(player)
+    local town = player:getTown()
+    return town and player:teleportTo(town:getTemplePosition()) or false
+end
+
+function Engine.savePlayer(player)
+    return player:save()
+end
+
+function Engine.removePlayer(player)
+    return player:remove()
+end
+
+function Engine.isGuildRuntimeAvailable()
+    return type(Game) == 'table' and type(Game.refreshGuild) == 'function'
+end
+
+function Engine.refreshGuild(id)
+    return Game.refreshGuild(id)
+end
+
+-- Custom server presentation: deliberately one console message, no portal i18n or duplicate screen message.
+
+function Engine.sendSystemMessage(player, text)
+    return player:sendTextMessage(MESSAGE_STATUS_CONSOLE_ORANGE, text)
+end
+
+-- This native function scopes the broadcast to one guild's open channel, not every channel with the same ID.
+-- A false return simply means that no guild channel currently exists; do not create or reopen one.
+function Engine.sendGuildChannelMessage(guildId, text)
+    return sendGuildChannelMessage(guildId, TALKTYPE_CHANNEL_O, text)
+end
+
+return Engine

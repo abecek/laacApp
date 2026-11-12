@@ -51,6 +51,8 @@
         <env name="GAME_DRIVER_PROFILE" value="auto"/>
         <env name="GAME_SERVER_KEY" value="primary"/>
         <env name="MAIL_MAILER" value="array"/>
+        <!-- Legacy fixtures explicitly cover v1; runtime integration tests enable v2 themselves. -->
+        <env name="GAME_GUILDS_RUNTIME_ENABLED" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="SESSION_SECURE_COOKIE" value="true"/>

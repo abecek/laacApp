@@ -1,8 +1,8 @@
 # Optional TFS guild runtime patches
 
 These operator-applied patches expose `Game.refreshGuild(guildId)` to trusted server Lua. They do not enable
-online guild mutations in LAAC by themselves. Existing guild business handlers retain their offline guards until a
-separate integration changes their capabilities and durable result handling. The optional
+online guild mutations in LAAC by themselves. Legacy v1 handlers retain their offline guards; the separate
+[v2 runtime integration](../../../docs/guild-runtime.md) supplies business execution and durable confirmation. The optional
 [refresh diagnostic](../../../docs/guild-runtime-refresh.md) explicitly tests this API through the bridge.
 
 ## Variants and source identity

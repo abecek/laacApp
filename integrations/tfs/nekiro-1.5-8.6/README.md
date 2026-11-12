@@ -7,6 +7,10 @@ Custom schemas require another handler/profile, not edits to the generic dispatc
 engine's normal MEMORY storage; each handler's required source/queue tables must be InnoDB. Missing or
 nontransactional required tables disable the advertised handler; SQL also rechecks them before starting a write.
 
+The default guild path is v2 runtime integration: install the native `Game.refreshGuild` extension and the full
+SQL/Lua set below. See [the runtime upgrade commands](../README.md#guild-runtime-installation).
+Explicit legacy mode (`GAME_GUILDS_RUNTIME_ENABLED=false`) retains offline-only v1 behavior.
+
 ## 1. Prepare and install the SQL
 
 Take a source DB backup. Use an installation administrator with CREATE TABLE and CREATE ROUTINE privileges.
@@ -22,6 +26,7 @@ Create that directory and copy these files there (repository paths below are rel
 | `integrations/tfs/nekiro-1.5-8.6/sql/004_guild_member_change.sql` | `data/laac-bridge/sql/004_guild_member_change.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/005_guild_lifecycle.sql` | `data/laac-bridge/sql/005_guild_lifecycle.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/006_account_runtime.sql` | `data/laac-bridge/sql/006_account_runtime.sql` |
+| `integrations/tfs/nekiro-1.5-8.6/sql/007_guild_runtime.sql` | `data/laac-bridge/sql/007_guild_runtime.sql` |
 
 On the game host, start in the **TFS root directory**, then run the files in order from the SQL directory.
 Replace `GAME_DB_HOST`, `INSTALLER` and `GAME_DB_NAME` with actual values. Always explicitly select the
@@ -36,6 +41,7 @@ mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 004_guild_member_change.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 005_guild_lifecycle.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 006_account_runtime.sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 007_guild_runtime.sql
 ```
 
 The procedure scripts create versioned handlers and deliberately do not drop existing ones. Do not overwrite a
@@ -51,6 +57,10 @@ DELETE on guild_invites, UPDATE/DELETE on guilds and DELETE on guild_ranks for l
 uses SQL SECURITY INVOKER, not elevated definer privileges. Check engine-specific existing grants before restricting
 them: normal TFS gameplay still needs its existing DB privileges.
 
+For v2, also grant TFS EXECUTE on the four `laac_bridge_guild_*_v2` routines installed by `007`, and
+SELECT/INSERT/UPDATE on `laac_bridge_guild_executions` and `laac_bridge_guild_notifications`.
+The same source DML/predicate grants apply. Do not grant these writes or routine execution to LAAC.
+
 LAAC runtime credentials need SELECT/INSERT on commands and UPDATE of **only the id column** for no-op duplicate
 delivery; SELECT on status. They do not need EXECUTE on the procedure, UPDATE on command payload/results or bridge DDL.
 LAAC's other account/character features still require their separate existing source privileges. Prefer separate
@@ -64,6 +74,11 @@ Inside your TFS directory create `data/laac-bridge/`. Copy:
 | --- | --- |
 | `../lua/bridge.lua` | `data/laac-bridge/bridge.lua` |
 | `../lua/ping.lua` | `data/laac-bridge/ping.lua` |
+| `../lua/notifications.lua` | `data/laac-bridge/notifications.lua` |
+| `lua/engine.lua` | `data/laac-bridge/engine.lua` |
+| `lua/guild_messages.lua` | `data/laac-bridge/guild_messages.lua` |
+| `lua/guild_notifications.lua` | `data/laac-bridge/guild_notifications.lua` |
+| `lua/guild_runtime.lua` | `data/laac-bridge/guild_runtime.lua` |
 | `lua/online.lua` | `data/laac-bridge/online.lua` |
 | `lua/guild_join.lua` | `data/laac-bridge/guild_join.lua` |
 | `lua/guild_member_change.lua` | `data/laac-bridge/guild_member_change.lua` |
@@ -88,10 +103,16 @@ with `[bridge][LAAC bridge][INFO] Loaded: <path>`; no settings contents are prin
 <globalevent name="LaacBridge" interval="2000" script="laac_bridge.lua" />
 ```
 
-Restart TFS or use its supported GlobalEvent reload. No core source files are changed. The handler is advertised
-only when its SQL procedure is visible to the engine credentials. If installed afterwards, reload the Lua scripts.
+Restart TFS or use its supported GlobalEvent reload. Copying Lua does not compile/install the native extension.
+The runtime handler is advertised only with its SQL procedures, transactional tables and native API available.
+If installed afterwards, reload the Lua scripts.
 Load `online.lua` before the guild handlers; it centralizes the live GUID/guild offline checks. Review
-`allow_admin_guild_ops` explicitly before granting the `guild.lifecycle.admin.v1` capability to LAAC administrators.
+`allow_admin_guild_ops` explicitly before granting the `guild.lifecycle.admin.v2` capability to LAAC administrators.
+All engine calls are isolated in `engine.lua`; customize it for API differences. In-game text is a plain custom
+English catalog in `guild_messages.lua`, delivered through `notifications.lua` in one orange console message.
+A separate named third-person announcement is broadcast once on the guild's open channel; closed channels are not
+reopened and a dissolved guild retains only personal notices. Deploy the matching adapter/catalog/notification files
+together; this channel extension requires no new SQL or native engine change.
 
 ## 3. Enable LAAC
 
@@ -131,7 +152,14 @@ can still collect a late acknowledgement. For a manual pass:
 bin/artisan game:bridge:reconcile
 ```
 
-## Admission behavior and restrictions
+## Runtime behavior
+
+`GAME_GUILDS_RUNTIME_ENABLED=true` selects v2 without automatic fallback. Online admission, departure/removal,
+rank assignments, leadership/succession/admin intervention and dissolution commit source SQL/evidence before native
+refresh and final acknowledgement. They never disconnect players. See [runtime recovery and messages](../../../docs/guild-runtime.md).
+Existing legacy commands keep their immutable v1 operation name and handler.
+
+## Legacy v1 admission behavior and restrictions
 
 Only portal invitations/applications are accepted by this first handler. Native TFS invitations remain read-only
 in LAAC. The recipient accepts an invitation as the invited character; an officer accepting an application selects
@@ -153,7 +181,7 @@ the acknowledgement. The character loads source guild/rank/war state on its next
 mutate any already logged-in player's guild memory. This handler offers admission only; the separate member-change
 handler below supports offline existing-rank assignments and departure/removal, not live changes or wars.
 
-## Offline member changes
+## Legacy v1 offline member changes
 
 `004_guild_member_change.sql` plus `guild_member_change.lua` supply `guild.leave.v1`, `guild.kick.v1` and
 `guild.rank.change.v1`. For an existing installation, install **only the new procedure** (do not rerun/drop existing
@@ -168,6 +196,9 @@ See [member management](../../../docs/guild-member-management.md) for the author
 failure/restore/ABA behavior and the cached member-count limitation visible to already-online players.
 
 ## Functional checks before production
+
+For the default v2 path, complete [online-client acceptance](../../../docs/guild-runtime.md#functional-acceptance).
+The following checks describe the explicitly selected legacy v1 path, not runtime behavior.
 
 Offline transfer, succession and dissolution additionally use `005_guild_lifecycle.sql` with `guild_lifecycle.lua`.
 For an existing installation, use the [exact lifecycle installation commands](../README.md#existing-installation-enable-lifecycle-operations)

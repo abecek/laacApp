@@ -16,6 +16,7 @@ use App\Application\GameGuild\ProcessGuildLifecycle;
 use App\Application\Support\ResolveSupportTicketTemplate;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameGuild\GuildActionRejectedException;
+use App\Filament\Resources\GameGuilds\Pages\EditGameGuild;
 use App\Filament\Resources\GameGuilds\Pages\ViewGameGuild;
 use App\Livewire\Public\GameGuild\GuildLifecycleForm;
 use App\Models\AdminUser;
@@ -26,6 +27,7 @@ use App\Models\GameGuild\GameGuild;
 use App\Models\GameGuild\GameGuildMembership;
 use App\Models\GameGuild\GuildLifecycleOperation;
 use App\Models\User;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -73,6 +75,23 @@ class GuildLifecycleTest extends TestCase
                 'experience' => '4200', 'vocation_key' => '4', 'sex_key' => 'male', 'visible' => true,
                 'privileged' => false]);
         }
+    }
+
+    public function test_runtime_transfer_finalizes_only_after_native_engine_confirmation(): void
+    {
+        config()->set('game-guilds.runtime_enabled', true);
+        $intent = $this->transfer();
+        $operation = GameBridgeOperation::query()->sole();
+        $this->assertSame('guild.leadership.v2', $operation->operation);
+        $this->bridge->resultCodes[$operation->id] = 'runtime_pending';
+        $this->bridge->resultData[$operation->id] = ['guild_committed' => 1, 'runtime' => 'pending'];
+        app(ReconcileGameBridgeOperation::class)->run($operation);
+        $this->assertSame('processing', $intent->refresh()->state);
+        $this->assertNull($operation->refresh()->finalized_at);
+        $this->assertDatabaseCount('guild_character_reservations', 2);
+        $this->confirmTransfer($intent);
+        $this->assertSame('completed', $intent->refresh()->state);
+        $this->assertDatabaseCount('guild_character_reservations', 0);
     }
 
     public function test_transfer_is_unilateral_and_reserves_both_characters_until_confirmed(): void
@@ -212,9 +231,12 @@ class GuildLifecycleTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         $this->actingAs($admin, 'admin');
         Livewire::test(ViewGameGuild::class, ['record' => $this->guild->id])
-            ->assertActionVisible('transferLeadership')->assertActionVisible('dissolveGuild')
-            ->assertActionHidden('cancelDissolution')
-            ->mountAction('transferLeadership')->setActionData(['target' => '99', 'reason' => ''])
+            ->assertActionDoesNotExist('transferLeadership')->assertActionVisible('dissolveGuild')
+            ->assertActionHidden('cancelDissolution');
+        $transfer = TestAction::make('transferLeadership')->schemaComponent('guild-management-actions', 'content');
+        Livewire::test(EditGameGuild::class, ['record' => $this->guild->id])
+            ->assertActionVisible($transfer)
+            ->mountAction($transfer)->setActionData(['target' => '99', 'reason' => ''])
             ->callMountedAction()->assertHasActionErrors(['reason']);
         $this->assertDatabaseCount('guild_lifecycle_operations', 0);
         app(ManageGuildLifecycle::class)->requestAsAdmin($admin, $this->guild, 'dissolve', null, 'Guild recovery');

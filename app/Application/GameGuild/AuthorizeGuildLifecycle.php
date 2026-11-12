@@ -113,7 +113,7 @@ final readonly class AuthorizeGuildLifecycle
     }
 
     /**
-     * Validate action prerequisites separately from actor authentication; offline is rechecked by TFS.
+     * Validate action prerequisites separately from actor authentication; TFS rechecks source authority.
      *
      * @throws GuildActionRejectedException If the destination or war state rejects the requested action.
      */

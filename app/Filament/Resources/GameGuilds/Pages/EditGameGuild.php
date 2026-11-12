@@ -6,10 +6,16 @@ namespace App\Filament\Resources\GameGuilds\Pages;
 
 use App\Application\GameGuild\ManageGuildSettings;
 use App\Filament\Resources\GameGuilds\GameGuildResource;
+use App\Filament\Resources\GameGuilds\GuildAvatarActions;
+use App\Filament\Resources\GameGuilds\GuildLifecycleActions;
 use App\Models\AdminUser;
 use App\Models\GameGuild\GameGuild;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Group;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\Eloquent\Model;
@@ -29,6 +35,23 @@ use Throwable;
 final class EditGameGuild extends EditRecord
 {
     protected static string $resource = GameGuildResource::class;
+
+    /**
+     * Place record-management controls above, but outside, the settings form so modals never nest forms.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    public function getFormContentComponent(): Component
+    {
+        return Group::make([
+            Actions::make([
+                ...GuildAvatarActions::make(),
+                ...array_filter(GuildLifecycleActions::make(),
+                    fn (Action $action): bool => $action->getName() === 'transferLeadership'),
+            ])->key('guild-management-actions'),
+            parent::getFormContentComponent(),
+        ]);
+    }
 
     /**
      * @param  array<string, mixed>  $data

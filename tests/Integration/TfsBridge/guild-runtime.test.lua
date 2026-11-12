@@ -1,0 +1,100 @@
+-- Run from the application root: lua5.1 tests/Integration/TfsBridge/guild-runtime.test.lua
+local directory = 'integrations/tfs/nekiro-1.5-8.6/lua/'
+local handlers, logs, writes, refreshes, notices, players
+local available, installed, callSuccess, evidence, nativeResult, nativeError, failRefresh, failNotice
+local proof, fields
+local Engine = {}
+function Engine.isGuildRuntimeAvailable() return available end
+function Engine.getPlayers() return players end
+function Engine.getPlayerGuid(player) return player.guid end
+function Engine.escapeString(value) return "'" .. value:gsub("'", "''") .. "'" end
+function Engine.getResultString(row, key) return row[key] end
+function Engine.resultFree() end
+function Engine.storeQuery(sql)
+    if sql:find('information_schema', 1, true) then
+        return { compatible = installed and (sql:find('TABLES', 1, true) and '11' or '4') or '0' }
+    end
+    if sql:find('LEFT JOIN guilds', 1, true) then return evidence and proof or false end
+    return fields
+end
+function Engine.refreshGuild(id)
+    refreshes = refreshes + 1
+    assert(id == 1, 'Refresh was not bound to the execution evidence')
+    if failRefresh then error('Injected native exception after partial application') end
+    return nativeResult, nativeError
+end
+local Bridge = { engine = Engine }
+function Bridge.register(name, callback) handlers[name] = callback end
+function Bridge.parseSourceId(text) return tonumber(text) or 0 end
+function Bridge.logError(_, operation, code) logs[#logs + 1] = operation .. ':' .. code end
+function Bridge.query(sql)
+    writes[#writes + 1] = sql
+    if sql:find('CALL ', 1, true) then return callSuccess end
+    return true
+end
+function Bridge.deliverGuildNotifications()
+    notices = notices + 1
+    if failNotice then error('Injected notification failure') end
+    return true
+end
+local config = { server = 'primary', profile = 'test', allow_admin_guild_ops = true }
+local id = string.rep('A', 26)
+local function reset(admin)
+    handlers, logs, writes, refreshes, notices, players = {}, {}, {}, 0, 0, {}
+    available, installed, callSuccess, evidence, nativeResult = true, true, true, true, true
+    nativeError, failRefresh, failNotice = nil, false, false
+    proof = { guild_id = '1', guild_created = '1000', current_created = '1000', action = 'join',
+        source_code = 'joined', source_result = '{}' }
+    fields = { guild_id = '1', character_id = '20' }
+    config.allow_admin_guild_ops = admin ~= false
+end
+local function load() dofile(directory .. 'guild_runtime.lua')(Bridge, config) end
+local function acknowledged()
+    for _, sql in ipairs(writes) do if sql:find("c.state='applied'", 1, true) then return true end end
+    return false
+end
+
+for _, operation in ipairs({ 'guild.join.v2', 'guild.leave.v2', 'guild.kick.v2', 'guild.rank.change.v2',
+    'guild.leadership.v2', 'guild.dissolve.v2', 'guild.lifecycle.admin.v2' }) do
+    reset(); load()
+    players = { { guid = 20 }, { guid = 10 } } -- Online targets/officers must not block guild changes.
+    handlers[operation](id, config)
+    assert(refreshes == 1 and notices == 1 and acknowledged(), 'Runtime action did not complete: ' .. operation)
+    assert(writes[1]:find('CALL laac_bridge_guild_', 1, true), 'No source-owned business CALL')
+end
+for _, failure in ipairs({ 'database_unavailable', 'source_identity_changed', 'invalid_guild_state',
+    'clones_unsupported', 'exception' }) do
+    reset(); load()
+    nativeResult, nativeError = false, failure
+    failRefresh = failure == 'exception'
+    handlers['guild.join.v2'](id, config)
+    assert(not acknowledged() and notices == 0, 'Unconfirmed memory state was announced as success')
+    nativeResult, nativeError, failRefresh = true, nil, false
+    handlers['guild.join.v2'](id, config)
+    assert(acknowledged() and notices == 1, 'Read-side retry did not finish the original command')
+end
+reset(); load(); proof.current_created = '2000'
+handlers['guild.join.v2'](id, config)
+assert(refreshes == 0 and not acknowledged(), 'A reused guild ID refreshed a different incarnation')
+reset(); load(); proof.current_created = ''; proof.action = 'dissolve'
+handlers['guild.dissolve.v2'](id, config)
+assert(refreshes == 1 and acknowledged(), 'Confirmed source deletion did not clear live guild state')
+reset(); load(); evidence = false
+handlers['guild.join.v2'](id, config)
+assert(refreshes == 0 and not acknowledged(), 'Missing SQL evidence was treated as success')
+reset(); load(); callSuccess = false
+handlers['guild.join.v2'](id, config)
+assert(refreshes == 0 and not acknowledged(), 'An unconfirmed source write reached runtime effects')
+reset(); load(); failNotice = true
+handlers['guild.join.v2'](id, config)
+assert(acknowledged(), 'Presentation failure blocked a confirmed business operation')
+reset(); load(); players = { { guid = 20 }, { guid = 20 } }
+handlers['guild.join.v2'](id, config)
+assert(#writes == 0, 'Cloned GUIDs reached a fresh business write')
+reset(false); load()
+assert(not handlers['guild.lifecycle.admin.v2'], 'Administrative source opt-in was bypassed')
+reset(); available = false; load()
+assert(next(handlers) == nil, 'Runtime capability was advertised without the native API')
+reset(); installed = false; load()
+assert(next(handlers) == nil, 'Runtime capability was advertised without the SQL installation')
+print('TFS guild runtime Lua: all checks passed')

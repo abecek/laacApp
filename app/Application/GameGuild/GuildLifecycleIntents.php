@@ -50,8 +50,9 @@ final readonly class GuildLifecycleIntents
             throw new GuildActionRejectedException('Guild lifecycle operations are disabled.');
         }
         if ($intent->mode !== 'system') {
-            $this->bridge->requireOperation($intent->mode === 'admin' ? 'guild.lifecycle.admin.v1'
-                : ($intent->action === 'dissolve' ? 'guild.dissolve.v1' : 'guild.leadership.v1'));
+            $operation = $intent->mode === 'admin' ? 'guild.lifecycle.admin.v1'
+                : ($intent->action === 'dissolve' ? 'guild.dissolve.v1' : 'guild.leadership.v1');
+            $this->bridge->requireOperation($this->configuration->bridgeOperation($operation));
         }
 
         return $this->database->connection('app')->transaction(function () use ($guild, $intent) {

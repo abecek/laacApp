@@ -26,7 +26,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $change_reason
  * @property int|null $before_expires_at
  * @property int|null $after_expires_at
+ * @property int|null $banned_at
  * @property string|null $admin_display_name
+ * @property string|null $bridge_operation_id
+ * @property string|null $enforcement_state
+ * @property array<string, mixed>|null $enforcement_result
  * @property-read User|null $user
  * @property-read AdminUser|null $admin
  * @property-read UserGameAccountLink|null $gameAccountLink
@@ -61,6 +65,8 @@ final class GameAccountBanOperation extends Model
             'action' => GameBanAction::class, 'previous_status' => PublicUserStatus::class,
             'user_id' => 'integer', 'link_id' => 'integer', 'session_version' => 'integer',
             'before_expires_at' => 'integer', 'after_expires_at' => 'integer',
+            'banned_at' => 'integer',
+            'enforcement_result' => 'array',
         ];
     }
 }

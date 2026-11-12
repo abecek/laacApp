@@ -16,13 +16,18 @@ use App\Domain\GameBan\GameBanIdentity;
 use App\Domain\GameBan\GameBanPendingException;
 use App\Domain\GameBan\GameBanRecord;
 use App\Domain\GameBan\GameBanSourceFailureException;
+use App\Domain\GameBan\GameBanTransitionPolicy;
 use App\Domain\GameDriver\GameSyncDataset;
 use App\Models\AdminUser;
 use App\Models\GameBan\GameAccountBanControl;
 use App\Models\GameBan\GameAccountBanOperation;
 use App\Models\User;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\JsonEncodingException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
+use InvalidArgumentException;
+use JsonException;
 use PDOException;
 use Throwable;
 
@@ -37,6 +42,8 @@ final readonly class ManageGameAccountBan
         private GameBanTargets $targets,
         private FinalizeGameBan $finalize,
         private DatabaseManager $database,
+        private QueueGameBanCommand $commands,
+        private GameBanTransitionPolicy $transitions,
     ) {}
 
     /**
@@ -48,6 +55,10 @@ final readonly class ManageGameAccountBan
      * @throws PDOException If state cannot be inspected before writing.
      * @throws QueryException If local state or the durable intent cannot be persisted.
      * @throws GameBanSourceFailureException If authoritative state cannot be read before writing.
+     * @throws InvalidArgumentException If an unknown writer mode would bypass explicit source execution policy.
+     * @throws JsonException|JsonEncodingException If the durable command evidence cannot be serialized.
+     * @throws ModelNotFoundException If a command disappears after recording its intent.
+     * @throws Throwable If transaction/model lifecycle listeners or delivery diagnostic listeners fail.
      */
     public function execute(
         AdminUser $actor,
@@ -80,13 +91,22 @@ final readonly class ManageGameAccountBan
                 throw new GameBanConflictException(
                     'The game ban changed or an expired row exists. Refresh before retrying.');
             }
-            $after = $this->desiredBan($action, $identity, $reason, $before, $expiresAt);
+            $after = $this->transitions->desired($action, $identity, $reason, $before, $expiresAt,
+                now()->timestamp, $this->configuration->moderatorId());
+            $this->commands->assertAvailable($action);
             $operation = $this->prepare($actor, $target, $link->id, $identity, $action, $reason, $before, $after);
 
-            $this->writeAndFinalize($driver, $operation, $identity, $before, $after);
+            if ($operation->bridge_operation_id === null) {
+                $this->writeAndFinalize($driver, $operation, $identity, $before, $after);
+
+                return;
+            }
         } finally {
             $lock->release();
         }
+        // Result publication uses the same dataset lock; deliver only after releasing the preparation lock.
+        $this->commands->dispatch($operation);
+        throw new GameBanPendingException('Game ban command queued. Awaiting TFS confirmation.');
     }
 
     /** @throws GameBanConflictException If the actor cannot execute the requested game write. */
@@ -131,60 +151,14 @@ final readonly class ManageGameAccountBan
     }
 
     /**
-     * Never extend a ban, replace an expired source row, or overwrite the original reason on shortening.
-     *
-     * @throws GameBanConflictException When the requested transition or expiry is invalid.
-     */
-    private function desiredBan(
-        GameBanAction $action,
-        GameBanIdentity $identity,
-        string $reason,
-        ?GameBanRecord $before,
-        ?int $expiresAt,
-    ): ?GameBanRecord {
-        $now = now()->timestamp;
-        if ($action === GameBanAction::Impose) {
-            return $this->newBan($identity, $reason, $before, $expiresAt);
-        }
-
-        if ($before === null || ! $before->isActiveAt($now)) {
-            throw new GameBanConflictException('Only an active game ban can be shortened or lifted.');
-        }
-        if ($action === GameBanAction::Lift) {
-            return null;
-        }
-        if ($expiresAt === null || $expiresAt <= $now
-            || ($before->expiresAt !== 0 && $expiresAt >= $before->expiresAt)) {
-            throw new GameBanConflictException(
-                'The new expiry must be in the future and earlier than the current expiry.');
-        }
-
-        return new GameBanRecord(
-            $before->accountId, $before->reason, $before->bannedAt, $expiresAt, $before->moderatorId,
-        );
-    }
-
-    /** @throws GameBanConflictException If an existing row prevents insertion or the expiry is invalid. */
-    private function newBan(
-        GameBanIdentity $identity,
-        string $reason,
-        ?GameBanRecord $before,
-        ?int $expiresAt,
-    ): GameBanRecord {
-        $moderator = $this->configuration->moderatorId();
-        if ($before !== null || $moderator === null || $expiresAt === null
-            || ($expiresAt !== 0 && $expiresAt <= now()->timestamp)) {
-            throw new GameBanConflictException('A new ban requires no existing row and a future or permanent expiry.');
-        }
-
-        return new GameBanRecord($identity->accountId, $reason, now()->timestamp, $expiresAt, $moderator);
-    }
-
-    /**
      * Lock the target and record the exact before/after fingerprints with the moderator's audit reason.
      *
      * @throws GameBanConflictException When the local state no longer permits the requested ban change.
      * @throws PDOException If the durable intent cannot be committed.
+     * @throws JsonException|JsonEncodingException If immutable command evidence cannot be encoded.
+     * @throws InvalidArgumentException If the configured source writer is unknown.
+     * @throws QueryException If the intent or command cannot be persisted.
+     * @throws Throwable If local transaction/model lifecycle listeners fail.
      *
      * @SuppressWarnings("PHPMD.ExcessiveParameterList")
      */
@@ -215,7 +189,7 @@ final readonly class ManageGameAccountBan
 
             $this->assertLocalTransition($user, $action, $identity, $before);
 
-            return GameAccountBanOperation::query()->create($scope + [
+            $operation = GameAccountBanOperation::query()->create($scope + [
                 'external_account_id' => $identity->accountId, 'user_id' => $user->id,
                 'link_id' => $linkId, 'admin_user_id' => $actor->id, 'action' => $action, 'state' => 'pending',
                 'admin_display_name' => $actor->nickname,
@@ -224,6 +198,9 @@ final readonly class ManageGameAccountBan
                 'before_expires_at' => $before?->expiresAt, 'after_expires_at' => $after?->expiresAt,
                 'previous_status' => $user->status, 'session_version' => $user->auth_session_version,
             ]);
+            $this->commands->record($operation, $identity, $before, $after);
+
+            return $operation;
         });
     }
 

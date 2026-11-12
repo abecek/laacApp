@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\PublicUsers\RelationManagers;
 
+use App\Filament\Resources\GameCharacters\Tables\CharacterKickActions;
 use App\Filament\Resources\GameCharacters\Tables\GameCharactersTable;
+use App\Models\User;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Table;
 
@@ -17,6 +19,9 @@ class GameCharactersRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
-        return GameCharactersTable::configure($table);
+        $owner = $this->getOwnerRecord();
+        assert($owner instanceof User);
+
+        return GameCharactersTable::configure($table, [], CharacterKickActions::make($owner));
     }
 }

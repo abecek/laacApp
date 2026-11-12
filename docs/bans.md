@@ -8,7 +8,7 @@ run as part of Players Online or character synchronization.
 
 The verified profile is `tfs` / `nekiro-1.5-8.6`. It implements `GameBanSourceInterface` and advertises
 `accounts.bans.manage`. Other profiles must implement and declare that contract explicitly. Account bans apply to
-every character on the account. IP bans, character name locks, automatic kicks, ban extensions, and public lists of
+every character on the account. IP bans, character name locks, ban extensions, and public lists of
 ban reasons are outside this integration.
 
 ## Setup
@@ -30,6 +30,7 @@ GAME_ACCOUNT_BANS_HISTORY_MAXIMUM_ROWS=10000
 GAME_ACCOUNT_BANS_STALE_AFTER_SECONDS=900
 GAME_ACCOUNT_BANS_PUBLIC_BADGE=true
 GAME_ACCOUNT_BANS_WRITES_ENABLED=true
+GAME_ACCOUNT_BANS_WRITE_MODE=bridge
 GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_ID=
 ```
 
@@ -50,7 +51,10 @@ The read connection needs `SELECT` on `account_bans`, `account_ban_history`, `ac
 The runtime connection selected by the existing
 game-account runtime configuration needs `SELECT` on `accounts`, `players`, and `account_bans`; `INSERT`, `UPDATE`,
 and `DELETE` on `account_bans`; and `INSERT` on `account_ban_history`. Use transactional InnoDB tables. No schema
-modifications or broad administrative grants are needed. Read and runtime connections must address the same
+modifications or broad administrative grants are needed **in direct mode**. Bridge mode instead needs the optional
+[source account runtime installer](../integrations/tfs/README.md#existing-installation-enable-account-bans-and-administrative-kick)
+and normal command-publishing grants; PHP does not execute the procedure or write ban tables in that mode.
+Read and runtime connections must address the same
 authoritative TFS database, not a lagging replica. Incorrect grants fail safely; an uncertain commit needs verification.
 
 `credentials_managed` controls password/email synchronization, not moderation. A verified active read-only credential
@@ -114,6 +118,7 @@ its private details without claiming ownership of that older independent portal 
 
 Detection is eventually consistent: external changes take effect on the next successful `game:sync:account-bans`
 (every five minutes by default when scheduling is enabled). The sync never issues or replays game-ban writes.
+This describes portal mirroring; optional TFS-side live enforcement runs independently at the bridge tick frequency.
 
 ## Owner-facing ban information
 
@@ -148,6 +153,8 @@ and `game.bans.view` permissions:
   It shows source, reason, issuer, recorded time, available source start, original planned expiry (LAAC), and actual
   end (TFS). TFS `expired_at` is an actual end/removal time, never presented as an original scheduled expiry.
   Exact matched LAAC/TFS records appear once. Failed, pending, review, shorten, and lift attempts are not new bans.
+  Confirmed LAAC operations retain the exact source start timestamp even before a TFS archive exists and after
+  lifting. Older records use matched source history when available; request creation time is never substituted.
 
 Both sections are read-only and appear only on the view page. Shortening/lifting changes and uncertain attempts
 remain in the operation journal. Historical observations are imported into `game_account_ban_history`, not fabricated
@@ -303,6 +310,10 @@ send API; LAAC does not claim that guarantee. Normal sync reruns do not produce 
 
 ## Failure and edge-case behavior
 
+Source-row-only recovery in this table applies to the direct writer. Bridge-backed requests additionally require
+their exact durable command receipt; a matching unrelated source row is never proof that the command committed.
+The regular bridge reconciler collects that proof. Runtime outcomes after a known commit are described separately below.
+
 | Situation | LAAC behavior |
 | --- | --- |
 | TFS explicitly rejects validation | No game/business changes; portal status and session generation remain unchanged. The journal records `failed` when intent was already prepared. |
@@ -343,32 +354,104 @@ explicit, audited operator repair; the normal UI cannot override them.
 
 With `GAME_ACCOUNT_BANS_PUBLIC_BADGE=true`, eligible public character profiles display the existing ban badge only
 for fresh, compatible, active local observations. Reasons and moderator details are never passed to the public DTO.
-The flag defaults off. Public visibility, search, rankings, and online membership do not change because of a ban.
+The flag defaults on. Public visibility and eligibility for search/rankings do not change because of a ban.
+Online membership reflects actual sessions after the independent online sync; the ban handler never fabricates it.
 
-An SQL ban blocks the account's **next TFS login**. It does not disconnect an already-online character; engine-native
-kick integration is outside scope. Permanent expiry is `0`; timed bans are active through the exact expiry second,
+An SQL-only ban blocks the account's **next TFS login**. Direct mode alone does not disconnect an already-online
+character. The optional bridge path below enforces it in the running engine. Permanent expiry is `0`;
+timed bans are active through the exact expiry second,
 matching Nekiro's `time > expires_at` expiration condition. All timestamps and admin date inputs use UTC. Keep LAAC
 and TFS clocks synchronized; a wrong clock changes expiry and freshness decisions.
 
-## TODO — engine-side online ban enforcement
+## Runtime enforcement and administrative kick
 
-The cross-context implementation plan is [10.2.7.4 — Online Session Enforcement](milestone-10-2-7-4-plan.md).
-It extends the existing command bus rather than introducing a second transport; the behavior below remains pending.
+`GAME_ACCOUNT_BANS_WRITE_MODE=bridge` is the default source-owned ban writer. Explicit `direct` retains the legacy
+synchronous SQL-only behavior. Unknown values fail closed; an unavailable bridge never falls back to direct SQL.
+All three existing admin actions and their permissions/ownership checks use the selected writer. Only the engine
+executes impose/shorten/lift source writes in bridge mode. Operator installation, source grants, Lua settings and
+activation commands are in the [bridge README](../integrations/tfs/README.md#existing-installation-enable-account-bans-and-administrative-kick).
+The transport is the existing command bus, not a new public game HTTP endpoint; no TFS core changes are required.
 
-Not implemented: disconnect characters already online when their account is banned through LAAC. A database write
-alone cannot invoke `Game` operations inside the running server. The TSQP status protocol is read-only and must
-not be repurposed into a remote administration channel.
+The transaction in `laac_bridge_account_action_v1` checks scope, immutable hash, TTL, linked account identity,
+protected account/character groups, exact expected ban fields and moderator. It commits the source change together
+with a command-linked execution row. Shortening preserves original details; lifting archives and deletes atomically.
+Replaying that command does not rewrite a ban, even if its original TTL has elapsed or the ban was subsequently lifted.
 
-- Add a TFS-side integration, potentially a Lua `GlobalEvent` that periodically checks active account bans and
-  removes online characters, or a narrowly authenticated engine command bridge if low-latency enforcement is needed.
-  A C++ change is not necessarily required; validate the Lua API and deployment approach for each supported profile.
-- Consult the latest authoritative active ban before disconnecting, so a stale event cannot kick a player after an
-  unban or rollback. Apply the action to every online character of the account and make repeated delivery harmless.
-- Trigger only after a confirmed game-ban commit; never before/inside an uncommitted cross-database workflow.
-- Bound polling/work, secure any bridge, and record acknowledgement/failure separately from the successful SQL ban.
-  Failure to kick must not be misreported as rejection of the committed ban.
-- Test concurrent unban, source outage, server restart, online-list churn, and protected staff behavior. Declare a
-  dedicated driver capability only when that profile truly implements and verifies it.
+For imposition, the receipt first reports `ban_committed=1`, `enforcement=pending`, with transport state `queued`.
+The LAAC progress consumer can finalize portal restrictions and the notification outbox at that point, while the
+runtime effect still awaits completion. This also allows a subsequent shorten/lift without waiting for a failed kick.
+The final source result records enforcement separately. See **Game Ban Operations → Game enforcement / Bridge command**
+and **Game Bridge Operations → Result**; ban state `completed` does not by itself prove every session was kicked.
+
+The Lua handler captures all current sessions of the account, including multiple characters/clones, with GUID,
+runtime ID, login timestamp and engine-instance identity. For each matching current session it rechecks the exact
+active source ban, obtains the character's own town temple, teleports, checks `player:save()`, then forces removal.
+It does not change town, vocation, inventory, experience or perform a death. It never reuses removed player userdata.
+An offline account is a harmless `already_offline` result. Shorten/lift do not teleport or disconnect players.
+
+| Runtime outcome | Behavior |
+| --- | --- |
+| Temple lookup/teleport or checked save fails | Keep the committed ban, still attempt kick, log bounded error codes and report `completed_with_warning`. A successful removal is not proof that custom logout hooks saved the temple position. |
+| Removal cannot be confirmed | Keep the command queued; retry only captured sessions. The portal ban remains effective. |
+| Exact ban is gone, expired or replaced before enforcement | Report `superseded`; do not kick on that obsolete command. A fresh source read decides portal state; mismatches require review rather than replaying a source write. |
+| Source recheck or snapshot read is unavailable | Retain queued work. An SQL read failure is not proof of unban or an offline account. |
+| Source commit is known but local publication fails | Retain its receipt; retry local publication without repeating source mutation. |
+| Session disappeared or a new login replaced it | Skip the new session and report `session_changed`. Never blindly kick a later login on an old command. |
+| Engine/script instance changed after capture | Report `runtime_interrupted`, retain evidence for operator review, and do not replay the old session effects. |
+| Envelope expires before source preparation | Reject without mutation. Expiry after a known ban commit does not undo that ban. |
+
+Source SQL and engine effects are not a single atomic transaction. An unrelated engine/operator write can still race
+the tiny interval between the last source recheck and forced removal; this PoC does not claim a distributed lock
+against native `/unban`. Custom logout hooks may change position/state after the checked save and must be tested
+on the actual server. Keep clocks synchronized and follow the bridge restore/drain procedure after database rollback.
+
+### External active bans
+
+TFS setting `enforce_external_bans=true` (the shipped default) performs bounded live-session checks after each bridge
+tick, using the same temple/save/disconnect helper. `external_ban_batch` defaults to 10 and is clamped 1–100.
+At a two-second tick,
+stable populations are normally revisited within approximately `ceil(online sessions / batch) * 2` seconds;
+this is not a latency guarantee under churn or a source outage. It also covers active bans on engine reconnect paths.
+The source ban must still be active; source account types/groups 4+ are protected. It never creates or rewrites bans.
+It operates independently of LAAC's five-minute snapshot schedule. That sync remains responsible for mirroring
+external bans, expiry, local projections and emails. Set the Lua option to false to disable this source-side check.
+
+### Manual administrative kick
+
+`GAME_CHARACTER_KICK_ENABLED=true` (default) exposes **Kick from game** under Actions on both the global
+**Users → Game Characters** grid and **Public Users → View → Game Characters**. It requires both `public.users.view`
+and `game.characters.kick`,
+a confirmation and a 1–255-character reason.
+It affects only the selected character's current captured sessions, without teleport, ban, portal status change or
+email. TFS verifies source owner/name/group again; super-admin is not a staff-target override. Global moderation
+can also target an imported character without a LAAC account link: LAAC reads the current source account identity
+through the profile contract, verifies the locked local target and records a nullable public-user association.
+The per-user action still rejects characters that no longer belong to that user.
+
+The shipped Lua settings `allow_ban_management`, `allow_character_kick` and `enforce_external_bans` are true.
+The master LAAC transport switch `GAME_BRIDGE_ENABLED` still defaults to false and must be enabled after source
+installation. Feature defaults do not bypass compatibility, heartbeat or permission checks. Updating templates does
+not overwrite an installation's existing `.env` or deployed Lua settings.
+
+`GAME_CHARACTER_KICK_TTL_SECONDS=30` is clamped 10–60; `GAME_CHARACTER_KICK_REQUESTS_PER_MINUTE=10` is clamped 1–60
+per admin. Duplicate pending kicks for the same local character are rejected. Neither grid displays technical
+kick-status/result/command columns. After an explicit request, a shared feedback component polls its source
+acknowledgement every two seconds while the listing stays open and shows a notification when it completes.
+TFS `already_offline` produces a clear **character is offline; no kick was needed** notification. A stale LAAC online
+snapshot never suppresses the action or substitutes for source confirmation. Source code safely handles an empty
+session snapshot without calling player removal. A later disconnect is not attempted by reusing a completed request.
+
+Feedback is limited to the submitting administrator's scoped kick commands (at most ten tracked requests).
+Normal table rendering does not access TFS. Browser polling stops 15 seconds after command expiry if still uncertain,
+with a verification warning rather than an invented offline/success result. Scheduler reconciliation and durable
+audit continue independently after navigation or timeout. Admin/reason/source IDs and the exact result remain in
+`game_character_kick_operations` and the bridge journal.
+`already_offline`/`session_changed` are skipped outcomes, not claims of a new disconnection; `expired` and `review`
+remain distinct. Missing/unknown receipts keep the reservation until verified; do not delete an uncertain record to retry.
+`game_character_kick_operations` retains source IDs, admin/user/character association, reason and source command ID.
+
+Guild changes, deletion scheduling/cancellation and ordinary profile/account actions never call this disconnect helper.
+Live guild changes and final character-purge runtime integration remain separate work. IP bans remain a future feature.
 
 Automated coverage includes orchestration/ACL/Livewire regressions, expiry-boundary unit tests, and the actual Nekiro
 SQL adapter. The SQL adapter tests use in-memory SQLite by default. An optional local MariaDB run creates and drops

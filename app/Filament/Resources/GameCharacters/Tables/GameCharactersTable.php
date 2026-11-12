@@ -37,15 +37,16 @@ final class GameCharactersTable
                 ->url(fn (GameCharacter $record): ?string => $record->public_user_id !== null
                     && PublicUserResource::canAccess()
                     ? PublicUserResource::getUrl('view', ['record' => $record->public_user_id]) : null),
-        ])->pushFilters(GameCharacterFilters::make());
+        ], CharacterKickActions::make())->pushFilters(GameCharacterFilters::make());
     }
 
     /**
      * Share character columns and authorized actions, allowing caller-specific columns immediately after level.
      *
      * @param  list<Column>  $afterLevelColumns
+     * @param  list<Action>  $extraActions
      */
-    public static function configure(Table $table, array $afterLevelColumns = []): Table
+    public static function configure(Table $table, array $afterLevelColumns = [], array $extraActions = []): Table
     {
         return $table->modifyQueryUsing(
             fn (Builder $query): Builder => $query->with(['deletionRequest', 'profileImages'])
@@ -80,6 +81,7 @@ final class GameCharactersTable
             ])->filters([TernaryFilter::make('deletion_pending')->label('Pending deletion')])
             ->recordActions([
                 ActionGroup::make([
+                    ...$extraActions,
                     ...CharacterImageActions::make(),
                     Action::make('cancelDeletion')->label('Cancel deletion')->color('warning')->requiresConfirmation()
                         ->visible(fn (GameCharacter $record): bool => $record->deletion_pending
@@ -95,7 +97,8 @@ final class GameCharactersTable
                                 ->color($cancelled ? 'success' : 'warning')->send();
                         }),
                 ])->label('Actions')->icon('heroicon-m-chevron-down')->button()->color('gray'),
-            ])->description('Deletion cancellation is source-verified; purge cannot be cancelled once it begins.')
+            ])->contentFooter(view('filament.tables.character-kick-feedback'))
+            ->description('Deletion cancellation is source-verified; purge cannot be cancelled once it begins.')
             ->recordUrl(null)->defaultSort('name')->paginated([10, 25, 50]);
     }
 

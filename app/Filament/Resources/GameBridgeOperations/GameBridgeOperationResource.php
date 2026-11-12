@@ -13,6 +13,7 @@ use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use UnitEnum;
@@ -37,6 +38,7 @@ final class GameBridgeOperationResource extends Resource
                 ->tooltip(fn (GameBridgeOperation $record): ?string => $record->last_error),
             JsonDataColumn::make('payload')->label('Data')
                 ->state(fn (GameBridgeOperation $record): string => $record->payload),
+            JsonDataColumn::make('result_payload')->label('Result'),
             TextColumn::make('created_at')->dateTime('Y-m-d H:i')->timezone('UTC'),
             TextColumn::make('finalized_at')->dateTime('Y-m-d H:i')->timezone('UTC'),
         ])->filters([SelectFilter::make('state')->options(['prepared' => 'Prepared', 'queued' => 'Queued',
@@ -48,6 +50,23 @@ final class GameBridgeOperationResource extends Resource
     public static function canViewAny(): bool
     {
         return app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::SystemStatusView);
+    }
+
+    /**
+     * Ban envelopes contain private reasons; technical status permission must not disclose moderation data.
+     *
+     * @return Builder<GameBridgeOperation>
+     *
+     * @throws QueryException If the current administrator's permissions cannot be read.
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        $query = GameBridgeOperation::query();
+        if (! app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::GameBansView)) {
+            $query->whereNotIn('operation', ['account.ban.impose.v1', 'account.ban.shorten.v1', 'account.ban.lift.v1']);
+        }
+
+        return $query;
     }
 
     public static function canCreate(): bool

@@ -28,12 +28,6 @@ final readonly class GuildLifecycleSnapshotData
      */
     public function member(string $id): ?array
     {
-        foreach ($this->members as $member) {
-            if ($member['id'] === $id) {
-                return $member;
-            }
-        }
-
-        return null;
+        return array_find($this->members, fn ($member) => $member['id'] === $id);
     }
 }

@@ -48,7 +48,8 @@ The current application includes:
   resend, and revocation;
 - a private game-account dashboard showing link status and owned characters from local projections;
 - [game-account bans](docs/bans.md), with independent synchronization, external-ban enforcement, admin moderation,
-  private owner-facing ban details, and uncertain-write recovery;
+  private owner-facing ban details, and uncertain-write recovery; optional TFS bridge handlers enforce new bans
+  with town-temple relocation and kick, alongside separately authorized per-character administrative kick;
 - atomic bulk character synchronization and dry-run preview for the verified Nekiro profile, publishing a local
   read model independently of account reconstruction or LAAC ownership;
 - localized, rate-limited character search, public profiles, and capped level/skill highscores with vocation filters;

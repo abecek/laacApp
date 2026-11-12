@@ -76,8 +76,8 @@ email activation completed during the ban. Unknown commits are
 reconciled without replaying game writes. See [Game Account Bans](bans.md) for setup and failure behavior.
 
 Verified linked external bans are mirrored too, preserving older portal restrictions. Affected owners can authenticate
-only into a private ban-information view. Engine-side kicking of already-online characters remains an explicit
-[integration TODO](bans.md#todo--engine-side-online-ban-enforcement), not a property of the SQL ban workflow.
+only into a private ban-information view. Optional engine-side enforcement is described under
+[runtime bans](bans.md#runtime-enforcement-and-administrative-kick); SQL-only mode does not kick sessions.
 
 Ban impositions, shortenings, and early lifts use a durable private email outbox and queued delivery, including first observations
 of linked external bans. Repeated synchronization does not repeat notices; ordinary expiry sends no mail.
@@ -132,14 +132,16 @@ leader ban, permission-controlled admin intervention and cancellable delayed dis
 snapshots archive externally deleted guilds without discarding audit or uncertain commands. See
 [leadership and dissolution](guild-leadership-and-deletion.md) for requirements, source installation and recovery.
 
-### Planned 10.2.7.4 — Online Session Enforcement
+### 10.2.7.4 — Ban Runtime and Administrative Kick PoC
 
-Extend the generic bridge with profile-owned Lua session handling and login gates for account bans, character
-deletion and guild mutations. Prefer controlled save/disconnect/relogin over unsafe writes to online-player SQL
-state. Dissolution should not depend on finding a naturally empty guild. Password changes retain active sessions;
-logout must not restore the previous password. No core patch or second queue is assumed. See the
-[implementation plan](milestone-10-2-7-4-plan.md) for phases, failure semantics, versioning and mandatory engine tests.
-This is planned work; existing offline restrictions still apply until compatible handlers are implemented/deployed.
+Optional source-owned handlers execute ban imposition/shortening/lifting. New bans relocate online account sessions
+to their own town temple and disconnect them; a separate permission-controlled character kick on Public User detail
+has no teleport or ban effect. Durable command receipts distinguish source commit from runtime enforcement;
+bounded source reconciliation can also enforce external active bans. Legacy direct writes remain explicit, with no
+automatic fallback. See [runtime bans](bans.md#runtime-enforcement-and-administrative-kick) and
+[operator installation](../integrations/tfs/README.md#existing-installation-enable-account-bans-and-administrative-kick).
+Guild runtime synchronization without disconnection and final character-purge integration are deferred.
+The operator must install/enable SQL/Lua and complete live-server acceptance before enabling the enhanced path.
 
 ## Future Infrastructure Research — Object Storage
 

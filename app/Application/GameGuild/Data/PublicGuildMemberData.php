@@ -6,6 +6,7 @@ namespace App\Application\GameGuild\Data;
 
 final readonly class PublicGuildMemberData
 {
+    /** @SuppressWarnings("PHPMD.BooleanArgumentFlag") Projection flags carry data, not behavior switches. */
     public function __construct(
         public string $name,
         public int $level,

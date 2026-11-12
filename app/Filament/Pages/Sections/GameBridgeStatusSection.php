@@ -43,6 +43,9 @@ final class GameBridgeStatusSection
         ])->schema([
             Text::make('Bridge: '.($enabled ? 'Enabled' : 'Disabled'))
                 ->badge()->color($enabled ? 'success' : 'danger'),
+            Text::make('Ban writer: '.(string) config('game-account-bans.write_mode', 'bridge')),
+            Text::make('Administrative character kick: '
+                .(config('game-bridge.character_kick_enabled') === true ? 'Enabled' : 'Disabled')),
             Text::make($page->bridgeDiagnostic['description'] ?? ($enabled
                 ? 'Not probed; source tables and Lua are required.'
                 : 'Game bridge is disabled. Set GAME_BRIDGE_ENABLED=true and refresh the configuration cache.')),

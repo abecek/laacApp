@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Application\GameBan\FinalizeGameBanCommand;
 use App\Application\GameBridge\FinalizeGameBridgePing;
 use App\Application\GameBridge\GameBridgeConsumers;
+use App\Application\GameCharacter\FinalizeGameCharacterKick;
 use App\Application\GameDriver\Contracts\GameCharacterProjectionWriterInterface;
 use App\Application\GameDriver\Contracts\GameOnlineProjectionWriterInterface;
 use App\Application\GameDriver\GameDriverRegistry;
@@ -18,6 +20,7 @@ use App\Infrastructure\GameDriver\DatabaseGameOnlineProjectionWriter;
 use Illuminate\Support\ServiceProvider;
 use LogicException;
 
+/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") The composition root explicitly wires business consumers. */
 class GameDriverServiceProvider extends ServiceProvider
 {
     /** Register the stable core extension points before discovered driver packages boot. */
@@ -44,6 +47,10 @@ class GameDriverServiceProvider extends ServiceProvider
     public function boot(GameBridgeConsumers $consumers): void
     {
         $consumers->register('bridge.ping.v1', FinalizeGameBridgePing::class);
+        $consumers->register('character.kick.v1', FinalizeGameCharacterKick::class);
+        foreach (['impose', 'shorten', 'lift'] as $action) {
+            $consumers->register('account.ban.'.$action.'.v1', FinalizeGameBanCommand::class);
+        }
         $consumers->register('guild.join.v1', FinalizeGuildAdmission::class);
         foreach (['guild.leadership.v1', 'guild.dissolve.v1', 'guild.lifecycle.admin.v1'] as $operation) {
             $consumers->register($operation, FinalizeGuildLifecycle::class);

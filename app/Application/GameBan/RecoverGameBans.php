@@ -33,6 +33,9 @@ final readonly class RecoverGameBans
         $operations = GameAccountBanOperation::query()->where($scope)->where('state', 'pending')
             ->orderBy('id')->limit(100)->get();
         foreach ($operations as $operation) {
+            if ($operation->bridge_operation_id !== null) {
+                continue; // Only the command receipt proves our write; an identical external ban is not that proof.
+            }
             $this->verify($source, $operation);
         }
 

@@ -1033,6 +1033,45 @@ class GameAccountBansTest extends TestCase
         $this->assertSame(1, $this->driver->writes);
     }
 
+    public function test_local_ban_start_is_available_before_source_history_and_survives_lifting(): void
+    {
+        $this->impose();
+        $startedAt = $this->driver->bans['42']->bannedAt;
+        $this->assertDatabaseCount('game_account_ban_history', 0);
+        $entry = app(ListGameBanHistory::class)->forUser($this->user->id)->sole();
+        $this->assertSame($startedAt, $entry->getAttribute('banned_at'));
+        $this->assertNull($entry->getAttribute('ended_at'));
+
+        $this->manageBan(GameBanAction::Lift, null, $this->driver->bans['42']->fingerprint());
+
+        $this->assertDatabaseCount('game_account_ban_controls', 0);
+        $entry = app(ListGameBanHistory::class)->forUser($this->user->id)->sole();
+        $this->assertSame($startedAt, $entry->getAttribute('banned_at'));
+    }
+
+    public function test_ban_start_migration_recovers_existing_active_and_archived_bans(): void
+    {
+        $this->impose();
+        $firstBan = $this->driver->bans['42'];
+        $firstOperation = GameAccountBanOperation::query()->sole();
+        $this->manageBan(GameBanAction::Lift, null, $firstBan->fingerprint());
+        $this->driver->history = [new GameBanHistoryRecord('1', $firstBan, now()->timestamp)];
+        $this->sync();
+        $this->travel(1)->minutes();
+        $this->impose();
+        $secondBan = $this->driver->bans['42'];
+        $secondOperation = GameAccountBanOperation::query()->latest('id')->firstOrFail();
+
+        $migration = require database_path(
+            'migrations/2026_11_16_000002_add_banned_at_to_game_account_ban_operations.php',
+        );
+        $migration->down();
+        $migration->up();
+
+        $this->assertSame($firstBan->bannedAt, $firstOperation->refresh()->banned_at);
+        $this->assertSame($secondBan->bannedAt, $secondOperation->refresh()->banned_at);
+    }
+
     public function test_imported_history_is_append_only_deduplicated_and_silent(): void
     {
         $row = new GameBanHistoryRecord('1', new GameBanRecord('42', 'Historical',

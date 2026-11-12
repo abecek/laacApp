@@ -43,7 +43,8 @@ source cleanup, deduplicates correlated local bans, and does not send historical
 
 The Nekiro profile implements core `GameBanSourceInterface` and advertises `accounts.bans.manage`. Its
 `NekiroAccountBans` adapter independently reads `account_bans`, verifies account identity and staff boundaries,
-and writes ban changes transactionally through the configured runtime connection. SQL failures are translated to
+and supports transactional direct writes through the configured runtime connection when legacy `direct` mode is
+explicitly selected. SQL failures are translated to
 `GameBanSourceFailureException`: a failed confirmation must never be interpreted as proof of rollback. Tutors and senior
 tutors remain normal targets; protected account types/character groups are rejected. Other profiles must explicitly
 implement the contract and declare the capability. See [Game Account Bans](../../../docs/bans.md) for schema,
@@ -62,9 +63,14 @@ representation, then implement synchronization and dedicated admin impose/lift a
 An IP can be shared by unrelated users, so an IP ban must not automatically set their LAAC account status to `Banned`.
 IP bans are not currently supported.
 
-TODO: implement profile-verified engine-side kicking of already-online banned accounts, through a suitable TFS-side
-Lua event or authenticated command bridge. SQL account bans alone do not disconnect players. See the
-[online enforcement TODO](../../../docs/bans.md#todo--engine-side-online-ban-enforcement) for safety requirements.
+Bridge-backed ban writes are the default (`GAME_ACCOUNT_BANS_WRITE_MODE=bridge`). The profile's
+`006_account_runtime.sql` and `account_runtime.lua` supply guarded ban changes, town-temple relocation and online
+session removal, plus a separate administrative character kick without teleport or ban. Shipped Lua flags
+`allow_ban_management`, `allow_character_kick` and `enforce_external_bans` are true; the LAAC kick feature also defaults
+to enabled. Install the source integration and enable the separate master `GAME_BRIDGE_ENABLED` switch before using
+command-based actions. Direct SQL alone does not disconnect players. See
+[runtime bans](../../../docs/bans.md#runtime-enforcement-and-administrative-kick) and
+[source installation](../../../integrations/tfs/README.md#existing-installation-enable-account-bans-and-administrative-kick).
 
 This package is the official TFS integration for LAAC. It intentionally depends on the complete LAAC application and
 implements contracts owned by LAAC core; it is not a standalone database abstraction library.

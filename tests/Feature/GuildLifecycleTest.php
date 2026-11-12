@@ -54,7 +54,8 @@ class GuildLifecycleTest extends TestCase
         parent::setUp();
         $this->freezeTime();
         config()->set(['game-driver.driver' => 'guild-test', 'game-driver.profile' => 'test',
-            'game-bridge.enabled' => true, 'game-guilds.lifecycle_enabled' => true]);
+            'game-bridge.enabled' => true, 'game-guilds.lifecycle_enabled' => true,
+            'game-guilds.deletion_delay_hours' => 24]);
         $this->driver = new FakeGuildDriver;
         $this->driver->bridge = $this->bridge = new FakeGameBridgeTransport;
         $this->driver->characterRoles = ['42' => 'leader', '43' => 'vice_leader', '99' => 'member'];

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Application\GameBridge;
 
+use App\Application\GameBridge\Contracts\GameBridgeProgressConsumerInterface;
 use App\Application\GameBridge\Data\GameBridgeCommandData;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Models\GameBridge\GameBridgeOperation;
+use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use JsonException;
@@ -39,9 +41,7 @@ final readonly class ReconcileGameBridgeOperation
             if ($operation->finalized_at !== null) {
                 return;
             }
-            if (in_array($operation->state, ['applied', 'rejected'], true)) {
-                $this->consumers->resolve($operation->operation)->consume($operation);
-            }
+            $this->publishResult($operation);
         } catch (Throwable $exception) {
             report($exception);
             $operation->refresh();
@@ -51,6 +51,29 @@ final readonly class ReconcileGameBridgeOperation
             $operation->update(['checked_at' => now(),
                 'state' => in_array($operation->state, ['applied', 'rejected'], true) ? $operation->state : 'unknown',
                 'last_error' => 'Operation requires reconciliation; no new command will be created.']);
+        }
+    }
+
+    /**
+     * Progress consumption is opt-in; existing terminal-only consumers retain their original contract.
+     *
+     * @throws GameBridgeException If no version-compatible application consumer is installed.
+     * @throws BindingResolutionException If the registered consumer cannot be constructed.
+     * @throws QueryException If business progress/results cannot be persisted.
+     * @throws Throwable If the registered business consumer fails; run() handles and reports this failure.
+     */
+    private function publishResult(GameBridgeOperation $operation): void
+    {
+        if (in_array($operation->state, ['applied', 'rejected'], true)) {
+            $this->consumers->resolve($operation->operation)->consume($operation);
+
+            return;
+        }
+        if ($operation->state === 'queued' && ! empty($operation->result_payload)) {
+            $consumer = $this->consumers->resolve($operation->operation);
+            if ($consumer instanceof GameBridgeProgressConsumerInterface) {
+                $consumer->consumeProgress($operation);
+            }
         }
     }
 

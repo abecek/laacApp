@@ -6,6 +6,7 @@ namespace App\Application\GameBan;
 
 use App\Application\GameDriver\GameDriverConfiguration;
 use Illuminate\Contracts\Config\Repository;
+use InvalidArgumentException;
 
 final readonly class GameBanConfiguration
 {
@@ -24,6 +25,17 @@ final readonly class GameBanConfiguration
     public function syncEnabled(): bool
     {
         return $this->config->get('game-account-bans.sync_enabled') === true;
+    }
+
+    /** @throws InvalidArgumentException If selecting an unknown writer could silently bypass bridge enforcement. */
+    public function bridgeWrites(): bool
+    {
+        $mode = $this->config->get('game-account-bans.write_mode', 'bridge');
+        if (! in_array($mode, ['direct', 'bridge'], true)) {
+            throw new InvalidArgumentException('Game ban write mode must be direct or bridge.');
+        }
+
+        return $mode === 'bridge';
     }
 
     public function writesEnabled(): bool

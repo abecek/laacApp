@@ -52,6 +52,11 @@ class AdminPermissionSeeder extends Seeder
                 'description' => 'Allows audited removal of user-uploaded character avatars and backgrounds.',
             ],
             [
+                'key' => AdminPermissionKey::GameCharactersKick->value,
+                'name' => 'Kick game characters',
+                'description' => 'Disconnect an eligible game character through the game bridge.',
+            ],
+            [
                 'key' => AdminPermissionKey::GameCharactersDeletionCancel->value,
                 'name' => 'Cancel pending character deletion',
                 'description' => 'Allows source-verified cancellation before a permanent character purge begins.',

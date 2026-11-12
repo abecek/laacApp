@@ -66,7 +66,8 @@ class CharacterDeletionTest extends TestCase
         $this->travelTo(now()->startOfSecond());
         Notification::fake();
         config()->set(['game-driver.driver' => 'tfs', 'game-driver.profile' => 'deletion-test',
-            'game-character-deletion.enabled' => true, 'game-account.runtime_connection_name' => 'deletion_test',
+            'game-character-deletion.enabled' => true, 'game-character-deletion.delay_hours' => 168,
+            'game-account.runtime_connection_name' => 'deletion_test',
             'game-account.enabled' => false, 'tfs-character-creation.database_templates' => [],
             'database.connections.deletion_test' => ['driver' => 'sqlite', 'database' => ':memory:',
                 'foreign_key_constraints' => true]]);

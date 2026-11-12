@@ -27,6 +27,9 @@ final class GameBanHistoryEntry extends Model
 
     protected function casts(): array
     {
-        return ['created_at' => 'datetime', 'after_expires_at' => 'integer', 'ended_at' => 'integer'];
+        return [
+            'created_at' => 'datetime', 'after_expires_at' => 'integer',
+            'banned_at' => 'integer', 'ended_at' => 'integer',
+        ];
     }
 }

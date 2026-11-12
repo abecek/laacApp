@@ -21,6 +21,7 @@ Create that directory and copy these files there (repository paths below are rel
 | `integrations/tfs/sql/003_ping.sql` | `data/laac-bridge/sql/003_ping.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/004_guild_member_change.sql` | `data/laac-bridge/sql/004_guild_member_change.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/005_guild_lifecycle.sql` | `data/laac-bridge/sql/005_guild_lifecycle.sql` |
+| `integrations/tfs/nekiro-1.5-8.6/sql/006_account_runtime.sql` | `data/laac-bridge/sql/006_account_runtime.sql` |
 
 On the game host, start in the **TFS root directory**, then run the files in order from the SQL directory.
 Replace `GAME_DB_HOST`, `INSTALLER` and `GAME_DB_NAME` with actual values. Always explicitly select the
@@ -34,6 +35,7 @@ mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 003_ping.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 004_guild_member_change.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 005_guild_lifecycle.sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 006_account_runtime.sql
 ```
 
 The procedure scripts create versioned handlers and deliberately do not drop existing ones. Do not overwrite a
@@ -66,12 +68,19 @@ Inside your TFS directory create `data/laac-bridge/`. Copy:
 | `lua/guild_join.lua` | `data/laac-bridge/guild_join.lua` |
 | `lua/guild_member_change.lua` | `data/laac-bridge/guild_member_change.lua` |
 | `lua/guild_lifecycle.lua` | `data/laac-bridge/guild_lifecycle.lua` |
+| `lua/account_runtime.lua` | `data/laac-bridge/account_runtime.lua` |
 | `lua/bridge-settings.lua` | `data/laac-bridge/bridge-settings.lua` |
+| `lua/bootstrap.lua` | `data/laac-bridge/bootstrap.lua` |
 | `lua/laac_bridge.lua` | `data/globalevents/scripts/laac_bridge.lua` |
 
 Set `server` and `profile` in `bridge-settings.lua` to match LAAC (`primary`, `nekiro-1.5-8.6` by default).
 Copy this file without renaming it. It contains no database credentials. For an older installation, replace the
 entry script with the current `laac_bridge.lua` and move your existing `config.lua` values to `bridge-settings.lua`.
+Copy `bootstrap.lua` alongside the modules before loading the updated entry script. The GlobalEvent adapter delegates
+to it; settings, module initialization and periodic work are maintained in the bootstrap. Its explicit module list
+keeps `online.lua` before guild handlers. Adding modules does not require editing the GlobalEvent adapter, but still
+requires copying the files and reloading GlobalEvents/restarting TFS. Successful file loads are printed to the console
+with `[bridge][LAAC bridge][INFO] Loaded: <path>`; no settings contents are printed and ticks do not repeat these logs.
 `batch` defaults to 10 and is bounded to 1–100. Register once in `data/globalevents/globalevents.xml`:
 
 ```xml
@@ -84,6 +93,15 @@ Load `online.lua` before the guild handlers; it centralizes the live GUID/guild 
 `allow_admin_guild_ops` explicitly before granting the `guild.lifecycle.admin.v1` capability to LAAC administrators.
 
 ## 3. Enable LAAC
+
+Account runtime handlers require the source installation and grants documented in
+[account runtime installation](../README.md#existing-installation-enable-account-bans-and-administrative-kick).
+The shipped `allow_ban_management`, `allow_character_kick` and `enforce_external_bans` settings default to true.
+Install `006` before loading the consumer; the flags alone do not replace procedure/table compatibility checks.
+They advertise `account.ban.impose.v1`, `account.ban.shorten.v1`, `account.ban.lift.v1` and `character.kick.v1`
+only when enabled and compatible. Runtime bans use engine memory, not the possibly stale online projection.
+LAAC defaults to bridge-backed ban writes and enabled administrative kick. The master `GAME_BRIDGE_ENABLED` flag
+still defaults to false until the operator installs/enables the transport; it is independent of those feature defaults.
 
 Run local migrations, then configure:
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Support\GameDriver;
 
+use App\Application\GameBridge\Contracts\GameBridgeProviderInterface;
+use App\Application\GameBridge\Contracts\GameBridgeTransportInterface;
 use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface;
 use App\Application\GameDriver\Data\GameSchemaValidationResultData;
 use App\Domain\GameBan\Contracts\GameBanSourceInterface;
@@ -11,21 +13,23 @@ use App\Domain\GameBan\GameBanConflictException;
 use App\Domain\GameBan\GameBanHistoryRecord;
 use App\Domain\GameBan\GameBanIdentity;
 use App\Domain\GameBan\GameBanRecord;
+use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverDescriptor;
 use Closure;
 use RuntimeException;
 
-final class FakeGameBanDriver implements GameBanSourceInterface, GameDriverInterface, GameDriverSchemaInspectorInterface
+final class FakeGameBanDriver implements
+    GameBanSourceInterface,
+    GameBridgeProviderInterface,
+    GameDriverInterface,
+    GameDriverSchemaInspectorInterface
 {
+    public ?GameBridgeTransportInterface $bridge = null;
+
     /** @var list<GameBanHistoryRecord> */
     public array $history = [];
-
-    public function readAccountBanHistory(int $limit): array
-    {
-        return array_slice($this->history, 0, $limit + 1);
-    }
 
     /** @var array<int|string, GameBanRecord> */
     public array $bans = [];
@@ -41,6 +45,17 @@ final class FakeGameBanDriver implements GameBanSourceInterface, GameDriverInter
     public int $writes = 0;
 
     public ?Closure $afterWrite = null;
+
+    /** @throws GameBridgeException If no test transport was supplied. */
+    public function bridgeTransport(): GameBridgeTransportInterface
+    {
+        return $this->bridge ?? throw new GameBridgeException('No test bridge installed.');
+    }
+
+    public function readAccountBanHistory(int $limit): array
+    {
+        return array_slice($this->history, 0, $limit + 1);
+    }
 
     public function descriptor(): GameDriverDescriptor
     {

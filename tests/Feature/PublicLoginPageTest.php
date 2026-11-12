@@ -191,6 +191,7 @@ class PublicLoginPageTest extends TestCase
 
     public function test_user_with_outdated_required_agreements_cannot_create_login_session(): void
     {
+        $this->freezeTime();
         $this->seed(AgreementSeeder::class);
         $oldServerRulesVersion = Agreement::query()
             ->where('key', AgreementKey::SERVER_RULES)
@@ -335,7 +336,8 @@ class PublicLoginPageTest extends TestCase
 
         $this->get(route('account.dashboard'))
             ->assertRedirect(route('login.show'))
-            ->assertSessionHas('error', 'Your account is suspended. Please contact support if you believe this is a mistake.');
+            ->assertSessionHas('error',
+                'Your account is suspended. Please contact support if you believe this is a mistake.');
 
         $this->assertGuest();
     }

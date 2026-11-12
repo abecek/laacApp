@@ -42,9 +42,13 @@ final readonly class AuthorizeGuildMemberChange
      * @throws GameDriverOperationException If current source roles cannot be resolved.
      * @throws QueryException If ownership, lifecycle or membership metadata cannot be read.
      */
-    public function check(User $user, GameGuild $guild, int $targetId, GuildMemberAction $action,
-        ?int $actorId): GuildMemberChangeData
-    {
+    public function check(
+        User $user,
+        GameGuild $guild,
+        int $targetId,
+        GuildMemberAction $action,
+        ?int $actorId
+    ): GuildMemberChangeData {
         $options = $this->options($user, $guild, $targetId, $action);
         $selectedId = $action === GuildMemberAction::Leave ? $targetId : $actorId;
         $selected = $options['characters']->firstWhere('id', $selectedId);

@@ -32,6 +32,7 @@ enum AdminPermissionKey: string
     case GameCharactersVisibilityManage = 'game.characters.visibility.manage';
     case GameCharactersDeletionCancel = 'game.characters.deletion.cancel';
     case GameCharactersImagesManage = 'game.characters.images.manage';
+    case GameCharactersKick = 'game.characters.kick';
     case GameBansImpose = 'game.bans.impose';
     case GameBansManage = 'game.bans.manage';
     case PublicUsersRecoveryKeyChangesStop = 'public.users.recovery_key_changes.stop';

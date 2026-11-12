@@ -28,6 +28,11 @@ final class FakeGameBridgeTransport implements GameBridgeTransportInterface
 
     public int $sends = 0;
 
+    public string $profile = 'test';
+
+    /** @var list<string> */
+    public array $unsupportedOperations = [];
+
     /** @throws GameBridgeException If the test simulates a lost delivery response after recording the command. */
     public function send(GameBridgeCommandData $command): void
     {
@@ -64,9 +69,13 @@ final class FakeGameBridgeTransport implements GameBridgeTransportInterface
     /** @return array{profile: string, protocol: int, capabilities: list<string>, checkedAt: int} */
     public function status(string $server): array
     {
-        return ['profile' => 'test', 'protocol' => 1, 'capabilities' => ['guild.join.v1', 'bridge.ping.v1',
+        $capabilities = ['guild.join.v1', 'bridge.ping.v1',
+            'account.ban.impose.v1', 'account.ban.shorten.v1', 'account.ban.lift.v1', 'character.kick.v1',
             'guild.leave.v1', 'guild.kick.v1', 'guild.rank.change.v1', 'guild.leadership.v1',
-            'guild.dissolve.v1', 'guild.lifecycle.admin.v1'],
+            'guild.dissolve.v1', 'guild.lifecycle.admin.v1'];
+
+        return ['profile' => $this->profile, 'protocol' => 1,
+            'capabilities' => array_values(array_diff($capabilities, $this->unsupportedOperations)),
             'checkedAt' => time() - ($this->stale ? 1000 : 0)];
     }
 }

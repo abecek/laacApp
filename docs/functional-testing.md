@@ -809,6 +809,40 @@ once because plaintext is required only to verify the pending one-way hash and d
 
 ## Ban notification delivery
 
+### Runtime bans and administrative kick
+
+Use disposable linked accounts and install the SQL/Lua account runtime handler using the bridge README. Enable
+the enhanced writer and source settings explicitly; keep Scheduler running. Record source IDs before testing.
+
+1. Impose a timed ban on an online ordinary account (also test permanent). Every online session on that account
+   moves to its own town temple, saves and disconnects. Check unchanged inventory/XP, blocked reconnect, confirmed
+   source ban, restricted portal view and one email. An unrelated account must stay online.
+2. Repeat with an offline account: no teleport is attempted and the receipt says `already_offline`. Test tutors
+   and senior tutors as ordinary players. A protected staff account/character must be rejected without a write.
+3. Shorten and lift through admin. Both wait for TFS confirmation, preserve the existing outbox rules and do not
+   themselves teleport/kick anyone. Repeat sync/reconciliation: no repeated business write, mail or session effect.
+4. Stop the consumer or remove the specific capability: a new enhanced request must fail preflight without SQL
+   fallback. Stop it after publication: queued/unknown work stays durable, not a fabricated success or rollback.
+5. Use a test-only missing/invalid temple or failed save: the ban remains effective, kick is still attempted and
+   **Game enforcement / Result** reports a warning. Verify custom logout hooks do not move the saved character back.
+6. Delay a committed ban's runtime enforcement, then lift/replace/expire it before retry: the obsolete command
+   must not kick. Force a lost final acknowledgement or reload: old captured sessions must not affect a later login.
+   Inspect `session_changed`/`runtime_interrupted` instead of assuming a new disconnect occurred.
+7. As an authorized admin, use Actions → Kick from game on both Public User → Game Characters and the global
+   Users → Game Characters grid. Require a reason;
+   only the selected character disconnects, without teleport, new ban or email. Already offline is a skipped result.
+   Verify neither table has Last kick / Kick result / Kick command columns. An offline target keeps the action and
+   produces a clear offline notification after source confirmation. Test a stale LAAC online snapshot: it must not
+   determine the result. Test an imported unlinked character through the global grid. Confirm another admin cannot
+   poll the request's private feedback, and a timeout produces a warning instead of offline/success. The action
+   remains hidden when disabled/protected and is denied without its permission.
+8. With external enforcement enabled, impose an active source ban outside LAAC on an online ordinary account:
+   bounded source checks relocate/kick it independently of the five-minute sync. Remove/expire the source ban before
+   its check: no obsolete kick. Test engine reconnect behavior and account clones if supported by the installation.
+
+Automated procedure tests use only fresh randomly named databases; Lua mock tests cannot certify real map temples,
+custom logout hooks, engine reconnect behavior or gameplay save semantics. Complete these live checks before production.
+
 ### Historical ban import
 
 Run `game:sync:account-bans --dry-run`, then a real sync against a disposable TFS history fixture. Confirm archived

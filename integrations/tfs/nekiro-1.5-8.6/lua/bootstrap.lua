@@ -1,0 +1,44 @@
+-- Profile-owned composition root. Keep module paths explicit; never load files named by command payloads.
+local directory = 'data/laac-bridge/'
+
+-- Log successful initialization, not merely an attempted read. Native loader errors retain their file/line details.
+local function loadFile(filename, initialize)
+    local path = directory .. filename
+    local exported = dofile(path)
+    if initialize then initialize(exported) end
+    print('[bridge][LAAC bridge][INFO] Loaded: ' .. path)
+    return exported
+end
+
+local config = loadFile('bridge-settings.lua')
+local Bridge = loadFile('bridge.lua')
+local modules = {
+    'online.lua',
+    'ping.lua',
+    'guild_join.lua',
+    'guild_member_change.lua',
+    'guild_lifecycle.lua',
+    'account_runtime.lua',
+}
+
+for _, filename in ipairs(modules) do
+    loadFile(filename, function(register)
+        assert(type(register) == 'function', 'Invalid LAAC bridge module: ' .. filename)
+        register(Bridge, config)
+    end)
+end
+
+local runtime = {}
+
+-- GlobalEvent delegates here so its entry script stays unchanged when profile modules or tick work evolve.
+function runtime.run()
+    Bridge.run(config)
+    if Bridge.enforceAccountBans then
+        local ok = pcall(Bridge.enforceAccountBans)
+        if not ok then Bridge.logError(nil, 'account.runtime.v1', 'ban_enforcement_exception') end
+    end
+    return true
+end
+
+print('[bridge][LAAC bridge][INFO] Bootstrap ready: ' .. directory .. 'bootstrap.lua')
+return runtime

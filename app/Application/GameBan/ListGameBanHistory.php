@@ -29,7 +29,10 @@ final readonly class ListGameBanHistory
         $local = GameAccountBanOperation::query()->where($scope)->where('user_id', $userId)
             ->where('action', GameBanAction::Impose)->where('state', 'completed')
             ->selectRaw("id, user_id, id AS operation_id, created_at, after_expires_at, change_reason,
-                admin_display_name, 'LAAC' AS source")->selectSub($ended, 'ended_at')->selectSub($started, 'banned_at');
+                admin_display_name, 'LAAC' AS source")
+            ->selectSub($ended, 'ended_at')
+            ->selectRaw('COALESCE(game_account_ban_operations.banned_at, ('.$started->toSql().')) AS banned_at',
+                $started->getBindings());
         $external = GameAccountBanHistory::query()->where($scope)->where('user_id', $userId)
             ->whereNull('operation_id')->selectRaw("-id AS id, user_id, NULL AS operation_id,
                 observed_at AS created_at, NULL AS after_expires_at, reason AS change_reason,

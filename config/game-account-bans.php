@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    // Source-owned bridge writes are the default; direct PHP writes require an explicit legacy-mode selection.
+    'write_mode' => env('GAME_ACCOUNT_BANS_WRITE_MODE', 'bridge'),
     'sync_enabled' => env('GAME_ACCOUNT_BANS_SYNC_ENABLED', true),
     'schedule' => env('GAME_ACCOUNT_BANS_SYNC_SCHEDULE', '*/5 * * * *'),
     'public_badge' => env('GAME_ACCOUNT_BANS_PUBLIC_BADGE', true),

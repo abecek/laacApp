@@ -50,9 +50,10 @@ final class GameBanActions
     private static function action(User $user, GameBanAction $type, string $label): Action
     {
         return Action::make('gameBan_'.$type->value)->label($label)->requiresConfirmation()
-            ->modalDescription(
-                'This affects the linked TFS account and the LAAC portal. It does not kick online game sessions.',
-            )
+            ->modalDescription(fn (): string => app(GameBanConfiguration::class)->bridgeWrites()
+                ? 'TFS confirms this change through the game bridge. A new ban teleports online characters '
+                    .'to their town temple and disconnects them. Shortening or lifting does not disconnect them.'
+                : 'This affects the linked TFS account and the LAAC portal. Direct mode does not kick game sessions.')
             ->visible(fn (): bool => $type === GameBanAction::Impose ? self::canImpose($user) : self::canManage($user))
             ->schema([
                 Hidden::make('expected_fingerprint')->default(fn (): ?string => self::fingerprint($user)),
@@ -107,7 +108,9 @@ final class GameBanActions
             );
             Notification::make()->success()->title('Game and portal ban updated.')->send();
             $livewire->redirect(PublicUserResource::getUrl('view', ['record' => $user]));
-        } catch (GameBanConflictException|GameBanPendingException $exception) {
+        } catch (GameBanPendingException $exception) {
+            Notification::make()->warning()->title($exception->getMessage())->send();
+        } catch (GameBanConflictException $exception) {
             Notification::make()->danger()->title($exception->getMessage())->send();
         } catch (Throwable) {
             Notification::make()->danger()->title('Could not confirm the operation. Check the ban journal.')->send();

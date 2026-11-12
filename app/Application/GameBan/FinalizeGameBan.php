@@ -61,7 +61,10 @@ final readonly class FinalizeGameBan
             }
 
             $this->projection->apply($operation->external_account_id, $ban);
-            $operation->update(['state' => 'completed']);
+            $operation->update([
+                'state' => 'completed',
+                'banned_at' => $ban?->bannedAt,
+            ]);
 
             return true;
         });

@@ -10,6 +10,8 @@ Other profiles must supply their own source handlers; standard read-only syncs r
 - `lua/bridge.lua`: bounded GlobalEvent dispatcher, capability registry and retry scheduling.
 - `sql/003_ping.sql` and `lua/ping.lua`: generic round-trip diagnostics; only bridge journal rows are modified.
 - `nekiro-1.5-8.6/`: profile-specific SQL handler, Lua engine preflight and installation guide.
+- `nekiro-1.5-8.6/lua/bootstrap.lua`: explicit profile module loader and runtime orchestration; the GlobalEvent
+  entry script only delegates to this bootstrap.
 - LAAC `GameBridge`: active-profile transport contract, immutable local intents, result-consumer registry and reconciler.
 - LAAC `GameGuild`: authorization, admission handler, local finalization and public UX; the transport has no guild rules.
 
@@ -25,6 +27,7 @@ these installers there. Repository paths below are relative to the LAAC reposito
 | `integrations/tfs/sql/003_ping.sql` | `data/laac-bridge/sql/003_ping.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/004_guild_member_change.sql` | `data/laac-bridge/sql/004_guild_member_change.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/005_guild_lifecycle.sql` | `data/laac-bridge/sql/005_guild_lifecycle.sql` |
+| `integrations/tfs/nekiro-1.5-8.6/sql/006_account_runtime.sql` | `data/laac-bridge/sql/006_account_runtime.sql` |
 
 Use an installation administrator with CREATE TABLE and CREATE ROUTINE privileges. Replace `GAME_DB_HOST`,
 `INSTALLER` and `GAME_DB_NAME` below. Select the **TFS game database**, not LAAC's database, explicitly with `-D`;
@@ -33,7 +36,7 @@ prompts for it rather than saving the password in shell history.
 
 ### New bridge installation
 
-Starting in the **TFS root directory**, run all five installers in order:
+Starting in the **TFS root directory**, run the installers in order:
 
 ```bash
 cd data/laac-bridge/sql
@@ -42,12 +45,14 @@ mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 003_ping.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 004_guild_member_change.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 005_guild_lifecycle.sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 006_account_runtime.sql
 ```
 
 `001` creates the generic queue/status tables; `002` installs `laac_bridge_guild_join_v1`; `003` installs
 `laac_bridge_ping_v1`; `004` installs `laac_bridge_guild_member_change_v1` for Leave, Kick and rank changes;
 `005` installs `laac_bridge_guild_lifecycle_v1` for leadership transfer/succession and dissolution.
-The generic installers are shared, but `002`, `004` and `005` are **Nekiro-specific**: other profiles need compatible
+`006` installs `laac_bridge_account_action_v1` and its execution evidence table for bans and administrative kicks.
+The generic installers are shared, but `002`, `004`, `005` and `006` are **Nekiro-specific**: other profiles need compatible
 handlers rather than blindly installing these procedures.
 
 Procedure installers deliberately use CREATE PROCEDURE without dropping an existing version. Do not rerun the
@@ -82,7 +87,9 @@ Do not rerun/drop existing procedures. Install the matching Lua files together i
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_join.lua` | `data/laac-bridge/guild_join.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_member_change.lua` | `data/laac-bridge/guild_member_change.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_lifecycle.lua` | `data/laac-bridge/guild_lifecycle.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/account_runtime.lua` | `data/laac-bridge/account_runtime.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/bridge-settings.lua` | `data/laac-bridge/bridge-settings.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/bootstrap.lua` | `data/laac-bridge/bootstrap.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/laac_bridge.lua` | `data/globalevents/scripts/laac_bridge.lua` |
 
 Preserve operator values in settings. `online.lua` must load before all three guild handlers. Review
@@ -93,6 +100,73 @@ operations remain available. Reload GlobalEvents/restart the server, then check 
 Run LAAC migrations and `bin/artisan db:seed --class=AdminPermissionSeeder`; keep its scheduler running.
 No source SQL installer runs automatically from LAAC. Functional/recovery rules are in
 [leadership and dissolution](../../docs/guild-leadership-and-deletion.md).
+
+`data/globalevents/scripts/laac_bridge.lua` loads only `data/laac-bridge/bootstrap.lua` and delegates `onThink` to its
+runtime. The bootstrap loads settings, dispatcher and the explicit module list in dependency order, then runs the
+dispatcher and optional ban enforcement on each tick. It never discovers/executes arbitrary files from the directory
+or command payloads. When updating an older entry script, copy **both** the bootstrap and the new entry script before
+reloading GlobalEvents. Future module-list changes belong in the bootstrap, not the GlobalEvent adapter; copy the
+corresponding modules too and reload GlobalEvents/restart TFS. No SQL reinstall is required for this loader change.
+
+### Existing installation: enable account bans and administrative kick
+
+Copy `006_account_runtime.sql` to `data/laac-bridge/sql/`, then run **only the missing installer**:
+
+```bash
+cd data/laac-bridge/sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 006_account_runtime.sql
+```
+
+Copy `account_runtime.lua` and the matching entry script to the destinations in the table above. Preserve existing
+settings and verify these shipped defaults in **TFS** `data/laac-bridge/bridge-settings.lua`:
+
+```lua
+allow_ban_management = true,
+allow_character_kick = true,
+enforce_external_bans = true,
+external_ban_batch = 10,
+```
+
+These are fields inside the existing returned settings table, not a separate Lua script. All three feature flags
+default to true; the batch defaults to 10 (clamped 1–100 online sessions checked per tick). Install the required SQL
+before loading the consumer. Missing/incompatible handlers are not advertised even when their flag is true.
+External enforcement also covers active
+bans written outside LAAC and reconnect paths; it does not create another ban writer or require a login script.
+
+The engine credentials need EXECUTE on `GAME_DB_NAME.laac_bridge_account_action_v1`, SELECT on `accounts`, `players`,
+`account_bans` and commands, INSERT/UPDATE/DELETE on `account_bans`, INSERT on `account_ban_history`,
+SELECT/INSERT/UPDATE on `laac_bridge_account_executions`, and UPDATE on command results. Preserve normal gameplay
+grants. All six procedure-owned tables must be InnoDB; these handlers do not depend on `players_online`.
+The procedure uses `SQL SECURITY INVOKER`. LAAC publishes/reads commands with its existing bridge grants and still
+reads source bans/identities; **bridge mode does not need PHP ban-table DML or procedure execution privileges**.
+
+Reload GlobalEvents/restart TFS. In LAAC, run app migrations and refresh `AdminPermissionSeeder`, then configure:
+
+```dotenv
+GAME_BRIDGE_ENABLED=true
+GAME_ACCOUNT_BANS_WRITE_MODE=bridge
+GAME_ACCOUNT_BANS_WRITES_ENABLED=true
+GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_ID=YOUR_EXISTING_TFS_STAFF_CHARACTER_ID
+GAME_CHARACTER_KICK_ENABLED=true
+GAME_CHARACTER_KICK_TTL_SECONDS=30
+GAME_CHARACTER_KICK_REQUESTS_PER_MINUTE=10
+```
+
+The moderator value is a numeric **TFS player ID**, not the text placeholder above. Clear/rebuild configuration caches
+and restart long-running scheduler processes. **Check bridge status** must advertise all three `account.ban.*.v1`
+operations and `character.kick.v1`; ping success alone is insufficient. Keep Laravel Scheduler running for receipt
+publication. Queue workers are needed only for existing notification delivery, not for the source command bus.
+See [ban/runtime behavior and recovery](../../docs/bans.md#runtime-enforcement-and-administrative-kick).
+
+`GAME_ACCOUNT_BANS_WRITE_MODE=bridge` and `GAME_CHARACTER_KICK_ENABLED=true` are the LAAC runtime feature defaults.
+The separate master transport switch, `GAME_BRIDGE_ENABLED`, still defaults to false until the operator installs
+the bridge and enables it. Existing `.env` and deployed Lua settings are not rewritten when templates are updated.
+
+`GAME_ACCOUNT_BANS_WRITE_MODE=direct` explicitly selects the legacy SQL writer. There is no automatic fallback
+from bridge to direct. Do not change modes while a ban intent/engine command is unresolved: stop new requests,
+drain/reconcile both journals and inspect current source bans first. Disabling LAAC publishing does not retract
+commands already delivered to TFS, nor disable source-side external enforcement. Disable the relevant Lua settings
+and reload the consumer when suspending execution; retain all execution evidence and existing ban/history rows.
 
 ## Protocol and trust boundary
 
@@ -114,10 +188,16 @@ scope. A fresh compatible heartbeat/capability is required before accepting a ne
 ## Why stored procedures
 
 The inspected Nekiro DB wrapper automatically reconnects/retries SQL. Splitting a transaction over Lua `db.query`
-calls could continue after a lost transaction. The dispatcher therefore makes **one idempotent CALL per command**.
+calls could continue after a lost transaction. The dispatcher uses an **idempotent CALL for each source mutation**.
 The handler owns START TRANSACTION, validation, mutation, result and COMMIT. An SQL error rolls back and leaves the
 command queued. A reconnect/retry after a successful commit reads the existing final result and makes no new write.
 Attempt counters are diagnostic only and are updated outside the business transaction.
+
+Account runtime actions additionally perform engine effects after that transaction. `006` commits the ban together
+with a command-linked execution row and `ban_committed=1` progress. The command remains `queued` while runtime
+enforcement is pending. Session capture and final acknowledgement are separate idempotent statements, never a
+transaction split across Lua calls. The progress consumer can restrict the portal before engine enforcement finishes;
+the full ban sync shares its publication lock and never infers this command's success from a coincidentally equal ban.
 
 Do not use `db.asyncQuery`, `addEvent`, yielding or separate BEGIN/COMMIT calls to implement a command transaction.
 Every new handler needs equivalent atomicity/idempotency tests. Repeated failures rotate by last attempt so they do
@@ -130,7 +210,8 @@ Procedures must not emit result sets: use `SELECT ... INTO` internally and persi
 1. Define a new versioned name and bounded payload schema, e.g. `some.operation.v1`.
 2. Register an Application result consumer at the provider composition root.
 3. Implement source validation/mutation/result in a profile-owned idempotent SQL procedure.
-4. Register a Lua handler that verifies required live engine predicates and makes one CALL.
+4. Register a Lua handler that verifies required live engine predicates and makes one CALL; include its initializer
+   in the profile bootstrap's explicit module list in dependency order.
 5. Advertise only installed supported handlers; test source errors, replay and local refresh failure.
 
 Do not silently change an existing operation's meaning or protocol schema. Upgrade compatible consumers before
@@ -170,6 +251,21 @@ latency and use a small batch; a non-blocking transport would require a separate
 
 ## Source error logging
 
+Bootstrap emits `[bridge][LAAC bridge][INFO] Loaded: <path>` after each file and its initializer load successfully,
+followed by `Bootstrap ready: data/laac-bridge/bootstrap.lua`. These messages appear during script loading/reload,
+not on every tick. Only fixed file paths are printed, never settings contents. For example:
+
+```text
+[bridge][LAAC bridge][INFO] Loaded: data/laac-bridge/bridge-settings.lua
+[bridge][LAAC bridge][INFO] Loaded: data/laac-bridge/bridge.lua
+[bridge][LAAC bridge][INFO] Loaded: data/laac-bridge/guild_join.lua
+[bridge][LAAC bridge][INFO] Bootstrap ready: data/laac-bridge/bootstrap.lua
+```
+
+A loaded file does not prove its feature is enabled or its SQL handler is available: inspect advertised capabilities
+in System Status. Required file/initializer failures stop initialization without logging that file as loaded or
+announcing bootstrap readiness; native Lua loader diagnostics retain the offending file/line.
+
 Lua emits single-line errors to TFS standard output, prefixed with the durable command ULID when one is known:
 
 ```text
@@ -198,7 +294,11 @@ operation before installing its atomic source handler. Use the SQL installation 
 docker compose exec -e LAAC_TEST_MARIADB_BRIDGE=1 php-fpm php artisan test tests/Feature/GameBridgeMariaDbTest.php
 bin/artisan test tests/Feature/GuildAdmissionBridgeTest.php
 lua5.1 tests/Integration/TfsBridge/consumer.test.lua
+lua5.1 tests/Integration/TfsBridge/bootstrap.test.lua
 lua5.1 tests/Integration/TfsBridge/lifecycle.test.lua
+lua5.1 tests/Integration/TfsBridge/account-runtime.test.lua
+bin/artisan test tests/Feature/GameBanRuntimeBridgeTest.php tests/Feature/Admin/CharacterKickTest.php
+docker compose exec -e LAAC_TEST_MARIADB_BRIDGE=1 php-fpm php artisan test tests/Feature/AccountRuntimeMariaDbTest.php
 docker compose exec -e LAAC_TEST_MARIADB_BRIDGE=1 php-fpm php artisan test tests/Feature/GuildLifecycleMariaDbTest.php
 ```
 

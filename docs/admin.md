@@ -6,9 +6,12 @@ the actual nickname attribute. Guild **Members (source)** shows the linked publi
 with a permission-controlled link. Ownership is resolved by the full server/driver/profile/account scope, not email.
 
 **System → Game Bridge Operations** is a read-only durable command journal requiring `system.status.view`.
-It shows command identity, operation/state, safe result/error codes, copyable payload and UTC timestamps, with
-state filtering/search. No destructive reset or replay action is exposed for uncertain commands. System Status
+It shows command identity, operation/state, safe result/error codes, copyable payload/result data and UTC timestamps,
+with state filtering/search. **Result** includes ban runtime enforcement progress.
+No destructive reset or replay action is exposed for uncertain commands. System Status
 has an explicit super-admin-only bridge probe; normal page rendering does not open the game connection.
+Ban command rows additionally require `game.bans.view`, because their envelopes contain private reasons; technical
+status access alone does not expose them.
 The **Check bridge status** CTA reads the connection/consumer heartbeat without publishing a command.
 System Status opens on **Infrastructure & security**: application settings, game database/driver, authentication,
 recovery and runtime versions. **Features** contains game accounts/character creation and the game bridge.
@@ -20,6 +23,24 @@ It automatically refreshes its pending result for up to 30 seconds and never cha
 the ping SQL/Lua handler first; test attempts remain in the operation journal. Success verifies transport only,
 not all business-handler permissions. Timeout does not prove non-execution; normal reconciliation collects late results.
 See [bridge installation/recovery](../integrations/tfs/README.md).
+
+The bridge section also displays the selected ban writer (`direct` or `bridge`) and local administrative-kick
+enablement. The explicit heartbeat probe lists the installed `account.ban.*.v1`/`character.kick.v1` capabilities;
+these are independent of ping readiness. **Game Ban Operations** separates the confirmed ban state from **Game
+enforcement** and links its copyable command identifier to the filtered bridge journal.
+
+**Kick from game** is available in the Actions dropdown on both **Users → Game Characters** and
+**Public Users → View → Game Characters**. It is enabled by default at the feature level
+(`GAME_CHARACTER_KICK_ENABLED=true`) and requires an installed/enabled bridge, plus
+`public.users.view` plus `game.characters.kick`. It requires confirmation and a reason, never teleports or bans,
+and has no bulk counterpart. It remains available for offline characters; the source returns a harmless no-op and
+the admin receives a clear offline notification. While the listing stays open, a temporary feedback component polls
+only explicitly requested commands and presents their outcomes as notifications, without permanent kick-status columns.
+An idle listing never probes TFS. The global action also supports imported/unlinked characters by verifying their
+current source account identity. Staff targets are protected even for super-admin. Detailed audit remains in the
+kick operation table and bridge journal.
+See [runtime bans and administrative kick](bans.md#runtime-enforcement-and-administrative-kick) for settings,
+source installation, TTL, rate limits, skipped outcomes and recovery.
 
 **Users → Game Characters** opens the standalone `/admin/game-characters` page directly below **Public Users**.
 It lists every locally synchronized character, including unlinked, protected, non-public and source-missing rows.

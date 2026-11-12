@@ -154,6 +154,12 @@ These private database journals complement file logs:
 | `guild_operations` | Guild action, actor/target IDs, before/after data and related request/bridge IDs |
 | `guild_lifecycle_operations` | Durable transfer/succession/dissolution consent, due time, source evidence and result |
 | `game_account_ban_operations` | Ban action, actor/user/link IDs, reason, before/after fingerprints and processing state |
+| `game_character_kick_operations` | Explicit kick actor/reason, target source IDs, bridge command and confirmed/skipped outcome |
+
+Bridge-backed ban intents additionally retain `enforcement_state` and structured `enforcement_result`: source ban
+commit and runtime teleport/save/kick are separate outcomes. The bridge journal's private ban payloads require ban
+view permission as well as technical status access. Retain source `laac_bridge_account_executions` rows and session
+captures with their command receipts; pruning/resetting them can destroy replay protection.
 
 Guild admission events use `guild_join_{requested|confirmed|rejected}`. Member events use
 `guild_member_{leave|kick|promote|demote}_{requested|completed|rejected}`. System recruitment closures emit

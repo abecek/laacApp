@@ -37,6 +37,8 @@
         <env name="GAME_DB_HOST" value="127.0.0.1"/>
         <env name="GAME_DB_USERNAME" value="test"/>
         <env name="GAME_ACCOUNT_INTEGRATION_ENABLED" value="false"/>
+        <env name="GAME_ACCOUNT_BANS_WRITE_MODE" value="direct"/>
+        <env name="GAME_CHARACTER_KICK_ENABLED" value="false"/>
         <env name="GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN" value="false"/>
         <env name="GAME_ACCOUNT_RECONSTRUCTION_ENABLED" value="false"/>
         <env name="GAME_ACCOUNT_RECONSTRUCTION_SCHEDULE" value="*/15 * * * *"/>

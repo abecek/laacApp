@@ -18,6 +18,7 @@ local modules = {
     'guild_join.lua',
     'guild_member_change.lua',
     'guild_lifecycle.lua',
+    'guild_refresh.lua',
     'account_runtime.lua',
 }
 

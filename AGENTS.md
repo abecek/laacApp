@@ -43,6 +43,26 @@ This repository contains a Laravel + Livewire + Filament Account Maker / Web Por
 
 ## Technical defaults
 
+### Local TFS reference sources
+
+Operator-provided reference trees may be available for read-only engine/API comparisons. In this workspace the first
+three have been supplied as sibling checkouts of the application; discover their locations rather than treating
+them as installation requirements:
+
+- Nekiro TFS 1.5 downgrade, Tibia 8.60: `tfs/TFS-1.5-Downgrades-8.60-source`.
+- TFS 1.4.2, Tibia 10.98: `tfs-forgottenserver-1.4.2`.
+- TFS 1.6, Tibia 13.10: `tfs-forgottenserver-1.6`.
+- Operator EK/Nekiro fork, Tibia 8.60: an external operator-supplied checkout; obtain its current path explicitly.
+
+Public scripts and installation guides must not hard-code a contributor's local checkout paths. Accept source paths
+as explicit arguments. Patch contract tests must run against shipped artifacts without private engine checkouts.
+
+Their presence does not imply a supported LAAC driver profile or that a deployed binary matches these sources.
+Check the relevant version's implementation, not only Lua method names; ownership/lifetime handling differs
+between engines. Do not modify or deploy these reference engines without a scoped implementation request.
+
+### Application runtime
+
 - Target PHP 8.4 if compatible with selected packages.
 - Use Nginx + PHP-FPM, not Apache.
 - Use MariaDB 10.6.x locally.

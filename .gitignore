@@ -29,6 +29,9 @@
 /storage/pail
 /vendor
 
+# Local development helpers for engine patches.
+/integrations/tfs/patches/tools/
+
 # Keep the Graphify report and shared scan configuration; ignore generated local artifacts.
 /graphify-out/*
 !/graphify-out/GRAPH_REPORT.md

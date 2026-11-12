@@ -15,6 +15,7 @@ use App\Application\GameDriver\GameHighscoreRegistry;
 use App\Application\GameGuild\FinalizeGuildAdmission;
 use App\Application\GameGuild\FinalizeGuildLifecycle;
 use App\Application\GameGuild\FinalizeGuildMemberChange;
+use App\Application\GameGuild\FinalizeGuildRuntimeRefresh;
 use App\Infrastructure\GameDriver\DatabaseGameCharacterProjectionWriter;
 use App\Infrastructure\GameDriver\DatabaseGameOnlineProjectionWriter;
 use Illuminate\Support\ServiceProvider;
@@ -47,6 +48,7 @@ class GameDriverServiceProvider extends ServiceProvider
     public function boot(GameBridgeConsumers $consumers): void
     {
         $consumers->register('bridge.ping.v1', FinalizeGameBridgePing::class);
+        $consumers->register('guild.refresh.v1', FinalizeGuildRuntimeRefresh::class);
         $consumers->register('character.kick.v1', FinalizeGameCharacterKick::class);
         foreach (['impose', 'shorten', 'lift'] as $action) {
             $consumers->register('account.ban.'.$action.'.v1', FinalizeGameBanCommand::class);

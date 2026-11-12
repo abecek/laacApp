@@ -7,7 +7,7 @@ local config = { server = 'primary', profile = 'nekiro-1.5-8.6' }
 local bridge = {}
 local directory = 'data/laac-bridge/'
 local expected = { 'bridge-settings.lua', 'bridge.lua', 'online.lua', 'ping.lua', 'guild_join.lua',
-    'guild_member_change.lua', 'guild_lifecycle.lua', 'account_runtime.lua' }
+    'guild_member_change.lua', 'guild_lifecycle.lua', 'guild_refresh.lua', 'account_runtime.lua' }
 local shippedSettings = originalDofile('integrations/tfs/nekiro-1.5-8.6/lua/bridge-settings.lua')
 assert(shippedSettings.allow_ban_management == true and shippedSettings.allow_character_kick == true
     and shippedSettings.enforce_external_bans == true, 'Shipped account runtime features must default to enabled')

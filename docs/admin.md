@@ -818,6 +818,10 @@ The current admin panel still defers:
 
 ## Guild administration
 
+The guild view's **Refresh in TFS** diagnostic is restricted to super administrators with guild view/manage access.
+It tests the optional native refresh API through the bridge without changing SQL membership; see
+[guild runtime refresh](guild-runtime-refresh.md) for installation, feedback and acceptance checks.
+
 The Users group contains Guilds, Guild Wars and Guild Operations. Guild views include source members/ranks,
 recruitment and local audit history. Local short/full description and recruitment edits require `game.guilds.manage`
 and a reason; text limits are shared with public create/edit forms. Guild detail shows both texts.

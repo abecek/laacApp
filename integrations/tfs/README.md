@@ -4,6 +4,14 @@ This is an optional, operator-installed **generic command bus**, not a guild-onl
 public HTTP endpoint is required. The first operation is `guild.join.v1` for the Nekiro 1.5 / 8.60 profile.
 Other profiles must supply their own source handlers; standard read-only syncs remain independent of this bus.
 
+Optional [guild runtime core patches](patches/README.md) expose `Game.refreshGuild(guildId)` for TFS 1.4.2,
+1.6 and the inspected EK/Nekiro fork. They are separate operator-installed extensions; existing guild business
+handlers retain their offline guards. Only the explicit diagnostic below consumes the new API.
+
+An explicit [guild runtime refresh diagnostic](../../docs/guild-runtime-refresh.md) can test the extension through
+`guild.refresh.v1` without changing the existing guild business workflows. Install its profile Lua module and updated
+bootstrap as described below; no additional SQL installer is required.
+
 ## Components
 
 - `sql/001_bridge.sql`: generic durable commands, acknowledgements and consumer heartbeat tables in the game DB.
@@ -14,6 +22,25 @@ Other profiles must supply their own source handlers; standard read-only syncs r
   entry script only delegates to this bootstrap.
 - LAAC `GameBridge`: active-profile transport contract, immutable local intents, result-consumer registry and reconciler.
 - LAAC `GameGuild`: authorization, admission handler, local finalization and public UX; the transport has no guild rules.
+
+## Guild runtime refresh diagnostic
+
+After compiling/deploying the matching engine patch, copy these files into the existing TFS installation:
+
+| Repository file | TFS destination |
+| --- | --- |
+| `nekiro-1.5-8.6/lua/guild_refresh.lua` | `data/laac-bridge/guild_refresh.lua` |
+| `nekiro-1.5-8.6/lua/bootstrap.lua` | `data/laac-bridge/bootstrap.lua` |
+
+Repository paths in this table are relative to `integrations/tfs/`. Keep the existing dispatcher, settings and other
+modules; copy both files before reloading GlobalEvents (`/reload globalevents`) or restarting TFS. No new SQL
+installer or application migration is needed. Without native `Game.refreshGuild`, the handler logs
+`runtime_api_missing` and does not advertise `guild.refresh.v1`; other handlers continue running.
+
+In LAAC, a super administrator with guild view/manage permissions opens **Users -> Guilds -> View -> Refresh in TFS**
+and explicitly starts the diagnostic in its modal. Check the returned command ID in Game Bridge Operations and
+the TFS console. It refreshes engine memory, not SQL membership or LAAC projections. Existing membership/lifecycle
+actions remain offline-only. See [the PoC acceptance procedure](../../docs/guild-runtime-refresh.md).
 
 ## SQL installation — Nekiro 1.5 / 8.60
 
@@ -87,6 +114,7 @@ Do not rerun/drop existing procedures. Install the matching Lua files together i
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_join.lua` | `data/laac-bridge/guild_join.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_member_change.lua` | `data/laac-bridge/guild_member_change.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_lifecycle.lua` | `data/laac-bridge/guild_lifecycle.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/guild_refresh.lua` | `data/laac-bridge/guild_refresh.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/account_runtime.lua` | `data/laac-bridge/account_runtime.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/bridge-settings.lua` | `data/laac-bridge/bridge-settings.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/bootstrap.lua` | `data/laac-bridge/bootstrap.lua` |

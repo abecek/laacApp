@@ -1,0 +1,12 @@
+{
+  "variant": "forgottenserver-1.4.2",
+  "source_sha256": {
+    "src/game.h": "8e79fa3ac94400b59c7ef95b840a5afea513ea215b45bd6aaf681eaea54d8472",
+    "src/game.cpp": "94c456ab056d61ea57d14cb6036952cd8f3ee6c2e114af9b4fc57cc5bf0ca70e",
+    "src/guild.h": "a45321a6ee08883fe66c1e483ded338bbf01c7568da4f36f8136b676fe54100d",
+    "src/chat.h": "d3889bfec7f8124d22e5f8da998d345133c2d6c6db0e017247e7231b7faf061e",
+    "src/chat.cpp": "d7767773b47cbd198ace143d800487397aa609f2b96c268ba1d67a342206d634",
+    "src/luascript.h": "58b49324ea4d3bd880bbd95cfcdc5fda5b0d7c0365638c9d596c6c0ab1423044",
+    "src/luascript.cpp": "4b8d9cd86d096252bad20af24ba2291b6278b43a1c79d02cb9c1ab38b35bd081"
+  }
+}

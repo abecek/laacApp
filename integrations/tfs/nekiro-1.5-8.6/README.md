@@ -71,6 +71,7 @@ Inside your TFS directory create `data/laac-bridge/`. Copy:
 | `lua/account_runtime.lua` | `data/laac-bridge/account_runtime.lua` |
 | `lua/bridge-settings.lua` | `data/laac-bridge/bridge-settings.lua` |
 | `lua/bootstrap.lua` | `data/laac-bridge/bootstrap.lua` |
+| `lua/guild_refresh.lua` | `data/laac-bridge/guild_refresh.lua` |
 | `lua/laac_bridge.lua` | `data/globalevents/scripts/laac_bridge.lua` |
 
 Set `server` and `profile` in `bridge-settings.lua` to match LAAC (`primary`, `nekiro-1.5-8.6` by default).

@@ -6,6 +6,9 @@
 *.md diff=markdown
 *.php diff=php
 
+# Preserve patch bytes; context prefixes and embedded CRLF are not source-code whitespace errors.
+integrations/tfs/patches/**/*.diff -text -whitespace
+
 /.github export-ignore
 CHANGELOG.md export-ignore
 .styleci.yml export-ignore

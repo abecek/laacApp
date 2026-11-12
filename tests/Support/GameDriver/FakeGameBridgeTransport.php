@@ -69,7 +69,7 @@ final class FakeGameBridgeTransport implements GameBridgeTransportInterface
     /** @return array{profile: string, protocol: int, capabilities: list<string>, checkedAt: int} */
     public function status(string $server): array
     {
-        $capabilities = ['guild.join.v1', 'bridge.ping.v1',
+        $capabilities = ['guild.join.v1', 'bridge.ping.v1', 'guild.refresh.v1',
             'account.ban.impose.v1', 'account.ban.shorten.v1', 'account.ban.lift.v1', 'character.kick.v1',
             'guild.leave.v1', 'guild.kick.v1', 'guild.rank.change.v1', 'guild.leadership.v1',
             'guild.dissolve.v1', 'guild.lifecycle.admin.v1'];

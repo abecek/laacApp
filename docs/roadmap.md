@@ -143,6 +143,14 @@ automatic fallback. See [runtime bans](bans.md#runtime-enforcement-and-administr
 Guild runtime synchronization without disconnection and final character-purge integration are deferred.
 The operator must install/enable SQL/Lua and complete live-server acceptance before enabling the enhanced path.
 
+### 10.2.7.5 — Guild Runtime Preparation and Diagnostic PoC
+
+Optional version-specific engine patches expose `Game.refreshGuild(guildId)`. A privileged admin diagnostic sends
+`guild.refresh.v1` through the existing bus and reports confirmed runtime outcomes without modifying SQL membership
+or LAAC projections. Existing admission/member/lifecycle offline guards remain in place; full business runtime
+integration and live engine/client acceptance are separate work. See [the diagnostic](guild-runtime-refresh.md)
+and [engine patches](../integrations/tfs/patches/README.md).
+
 ## Future Infrastructure Research — Object Storage
 
 Evaluate Amazon S3 alternatives for two independent deployment needs:

@@ -27,6 +27,7 @@ Create that directory and copy these files there (repository paths below are rel
 | `integrations/tfs/nekiro-1.5-8.6/sql/005_guild_lifecycle.sql` | `data/laac-bridge/sql/005_guild_lifecycle.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/006_account_runtime.sql` | `data/laac-bridge/sql/006_account_runtime.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/007_guild_runtime.sql` | `data/laac-bridge/sql/007_guild_runtime.sql` |
+| `integrations/tfs/nekiro-1.5-8.6/sql/008_guild_activity.sql` | `data/laac-bridge/sql/008_guild_activity.sql` |
 
 On the game host, start in the **TFS root directory**, then run the files in order from the SQL directory.
 Replace `GAME_DB_HOST`, `INSTALLER` and `GAME_DB_NAME` with actual values. Always explicitly select the
@@ -42,6 +43,7 @@ mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 005_guild_lifecycle.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 006_account_runtime.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 007_guild_runtime.sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 008_guild_activity.sql
 ```
 
 The procedure scripts create versioned handlers and deliberately do not drop existing ones. Do not overwrite a
@@ -59,6 +61,7 @@ them: normal TFS gameplay still needs its existing DB privileges.
 
 For v2, also grant TFS EXECUTE on the four `laac_bridge_guild_*_v2` routines installed by `007`, and
 SELECT/INSERT/UPDATE on `laac_bridge_guild_executions` and `laac_bridge_guild_notifications`.
+Install `008` and grant TFS SELECT/INSERT/UPDATE/DELETE on `laac_bridge_ban_guild_refresh` for post-ban guild refresh.
 The same source DML/predicate grants apply. Do not grant these writes or routine execution to LAAC.
 
 LAAC runtime credentials need SELECT/INSERT on commands and UPDATE of **only the id column** for no-op duplicate
@@ -78,6 +81,8 @@ Inside your TFS directory create `data/laac-bridge/`. Copy:
 | `lua/engine.lua` | `data/laac-bridge/engine.lua` |
 | `lua/guild_messages.lua` | `data/laac-bridge/guild_messages.lua` |
 | `lua/guild_notifications.lua` | `data/laac-bridge/guild_notifications.lua` |
+| `lua/guild_activity.lua` | `data/laac-bridge/guild_activity.lua` |
+| `lua/guild_ban_refresh.lua` | `data/laac-bridge/guild_ban_refresh.lua` |
 | `lua/guild_runtime.lua` | `data/laac-bridge/guild_runtime.lua` |
 | `lua/online.lua` | `data/laac-bridge/online.lua` |
 | `lua/guild_join.lua` | `data/laac-bridge/guild_join.lua` |
@@ -116,9 +121,17 @@ together; this channel extension requires no new SQL or native engine change.
 
 ## 3. Enable LAAC
 
+For activity notices and post-ban guild refresh, follow the
+[activity installation commands](../README.md#guild-activity-notifications). They use the existing native refresh
+extension; the activity handler performs no membership SQL. The LAAC scheduler publishes notices every ten seconds.
+Only online members receive notices and existing guild channels are never reopened.
+
 Account runtime handlers require the source installation and grants documented in
 [account runtime installation](../README.md#existing-installation-enable-account-bans-and-administrative-kick).
-The shipped `allow_ban_management`, `allow_character_kick` and `enforce_external_bans` settings default to true.
+The shipped `allow_ban_management` and `allow_character_kick` settings default to true.
+`enforce_external_bans` defaults to false: this optional synchronous SQL scan catches banned sessions not kicked
+by their original ban writer, but may load the TFS DB and stall the engine. It is configured only in Lua, not LAAC
+`.env`; disabling it does not disable LAAC ban sync or explicit ban/kick commands.
 Install `006` before loading the consumer; the flags alone do not replace procedure/table compatibility checks.
 They advertise `account.ban.impose.v1`, `account.ban.shorten.v1`, `account.ban.lift.v1` and `character.kick.v1`
 only when enabled and compatible. Runtime bans use engine memory, not the possibly stale online projection.

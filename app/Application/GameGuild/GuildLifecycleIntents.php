@@ -29,6 +29,7 @@ final readonly class GuildLifecycleIntents
         private GuildLifecycleGuard $guard,
         private GuildConfiguration $configuration,
         private GameBridgeConnection $bridge,
+        private RecordGuildActivity $activity,
     ) {}
 
     /**
@@ -97,5 +98,6 @@ final readonly class GuildLifecycleIntents
                 'target' => $operation->target_id, 'reason' => $operation->reason,
                 'state' => $operation->state, 'result_code' => $operation->result_code,
                 'bridge_id' => $operation->bridge_operation_id, 'due_at' => $operation->due_at?->toIso8601String()]]);
+        $this->activity->lifecycle($guild, $operation, $transition);
     }
 }

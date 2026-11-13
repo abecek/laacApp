@@ -8,11 +8,13 @@ use App\Application\Admin\AdminPermissionChecker;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Models\AdminUser;
+use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;
 use App\Models\GameGuild\GuildOperation;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
@@ -37,6 +39,8 @@ final readonly class ManageGuildSettings
         private AdminPermissionChecker $permissions,
         private GuildActionLimiter $limiter,
         private GuildDescriptionValidator $descriptions,
+        private RecordGuildActivity $activity,
+        private GuildActorAccess $access,
     ) {}
 
     /**
@@ -53,13 +57,37 @@ final readonly class ManageGuildSettings
      * @throws PDOException If the settings transaction cannot begin, commit or roll back.
      * @throws Throwable If a settings transaction lifecycle listener propagates another failure.
      */
-    public function update(User $actor, GameGuild $guild, array $input): void
+    public function update(User $actor, GameGuild $guild, array $input, ?int $characterId = null): void
     {
         $this->limiter->management($actor);
         if ($this->officers->role($actor, $guild) !== 'leader') {
             throw new AuthorizationException;
         }
-        $this->persist($guild, $this->validated($input), $actor->id, null, null);
+        $choices = $this->actors($actor, $guild);
+        $selected = $characterId === null && $choices->count() === 1 ? $choices->first()
+            : $choices->firstWhere('id', $characterId);
+        if ($selected === null) {
+            throw new AuthorizationException;
+        }
+        $this->persist($guild, $this->validated($input), $actor->id, null, null, $selected->name);
+    }
+
+    /**
+     * Expose individually authorized identities; an account's other members do not inherit its leader's role.
+     *
+     * @return Collection<int, GameCharacter>
+     *
+     * @throws AuthorizationException If the account/source no longer authorizes management.
+     * @throws QueryException If source roles or owned identities cannot be read.
+     * @throws GameDriverOperationException If the active profile cannot initialize.
+     */
+    public function actors(User $actor, GameGuild $guild): Collection
+    {
+        $roles = $this->officers->characterRoles($actor, $guild);
+
+        return $this->access->characters($actor)->filter(static function (GameCharacter $character) use ($roles): bool {
+            return ($roles[$character->external_character_id] ?? '') === 'leader';
+        });
     }
 
     /**
@@ -84,7 +112,7 @@ final readonly class ManageGuildSettings
             throw new AuthorizationException;
         }
         Validator::make(['reason' => $reason], ['reason' => ['required', 'string', 'max:1000']])->validate();
-        $this->persist($guild, $this->validated($input), null, $actor->id, $reason);
+        $this->persist($guild, $this->validated($input), null, $actor->id, $reason, 'Administration');
     }
 
     /**
@@ -113,19 +141,21 @@ final readonly class ManageGuildSettings
      * @throws PDOException If the settings transaction cannot begin, commit or roll back.
      * @throws Throwable If a settings transaction lifecycle listener propagates another failure.
      */
-    private function persist(GameGuild $guild, array $input, ?int $userId, ?int $adminId, ?string $reason): void
+    private function persist(GameGuild $guild, array $input, ?int $userId, ?int $adminId, ?string $reason,
+        string $actorName): void
     {
         $this->database->connection('app')->transaction(function () use ($guild, $input, $userId,
-            $adminId, $reason): void {
+            $adminId, $reason, $actorName): void {
             $current = GameGuild::query()->whereKey($guild->id)->lockForUpdate()->firstOrFail();
             abort_unless($current->source_missing_at === null && $current->deleted_at === null
                 && $current->only(array_keys($this->configuration->scope())) === $this->configuration->scope(), 409);
             $before = $current->only(array_keys($input));
             $current->update($input);
-            GuildOperation::query()->create([...$this->configuration->scope(),
+            $operation = GuildOperation::query()->create([...$this->configuration->scope(),
                 'operation_key' => (string) Str::ulid(), 'user_id' => $userId, 'admin_id' => $adminId,
                 'guild_id' => $current->id, 'action' => 'settings', 'state' => 'confirmed',
                 'reason' => $reason, 'payload' => ['before' => $before, 'after' => $input]]);
+            $this->activity->settings($current, $operation->operation_key, $actorName, $before);
         });
     }
 }

@@ -51,6 +51,7 @@ final readonly class ManageGuildRecruitment
         private VerifyGuildRecruitmentRequirements $requirements,
         private GuildLifecycleGuard $lifecycle,
         private RecordGuildInvitationMail $invitationMail,
+        private RecordGuildActivity $activity,
     ) {}
 
     /**
@@ -168,6 +169,7 @@ final readonly class ManageGuildRecruitment
             $this->audit($guild, $actor->id, 'recruitment_'.$decision, ['request_id' => $current->id,
                 'before' => $before, 'after' => $current->only($fields)]);
             $this->invitationMail->record($currentGuild, $current);
+            $this->activity->invitation($currentGuild, $current);
         });
     }
 
@@ -300,6 +302,7 @@ final readonly class ManageGuildRecruitment
                 'after' => $request->only(['character_id', 'kind', 'state', 'message', 'expires_at',
                     'invited_by_character_id', 'invited_by_character_name'])]);
             $this->invitationMail->record($currentGuild, $request);
+            $this->activity->invitation($currentGuild, $request);
         }, 3);
     }
 

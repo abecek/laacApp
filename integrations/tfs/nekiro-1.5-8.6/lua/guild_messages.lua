@@ -2,6 +2,33 @@
 return function(Bridge)
     Bridge.messages = {
         prefix = '[GUILD]: ',
+        settings_guild = '{actor} updated {guild}: {details}.',
+        settings_channel = '{actor} updated {guild}: {details}.',
+        invitation_guild = '{actor} has invited {character} to {guild}.',
+        invitation_channel = '{actor} has invited {character} to {guild}.',
+        succession_pending_guild = 'Automatic leadership succession was requested for {guild}. '
+            .. 'A new leader is announced after game confirmation.',
+        succession_pending_channel = 'Automatic leadership succession was requested for {guild}. '
+            .. 'A new leader is announced after game confirmation.',
+        succession_attention_guild = '{guild} needs a new leader; no eligible vice-leader is available. '
+            .. 'Please contact administration through support.',
+        succession_attention_channel = '{guild} needs a new leader; no eligible vice-leader is available. '
+            .. 'Please contact administration through support.',
+        dissolution_scheduled_guild = '{actor} scheduled the dissolution of {guild} for {details}.',
+        dissolution_scheduled_channel = '{actor} scheduled the dissolution of {guild} for {details}.',
+        dissolution_cancelled_guild = '{actor} cancelled the scheduled dissolution of {guild}.',
+        dissolution_cancelled_channel = '{actor} cancelled the scheduled dissolution of {guild}.',
+        join_approved_self = '{actor} approved your application. You have joined {guild}.',
+        join_approved_actor = 'You approved {character}\'s application to {guild}.',
+        join_approved_guild = '{actor} approved {character}\'s application to {guild}.',
+        join_approved_channel = '{actor} approved {character}\'s application to {guild}.',
+        join_invitation_self = 'You accepted the invitation and have joined {guild}.',
+        join_invitation_guild = '{character} accepted an invitation and has joined {guild}.',
+        join_invitation_channel = '{character} accepted an invitation and has joined {guild}.',
+        succession_self = 'Leadership succession: you are now the leader of {guild}, replacing {previous}.',
+        succession_actor = 'Leadership succession: {character} is now the leader of {guild}, replacing {previous}.',
+        succession_guild = 'Leadership succession: {character} is now the leader of {guild}, replacing {previous}.',
+        succession_channel = 'Leadership succession: {character} is now the leader of {guild}, replacing {previous}.',
         join_channel = '{character} has joined {guild}.',
         leave_channel = '{character} has left {guild}.',
         kick_channel = '{actor} has removed {character} from {guild}.',

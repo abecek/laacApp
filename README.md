@@ -68,6 +68,8 @@ Leadership transfer, permanent-ban succession and delayed dissolution use profil
 see [leadership and dissolution](docs/guild-leadership-and-deletion.md). The default
 [guild runtime integration](docs/guild-runtime.md) requires the supplied engine refresh extension and v2 handlers;
 it updates online players without disconnecting them. Explicit legacy mode remains offline-only.
+Online [guild activity notices](docs/guild-activity-notifications.md) announce recruitment and lifecycle changes;
+the installation includes a separate post-ban guild memory refresh retry table.
 Rank-definition edits and war writes remain blocked.
 
 The project currently uses Laravel 12.x, PHP 8.4 in the local container, Livewire 4, and Filament 5. Laravel 12 remains

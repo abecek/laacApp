@@ -1,5 +1,8 @@
 # Guild runtime integration
 
+Activity notices and post-ban read-side recovery are described in
+[guild activity notifications](guild-activity-notifications.md).
+
 ## Requirements and scope
 
 `GAME_GUILDS_RUNTIME_ENABLED=true` (default) selects v2 commands for admission, Leave/Kick, promotion/demotion,

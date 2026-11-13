@@ -301,6 +301,12 @@ without changing the invitation. As with other SMTP delivery, a connection loss 
 the local sent marker commits can cause a duplicate; exactly-once SMTP delivery is not guaranteed. No historical
 invitation backfill, TFS write, Lua update or source schema change is required.
 
+## In-game activity notices
+
+Online members receive activity notices for recruitment settings, invitations, confirmed admissions, succession and
+scheduling/cancelling dissolution. See [guild activity notifications](guild-activity-notifications.md) for actor rules,
+delivery limits and post-ban engine refresh. These notices are separate from invitation emails above.
+
 ## Wars, scoring and engine-memory boundary
 
 War pages display source participant names, observed state/times, available kill events and a calculated result.

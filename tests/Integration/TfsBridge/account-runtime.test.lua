@@ -96,6 +96,28 @@ local function load()
 end
 local function run() handlers[operation](string.rep('A', 26), settings) end
 reset()
+player(10, 100)
+local capturingBridge = load()
+capturingBridge.captureBannedGuilds = function(account, command)
+    assert(account == 42 and command == string.rep('A', 26))
+    event('guild-capture')
+    return true
+end
+run()
+assert(table.concat(events, ',') == 'commit,capture,guild-capture,teleport:100,save:100,kick:100,ack',
+    'Guild identity was not captured before the banned player disconnected')
+
+reset()
+local captureFailureTarget = player(10, 100)
+local captureFailureBridge = load()
+captureFailureBridge.captureBannedGuilds = function()
+    error('Injected read-side capture failure')
+end
+run()
+assert(captureFailureTarget.removed and stored.state == 'applied', 'Read-side failure blocked ban enforcement')
+assert(logs[1] == 'guild_capture_exception', 'Read-side capture failure was silently ignored')
+
+reset()
 local first = player(10, 100)
 player(11, 101)
 load(); run()

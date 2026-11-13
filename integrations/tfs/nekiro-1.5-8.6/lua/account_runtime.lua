@@ -42,6 +42,16 @@ return function(Bridge, settings)
         return
     end
 
+    local function captureGuilds(accountId, commandId)
+        if not Bridge.captureBannedGuilds then
+            return
+        end
+        local ok = pcall(Bridge.captureBannedGuilds, accountId, commandId)
+        if not ok then
+            Bridge.logError(commandId, 'guild.ban.refresh.v1', 'guild_capture_exception')
+        end
+    end
+
     -- Missing/invalid towns or failed saves cannot undo a committed ban. Always attempt the forced kick afterwards.
 
     local function disconnect(player, teleport, commandId, operation)
@@ -205,6 +215,10 @@ return function(Bridge, settings)
             return
         end
 
+        if info.operation == 'account.ban.impose.v1' then
+            captureGuilds(info.account, commandId)
+        end
+
         local kicked, warnings, uncertain = 0, 0, false
         for _, target in ipairs(targets) do
             local player = Engine.getPlayerById(target.runtime)
@@ -293,6 +307,7 @@ return function(Bridge, settings)
                 .. 'AND (b.expires_at=0 OR b.expires_at>=UNIX_TIMESTAMP())',
                 function(row) return Engine.getResultString(row, 'token') end)
             if token and not Engine.isPlayerAccessEnabled(player) then
+                captureGuilds(Engine.getPlayerAccountId(player), nil)
                 disconnect(player, true, nil, 'account.external.ban.v1')
             end
         end

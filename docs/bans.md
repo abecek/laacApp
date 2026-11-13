@@ -389,6 +389,10 @@ active source ban, obtains the character's own town temple, teleports, checks `p
 It does not change town, vocation, inventory, experience or perform a death. It never reuses removed player userdata.
 An offline account is a harmless `already_offline` result. Shorten/lift do not teleport or disconnect players.
 
+With the guild runtime extension installed, ban enforcement also captures independent guild memory refresh retries.
+See [post-ban read-side recovery](guild-activity-notifications.md#refresh-after-ban-enforcement); refresh failures
+do not reapply the ban or disconnect other guild members.
+
 | Runtime outcome | Behavior |
 | --- | --- |
 | Temple lookup/teleport or checked save fails | Keep the committed ban, still attempt kick, log bounded error codes and report `completed_with_warning`. A successful removal is not proof that custom logout hooks saved the temple position. |
@@ -407,8 +411,11 @@ on the actual server. Keep clocks synchronized and follow the bridge restore/dra
 
 ### External active bans
 
-TFS setting `enforce_external_bans=true` (the shipped default) performs bounded live-session checks after each bridge
-tick, using the same temple/save/disconnect helper. `external_ban_batch` defaults to 10 and is clamped 1–100.
+The optional TFS setting `enforce_external_bans` defaults to **false** in `bridge-settings.lua`, not LAAC `.env`.
+It catches online sessions left connected after a ban inserted by SQL/another writer that did not kick them.
+Enabling it performs bounded live-session checks after each bridge tick, using the same temple/save/disconnect
+helper. Per-character SQL runs synchronously in Lua and can load the TFS DB or stall the engine.
+`external_ban_batch` defaults to 10 and is clamped 1–100.
 At a two-second tick,
 stable populations are normally revisited within approximately `ceil(online sessions / batch) * 2` seconds;
 this is not a latency guarantee under churn or a source outage. It also covers active bans on engine reconnect paths.
@@ -428,7 +435,7 @@ can also target an imported character without a LAAC account link: LAAC reads th
 through the profile contract, verifies the locked local target and records a nullable public-user association.
 The per-user action still rejects characters that no longer belong to that user.
 
-The shipped Lua settings `allow_ban_management`, `allow_character_kick` and `enforce_external_bans` are true.
+The shipped Lua settings `allow_ban_management` and `allow_character_kick` are true; `enforce_external_bans` is false.
 The master LAAC transport switch `GAME_BRIDGE_ENABLED` still defaults to false and must be enabled after source
 installation. Feature defaults do not bypass compatibility, heartbeat or permission checks. Updating templates does
 not overwrite an installation's existing `.env` or deployed Lua settings.

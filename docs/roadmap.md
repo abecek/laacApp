@@ -160,15 +160,12 @@ All Lua engine APIs use one profile adapter. A custom message catalog sends sing
 durable at-most-one attempts. Legacy offline commands remain supported explicitly. See [guild runtime](guild-runtime.md).
 Live-server/client acceptance is required on the deployed custom engine.
 
-### 10.2.7.7 — Guild Activity Notifications (planned)
+### 10.2.7.7 — Guild Activity Notifications
 
-Extend member-facing and guild-channel messages to recruitment-setting changes, invitation/application actions,
-automatic succession after a permanent leader ban, and requests to dissolve a guild. Scheduling must announce the
-due time rather than claim that dissolution already happened; succession must distinguish pending and confirmed
-leadership changes. Keep named third-person channel text and durable deduplication across sync/scheduler retries.
-Leader-ban enforcement must also refresh the affected guild in TFS so look information and online/member counts
-are correct before and after any subsequent succession; refreshing only LAAC projections is insufficient.
-See [the notification scope](milestone-10-2-7-7-plan.md).
+Online guild members receive named activity notices for recruitment settings, invitations, admission, succession,
+and scheduling/cancelling dissolution. Durable intents and claims prevent normal duplicate announcements; no offline
+backlog is kept. Ban enforcement also captures independent read-side guild refresh retries without reapplying bans.
+See [guild activity notifications](guild-activity-notifications.md) for delivery guarantees and installation.
 
 ## Future Infrastructure Research — Object Storage
 

@@ -12,6 +12,7 @@ use App\Application\GameDriver\Contracts\GameCharacterProjectionWriterInterface;
 use App\Application\GameDriver\Contracts\GameOnlineProjectionWriterInterface;
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Application\GameDriver\GameHighscoreRegistry;
+use App\Application\GameGuild\FinalizeGuildActivity;
 use App\Application\GameGuild\FinalizeGuildAdmission;
 use App\Application\GameGuild\FinalizeGuildLifecycle;
 use App\Application\GameGuild\FinalizeGuildMemberChange;
@@ -49,6 +50,7 @@ class GameDriverServiceProvider extends ServiceProvider
     {
         $consumers->register('bridge.ping.v1', FinalizeGameBridgePing::class);
         $consumers->register('guild.refresh.v1', FinalizeGuildRuntimeRefresh::class);
+        $consumers->register('guild.activity.v1', FinalizeGuildActivity::class);
         $consumers->register('character.kick.v1', FinalizeGameCharacterKick::class);
         foreach (['impose', 'shorten', 'lift'] as $action) {
             $consumers->register('account.ban.'.$action.'.v1', FinalizeGameBanCommand::class);

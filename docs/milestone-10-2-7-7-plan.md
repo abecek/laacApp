@@ -1,6 +1,7 @@
 # 10.2.7.7 — Guild activity notifications
 
-Status: planned; this document describes intended work, not currently implemented behavior.
+Status: implemented; maintained behavior, installation and acceptance checks are in
+[guild activity notifications](guild-activity-notifications.md). This document retains the agreed scope.
 
 ## Agreed scope
 
@@ -44,14 +45,13 @@ scans, bridge polling and reconciliation must not resend the same event or repea
 Keep custom in-game text outside portal i18n. Engine API calls stay behind the profile adapter. Missing channels
 must not be reopened, and notification failure must not roll back or indefinitely block a confirmed business action.
 
-## Decisions to finalize before implementation
+## Agreed delivery decisions
 
-- Offline recipients: proposed initial behavior is online-only delivery, without a next-login backlog.
-- Additional events: cancellation of dissolution, invitation cancellation/rejection, and officer-review proposals.
-- Actor selection for settings edited by an account with multiple authorized guild characters; administrative
-  changes need an appropriate public attribution without disclosing internal admin account details.
-- Whether description/avatar changes warrant optional announcements. Expiry and technical supersession should
-  not automatically become guild-wide chat spam.
+- Only online recipients; no next-login backlog.
+- Announce cancellation of dissolution. Do not announce invitation rejection/cancellation, expiry or supersession.
+- Member proposals announce only when approved as actionable invitations.
+- Public actors use individually authorized characters; administrative changes use `Administration`.
+- Description/avatar changes are silent.
 
 ## Acceptance focus
 

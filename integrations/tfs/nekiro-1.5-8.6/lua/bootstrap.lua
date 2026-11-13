@@ -23,6 +23,8 @@ local modules = {
     'guild_messages.lua',
     'notifications.lua',
     'guild_notifications.lua',
+    'guild_activity.lua',
+    'guild_ban_refresh.lua',
     'ping.lua',
     'guild_join.lua',
     'guild_member_change.lua',
@@ -49,6 +51,12 @@ function runtime.run()
         local ok = pcall(Bridge.enforceAccountBans)
         if not ok then
             Bridge.logError(nil, 'account.runtime.v1', 'ban_enforcement_exception')
+        end
+    end
+    if Bridge.refreshBannedGuilds then
+        local ok = pcall(Bridge.refreshBannedGuilds)
+        if not ok then
+            Bridge.logError(nil, 'guild.ban.refresh.v1', 'refresh_exception')
         end
     end
 

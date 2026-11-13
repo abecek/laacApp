@@ -42,6 +42,38 @@ and explicitly starts the diagnostic in its modal. Check the returned command ID
 the TFS console. It refreshes engine memory, not SQL membership or LAAC projections.
 See [the PoC acceptance procedure](../../docs/guild-runtime-refresh.md).
 
+## Guild activity notifications
+
+For an existing installation with 001–007, copy
+`nekiro-1.5-8.6/sql/008_guild_activity.sql` into `data/laac-bridge/sql/` in the TFS root. Back up the game database,
+then run using installation credentials (replace the placeholders):
+
+```bash
+cd data/laac-bridge/sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 008_guild_activity.sql
+```
+
+This idempotent installer creates only `laac_bridge_ban_guild_refresh`; it does not replace existing procedures.
+The TFS engine account needs SELECT/INSERT/UPDATE/DELETE on that table and SELECT on guild/member/player source
+tables. LAAC needs no additional game DB writes or EXECUTE grants. The `guild.activity.v1` handler uses the existing
+command table and claims notice delivery before sending; its payload never contains executable Lua or SQL.
+
+Copy the complete current Lua set from the installation table, especially these new modules:
+
+| Repository file (relative to `integrations/tfs/`) | TFS destination |
+| --- | --- |
+| `nekiro-1.5-8.6/lua/guild_activity.lua` | `data/laac-bridge/guild_activity.lua` |
+| `nekiro-1.5-8.6/lua/guild_ban_refresh.lua` | `data/laac-bridge/guild_ban_refresh.lua` |
+
+Update `bootstrap.lua`, `guild_messages.lua`, `guild_notifications.lua`, `account_runtime.lua` and generic
+`lua/notifications.lua` together; preserve your `bridge-settings.lua` values. Reload GlobalEvents/restart TFS and
+check that `guild.activity.v1` is advertised. No additional engine patch is needed beyond `Game.refreshGuild`.
+Missing `008` logs `missing_refresh_table` and prevents reliable automatic ban-related guild refresh, not bans.
+
+Apply LAAC migrations and restart the scheduler. It dispatches guild activity every ten seconds; the mail worker
+is not involved. Manual pass: `bin/artisan game:guilds:dispatch-activity`.
+See [events, delivery guarantees and functional checks](../../docs/guild-activity-notifications.md).
+
 ## Guild runtime installation
 
 First build/deploy the matching [engine extension](patches/README.md) and verify the diagnostic above.
@@ -103,6 +135,7 @@ these installers there. Repository paths below are relative to the LAAC reposito
 | `integrations/tfs/nekiro-1.5-8.6/sql/005_guild_lifecycle.sql` | `data/laac-bridge/sql/005_guild_lifecycle.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/006_account_runtime.sql` | `data/laac-bridge/sql/006_account_runtime.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/007_guild_runtime.sql` | `data/laac-bridge/sql/007_guild_runtime.sql` |
+| `integrations/tfs/nekiro-1.5-8.6/sql/008_guild_activity.sql` | `data/laac-bridge/sql/008_guild_activity.sql` |
 
 Use an installation administrator with CREATE TABLE and CREATE ROUTINE privileges. Replace `GAME_DB_HOST`,
 `INSTALLER` and `GAME_DB_NAME` below. Select the **TFS game database**, not LAAC's database, explicitly with `-D`;
@@ -122,6 +155,7 @@ mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 005_guild_lifecycle.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 006_account_runtime.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 007_guild_runtime.sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 008_guild_activity.sql
 ```
 
 `001` creates the generic queue/status tables; `002` installs `laac_bridge_guild_join_v1`; `003` installs
@@ -131,6 +165,7 @@ mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_
 The generic installers are shared, but `002`, `004`, `005` and `006` are **Nekiro-specific**: other profiles need compatible
 handlers rather than blindly installing these procedures.
 `007` is also profile-specific and installs the durable SQL-to-native guild runtime path described above.
+`008` installs the independent read-side ban/guild refresh retry table; see activity installation above for grants.
 
 Procedure installers deliberately use CREATE PROCEDURE without dropping an existing version. Do not rerun the
 existing procedure installers or drop a live procedure to work around an "already exists" error.
@@ -164,6 +199,8 @@ Do not rerun/drop existing procedures. Install the matching Lua files together i
 | `integrations/tfs/nekiro-1.5-8.6/lua/engine.lua` | `data/laac-bridge/engine.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_messages.lua` | `data/laac-bridge/guild_messages.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_notifications.lua` | `data/laac-bridge/guild_notifications.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/guild_activity.lua` | `data/laac-bridge/guild_activity.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/guild_ban_refresh.lua` | `data/laac-bridge/guild_ban_refresh.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_runtime.lua` | `data/laac-bridge/guild_runtime.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/online.lua` | `data/laac-bridge/online.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_join.lua` | `data/laac-bridge/guild_join.lua` |
@@ -206,15 +243,18 @@ settings and verify these shipped defaults in **TFS** `data/laac-bridge/bridge-s
 ```lua
 allow_ban_management = true,
 allow_character_kick = true,
-enforce_external_bans = true,
+enforce_external_bans = false,
 external_ban_batch = 10,
 ```
 
-These are fields inside the existing returned settings table, not a separate Lua script. All three feature flags
-default to true; the batch defaults to 10 (clamped 1–100 online sessions checked per tick). Install the required SQL
-before loading the consumer. Missing/incompatible handlers are not advertised even when their flag is true.
-External enforcement also covers active
-bans written outside LAAC and reconnect paths; it does not create another ban writer or require a login script.
+These are fields inside the existing returned settings table, not a separate Lua script or LAAC `.env` options.
+Explicit ban/kick handlers default to enabled. The external-ban safety scan defaults to disabled: it disconnects
+sessions left online after a ban written by SQL/another writer without a kick, including reconnect paths.
+Enabling it performs synchronous per-character SQL in TFS Lua and can load the game DB or stall the engine.
+The batch defaults to 10 (clamped 1–100 online sessions checked per tick). It does not create another ban writer
+or require a login script. LAAC's independent DB ban sync and explicit bridge ban/kick commands remain enabled.
+Install the required SQL before loading the consumer. Missing/incompatible handlers are not advertised even when
+their flag is true.
 
 The engine credentials need EXECUTE on `GAME_DB_NAME.laac_bridge_account_action_v1`, SELECT on `accounts`, `players`,
 `account_bans` and commands, INSERT/UPDATE/DELETE on `account_bans`, INSERT on `account_ban_history`,

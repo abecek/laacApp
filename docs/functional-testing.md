@@ -1,5 +1,10 @@
 # Functional Testing Scenarios
 
+## Guild activity notifications
+
+Follow the [activity and ban-refresh checks](guild-activity-notifications.md#installation-and-functional-checks)
+for console/channel delivery, named actors, settings batching, succession, cancellation, outage recovery and retries.
+
 ## Guild invitation emails
 
 1. Apply migrations and run the scheduler and mail queue worker. Invite a character whose game account is linked

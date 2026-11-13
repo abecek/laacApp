@@ -94,6 +94,25 @@ assert(guildMessages[1] == '[GUILD]: Leader has changed Knight\'s rank in Knight
 assert(Bridge.deliverGuildNotifications(string.rep('A', 26)))
 assert(#sent == 2 and #guildMessages == 1, 'Reconciliation repeated already attempted announcements')
 
+-- Admission authority and lifecycle mode change presentation, never create a second broadcast.
+for _, case in ipairs({
+    { event = 'join', authority = 'officer', mode = '',
+        expected = '[GUILD]: Leader approved Knight\'s application to Knights.' },
+    { event = 'join', authority = 'owner', mode = '',
+        expected = '[GUILD]: Knight accepted an invitation and has joined Knights.' },
+    { event = 'transfer', authority = '', mode = 'system',
+        expected = '[GUILD]: Leadership succession: Knight is now the leader of Knights, replacing Leader.' },
+}) do
+    claims, sent, guildMessages = 0, {}, {}
+    rows[1].event_key = case.event .. '_self'
+    rows[2].event_key = case.event .. '_guild'
+    for _, row in ipairs(rows) do
+        row.authority, row.lifecycle_mode = case.authority, case.mode
+    end
+    assert(Bridge.deliverGuildNotifications(string.rep('A', 26)))
+    assert(#sent == 2 and #guildMessages == 1 and guildMessages[1] == case.expected)
+end
+
 for _, action in ipairs({ 'join', 'leave', 'kick', 'promote', 'demote', 'transfer', 'dissolve' }) do
     Bridge.notifyGuildChannel(1, action .. '_guild',
         { character = 'Knight', actor = 'Leader', guild = 'Knights', rank = 'Member' })

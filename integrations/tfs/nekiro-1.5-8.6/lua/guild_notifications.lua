@@ -27,9 +27,12 @@ return function(Bridge)
             .. 'JSON_UNQUOTE(JSON_EXTRACT(n.arguments,\'$.guild\')) AS guild_name,'
             .. 'JSON_UNQUOTE(JSON_EXTRACT(n.arguments,\'$.character\')) AS character_name,'
             .. 'JSON_UNQUOTE(JSON_EXTRACT(n.arguments,\'$.actor\')) AS actor_name,'
-            .. 'JSON_UNQUOTE(JSON_EXTRACT(n.arguments,\'$.rank\')) AS rank_name '
+            .. 'JSON_UNQUOTE(JSON_EXTRACT(n.arguments,\'$.rank\')) AS rank_name,'
+            .. 'JSON_UNQUOTE(JSON_EXTRACT(c.payload,\'$.authority\')) AS authority,'
+            .. 'JSON_UNQUOTE(JSON_EXTRACT(c.payload,\'$.mode\')) AS lifecycle_mode '
             .. 'FROM laac_bridge_guild_notifications n '
-            .. 'JOIN laac_bridge_guild_executions e ON e.command_id=n.command_id WHERE n.command_id=' .. escaped
+            .. 'JOIN laac_bridge_guild_executions e ON e.command_id=n.command_id '
+            .. 'JOIN laac_bridge_commands c ON c.id=n.command_id WHERE n.command_id=' .. escaped
             .. ' AND n.claim_token=' .. Engine.escapeString(token))
         if not rows then
 
@@ -39,14 +42,25 @@ return function(Bridge)
 
         local notices = {}
         repeat
+            local event = Engine.getResultString(rows, 'event_key')
+            local authority = Engine.getResultString(rows, 'authority')
+            local mode = Engine.getResultString(rows, 'lifecycle_mode')
+            if event:match('^join_') and authority == 'officer' then
+                event = event:gsub('^join_', 'join_approved_')
+            elseif event:match('^join_') and authority == 'owner' then
+                event = event:gsub('^join_', 'join_invitation_')
+            elseif event:match('^transfer_') and mode == 'system' then
+                event = event:gsub('^transfer_', 'succession_')
+            end
             notices[#notices + 1] = {
                 guid = tonumber(Engine.getResultString(rows, 'character_id')),
                 account = tonumber(Engine.getResultString(rows, 'account_id')),
-                event = Engine.getResultString(rows, 'event_key'),
+                event = event,
                 guildId = tonumber(Engine.getResultString(rows, 'guild_id')),
                 arguments = { guild = Engine.getResultString(rows, 'guild_name'),
                     character = Engine.getResultString(rows, 'character_name'),
                     actor = Engine.getResultString(rows, 'actor_name'),
+                    previous = Engine.getResultString(rows, 'actor_name'),
                     rank = Engine.getResultString(rows, 'rank_name') },
             }
         until not Engine.resultNext(rows)

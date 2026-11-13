@@ -10,7 +10,8 @@ return function(Bridge)
         end
 
         local message = template:gsub('{([a-z_]+)}', function(key)
-            return (arguments[key] or ''):gsub('[%c]', ' '):sub(1, 255)
+            local maximum = key == 'details' and 1024 or 255
+            return (arguments[key] or ''):gsub('[%c]', ' '):sub(1, maximum)
         end)
         return (catalog.prefix or '') .. message
     end
@@ -21,7 +22,8 @@ return function(Bridge)
 
     -- Channel readers need named participants, never the recipient-specific "you/your" version.
     function Bridge.notifyGuildChannel(guildId, event, arguments)
-        local action = event:match('^([a-z]+)_')
+        local action = event:match('^([a-z_]+)_self$') or event:match('^([a-z_]+)_actor$')
+            or event:match('^([a-z_]+)_guild$')
         if not action then
             error('Unknown bridge guild event')
         end

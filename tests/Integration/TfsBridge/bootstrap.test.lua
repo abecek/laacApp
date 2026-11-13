@@ -7,11 +7,13 @@ local config = { server = 'primary', profile = 'nekiro-1.5-8.6' }
 local bridge = {}
 local directory = 'data/laac-bridge/'
 local expected = { 'bridge-settings.lua', 'engine.lua', 'bridge.lua', 'online.lua', 'guild_messages.lua',
-    'notifications.lua', 'guild_notifications.lua', 'ping.lua', 'guild_join.lua',
+    'notifications.lua', 'guild_notifications.lua', 'guild_activity.lua', 'guild_ban_refresh.lua',
+    'ping.lua', 'guild_join.lua',
     'guild_member_change.lua', 'guild_lifecycle.lua', 'guild_refresh.lua', 'guild_runtime.lua', 'account_runtime.lua' }
 local shippedSettings = originalDofile('integrations/tfs/nekiro-1.5-8.6/lua/bridge-settings.lua')
-assert(shippedSettings.allow_ban_management == true and shippedSettings.allow_character_kick == true
-    and shippedSettings.enforce_external_bans == true, 'Shipped account runtime features must default to enabled')
+assert(shippedSettings.allow_ban_management == true and shippedSettings.allow_character_kick == true,
+    'Shipped explicit ban and kick features must default to enabled')
+assert(shippedSettings.enforce_external_bans == false, 'Synchronous external-ban scan must be opt-in')
 
 local function reset()
     loaded, initialized, logs, errors = {}, {}, {}, {}

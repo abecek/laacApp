@@ -85,6 +85,24 @@ class GuildMigrationMariaDbTest extends TestCase
             $this->assertTrue($schema->hasTable('guild_lifecycle_operations'));
             $this->assertTrue($schema->hasColumn('game_guilds', 'deleted_at'));
             $this->assertTrue($schema->hasColumn('game_guild_memberships', 'joined_at'));
+            $activity = require database_path('migrations/2026_11_18_000001_create_guild_activity_outbox.php');
+            $activity->up();
+            $this->assertTrue($schema->hasTable('guild_activity_outbox'));
+            $connection->table('guild_activity_outbox')->insert(['guild_id' => $guildId,
+                'event_key' => 'settings:test', 'payload' => '{}']);
+            $this->assertNull($connection->table('guild_activity_outbox')->value('finished_at'));
+            $activity->down();
+            $this->assertFalse($schema->hasTable('guild_activity_outbox'));
+            $sourceDdl = file_get_contents(base_path('integrations/tfs/nekiro-1.5-8.6/sql/008_guild_activity.sql'));
+            $connection->unprepared($sourceDdl);
+            $connection->unprepared($sourceDdl);
+            $this->assertTrue($schema->hasTable('laac_bridge_ban_guild_refresh'));
+            foreach ([1, 2] as $attempt) {
+                $connection->table('laac_bridge_ban_guild_refresh')->insertOrIgnore([
+                    'guild_id' => 1, 'guild_created' => 1000, 'last_attempt_at' => $attempt]);
+            }
+            $this->assertSame(1, $connection->table('laac_bridge_ban_guild_refresh')->count());
+            $this->assertSame(1, $connection->table('laac_bridge_ban_guild_refresh')->value('last_attempt_at'));
             $commandId = str_repeat('A', 26);
             $connection->table('game_bridge_operations')->insert(['id' => $commandId]);
             foreach (['42', '43'] as $characterId) {

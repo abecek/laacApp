@@ -10,6 +10,9 @@ return {
     -- Enabled by default; install 006_account_runtime.sql before loading these handlers.
     allow_ban_management = true,
     allow_character_kick = true,
-    enforce_external_bans = true,
+    -- Optional safety scan: kick online accounts banned by SQL/other writers that did not disconnect them.
+    -- Per-character SQL runs synchronously in Lua; enabling this can load the TFS DB and stall the engine.
+    -- Independent of LAAC's DB ban sync and explicit bridge ban/kick commands. Not controlled by LAAC .env.
+    enforce_external_bans = false,
     external_ban_batch = 10
 }

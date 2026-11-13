@@ -46,6 +46,8 @@ final class GuildManagement extends Component
 
     public bool $premiumRequired = false;
 
+    public ?int $actorCharacterId = null;
+
     public ?string $statusMessage = null;
 
     /**
@@ -54,7 +56,7 @@ final class GuildManagement extends Component
      * @throws QueryException If current ownership/source leadership cannot be read.
      * @throws GameDriverOperationException If the source driver cannot initialize for the leadership check.
      */
-    public function mount(GuildQueries $queries, VerifyGuildOfficer $officers): void
+    public function mount(GuildQueries $queries, VerifyGuildOfficer $officers, ManageGuildSettings $settings): void
     {
         $guild = $queries->guilds()->findOrFail($this->guildId);
         abort_unless($officers->role($this->actor(), $guild) === 'leader', 403);
@@ -64,6 +66,8 @@ final class GuildManagement extends Component
         $this->inviterRole = $guild->inviter_role;
         $this->minimumLevel = $guild->minimum_level;
         $this->premiumRequired = $guild->premium_required;
+        $actors = $settings->actors($this->actor(), $guild);
+        $this->actorCharacterId = $actors->count() === 1 ? $actors->first()?->id : null;
     }
 
     /**
@@ -87,7 +91,7 @@ final class GuildManagement extends Component
             'recruitment_mode' => $this->recruitmentMode,
             'inviter_role' => $this->inviterRole, 'minimum_level' => $this->minimumLevel,
             'premium_required' => $this->premiumRequired,
-        ]);
+        ], $this->actorCharacterId);
         $this->statusMessage = __('Guild settings saved.');
     }
 
@@ -98,7 +102,8 @@ final class GuildManagement extends Component
      * @throws GameDriverOperationException If the source driver cannot initialize for the leadership check.
      * @throws InvalidArgumentException If configured description limits are invalid.
      */
-    public function render(GuildQueries $queries, VerifyGuildOfficer $officers, GuildConfiguration $configuration): View
+    public function render(GuildQueries $queries, VerifyGuildOfficer $officers, GuildConfiguration $configuration,
+        ManageGuildSettings $settings): View
     {
         $guild = $queries->guilds()->findOrFail($this->guildId);
         $actor = $this->actor();
@@ -106,6 +111,7 @@ final class GuildManagement extends Component
         abort_unless($role === 'leader', 403);
 
         return view('livewire.public.game-guild.guild-management', ['guild' => $guild, 'role' => $role,
+            'actors' => $settings->actors($actor, $guild),
             'shortDescriptionMaximumLength' => $configuration->shortDescriptionMaximumLength(),
             'descriptionMaximumLength' => $configuration->descriptionMaximumLength()]);
     }

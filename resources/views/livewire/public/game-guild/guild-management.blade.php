@@ -3,6 +3,18 @@
     @if ($role === 'leader')
         <form wire:submit="save" novalidate class="space-y-4 rounded-lg border border-stone-700 p-4">
             <x-guild.description-fields :$shortDescriptionMaximumLength :$descriptionMaximumLength />
+            @if ($actors->count() > 1)
+                <label class="block space-y-2 text-sm text-stone-300">
+                    <span>{{ __('Character') }}</span>
+                    <select wire:model="actorCharacterId"
+                        class="min-h-11 w-full rounded border border-stone-600 bg-stone-950 p-3">
+                        <option value="">{{ __('Select character') }}</option>
+                        @foreach ($actors as $character)
+                            <option value="{{ $character->id }}">{{ $character->name }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            @endif
             <div class="grid gap-4 sm:grid-cols-2">
                 <label class="space-y-2 text-sm text-stone-300"><span>{{ __('Recruitment') }}</span>
                     <select wire:model="recruitmentMode"

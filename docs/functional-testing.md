@@ -1,5 +1,17 @@
 # Functional Testing Scenarios
 
+## Guild invitation emails
+
+1. Apply migrations and run the scheduler and mail queue worker. Invite a character whose game account is linked
+   to another LAAC user. Expect one email to that owner with guild, character, inviter, message, expiry and My Account link.
+2. Repeat dispatch after delivery: no second email. A duplicate pending invitation must not produce another intent.
+3. Send a member proposal: no email before officer approval, one afterward. Applications and unlinked targets send none.
+4. Pause delivery, then cancel/accept/expire the invitation or change ownership/address. Resume delivery: stale mail
+   is discarded, not sent to a new owner/address. Check closed/deleted guilds and pending character deletion as well.
+5. Simulate SMTP failure: the invitation remains pending; retry sends mail without recreating any recruitment action.
+
+See [invitation delivery and recovery](guilds.md#invitation-emails) for the command and privacy boundaries.
+
 ## Guild runtime and member operations
 
 Follow the eight [member-management scenarios](guild-member-management.md#deployment-and-functional-checks):

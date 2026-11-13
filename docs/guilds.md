@@ -92,6 +92,11 @@ game-account link. An email/name match is never proof of ownership. The source w
 character's actual account, level, group, deletion state, offline state, lack of membership and active account ban.
 Tutors/senior tutors are ordinary players; gamemasters and above cannot found guilds through this workflow.
 
+The founder picker excludes characters with current membership in the active server/driver/profile scope.
+If no selectable character remains, the form explains that no available guildless characters exist and disables
+submission. Historical missing memberships and memberships from other scopes do not hide candidates; source
+membership is still rechecked transactionally on submission.
+
 My Account disables **Create guild** when no eligible owned, guildless character meets the configured requirements.
 The disabled control has a translated explanation available on hover, keyboard focus and touch. Local membership,
 level, pending creation and cooldown checks precede a read-only driver preview of current source eligibility
@@ -267,6 +272,34 @@ for invalid/self/admin targets or incompatible login state. Navigation performs 
 between page display and clicking Back is handled by the destination's authentication middleware.
 Retired/staged files become inaccessible immediately and are physically cleaned after an hour by hourly
 `game:guilds:cleanup-images`. Filesystem failure retains metadata for retry. No source binary logo is overwritten.
+
+### Invitation emails
+
+An actionable portal invitation records one private mail intent for the target character's uniquely linked LAAC
+owner. Member proposals do not produce mail until an officer approves them. Applications, native imported TFS
+invitations and unlinked game accounts do not produce invitation emails; the system does not guess recipients
+from names or send to an address read directly from TFS.
+
+The English email names the guild, invited character and inviter, includes their message and expiry in UTC, and
+links to authenticated My Account for acceptance/decline. It never accepts an invitation via an email GET link.
+Recipient addresses are stored only in `guild_invitation_mail_outbox`, not exposed through recruitment views.
+
+Apply LAAC migrations before using this flow. The scheduler runs `game:guilds:dispatch-invitation-mail` every minute;
+a queue worker must be running. A manual dispatch pass is:
+
+```bash
+bin/artisan game:guilds:dispatch-invitation-mail
+```
+
+Invitation/audit and mail intent commit together; a rollback sends nothing. Delivery rechecks the original recipient
+address, active scoped account link, character ownership and actionable request/guild. Changed ownership/address,
+unlinked accounts, expired/cancelled/accepted/superseded requests, pending character deletion and closed/archived
+guilds discard stale mail. It is not redirected to another owner or a newly changed email address.
+
+Sent/discarded markers and unique queued jobs prevent normal duplicate delivery. SMTP failure leaves mail retryable
+without changing the invitation. As with other SMTP delivery, a connection loss after server acceptance but before
+the local sent marker commits can cause a duplicate; exactly-once SMTP delivery is not guaranteed. No historical
+invitation backfill, TFS write, Lua update or source schema change is required.
 
 ## Wars, scoring and engine-memory boundary
 

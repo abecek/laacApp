@@ -47,6 +47,10 @@
                 {{ $averageLevel === null ? '—' : number_format((float) $averageLevel, 0) }}
             </dd></div>
             <x-guild.recruitment-mode :mode="$guild->recruitment_mode" :tooltip-id="'guild-recruitment-'.$guild->id" />
+            <div>
+                <dt class="text-stone-400">{{ __('Premium required to join') }}</dt>
+                <dd class="mt-1 text-stone-200">{{ $guild->premium_required ? __('Yes') : __('No') }}</dd>
+            </div>
         </dl>
         <p class="mt-3 whitespace-pre-line text-sm wrap-anywhere text-stone-300">{{ $guild->description }}</p>
     </header>

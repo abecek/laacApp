@@ -113,6 +113,7 @@ if ($gameDriverConfig->onlineEnabled()) {
 }
 
 Schedule::command('game:bans:dispatch-notifications')->everyMinute()->withoutOverlapping(5);
+Schedule::command('game:guilds:dispatch-invitation-mail')->everyMinute()->withoutOverlapping(5);
 Schedule::command('game:guilds:cleanup-images')->hourly()->withoutOverlapping(10);
 if (config('game-bridge.enabled')) {
     Schedule::command('game:bridge:reconcile')->everyTenSeconds()->withoutOverlapping(1);

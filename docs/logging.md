@@ -157,6 +157,7 @@ refresh is unconfirmed; notification failures use bounded `guild.notify.v2` cons
 | `game_bridge_operations` | Immutable command identity/payload, source result codes, delivery attempts and local finalization |
 | `guild_operations` | Guild action, actor/target IDs, before/after data and related request/bridge IDs |
 | `guild_lifecycle_operations` | Durable transfer/succession/dissolution consent, due time, source evidence and result |
+| `guild_invitation_mail_outbox` | Private invitation recipient binding and sent/discarded delivery timestamps |
 | `game_account_ban_operations` | Ban action, actor/user/link IDs, reason, before/after fingerprints and processing state |
 | `game_character_kick_operations` | Explicit kick actor/reason, target source IDs, bridge command and confirmed/skipped outcome |
 

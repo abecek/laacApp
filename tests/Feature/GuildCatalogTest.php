@@ -86,6 +86,35 @@ class GuildCatalogTest extends TestCase
             'privileged' => false]);
     }
 
+    #[DataProvider('publicPremiumRequirements')]
+    public function test_public_guild_profile_shows_premium_joining_requirement(
+        bool $required,
+        string $prefix,
+        string $label,
+        string $answer,
+    ): void {
+        $this->guild->update(['premium_required' => $required]);
+        $response = $this->get($prefix.'/guilds/'.$this->guild->id)->assertOk()->assertSee($label);
+        $html = $response->getContent();
+        $this->assertIsString($html);
+        $document = new DOMDocument;
+        $document->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+        $value = (new DOMXPath($document))->evaluate(
+            'normalize-space(//header//dt[normalize-space()="'.$label.'"]/following-sibling::dd[1])',
+        );
+        $this->assertSame($answer, $value);
+    }
+
+    /** @return list<array{bool, string, string, string}> */
+    public static function publicPremiumRequirements(): array
+    {
+        return [[true, '', 'Premium required to join', 'Yes'], [false, '', 'Premium required to join', 'No'],
+            [true, '/pl', 'Premium wymagane do dołączenia', 'Tak'],
+            [false, '/pl', 'Premium wymagane do dołączenia', 'Nie'],
+            [true, '/br', 'Premium necessário para entrar', 'Sim'],
+            [false, '/br', 'Premium necessário para entrar', 'Não']];
+    }
+
     #[DataProvider('publicBanCases')]
     public function test_guild_member_badge_respects_public_ban_rules(string $condition, bool $expected): void
     {

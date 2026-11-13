@@ -23,7 +23,9 @@
                     </span>
                 </label>
             @empty
-                <p class="text-sm text-stone-400">{{ __('No eligible characters available.') }}</p>
+                <p role="status" class="text-sm text-amber-200">
+                    {{ __('You have no available characters without a guild.') }}
+                </p>
             @endforelse
         </fieldset>
         <x-guild.feedback :$statusMessage />
@@ -32,7 +34,8 @@
                 font-medium text-amber-300 transition hover:text-amber-200">
                 {{ __('Back') }}
             </a>
-            <x-forms.primary-button wire:loading.attr="disabled" :disabled="$statusMessage !== null">
+            <x-forms.primary-button wire:loading.attr="disabled"
+                :disabled="$statusMessage !== null || $characters->isEmpty()">
                 {{ __('Create guild') }}
             </x-forms.primary-button>
         </div>

@@ -12,6 +12,7 @@ use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Livewire\Public\GameGuild\CreateGuildForm;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;
+use App\Models\GameGuild\GameGuildMembership;
 use App\Models\GameGuild\GuildOperation;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -19,6 +20,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\GameDriver\FakeGuildDriver;
 use Tests\TestCase;
 
@@ -46,6 +48,47 @@ class GuildCreationTest extends TestCase
             'name' => 'Test Knight', 'name_normalized' => 'test knight', 'level' => 25, 'experience' => '4200',
             'vocation_key' => '4', 'vocation_name' => 'Knight', 'sex_key' => 'male', 'visible' => true,
             'privileged' => false]);
+    }
+
+    public function test_founder_picker_hides_members_and_explains_when_no_guildless_character_remains(): void
+    {
+        $free = $this->character->replicate();
+        $free->fill(['external_character_id' => '43', 'name' => 'Free Knight', 'name_normalized' => 'free knight']);
+        $free->save();
+        foreach ([$this->character, $free] as $character) {
+            GameGuildMembership::query()->create(['server_key' => 'primary', 'driver_key' => 'guild-test',
+                'driver_profile' => 'test', 'external_id' => $character->external_character_id,
+                'guild_id' => '1', 'character_id' => $character->external_character_id,
+                'data' => ['rank_id' => '1'], 'last_sync_run_id' => 1, 'observed_at' => now()]);
+            $form = Livewire::actingAs($this->user)->test(CreateGuildForm::class)->assertDontSee('Test Knight');
+            if ($character->is($this->character)) {
+                $form->assertSee('Free Knight')->assertDontSee('You have no available characters without a guild.');
+            } else {
+                $form->assertDontSee('Free Knight')->assertSee('You have no available characters without a guild.')
+                    ->assertSee('disabled', false);
+            }
+        }
+        $this->assertSame(0, $this->driver->writes);
+        $this->assertDatabaseCount('guild_operations', 0);
+    }
+
+    /** @param array<string, string> $membership */
+    #[DataProvider('irrelevantMemberships')]
+    public function test_founder_picker_ignores_missing_and_foreign_scope_memberships(array $membership): void
+    {
+        GameGuildMembership::query()->create([...['server_key' => 'primary', 'driver_key' => 'guild-test',
+            'driver_profile' => 'test', 'external_id' => '42', 'guild_id' => '1', 'character_id' => '42',
+            'data' => ['rank_id' => '1'], 'last_sync_run_id' => 1, 'observed_at' => now()], ...$membership]);
+        Livewire::actingAs($this->user)->test(CreateGuildForm::class)->assertSee('Test Knight')
+            ->assertDontSee('You have no available characters without a guild.');
+    }
+
+    /** @return array<string, array{array<string, string>}> */
+    public static function irrelevantMemberships(): array
+    {
+        return ['missing' => [['source_missing_at' => '2026-01-01 00:00:00']],
+            'other server' => [['server_key' => 'other']], 'other driver' => [['driver_key' => 'other']],
+            'other profile' => [['driver_profile' => 'other']]];
     }
 
     public function test_creation_commits_source_then_projects_and_exact_retry_never_creates_twice(): void

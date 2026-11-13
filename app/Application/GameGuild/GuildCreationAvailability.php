@@ -41,12 +41,7 @@ final readonly class GuildCreationAvailability
         if ($accountReason !== null) {
             return __($accountReason);
         }
-        $members = GameGuildMembership::query()->where($this->configuration->scope())
-            ->whereNull('source_missing_at')->whereIn('character_id', $characters->pluck('external_character_id'))
-            ->pluck('character_id')->all();
-        $available = $characters->reject(
-            fn (GameCharacter $character): bool => in_array($character->external_character_id, $members, true),
-        );
+        $available = $this->withoutGuild($characters);
         if ($available->isEmpty()) {
             return __('You have no available characters without a guild.');
         }
@@ -81,6 +76,26 @@ final readonly class GuildCreationAvailability
 
             return __('Guild creation requirements could not be checked. Try again later.');
         }
+    }
+
+    /**
+     * Share scoped membership filtering between the founder picker and account creation availability.
+     * Source creation must still recheck membership because the local projection may lag behind TFS.
+     *
+     * @param  Collection<int, GameCharacter>  $characters
+     * @return Collection<int, GameCharacter>
+     *
+     * @throws QueryException If current local memberships cannot be read.
+     */
+    public function withoutGuild(Collection $characters): Collection
+    {
+        $members = GameGuildMembership::query()->where($this->configuration->scope())
+            ->whereNull('source_missing_at')->whereIn('character_id', $characters->pluck('external_character_id'))
+            ->pluck('character_id')->all();
+
+        return $characters->reject(
+            fn (GameCharacter $character): bool => in_array($character->external_character_id, $members, true),
+        );
     }
 
     /**

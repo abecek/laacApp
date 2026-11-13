@@ -8,6 +8,7 @@ use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameGuild\CreateGuild;
 use App\Application\GameGuild\GuildActorAccess;
 use App\Application\GameGuild\GuildConfiguration;
+use App\Application\GameGuild\GuildCreationAvailability;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -87,13 +88,17 @@ final class CreateGuildForm extends Component
      * @throws QueryException If eligible characters cannot be read.
      * @throws InvalidArgumentException If configured creation or description limits are invalid.
      */
-    public function render(GuildActorAccess $access, GuildConfiguration $configuration): View
-    {
+    public function render(
+        GuildActorAccess $access,
+        GuildConfiguration $configuration,
+        GuildCreationAvailability $availability,
+    ): View {
         abort_unless($configuration->enabled('creation_enabled'), 404);
         $user = auth()->user();
         abort_unless($user instanceof User, 403);
 
-        return view('livewire.public.game-guild.create-guild-form', ['characters' => $access->characters($user),
+        return view('livewire.public.game-guild.create-guild-form', [
+            'characters' => $availability->withoutGuild($access->characters($user)),
             'minimumLevel' => $configuration->number('minimum_level'),
             'shortDescriptionMaximumLength' => $configuration->shortDescriptionMaximumLength(),
             'descriptionMaximumLength' => $configuration->descriptionMaximumLength(),

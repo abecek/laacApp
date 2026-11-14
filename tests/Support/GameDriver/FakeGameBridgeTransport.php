@@ -41,6 +41,9 @@ final class FakeGameBridgeTransport implements GameBridgeMetricsInterface, GameB
     /** @var list<string> */
     public array $unsupportedOperations = [];
 
+    /** @var list<string> */
+    public array $additionalOperations = [];
+
     /**
      * @return array<string, mixed>|null
      *
@@ -99,7 +102,8 @@ final class FakeGameBridgeTransport implements GameBridgeMetricsInterface, GameB
             'guild.rank.change.v2', 'guild.leadership.v2', 'guild.dissolve.v2', 'guild.lifecycle.admin.v2'];
 
         return ['profile' => $this->profile, 'protocol' => 1,
-            'capabilities' => array_values(array_diff($capabilities, $this->unsupportedOperations)),
+            'capabilities' => array_values(array_diff([...$capabilities, ...$this->additionalOperations],
+                $this->unsupportedOperations)),
             'checkedAt' => time() - ($this->stale ? 1000 : 0)];
     }
 }

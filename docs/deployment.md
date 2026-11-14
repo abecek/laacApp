@@ -668,6 +668,10 @@ the bridge installation instructions. Verify the ping, admission and member-chan
 Keep Scheduler running for ten-second reconciliation; no queue worker is required. System Status has an explicit
 bridge probe, and System / Game Bridge Operations shows its read-only journal. Online guild changes also require
 the engine runtime-refresh extension; war writes remain blocked.
+Local [war agreements](guild-wars.md) use preset settings from `GAME_GUILD_WARS_*`. Keep
+`GAME_GUILD_WARS_WRITES_ENABLED=false` until the war-specific Lua handlers are available. The minute
+`game:guilds:process-wars` scheduler handles local expiry and capability-gated publication; it needs no queue worker.
+Seed current admin permissions for the separate war-management permission.
 Leadership transfer, succession and dissolution require the matching bridge SQL/Lua handlers; installation
 commands and source grants are in the [bridge guide](../integrations/tfs/README.md).
 The scheduler also collects optional metric history (`GAME_BRIDGE_METRICS_HISTORY_ENABLED=true`,

@@ -8,6 +8,7 @@ use App\Domain\GameGuild\GuildWarScoring;
 use App\Models\GameGuild\GameGuild;
 use App\Models\GameGuild\GameGuildWar;
 use App\Models\GameGuild\GameGuildWarKill;
+use App\Models\GameGuild\GuildWarAgreement;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 
@@ -47,6 +48,14 @@ final readonly class GuildWarQueries
             ->pluck('total', 'guild_id');
         $one = (int) $counts->get($war->data['guild_one_id'], 0);
         $two = (int) $counts->get($war->data['guild_two_id'], 0);
+
+        $agreement = GuildWarAgreement::withTrashed()->where($this->configuration->scope())->where('state', 'ended')
+            ->where('external_war_id', $war->external_id)->where('identities->one->id', $war->guild_one_id)
+            ->where('identities->two->id', $war->guild_two_id)->first();
+        if ($agreement !== null && $agreement->started_at?->timestamp === (int) ($war->data['started'] ?? 0)) {
+            return ['one' => $agreement->final_score['one'], 'two' => $agreement->final_score['two'],
+                'outcome' => $agreement->outcome, 'policy' => $war->scoring_policy];
+        }
 
         return ['one' => $one, 'two' => $two,
             'outcome' => $war->scoring_policy !== GuildWarScoring::VERSION || $war->source_missing_at !== null

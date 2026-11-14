@@ -127,6 +127,7 @@ if (config('game-bridge.enabled')) {
     Schedule::command('game:bridge:reconcile')->everyTenSeconds()->withoutOverlapping(1);
 }
 Schedule::command('game:guilds:expire-requests')->everyFiveMinutes()->withoutOverlapping(5);
+Schedule::command('game:guilds:process-wars')->everyMinute()->withoutOverlapping(5);
 if (config('game-guilds.lifecycle_enabled')) {
     Schedule::command('game:guilds:process-lifecycle')->everyMinute()->withoutOverlapping(10);
 }

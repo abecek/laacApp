@@ -28,6 +28,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use JsonException;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 use PDOException;
@@ -45,6 +46,9 @@ final class AccountGuilds extends Component
     use WithPagination;
 
     public ?string $statusMessage = null;
+
+    #[Locked]
+    public ?int $feedbackRequestId = null;
 
     /**
      * @throws AuthorizationException If the invited character no longer belongs to this eligible account.
@@ -64,6 +68,7 @@ final class AccountGuilds extends Component
     {
         $this->statusMessage = null;
         $this->resetValidation();
+        $this->feedbackRequestId = $requestId;
         $actor = auth()->user();
         abort_unless($actor instanceof User, 403);
         $request = GuildRecruitmentRequest::query()->where('kind', 'invitation')->findOrFail($requestId);
@@ -90,6 +95,9 @@ final class AccountGuilds extends Component
      */
     public function cancel(int $requestId, ManageGuildRecruitment $recruitment): void
     {
+        $this->statusMessage = null;
+        $this->resetValidation();
+        $this->feedbackRequestId = $requestId;
         $actor = auth()->user();
         abort_unless($actor instanceof User, 403);
         try {

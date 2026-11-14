@@ -14,6 +14,7 @@ use App\Models\GameBridge\GameBridgeOperation;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;
 use App\Models\GameGuild\GuildLifecycleOperation;
+use App\Models\GameGuild\GuildWarAgreement;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\JsonEncodingException;
@@ -56,6 +57,13 @@ final readonly class PublishGuildLifecycleCommand
      */
     public function run(GuildLifecycleOperation $intent, GuildLifecycleSnapshotData $source): void
     {
+        // The current Lua dissolution handler knows no war receipts. Never delete around an unresolved war command.
+        if ($intent->action === 'dissolve' && GuildWarAgreement::query()->whereNotNull('active_pair')
+            ->whereIn('state', ['start_pending', 'active', 'end_pending'])
+            ->where(fn ($query) => $query->where('guild_one_id', $intent->guild_id)
+                ->orWhere('guild_two_id', $intent->guild_id))->exists()) {
+            throw new GameBridgeException('War-aware guild dissolution requires the guild war TFS integration.');
+        }
         $operation = $intent->mode === 'admin' ? 'guild.lifecycle.admin.v1'
             : ($intent->action === 'dissolve' ? 'guild.dissolve.v1' : 'guild.leadership.v1');
         $operation = $this->configuration->bridgeOperation($operation);

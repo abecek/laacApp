@@ -1,6 +1,6 @@
 <div class="space-y-5">
     <p class="rounded border border-amber-700/50 bg-amber-950/20 p-4 text-sm text-amber-200">
-        {{ __('Declaring and ending wars requires engine integration and is not enabled.') }}
+        {{ __('War proposals are stored in LAAC. Runtime changes require compatible TFS war handlers.') }}
     </p>
     <ul class="divide-y divide-stone-700 rounded border border-stone-700">
         @forelse ($wars as $war)

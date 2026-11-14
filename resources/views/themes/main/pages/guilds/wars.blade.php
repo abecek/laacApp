@@ -3,4 +3,5 @@
         'eyebrow' => __('Community'), 'title' => __('Guild wars'), 'description' => null,
     ])
     <livewire:public.game-guild.guild-war-list />
+    <livewire:public.game-guild.guild-war-diplomacy />
 </section>

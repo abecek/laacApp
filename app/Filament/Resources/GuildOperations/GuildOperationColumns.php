@@ -7,6 +7,7 @@ namespace App\Filament\Resources\GuildOperations;
 use App\Filament\Resources\AdminUsers\AdminUserResource;
 use App\Filament\Resources\PublicUsers\PublicUserResource;
 use App\Models\GameGuild\GuildOperation;
+use App\Models\GameGuild\GuildWarEvent;
 use Filament\Tables\Columns\TextColumn;
 
 /** @SuppressWarnings("PHPMD.StaticAccess") */
@@ -18,11 +19,11 @@ final class GuildOperationColumns
     public static function actors(): array
     {
         return [TextColumn::make('user.nickname')->label('Public User')->placeholder('—')->searchable()
-            ->url(fn (GuildOperation $record): ?string => $record->user !== null
+            ->url(fn (GuildOperation|GuildWarEvent $record): ?string => $record->user !== null
                 && PublicUserResource::canView($record->user)
                 ? PublicUserResource::getUrl('view', ['record' => $record->user]) : null),
             TextColumn::make('admin.nickname')->label('Admin')->placeholder('—')->searchable()
-                ->url(fn (GuildOperation $record): ?string => $record->admin !== null
+                ->url(fn (GuildOperation|GuildWarEvent $record): ?string => $record->admin !== null
                     && AdminUserResource::canView($record->admin)
                     ? AdminUserResource::getUrl('view', ['record' => $record->admin]) : null),
         ];

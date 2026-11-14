@@ -1,5 +1,30 @@
 # Functional Testing Scenarios
 
+## Guild war agreements (LAAC stage)
+
+1. As a verified active leader, declare using the offered presets. Try a non-preset value in a forged submission;
+   it must fail. Existing pairs, self-war, foreign leaders and guilds awaiting dissolution must be rejected.
+2. Accept/reject as the defender or withdraw as the aggressor. Repeat an action and reverse-declare the same pair;
+   neither may duplicate consent or reservation. Expiry releases a never-started proposal.
+3. Enable unilateral declarations and set notice to 15 minutes, then zero for a new declaration. Check the due
+   timestamp and absence of defender rejection. A due proposal is not active without TFS confirmation.
+4. With `GAME_GUILD_WARS_WRITES_ENABLED=false`, run `game:guilds:process-wars`: no game command should be created.
+   With writes enabled but current Lua, missing war capabilities must still prevent dispatch; restore false.
+5. Check public agreement cards, search/selection, pagination and narrow-screen layout in EN/PL/BR. K/D is `—` at
+   zero deaths. Existing source-war details retain frag pagination and show kills/deaths/ratio for both sides.
+6. In admin, check War Agreements listing/view/journal. Only `game.guild_wars.manage` permits an administrative
+   decision; it needs a reason and defaults to Unresolved, distinct from Draw. View-only admins cannot bypass this
+   through forged actions. Delete an unstarted proposal: it disappears publicly, releases the pair, and remains
+   inspectable through the admin deleted-record filter with audit intact. In-flight commands cannot be deleted.
+7. Open Declare war on a guild profile: its opponent is fixed. One other owned leader is prefilled; several offer
+   a character/guild choice. An account leading only the viewed guild has no declaration CTA. On the general Wars
+   page, search and pick one opponent; changing attacker clears it. Check modal scrolling/close/focus on mobile,
+   errors directly above Confirm, and Scheduled end calculated from the planned/confirmed start plus duration.
+
+Active-war peace/surrender, final results, duplicate receipts, deletion and no-stake hooks are covered with fake
+source adapters in `GuildWarDiplomacyTest`. Live combat/frag limits, timed endings, guild-channel notifications and
+war-aware dissolution require the next Lua/TFS stage; do not advertise them as live-tested here. See [war rules](guild-wars.md).
+
 ## Guild membership and notifications
 
 ### Guild activity notifications

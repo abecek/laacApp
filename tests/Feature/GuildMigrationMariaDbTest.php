@@ -103,6 +103,29 @@ class GuildMigrationMariaDbTest extends TestCase
             }
             $this->assertSame(1, $connection->table('laac_bridge_ban_guild_refresh')->count());
             $this->assertSame(1, $connection->table('laac_bridge_ban_guild_refresh')->value('last_attempt_at'));
+            $agreements = require database_path('migrations/2026_11_21_000001_create_guild_war_agreements.php');
+            $agreements->up();
+            $removal = require database_path('migrations/2026_11_21_000002_add_administrative_guild_war_removal.php');
+            $removal->up();
+            $this->assertTrue($schema->hasTable('guild_war_agreements'));
+            $this->assertTrue($schema->hasTable('guild_war_events'));
+            $agreementId = $connection->table('guild_war_agreements')->insertGetId([
+                'server_key' => 'primary', 'driver_key' => 'tfs', 'driver_profile' => 'nekiro-1.5-8.6',
+                'guild_one_id' => $guildId, 'guild_two_id' => 999, 'identities' => '{}', 'terms' => '{}',
+                'mode' => 'consensual', 'user_id' => 1, 'expires_at' => '2026-11-20 12:00:00',
+                'outcome' => 'unresolved',
+            ]);
+            $connection->table('guild_war_events')->insert([
+                'agreement_id' => $agreementId, 'action' => 'declared', 'data' => '{}',
+            ]);
+            $this->assertNull($connection->table('guild_war_agreements')->value('started_at'));
+            $this->assertSame(1, $connection->table('guild_war_events')->count());
+            $this->assertSame('unresolved', $connection->table('guild_war_agreements')->value('outcome'));
+            $this->assertTrue($schema->hasColumn('guild_war_agreements', 'deleted_at'));
+            $removal->down();
+            $agreements->down();
+            $this->assertFalse($schema->hasTable('guild_war_events'));
+            $this->assertFalse($schema->hasTable('guild_war_agreements'));
             $commandId = str_repeat('A', 26);
             $connection->table('game_bridge_operations')->insert(['id' => $commandId]);
             foreach (['42', '43'] as $characterId) {

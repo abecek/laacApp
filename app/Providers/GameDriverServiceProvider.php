@@ -17,6 +17,9 @@ use App\Application\GameGuild\FinalizeGuildAdmission;
 use App\Application\GameGuild\FinalizeGuildLifecycle;
 use App\Application\GameGuild\FinalizeGuildMemberChange;
 use App\Application\GameGuild\FinalizeGuildRuntimeRefresh;
+use App\Application\GameGuild\War\Contracts\GuildWarStakeHandlerInterface;
+use App\Application\GameGuild\War\FinalizeGuildWarCommand;
+use App\Application\GameGuild\War\NoGuildWarStakes;
 use App\Infrastructure\GameDriver\DatabaseGameCharacterProjectionWriter;
 use App\Infrastructure\GameDriver\DatabaseGameOnlineProjectionWriter;
 use Illuminate\Support\ServiceProvider;
@@ -28,6 +31,7 @@ class GameDriverServiceProvider extends ServiceProvider
     /** Register the stable core extension points before discovered driver packages boot. */
     public function register(): void
     {
+        $this->app->bind(GuildWarStakeHandlerInterface::class, NoGuildWarStakes::class);
         $this->app->singleton(GameDriverRegistry::class);
         $this->app->singleton(GameHighscoreRegistry::class);
         $this->app->singleton(GameBridgeConsumers::class);
@@ -48,6 +52,8 @@ class GameDriverServiceProvider extends ServiceProvider
      */
     public function boot(GameBridgeConsumers $consumers): void
     {
+        $consumers->register('guild.war.start.v1', FinalizeGuildWarCommand::class);
+        $consumers->register('guild.war.end.v1', FinalizeGuildWarCommand::class);
         $consumers->register('bridge.ping.v1', FinalizeGameBridgePing::class);
         $consumers->register('guild.refresh.v1', FinalizeGuildRuntimeRefresh::class);
         $consumers->register('guild.activity.v1', FinalizeGuildActivity::class);

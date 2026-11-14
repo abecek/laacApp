@@ -4,12 +4,22 @@
             {{ $war->data['name1'] }} — {{ $war->data['name2'] }}
         </h2>
         <p class="text-4xl font-bold text-amber-200 tabular-nums">{{ $score['one'] }} : {{ $score['two'] }}</p>
+        <dl class="grid gap-3 text-sm text-stone-300 sm:grid-cols-2">
+            @foreach (['one' => 'name1', 'two' => 'name2'] as $side => $name)
+                <div><dt>{{ $war->data[$name] }}</dt><dd>
+                    {{ __('Kills') }}: {{ $statistics[$side]['kills'] }} ·
+                    {{ __('Deaths') }}: {{ $statistics[$side]['deaths'] }} ·
+                    <abbr title="{{ __('Kill/death ratio. Undefined when deaths are zero.') }}">K/D</abbr>:
+                    {{ $statistics[$side]['ratio'] }}
+                </dd></div>
+            @endforeach
+        </dl>
         <p class="text-sm text-stone-300">{{ __($war->state) }}</p>
         @if ($score['outcome'] !== 'ongoing')
             <p class="text-sm text-stone-200">{{ __('Calculated result') }}:
                 {{ match ($score['outcome']) {
                     'one' => $war->data['name1'], 'two' => $war->data['name2'],
-                    'draw' => __('Draw'), default => __('Not determined'),
+                    'draw' => __('Draw'), 'unresolved' => __('Unresolved'), default => __('Not determined'),
                 } }}</p>
         @endif
     </header>

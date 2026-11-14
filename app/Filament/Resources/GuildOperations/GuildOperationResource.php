@@ -34,7 +34,7 @@ final class GuildOperationResource extends Resource
 
     protected static ?string $navigationLabel = 'Guild Operations';
 
-    protected static ?int $navigationSort = 34;
+    protected static ?int $navigationSort = 35;
 
     /** @return Builder<GuildOperation> */
     public static function getEloquentQuery(): Builder

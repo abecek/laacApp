@@ -46,6 +46,8 @@ class AdminPermissionSeeder extends Seeder
                 'description' => 'Reject or cancel pending guild recruitment requests.'],
             ['key' => AdminPermissionKey::GameGuildWarsView->value, 'name' => 'View guild wars',
                 'description' => 'Inspect synchronized war history and source-identified kills.'],
+            ['key' => AdminPermissionKey::GameGuildWarsManage->value, 'name' => 'Manage guild war outcomes',
+                'description' => 'Request an audited administrative end; only TFS confirmation finalizes it.'],
             [
                 'key' => AdminPermissionKey::GameCharactersImagesManage->value,
                 'name' => 'Remove character profile images',

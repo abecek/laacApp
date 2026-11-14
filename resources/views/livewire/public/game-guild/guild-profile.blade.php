@@ -133,6 +133,7 @@
         {{ $members->onEachSide(1)->links() }}
     </section>
     @if (config('game-guilds.wars_enabled'))
+        <livewire:public.game-guild.guild-war-diplomacy :guild-id="$guild->id" />
         <section class="space-y-3">
             <h2 class="text-lg font-semibold text-stone-100">{{ __('Guild wars') }}</h2>
             <ul class="space-y-2 text-sm">

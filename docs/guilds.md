@@ -1,5 +1,8 @@
 # Guilds and guild wars
 
+For declaration/consent, immutable presets, peace/surrender, administrative outcomes and the boundary between
+LAAC agreements and the next Lua/TFS execution stage, see [guild war agreements](guild-wars.md).
+
 ## Availability and boundaries
 
 LAAC publishes guilds, ranks, membership, native invitations, wars and recorded war kills from the active game
@@ -321,9 +324,11 @@ Historical guild names remain visible even if their guild no longer exists. No g
 the bounded `player_deaths` table. Pending source wars are not a durable negotiation store: this Nekiro startup
 removes status-0 rows.
 
-**Important: declaring/ending wars and editing rank definitions remain blocked.**
-Setting `GAME_GUILD_WARS_WRITES_ENABLED=true` does not
-bypass that boundary. No endpoint performs these SQL writes or advertises them as applied.
+Local [war agreements](guild-wars.md) support declaration, consent and pending end requests. Their confirmed final
+score/outcome takes precedence over a later incomplete source projection; peace remains a draw even at unequal frags.
+**Runtime war execution requires the next war-specific Lua handlers; rank-definition edits remain deferred.**
+Setting `GAME_GUILD_WARS_WRITES_ENABLED=true` cannot bypass missing exact bridge capabilities or manufacture a
+source acknowledgement. No endpoint writes war SQL directly.
 
 The game server caches guild/rank/war information. SQL alone does not reliably refresh logged-in players.
 The default [runtime integration](guild-runtime.md) uses versioned bridge handlers and the supplied native engine

@@ -224,6 +224,28 @@ class GuildAdmissionBridgeTest extends TestCase
         $this->start();
     }
 
+    public function test_account_feedback_belongs_only_to_the_invitation_that_triggered_it(): void
+    {
+        $guild = $this->guild->replicate();
+        $guild->fill(['external_id' => '2', 'name' => 'Other Knights', 'name_normalized' => 'other knights'])->save();
+        $other = $this->request->replicate();
+        $other->fill(['guild_id' => $guild->id, 'active_key' => $guild->id.':99'])->save();
+        $this->bridge->stale = true;
+        $this->actingAs($this->owner);
+        $form = Livewire::test(AccountGuilds::class)->call('accept', $this->request->id)
+            ->assertHasErrors('request')->assertSet('feedbackRequestId', $this->request->id)
+            ->assertSee('data-request-feedback="'.$this->request->id.'"', false)
+            ->assertDontSee('data-request-feedback="'.$other->id.'"', false)
+            ->assertSee('A compatible game bridge is unavailable or its heartbeat is stale.');
+        $form->call('accept', $other->id)->assertHasErrors('request')->assertSet('feedbackRequestId', $other->id)
+            ->assertSee('data-request-feedback="'.$other->id.'"', false)
+            ->assertDontSee('data-request-feedback="'.$this->request->id.'"', false);
+        $form->call('cancel', $this->request->id)->assertHasNoErrors()->assertSet('statusMessage', null)
+            ->assertSet('feedbackRequestId', $this->request->id);
+        $this->assertSame('cancelled', $this->request->refresh()->state);
+        $this->assertDatabaseCount('game_bridge_operations', 0);
+    }
+
     public function test_another_account_cannot_accept_the_invitation(): void
     {
         $this->expectException(AuthorizationException::class);

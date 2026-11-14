@@ -2,7 +2,6 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-lg font-semibold text-stone-100">{{ __('Guilds') }}</h2>
     </div>
-    <x-guild.feedback :$statusMessage />
     <ul class="grid gap-4 sm:grid-cols-2">
         @forelse ($guilds as $guild)
             <li class="min-w-0 rounded-lg border border-stone-700 bg-stone-950/50 p-4">
@@ -86,7 +85,8 @@
         </p>
         <ul class="divide-y divide-stone-700 text-sm">
             @foreach ($requests as $request)
-                <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+                <li wire:key="account-guild-request-{{ $request->id }}"
+                    class="flex flex-wrap items-center justify-between gap-3 py-3">
                     <div class="min-w-0 space-y-1">
                         <x-guild.invitation-target :guild="$requestGuilds->get($request->guild_id)"
                             :character="$characters[$request->character_id] ?? null" />
@@ -125,6 +125,11 @@
                         @endif
                         <x-forms.primary-button type="button" wire:click="cancel({{ $request->id }})"
                             wire:loading.attr="disabled">{{ __('Cancel') }}</x-forms.primary-button>
+                    @endif
+                    @if ($feedbackRequestId === $request->id && ($errors->any() || $statusMessage !== null))
+                        <div class="w-full min-w-0" data-request-feedback="{{ $request->id }}">
+                            <x-guild.feedback :$statusMessage />
+                        </div>
                     @endif
                 </li>
             @endforeach

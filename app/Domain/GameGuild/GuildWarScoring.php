@@ -25,4 +25,23 @@ final class GuildWarScoring
 
         return $one === $two ? 'draw' : ($one > $two ? 'one' : 'two');
     }
+
+    /**
+     * Ratio is informational only; zero deaths are undefined, not infinity or a fabricated zero ratio.
+     *
+     * @return array<string, array{kills: int, deaths: int, ratio: string}>
+     *
+     * @throws InvalidArgumentException If either total is negative.
+     */
+    public function statistics(int $one, int $two): array
+    {
+        $this->outcome($one, $two);
+
+        return [
+            'one' => ['kills' => $one, 'deaths' => $two,
+                'ratio' => $two === 0 ? '—' : number_format($one / $two, 2, '.', '')],
+            'two' => ['kills' => $two, 'deaths' => $one,
+                'ratio' => $one === 0 ? '—' : number_format($two / $one, 2, '.', '')],
+        ];
+    }
 }

@@ -48,7 +48,7 @@ final class GameGuildWarResource extends Resource
     {
         return $table->columns([
             TextColumn::make('external_id')->label('TFS war ID')->searchable(),
-            TextColumn::make('data.name1')->label('Guild one'), TextColumn::make('data.name2')->label('Guild two'),
+            TextColumn::make('data.name1')->label('Aggressor'), TextColumn::make('data.name2')->label('Defender'),
             TextColumn::make('state')->badge(), TextColumn::make('scoring_policy')->label('Scoring policy'),
             TextColumn::make('observed_at')->label('Observed (UTC)')->dateTime('Y-m-d H:i')->timezone('UTC'),
             TextColumn::make('source_missing_at')->label('Source missing (UTC)')
@@ -61,7 +61,7 @@ final class GameGuildWarResource extends Resource
     public static function infolist(Schema $schema): Schema
     {
         return $schema->components([
-            TextEntry::make('data.name1')->label('Guild one'), TextEntry::make('data.name2')->label('Guild two'),
+            TextEntry::make('data.name1')->label('Aggressor'), TextEntry::make('data.name2')->label('Defender'),
             TextEntry::make('state'), TextEntry::make('scoring_policy'),
             TextEntry::make('calculated_score')->label('Recorded score')->state(function (
                 GameGuildWar $record,

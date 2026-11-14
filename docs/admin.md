@@ -828,7 +828,7 @@ It tests the optional native refresh API through the bridge without changing SQL
 Guild mutations use the configured runtime v2 or explicit legacy v1 protocol. A ping/refresh diagnostic is not
 proof that business handlers are installed. See [guild runtime](guild-runtime.md) for pending phases and recovery.
 
-The Users group contains Guilds, Guild Wars and Guild Operations. Guild views include source members/ranks,
+The Users group contains Guilds, Guild Wars, War Agreements and Guild Operations. Guild views include source members/ranks,
 recruitment and local audit history. Local short/full description and recruitment edits require `game.guilds.manage`
 and a reason; text limits are shared with public create/edit forms. Guild detail shows both texts.
 The edit page places **Set avatar**, **Remove avatar** (when present) and **Transfer leadership** above the settings
@@ -842,6 +842,15 @@ gated respectively by `game.guilds.leadership.manage` and `game.guilds.delete`. 
 UTC dissolution due date, leadership attention and archival timestamps. See
 [leadership and dissolution](guild-leadership-and-deletion.md) for eligibility, delays and source capability opt-in.
 See [Guilds and guild wars](guilds.md) for authority checks, limits and uncertain-write handling.
+**War Agreements** requires `game.guild_wars.view`; it shows immutable local conditions, consent and an append-only
+paginated operation journal with linked actors, Aggressor/Defender guild names and copyable data. Participant names
+retain their historical values; links require an existing matching guild incarnation and guild-view permission.
+Administrative termination requires the separate
+`game.guild_wars.manage` permission and a reason. Unresolved (no winner) is the default; an explicit draw or winner
+may be selected. Decisions stay pending until game confirmation. Delete archives unstarted/terminal agreements;
+active wars require confirmed termination first. Audit is retained, with archived entries in the deleted-record
+filter. In-flight commands cannot be deleted. See [war administration](guild-wars.md#administration-and-next-stage).
+See [war rules and runtime boundaries](guild-wars.md).
 
 Recruitment grids include the **No longer applicable** (`superseded`) state, a closure reason and UTC
 closure date; state filters include terminal history. These records have no acceptance/rejection actions. Guild

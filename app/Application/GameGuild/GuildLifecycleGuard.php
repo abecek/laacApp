@@ -9,6 +9,7 @@ use App\Models\GameGuild\GameGuild;
 use App\Models\GameGuild\GuildLifecycleOperation;
 use App\Models\GameGuild\GuildMemberOperation;
 use App\Models\GameGuild\GuildRecruitmentRequest;
+use App\Models\GameGuild\GuildWarAgreement;
 use Illuminate\Database\QueryException;
 
 final readonly class GuildLifecycleGuard
@@ -42,6 +43,11 @@ final readonly class GuildLifecycleGuard
         if (GuildMemberOperation::query()->where('guild_id', $guild->id)->where('state', 'processing')->exists()
             || GuildRecruitmentRequest::query()->where('guild_id', $guild->id)
                 ->where('state', 'processing')->exists()) {
+            throw new GuildActionRejectedException('A guild operation is already in progress.');
+        }
+        if (GuildWarAgreement::query()->whereNotNull('bridge_operation_id')
+            ->where(fn ($query) => $query->where('guild_one_id', $guild->id)
+                ->orWhere('guild_two_id', $guild->id))->exists()) {
             throw new GuildActionRejectedException('A guild operation is already in progress.');
         }
     }

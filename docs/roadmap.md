@@ -181,10 +181,15 @@ LAAC collects deduplicated source reports on a configurable schedule, retains lo
 permission-protected charts with UTC ranges, preserved peaks and missing-data gaps. Source publication and optional
 console reporting have separate intervals. See [monitoring](game-bridge-monitoring.md#history-and-charts).
 
-### Guild Wars Runtime (planned, after hardening)
+### Guild Wars — LAAC agreements and bridge contracts
 
-Define and implement war declaration, acceptance, ending and scoring through profile-owned runtime integration.
-Preserve existing war/kill read models, audit and recovery; settle functional rules before implementing writes.
+Preset proposals, unilateral notices, peace/surrender, immutable rules, admin decisions, K/D display and gated
+start/end contracts are implemented. Stake hooks are prepared but accept no real assets. See [war rules](guild-wars.md).
+
+### Guild Wars — Lua/TFS execution (next minor)
+
+Implement runtime start/end, online opponent refresh, exact frag/time enforcement, war-aware dissolution and
+in-game notifications. Runtime writes require these source handlers and their receipts before activation.
 
 ### Houses (planned, after Guild Wars Runtime)
 

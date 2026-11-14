@@ -33,6 +33,11 @@ $contentMediaConfig = app(ContentMediaConfiguration::class);
 $contentPublicationConfig = app(ContentPublicationConfiguration::class);
 $sitemapConfig = app(SitemapConfiguration::class);
 $gameDriverConfig = app(GameDriverConfiguration::class);
+if (config('game-bridge.enabled') && config('game-bridge-metrics.enabled')) {
+    Schedule::command('game:bridge:collect-metrics')
+        ->cron((string) config('game-bridge-metrics.schedule'))->withoutOverlapping(5);
+}
+Schedule::command('game:bridge:prune-metrics')->daily()->withoutOverlapping(10);
 if (config('game-guilds.sync_enabled')) {
     Schedule::command('game:sync:guilds')->cron(config('game-guilds.sync_schedule'))->withoutOverlapping(10);
 }

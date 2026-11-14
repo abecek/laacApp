@@ -355,12 +355,15 @@ The current bootstrap loads `workload.lua`, which shares a soft time budget acro
 An active handler/SQL call cannot be interrupted. Security, other business commands and notifications receive
 weighted service; these limits do not replace LAAC's per-account/per-guild burst protection.
 
-Stored metrics publish every 60 seconds. `diagnostics.enabled=true` adds bounded console summaries; it does not
-enable/disable metric collection. `diagnostics.interval_seconds`, `slow_command_ms` and `slow_tick_ms` configure
-the reporting interval and console thresholds. In System Status, **Check bridge status** explicitly reads the latest
+Stored metrics publish at `metrics_interval_seconds` (default 60). `diagnostics.enabled=true` adds bounded console
+summaries; it does not enable/disable metric publication. `diagnostics.interval_seconds` controls console cadence,
+while `slow_command_ms` and `slow_tick_ms` control console thresholds. In System Status, **Check bridge status** reads the latest
 stored sample; page rendering does not query TFS. Missing/stale samples must not be interpreted as healthy zeroes.
 See [configuration and guarantees](../../docs/game-bridge-hardening.md) and
 [how to interpret high values, warnings and logs](../../docs/game-bridge-monitoring.md).
+**Metrics history** reads LAAC's retained samples only. Its collector uses the configured database transport to SELECT
+one source row per scheduled pass, without adding Lua work; see
+[history configuration](../../docs/game-bridge-monitoring.md#history-and-charts).
 
 ### Command recovery
 

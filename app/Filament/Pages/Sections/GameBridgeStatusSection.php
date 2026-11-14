@@ -7,6 +7,7 @@ namespace App\Filament\Pages\Sections;
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\GameBridge\ReadGameBridgeStatus;
 use App\Domain\Auth\AdminPermissionKey;
+use App\Filament\Pages\GameBridgeMetricsHistory;
 use App\Filament\Pages\SystemStatus;
 use App\Livewire\Admin\GameBridgeTest;
 use Filament\Actions\Action;
@@ -30,6 +31,7 @@ final class GameBridgeStatusSection
         $enabled = filter_var(config('game-bridge.enabled'), FILTER_VALIDATE_BOOL);
 
         return Section::make('Game bridge')->headerActions([
+            Action::make('metricsHistory')->label('Metrics history')->url(GameBridgeMetricsHistory::getUrl()),
             Action::make('probeGameBridge')->label('Check bridge status')->visible($canProbe)
                 ->action(
                     /**

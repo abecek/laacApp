@@ -44,6 +44,8 @@ The current application includes:
   super-admin connection tests;
 - a package-extensible game-driver API plus an official TFS account driver with explicit schema profiles, synchronous
   account provisioning and credential updates, neutral account links, and bounded reconciliation;
+- [bridge monitoring](docs/game-bridge-monitoring.md) with configurable local metric-history collection, retention
+  and permission-protected admin charts; chart rendering never queries TFS;
 - import and reconstruction of existing game accounts through single-use recovery links, with admin review,
   resend, and revocation;
 - a private game-account dashboard showing link status and owned characters from local projections;

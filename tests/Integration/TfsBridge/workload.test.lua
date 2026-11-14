@@ -54,4 +54,29 @@ assert(work['account.ban.impose.v1'] and work['guild.join.v2'] and work['guild.a
     'A small batch/time budget starved a class')
 assert(#statements == 1, 'Telemetry wrote once per dispatch instead of once per interval')
 assert(statements[1]:find('tick_max_ms', 1, true) and not statements[1]:find('payload', 1, true))
+assert(statements[1]:find('"report_interval_seconds":60', 1, true), 'Sample lacks its publication interval')
+
+-- Publication cadence and optional console cadence must be independent.
+local originalTime, originalPrint = os.time, print
+local wall, summaries = 1000, 0
+os.time = function()
+    return wall
+end
+print = function()
+    summaries = summaries + 1
+end
+local Monitor = { engine = Engine, handlers = {} }
+dofile('integrations/tfs/lua/workload.lua')(Monitor)
+local reportConfig = { server = 'primary', profile = 'test', metrics_interval_seconds = 300,
+    diagnostics = { enabled = true, interval_seconds = 600 } }
+local initial = #statements
+for _, seconds in ipairs({ 1000, 1100, 1300, 1600 }) do
+    wall = seconds
+    Monitor.startWork(reportConfig)
+    Monitor.finishWork(reportConfig)
+end
+assert(#statements == initial + 3, 'Publication interval did not control stored samples')
+assert(summaries == 2, 'Console summaries did not respect their separate interval')
+assert(statements[#statements]:find('"report_interval_seconds":300', 1, true))
+os.time, print = originalTime, originalPrint
 print('TFS bridge workload: all checks passed')

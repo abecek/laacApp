@@ -102,6 +102,30 @@ while the engine process is down. This is expected: a heartbeat reports recent a
 It also does not certify every handler's database privileges or guarantee that the next command will succeed.
 Even a successful round-trip test confirms one diagnostic exchange, not permanent availability.
 
+### Heartbeat source-code entry points
+
+- **Storage:** [`001_bridge.sql`](../integrations/tfs/sql/001_bridge.sql) defines `laac_bridge_status`, the shared
+  heartbeat/status table in the game database.
+- **TFS writer:** [`Bridge.tick()` in `bridge.lua`](../integrations/tfs/lua/bridge.lua) builds the supported-operation
+  list from registered handlers and inserts/updates `checked_at` using database `UNIX_TIMESTAMP()`. This happens
+  before command processing, including passes with no queued commands. A failed transaction preflight or heartbeat
+  write stops that pass; a fresh timestamp is not proof that later handlers completed successfully.
+- **LAAC database reader:**
+  [`DatabaseBridgeTransport::status()`](../packages/laac/tfs-game-driver/src/Bridge/DatabaseBridgeTransport.php)
+  reads the scoped row and validates its capability-list structure. It does not decide whether the timestamp is fresh.
+- **New-command gate:** [`GameBridgeConnection::requireOperation()`](../app/Application/GameBridge/GameBridgeConnection.php)
+  checks freshness, expected profile/protocol and the requested capability. It rejects timestamps more than five
+  seconds in the future too. For example,
+  [`RequestGuildMemberChange::request()`](../app/Application/GameGuild/RequestGuildMemberChange.php) calls this gate
+  before creating the local rank-change intent.
+- **Administrator status check:** [`ReadGameBridgeStatus::read()`](../app/Application/GameBridge/ReadGameBridgeStatus.php)
+  checks heartbeat compatibility/freshness and formats the status. The explicit **Check bridge status** action calls
+  it through [`GameBridgeStatusSection::probe()`](../app/Filament/Pages/Sections/GameBridgeStatusSection.php).
+  Ordinary page rendering does not refresh the source heartbeat or run this probe automatically.
+- **LAAC timing configuration:** [`config/game-bridge.php`](../config/game-bridge.php) maps
+  `GAME_BRIDGE_STALE_AFTER_SECONDS` to `stale_after_seconds`; the consumers above enforce its effective bounds.
+  The TFS GlobalEvent interval controls publication frequency, as explained in the configuration table below.
+
 ## Command lifetime: how long an unexecuted instruction remains valid
 
 Each command has a fixed expiry timestamp. **TTL** means "time to live": the maximum age at which the handler
@@ -158,7 +182,9 @@ Other intervals belong to different processes:
 | Location/control | Default | Purpose |
 | --- | --- | --- |
 | TFS `data/globalevents/globalevents.xml`, bridge `interval` | `2000` milliseconds | Starts a bridge pass, normally updating the heartbeat and processing bounded queued work. |
-| TFS `data/laac-bridge/bridge-settings.lua`, `diagnostics.interval_seconds` | `60` seconds | Publishes workload measurements; this is not the heartbeat interval or command execution interval. |
+| TFS `data/laac-bridge/bridge-settings.lua`, `metrics_interval_seconds` | `60` seconds | Publishes workload measurements; independent of heartbeat and command execution. |
+| TFS `data/laac-bridge/bridge-settings.lua`, `diagnostics.interval_seconds` | `300` seconds in supplied settings | Optional console-summary cadence, evaluated on publication passes. |
+| LAAC scheduler, `GAME_BRIDGE_METRICS_HISTORY_SCHEDULE` | Every minute | Copies the latest source report into deduplicated local history, without enqueuing a Lua command. |
 | LAAC scheduler, `game:bridge:reconcile` | Every 10 seconds | Retries delivery/collects results and finalizes unfinished local operations, at most 100 per pass. |
 
 These are scheduling intervals, not guaranteed response times. Database locks, other TFS work, queue backlog and

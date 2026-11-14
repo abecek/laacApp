@@ -122,6 +122,10 @@ Preserve operator values in `bridge-settings.lua`. Workload defaults are `tick_b
 and `diagnostics={enabled=false, interval_seconds=60, slow_command_ms=20, slow_tick_ms=50}`.
 `workload.lua` uses the `engine.lua` millisecond clock wrapper (`os.mtime()`); deploy both with the current bootstrap.
 The time budget cannot interrupt an active SQL call. Stored metrics publish even when console debug is disabled.
+`metrics_interval_seconds=60` controls publication, separately from optional `diagnostics.interval_seconds=300`
+console summaries. Reports include the publication interval so LAAC can assess freshness correctly.
+LAAC can retain samples and display charts without additional Lua handlers; see
+[history settings](../../../docs/game-bridge-monitoring.md#history-and-charts).
 See [workload rules](../../../docs/game-bridge-hardening.md#defaults-and-limits) and
 [the operator's monitoring guide](../../../docs/game-bridge-monitoring.md) for tuning and interpreting results.
 

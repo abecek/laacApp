@@ -27,7 +27,65 @@ stored sample. Click it again to refresh the displayed result; leaving the page 
 
 TFS normally publishes a sample every **60 seconds**. It normally runs the bridge GlobalEvent every **2 seconds**.
 These are different intervals: a new request does not have to wait for the next measurements report to execute.
-Published samples replace the previous sample; the current implementation does not retain charts or a long history.
+Published samples replace the previous source sample. LAAC separately retains collected reports in its own database.
+
+### History and charts
+
+Open **System Status → Game bridge → Metrics history**. The page requires `system.status.view`, reads only the
+LAAC database and offers the last hour, 6 hours, 24 hours and 7 days. Refresh is explicit; opening the page or
+changing its period does not connect to TFS. The four charts show pending categories, oldest queued-command age,
+tick/handler durations and processing/budget counters. Times are UTC. Empty charts mean no collected data.
+The local status shows whether collection is enabled, the latest source measurement and the last collector result.
+`unavailable`, `unsupported` or `stale` describe telemetry collection, not a business-operation outcome.
+
+LAAC's scheduler executes `game:bridge:collect-metrics`. It reads one scoped row from `laac_bridge_metrics` using
+the active driver's metrics interface and configured game database transport, including an SSH tunnel when selected.
+It does not enqueue a bridge command, execute a Lua handler or scan the command queue. Source grants remain SELECT
+only. A unique source timestamp/instance identity prevents repeated reads from creating duplicate samples.
+
+```ini
+GAME_BRIDGE_METRICS_HISTORY_ENABLED=true
+GAME_BRIDGE_METRICS_HISTORY_SCHEDULE="* * * * *"
+GAME_BRIDGE_METRICS_HISTORY_RETENTION_DAYS=7
+```
+
+Use `*/5 * * * *` to collect every five minutes. `GAME_BRIDGE_ENABLED` must also be enabled. Scheduler passes do not
+overlap. Collection needs the scheduler, not a queue worker. Manual commands are:
+
+```bash
+bin/artisan game:bridge:collect-metrics
+bin/artisan game:bridge:prune-metrics
+```
+
+Daily cleanup removes expired local history in batches of 1,000, at most 10,000 per pass. Retention is measured from
+collection time and clamped to 1–365 days. Seven days at one fresh report per minute is approximately 10,080 rows.
+Disabling collection stops new reads but leaves history and cleanup available.
+
+**There are three independent intervals:**
+
+- `metrics_interval_seconds=60` in TFS `bridge-settings.lua` controls source report publication (1–3600 seconds).
+- `diagnostics.interval_seconds=300` in the supplied settings controls optional console summaries. Summaries are
+  emitted only on publication passes, so a shorter logging interval cannot produce more logs than reports.
+- `GAME_BRIDGE_METRICS_HISTORY_SCHEDULE` controls when LAAC fetches the latest report.
+
+The report advertises its interval. Both the explicit status probe and history freshness checks allow three reporting
+intervals, with a minimum allowance of 180 seconds and a five-second future-clock tolerance. Heartbeat freshness is
+independent. For five-minute source reports, stale means older than 15 minutes, not three minutes.
+
+**A slower collector loses detail:** if TFS replaces its report every minute and LAAC reads every five minutes,
+only the latest of those reports survives. There is no source-side archive or catch-up after an outage. A timestamp
+already stored is not stored again; stale, future or malformed reports do not manufacture new healthy zeroes.
+
+Charts group samples into roughly 240 time buckets, respecting report/collection cadence. Buckets without reports
+stay empty and lines do not bridge them. Counts and maximum durations show bucket peaks, not sums. Average durations
+are weighted by actual tick/attempt counts and their total durations. This preserves spikes without giving an idle
+report the same weight as a busy one. A peak can still hide several separate events inside one bucket; missing source
+reports cannot be reconstructed. Different counter series do not necessarily describe the same time window.
+
+Entry points: [collector](../app/Application/GameBridge/CollectGameBridgeMetrics.php),
+[local history queries](../app/Application/GameBridge/ReadGameBridgeMetricsHistory.php),
+[source adapter](../packages/laac/tfs-game-driver/src/Bridge/DatabaseBridgeTransport.php) and
+[Lua publisher](../integrations/tfs/lua/workload.lua). The collector never changes heartbeat/business availability.
 
 Use several consecutive samples, especially after a burst of player actions. A queue that briefly grows and then
 drains is different from one whose size and oldest age keep increasing for several minutes.
@@ -137,7 +195,8 @@ game engine; lowering them may reduce work per pass while increasing queue delay
 
 - **Unavailable:** the metrics installer, grants or current Lua files may be missing, or no sample exists yet.
   A profile without metrics support also reports this. It does not necessarily mean the command transport is down.
-- **Stale:** the sample is older than three minutes or its timestamp is implausibly in the future. Check TFS,
+- **Stale:** the sample is older than three reporting intervals (at least three minutes), or its timestamp is
+  implausibly in the future. Check TFS,
   database connectivity, console errors and clock synchronization. A healthy heartbeat can coexist with stale metrics.
 - **Malformed:** expected numeric fields are missing or invalid. Check that the deployed SQL/Lua and LAAC versions match.
 
@@ -180,5 +239,5 @@ pass exceeding the console threshold. These are bounded summaries, not a log of 
 4. Check database connectivity/locks and other TFS work before raising any limits.
 5. After a change, compare equivalent traffic periods and confirm both queue recovery and acceptable game responsiveness.
 
-Keep screenshots or copied samples with timestamps during a load test. The current snapshot alone cannot reconstruct
-yesterday's pauses, prove which subsystem caused them, or establish production capacity for 200 online players.
+Use the retained charts and timestamped console samples during a load test. Reports not collected by LAAC are lost;
+history cannot prove which subsystem caused a pause or establish production capacity for 200 online players.

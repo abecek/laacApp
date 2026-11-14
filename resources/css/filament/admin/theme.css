@@ -1,6 +1,7 @@
 @import '../../../../vendor/filament/filament/resources/css/theme.css';
 
 @source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/widgets/**/*';
 @source '../../../../resources/views/filament/theme/admin/**/*';
 @source '../../../../resources/views/filament/pages/**/*';
 @source '../../../../resources/views/filament/resources/**/*';

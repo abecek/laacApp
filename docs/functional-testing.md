@@ -63,6 +63,23 @@ Never use real player accounts for test bans, kicks or dissolution.
 See [acceptance details](game-bridge-hardening.md#acceptance) and
 [the operator's measurement guide](game-bridge-monitoring.md) for interpreting warnings and choosing follow-up checks.
 
+### Bridge metrics history and charts
+
+1. With the bridge and collection enabled, run `bin/artisan game:bridge:collect-metrics` twice before TFS publishes
+   another report. Expect `collected`, then `unchanged`, with one local sample and no new bridge command.
+2. Open **System Status → Game bridge → Metrics history**. Check all four periods, refresh and a narrow/mobile
+   viewport. A fresh installation has an empty state, not fabricated activity. Accounts without `system.status.view`
+   cannot access the page or mount its chart widgets directly.
+3. Let the scheduler collect successive reports. Produce a few normal guild actions, then inspect queue/processing
+   charts. Check UTC timestamps and peaks. Do not interpret rolling outcome counters as summed event totals.
+4. Stop TFS reporting long enough to exceed three publication intervals (minimum 180 seconds). The last measurement
+   becomes stale; collecting does not append duplicates or zeroes. After reports resume, expect a visible gap.
+5. Set TFS `metrics_interval_seconds=300`, reload GlobalEvents and collect every minute. One report should be retained
+   per source publication; a four-minute-old report remains current. Console cadence is independent. Restore settings.
+6. Disable `GAME_BRIDGE_METRICS_HISTORY_ENABLED`, refresh configuration, and confirm manual collection returns disabled.
+   History remains readable. To test cleanup, age a disposable local sample beyond retention and run
+   `bin/artisan game:bridge:prune-metrics`; current samples must remain. No TFS data is removed.
+
 ## Guilds, recruitment and wars
 
 Use the [recruitment lifecycle matrix](guild-recruitment-lifecycle.md#functional-case-matrix) for cross-guild cases.

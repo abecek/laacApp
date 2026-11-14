@@ -9,6 +9,7 @@ return function(Bridge)
     local slowest
     local lastClock = instance
     local exhausted = false
+    local lastDiagnostic = 0
     local order = { 'security', 'business', 'security', 'business', 'notification' }
 
     local function clock()
@@ -166,6 +167,7 @@ return function(Bridge)
             snapshot[name] = value
         end
         snapshot.sampled_at = os.time()
+        snapshot.report_interval_seconds = limit(config.metrics_interval_seconds, 60, 3600)
         snapshot.instance_start_ms = instance
         snapshot.tick_avg_ms = totals.ticks > 0 and totals.tick_ms / totals.ticks or 0
         snapshot.handler_avg_ms = totals.attempts > 0 and totals.handler_ms / totals.attempts or 0
@@ -178,7 +180,10 @@ return function(Bridge)
             .. Engine.escapeString(config.server) .. ',' .. Engine.escapeString(config.profile)
             .. ',UNIX_TIMESTAMP(),' .. Engine.escapeString(body) .. ') ON DUPLICATE KEY UPDATE '
             .. 'checked_at=VALUES(checked_at),metrics=VALUES(metrics)')
-        if config.diagnostics and config.diagnostics.enabled == true then
+        local diagnosticInterval = limit((config.diagnostics or {}).interval_seconds, 60, 3600)
+        if config.diagnostics and config.diagnostics.enabled == true
+            and os.time() - lastDiagnostic >= diagnosticInterval then
+            lastDiagnostic = os.time()
             print('[bridge][LAAC bridge][STATS] pending=' .. snapshot.pending .. ' oldest_seconds='
                 .. snapshot.oldest_seconds .. ' attempts=' .. totals.attempts .. ' tick_max_ms=' .. totals.tick_max_ms
                 .. ' handler_max_ms=' .. totals.handler_max_ms .. ' exhausted=' .. totals.exhausted)
@@ -194,7 +199,7 @@ return function(Bridge)
     end
 
     function Bridge.finishWork(config)
-        local interval = limit((config.diagnostics or {}).interval_seconds, 60, 3600)
+        local interval = limit(config.metrics_interval_seconds, 60, 3600)
         if os.time() - lastReport >= interval then
             -- Never retry telemetry on every tick after a schema/DB failure.
             lastReport = os.time()

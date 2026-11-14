@@ -6,6 +6,9 @@ the actual nickname attribute. Guild **Members (source)** shows the linked publi
 with a permission-controlled link. Ownership is resolved by the full server/driver/profile/account scope, not email.
 
 **System → Game Bridge Operations** is a read-only durable command journal requiring `system.status.view`.
+**System Status → Game bridge → Metrics history** uses the same permission for local-only charts, period selection,
+collection state and sample freshness. Page refreshes do not probe TFS. Configuration and interpretation are in
+[the monitoring guide](game-bridge-monitoring.md#history-and-charts).
 It shows command identity, operation/state, safe result/error codes, copyable payload/result data and UTC timestamps,
 with state filtering/search. **Result** includes ban runtime enforcement progress.
 No destructive reset or replay action is exposed for uncertain commands. System Status

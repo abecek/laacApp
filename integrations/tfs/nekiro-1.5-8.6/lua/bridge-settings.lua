@@ -5,6 +5,8 @@ return {
     batch = 10,
     tick_budget_ms = 25,
     notification_batch = 2,
+    -- Publish the latest numeric sample independently of optional console logging (1..3600 seconds).
+    metrics_interval_seconds = 60,
     -- Soft budget cannot interrupt an active SQL call. Debug logs are periodic, never payload dumps.
     diagnostics = { enabled = true, interval_seconds = 300, slow_command_ms = 20, slow_tick_ms = 50 },
 

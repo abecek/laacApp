@@ -23,7 +23,8 @@ final readonly class ReadGameBridgeMetrics
                 return 'Metrics unavailable; install SQL 009 and current Lua.';
             }
             $age = time() - (int) ($data['checked_at'] ?? 0);
-            if ($age < -5 || $age > 180) {
+            $interval = max(1, min(3600, (int) ($data['report_interval_seconds'] ?? 60)));
+            if ($age < -5 || $age > max(180, $interval * 3)) {
                 return 'Metrics stale; no current workload assessment is available.';
             }
             $fields = ['pending', 'security', 'business', 'notifications', 'oldest_seconds', 'expired', 'attempts',

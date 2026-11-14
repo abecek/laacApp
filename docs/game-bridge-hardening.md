@@ -36,8 +36,9 @@ mutations, mail intents or already published commands. It is not a global queue 
 
 ## Diagnostics
 
-Numeric snapshots publish every `diagnostics.interval_seconds` (default 60), even with console debug disabled.
-`diagnostics.enabled=true` adds one summary per interval and at most one slowest-command identifier/type/duration
+Numeric snapshots publish every `metrics_interval_seconds` (default 60), even with console debug disabled.
+`diagnostics.enabled=true` adds bounded summaries at `diagnostics.interval_seconds` (supplied value 300), on eligible
+publication passes, and at most one slowest-command identifier/type/duration
 when `slow_command_ms` (default 20) is exceeded. No payload, SQL or private ban reason is included.
 `slow_tick_ms` (default 50) controls an additional bounded whole-tick warning in each summary window.
 
@@ -49,7 +50,8 @@ The full-tick duration includes telemetry SQL itself and appears in the followin
 write per command. A schema/write failure waits until the next reporting interval rather than retrying every tick.
 
 In System Status, **Check bridge status** reads the stored metrics through the optional driver transport contract.
-Ordinary rendering never scans or probes TFS. Missing, malformed, future or over-three-minute-old samples are
+Ordinary rendering never scans or probes TFS. Missing, malformed, future or stale samples (three reporting intervals,
+at least 180 seconds) are
 reported explicitly, not as healthy zeroes. Queue age over 60 seconds, budget exhaustion or handler maxima over
 20 ms produce a warning. Thresholds are operational starting points, not proof of overload or safety.
 
@@ -63,5 +65,7 @@ reported explicitly, not as healthy zeroes. Queue age over 60 seconds, budget ex
 - On a staging engine, measure idle queue, bursts and a large online guild at approximately 200 online players.
   Record actual maxima before tuning defaults. Unit/stub tests are not production-load evidence.
 
-Known remaining work: automated parallel-worker/large-load acceptance, richer per-class age breakdown and a dedicated
-formatted metrics panel/history. Native DB retry timeouts require a separate engine review; Lua cannot preempt them.
+LAAC retains deduplicated source samples and provides local-only charts; see
+[history configuration and interpretation](game-bridge-monitoring.md#history-and-charts).
+Known remaining work: automated parallel-worker/large-load acceptance and richer per-class age breakdown.
+Native DB retry timeouts require a separate engine review; Lua cannot preempt them.

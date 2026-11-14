@@ -660,15 +660,20 @@ Configuration keys and activation/recovery limitations are documented in [Guilds
 `GAME_GUILDS_SHORT_DESCRIPTION_MAXIMUM_LENGTH=38` and `GAME_GUILDS_DESCRIPTION_MAXIMUM_LENGTH=5000`
 configure the shared creation/leader/admin text limits; rebuild config caches after changing them.
 
-Offline guild admission/member changes use the optional [Lua/SQL bridge](../integrations/tfs/README.md),
+Guild admission/member changes use the optional [Lua/SQL bridge](../integrations/tfs/README.md),
 installed manually in TFS.
 Set `GAME_BRIDGE_ENABLED=true` only after installing its source tables, procedures and GlobalEvent according to
 the bridge installation instructions. Verify the ping, admission and member-change capabilities in System Status.
 `GAME_BRIDGE_COMMAND_TTL_SECONDS=120` and `GAME_BRIDGE_STALE_AFTER_SECONDS=15` bound command/heartbeat validity.
 Keep Scheduler running for ten-second reconciliation; no queue worker is required. System Status has an explicit
-bridge probe, and System / Game Bridge Operations shows its read-only journal. Live membership/war writes remain blocked.
-Offline leadership transfer, succession and dissolution require the matching bridge SQL/Lua handlers; installation
+bridge probe, and System / Game Bridge Operations shows its read-only journal. Online guild changes also require
+the engine runtime-refresh extension; war writes remain blocked.
+Leadership transfer, succession and dissolution require the matching bridge SQL/Lua handlers; installation
 commands and source grants are in the [bridge guide](../integrations/tfs/README.md).
+The scheduler also collects optional metric history (`GAME_BRIDGE_METRICS_HISTORY_ENABLED=true`,
+`GAME_BRIDGE_METRICS_HISTORY_SCHEDULE="* * * * *"`), with seven-day default retention controlled by
+`GAME_BRIDGE_METRICS_HISTORY_RETENTION_DAYS`. Daily pruning is local-only. No extra Lua handler or write grant is
+needed for collection. See [monitoring configuration](game-bridge-monitoring.md#history-and-charts).
 `GAME_GUILDS_LIFECYCLE_ENABLED=true` enables the minute lifecycle scan; `GAME_GUILDS_DELETION_DELAY_HOURS=24` sets
 the default dissolution delay. Seed current admin permissions and review source `allow_admin_guild_ops` explicitly.
 See [lifecycle operations](guild-leadership-and-deletion.md) for maintenance/restore limitations.

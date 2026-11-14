@@ -14,6 +14,10 @@ final class FakeGameBridgeTransport implements GameBridgeMetricsInterface, GameB
     /** @var array<string, mixed>|null */
     public ?array $metricsData = null;
 
+    public int $metricsReads = 0;
+
+    public bool $metricsUnavailable = false;
+
     /** @var array<string, GameBridgeCommandData> */
     public array $commands = [];
 
@@ -37,9 +41,18 @@ final class FakeGameBridgeTransport implements GameBridgeMetricsInterface, GameB
     /** @var list<string> */
     public array $unsupportedOperations = [];
 
-    /** @return array<string, mixed>|null */
+    /**
+     * @return array<string, mixed>|null
+     *
+     * @throws GameBridgeException If the test simulates a source telemetry outage.
+     */
     public function metrics(string $server, string $profile): ?array
     {
+        $this->metricsReads++;
+        if ($this->metricsUnavailable) {
+            throw new GameBridgeException('Injected telemetry outage.');
+        }
+
         return $this->metricsData;
     }
 

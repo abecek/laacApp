@@ -169,15 +169,17 @@ See [guild activity notifications](guild-activity-notifications.md) for delivery
 
 ## Next milestones — agreed order
 
-### 10.2.7.8 — Game Bridge Hardening and Observability (planned)
+### 10.2.7.8 — Game Bridge Hardening and Observability (implemented)
 
-Implementation is in progress; current controls and remaining acceptance work are documented in
-[bridge workload protection](game-bridge-hardening.md).
+Account/guild burst limits, notification coalescing/backlog bounds, fair priority classes, soft tick budgets and
+numeric telemetry are available. External-ban scanning remains opt-in. Production-like load acceptance remains
+operational work; a time budget cannot interrupt an active SQL call. See [workload protection](game-bridge-hardening.md).
 
-Add account/guild burst limits, coalescing of unpublished settings notices, bounded notification backlog,
-fair priority classes and soft per-tick time/work budgets. Measure queue depth/age, throughput and handler/full-tick
-durations; publish periodic metrics to System Status with optional bounded Lua debug logs. External-ban scanning
-remains opt-in. Validate Lua/SQL behavior and production-like load; a time budget cannot interrupt an active SQL call.
+### 10.2.7.8.1 — Game Bridge Metrics History & Charts (implemented)
+
+LAAC collects deduplicated source reports on a configurable schedule, retains local history and displays four
+permission-protected charts with UTC ranges, preserved peaks and missing-data gaps. Source publication and optional
+console reporting have separate intervals. See [monitoring](game-bridge-monitoring.md#history-and-charts).
 
 ### Guild Wars Runtime (planned, after hardening)
 

@@ -52,6 +52,7 @@ final readonly class ManageGuildRecruitment
         private GuildLifecycleGuard $lifecycle,
         private RecordGuildInvitationMail $invitationMail,
         private RecordGuildActivity $activity,
+        private GuildBurstLimiter $bursts,
     ) {}
 
     /**
@@ -227,9 +228,11 @@ final readonly class ManageGuildRecruitment
     /**
      * @throws ValidationException If repeated recruitment mutations exceed the shared per-account allowance.
      * @throws InvalidArgumentException If the configured request allowance is malformed.
+     * @throws Throwable If the shared-cache atomic burst lock or limiter storage fails.
      */
     private function throttle(User $actor): void
     {
+        $this->bursts->hit('account', $actor->id);
         $key = 'guild-recruitment:'.$actor->id;
         if ($this->limiter->tooManyAttempts($key, $this->configuration->number('requests_per_hour', 1, 1000))) {
             throw ValidationException::withMessages([

@@ -147,7 +147,7 @@ Disabled and deleted admin identities are denied even if they still have roles a
 
 ## ACL Foundation
 
-Milestone 6.0 adds custom ACL tables in the application database:
+Custom ACL tables live in the application database:
 
 - `admin_roles`
 - `admin_permissions`
@@ -234,7 +234,7 @@ identity and never falls back to the public guard.
 
 ## Admin User Management
 
-Milestone 6.1 adds the first protected Filament resource:
+The protected public-user Filament resource is:
 
 - `/admin/admin-users`
 - `/admin/admin-users/create`
@@ -280,7 +280,7 @@ tokens, or 2FA material.
 
 ## Admin Role And Permission Management
 
-Milestone 6.2 adds protected Filament resources for the admin ACL itself:
+Protected Filament resources manage the admin ACL itself:
 
 - `/admin/admin-roles`
 - `/admin/admin-roles/create`
@@ -307,7 +307,7 @@ documented here before they are used by pages or resources.
 
 ## Support Ticket Administration
 
-Milestone 7.x adds the support admin resource:
+The support admin resource is:
 
 - `/admin/support-tickets`
 - `/admin/support-tickets/{record}`
@@ -368,7 +368,7 @@ batch summaries plus per-record actions are written to `storage/logs/support-ope
 
 ## Public User Security Operations
 
-Milestone 8.0 extends the public-user admin detail page and dedicated recovery-key support tickets with an action for
+The public-user admin detail page and dedicated recovery-key support tickets expose an action for
 stopping a pending public recovery-key change. The action is visible to admins with
 `public.users.recovery_key_changes.stop` when the selected public user has a `pending` row in
 `user_recovery_key_change_requests`.
@@ -503,7 +503,7 @@ bin/seed AdminRoleSeeder,AdminPermissionSeeder,AdminUserSeeder
 The seeders are idempotent. Existing roles and permissions are updated by key, role-permission assignments are not
 duplicated, and an existing admin user's password is not reset by rerunning the seeder.
 
-Milestone 6.0.1 also adds a direct CLI command for creating an admin user:
+A dedicated CLI command creates an admin user:
 
 ```bash
 bin/admin-user-create \
@@ -613,8 +613,8 @@ Admin security activity is logged to `storage/logs/admin.log` through the `admin
 admin login success and admin access denials. It does not log passwords, tokens, 2FA secrets, or raw email addresses;
 email values are hashed before being written to the admin log.
 
-Filament's login page includes backend rate limiting. Milestone 6.0 documents `ADMIN_LOGIN_MAX_ATTEMPTS` and
-`ADMIN_LOGIN_DECAY_SECONDS` for future configuration work, but it does not replace Filament's built-in login page.
+Filament's login page includes built-in backend rate limiting. `config/admin.php` retains `ADMIN_LOGIN_MAX_ATTEMPTS`
+and `ADMIN_LOGIN_DECAY_SECONDS` as configuration values; these do not replace Filament's built-in login limiter.
 
 ## Public Users
 
@@ -648,7 +648,7 @@ Public user detail views write `public_user.viewed` admin activity events. Openi
 context. Resending a public activation email writes `public_user.activation_resent`. Public user list browsing is not
 logged as an activity event.
 
-Milestone 8.5 isolates compromised-account reporter access from the current account session. When an admin moves a
+Compromised-account reporter access is isolated from the current account session. When an admin moves a
 public user into `suspended`, the application sends a suspension notice to the account's current
 email address. If there is an open recovery-key or authenticated email-change security report for that user, the
 previous mailbox also receives a suspension notice with a tokenized link to the external security reporter support
@@ -657,7 +657,7 @@ account session.
 
 ## Content And SEO Administration
 
-Milestone 9.1 adds protected Filament navigation for **Content Entries**, **Content Categories**, **SEO Pages**, and the
+Protected Filament navigation exposes **Content Entries**, **Content Categories**, **SEO Pages**, and the
 read-only **SEO Catalog**. These resources always remain under `ADMIN_PANEL_PATH`; public language prefixes never apply
 to admin URLs.
 
@@ -669,7 +669,7 @@ locked until redirect history exists. The editor provides a larger vertically re
 alignment, and visible excerpt/SEO fallback guidance. Selecting Published without a date uses the current time; future
 dates are rejected in the form and belong to Scheduled content.
 
-Milestone 9.1.2 adds an **Edit HTML source** tool to every localized Body editor. The native Filament modal starts from
+Every localized Body editor has an **Edit HTML source** tool. The native Filament modal starts from
 the current RichEditor HTML and applies changes back to the same unsaved editor state. Unsupported elements are rejected
 with field-level feedback when source is applied. The central HTML policy also configures the application sanitizer,
 which removes unsupported attributes, styles, and URL schemes when the entry is saved. Source mode does not bypass
@@ -677,13 +677,13 @@ content permissions, publication validation, sanitization, or the rule excluding
 The complete tag, attribute, style, URL-scheme, and maintenance rules are documented under **HTML Source Policy** in
 `docs/content.md`.
 
-Milestone 9.4 adds **Media Library** as the central reusable image inventory. RichEditor consumers select an existing
+**Media Library** is the central reusable image inventory. RichEditor consumers select an existing
 asset or create one if authorized. Content stores a stable UUID while disk/path and generated URLs remain replaceable
 storage details. Uploads are decoded, re-encoded, dimension-limited, and given a thumbnail. Deletion is refused while
 any registered content usage exists; otherwise it soft-deletes the asset and the scheduled cleanup performs physical
 purging after the grace period. Support attachments remain separate.
 
-Milestone 9.4.1 extends the asset edit screen with the full original preview, every recorded generated representation,
+The asset edit screen provides the full original preview, every recorded generated representation,
 storage and checksum metadata, uploader/timestamps, and a usage grid. Usage cards link to the corresponding
 News/Changelog, CMS Page, or Agreement edit screen only when the current administrator may edit that target; otherwise
 the reference remains visible without an actionable link. A blocked delete now closes the confirmation action cleanly
@@ -691,7 +691,7 @@ and displays a persistent error notification containing the total usage count, l
 and the number of additional references. An unnamed unused asset remains deletable, and a failed delete does not poison
 later table actions.
 
-Milestone 9.4.2 adds internal Media Albums. One asset may belong to multiple albums, and deleting an album removes only
+Internal Media Albums organize assets. One asset may belong to multiple albums, and deleting an album removes only
 its memberships. Administrators can assign albums during upload or asset editing, filter the library by an album or the
 virtual **Unfiled** group, and narrow results by display name, MIME type, or upload date. Bulk actions add or remove the
 selected active assets from one album without replacing their other memberships. Album management and membership
@@ -704,7 +704,7 @@ searchable thumbnail grid of active unattached assets, including unnamed images 
 accepts display names, numeric IDs, and UUIDs. Administrators without `content.media.update` see the attached grid
 read-only.
 
-Milestone 9.4.3 replaces the RichEditor **Media Library image** dropdown with a wide visual picker. It searches on the
+The RichEditor **Media Library image** action opens a wide visual picker. It searches on the
 server as the administrator types, filters by album or **Unfiled**, and paginates 48 compact thumbnail tiles at a time
 without a 500-asset cutoff. The selected image is shown in a persistent summary even when it is outside the current
 result page. Tiles expose their full name and image metadata in a tooltip and can be selected with mouse, touch, Enter,
@@ -736,7 +736,7 @@ published/indexable real content translations in a searchable, sortable, filtera
 it is also the source of the scheduled XML sitemap generator. Empty localized system SEO fields remain real fallbacks
 rather than copied overrides, and the form identifies the current configured fallback value.
 
-Milestone 9.1.6 adds `seo:sitemap:generate` and enables its non-overlapping Laravel Scheduler task by default at 02:00
+`seo:sitemap:generate` runs through a non-overlapping Laravel Scheduler task, enabled by default at 02:00
 each night. `CONTENT_SITEMAP_SCHEDULE` accepts the operational cron expression and `CONTENT_SITEMAP_ENABLED` controls
 both scheduled generation and sitemap discovery in `robots.txt`; disabling scheduling does not prevent an operator from
 running the command manually. The command writes `public/sitemap.xml` atomically from the catalog, skips duplicate
@@ -747,8 +747,8 @@ Content changes create semantic admin activity events for entry/category create,
 system/manual SEO update, and manual SEO create/delete. Audit context contains identifiers, paths, content type, locales,
 status transitions, and changed field names only. It never stores article bodies or other raw editor payloads.
 
-Milestone 9.3 adds **CMS Pages**, **Navigation**, and **Announcements** to the Content group. Milestone 9.3.1 separates
-CMS Page administration from News/Changelog with
+The Content group includes **CMS Pages**, **Navigation**, and **Announcements**.
+CMS Page administration is separate from News/Changelog, with
 `content.pages.view/create/update/publish/delete`; the shared editor selects the permission family from its explicit
 scope, and Page preview requires `content.pages.view`. Navigation uses `navigation.view` and `navigation.update`.
 Announcements use `announcements.view/create/update/publish/delete`, with activation requiring the dedicated publish
@@ -762,7 +762,7 @@ copying messages or external URLs into audit context. `NavigationMenuSeeder` ide
 
 ## Agreement Administration
 
-Milestone 9.2 adds **Agreements** under the Content navigation group. It creates localized versions for an existing
+**Agreements** is under the Content navigation group. It creates localized versions for an existing
 logical agreement and keeps drafts editable. Publishing activates the version immediately and is guarded independently
 from draft editing. Published translations remain read-only for normal editors, but an admin with the elevated
 `agreements.published.update` permission may correct them in place; version identity and publication state remain fixed.
@@ -778,7 +778,7 @@ Create/update/publish operations record semantic admin activity containing agree
 names only; raw titles and bodies are excluded. Public Server Rules, registration, login gates, account agreement
 screens, SEO catalog, and sitemap all resolve the same published agreement version.
 
-Milestone 9.1.4 keeps Excerpt as a plain-text editor and persistence field for archive cards and SEO fallback. The
+Excerpt remains a plain-text editor and persistence field for archive cards and SEO fallback. The
 featured homepage news no longer displays that excerpt: it derives a sanitized rich preview from the first complete
 Body blocks and sends/renders the remaining body only after **Show More**. This avoids maintaining two rich versions
 of the same article. Excerpt intentionally remains available for the other list cards, detail-page introduction, and

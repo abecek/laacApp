@@ -1,9 +1,8 @@
 # Consent and Agreement Foundation
 
-Milestone 5.7 introduced the first versioned consent foundation for public account flows. Milestone 5.8 extends that
-foundation with modal review enforcement, required/optional grouping, and server-selected acceptance persistence.
-Milestone 5.8.1 adds account-side agreement review and optional agreement preferences. Milestone 9.2 adds localized,
-sanitized rich-text agreement versions and their permission-protected Filament publishing workflow.
+Public account flows use versioned agreements with modal review enforcement, required/optional grouping and
+server-selected acceptance persistence. Account holders can review agreements and manage optional preferences.
+Agreement versions contain localized, sanitized rich text and use a permission-protected Filament publishing workflow.
 
 ## Data Model
 

@@ -264,8 +264,8 @@ after the POST request mutates stored credentials. GET confirmation and reset pa
 notifications and never mutate passwords.
 
 Future password-change and password-reset security notifications should include a link to a Support page with a
-dedicated ticket form for reporting unauthorized account access. Milestone 7.0 introduces the generic public support
-ticket foundation, but it intentionally does not expose the password-security flow from the general `/support` form.
+dedicated ticket form for reporting unauthorized account access. The generic public support
+form intentionally does not expose the password-security flow.
 That later flow must start from a dedicated security link in email, not from arbitrary guest input.
 
 When that dedicated flow is implemented, the system should create a security support ticket and may automatically block
@@ -316,7 +316,7 @@ Email notifications are synchronous for now. Future production deployments may q
 delivery mode configurable for async workers, cron, or message brokers.
 
 Public email content must be prepared for localization. Hardcoded English-only notification text is acceptable only as a
-temporary technical placeholder during early milestones. Future production mail delivery should use translated templates
+temporary development placeholder. Future production mail delivery should use translated templates
 per supported language, admin-editable mail templates, or a hybrid approach with code-defined defaults and admin
 overrides. Mail rendering must select the user's language when available and fall back to the default public language.
 
@@ -476,7 +476,7 @@ links to password, email, and public TOTP management.
 
 ## Authenticated Email Change
 
-Milestone 9.6.2 adds `/account/security/email` for active authenticated users. The feature is controlled by:
+`/account/security/email` lets active authenticated users change their email. The feature is controlled by:
 
 ```dotenv
 ACCOUNTS_EMAIL_CHANGE_ENABLED=true

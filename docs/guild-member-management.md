@@ -35,6 +35,12 @@ by an otherwise authorized officer. No premium/level joining requirements are ap
 Waiting dissolution permits Leave but blocks Kick and rank changes; issued lifecycle commands reserve affected
 characters until their outcome and publication are confirmed.
 
+The member-management roster hides mutation actions and displays **Guild operation in progress** for reserved
+characters, including pending admission, membership and lifecycle operations. Processing admissions without a
+reservation are guarded too. These checks use the same source scope as backend reservation enforcement and are
+batched for the displayed page. A successful TFS action does not release the guard until LAAC has finalized its
+confirmation. Roster polling reads local state; it does not reconcile commands or replace the scheduler.
+
 ## Consent, source execution and confirmation
 
 1. The modal requires an explicit confirmation checkbox and, for officer actions, an actor selection. Validation

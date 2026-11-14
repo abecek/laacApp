@@ -8,12 +8,16 @@ engine's normal MEMORY storage; each handler's required source/queue tables must
 nontransactional required tables disable the advertised handler; SQL also rechecks them before starting a write.
 
 The default guild path is v2 runtime integration: install the native `Game.refreshGuild` extension and the full
-SQL/Lua set below. See [the runtime upgrade commands](../README.md#guild-runtime-installation).
+SQL/Lua set below. See [the runtime prerequisites](../README.md#guild-runtime-installation).
 Explicit legacy mode (`GAME_GUILDS_RUNTIME_ENABLED=false`) retains offline-only v1 behavior.
+
+See [communication, heartbeat and outage behavior](../../../docs/game-bridge-communication.md) for the meaning of
+the timing settings below, including why a request can be accepted immediately after a crash but rejected later.
 
 ## 1. Prepare and install the SQL
 
-Take a source DB backup. Use an installation administrator with CREATE TABLE and CREATE ROUTINE privileges.
+Take a source DB backup. Use an installation administrator with CREATE TABLE, CREATE ROUTINE and INDEX privileges.
+Install during maintenance: `009` builds an index on the command journal and may take time or wait for locks.
 Recommended deployment: keep the SQL installers alongside the Lua integration in your TFS directory, under
 `data/laac-bridge/sql/`. This makes installation possible on the game host without cloning the whole LAAC repository.
 Create that directory and copy these files there (repository paths below are relative to the LAAC repository root):
@@ -28,6 +32,7 @@ Create that directory and copy these files there (repository paths below are rel
 | `integrations/tfs/nekiro-1.5-8.6/sql/006_account_runtime.sql` | `data/laac-bridge/sql/006_account_runtime.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/007_guild_runtime.sql` | `data/laac-bridge/sql/007_guild_runtime.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/008_guild_activity.sql` | `data/laac-bridge/sql/008_guild_activity.sql` |
+| `integrations/tfs/sql/009_bridge_metrics.sql` | `data/laac-bridge/sql/009_bridge_metrics.sql` |
 
 On the game host, start in the **TFS root directory**, then run the files in order from the SQL directory.
 Replace `GAME_DB_HOST`, `INSTALLER` and `GAME_DB_NAME` with actual values. Always explicitly select the
@@ -44,8 +49,11 @@ mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 006_account_runtime.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 007_guild_runtime.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 008_guild_activity.sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 009_bridge_metrics.sql
 ```
 
+Install the complete sequence above. `009` creates `laac_bridge_metrics` and the `bridge_completed_metrics` index;
+it does not change game ownership or membership.
 The procedure scripts create versioned handlers and deliberately do not drop existing ones. Do not overwrite a
 live handler. SQL installation is manual; `artisan migrate` only creates LAAC's local journal/reservation columns.
 TFS does not read or execute these SQL files automatically. Keep them outside any public web directory and do not
@@ -62,6 +70,7 @@ them: normal TFS gameplay still needs its existing DB privileges.
 For v2, also grant TFS EXECUTE on the four `laac_bridge_guild_*_v2` routines installed by `007`, and
 SELECT/INSERT/UPDATE on `laac_bridge_guild_executions` and `laac_bridge_guild_notifications`.
 Install `008` and grant TFS SELECT/INSERT/UPDATE/DELETE on `laac_bridge_ban_guild_refresh` for post-ban guild refresh.
+For `009`, grant TFS SELECT/INSERT/UPDATE on `laac_bridge_metrics`; LAAC needs SELECT only on this table.
 The same source DML/predicate grants apply. Do not grant these writes or routine execution to LAAC.
 
 LAAC runtime credentials need SELECT/INSERT on commands and UPDATE of **only the id column** for no-op duplicate
@@ -78,6 +87,7 @@ Inside your TFS directory create `data/laac-bridge/`. Copy:
 | `../lua/bridge.lua` | `data/laac-bridge/bridge.lua` |
 | `../lua/ping.lua` | `data/laac-bridge/ping.lua` |
 | `../lua/notifications.lua` | `data/laac-bridge/notifications.lua` |
+| `../lua/workload.lua` | `data/laac-bridge/workload.lua` |
 | `lua/engine.lua` | `data/laac-bridge/engine.lua` |
 | `lua/guild_messages.lua` | `data/laac-bridge/guild_messages.lua` |
 | `lua/guild_notifications.lua` | `data/laac-bridge/guild_notifications.lua` |
@@ -95,9 +105,8 @@ Inside your TFS directory create `data/laac-bridge/`. Copy:
 | `lua/laac_bridge.lua` | `data/globalevents/scripts/laac_bridge.lua` |
 
 Set `server` and `profile` in `bridge-settings.lua` to match LAAC (`primary`, `nekiro-1.5-8.6` by default).
-Copy this file without renaming it. It contains no database credentials. For an older installation, replace the
-entry script with the current `laac_bridge.lua` and move your existing `config.lua` values to `bridge-settings.lua`.
-Copy `bootstrap.lua` alongside the modules before loading the updated entry script. The GlobalEvent adapter delegates
+Copy this file without renaming it. It contains no database credentials.
+Copy `bootstrap.lua` alongside all modules before loading the entry script. The GlobalEvent adapter delegates
 to it; settings, module initialization and periodic work are maintained in the bootstrap. Its explicit module list
 keeps `online.lua` before guild handlers. Adding modules does not require editing the GlobalEvent adapter, but still
 requires copying the files and reloading GlobalEvents/restarting TFS. Successful file loads are printed to the console
@@ -109,6 +118,13 @@ with `[bridge][LAAC bridge][INFO] Loaded: <path>`; no settings contents are prin
 ```
 
 Restart TFS or use its supported GlobalEvent reload. Copying Lua does not compile/install the native extension.
+Preserve operator values in `bridge-settings.lua`. Workload defaults are `tick_budget_ms=25`, `notification_batch=2`
+and `diagnostics={enabled=false, interval_seconds=60, slow_command_ms=20, slow_tick_ms=50}`.
+`workload.lua` uses the `engine.lua` millisecond clock wrapper (`os.mtime()`); deploy both with the current bootstrap.
+The time budget cannot interrupt an active SQL call. Stored metrics publish even when console debug is disabled.
+See [workload rules](../../../docs/game-bridge-hardening.md#defaults-and-limits) and
+[the operator's monitoring guide](../../../docs/game-bridge-monitoring.md) for tuning and interpreting results.
+
 The runtime handler is advertised only with its SQL procedures, transactional tables and native API available.
 If installed afterwards, reload the Lua scripts.
 Load `online.lua` before the guild handlers; it centralizes the live GUID/guild offline checks. Review
@@ -116,18 +132,17 @@ Load `online.lua` before the guild handlers; it centralizes the live GUID/guild 
 All engine calls are isolated in `engine.lua`; customize it for API differences. In-game text is a plain custom
 English catalog in `guild_messages.lua`, delivered through `notifications.lua` in one orange console message.
 A separate named third-person announcement is broadcast once on the guild's open channel; closed channels are not
-reopened and a dissolved guild retains only personal notices. Deploy the matching adapter/catalog/notification files
-together; this channel extension requires no new SQL or native engine change.
+reopened and a dissolved guild retains only personal notices.
 
 ## 3. Enable LAAC
 
 For activity notices and post-ban guild refresh, follow the
-[activity installation commands](../README.md#guild-activity-notifications). They use the existing native refresh
+[activity behavior](../README.md#guild-activity-notifications). They use the native refresh
 extension; the activity handler performs no membership SQL. The LAAC scheduler publishes notices every ten seconds.
 Only online members receive notices and existing guild channels are never reopened.
 
 Account runtime handlers require the source installation and grants documented in
-[account runtime installation](../README.md#existing-installation-enable-account-bans-and-administrative-kick).
+[account runtime configuration](../README.md#account-bans-and-administrative-kick).
 The shipped `allow_ban_management` and `allow_character_kick` settings default to true.
 `enforce_external_bans` defaults to false: this optional synchronous SQL scan catches banned sessions not kicked
 by their original ban writer, but may load the TFS DB and stall the engine. It is configured only in Lua, not LAAC
@@ -150,12 +165,12 @@ Rebuild/clear configuration caches as appropriate and restart the scheduler.
 In admin **System Status → Features → Game bridge**,
 a super-admin can use **Check bridge status** to check protocol/profile/heartbeat/capabilities without publishing.
 Ordinary page rendering does not open a source connection.
+The same explicit check reads the stored workload snapshot: verify that it becomes current after the first reporting
+interval. Missing/stale metrics are not healthy zeroes; check `009`, grants and the deployed Lua set.
 **Run round-trip test** sends a harmless `bridge.ping.v1` command and polls its result every two
 seconds for up to 30 seconds. Success requires the running TFS Lua consumer to acknowledge the command; the test
 does not change player/guild data. It checks round-trip transport, not guild-handler business privileges.
 Missing `003_ping.sql`, missing `ping.lua`, an outdated entry script or missing EXECUTE privileges prevent the test.
-For an existing installation, install the new procedure, copy `ping.lua` and the updated `laac_bridge.lua`, then reload
-GlobalEvents.
 
 **System → Game Bridge Operations** provides the local journal, including diagnostic attempts and late results.
 A timeout is not proof that the source never handled the command. Automatic polling stops, but the normal reconciler
@@ -197,9 +212,8 @@ handler below supports offline existing-rank assignments and departure/removal, 
 ## Legacy v1 offline member changes
 
 `004_guild_member_change.sql` plus `guild_member_change.lua` supply `guild.leave.v1`, `guild.kick.v1` and
-`guild.rank.change.v1`. For an existing installation, install **only the new procedure** (do not rerun/drop existing
-procedures), grant its EXECUTE/source DML privileges, copy the new handler and current entry script, reload
-GlobalEvents and run LAAC migrations. Verify all three capabilities alongside ping/join in System Status.
+`guild.rank.change.v1`. Their SQL, Lua files and grants are included in the full installation above.
+When selecting legacy mode, verify all three capabilities alongside ping/join in System Status.
 Missing/nontransactional `guild_wars` prevents handler advertisement; `players_online` can remain MEMORY.
 
 The target must be offline; the authorizing officer may remain online. The handler protects the actual owner,
@@ -211,11 +225,16 @@ failure/restore/ABA behavior and the cached member-count limitation visible to a
 ## Functional checks before production
 
 For the default v2 path, complete [online-client acceptance](../../../docs/guild-runtime.md#functional-acceptance).
+Then complete the [bridge workload and measurement checks](../../../docs/functional-testing.md#workload-protection-and-measurements):
+verify burst limits, coalescing, progress of all command classes, current/stale samples and bounded debug logs.
+Use the [monitoring guide](../../../docs/game-bridge-monitoring.md) to interpret results; unit tests do not establish
+production capacity for a large online population.
+
 The following checks describe the explicitly selected legacy v1 path, not runtime behavior.
 
 Offline transfer, succession and dissolution additionally use `005_guild_lifecycle.sql` with `guild_lifecycle.lua`.
-For an existing installation, use the [exact lifecycle installation commands](../README.md#existing-installation-enable-lifecycle-operations)
-without rerunning earlier procedures. Transfer checks old/new leader offline; dissolution checks all members offline.
+These files are included in the full installation above.
+Transfer checks old/new leader offline; dissolution checks all members offline.
 Both use one atomic CALL, source identity/role/ban checks and independent `players_online` verification.
 Complete the [lifecycle functional checks](../../../docs/guild-leadership-and-deletion.md#functional-checks) too.
 

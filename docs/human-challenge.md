@@ -1,6 +1,6 @@
 # Human Challenge Providers
 
-Milestone 9.6 adds a provider-neutral human-challenge boundary and a complete Cloudflare Turnstile integration. The
+LAAC uses a provider-neutral human-challenge boundary and a complete Cloudflare Turnstile integration. The
 same boundary protects public and admin login, registration, password-reset requests, verification-email resends,
 authenticated and recovery-key email changes, Recovery Key-authorized public-TOTP reset requests, support ticket
 creation, and public or guest support replies.

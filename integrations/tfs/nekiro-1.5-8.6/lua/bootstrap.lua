@@ -20,6 +20,7 @@ local Bridge = loadFile('bridge.lua')
 Bridge.engine = engine
 local modules = {
     'online.lua',
+    'workload.lua',
     'guild_messages.lua',
     'notifications.lua',
     'guild_notifications.lua',
@@ -46,17 +47,27 @@ local runtime = {}
 -- GlobalEvent delegates here so its entry script stays unchanged when profile modules or tick work evolve.
 
 function runtime.run()
+    if Bridge.startWork then
+        Bridge.startWork(config)
+    end
     Bridge.run(config)
-    if Bridge.enforceAccountBans then
+    if Bridge.enforceAccountBans and (not Bridge.isWorkAvailable or Bridge.isWorkAvailable()) then
         local ok = pcall(Bridge.enforceAccountBans)
         if not ok then
             Bridge.logError(nil, 'account.runtime.v1', 'ban_enforcement_exception')
         end
     end
-    if Bridge.refreshBannedGuilds then
+    if Bridge.refreshBannedGuilds and (not Bridge.isWorkAvailable or Bridge.isWorkAvailable()) then
         local ok = pcall(Bridge.refreshBannedGuilds)
         if not ok then
             Bridge.logError(nil, 'guild.ban.refresh.v1', 'refresh_exception')
+        end
+    end
+
+    if Bridge.finishWork then
+        local ok = pcall(Bridge.finishWork, config)
+        if not ok then
+            Bridge.logError(nil, 'bridge.metrics.v1', 'metrics_exception')
         end
     end
 

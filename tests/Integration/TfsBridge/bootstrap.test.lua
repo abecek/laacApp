@@ -6,7 +6,8 @@ local missingFile, invalidModule, failingInitializer, failingEnforcement
 local config = { server = 'primary', profile = 'nekiro-1.5-8.6' }
 local bridge = {}
 local directory = 'data/laac-bridge/'
-local expected = { 'bridge-settings.lua', 'engine.lua', 'bridge.lua', 'online.lua', 'guild_messages.lua',
+local expected = { 'bridge-settings.lua', 'engine.lua', 'bridge.lua', 'online.lua', 'workload.lua',
+    'guild_messages.lua',
     'notifications.lua', 'guild_notifications.lua', 'guild_activity.lua', 'guild_ban_refresh.lua',
     'ping.lua', 'guild_join.lua',
     'guild_member_change.lua', 'guild_lifecycle.lua', 'guild_refresh.lua', 'guild_runtime.lua', 'account_runtime.lua' }

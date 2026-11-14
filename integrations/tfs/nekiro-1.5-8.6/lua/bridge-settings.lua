@@ -3,6 +3,10 @@ return {
     server = 'primary',
     profile = 'nekiro-1.5-8.6',
     batch = 10,
+    tick_budget_ms = 25,
+    notification_batch = 2,
+    -- Soft budget cannot interrupt an active SQL call. Debug logs are periodic, never payload dumps.
+    diagnostics = { enabled = true, interval_seconds = 300, slow_command_ms = 20, slow_tick_ms = 50 },
 
     -- Explicitly trust LAAC's separately permission-checked administrator lifecycle commands.
     allow_admin_guild_ops = true,

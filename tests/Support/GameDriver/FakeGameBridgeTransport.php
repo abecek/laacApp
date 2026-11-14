@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\Support\GameDriver;
 
+use App\Application\GameBridge\Contracts\GameBridgeMetricsInterface;
 use App\Application\GameBridge\Contracts\GameBridgeTransportInterface;
 use App\Application\GameBridge\Data\GameBridgeCommandData;
 use App\Domain\GameBridge\GameBridgeException;
 
-final class FakeGameBridgeTransport implements GameBridgeTransportInterface
+final class FakeGameBridgeTransport implements GameBridgeMetricsInterface, GameBridgeTransportInterface
 {
+    /** @var array<string, mixed>|null */
+    public ?array $metricsData = null;
+
     /** @var array<string, GameBridgeCommandData> */
     public array $commands = [];
 
@@ -32,6 +36,12 @@ final class FakeGameBridgeTransport implements GameBridgeTransportInterface
 
     /** @var list<string> */
     public array $unsupportedOperations = [];
+
+    /** @return array<string, mixed>|null */
+    public function metrics(string $server, string $profile): ?array
+    {
+        return $this->metricsData;
+    }
 
     /** @throws GameBridgeException If the test simulates a lost delivery response after recording the command. */
     public function send(GameBridgeCommandData $command): void

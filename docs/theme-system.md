@@ -67,5 +67,4 @@ The current theme system does not include:
 - theme package discovery, manifests, or per-theme asset pipelines;
 - production fantasy artwork or pixel-perfect visual design.
 
-The public layout and interactive controls already include the cursor and support/security UX polish delivered through
-the 8.x milestones; those items are no longer future theme work.
+The public layout and interactive controls include themed cursors and support/security UX styling.

@@ -19,18 +19,18 @@ HTML normalization resolves delivery URLs through Laravel Filesystem and still a
 `MediaAssetUsageCatalog` aggregates domain-specific usage sources, so future editorial consumers can participate in
 deletion protection without changing library code. Cleanup purges retired unused assets after the grace period and
 continues scanning aged unreferenced legacy files. The configured batch size bounds deletions, while usage and storage
-scans still cover the complete managed content set. Milestone 9.4.1 reuses the same catalog for admin inspection and
-blocked-delete feedback. Filament-specific destination URLs are resolved by its presentation adapter rather than being
+scans still cover the complete managed content set. Admin inspection and blocked-delete feedback reuse the same catalog.
+Filament-specific destination URLs are resolved by its presentation adapter rather than being
 added to `MediaAssetUsageData`, preserving the application contract for future non-Filament consumers.
 
-Milestone 9.4.2 adds `MediaAlbumEditor` as the authorization, validation, transaction, and audit boundary for internal
+`MediaAlbumEditor` is the authorization, validation, transaction, and audit boundary for internal
 album lifecycle and asset membership changes. Albums remain storage- and usage-neutral many-to-many organization.
 Upload may attach existing albums under upload permission, while later synchronization and bulk add/remove require
 media update permission. Bulk audit records retain only their album target and affected count.
 The album edit UI is a nested Livewire adapter with paginated attached/available thumbnail grids; it delegates every
 membership mutation to `MediaAlbumEditor` and exposes read-only membership tiles to view-only administrators.
 
-Milestone 9.4.3 adds `MediaAssetPickerCatalog` as the reusable read boundary for visual asset selection. It performs
+`MediaAssetPickerCatalog` is the reusable read boundary for visual asset selection. It performs
 debounced search, album/Unfiled filtering, and fixed-size server pagination without copying the catalog into the rich
 editor's Livewire payload. The picker receives thumbnail URLs only, keeps the selected UUID independent from the
 current result page, and leaves per-use alternative text outside library metadata. New uploads still pass through

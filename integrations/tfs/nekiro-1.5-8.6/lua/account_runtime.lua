@@ -297,6 +297,9 @@ return function(Bridge, settings)
 
         local budget = math.max(1, math.min(100, tonumber(settings.external_ban_batch) or 10))
         for _ = 1, math.min(count, budget) do
+            if Bridge.isWorkAvailable and not Bridge.isWorkAvailable() then
+                break
+            end
             externalCursor = externalCursor % count + 1
             local player = players[externalCursor]
             local guid = Engine.getPlayerGuid(player)

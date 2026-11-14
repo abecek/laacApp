@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Laac\TfsGameDriver\Bridge\DatabaseBridgeTransport;
 use Tests\TestCase;
 
 /** The Lua suite verifies this SQL snapshot matches its actual generator; execute it on a disposable MariaDB. */
@@ -60,6 +61,19 @@ class GuildActivitySqlMariaDbTest extends TestCase
             $this->assertSame(0, (int) $row->expired);
             $source->table('laac_bridge_commands')->update(['payload_hash' => str_repeat('0', 64)]);
             $this->assertNull($source->selectOne($sql), 'A corrupt immutable payload escaped the SQL guard.');
+            $metricsDdl = file_get_contents(base_path('integrations/tfs/sql/009_bridge_metrics.sql'));
+            $source->unprepared($metricsDdl);
+            $source->unprepared($metricsDdl);
+            $source->table('laac_bridge_commands')->update(['profile' => 'test']);
+            $pendingSql = file_get_contents(base_path('tests/Fixtures/tfs-bridge/workload-pending.sql'));
+            $pending = $source->selectOne($pendingSql);
+            $this->assertSame(1, (int) $pending->pending);
+            $this->assertSame(1, (int) $pending->notifications);
+            $source->table('laac_bridge_metrics')->insert(['server_key' => 'primary', 'profile' => 'test',
+                'checked_at' => time(), 'metrics' => '{"pending":3}']);
+            $transport = new DatabaseBridgeTransport($source);
+            $this->assertSame(3, $transport->metrics('primary', 'test')['pending']);
+            $this->assertNull($transport->metrics('primary', 'other-profile'));
         } finally {
             DB::purge('activity_sql_source');
             $admin->statement('DROP DATABASE `'.$databaseName.'`');

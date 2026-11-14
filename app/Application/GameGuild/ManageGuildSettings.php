@@ -41,6 +41,7 @@ final readonly class ManageGuildSettings
         private GuildDescriptionValidator $descriptions,
         private RecordGuildActivity $activity,
         private GuildActorAccess $access,
+        private GuildBurstLimiter $bursts,
     ) {}
 
     /**
@@ -69,6 +70,7 @@ final readonly class ManageGuildSettings
         if ($selected === null) {
             throw new AuthorizationException;
         }
+        $this->bursts->hit('guild', $guild->id);
         $this->persist($guild, $this->validated($input), $actor->id, null, null, $selected->name);
     }
 
@@ -112,6 +114,7 @@ final readonly class ManageGuildSettings
             throw new AuthorizationException;
         }
         Validator::make(['reason' => $reason], ['reason' => ['required', 'string', 'max:1000']])->validate();
+        $this->bursts->hit('admin', $actor->id);
         $this->persist($guild, $this->validated($input), null, $actor->id, $reason, 'Administration');
     }
 

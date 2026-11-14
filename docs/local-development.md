@@ -57,8 +57,7 @@ disabling TLS verification. `bin/https regenerate --force` creates a new CA, so 
 the host trust store manually. On Windows, open `certmgr.msc`, select `Trusted Root Certification Authorities` ->
 `Certificates`, and remove the certificate named `LAAC Local Development CA` when the project CA is no longer needed.
 
-Because Milestone 9.2 intentionally replaces the pre-production agreement schema without preserving disposable local
-acceptance data, reset an existing development database with the project wrappers:
+If you explicitly want to discard disposable local data and rebuild a clean development database, use:
 
 ```bash
 bin/artisan migrate:fresh

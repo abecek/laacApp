@@ -201,8 +201,9 @@ features and forwarding; `port-forwarding` re-enables forwarding, `permitopen` l
 literal database endpoint, and the forced `/bin/false` command rejects shell, command, and subsystem sessions. LAAC's
 `-N` transport requests no remote session, so it remains compatible with that forced command. Confirm the `/bin/false`
 path on the SSH server, then verify that the key cannot open a shell or forward to another destination before
-production. The database user should separately have only the SQL privileges required by the active LAAC milestone;
-the first read-only TFS driver will require `SELECT`.
+production. The database user should separately have only the SQL privileges required by the enabled features.
+Read-only synchronization requires `SELECT`; account/character creation and the optional bridge have their own
+narrowly scoped grants described in their installation guides.
 
 ## Docker Operation
 

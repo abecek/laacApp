@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use Throwable;
 
 /** @SuppressWarnings("PHPMD.StaticAccess") */
 final readonly class GuildActionLimiter
@@ -15,6 +16,7 @@ final readonly class GuildActionLimiter
     public function __construct(
         private RateLimiter $limiter,
         private GuildConfiguration $configuration,
+        private GuildBurstLimiter $bursts,
     ) {}
 
     /**
@@ -29,9 +31,11 @@ final readonly class GuildActionLimiter
     /**
      * @throws ValidationException If repeated portal management changes exceed the shared allowance.
      * @throws InvalidArgumentException If the configured allowance is invalid.
+     * @throws Throwable If the shared cache/atomic burst lock fails; protection is not bypassed.
      */
     public function management(User $actor): void
     {
+        $this->bursts->hit('account', $actor->id);
         $this->hit($actor, 'manage', $this->configuration->number('requests_per_hour', 1, 1000));
     }
 

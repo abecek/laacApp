@@ -108,8 +108,8 @@ of LAAC account reconstruction. Eligible offline founders can create guilds thro
 and immediate guild refresh. Local descriptions, private avatars, recruitment settings, applications and invitations
 support fresh source-authority checks and permission-controlled admin grids/moderation. See [Guilds](guilds.md).
 
-Live changes, rank-definition edits and war writes remain blocked; SQL alone cannot refresh
-arbitrary engine caches. Offline member operations use the bridge described below.
+Online membership and lifecycle changes use the v2 runtime bridge described below. Rank-definition edits and
+war writes remain unavailable; SQL alone is not a replacement for applying changes in engine memory.
 
 ### 10.2.7.1 — Generic Game Bridge and Offline Guild Admission
 
@@ -139,7 +139,7 @@ to their own town temple and disconnect them; a separate permission-controlled c
 has no teleport or ban effect. Durable command receipts distinguish source commit from runtime enforcement;
 bounded source reconciliation can also enforce external active bans. Legacy direct writes remain explicit, with no
 automatic fallback. See [runtime bans](bans.md#runtime-enforcement-and-administrative-kick) and
-[operator installation](../integrations/tfs/README.md#existing-installation-enable-account-bans-and-administrative-kick).
+[operator installation](../integrations/tfs/README.md#account-bans-and-administrative-kick).
 Guild runtime synchronization without disconnection uses the dedicated integration below.
 The operator must install/enable SQL/Lua and complete live-server acceptance before enabling the enhanced path.
 
@@ -166,6 +166,47 @@ Online guild members receive named activity notices for recruitment settings, in
 and scheduling/cancelling dissolution. Durable intents and claims prevent normal duplicate announcements; no offline
 backlog is kept. Ban enforcement also captures independent read-side guild refresh retries without reapplying bans.
 See [guild activity notifications](guild-activity-notifications.md) for delivery guarantees and installation.
+
+## Next milestones — agreed order
+
+### 10.2.7.8 — Game Bridge Hardening and Observability (planned)
+
+Implementation is in progress; current controls and remaining acceptance work are documented in
+[bridge workload protection](game-bridge-hardening.md).
+
+Add account/guild burst limits, coalescing of unpublished settings notices, bounded notification backlog,
+fair priority classes and soft per-tick time/work budgets. Measure queue depth/age, throughput and handler/full-tick
+durations; publish periodic metrics to System Status with optional bounded Lua debug logs. External-ban scanning
+remains opt-in. Validate Lua/SQL behavior and production-like load; a time budget cannot interrupt an active SQL call.
+
+### Guild Wars Runtime (planned, after hardening)
+
+Define and implement war declaration, acceptance, ending and scoring through profile-owned runtime integration.
+Preserve existing war/kill read models, audit and recovery; settle functional rules before implementing writes.
+
+### Houses (planned, after Guild Wars Runtime)
+
+1. Driver-owned house synchronization, public catalog/details, filters/pagination and character/My Account links.
+2. First-hand purchase and auctions, with configurable eligibility, engine-confirmed ownership and safe money handling.
+3. Player-to-player sales/transfers and owner management. Define item/access handling and recovery before runtime writes.
+
+Guild-house behavior during dissolution must be resolved when supporting that ownership model; see the
+[existing TODO](guild-leadership-and-deletion.md#todo--guild-houses-when-a-guild-is-dissolved).
+Custom guild rank-definition management is deferred with low priority; it is not a prerequisite for these milestones.
+
+### Downloads and Versioned Releases (planned, after Houses)
+
+1. An admin-toggleable Download page using the existing CMS editor, with an embedded resource library, stable
+   resource keys, versioned files, release notes, sizes and SHA-256 checksums.
+2. Private draft/scheduled releases, editable before publication, with scheduled UTC publication and admin preview.
+   Unpublished files and metadata must remain inaccessible through direct download URLs and public APIs.
+3. A stable per-resource latest-release JSON endpoint and optional aggregate manifest for future game-client updaters,
+   including version, release identity, download URL, size and checksum; use cache validation and rate limiting.
+
+Published descriptions/metadata remain editable; replacing file contents requires a new version. Support withdrawal
+and selecting an earlier published release as current, with audit. Separate CMS-page visibility from resource/API
+availability so hiding the page does not unintentionally break updaters. The updater itself is outside this scope.
+Proposed delivery split: CMS/library/manual publishing, then scheduled releases and the version API.
 
 ## Future Infrastructure Research — Object Storage
 

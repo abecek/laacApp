@@ -14,12 +14,12 @@ Templates apply only on initial account-form mounting, remain editable, and neve
 actions automatically. Guest support does not load account templates. See `docs/character-deletion.md` for the
 `character-deletion` template.
 
-Milestone 7.0 adds the first application-database support ticket foundation. The Support context is intentionally kept
+The Support context is intentionally kept
 inside the Laravel app database and does not read from or mutate the TFS/game database.
 
 ## Scope
 
-Milestone 7.0 includes:
+Support includes:
 
 - a public `/support` ticket form,
 - guest ticket creation with contact email,
@@ -27,19 +27,16 @@ Milestone 7.0 includes:
 - optional in-ticket game position context as `x`, `y`, and `z`,
 - image uploads for authenticated users only,
 - backend ticket creation rate limiting,
-- a shared human-challenge boundary, extended with Cloudflare Turnstile in Milestone 9.6,
+- a shared human-challenge boundary with Cloudflare Turnstile support,
 - a protected Filament resource for listing, viewing, and changing support ticket status.
 
-Milestone 7.0 intentionally does not include:
+Support intentionally excludes:
 
-- guest ticket replies,
-- authenticated public ticket thread views,
-- admin replies or internal notes,
 - attachment support for guests,
 - automatic account restriction from the generic public support form,
 - any game database writes, character kicks, or game-login synchronization.
 
-Milestone 7.1 additionally includes:
+Account and administration workflows also include:
 
 - authenticated public `/account/support` ticket list and thread pages,
 - authenticated public replies on the user's own tickets,
@@ -53,7 +50,7 @@ password-change emails. The generic `/support` form must not become a way to aut
 
 ## Data Model
 
-Milestone 7.x stores support data in application-database tables only:
+Support data is stored in application-database tables only:
 
 - `support_tickets`
 - `support_ticket_messages`
@@ -94,8 +91,8 @@ Milestone 7.x stores support data in application-database tables only:
 - nullable `edited_at`,
 - normal timestamps.
 
-Milestone 7.0 creates exactly one public or guest message during ticket creation. Milestone 7.1 extends this to a
-threaded conversation with optional internal notes. Milestone 7.2 adds controlled message editing for the latest
+Ticket creation creates exactly one public or guest message. Subsequent messages form a
+threaded conversation with optional internal notes. Controlled message editing is available for the latest
 eligible public-user or admin reply and records `edited_at` when the body changes.
 
 `support_ticket_attachments` stores authenticated-user image metadata only:
@@ -133,7 +130,7 @@ The database stores only attachment metadata and paths. File contents remain in 
 
 ## Domain Rules
 
-Milestone 7.x uses code-owned enums for:
+Support uses code-owned enums for:
 
 - `SupportTicketCategoryKey`
 - `SupportTicketStatus`
@@ -149,10 +146,10 @@ Public category options exposed on `/support` are:
 
 The `password_security`, `recovery_key_change_security`, `recovery_key_email_change_security`, and
 `email_change_security` categories exist in code for dedicated security flows, but the generic public `/support` form
-does not expose them. Milestone 8.0 uses `recovery_key_change_security` for recovery-key "This was not me" reports
+does not expose them. Dedicated security flows use `recovery_key_change_security` for recovery-key "This was not me" reports
 created either from the authenticated account security page or from tokenized recovery-key change notification links.
-Milestone 8.2 uses `recovery_key_email_change_security` for recovery-key email changes reported through the old
-mailbox. Milestone 9.6.2 uses `email_change_security` when the old mailbox reports an already confirmed authenticated
+They use `recovery_key_email_change_security` for recovery-key email changes reported through the old
+mailbox, and `email_change_security` when the old mailbox reports an already confirmed authenticated
 email change.
 
 Ticket creation and reply rules:
@@ -189,7 +186,7 @@ The ticket creation flow uses:
 - `App\Application\Support\SupportTicketCreationValidator`
 - `App\Application\Support\SupportRateLimiter`
 
-Milestone 9.6 routes ticket creation and public or guest replies through the shared human-challenge boundary. Turnstile
+Ticket creation and public or guest replies pass through the shared human-challenge boundary. Turnstile
 is server-verified when selected. `disabled` removes the section, while the unimplemented `captcha` mode retains an
 explicitly inactive placeholder. The backend rate limiter remains active in every mode.
 
@@ -197,7 +194,7 @@ explicitly inactive placeholder. The backend rate limiter remains active in ever
 
 Support ticket creation is backend rate limited and configurable through `config/support.php`.
 
-Milestone 7.0 uses separate identifiers:
+Rate limiting uses separate identifiers:
 
 - authenticated users by public user ID,
 - guests by source IP and contact-email hash when available.
@@ -224,7 +221,7 @@ The default rate limit represents one ticket per fifteen minutes for the same gu
 
 ## Storage And Security
 
-Support attachments use Laravel storage on the private local disk by default. Milestone 7.0 stores files under a
+Support attachments use Laravel storage on the private local disk by default. Files are stored under a
 support-specific directory and records only metadata in the database.
 
 Raw guest contact emails may be stored in the support ticket table because they are operational support data. They must
@@ -249,7 +246,7 @@ Message bodies, attachment payloads, raw emails, and raw tokens must not appear 
 
 ## Admin Foundation
 
-Milestone 7.0 adds `SupportTicketResource` in Filament with:
+`SupportTicketResource` in Filament supports:
 
 - list tickets,
 - view ticket details,
@@ -257,7 +254,7 @@ Milestone 7.0 adds `SupportTicketResource` in Filament with:
 - change ticket status,
 - no delete action.
 
-Milestone 7.1 expands the same resource to:
+Conversation actions support:
 
 - render the full conversation timeline,
 - show internal notes inline with clear admin-only labeling,
@@ -266,36 +263,27 @@ Milestone 7.1 expands the same resource to:
 - assign or clear the assigned admin owner,
 - expose workflow-oriented statuses `waiting_admin` and `waiting_user`.
 
-The initial admin permission keys are:
+Admin permission keys are:
 
 - `support.tickets.view`
 - `support.tickets.update`
-
-Milestone 7.1 adds:
-
 - `support.tickets.reply`
 - `support.tickets.assign`
 - `support.tickets.status.update`
 - `support.tickets.notes.create`
 
-The initial admin activity types are:
+Admin activity types are:
 
 - `support_ticket.viewed`
 - `support_ticket.status_changed`
-
-Milestone 7.1 adds:
-
 - `support_ticket.admin_replied`
 - `support_ticket.internal_note_created`
 - `support_ticket.assigned`
-
-Milestone 7.2 and 7.3 add:
-
 - `support_ticket.admin_reply_edited`
 - `support_ticket.duplicate_linked`
 - `support_ticket.duplicate_unlinked`
 
-Milestone 7.2 adds:
+Additional conversation capabilities include:
 
 - guest support thread access through tokenized email links with TTL-based reuse,
 - guest ticket thread viewing and replies through that secure link,
@@ -322,12 +310,12 @@ The support message editing window enforces all of the following:
 - guest message editing is not enabled,
 - attachment replacement or deletion during message edit is not implied by body editing.
 
-Milestone 7.2 keeps attachments immutable after upload. Message body edits never replace, delete, or add attachments.
+Attachments are immutable after upload. Message body edits never replace, delete, or add attachments.
 
 Future support-security work may add tokenized password-security links from notification emails, an abuse-safe security
 report flow, and explicit account auto-suspension rules for that dedicated flow.
 
-Milestone 8.0 adds a narrow account-security support entry point for delayed recovery-key changes. When the account
+A dedicated account-security support entry point handles delayed recovery-key changes. When the account
 owner or mailbox-token holder reports that a pending or activated recovery-key change was not requested by them, the
 application creates a `recovery_key_change_security` support ticket with safe identifiers, status, and timestamps.
 Recovery-key change request and activation emails link to a tokenized "This was not me" confirmation page, while the
@@ -347,7 +335,7 @@ mailbox security link cancels the common pending request. After confirmation, it
 addresses, public user ID, nickname, timestamps, IP address, and user agent, but never recovery keys, hashes,
 passwords, URL tokens, or session data.
 
-Milestone 9.6.2 applies the same external reporter boundary to authenticated email changes. Before confirmation, the
+Authenticated email changes use the same external reporter boundary. Before confirmation, the
 old mailbox security link cancels the pending request without changing the current address. After confirmation, the
 same link creates or reuses an `email_change_security` ticket and opens its tokenized external thread. The support
 message contains the affected user and request identifiers plus the old and new addresses needed for admin review, but
@@ -355,7 +343,7 @@ never contains the confirmation token, security token, token hashes, current pas
 
 ## Compromised Account Reports
 
-Milestone 8.5 formalizes the external-security-reporter boundary. When an account may be compromised, LAAC treats the
+The external-security-reporter boundary isolates mailbox-authorized reports. When an account may be compromised, LAAC treats the
 current account session and the current account email address as potentially untrusted until support review is
 complete. Security reports created from tokenized email links must therefore stay separate from normal account support
 access.
@@ -387,7 +375,7 @@ logins and logs out already-authenticated suspended users on their next request.
 current account email address. When there is an open recovery-key email-change security report, the previous mailbox
 also receives a suspension notice with a tokenized link to the external reporter thread.
 
-Milestone 8.5.2 makes tokenized recovery-key report and support-thread entry points independent from an inactive public
+Tokenized recovery-key report and support-thread entry points are independent from an inactive public
 session. If the browser still carries a suspended or otherwise ineligible public session, the middleware logs out the
 `web` guard, invalidates that session, and continues the explicitly allowlisted token route as a guest. Normal account
 and support routes still redirect inactive users to login. The session is detached before rendering the guest thread,
@@ -400,7 +388,7 @@ return a plain `404` for invalid token access.
 
 ## Operations Automation
 
-Milestone 7.3 adds support operations automation through Laravel Scheduler and dedicated Artisan commands. Production
+Support operations automation uses Laravel Scheduler and dedicated Artisan commands. Production
 hosts should run Laravel's scheduler every minute and let configured cron expressions decide when each command is due.
 
 Resolved tickets can be automatically moved to `closed` after a configurable age:

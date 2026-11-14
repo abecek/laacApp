@@ -9,6 +9,7 @@ use App\Application\GameBridge\GameBridgeConsumers;
 use App\Application\GameBridge\ReconcileGameBridgeOperation;
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
+use App\Application\GameGuild\GuildCharacterReservations;
 use App\Application\GameGuild\RequestGuildAdmission;
 use App\Application\GameGuild\RequestGuildMemberChange;
 use App\Domain\GameGuild\GuildActionRejectedException;
@@ -25,8 +26,10 @@ use App\Models\GameGuild\GuildRecruitmentRequest;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Support\GameDriver\FakeGameBridgeTransport;
 use Tests\Support\GameDriver\FakeGuildDriver;
@@ -260,8 +263,10 @@ class GuildMemberManagementTest extends TestCase
             ->assertSee('Guild operation in progress.')->assertDontSee('Guild rank changed.');
     }
 
-    public function test_existing_join_intent_blocks_member_changes_without_creating_a_second_command(): void
-    {
+    #[DataProvider('admissionReservationStates')]
+    public function test_existing_join_intent_blocks_member_changes_without_creating_a_second_command(
+        bool $hasReservation,
+    ): void {
         $membership = GameGuildMembership::query()->where('character_id', '99')->sole();
         $membership->update(['source_missing_at' => now()]);
         $recipient = User::factory()->create();
@@ -270,15 +275,73 @@ class GuildMemberManagementTest extends TestCase
         $request = GuildRecruitmentRequest::query()->create(['guild_id' => $this->guild->id, 'character_id' => '99',
             'kind' => 'invitation', 'state' => 'pending', 'expires_at' => now()->addDay()]);
         app(RequestGuildAdmission::class)->request($recipient, $request);
+        $operation = GameBridgeOperation::query()->sole();
+        if (! $hasReservation) {
+            app(GuildCharacterReservations::class)->release($operation->id);
+        }
         // The projection can observe membership before the pending bridge result is finalized.
         $membership->update(['source_missing_at' => null]);
+        $this->bridge->states[$operation->id] = 'applied';
+        $this->actingAs($this->owner);
+        Livewire::test(GuildMembers::class, ['guildId' => $this->guild->id])
+            ->assertSee('Guild operation in progress.')->assertDontSee('Actions for Knight 99')
+            ->assertSee('Actions for Knight 43');
+        $this->assertNull($operation->refresh()->finalized_at);
+        $this->assertSame(1, $this->bridge->sends);
         try {
             $this->request();
             $this->fail('A concurrent member operation bypassed a pending admission.');
         } catch (GuildActionRejectedException) {
             $this->assertDatabaseCount('game_bridge_operations', 1);
-            $this->assertDatabaseCount('guild_character_reservations', 1);
+            $this->assertDatabaseCount('guild_character_reservations', $hasReservation ? 1 : 0);
         }
+        app(ReconcileGameBridgeOperation::class)->run($operation);
+        $this->assertNotNull($operation->refresh()->finalized_at);
+        Livewire::test(GuildMembers::class, ['guildId' => $this->guild->id])
+            ->assertDontSee('Guild operation in progress.')->assertSee('Actions for Knight 99');
+        $this->assertDatabaseCount('guild_character_reservations', 0);
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function admissionReservationStates(): array
+    {
+        return ['reserved admission' => [true], 'processing admission without reservation' => [false]];
+    }
+
+    #[DataProvider('reservationScopes')]
+    public function test_roster_respects_all_operation_reservations_only_in_the_current_scope(
+        string $field,
+        string $value,
+        bool $blocked,
+    ): void {
+        $scope = ['server_key' => 'primary', 'driver_key' => 'guild-test', 'driver_profile' => 'test'];
+        $scope[$field] = $value;
+        $operation = GameBridgeOperation::query()->create([...$scope, 'id' => (string) Str::ulid(),
+            'operation' => 'guild.leadership.v2', 'payload' => '{}', 'payload_hash' => hash('sha256', '{}'),
+            'expires_at' => time() - 3600]);
+        DB::connection('app')->table('guild_character_reservations')->insert([
+            ...$scope, 'character_id' => '99', 'bridge_operation_id' => $operation->id,
+        ]);
+        $this->actingAs($this->owner);
+        $listing = Livewire::test(GuildMembers::class, ['guildId' => $this->guild->id]);
+        if ($blocked) {
+            $listing->assertSee('Guild operation in progress.')->assertDontSee('Actions for Knight 99');
+        } else {
+            $listing->assertDontSee('Guild operation in progress.')->assertSee('Actions for Knight 99');
+        }
+        $listing->assertSee('Actions for Knight 43');
+        $this->assertDatabaseCount('guild_character_reservations', 1);
+        $this->assertNull($operation->refresh()->finalized_at);
+        $this->assertSame(0, $this->bridge->sends);
+    }
+
+    /** @return array<string, array{string, string, bool}> */
+    public static function reservationScopes(): array
+    {
+        return ['current scope' => ['server_key', 'primary', true],
+            'another server' => ['server_key', 'secondary', false],
+            'another driver' => ['driver_key', 'other-driver', false],
+            'another profile' => ['driver_profile', 'other-profile', false]];
     }
 
     public function test_losing_reconciler_does_not_overwrite_a_concurrently_finalized_operations_diagnostics(): void

@@ -92,17 +92,25 @@ function Bridge.tick(config)
         return true
     end
 
-    local commands = readPendingCommands(config, supported)
+    local commands = Bridge.selectCommands and Bridge.selectCommands(config, supported)
+        or readPendingCommands(config, supported)
 
     for _, command in ipairs(commands) do
+        if Bridge.isCommandWorkAvailable and not Bridge.isCommandWorkAvailable() then
+            break
+        end
         local handler = Bridge.handlers[command.operation]
         if handler and command.id:match('^[0-9A-HJKMNP-TV-Z]+$') and #command.id == 26 then
             Bridge.query('UPDATE laac_bridge_commands SET attempts=attempts+1,last_attempt_at=UNIX_TIMESTAMP() '
                 .. 'WHERE state=\'queued\' AND id=' .. Engine.escapeString(command.id),
                 command.id, command.operation, 'attempt_write_unconfirmed')
-            local ok = pcall(handler, command.id, config)
-            if not ok then
-                Bridge.logError(command.id, command.operation, 'handler_exception')
+            if Bridge.measureCommand then
+                Bridge.measureCommand(command, handler, config)
+            else
+                local ok = pcall(handler, command.id, config)
+                if not ok then
+                    Bridge.logError(command.id, command.operation, 'handler_exception')
+                end
             end
         end
 

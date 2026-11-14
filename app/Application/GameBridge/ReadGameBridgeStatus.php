@@ -10,7 +10,11 @@ use Throwable;
 /** Explicit administrator probe; ordinary System Status rendering must not open the game database. */
 final readonly class ReadGameBridgeStatus
 {
-    public function __construct(private GameBridgeConnection $bridge, private GameDriverConfiguration $configuration) {}
+    public function __construct(
+        private GameBridgeConnection $bridge,
+        private GameDriverConfiguration $configuration,
+        private ReadGameBridgeMetrics $metrics,
+    ) {}
 
     /** @return array{ready: bool, description: string} Safe display data; technical exceptions are reported only. */
     public function read(): array
@@ -31,7 +35,7 @@ final readonly class ReadGameBridgeStatus
             $operations = implode(', ', $status['capabilities']);
 
             return ['ready' => true, 'description' => 'Protocol 1; last contact: '
-                .$checkedAt.' UTC; operations: '.$operations];
+                .$checkedAt.' UTC; operations: '.$operations.'. '.$this->metrics->read()];
         } catch (Throwable $exception) {
             report($exception);
 

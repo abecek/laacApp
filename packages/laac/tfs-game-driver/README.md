@@ -66,11 +66,12 @@ IP bans are not currently supported.
 Bridge-backed ban writes are the default (`GAME_ACCOUNT_BANS_WRITE_MODE=bridge`). The profile's
 `006_account_runtime.sql` and `account_runtime.lua` supply guarded ban changes, town-temple relocation and online
 session removal, plus a separate administrative character kick without teleport or ban. Shipped Lua flags
-`allow_ban_management`, `allow_character_kick` and `enforce_external_bans` are true; the LAAC kick feature also defaults
-to enabled. Install the source integration and enable the separate master `GAME_BRIDGE_ENABLED` switch before using
+`allow_ban_management` and `allow_character_kick` are true; the optional synchronous `enforce_external_bans` scan is
+false. The LAAC kick feature defaults to enabled. Install the source integration and enable the separate master
+`GAME_BRIDGE_ENABLED` switch before using
 command-based actions. Direct SQL alone does not disconnect players. See
 [runtime bans](../../../docs/bans.md#runtime-enforcement-and-administrative-kick) and
-[source installation](../../../integrations/tfs/README.md#existing-installation-enable-account-bans-and-administrative-kick).
+[source installation](../../../integrations/tfs/README.md#account-bans-and-administrative-kick).
 
 This package is the official TFS integration for LAAC. It intentionally depends on the complete LAAC application and
 implements contracts owned by LAAC core; it is not a standalone database abstraction library.
@@ -109,7 +110,7 @@ support. `TfsProfileRegistry` allows trusted providers to register custom profil
 editing the package. `NekiroTfsProfileFactory` supports composition with replacement skill/schema contracts, while
 `TfsCompositeSkillProfile` extends the standard skill set without copying it. Custom professions alone use the private
 XML and aliases, not a new profile. See [Highscores](../../../docs/highscores.md) for complete operator and extension
-instructions, top-200 configuration, and the required bulk refresh after migrations.
+instructions, top-200 configuration, and initial bulk synchronization.
 
 The Nekiro profile also implements `online.read.snapshot`. `NekiroTfsOnlineSnapshotReader` captures one bounded
 `players_online`/`players` left join, then serves batches from that captured result. It never pages the live MEMORY

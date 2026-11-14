@@ -2,7 +2,7 @@
 
 ## Activation and configuration
 
-Apply the app migration, refresh permissions and build the public frontend:
+As part of application setup, apply the complete schema, seed permissions and build the public frontend:
 
 ```bash
 bin/artisan migrate
@@ -14,8 +14,7 @@ bin/npm run build
 `delay_hours` (`GAME_CHARACTER_DELETION_DELAY_HOURS`, default 168 hours / 7 days, range 1–8760), `requests_per_minute` (3),
 `batch_size` (100) and `schedule` (every minute). Change the environment value and refresh configuration cache;
 existing requests retain their recorded deadline.
-Set `GAME_CHARACTER_DELETION_DELAY_HOURS=1` for a one-hour delay. The old `GAME_CHARACTER_DELETION_DELAY_DAYS`
-key is no longer read; replace it with the hours key. Restart long-running scheduler processes after refreshing
+Set `GAME_CHARACTER_DELETION_DELAY_HOURS=1` for a one-hour delay. Restart long-running scheduler processes after refreshing
 cached configuration. The deadline is copied into each request; changing the delay never moves
 existing deadlines. Disabling new requests does not abandon already-authorized requests: the worker still processes
 them. Pause the scheduler/command explicitly during source rollback or maintenance.

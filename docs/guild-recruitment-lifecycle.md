@@ -83,9 +83,9 @@ syncs reconcile immediately; accepted portal admissions finalize immediately whe
 Public module enablement is independent from this maintenance. The command's reported expired count describes its
 bounded expiry batch, not the separate system-retirement events; inspect Guild Operations for those events.
 
-New grants capture `target_account_id` under the target lock. Legacy rows remain nullable: the migration does not
-invent their original owner from a present-day snapshot. Legacy applications still require their original portal
-owner; legacy invitations retain the existing current-owner claim flow. Old-account application history is not
+Grants capture `target_account_id` under the target lock. A missing historical ownership field is not filled by
+guessing from a present-day snapshot. Applications require their original portal
+owner; invitations use the verified current-owner claim flow. Old-account application history is not
 transferred to a new portal owner. Missing character rows alone do not prove deletion; use a durable deletion intent
 or tombstone. After a restore, inspect unresolved bridge operations instead of deleting reservations/resetting states.
 

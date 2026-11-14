@@ -60,7 +60,7 @@ creation uses database/JSON templates and immediately publishes an account snaps
 A failed local publication retries the read/publication, not another insert. See
 [Character creation](character-creation.md) for setup, equipment and unknown-commit recovery.
 
-## One-time linking for existing installations
+## One-time linking when onboarding an existing TFS server
 
 Use this operator-only command when a verified active LAAC user and their TFS account already exist:
 

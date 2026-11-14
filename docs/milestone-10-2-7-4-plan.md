@@ -3,7 +3,7 @@
 Status: implemented in code; operator installation and live-server acceptance remain required. This retained design
 plan describes the agreed scope. Current activation, result codes, limitations and recovery are documented in
 [runtime bans](bans.md#runtime-enforcement-and-administrative-kick) and the
-[bridge installation guide](../integrations/tfs/README.md#existing-installation-enable-account-bans-and-administrative-kick).
+[bridge installation guide](../integrations/tfs/README.md#account-bans-and-administrative-kick).
 Guild runtime changes and character deletion integration are deferred to separate work.
 
 ## Scope and session policy

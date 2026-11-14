@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Application\GameBridge\ReadGameBridgeMetrics;
 use App\Application\GameBridge\ReconcileGameBridgeOperation;
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
@@ -203,6 +204,62 @@ class GuildActivityNotificationsTest extends TestCase
             $this->assertSame('obsolete', $notice->refresh()->result_code);
         }
         $this->assertDatabaseCount('game_bridge_operations', 0);
+    }
+
+    public function test_unpublished_settings_coalesce_and_a_return_to_origin_is_silent(): void
+    {
+        $before = $this->guild->only(['recruitment_mode', 'inviter_role', 'minimum_level', 'premium_required']);
+        $this->settings();
+        $notice = GuildActivity::query()->sole();
+        app(ManageGuildSettings::class)->update($this->user, $this->guild, [...$before, 'minimum_level' => 30]);
+        $this->assertDatabaseCount('guild_activity_outbox', 1);
+        $this->assertStringContainsString('1 -> 30', $notice->refresh()->payload['details']);
+        app(ManageGuildSettings::class)->update($this->user, $this->guild, $before);
+        $this->assertSame('coalesced_noop', $notice->refresh()->result_code);
+        $this->assertNotNull($notice->finished_at);
+    }
+
+    public function test_metrics_distinguish_missing_stale_invalid_and_current_samples(): void
+    {
+        $reader = app(ReadGameBridgeMetrics::class);
+        $this->assertStringContainsString('unavailable', $reader->read());
+        $data = array_fill_keys(['pending', 'security', 'business', 'notifications', 'oldest_seconds', 'expired',
+            'attempts', 'applied_last_60s', 'rejected_last_60s', 'tick_avg_ms', 'tick_max_ms',
+            'handler_avg_ms', 'handler_max_ms', 'exhausted', 'interval_max_ms'], 0);
+        $this->bridge->metricsData = [...$data, 'checked_at' => time() - 200];
+        $this->assertStringContainsString('stale', $reader->read());
+        $this->bridge->metricsData = [...$data, 'checked_at' => time(), 'pending' => -1];
+        $this->assertStringContainsString('malformed', $reader->read());
+        $this->bridge->metricsData = [...$data, 'checked_at' => time(), 'pending' => 10];
+        $this->assertStringContainsString('pending=10', $reader->read());
+    }
+
+    public function test_issued_settings_payload_is_never_coalesced_or_rewritten(): void
+    {
+        $this->settings();
+        $notice = GuildActivity::query()->sole();
+        app(PublishGuildActivity::class)->publish($notice->id);
+        $command = GameBridgeOperation::query()->sole();
+        $original = $command->payload;
+        $input = $this->guild->refresh()->only([
+            'recruitment_mode', 'inviter_role', 'minimum_level', 'premium_required']);
+        app(ManageGuildSettings::class)->update($this->user, $this->guild, [...$input, 'minimum_level' => 30]);
+        $this->assertDatabaseCount('guild_activity_outbox', 2);
+        $this->assertSame($original, $command->refresh()->payload);
+        $this->assertSame(hash('sha256', $original), $command->payload_hash);
+    }
+
+    public function test_backlog_cap_retires_only_unissued_notices_and_does_not_merge_different_authors(): void
+    {
+        config()->set('game-guilds.notification_backlog', 2);
+        foreach ([1, 2, 3] as $index) {
+            $before = $this->guild->only(['recruitment_mode', 'inviter_role', 'minimum_level', 'premium_required']);
+            $this->guild->update(['minimum_level' => 20 + $index]);
+            app(RecordGuildActivity::class)->settings($this->guild, 'change-'.$index, 'Actor '.$index, $before);
+        }
+        $this->assertSame(2, GuildActivity::query()->whereNull('finished_at')->count());
+        $this->assertDatabaseHas('guild_activity_outbox', ['result_code' => 'backlog_limit']);
+        $this->assertSame('Actor 3', GuildActivity::query()->latest('id')->firstOrFail()->payload['actor']);
     }
 
     /** Change multiple fields through the real authorization/transaction boundary. */

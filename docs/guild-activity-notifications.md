@@ -72,10 +72,9 @@ capture cannot guarantee recovery; inspect `refresh_capture_unconfirmed` and rep
 
 ## Installation and functional checks
 
-Apply LAAC migrations. Install source SQL `008_guild_activity.sql`, copy the updated Lua module set and reload
-GlobalEvents/restart TFS. No new native patch is required beyond the existing guild runtime extension.
-Exact SQL commands, file paths and grants are in the [bridge installation guide](../integrations/tfs/README.md#guild-activity-notifications).
-Restart the LAAC scheduler so it reads the updated schedule. No new mail queue worker is needed for in-game notices.
+Complete the full SQL/Lua setup in the [bridge installation guide](../integrations/tfs/nekiro-1.5-8.6/README.md),
+including the native guild runtime extension. Start TFS and the LAAC scheduler.
+In-game notices use the bridge consumer, not the mail queue worker.
 
 The Lua activity test compares the generated command-read SQL against
 `tests/Fixtures/tfs-bridge/guild-activity-read.sql`; `GuildActivitySqlMariaDbTest` executes that same snapshot on a

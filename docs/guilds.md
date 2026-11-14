@@ -258,7 +258,6 @@ size (`GAME_GUILDS_AVATAR_SIZE=128`), byte ceiling (`GAME_GUILDS_AVATAR_MAX_KB=2
 storage. SVG/animated or disguised files are rejected. Owners can replace/remove avatars; authorized admins can
 preview/upload/remove them too. Response URLs check current guild attachment/scope and use no-store/nosniff.
 Public catalog/profile and My Account cards use a shared 128px avatar frame with a shield placeholder when empty.
-Previously uploaded smaller avatars remain readable; upload a 128px replacement for full-resolution display.
 Guild creation is linked from My Account only. The owned-character table includes current guild links, read in batches
 from local projections. Public guild member status means online/offline from a fresh compatible online snapshot;
 **Status unavailable** with an accessible tooltip means a missing/stale online observation, not confirmed offline.
@@ -284,7 +283,7 @@ The English email names the guild, invited character and inviter, includes their
 links to authenticated My Account for acceptance/decline. It never accepts an invitation via an email GET link.
 Recipient addresses are stored only in `guild_invitation_mail_outbox`, not exposed through recruitment views.
 
-Apply LAAC migrations before using this flow. The scheduler runs `game:guilds:dispatch-invitation-mail` every minute;
+The scheduler runs `game:guilds:dispatch-invitation-mail` every minute;
 a queue worker must be running. A manual dispatch pass is:
 
 ```bash
@@ -298,8 +297,8 @@ guilds discard stale mail. It is not redirected to another owner or a newly chan
 
 Sent/discarded markers and unique queued jobs prevent normal duplicate delivery. SMTP failure leaves mail retryable
 without changing the invitation. As with other SMTP delivery, a connection loss after server acceptance but before
-the local sent marker commits can cause a duplicate; exactly-once SMTP delivery is not guaranteed. No historical
-invitation backfill, TFS write, Lua update or source schema change is required.
+the local sent marker commits can cause a duplicate; exactly-once SMTP delivery is not guaranteed.
+Only actionable invitation mail intents are delivered; historical invitations are not emailed retrospectively.
 
 ## In-game activity notices
 
@@ -349,9 +348,9 @@ The guild listing exposes View/Edit only; avatar moderation remains on the guild
 journals show account nicknames instead of actor IDs and link existing actors to permission-controlled public-user/admin
 detail pages. Nicknames are searchable; missing accounts show a dash. Data shows a 25-character
 escaped JSON preview without a tooltip and a clipboard button copying the complete serialized payload. Copy success
-and browser clipboard rejection have separate feedback. Guild menu entries follow both ban entries. New recruitment
-and avatar operations capture their resulting data; transitions also retain previous state. Settings already record
-before/after snapshots. Older sparse payloads remain unchanged rather than inventing historical values.
+and browser clipboard rejection have separate feedback. Guild menu entries follow both ban entries. Recruitment
+and avatar operations capture their resulting data; transitions also retain previous state. Settings record
+before/after snapshots. Audit views do not invent historical values missing from a recorded payload.
 
 The detail page exposes permission-controlled transfer, delayed dissolution and cancellation actions, not raw or
 bulk model deletion. Deleted source identities remain archived and non-public; audit and private media remain

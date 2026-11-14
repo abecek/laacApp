@@ -161,7 +161,7 @@ account resend cooldown return a generic retry-limit error instead.
 
 ## Mail Delivery
 
-Email notifications are sent synchronously in the current milestone. Future production deployments may queue email
+Registration email notifications are sent synchronously. Future production deployments may queue these
 notifications or route them through configurable async infrastructure.
 
 Mail content must be localization-ready before production use. The current email verification notification text is a

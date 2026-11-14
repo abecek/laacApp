@@ -290,6 +290,7 @@ class GuildCatalogTest extends TestCase
 
     public function test_applications_are_deduplicated_and_admission_is_explicitly_blocked(): void
     {
+        config()->set('game-guilds.account_burst', 100); // This matrix tests grant rules, not request pacing.
         $this->guild->update(['recruitment_mode' => 'open']);
         $recruitment = app(ManageGuildRecruitment::class);
         $recruitment->apply($this->user, $this->guild, $this->character->id, 'Hello!');
@@ -621,6 +622,7 @@ class GuildCatalogTest extends TestCase
 
     public function test_settings_and_recruitment_are_separate_and_recheck_source_permissions(): void
     {
+        config()->set('game-guilds.account_burst', 100); // Independent UI/permission scenarios share one test clock.
         $this->actingAs($this->user);
         $this->get(public_route('account.guilds.recruitment', ['guildId' => $this->guild->id]))
             ->assertOk()->assertSee('Invite character');

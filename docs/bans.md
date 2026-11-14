@@ -13,7 +13,7 @@ ban reasons are outside this integration.
 
 ## Setup
 
-Run the application migration and refresh admin permissions after deploying:
+As part of application setup, apply the complete schema and seed admin permissions:
 
 ```bash
 bin/artisan migrate
@@ -52,7 +52,7 @@ The runtime connection selected by the existing
 game-account runtime configuration needs `SELECT` on `accounts`, `players`, and `account_bans`; `INSERT`, `UPDATE`,
 and `DELETE` on `account_bans`; and `INSERT` on `account_ban_history`. Use transactional InnoDB tables. No schema
 modifications or broad administrative grants are needed **in direct mode**. Bridge mode instead needs the optional
-[source account runtime installer](../integrations/tfs/README.md#existing-installation-enable-account-bans-and-administrative-kick)
+[source account runtime setup](../integrations/tfs/README.md#account-bans-and-administrative-kick)
 and normal command-publishing grants; PHP does not execute the procedure or write ban tables in that mode.
 Read and runtime connections must address the same
 authoritative TFS database, not a lagging replica. Incorrect grants fail safely; an uncertain commit needs verification.
@@ -164,7 +164,7 @@ The existing `game:sync:account-bans` command (including its scheduler and `--dr
 history before publication. `GAME_ACCOUNT_BANS_HISTORY_MAXIMUM_ROWS` independently limits history to 10,000 rows by
 default (1–100,000). Missing grants/tables, malformed history, or overflow fail the sync without partial publication;
 monitor failures and raise the bound deliberately before the historical table outgrows it. Dry runs write nothing.
-Apply the app history migration before deployment. No TFS schema changes or writes are made by history import.
+History import makes no TFS schema changes or writes.
 
 Imported observations are append-only and deduplicated by scope, account, start, reason, and engine issuer ID, not by
 source row ID or mutable moderator name. Reused source IDs after rollback cannot overwrite different archived bans.
@@ -201,11 +201,10 @@ missing records, changed links, or insufficient permissions leave the identifier
 Journal filters support exact TFS account ID, LAAC user ID, admin ID, action, and processing state. Filters combine
 with AND and retain the configured source scope; they do not load all users/admins into dropdowns.
 
-Apply the application migration `2026_11_07_000004_link_game_ban_controls_to_impositions` before using issuer links.
-New bans store their original imposition operation ID in the local ownership token; shortening preserves it and
-external replacement clears it. Existing LAAC ownership tokens are backfilled only through a unique completed
-fingerprint chain within the same source, user, link, and identity. Missing, ambiguous, or cyclic chains remain
-unlinked rather than attributing a ban to the latest moderator. This migration reads/writes LAAC only, not TFS.
+Bans store their original imposition operation ID in the local ownership token; shortening preserves it and
+external replacement clears it. Issuer attribution requires a confirmed association within the same source, user,
+link and identity. Missing or ambiguous associations remain unlinked rather than attributing a ban to the latest
+moderator.
 
 Permissions are separate:
 
@@ -369,7 +368,7 @@ and TFS clocks synchronized; a wrong clock changes expiry and freshness decision
 synchronous SQL-only behavior. Unknown values fail closed; an unavailable bridge never falls back to direct SQL.
 All three existing admin actions and their permissions/ownership checks use the selected writer. Only the engine
 executes impose/shorten/lift source writes in bridge mode. Operator installation, source grants, Lua settings and
-activation commands are in the [bridge README](../integrations/tfs/README.md#existing-installation-enable-account-bans-and-administrative-kick).
+activation commands are in the [bridge README](../integrations/tfs/README.md#account-bans-and-administrative-kick).
 The transport is the existing command bus, not a new public game HTTP endpoint; no TFS core changes are required.
 
 The transaction in `laac_bridge_account_action_v1` checks scope, immutable hash, TTL, linked account identity,

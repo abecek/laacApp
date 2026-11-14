@@ -28,6 +28,7 @@ final readonly class ReadGuildMemberManagement
         private GuildQueries $queries,
         private GuildMemberPolicy $policy,
         private GuildMemberMessages $messages,
+        private GuildCharacterReservations $reservations,
     ) {}
 
     /**
@@ -61,6 +62,7 @@ final readonly class ReadGuildMemberManagement
         $members = $this->queries->orderMembers($query, $guild)
             ->paginate($this->queries->pageSize($perPage), ['game_characters.*'], 'page', max(1, min(100000, $page)));
         $ids = $members->getCollection()->pluck('external_character_id');
+        $blocked = $this->reservations->blockedCharacterIds($scope, $ids->all());
         $memberships = $membershipQuery->whereIn('character_id', $ids)->get()->keyBy('character_id');
         $ranks = GameGuildRank::query()->where($scope)->where('guild_id', $guild->external_id)
             ->whereNull('source_missing_at')->get()->keyBy('external_id');
@@ -69,7 +71,7 @@ final readonly class ReadGuildMemberManagement
         $operations = GuildMemberOperation::query()->whereIn('id', $latest)->get()->keyBy('character_id');
 
         return $members->through(function (GameCharacter $target) use (
-            $guild, $roles, $memberships, $ranks, $operations, $owned
+            $guild, $roles, $memberships, $ranks, $operations, $owned, $blocked
         ): ManagedGuildMemberData {
             $rank = $ranks->get($memberships->get($target->external_character_id)?->data['rank_id']);
             $role = $target->external_character_id === $guild->leader_id ? 'leader'
@@ -77,21 +79,31 @@ final readonly class ReadGuildMemberManagement
                     1 => 'member', 2 => 'vice_leader', default => 'outsider'
                 };
             $operation = $operations->get($target->external_character_id);
-            $processing = $operation?->state === 'processing';
+            $processing = $this->isProcessing($operation, $target->external_character_id, $blocked);
             $actions = $processing || $target->deletion_pending ? []
                 : $this->actions($target->external_character_id, $role, $roles);
 
             return new ManagedGuildMemberData($target->id, $target->name, (string) ($rank?->data['name'] ?? ''),
                 $target->vocation_name ?? '', $target->level, $actions, $processing,
-                $this->recentResult($operation),
+                $this->recentResult($operation, $processing),
                 $role === 'leader' && $owned->has($target->external_character_id));
         });
     }
 
-    /** Completed/rejected feedback is temporary; unresolved operations keep their separate pending indicator. */
-    private function recentResult(?GuildMemberOperation $operation): ?string
+    /**
+     * Respect shared reservations and unresolved member records when deriving the row's pending state.
+     *
+     * @param  list<string>  $blocked
+     */
+    private function isProcessing(?GuildMemberOperation $operation, string $characterId, array $blocked): bool
     {
-        if ($operation === null || $operation->state === 'processing'
+        return $operation?->state === 'processing' || in_array($characterId, $blocked, true);
+    }
+
+    /** Completed/rejected feedback is temporary; unresolved operations keep their separate pending indicator. */
+    private function recentResult(?GuildMemberOperation $operation, bool $processing): ?string
+    {
+        if ($processing || $operation === null
             || $operation->updated_at->lt(now()->subMinutes(5))) {
             return null;
         }

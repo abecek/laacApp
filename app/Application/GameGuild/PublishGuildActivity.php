@@ -44,6 +44,10 @@ final readonly class PublishGuildActivity
     public function publish(int $id): void
     {
         $operation = $this->database->connection('app')->transaction(function () use ($id) {
+            $guildId = GuildActivity::query()->whereKey($id)->value('guild_id');
+            if ($guildId !== null) {
+                GameGuild::query()->whereKey($guildId)->lockForUpdate()->first();
+            }
             $notice = GuildActivity::query()->lockForUpdate()->find($id);
             if ($notice === null || $notice->finished_at !== null) {
                 return null;

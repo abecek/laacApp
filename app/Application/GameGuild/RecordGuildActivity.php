@@ -26,6 +26,15 @@ final readonly class RecordGuildActivity
      */
     public function settings(GameGuild $guild, string $key, string $actor, array $before): void
     {
+        // The owning settings transaction already holds the guild row; publisher takes the same lock first.
+        $pending = GuildActivity::query()->where('guild_id', $guild->id)->whereNull('bridge_operation_id')
+            ->whereNull('finished_at')->whereNotNull('settings_before')->orderByDesc('id')->lockForUpdate()->first();
+        $fields = ['recruitment_mode', 'inviter_role', 'minimum_level', 'premium_required'];
+        $oldSettings = array_intersect_key($before, array_flip($fields));
+        if (! $this->canCoalesce($pending, $actor, $oldSettings)) {
+            $pending = null;
+        }
+        $before = $pending->settings_before ?? $before;
         $labels = ['recruitment_mode' => 'Recruitment', 'inviter_role' => 'Who may send invitations',
             'minimum_level' => 'Minimum joining level', 'premium_required' => 'Premium required to join'];
         $changes = [];
@@ -36,8 +45,15 @@ final readonly class RecordGuildActivity
                 $changes[] = $label.': '.$old.' -> '.$new;
             }
         }
-        if ($changes !== []) {
+        if ($pending !== null) {
+            $pending->update(['payload' => [...$pending->payload, 'details' => implode('; ', $changes)],
+                'settings_after' => $guild->only($fields),
+                'finished_at' => $changes === [] ? now() : null,
+                'result_code' => $changes === [] ? 'coalesced_noop' : null]);
+        } elseif ($changes !== []) {
             $this->record($guild, 'settings:'.$key, 'settings', $actor, details: implode('; ', $changes));
+            GuildActivity::query()->where('event_key', $guild->id.':settings:'.$key)
+                ->update(['settings_before' => $before, 'settings_after' => $guild->only($fields)]);
         }
     }
 
@@ -88,6 +104,12 @@ final readonly class RecordGuildActivity
             details: $operation->due_at?->utc()->format('Y-m-d H:i').' UTC', lifecycleId: $operation->id);
     }
 
+    /** @param array<string, mixed> $before Only an uninterrupted same-author settings chain can merge. */
+    private function canCoalesce(?GuildActivity $pending, string $actor, array $before): bool
+    {
+        return $pending !== null && $pending->payload['actor'] === $actor && $pending->settings_after === $before;
+    }
+
     /** Render only bounded, known recruitment values, not an arbitrary user-supplied message. */
     private function setting(string $field, mixed $value): string
     {
@@ -111,6 +133,13 @@ final readonly class RecordGuildActivity
     private function record(GameGuild $guild, string $key, string $event, string $actor,
         string $character = '', string $details = '', ?int $lifecycleId = null): void
     {
+        if (GuildActivity::query()->where('event_key', $guild->id.':'.$key)->exists()) {
+            return;
+        }
+        $cap = max(1, (int) config('game-guilds.notification_backlog', 100));
+        $old = GuildActivity::query()->where('guild_id', $guild->id)->whereNull('finished_at')
+            ->whereNull('bridge_operation_id')->orderByDesc('id')->skip($cap - 1)->take(100)->pluck('id');
+        GuildActivity::query()->whereIn('id', $old)->update(['finished_at' => now(), 'result_code' => 'backlog_limit']);
         GuildActivity::query()->firstOrCreate(['event_key' => $guild->id.':'.$key], [
             'guild_id' => $guild->id, 'lifecycle_operation_id' => $lifecycleId,
             'payload' => ['guild_id' => $guild->external_id,

@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 return [
+    'account_burst' => env('GAME_GUILDS_ACCOUNT_BURST', 3),
+    'guild_burst' => env('GAME_GUILDS_GUILD_BURST', 3),
+    'admin_burst' => env('GAME_GUILDS_ADMIN_BURST', 10),
+    'notification_backlog' => env('GAME_GUILDS_NOTIFICATION_BACKLOG', 100),
     // Requires the engine refresh extension and bridge SQL 007; false explicitly retains offline-only v1 commands.
     'runtime_enabled' => env('GAME_GUILDS_RUNTIME_ENABLED', true),
     'lifecycle_enabled' => env('GAME_GUILDS_LIFECYCLE_ENABLED', true),

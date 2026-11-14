@@ -1,11 +1,13 @@
 # Functional Testing Scenarios
 
-## Guild activity notifications
+## Guild membership and notifications
+
+### Guild activity notifications
 
 Follow the [activity and ban-refresh checks](guild-activity-notifications.md#installation-and-functional-checks)
 for console/channel delivery, named actors, settings batching, succession, cancellation, outage recovery and retries.
 
-## Guild invitation emails
+### Guild invitation emails
 
 1. Apply migrations and run the scheduler and mail queue worker. Invite a character whose game account is linked
    to another LAAC user. Expect one email to that owner with guild, character, inviter, message, expiry and My Account link.
@@ -17,7 +19,7 @@ for console/channel delivery, named actors, settings batching, succession, cance
 
 See [invitation delivery and recovery](guilds.md#invitation-emails) for the command and privacy boundaries.
 
-## Guild runtime and member operations
+### Guild runtime and member operations
 
 Follow the eight [member-management scenarios](guild-member-management.md#deployment-and-functional-checks):
 Leave/Kick, leader-only promotion/demotion, multi-character authority, online targets, bans/deletion/war guards,
@@ -26,7 +28,12 @@ For the default runtime path, install the native extension and v2 source handler
 [online-client acceptance checks](guild-runtime.md#functional-acceptance), including notices and failure recovery.
 Explicit legacy v1 mode requires offline targets and a next-login client check. App tests do not replace either check.
 
-## TFS bridge round-trip diagnostic
+## Game bridge
+
+Use a staging server and disposable accounts/guilds. Install the current SQL/Lua set before testing.
+Never use real player accounts for test bans, kicks or dissolution.
+
+### TFS bridge round-trip diagnostic
 
 1. Install the SQL/Lua diagnostic handler following the [bridge guide](../integrations/tfs/nekiro-1.5-8.6/README.md).
    As a super-admin, open **System Status → Game bridge** and click **Run round-trip test**. Expect pending, then success
@@ -37,6 +44,24 @@ Explicit legacy v1 mode requires offline targets and a next-login client check. 
    restart/reload Lua and let reconciliation collect the rejection/late result without replaying business writes.
 4. Disable the bridge or remove its ping capability and reload Lua: expect an actionable startup failure with no
    queued diagnostic. An admin without super-admin authority must neither see the CTA nor invoke it through Livewire.
+
+### Workload protection and measurements
+
+1. Submit four quick public guild mutations. The fourth must be limited; another account and an administrator retain
+   independent allowances. Test the shared guild settings limit with different authorized accounts too.
+2. Save several settings changes before publication. Expect one old-to-final summary for the same author; restoring
+   the original settings produces no announcement. Audit retains every save; different authors remain distinct.
+3. With queued announcements, issue a ban on a disposable account. Verify it progresses without waiting for every
+   announcement and that other classes still progress. Repeat with `batch=1` on the staging server.
+4. Enable Lua diagnostics, wait a reporting interval and click **Check bridge status**. Verify current numeric
+   metrics and bounded console summaries. Stop reporting: the sample becomes stale, not healthy zeroes.
+5. Test a slow handler, unavailable DB, restart and repeated reconciliation. Never replay a confirmed business write
+   or rewrite an issued payload. A soft budget stops new work, not an active transaction or SQL call.
+6. On staging, record queue size/age and maximum durations under idle conditions, bursts and a large online guild
+   at approximately 200 players online. Stub tests are not production-capacity evidence.
+
+See [acceptance details](game-bridge-hardening.md#acceptance) and
+[the operator's measurement guide](game-bridge-monitoring.md) for interpreting warnings and choosing follow-up checks.
 
 ## Guilds, recruitment and wars
 
@@ -53,8 +78,9 @@ publication: local descriptions must survive and original creation metadata must
 
 Use the nine [guild functional scenarios](guilds.md#functional-checks) with disposable source founders. They cover
 sync/dry-run retention, locale/filter pagination, hidden members, source-authorized creation and retries, recruitment
-expiry/review, private avatars, admin permissions and calculated war scores. Live member/rank-definition/war writes
-remain unavailable. Complete the [leadership/dissolution checks](guild-leadership-and-deletion.md#functional-checks)
+expiry/review, private avatars, admin permissions and calculated war scores. Rank-definition and war writes
+remain unavailable; online member changes use v2 runtime handlers. Complete the
+[leadership/dissolution checks](guild-leadership-and-deletion.md#functional-checks)
 for permanent-ban succession, transfer, delay/cancellation and external deletion.
 Offline portal mutations require the installed bridge; complete its
 [live-engine checklist](../integrations/tfs/nekiro-1.5-8.6/README.md#functional-checks-before-production).
@@ -721,7 +747,7 @@ creates clearly named `LAAC Demo Online ...` characters, a completed `dev_fixtur
 It switches the public online view to the demo snapshot but keeps real character and membership rows untouched.
 Synthetic characters are also visible in character search, profiles, and highscores until cleanup. The command
 generates varied scores for every skill category supported by the active profile, including custom categories.
-Rerun it to replace older fixtures that have only level data. Cleanup also removes the synthetic skill rows.
+Cleanup also removes the synthetic skill rows.
 
 Generation requires a profile exposing a vocation catalog. Nekiro uses the same private XML, promotion roots,
 and aliases as bulk sync, so demo and imported characters share their vocation filter groups. Invalid or missing

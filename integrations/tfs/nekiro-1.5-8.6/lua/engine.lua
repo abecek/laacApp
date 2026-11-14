@@ -1,6 +1,10 @@
 -- The only bridge module allowed to call the engine API. Port this adapter, not business handlers.
 local Engine = {}
 
+function Engine.getMilliseconds()
+    return os.mtime()
+end
+
 function Engine.query(sql)
     return db.query(sql)
 end

@@ -8,14 +8,13 @@ use the separate [runtime integration](guild-runtime.md). It performs no guild/m
 
 1. Apply the matching [engine patch](../integrations/tfs/patches/README.md), compile/deploy the new binary and restart
    TFS. The new Lua API is not available just by reloading scripts.
-2. Copy `integrations/tfs/nekiro-1.5-8.6/lua/guild_refresh.lua` to `data/laac-bridge/guild_refresh.lua` under the TFS root.
-3. Deploy the complete current Lua set from the [bridge guide](../integrations/tfs/README.md), including `engine.lua`,
-   the bootstrap and notification modules. Preserve operator settings.
-4. Reload GlobalEvents (`/reload globalevents` on the inspected engine) or restart TFS. Check the loading log and
+2. Complete the full SQL/Lua setup in the [bridge guide](../integrations/tfs/nekiro-1.5-8.6/README.md), including
+   `guild_refresh.lua`, the engine adapter, bootstrap and notification modules.
+3. Start TFS. Check the loading log and
    **System Status -> Check bridge status** for capability `guild.refresh.v1`.
 
-No new SQL installer, application migration or permission seeding is required for this diagnostic. Existing bridge
-tables/grants must be installed. TFS credentials additionally need SELECT on `guilds` for the incarnation check;
+The diagnostic uses the bridge tables/grants from the full installation, with no dedicated SQL routine.
+TFS credentials need SELECT on `guilds` for the incarnation check;
 the core patch's read requirements are documented with the patch. An engine without the API logs
 `runtime_api_missing`, does not advertise this capability and continues running the other bridge modules.
 

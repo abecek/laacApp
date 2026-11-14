@@ -7,8 +7,8 @@ Activity notices and post-ban read-side recovery are described in
 
 `GAME_GUILDS_RUNTIME_ENABLED=true` (default) selects v2 commands for admission, Leave/Kick, promotion/demotion,
 leadership transfer, automatic permanent-ban succession, administrator intervention and final dissolution.
-Install the matching native `Game.refreshGuild(id)` extension and `007_guild_runtime.sql`, and deploy the complete
-Lua module set from the [bridge installation guide](../integrations/tfs/README.md#guild-runtime-installation).
+Install the matching native `Game.refreshGuild(id)` extension and the complete SQL/Lua set from the
+[bridge installation guide](../integrations/tfs/nekiro-1.5-8.6/README.md).
 LAAC does not install source tables, procedures, scripts or engine patches automatically.
 
 These actions work with online targets and officers. **They never kick, teleport or save players.** Membership,

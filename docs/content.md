@@ -1,9 +1,8 @@
 # Content System
 
-The Content context stores public CMS data in the Laravel `app` database, never in the TFS/game database. Milestone 9.0
-introduced the localized data and SEO foundation. Milestone 9.1 adds the protected News/Changelog editor, categories,
-preview, and system-page SEO administration while preserving the existing public URLs. Milestone 9.1.1 polishes the
-editor workflow, rich-content rendering, locale-aware preview, and SEO catalog usability.
+The Content context stores public CMS data in the Laravel `app` database, never in the TFS/game database. It provides
+localized content and SEO, a protected News/Changelog editor, categories, rich-content rendering, locale-aware preview
+and system-page SEO administration.
 
 ## Public Content
 
@@ -16,8 +15,7 @@ Implemented public reads include:
 - requested-locale lookup with base/fallback resolution;
 - escaped `plain_text` and sanitized `html` body rendering.
 
-The default locale remains unprefixed. Existing English slugs were migrated unchanged, so current public URLs continue
-to resolve after the schema migration. CMS-owned slugs are localized even though framework-owned route segments remain
+The default locale remains unprefixed. CMS-owned slugs are localized even though framework-owned route segments remain
 stable: for example, `/news/welcome-to-laac` may switch to `/pl/news/witamy-w-laac`.
 
 ## Data Model
@@ -125,8 +123,8 @@ the server and stored as HTML:
 
 The rich editor supports headings, lists, quotes, code, links, horizontal rules, managed images, and controlled text alignment. Only
 the `text-align` values emitted by the editor are retained from inline styles; unrelated CSS and event attributes are
-discarded. Public CSS supplies explicit typography for this sanitized markup. Milestone 9.1.4 makes the featured
-homepage item derive its collapsed rich preview directly from Body. The preview keeps the first configured number of
+discarded. Public CSS supplies explicit typography for this sanitized markup. The featured
+homepage item derives its collapsed rich preview directly from Body. The preview keeps the first configured number of
 complete top-level HTML blocks or plain-text paragraphs, so it never truncates inside a tag. The complete body is not
 included in the homepage response until **Show More** is used, avoiding downloads for images hidden below the preview.
 Short bodies render in full without an unnecessary expand control.
@@ -137,7 +135,7 @@ still exceeds that limit, the central exception handler keeps persisted content 
 message instead of a debug exception, and writes `content_editor.payload_nesting_rejected` to the content operations
 log without recording the property path, editor body, or request payload.
 
-Milestone 9.1.2 adds **Edit HTML source** as a native RichEditor toolbar action. It opens the current Tiptap document in
+**Edit HTML source** is a native RichEditor toolbar action. It opens the current Tiptap document in
 a monospaced modal and applies edited markup back to that same editor state; it does not maintain a second body field.
 Applying source validates element names against the central `ContentHtmlPolicy`; unsupported tags are reported on the
 modal field and keep the modal open. The same policy configures `ContentHtmlSanitizer`, which still normalizes allowed
@@ -177,7 +175,7 @@ audit context.
 
 ## Content Media
 
-Milestone 9.4 introduces the central **Media Library** for reusable editorial images. News, Changelog, CMS Pages, and
+The central **Media Library** stores reusable editorial images. News, Changelog, CMS Pages, and
 Agreements are its first consumers, not a closed allowlist. A new consumer implements `MediaAssetUsageSource` and is
 registered in `MediaAssetUsageCatalog`; storage, deletion safety, and the RichEditor do not need domain-specific
 branches. Support ticket attachments remain a separate private retention domain and are not Media Library assets.
@@ -219,7 +217,7 @@ be restored during the grace period; physical originals and variants are purged 
 the legacy path scanner for pre-library uploads. Library-owned files, including soft-deleted but not yet purged assets,
 are protected from that scanner.
 
-Milestone 9.4.1 makes these references inspectable from the Media Library asset edit screen. The screen renders the
+These references are inspectable from the Media Library asset edit screen. The screen renders the
 full original plus every current variant and exposes dimensions, byte size, MIME type, disk, path, and SHA-256 metadata.
 Its usage grid lists every reference returned by `MediaAssetUsageCatalog` and resolves known sources to permission-aware
 Filament edit links for News, Changelog, CMS Pages, and Agreements. Unknown or inaccessible consumers still appear as
@@ -227,7 +225,7 @@ plain usage cards, so adding a future usage source does not make deletion protec
 When deletion is blocked, the admin notification reports the complete usage count, the first three usage labels, and
 the remaining count instead of attaching an invisible validation error to the confirmation modal.
 
-Milestone 9.4.2 adds reusable internal albums through `media_albums` and the `media_album_asset` many-to-many relation.
+Reusable internal albums use `media_albums` and the `media_album_asset` many-to-many relation.
 Albums organize the library only: they do not change asset UUIDs, storage paths, delivery URLs, content usages, cleanup,
 or public visibility. An asset may belong to several albums, and deleting an album cascades only its pivot rows. The
 Media Library form assigns existing albums during upload and editing; its table exposes album badges, display-name
@@ -240,7 +238,7 @@ separately paginated, searchable grid of unattached active assets; unnamed asset
 fallback. Add/remove operations update only the pivot relation, reuse `MediaAlbumEditor`, and keep the underlying asset,
 variants, storage objects, and published-content usages unchanged.
 
-Milestone 9.4.3 replaces the RichEditor library dropdown with a reusable visual picker in a wide modal. The picker
+The RichEditor uses a reusable visual library picker in a wide modal. The picker
 shows 48 thumbnail-only tiles per page, uses a 300 ms debounced server-side search across display name, numeric ID, and
 UUID, and filters by a real album or the virtual **Unfiled** group. There is no fixed "most recent assets" ceiling.
 Unnamed images use `Image #ID`; full labels, dimensions, and MIME type remain available in the tile tooltip. The
@@ -294,7 +292,7 @@ Media Library access uses `content.media.view/upload/update/delete`. These permi
 of the consuming content type: for example, editing News does not by itself authorize creating a new library asset.
 Album browsing follows `content.media.view`; album CRUD, asset membership editing, and bulk organization use
 `content.media.update`. An administrator with upload permission may assign existing albums while creating an asset.
-There is no `/gallery` route, public browsing catalog, or public-user upload flow in this milestone.
+The Media Library has no `/gallery` route, public browsing catalog or public-user upload flow.
 
 CMS Pages use `/pages/{slug}` for the default locale and `/{locale}/pages/{slug}` otherwise. This explicit prefix
 keeps system routes unambiguous. Pages have no category or excerpt. If their SEO description is empty, a bounded
@@ -320,7 +318,7 @@ in the editor, render the real public theme, and always send both HTML and HTTP 
 editor has a larger vertically resizable editing area; excerpt and SEO fields explain their public fallback behavior.
 Its source action is available independently in every locale tab and always edits the body belonging to that tab.
 
-Milestone 9.3.1 gives CMS Pages their own `content.pages.view/create/update/publish/delete` permission family. General
+CMS Pages have their own `content.pages.view/create/update/publish/delete` permission family. General
 `content.*` permissions continue to protect News, Changelog, and categories and do not grant CMS Page access.
 
 ## SEO Registry

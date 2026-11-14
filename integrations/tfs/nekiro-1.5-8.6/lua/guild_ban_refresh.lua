@@ -40,6 +40,9 @@ return function(Bridge)
         until not Engine.resultNext(rows)
         Engine.resultFree(rows)
         for _, guild in ipairs(pending) do
+            if Bridge.isWorkAvailable and not Bridge.isWorkAvailable() then
+                break
+            end
             local guard = 'guild_id=' .. Engine.escapeString(guild.id)
                 .. ' AND guild_created=' .. Engine.escapeString(guild.birth)
             local refreshed = guild.current ~= guild.birth

@@ -234,16 +234,11 @@ records when something was introduced. Remove stale "future milestone" wording f
 newly introduced routes, commands, environment variables, permissions, activity events, scheduler entries, storage
 paths, and operational logs.
 
-## Pending Documentation Cleanup
-
-Some reference docs still carry historical narration across `admin.md`,
-`auth-model.md`, `consent.md`, `content.md`, `human-challenge.md`, `local-development.md`, `registration.md`, and
-`support.md`. Sentences of the form "Milestone 8.2 adds X" should become "X works as follows", since the milestone
-number stops carrying meaning once the release is old and the phrasing reads as a change rather than a state.
-
-`architecture.md`, `i18n.md`, `logging.md`, and `security.md` already follow the present-tense convention and need no
-rewrite. The remaining files should be converted opportunistically — when a milestone touches a document, clean the
-sections it touches rather than scheduling one large rewrite.
+Until the first public release, installation guides describe a clean setup of the complete current application and
+integration artifacts. They do not provide incremental updates for hypothetical public installations or individual
+development milestones. Temporary instructions for a developer's private installation belong outside public guides.
+Roadmaps, retained design plans and the original requirements input are historical/planning material, not installation
+instructions; reference guides must not inherit their chronological narration.
 
 ## Pending Structural Cleanup
 

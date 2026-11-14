@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Laac\TfsGameDriver\Bridge;
 
+use App\Application\GameBridge\Contracts\GameBridgeMetricsInterface;
 use App\Application\GameBridge\Contracts\GameBridgeTransportInterface;
 use App\Application\GameBridge\Data\GameBridgeCommandData;
 use App\Domain\GameBridge\GameBridgeException;
@@ -11,7 +12,7 @@ use Illuminate\Database\Connection;
 use Throwable;
 
 /** Generic SQL queue transport; no guild predicates or source-schema writes belong here. */
-final readonly class DatabaseBridgeTransport implements GameBridgeTransportInterface
+final readonly class DatabaseBridgeTransport implements GameBridgeMetricsInterface, GameBridgeTransportInterface
 {
     public function __construct(private Connection $connection) {}
 
@@ -86,6 +87,30 @@ final readonly class DatabaseBridgeTransport implements GameBridgeTransportInter
                 'capabilities' => $capabilities, 'checkedAt' => (int) $row->checked_at];
         } catch (Throwable $exception) {
             throw new GameBridgeException('Game bridge diagnostics are unavailable.', previous: $exception);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     *
+     * @throws GameBridgeException If optional source telemetry is missing or corrupt.
+     */
+    public function metrics(string $server, string $profile): ?array
+    {
+        try {
+            $row = $this->connection->table('laac_bridge_metrics')
+                ->where('server_key', $server)->where('profile', $profile)->first();
+            if ($row === null) {
+                return null;
+            }
+            $data = json_decode((string) $row->metrics, true, 16, JSON_THROW_ON_ERROR);
+            if (! is_array($data)) {
+                throw new GameBridgeException('Malformed bridge metrics.');
+            }
+
+            return [...$data, 'checked_at' => (int) $row->checked_at];
+        } catch (Throwable $exception) {
+            throw new GameBridgeException('Bridge metrics unavailable.', previous: $exception);
         }
     }
 

@@ -126,6 +126,7 @@ class GuildRecruitmentActorsTest extends TestCase
 
     public function test_guild_cancellation_requires_a_modal_choice_and_rechecks_that_characters_current_role(): void
     {
+        config()->set('game-guilds.account_burst', 100); // Exercise authorization independently of the burst limiter.
         $request = $this->invitation();
         $this->actingAs($this->officer);
         $form = Livewire::test(GuildRecruitment::class, ['guildId' => $this->guild->id]);

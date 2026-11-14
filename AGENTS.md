@@ -115,6 +115,13 @@ between engines. Do not modify or deploy these reference engines without a scope
 
 ## Milestone closeout
 
+- LAAC has not had its first public release. Until that release, assume a clean installation of the complete
+  current application and integration artifacts. The developer's private installation is not a supported public
+  upgrade scenario. Do not add "for an existing installation", "run only missing installers", per-milestone SQL
+  upgrade sections, or migration-by-migration deployment instructions to public documentation.
+- Installation guides must present the full current SQL sequence, Lua file set, prerequisites and activation steps
+  in their proper sections. Add public upgrade instructions only after published versions actually exist.
+  If explicitly requested, keep temporary instructions for the developer's local update separate from public guides.
 - After every major milestone, review the current project documentation against the code that was actually delivered.
 - Update affected Markdown files before treating the milestone as closed.
 - Check at least the relevant context docs under `docs/`, `README.md` when user-facing setup changed, and this

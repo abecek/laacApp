@@ -1,3 +1,5 @@
+@inject('recruitmentLabels', 'App\Application\GameGuild\GuildRecruitmentLabels')
+
 <div wire:poll.10s.visible
     class="min-w-0 space-y-6" x-data="{ cancellationTrigger: null }">
     <h2 class="text-xl font-semibold wrap-anywhere text-amber-100">{{ $guild->name }}</h2>
@@ -23,7 +25,7 @@
                         <option value="">{{ __('All request states') }}</option>
                         @foreach (['pending', 'officer_review', 'processing', 'accepted', 'rejected', 'cancelled',
                             'expired', 'superseded'] as $state)
-                            <option value="{{ $state }}">{{ __($state) }}</option>
+                            <option value="{{ $state }}">{{ __($recruitmentLabels->state($state)) }}</option>
                         @endforeach
                     </select>
                 </label>
@@ -31,8 +33,8 @@
                     <select wire:model.live="requestKind"
                         class="min-h-11 w-full rounded border border-stone-600 bg-stone-950 p-3">
                         <option value="">{{ __('All request types') }}</option>
-                        <option value="application">{{ __('application') }}</option>
-                        <option value="invitation">{{ __('invitation') }}</option>
+                        <option value="application">{{ __('Application') }}</option>
+                        <option value="invitation">{{ __('Invitation') }}</option>
                     </select>
                 </label>
                 <label class="block space-y-2 text-sm text-stone-300"><span>{{ __('Request order') }}</span>
@@ -74,7 +76,7 @@
                                 {{ $character['name'] ?? __('Character unavailable') }}
                             </span>
                         @endif
-                        <span class="text-xs text-stone-400">{{ __($request->kind) }} · {{ __($request->state) }}</span>
+                        <span class="text-xs text-stone-400">{{ __($recruitmentLabels->kind($request->kind)) }} · {{ __($recruitmentLabels->state($request->state)) }}</span>
                     </div>
                     <p class="text-xs text-stone-400">
                         {{ $request->kind === 'application' ? __('Applied on') : __('Invited on') }}:

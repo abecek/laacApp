@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\GameGuild\War;
 
+use App\Application\GameBridge\Contracts\GameBridgeExpiryConsumerInterface;
 use App\Application\GameBridge\Contracts\GameBridgeResultConsumerInterface;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameGuild\SynchronizeGuilds;
@@ -26,7 +27,9 @@ use RuntimeException;
 use Throwable;
 
 /** @SuppressWarnings("PHPMD.CouplingBetweenObjects") @SuppressWarnings("PHPMD.StaticAccess") */
-final readonly class FinalizeGuildWarCommand implements GameBridgeResultConsumerInterface
+final readonly class FinalizeGuildWarCommand implements
+    GameBridgeExpiryConsumerInterface,
+    GameBridgeResultConsumerInterface
 {
     public function __construct(
         private DatabaseManager $database,
@@ -35,6 +38,12 @@ final readonly class FinalizeGuildWarCommand implements GameBridgeResultConsumer
         private GuildWarStakeHandlerInterface $stakes,
         private GuildWarReceiptValidator $receipts,
     ) {}
+
+    /** War SQL recovers an existing execution before expiry checks; new expired mutations are rejected atomically. */
+    public function canDeliverExpired(GameBridgeOperation $operation): bool
+    {
+        return in_array($operation->operation, ['guild.war.start.v1', 'guild.war.end.v1'], true);
+    }
 
     /**
      * A terminal runtime receipt AND a matching complete source projection are required before local success.
@@ -131,7 +140,7 @@ final readonly class FinalizeGuildWarCommand implements GameBridgeResultConsumer
     private function apply(GuildWarAgreement $war, GameBridgeOperation $command): void
     {
         $data = $command->result_payload;
-        if ($war->pending_action === 'start') {
+        if ($war->pending_action === 'start' && $command->result_code !== 'war_already_ended') {
             $war->fill(['state' => 'active', 'external_war_id' => (string) $data['war_id'],
                 'started_at' => gmdate('Y-m-d H:i:s', $data['started_at'])]);
 
@@ -139,6 +148,7 @@ final readonly class FinalizeGuildWarCommand implements GameBridgeResultConsumer
         }
         $this->settle($war, $data['outcome']);
         $war->fill(['state' => 'ended', 'active_pair' => null, 'outcome' => $data['outcome'],
+            'external_war_id' => (string) $data['war_id'], 'started_at' => gmdate('Y-m-d H:i:s', $data['started_at']),
             'end_reason' => $data['reason'], 'ended_at' => gmdate('Y-m-d H:i:s', $data['ended_at']),
             'final_score' => ['one' => $data['one_kills'], 'two' => $data['two_kills']],
             'peace_by' => null, 'peace_expires_at' => null, 'pending_result' => null,

@@ -1,3 +1,5 @@
+@inject('settingsLabels', 'App\Application\GameGuild\GuildSettingsLabels')
+
 <div class="min-w-0 space-y-6">
     <h2 class="text-xl font-semibold wrap-anywhere text-amber-100">{{ $guild->name }}</h2>
     @if ($role === 'leader')
@@ -20,7 +22,7 @@
                     <select wire:model="recruitmentMode"
                         class="min-h-11 w-full rounded border border-stone-600 bg-stone-950 p-3">
                         @foreach (['open', 'invitation_only', 'closed'] as $mode)
-                            <option value="{{ $mode }}">{{ __($mode) }}</option>
+                            <option value="{{ $mode }}">{{ __($settingsLabels->recruitmentMode($mode)) }}</option>
                         @endforeach
                     </select>
                 </label>
@@ -28,7 +30,7 @@
                     <select wire:model="inviterRole"
                         class="min-h-11 w-full rounded border border-stone-600 bg-stone-950 p-3">
                         @foreach (['leader', 'vice_leader', 'member'] as $inviter)
-                            <option value="{{ $inviter }}">{{ __($inviter) }}</option>
+                            <option value="{{ $inviter }}">{{ __($settingsLabels->invitationRole($inviter)) }}</option>
                         @endforeach
                     </select>
                 </label>

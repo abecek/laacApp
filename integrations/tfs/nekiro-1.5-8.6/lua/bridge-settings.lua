@@ -13,6 +13,11 @@ return {
     -- Explicitly trust LAAC's separately permission-checked administrator lifecycle commands.
     allow_admin_guild_ops = true,
 
+    -- War capabilities also require 010 SQL, native refresh and the playerdeath.lua hook installation.
+    allow_guild_wars = true,
+    war_maintenance_batch = 2,
+    war_notification_batch = 20,
+
     -- Enabled by default; install 006_account_runtime.sql before loading these handlers.
     allow_ban_management = true,
     allow_character_kick = true,

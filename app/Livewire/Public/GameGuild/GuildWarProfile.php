@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Livewire\Public\GameGuild;
 
+use App\Application\GameCharacter\PublicDeathKillerNames;
 use App\Application\GameGuild\GuildConfiguration;
 use App\Application\GameGuild\GuildReadRateLimiter;
 use App\Application\GameGuild\GuildWarQueries;
-use App\Domain\GameGuild\GuildWarScoring;
+use App\Application\GameGuild\ReadPublicGuildWarCards;
+use App\Models\GameGuild\GameGuildWarKill;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -20,21 +23,27 @@ final class GuildWarProfile extends Component
     #[Locked]
     public int $warId;
 
-    /** Render observed totals and raw historical participant names, never guessed links to reused names. */
+    /** Render shared war results and link only unambiguous, currently public characters. */
     public function render(
         GuildWarQueries $queries,
         GuildConfiguration $configuration,
         GuildReadRateLimiter $limiter,
-        GuildWarScoring $scoring,
+        ReadPublicGuildWarCards $cards,
+        PublicDeathKillerNames $characters,
     ): View {
         abort_unless($configuration->enabled() && $configuration->enabled('wars_enabled'), 404);
         $limiter->check();
         $war = $queries->wars()->findOrFail($this->warId);
-        $score = $queries->score($war);
+        $kills = $queries->kills($war)->orderByDesc('occurred_at')->orderByDesc('external_id')->paginate(25);
+        $names = $kills->getCollection()->flatMap(fn (GameGuildWarKill $kill): array => [
+            (string) $kill->data['killer'], (string) $kill->data['target'],
+        ])->values()->all();
+        $card = $cards->read(new Collection([$war]))[$war->id];
 
-        return view('livewire.public.game-guild.guild-war-profile', ['war' => $war,
-            'score' => $score, 'statistics' => $scoring->statistics($score['one'], $score['two']),
-            'kills' => $queries->kills($war)->orderByDesc('occurred_at')
-                ->orderByDesc('external_id')->paginate(25)]);
+        return view('livewire.public.game-guild.guild-war-profile', [
+            'card' => $card,
+            'creditedGuilds' => [$war->guild_one_id => $card->one, $war->guild_two_id => $card->two],
+            'characters' => $characters->forNames($names), 'kills' => $kills,
+        ]);
     }
 }

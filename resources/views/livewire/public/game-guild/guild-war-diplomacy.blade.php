@@ -1,3 +1,5 @@
+@inject('warLabels', 'App\Application\GameGuild\War\GuildWarLabels')
+
 <section x-data class="min-w-0 space-y-4" aria-label="{{ __('War agreements') }}">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-lg font-semibold text-stone-100">{{ __('War agreements') }}</h2>
@@ -20,9 +22,6 @@
             <p role="alert" class="text-red-300">{{ $error }}</p>
         @endforeach
     @endif
-    <p class="text-sm text-amber-200">
-        {{ __('War proposals are stored in LAAC. Runtime changes require compatible TFS war handlers.') }}
-    </p>
     @include('livewire.public.game-guild.war-declaration-dialog')
     @include('livewire.public.game-guild.war-action-dialog')
     @foreach ($agreements as $agreement)
@@ -39,7 +38,7 @@
             </div>
             <p class="text-sm text-stone-300">
                 {{ __('Duration (days)') }}: {{ $agreement->terms['duration_days'] }} ·
-                {{ __('Frag limit') }}: {{ $agreement->terms['frag_limit'] }} · {{ __($agreement->mode) }}
+                {{ __('Frag limit') }}: {{ $agreement->terms['frag_limit'] }} · {{ __($warLabels->mode($agreement->mode)) }}
             </p>
             <dl class="grid gap-2 text-sm text-stone-300 sm:grid-cols-2">
                 @foreach (['one', 'two'] as $side)
@@ -52,19 +51,31 @@
                     </div>
                 @endforeach
             </dl>
-            @foreach (['expires_at' => 'Proposal expires', 'scheduled_at' => 'Scheduled start',
-                'started_at' => 'Started', 'ended_at' => 'Ended'] as $field => $label)
-                @if ($agreement->$field && ($field !== 'expires_at' || $agreement->state === 'proposed'))
-                    <p class="text-xs text-stone-400">{{ __($label) }}:
-                        {{ $agreement->$field->utc()->format('Y-m-d H:i') }} UTC</p>
-                    @if ($field === 'scheduled_at')
-                        <p class="text-xs text-stone-400">{{ __('Scheduled end') }}:
-                            {{ ($agreement->started_at ?? $agreement->scheduled_at)->copy()
-                                ->addDays($agreement->terms['duration_days'])->utc()->format('Y-m-d H:i') }} UTC
-                        </p>
-                    @endif
-                @endif
-            @endforeach
+            @if ($agreement->expires_at && $agreement->state === 'proposed')
+                <p class="text-xs text-stone-400">{{ __('Proposal expires') }}:
+                    {{ $agreement->expires_at->utc()->format('Y-m-d H:i') }} UTC</p>
+            @endif
+            @if ($agreement->scheduled_at || $agreement->started_at || $agreement->ended_at)
+                <div class="grid min-w-0 grid-cols-2 gap-4 text-xs text-stone-400">
+                    <div class="min-w-0 space-y-2 wrap-anywhere" data-war-dates="scheduled">
+                        @if ($agreement->scheduled_at)
+                            <p>{{ __('Scheduled start') }}:
+                                {{ $agreement->scheduled_at->utc()->format('Y-m-d H:i') }} UTC</p>
+                            <p>{{ __('Scheduled end') }}:
+                                {{ ($agreement->started_at ?? $agreement->scheduled_at)->copy()
+                                    ->addDays($agreement->terms['duration_days'])->utc()->format('Y-m-d H:i') }} UTC
+                            </p>
+                        @endif
+                    </div>
+                    <div class="min-w-0 space-y-2 wrap-anywhere" data-war-dates="actual">
+                        @foreach (['started_at' => 'Started', 'ended_at' => 'Ended'] as $field => $label)
+                            @if ($agreement->$field)
+                                <p>{{ __($label) }}: {{ $agreement->$field->utc()->format('Y-m-d H:i') }} UTC</p>
+                            @endif
+                        @endforeach
+                    </div>
+                </div>
+            @endif
             @if ($agreement->outcome)
                 <p class="font-semibold text-amber-200">{{ __('Result') }}:
                     @if (in_array($agreement->outcome, ['one', 'two'], true))
@@ -72,7 +83,7 @@
                     @else
                         {{ $agreement->outcome === 'draw' ? __('Draw') : __('Unresolved') }}
                     @endif
-                    ({{ __($agreement->end_reason) }})
+                    ({{ __($warLabels->endReason($agreement->end_reason)) }})
                 </p>
             @endif
             @if ($agreement->peace_by && $agreement->peace_expires_at?->isFuture())

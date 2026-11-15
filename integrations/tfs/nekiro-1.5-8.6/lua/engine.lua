@@ -99,4 +99,23 @@ function Engine.sendGuildChannelMessage(guildId, text)
     return sendGuildChannelMessage(guildId, TALKTYPE_CHANNEL_O, text)
 end
 
+function Engine.isPlayer(creature)
+    return creature and creature:isPlayer() or false
+end
+
+function Engine.isPlayerInWarWith(victim, killer)
+    return isInWar(victim:getId(), killer:getId())
+end
+
+function Engine.isWarDeathHookInstalled()
+    local hook = rawget(_G, 'LaacWarDeath')
+    return hook and hook.version == 1 and hook.installed == true or false
+end
+
+function Engine.bindWarDeathHandler(callback)
+    local hook = rawget(_G, 'LaacWarDeath')
+    assert(hook and hook.version == 1, 'LAAC war death hook is not installed')
+    hook.handler = callback
+end
+
 return Engine

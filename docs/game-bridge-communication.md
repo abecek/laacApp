@@ -156,7 +156,12 @@ LAAC also distinguishes an explicit rejection from an unknown outcome:
 | Source confirms rejection, including an unexecuted expired command | Finalizes the rejection and releases the corresponding reservation; a new attempt must pass normal checks. |
 | Source confirms success but local synchronization fails | Retries local finalization/synchronization, not another game mutation. |
 | Delivery/result is uncertain | Retains the intent and its protections while reconciliation checks the same command. A timeout alone is not failure. |
-| A command expired locally and no source row/result can be found | Does not publish it after expiry or invent a rejection; retains an unknown outcome for operator verification. |
+| A command expired locally and no source row/result can be found | Normally retains an unknown outcome for operator verification. War consumers explicitly allow delivery of the unchanged expired envelope for atomic source resolution, never renewed execution authority. |
+
+The opt-in [expired-delivery contract](../app/Application/GameBridge/Contracts/GameBridgeExpiryConsumerInterface.php)
+is implemented by the war consumer only. Its SQL handler either recovers a previously committed execution or rejects
+an unexecuted expired mutation. The command ID, original bytes, hash and expiry remain unchanged. Missing/conflicting
+evidence is never resolved by clearing reservations locally. Other consumers retain the default fail-closed behavior.
 
 For these reasons, there is no promise that every pending item clears automatically after any outage. Missing
 execution evidence, unsupported handlers, conflicting identities or database rollback may require investigation.

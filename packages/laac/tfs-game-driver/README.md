@@ -215,7 +215,10 @@ Nekiro implements `GameBridgeProviderInterface` with a generic SQL transport. Op
 [Lua/SQL handlers](../../../integrations/tfs/README.md) supply offline guild admission through one atomic idempotent
 CALL and durable acknowledgement, without core changes. `004_guild_member_change.sql` and its profile Lua handler
 also support offline Leave/Kick and member/vice-leader rank assignments with source role, expected-state and war
-guards. Snapshots remain independent of bridge setup. Live changes, definition edits and war writes stay unavailable.
+guards. Snapshots remain independent of bridge setup. Runtime v2 handlers refresh online players through the native
+extension; rank-definition edits remain unavailable. War handlers require `010_guild_wars.sql` and the
+[death hook](../../../docs/guild-war-death-hook.md). When its ledger exists, war snapshots include the immutable
+terminal receipt used by LAAC to verify earlier outcomes independently of command acknowledgements.
 See [member management](../../../docs/guild-member-management.md).
 
 `GameGuildLifecycleReaderInterface` delegates complete current source/member/ban observations and acknowledged

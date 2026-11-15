@@ -1,3 +1,5 @@
+@inject('recruitmentLabels', 'App\Application\GameGuild\GuildRecruitmentLabels')
+
 <section wire:poll.10s.visible class="min-w-0 space-y-4 rounded-lg border border-stone-700 bg-stone-950/30 p-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-lg font-semibold text-stone-100">{{ __('Guilds') }}</h2>
@@ -90,7 +92,7 @@
                     <div class="min-w-0 space-y-1">
                         <x-guild.invitation-target :guild="$requestGuilds->get($request->guild_id)"
                             :character="$characters[$request->character_id] ?? null" />
-                        <p class="text-xs text-stone-400">{{ __($request->kind) }} · {{ __($request->state) }}</p>
+                        <p class="text-xs text-stone-400">{{ __($recruitmentLabels->kind($request->kind)) }} · {{ __($recruitmentLabels->state($request->state)) }}</p>
                         <p class="text-xs text-stone-400">
                             {{ $request->kind === 'application' ? __('Applied on') : __('Invited on') }}:
                             <time datetime="{{ $request->created_at->toIso8601String() }}">

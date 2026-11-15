@@ -44,6 +44,7 @@ use DOMDocument;
 use DOMXPath;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Schemas\Components\Section;
 use Filament\Tables\Contracts\HasTable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -346,8 +347,14 @@ class GuildCatalogTest extends TestCase
         $component->assertSuccessful();
         $component->assertCanSeeTableRecords([$this->guild])->assertTableActionDoesNotExist('delete');
         $component->assertTableActionDoesNotExist('setAvatar')->assertTableActionDoesNotExist('removeAvatar');
-        Livewire::test(ViewGameGuild::class, ['record' => $this->guild->id])->assertSee('Knights')
+        $view = Livewire::test(ViewGameGuild::class, ['record' => $this->guild->id]);
+        $view->assertSee('Knights')
             ->assertActionDoesNotExist('setAvatar')->assertActionDoesNotExist('removeAvatar');
+        $page = $view->instance();
+        assert($page instanceof ViewGameGuild);
+        $section = $page->getSchema('infolist')->getComponents()[0];
+        assert($section instanceof Section);
+        $this->assertSame('full', $section->getColumnSpan('default'));
         Livewire::test(EditGameGuild::class, ['record' => $this->guild->id])
             ->assertActionVisible(TestAction::make('setAvatar')
                 ->schemaComponent('guild-management-actions', 'content'))
@@ -660,8 +667,11 @@ class GuildCatalogTest extends TestCase
         $this->actingAs($this->user)->get('/guilds')->assertOk()
             ->assertDontSee('Create guild')->assertDontSee('Recruitment')
             ->assertSee('block h-full', false)->assertSee('size-32', false);
-        $this->get('/guilds/'.$this->guild->id)->assertOk()->assertSee('Manage guild')
-            ->assertDontSee('All wars')->assertSee('size-32', false);
+        $profile = $this->get('/guilds/'.$this->guild->id)->assertOk()->assertSee('Manage guild')
+            ->assertSee('size-32', false);
+        $document = new DOMDocument;
+        @$document->loadHTML($profile->getContent());
+        $this->assertSame(0, (new DOMXPath($document))->query("//a[normalize-space(.)='All wars']")->length);
         $html = view('themes.main.partials.account.game-account-summary', ['gameAccount' => $dashboard])->render();
         $this->assertStringContainsString('Knights', $html);
         $this->assertStringContainsString($dashboard->characters[0]->guildUrl, $html);

@@ -6,6 +6,7 @@ namespace App\Filament\Resources\GameGuilds;
 
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\GameGuild\GuildConfiguration;
+use App\Application\GameGuild\GuildSettingsLabels;
 use App\Application\GameGuild\ListAdminGuilds;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Filament\Resources\GameGuilds\Pages\EditGameGuild;
@@ -74,7 +75,9 @@ final class GameGuildResource extends Resource
                     && PublicUserResource::canAccess()
                     ? PublicUserResource::getUrl('view', ['record' => $record->leader_user_id]) : null),
             TextColumn::make('members_total')->label('Members')->sortable(),
-            TextColumn::make('recruitment_mode')->label('Recruitment')->badge(),
+            TextColumn::make('recruitment_mode')->label('Recruitment')->badge()->formatStateUsing(
+                fn (string $state): string => app(GuildSettingsLabels::class)->recruitmentMode($state),
+            ),
             TextColumn::make('active_wars')->label('Active wars'),
             TextColumn::make('lifecycle_state')->label('Leadership / dissolution')->badge()->placeholder('—'),
             TextColumn::make('dissolution_due_at')->label('Dissolution due (UTC)')
@@ -121,7 +124,12 @@ final class GameGuildResource extends Resource
             TextEntry::make('leader_name')->label('Leader'), TextEntry::make('members_total')->label('Members'),
             TextEntry::make('short_description')->label(__('Short description'))->columnSpanFull(),
             TextEntry::make('description')->columnSpanFull(),
-            TextEntry::make('recruitment_mode'), TextEntry::make('inviter_role'),
+            TextEntry::make('recruitment_mode')->formatStateUsing(
+                fn (string $state): string => app(GuildSettingsLabels::class)->recruitmentMode($state),
+            ),
+            TextEntry::make('inviter_role')->formatStateUsing(
+                fn (string $state): string => app(GuildSettingsLabels::class)->invitationRole($state),
+            ),
             TextEntry::make('minimum_level'), TextEntry::make('premium_required'),
             TextEntry::make('lifecycle_state')->label('Leadership / dissolution')->placeholder('—'),
             TextEntry::make('dissolution_due_at')->label('Dissolution due (UTC)')
@@ -132,11 +140,11 @@ final class GameGuildResource extends Resource
             TextEntry::make('source_missing_at')->dateTime('Y-m-d H:i')->timezone('UTC'),
             TextEntry::make('integration_notice')->state(fn (): string => config('game-guilds.runtime_enabled')
                 ? 'Guild changes support online players through the v2 bridge and the engine refresh extension. '
-                    .'Rank-definition edits and war writes remain unavailable.'
+                    .'Rank-definition edits remain unavailable. War management requires its runtime integration.'
                 : 'Legacy v1 guild changes require offline targets; dissolution requires all members offline. '
                     .'Enable runtime integration only after installing its engine extension and bridge handlers.')
                 ->columnSpanFull(),
-        ])->columns(2)]);
+        ])->columns(['sm' => 2])->columnSpanFull()]);
     }
 
     public static function canViewAny(): bool

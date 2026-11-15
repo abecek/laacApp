@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS laac_bridge_guild_notifications (
     FOREIGN KEY (command_id) REFERENCES laac_bridge_guild_executions(command_id)
 ) ENGINE=InnoDB;
 DELIMITER $$
-CREATE PROCEDURE laac_bridge_guild_record_v2(
+CREATE OR REPLACE PROCEDURE laac_bridge_guild_record_v2(
     IN command_key CHAR(26), IN guild_key INT UNSIGNED, IN birth BIGINT UNSIGNED,
     IN change_action VARCHAR(16), IN code VARCHAR(64), IN outcome LONGTEXT,
     IN target_key INT UNSIGNED, IN actor_key INT UNSIGNED, IN next_rank INT UNSIGNED
@@ -54,7 +54,7 @@ BEGIN
         SELECT command_key,p.id,p.account_id,CONCAT(change_action,'_guild'),args
         FROM guild_membership m JOIN players p ON p.id=m.player_id WHERE m.guild_id=guild_key;
 END$$
-CREATE PROCEDURE laac_bridge_guild_join_v2(
+CREATE OR REPLACE PROCEDURE laac_bridge_guild_join_v2(
     IN command_id CHAR(26), IN expected_server VARCHAR(64), IN expected_profile VARCHAR(64),
     IN checked_character BIGINT UNSIGNED, IN runtime_ready BOOLEAN
 )
@@ -198,7 +198,7 @@ command_body: BEGIN
     COMMIT;
 END$$
 
-CREATE PROCEDURE laac_bridge_guild_member_change_v2(
+CREATE OR REPLACE PROCEDURE laac_bridge_guild_member_change_v2(
     IN command_id CHAR(26), IN expected_server VARCHAR(64), IN expected_profile VARCHAR(64),
     IN checked_character BIGINT UNSIGNED, IN runtime_ready BOOLEAN
 )
@@ -357,7 +357,7 @@ command_body: BEGIN
     COMMIT;
 END$$
 
-CREATE PROCEDURE laac_bridge_guild_lifecycle_v2(
+CREATE OR REPLACE PROCEDURE laac_bridge_guild_lifecycle_v2(
     IN command_id CHAR(26), IN expected_server VARCHAR(64), IN expected_profile VARCHAR(64),
     IN checked_guild BIGINT UNSIGNED, IN runtime_ready BOOLEAN, IN admin_allowed BOOLEAN
 )
@@ -551,7 +551,19 @@ command_body: BEGIN
     END IF;
     IF v_rejection IS NULL AND v_action='dissolve' THEN
         IF EXISTS (SELECT 1 FROM guild_wars WHERE (guild1=v_guild OR guild2=v_guild)
-                   AND status=1 AND ended=0) THEN SET v_rejection='active_war'; END IF;
+                   AND status=1 AND ended=0) THEN
+            IF EXISTS (SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA=DATABASE()
+                       AND ROUTINE_NAME='laac_bridge_war_dissolve_locked') THEN
+                IF EXISTS (SELECT 1 FROM guild_wars g LEFT JOIN laac_bridge_wars w ON w.war_id=g.id
+                    WHERE (g.guild1=v_guild OR g.guild2=v_guild) AND g.status=1 AND g.ended=0
+                    AND (w.war_id IS NULL OR w.server_key<>expected_server OR w.profile<>expected_profile)) THEN
+                    SET v_rejection='active_war';
+                END IF;
+                -- Commit the loss together with actual dissolution, never when merely scheduling it.
+            ELSE
+                SET v_rejection='active_war';
+            END IF;
+        END IF;
     END IF;
     IF v_rejection IS NULL THEN
         SET v_result = IF(v_action='transfer',JSON_OBJECT('owner_id',CAST(v_target AS CHAR)),'{}');
@@ -564,6 +576,10 @@ command_body: BEGIN
             UPDATE guilds SET ownerid=v_target WHERE id=v_guild AND creationdata=v_created AND ownerid=v_owner;
             SET v_result=JSON_OBJECT('owner_id',CAST(v_target AS CHAR));
         ELSE
+            IF EXISTS (SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA=DATABASE()
+                       AND ROUTINE_NAME='laac_bridge_war_dissolve_locked') THEN
+                CALL laac_bridge_war_dissolve_locked(v_guild,v_created,command_id);
+            END IF;
             DELETE FROM guild_invites WHERE guild_id=v_guild;
             DELETE FROM guild_membership WHERE guild_id=v_guild;
             DELETE FROM guild_ranks WHERE guild_id=v_guild;

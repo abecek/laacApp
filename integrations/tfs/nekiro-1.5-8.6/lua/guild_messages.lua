@@ -2,6 +2,10 @@
 return function(Bridge)
     Bridge.messages = {
         prefix = '[GUILD]: ',
+        war_start_guild = 'War started: {aggressor} versus {defender}. {details}.',
+        war_start_channel = 'War started: {aggressor} versus {defender}. {details}.',
+        war_end_guild = 'War ended: {aggressor} versus {defender}. {details}.',
+        war_end_channel = 'War ended: {aggressor} versus {defender}. {details}.',
         settings_guild = '{actor} updated {guild}: {details}.',
         settings_channel = '{actor} updated {guild}: {details}.',
         invitation_guild = '{actor} has invited {character} to {guild}.',

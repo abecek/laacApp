@@ -83,6 +83,9 @@ between engines. Do not modify or deploy these reference engines without a scope
 - Do not use cryptic variable names.
 - Use clear camelCase variable and method names.
 - Code comments and technical documentation must be written in English.
+- Map enum/protocol codes to English presentation labels in feature-specific mappers before translation.
+  Do not use raw storage codes as JSON translation keys or combine unrelated domains in a global label mapper.
+  Add label translations to non-English catalogs; keep protocol values unchanged in storage, forms and the bridge.
 - In Lua, write `if`, `elseif` and `else` bodies on separate indented lines, even for a single assignment or return.
   Do not compress conditional branches or their closing `end` onto the same line as executable statements.
 - Name Lua boolean predicates with `is...`, getters with `get...`, and setters with `set...`.
@@ -122,6 +125,9 @@ between engines. Do not modify or deploy these reference engines without a scope
 - Installation guides must present the full current SQL sequence, Lua file set, prerequisites and activation steps
   in their proper sections. Add public upgrade instructions only after published versions actually exist.
   If explicitly requested, keep temporary instructions for the developer's local update separate from public guides.
+- MariaDB bridge SQL installers must be repeatable without deleting data: use `CREATE OR REPLACE PROCEDURE`
+  for routine definitions and guarded table/index creation. Preserve routine grants and test complete reinstallation.
+  `IF NOT EXISTS` is not a substitute for an explicit schema migration when table definitions change.
 - After every major milestone, review the current project documentation against the code that was actually delivered.
 - Update affected Markdown files before treating the milestone as closed.
 - Check at least the relevant context docs under `docs/`, `README.md` when user-facing setup changed, and this

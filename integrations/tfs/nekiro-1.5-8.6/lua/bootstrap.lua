@@ -32,6 +32,8 @@ local modules = {
     'guild_lifecycle.lua',
     'guild_refresh.lua',
     'guild_runtime.lua',
+    'guild_wars.lua',
+    'war_notifications.lua',
     'account_runtime.lua',
 }
 
@@ -47,10 +49,20 @@ local runtime = {}
 -- GlobalEvent delegates here so its entry script stays unchanged when profile modules or tick work evolve.
 
 function runtime.run()
+    -- CreatureScript installation may finish after the GlobalEvent test interface has loaded this bootstrap.
+    if Bridge.initializeGuildWars then
+        Bridge.initializeGuildWars()
+    end
     if Bridge.startWork then
         Bridge.startWork(config)
     end
     Bridge.run(config)
+    if Bridge.maintainGuildWars and (not Bridge.isWorkAvailable or Bridge.isWorkAvailable()) then
+        local ok = pcall(Bridge.maintainGuildWars)
+        if not ok then
+            Bridge.logError(nil, 'guild.war.maintenance.v1', 'maintenance_exception')
+        end
+    end
     if Bridge.enforceAccountBans and (not Bridge.isWorkAvailable or Bridge.isWorkAvailable()) then
         local ok = pcall(Bridge.enforceAccountBans)
         if not ok then

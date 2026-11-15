@@ -73,8 +73,8 @@ it updates online players without disconnecting them. Explicit legacy mode remai
 Online [guild activity notices](docs/guild-activity-notifications.md) announce recruitment and lifecycle changes;
 the installation includes a separate post-ban guild memory refresh retry table.
 Rank-definition edits remain deferred. [War agreements](docs/guild-wars.md) support local declarations, consent,
-peace/surrender and admin decisions with capability-gated bridge contracts. War-specific Lua handlers and exact
-runtime frag/time enforcement are the next minor; current TFS files do not enable war execution.
+peace/surrender and admin decisions with capability-gated runtime handlers, exact frag limits and source deadlines.
+War execution requires the complete bridge installation and the [death-script hook](docs/guild-war-death-hook.md).
 
 The project currently uses Laravel 12.x, PHP 8.4 in the local container, Livewire 4, and Filament 5. Laravel 12 remains
 the selected baseline because the quality-tool dependency set is not yet compatible with Laravel 13's Symfony 8 chain.

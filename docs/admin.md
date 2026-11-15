@@ -845,11 +845,26 @@ See [Guilds and guild wars](guilds.md) for authority checks, limits and uncertai
 **War Agreements** requires `game.guild_wars.view`; it shows immutable local conditions, consent and an append-only
 paginated operation journal with linked actors, Aggressor/Defender guild names and copyable data. Participant names
 retain their historical values; links require an existing matching guild incarnation and guild-view permission.
+The agreement detail separates frozen conditions (frag limit, duration and surrender/notice rules), UTC schedule,
+actual start/end and result/integration identifiers. Scheduled end is projected from the actual start if confirmed,
+otherwise the scheduled start; it is not a guarantee that the war lasts until that date.
+The **Guild Wars** source-war detail exposes the same **End war** modal for an active war with a matching active
+LAAC agreement. Matching includes source scope, both participants and actual start time, not only the TFS war ID.
+Its War conditions section shows the matching agreement's frag limit, duration, surrender/notice rules and planned
+UTC start/end, with a link to the agreement. Archived agreements retain readable conditions; no matching agreement
+means unavailable conditions, never the current configuration defaults.
+Imported wars without a managed agreement, source-missing/ended wars and pending operations remain read-only.
+Recorded war kills show Killer guild and Victim guild names from the war's historical participants. Links point
+to matching surviving guilds in admin, require guild-view permission and are omitted for missing/reused identities.
+The Aggressor and Defender names on the war detail use the same safe guild links. Killer/Victim character names
+link to their current Public User owners when the exact recorded name resolves to one linked owner in the same
+source scope and the admin may view public users. Missing/ambiguous characters or inactive links stay plain text.
+TFS records names, not historical account ownership, so these links are current navigation rather than ownership evidence.
 Administrative termination requires the separate
 `game.guild_wars.manage` permission and a reason. Unresolved (no winner) is the default; an explicit draw or winner
 may be selected. Decisions stay pending until game confirmation. Delete archives unstarted/terminal agreements;
 active wars require confirmed termination first. Audit is retained, with archived entries in the deleted-record
-filter. In-flight commands cannot be deleted. See [war administration](guild-wars.md#administration-and-next-stage).
+filter. In-flight commands cannot be deleted. See [war administration](guild-wars.md#administration-and-verification).
 See [war rules and runtime boundaries](guild-wars.md).
 
 Recruitment grids include the **No longer applicable** (`superseded`) state, a closure reason and UTC

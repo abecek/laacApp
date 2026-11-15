@@ -1,6 +1,6 @@
 -- Optional diagnostic handler. Install in the GAME database after 001_bridge.sql; never alters game data.
 DELIMITER $$
-CREATE PROCEDURE laac_bridge_ping_v1(
+CREATE OR REPLACE PROCEDURE laac_bridge_ping_v1(
     IN command_id CHAR(26), IN expected_server VARCHAR(64), IN expected_profile VARCHAR(64)
 )
 SQL SECURITY INVOKER

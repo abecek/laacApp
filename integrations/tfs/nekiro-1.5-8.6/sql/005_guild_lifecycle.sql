@@ -1,6 +1,6 @@
 -- Install manually in the GAME database. Never replace a live version with unresolved commands.
 DELIMITER $$
-CREATE PROCEDURE laac_bridge_guild_lifecycle_v1(
+CREATE OR REPLACE PROCEDURE laac_bridge_guild_lifecycle_v1(
     IN command_id CHAR(26), IN expected_server VARCHAR(64), IN expected_profile VARCHAR(64),
     IN checked_guild BIGINT UNSIGNED, IN engine_offline BOOLEAN, IN admin_allowed BOOLEAN
 )

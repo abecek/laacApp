@@ -29,10 +29,24 @@ final readonly class PublicDeathKillerNames
      */
     public function forRows(Collection $rows): array
     {
+        return $this->forNames($rows->filter(fn (stdClass $row): bool => (bool) $row->killer_is_player)
+            ->map(fn (stdClass $row): string => $row->killer_name)->values()->all());
+    }
+
+    /**
+     * Resolve historical player names for public death and war-kill links in one scoped query.
+     *
+     * @param  list<string>  $sourceNames
+     * @return array<string, string>
+     *
+     * @throws QueryException When the local character projection cannot be read.
+     */
+    public function forNames(array $sourceNames): array
+    {
         $names = [];
-        foreach ($rows as $row) {
-            if ($row->killer_is_player && trim($row->killer_name) !== '') {
-                $names[$row->killer_name] = $this->normalizer->normalize($row->killer_name);
+        foreach ($sourceNames as $name) {
+            if (trim($name) !== '') {
+                $names[$name] = $this->normalizer->normalize($name);
             }
         }
         if ($names === []) {

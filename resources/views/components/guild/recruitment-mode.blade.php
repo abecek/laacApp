@@ -1,3 +1,5 @@
+@inject('settingsLabels', 'App\Application\GameGuild\GuildSettingsLabels')
+
 @props(['mode', 'tooltipId'])
 
 @php
@@ -29,5 +31,5 @@
             </span>
         </span>
     </dt>
-    <dd class="mt-1 text-stone-200">{{ __($mode) }}</dd>
+    <dd class="mt-1 text-stone-200">{{ __($settingsLabels->recruitmentMode($mode)) }}</dd>
 </div>

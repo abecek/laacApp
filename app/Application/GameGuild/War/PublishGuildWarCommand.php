@@ -100,6 +100,7 @@ final readonly class PublishGuildWarCommand
         $payload = json_encode(['agreement_id' => (string) $war->id,
             'identities' => $war->identities, 'terms' => $war->terms, 'mode' => $war->mode,
             'started_at' => $war->started_at?->timestamp,
+            'not_before' => $war->scheduled_at?->timestamp,
             'external_war_id' => $war->external_war_id, 'requested_result' => $war->pending_result],
             JSON_THROW_ON_ERROR);
         $command = GameBridgeOperation::query()->create([...$this->configuration->scope(),

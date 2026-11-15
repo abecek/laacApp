@@ -4,13 +4,20 @@
 
 LAAC stores proposals, immutable rules, consent, peace requests, audit and confirmed outcomes in
 `guild_war_agreements` and `guild_war_events`. Existing `game_guild_wars`/`game_guild_war_kills` remain source-owned
-projections. Sync does not replace agreement terms with fields absent from TFS. Public guild profiles and the Guild
-Wars page show agreements. Source-war details retain paginated frag history and show kills, deaths and both K/D ratios.
+projections. Sync does not replace agreement terms with fields absent from TFS. Public guild profiles show agreements
+and declaration actions. The global Guild Wars page shows only recorded wars, with status filters, active wars first,
+25-per-page pagination, bilateral scores/K/D, dates, known frag limits and links to guilds/war details.
+Finished cards explicitly show the confirmed winner, draw or unresolved result. Unknown results are not inferred
+from incomplete retained history. Source terminal proof supplies results before LAAC reconciliation; confirmed local
+totals, including archived agreements, survive retention. Card data is batch-read from LAAC, not live TFS.
+Source-war details retain paginated frag history and both sides' statistics.
+Guild profiles reuse the same cards and status filters above War Agreements, scoped to that guild incarnation.
+Their `guildWarsPage` paginator is independent of the member list and agreement pagination.
 
-**The LAAC workflow/bridge contracts are available; war-specific Lua/TFS handlers are not shipped yet.**
+**Runtime wars require the complete SQL/Lua installation, native refresh extension and death-script hook.**
 `GAME_GUILD_WARS_WRITES_ENABLED=false` is the safe default. Enabling it cannot bypass the exact
 `guild.war.start.v1` / `guild.war.end.v1` heartbeat capabilities. Membership/refresh handlers do not advertise them.
-This stage installs no source SQL or Lua. `scheduled`, `start_pending` and `end_pending` are not game-state success.
+Application migrations do not install source SQL/Lua. `scheduled`, `start_pending` and `end_pending` are not success.
 
 ## Configuration
 
@@ -50,10 +57,18 @@ imported active wars also block duplicate proposals for a pair.
 
 Declarations use a modal. On a guild profile, that guild is the fixed opponent; only leaders of other eligible
 owned guilds are offered as attackers. A single available leader is prefilled, while multiple candidates show
-character and guild names. Without another eligible leader the profile does not offer Declare war. The general
-Wars page keeps all eligible owned leaders selectable, even if the chosen opponent is another owned guild.
-It uses a bounded search-and-pick opponent field, excluding the attacker; changing attacker clears the
-previous opponent. Submission rechecks source authority and lifecycle state. Errors stay directly above Confirm,
+character and guild names. Without another eligible leader the profile does not offer Declare war.
+Declarations and agreement actions belong to guild profiles, not the global recorded-war listing.
+Recorded wars share the same card on the global list, guild profile and war detail. Final result banners precede
+the status and frag limit. Guild participants link to their available public profiles; recorded killers and victims
+link only when their names resolve to unambiguous, currently public characters. Hidden or missing characters remain
+plain historical names. Guild and war-detail Back links reuse the shared safe-referrer resolver, preserving the
+originating page and pagination with a local fallback. The global wars listing has no Back action.
+War-detail kills use the Recent deaths table styling with Time (UTC), Killer, Victim and Frag for columns,
+25-row pagination and horizontal overflow on narrow screens. Frag attribution uses the recorded killer-guild ID,
+not a character's current membership. Guild names remain historical; links use the same safe participant resolution
+as the war card, and a guild that is no longer available remains plain text.
+Submission rechecks source authority and lifecycle state. Errors stay directly above Confirm,
 and closing the modal clears transient selections and validation. These UI choices do not replace server guards.
 
 Agreement cards show Scheduled end beneath Scheduled start: duration is added to the planned start until TFS
@@ -73,7 +88,7 @@ available. Missing, archived or reused source identities keep their historical n
 
 | End condition | Outcome |
 | --- | --- |
-| Frag limit | First side reaching the limit wins; enforcement belongs to the Lua stage. |
+| Frag limit | First side reaching the limit wins; the death transaction counts the winning kill and freezes the result. |
 | Duration | More war kills wins; equal totals, including 0:0, mean draw. |
 | Accepted peace | Draw regardless of score; numeric totals remain visible. |
 | Surrender | Surrendering side loses, subject to the frozen side/delay policy. |
@@ -102,8 +117,8 @@ final totals. Observing an already-ended source war requests verification with `
 permission to read an existing terminal receipt only, not to end an otherwise active war without an authorized cause.
 
 Envelopes contain `agreement_id`, `identities` for both sides (source ID, birth, historical owner/name), immutable
-`terms`, `mode`, `external_war_id`, confirmed `started_at` and `requested_result`. End requests carry a current leader, admin or system
-cause. The future source handlers must independently check authority, identity, pair uniqueness, state, expiry
+`terms`, `mode`, `not_before`, `external_war_id`, confirmed `started_at` and `requested_result`.
+End requests carry a current leader, admin or system cause. Source handlers independently check authority, identity, pair uniqueness, state, expiry
 and hash; accept only this versioned allowlist, never arbitrary SQL or engine function names.
 
 Start receipt code: `war_started`, with `{war_id, started_at, runtime: "applied"}`.
@@ -113,18 +128,45 @@ IDs are positive decimal strings; counters/times are JSON integers; outcomes are
 Only completed SQL AND runtime effects may be marked applied. LAAC runs a complete source-war sync and checks IDs,
 participants, lifecycle state and timestamps before finalization. Duplicate receipts do not finalize twice.
 Explicit start rejection invalidates the proposal; end rejection returns it to active state. Timeout does neither.
+War commands opt in to delivery of unchanged expired envelopes when no source row is found: source SQL resolves
+prior execution before rejecting an unexecuted expired mutation. No TTL is renewed and no replacement command is
+created. Temporary DB/transport failures remain retryable; an unavailable or conflicting source remains unknown.
+
+A historical `war_started` acknowledgement can arrive after that war ended. LAAC accepts the historical start
+only when the synchronized terminal proof matches that war's ID, participants and start/end timestamps and passes
+score validation. The original acknowledgement remains unchanged. The processor then requests the normal end
+verification; only its runtime-confirmed terminal receipt finalizes the outcome and releases the pair.
+
+`war_already_ended` returns the original terminal result when a later command loses a race, including a start
+acknowledged after termination. It includes a stable `terminal_id` identifying the winning command, death,
+deadline or dissolution. LAAC compares the entire result with the independently synchronized source ledger proof
+before accepting a result different from its request. Duplicate finalization never settles twice.
+
+Source tables `laac_bridge_wars`, `laac_bridge_war_commands`, `laac_bridge_war_deaths` and
+`laac_bridge_war_notices` hold frozen rules/counters/results, execution mappings, death deduplication and notice
+claims. SQL commits before refresh; acknowledgement waits for both guilds to refresh. SQL success with failed
+native refresh stays recoverable, not rolled back or reported as full success. Duration maintenance processes at
+most `war_maintenance_batch` wars per tick (default 2, maximum 20); personal/channel notices process at most
+`war_notification_batch` rows (default 20, maximum 100). These are synchronous operations under a soft tick budget.
+Offline members need no disconnect or temporary login: they load source state when they next log in.
+Maintenance rotates by war ID across bounded batches and wraps after reaching the end. A permanently failing
+refresh remains retryable but cannot keep later records out of every batch. Individual attempts respect the soft
+tick budget; one synchronous SQL/native call cannot be preempted midway through execution.
+Notices are best-effort at-most-once attempts; an absent online player/channel is skipped, never forcibly opened.
 
 ### Dissolution boundary
 
-The shipped Lua dissolution handler cannot atomically end wars. Existing source active-war checks and a LAAC
-agreement guard prevent unsafe dissolution around in-flight/active wars until the next Lua stage. Unissued
-proposals do not block actual dissolution; a pending dissolution prevents their later start. A complete guild
-publication observing external deletion invalidates unissued proposals or requests a loss; it cannot invent a
-game acknowledgement. Issued commands retain their independent recovery lifecycle.
-The next stage must end wars, refresh opponents and dissolve the guild as one source-coordinated flow. Do not
-remove these guards before the handler exists. Never delete a war to end it: TFS cascades deletion to its frag history.
+Runtime dissolution terminates managed wars as losses in the same source transaction that deletes the guild.
+Both sides refresh before acknowledgement; the surviving guild loses its enemy relation without a relog.
+Unmanaged/foreign active wars block dissolution rather than silently losing unsupported state. Legacy v1 retains
+its active-war guard. Unissued proposals do not block deletion; in-flight commands retain independent recovery.
+An authoritative sync observing external deletion invalidates unissued proposals or requests source-confirmed loss.
+Never delete a war to end it: TFS cascades deletion to its frag history.
 
 ## Future item/gold stakes — extension points only
+
+This is an unprioritized future idea, not a scheduled milestone. Runtime wars, Houses and the other agreed roadmap
+work take priority. Item/gold escrow is not implemented by runtime wars.
 
 [GuildWarStakeHandlerInterface](../app/Application/GameGuild/War/Contracts/GuildWarStakeHandlerInterface.php)
 defines `reserve`, `release` and `settle`. Context includes both identities, frozen terms, agreement ID and a stable
@@ -145,7 +187,7 @@ debit authority (particularly for unilateral wars), partial-failure compensation
 reservations. Never perform external writes inside a retried LAAC transaction. The contracts/context/journal define
 where that future coordinator plugs in; they do not claim cross-database asset atomicity is already implemented.
 
-## Administration and next stage
+## Administration and verification
 
 **Users → War Agreements** requires `game.guild_wars.view`; **Guild Wars** retains raw source observations.
 The agreement view exposes frozen conditions, dates, bridge IDs and audit. Administrative termination requires
@@ -157,6 +199,6 @@ A rejected end clears the removal request and returns the war to active; a timeo
 remain available through the admin deleted-record filter; their confirmed outcome still governs source-war scores.
 There are no direct edit, force-delete, restore or replay actions.
 
-Next minor: Lua start/end handlers, durable source rules, online opponent refresh without disconnects, exact frag
-and time enforcement, war-aware dissolution and named local/guild-channel notifications. Validate restart,
-duplicate delivery, late kills and terminal races before enabling runtime writes.
+Validate restart, duplicate delivery, late kills and terminal races before enabling runtime writes.
+See the [runtime checklist](milestone-10-2-7-10-plan.md) and required [death-script integration](guild-war-death-hook.md),
+including the in-memory death-retry limitation during database/engine failures. Installing the queue alone is insufficient.

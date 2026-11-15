@@ -3,12 +3,22 @@ local Bridge = { handlers = {}, protocol = 1, version = '1.0.0' }
 
 -- Log only bounded identifiers/codes, never payloads, SQL text or raw exception contents.
 
-function Bridge.logError(commandId, operation, code)
+local function logMessage(level, commandId, operation, code)
     local id = type(commandId) == 'string' and #commandId == 26
         and commandId:match('^[0-9A-HJKMNP-TV-Z]+$') and commandId or 'bridge'
     local name = type(operation) == 'string' and #operation <= 64
         and operation:match('^[a-z][a-z0-9._-]+$') and operation or 'dispatcher'
-    print('[' .. id .. '][LAAC bridge][ERROR] operation=' .. name .. ' code=' .. code)
+    local result = type(code) == 'string' and #code <= 64
+        and code:match('^[a-z][a-z0-9_]+$') and code or 'unknown_result'
+    print('[' .. id .. '][LAAC bridge][' .. level .. '] operation=' .. name .. ' code=' .. result)
+end
+
+function Bridge.logError(commandId, operation, code)
+    logMessage('ERROR', commandId, operation, code)
+end
+
+function Bridge.logInfo(commandId, operation, code)
+    logMessage('INFO', commandId, operation, code)
 end
 
 -- A false SQL return means unconfirmed execution, not a business rejection; retain the durable command.

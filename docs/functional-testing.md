@@ -1,6 +1,6 @@
 # Functional Testing Scenarios
 
-## Guild war agreements (LAAC stage)
+## Guild war agreements and runtime
 
 1. As a verified active leader, declare using the offered presets. Try a non-preset value in a forged submission;
    it must fail. Existing pairs, self-war, foreign leaders and guilds awaiting dissolution must be rejected.
@@ -9,7 +9,7 @@
 3. Enable unilateral declarations and set notice to 15 minutes, then zero for a new declaration. Check the due
    timestamp and absence of defender rejection. A due proposal is not active without TFS confirmation.
 4. With `GAME_GUILD_WARS_WRITES_ENABLED=false`, run `game:guilds:process-wars`: no game command should be created.
-   With writes enabled but current Lua, missing war capabilities must still prevent dispatch; restore false.
+   With writes enabled but missing SQL/native/death-hook prerequisites, capabilities must prevent dispatch.
 5. Check public agreement cards, search/selection, pagination and narrow-screen layout in EN/PL/BR. K/D is `—` at
    zero deaths. Existing source-war details retain frag pagination and show kills/deaths/ratio for both sides.
 6. In admin, check War Agreements listing/view/journal. Only `game.guild_wars.manage` permits an administrative
@@ -17,13 +17,30 @@
    through forged actions. Delete an unstarted proposal: it disappears publicly, releases the pair, and remains
    inspectable through the admin deleted-record filter with audit intact. In-flight commands cannot be deleted.
 7. Open Declare war on a guild profile: its opponent is fixed. One other owned leader is prefilled; several offer
-   a character/guild choice. An account leading only the viewed guild has no declaration CTA. On the general Wars
-   page, search and pick one opponent; changing attacker clears it. Check modal scrolling/close/focus on mobile,
+   a character/guild choice. An account leading only the viewed guild has no declaration CTA. The global Wars
+   page has no agreement/declaration section. Check modal scrolling/close/focus on mobile,
    errors directly above Confirm, and Scheduled end calculated from the planned/confirmed start plus duration.
+8. Reach a frag limit in TFS, then allow the guild-war sync, war processor and bridge reconciliation to run.
+   Both the recorded war and its agreement must finish with the same winner, final score and actual end time.
+   The agreement must release its active pair. Repeating processing must not duplicate completion or alter
+   the confirmed result; check the operation journal and application log for audit-write failures.
+9. Exercise interrupted delivery and delayed acknowledgements in the isolated automated tests: an old start receipt
+   remains valid after source termination, unchanged expired war envelopes resolve without renewing their TTL,
+   death retries retain their original war/membership/time, and failing maintenance records do not starve later wars.
+   Keep production reservations until source evidence resolves the outcome; never clear them just to unblock a test.
 
-Active-war peace/surrender, final results, duplicate receipts, deletion and no-stake hooks are covered with fake
-source adapters in `GuildWarDiplomacyTest`. Live combat/frag limits, timed endings, guild-channel notifications and
-war-aware dissolution require the next Lua/TFS stage; do not advertise them as live-tested here. See [war rules](guild-wars.md).
+Complete the [death-hook/runtime functional checks](guild-war-death-hook.md#functional-verification): exact limits,
+deadlines, peace/surrender/admin results, dissolution, duplicate/late delivery and all four online populations.
+Automated adapter, SQL and Lua tests do not replace those checks on the operator's actual engine/client.
+See [war rules and recovery](guild-wars.md).
+
+### Recorded war listing
+
+Check `/guilds/wars` in EN/PL/BR and at a narrow mobile width. Active wars appear first with a clear status and
+current score; completed cards show the confirmed winner, Draw or Unresolved, not an inferred winner from partial
+history. Check bilateral kills/deaths/K/D, missing-guild links, zero deaths, the 25-per-page paginator and status
+filters resetting the page. Peace at unequal totals must still be Draw. No agreement forms or technical bridge
+setup notices belong on this page; declarations and agreement actions remain on the respective guild profiles.
 
 ## Guild membership and notifications
 

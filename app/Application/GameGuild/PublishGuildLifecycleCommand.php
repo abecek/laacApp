@@ -57,12 +57,12 @@ final readonly class PublishGuildLifecycleCommand
      */
     public function run(GuildLifecycleOperation $intent, GuildLifecycleSnapshotData $source): void
     {
-        // The current Lua dissolution handler knows no war receipts. Never delete around an unresolved war command.
+        // Only a consumer with war receipts may dissolve a participant; existing in-flight guards still apply.
         if ($intent->action === 'dissolve' && GuildWarAgreement::query()->whereNotNull('active_pair')
             ->whereIn('state', ['start_pending', 'active', 'end_pending'])
             ->where(fn ($query) => $query->where('guild_one_id', $intent->guild_id)
                 ->orWhere('guild_two_id', $intent->guild_id))->exists()) {
-            throw new GameBridgeException('War-aware guild dissolution requires the guild war TFS integration.');
+            $this->bridge->requireOperation('guild.war.end.v1');
         }
         $operation = $intent->mode === 'admin' ? 'guild.lifecycle.admin.v1'
             : ($intent->action === 'dissolve' ? 'guild.dissolve.v1' : 'guild.leadership.v1');

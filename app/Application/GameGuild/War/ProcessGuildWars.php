@@ -126,7 +126,7 @@ final readonly class ProcessGuildWars
             ->whereNull('source_missing_at')->exists();
         if ($sourceEnded) {
             $war->update(['state' => 'end_pending', 'pending_result' => null]);
-            $this->journal->record($war, 'source_end_verification_requested');
+            $this->journal->record($war, 'source_end_check_requested');
 
             return;
         }

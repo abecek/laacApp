@@ -1,7 +1,7 @@
 # Guilds and guild wars
 
 For declaration/consent, immutable presets, peace/surrender, administrative outcomes and the boundary between
-LAAC agreements and the next Lua/TFS execution stage, see [guild war agreements](guild-wars.md).
+LAAC agreements and source-confirmed runtime execution, see [guild war agreements](guild-wars.md).
 
 ## Availability and boundaries
 
@@ -326,7 +326,7 @@ removes status-0 rows.
 
 Local [war agreements](guild-wars.md) support declaration, consent and pending end requests. Their confirmed final
 score/outcome takes precedence over a later incomplete source projection; peace remains a draw even at unequal frags.
-**Runtime war execution requires the next war-specific Lua handlers; rank-definition edits remain deferred.**
+**Runtime war execution requires the war-specific SQL/Lua handlers and death hook; rank-definition edits remain deferred.**
 Setting `GAME_GUILD_WARS_WRITES_ENABLED=true` cannot bypass missing exact bridge capabilities or manufacture a
 source acknowledgement. No endpoint writes war SQL directly.
 
@@ -399,6 +399,7 @@ Connection overrides are `LAAC_GUILDS_MARIADB_HOST`, `LAAC_GUILDS_MARIADB_USER` 
 7. Upload valid square JPEG/PNG/WebP avatars, replace/remove, test SVG/disguised/wrong-size/oversize files, unauthorized
    preview and retired URLs. Check responsive catalog/detail/forms at a 360px viewport.
 8. Check war pagination, both sides' kills, zero scores, ties, active-vs-ended outcome, source event corrections and
-   source failure retention. Declaring/ending wars must remain unavailable.
+   source failure retention. Complete [war runtime checks](guild-war-death-hook.md#functional-verification)
+   after installing the required SQL/Lua/native integration.
 9. Verify admin permissions, audited edit/reject/avatar actions, source-missing rows and unknown global intents.
    Verify that lifecycle actions require dedicated permission, reason and compatible source capability.

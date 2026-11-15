@@ -144,6 +144,10 @@ return function(Bridge, settings)
         if not refreshCommittedGuild(commandId, operation, proof) then
             return
         end
+        if Bridge.refreshWarsForGuild and not Bridge.refreshWarsForGuild(
+            string.format('%.0f', Bridge.parseSourceId(proof.guild_id, true))) then
+            return
+        end
 
         local notified, claimed = pcall(Bridge.deliverGuildNotifications, commandId)
         if not notified or claimed ~= true then

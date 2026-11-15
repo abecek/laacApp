@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Application\GameBridge;
 
+use App\Application\GameBridge\Contracts\GameBridgeExpiryConsumerInterface;
 use App\Application\GameBridge\Contracts\GameBridgeResultConsumerInterface;
 use App\Domain\GameBridge\GameBridgeException;
+use App\Models\GameBridge\GameBridgeOperation;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Contracts\Container\Container;
 use LogicException;
@@ -43,5 +45,19 @@ final class GameBridgeConsumers
         }
 
         return $this->container->make($this->consumers[$operation]);
+    }
+
+    /**
+     * Only explicit source contracts permit safe resolution of an unchanged expired envelope.
+     *
+     * @throws GameBridgeException If the result consumer is missing or incompatible.
+     * @throws BindingResolutionException If the consumer cannot be constructed.
+     * @throws Throwable If a registered consumer factory or extension fails.
+     */
+    public function canDeliverExpired(GameBridgeOperation $operation): bool
+    {
+        $consumer = $this->resolve($operation->operation);
+
+        return $consumer instanceof GameBridgeExpiryConsumerInterface && $consumer->canDeliverExpired($operation);
     }
 }

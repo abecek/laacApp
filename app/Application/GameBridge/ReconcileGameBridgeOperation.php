@@ -83,7 +83,8 @@ final readonly class ReconcileGameBridgeOperation
      * @throws QueryException If the local acknowledgement cannot be persisted.
      * @throws ModelNotFoundException If the operation disappears before refreshing its state.
      * @throws JsonException If source result data cannot be encoded losslessly for the local acknowledgement.
-     * @throws Throwable If refreshing the operation triggers a failing retrieved-model listener.
+     * @throws BindingResolutionException If an expired-delivery consumer cannot be constructed.
+     * @throws Throwable If a retrieved-model listener or expired-delivery consumer factory fails.
      */
     private function receive(GameBridgeOperation $operation): void
     {
@@ -93,7 +94,7 @@ final readonly class ReconcileGameBridgeOperation
         $transport = $this->connection->transport();
         $result = $transport->result($operation->id);
         if ($result === null) {
-            if ($operation->expires_at <= time()) {
+            if ($operation->expires_at <= time() && ! $this->consumers->canDeliverExpired($operation)) {
                 $message = 'An expired command without acknowledgement needs operator verification.';
                 throw new GameBridgeException($message);
             }

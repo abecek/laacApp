@@ -6,6 +6,7 @@ namespace Laac\TfsGameDriver\Profiles\Nekiro;
 
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Laac\TfsGameDriver\Contracts\TfsGuildReaderInterface;
 use PDOException;
@@ -44,10 +45,7 @@ final class NekiroGuildReader implements TfsGuildReaderInterface
         return $connection->transaction(function () use ($connection, $definitions, $limit): GameGuildSnapshotData {
             $datasets = [];
             foreach ($definitions as $key => [$table, $columns]) {
-                if ($key === 'guilds' && $connection->getSchemaBuilder()->hasColumn($table, 'description')) {
-                    $columns[] = 'description';
-                }
-                $rows = $connection->table($table)->select($columns)->limit($limit + 1)->get();
+                $rows = $this->query($connection, $key, $table, $columns)->limit($limit + 1)->get();
                 if ($rows->count() > $limit) {
                     throw new RuntimeException('Guild source exceeds its configured snapshot bound.');
                 }
@@ -68,5 +66,26 @@ final class NekiroGuildReader implements TfsGuildReaderInterface
 
             return new GameGuildSnapshotData($datasets);
         });
+    }
+
+    /**
+     * Optional bridge evidence enriches a standard TFS read without requiring the bridge for read-only installs.
+     *
+     * @param  list<string>  $columns
+     *
+     * @throws QueryException If optional schema metadata cannot be inspected.
+     */
+    private function query(Connection $connection, string $key, string $table, array $columns): Builder
+    {
+        if ($key === 'guilds' && $connection->getSchemaBuilder()->hasColumn($table, 'description')) {
+            $columns[] = 'description';
+        }
+        $query = $connection->table($table)->select($columns);
+        if ($key === 'wars' && $connection->getSchemaBuilder()->hasTable('laac_bridge_wars')) {
+            $query->addSelect(['terminal_receipt' => $connection->table('laac_bridge_wars')
+                ->select('terminal_receipt')->whereColumn('war_id', 'guild_wars.id')]);
+        }
+
+        return $query;
     }
 }

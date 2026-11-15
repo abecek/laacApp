@@ -1,6 +1,6 @@
 -- Install manually in the GAME database. Requires 001_bridge.sql and transactional Nekiro source tables.
 DELIMITER $$
-CREATE PROCEDURE laac_bridge_guild_member_change_v1(
+CREATE OR REPLACE PROCEDURE laac_bridge_guild_member_change_v1(
     IN command_id CHAR(26), IN expected_server VARCHAR(64), IN expected_profile VARCHAR(64),
     IN checked_character BIGINT UNSIGNED, IN engine_offline BOOLEAN
 )

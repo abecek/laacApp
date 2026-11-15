@@ -1,3 +1,5 @@
+@inject('warLabels', 'App\Application\GameGuild\War\GuildWarLabels')
+
 @props(['agreement', 'tooltipId'])
 
 @if (in_array($agreement->state, ['scheduled', 'start_pending'], true) && $agreement->scheduled_at !== null)
@@ -8,7 +10,7 @@
         <button type="button" x-on:click="showStart = true" aria-describedby="{{ $tooltipId }}"
             class="rounded text-left text-sm text-stone-300 underline decoration-dotted underline-offset-4
                 focus-visible:outline-2 focus-visible:outline-amber-300">
-            {{ __($agreement->state) }}
+            {{ __($warLabels->state($agreement->state)) }}
         </button>
         <span id="{{ $tooltipId }}" role="tooltip" x-cloak x-show="showStart"
             class="absolute right-0 top-full z-20 mt-2 w-72 max-w-[calc(100vw-3rem)] rounded-lg
@@ -22,5 +24,5 @@
         </span>
     </span>
 @else
-    <span class="ml-auto text-sm text-stone-300">{{ __($agreement->state) }}</span>
+    <span class="ml-auto text-sm text-stone-300">{{ __($warLabels->state($agreement->state)) }}</span>
 @endif

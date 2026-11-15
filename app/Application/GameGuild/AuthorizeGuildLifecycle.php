@@ -120,9 +120,7 @@ final readonly class AuthorizeGuildLifecycle
     public function target(GuildLifecycleSnapshotData $source, string $action, ?string $target, string $mode): void
     {
         if ($action === 'dissolve') {
-            if ($source->activeWar) {
-                throw new GuildActionRejectedException('An active guild war prevents dissolution.');
-            }
+            $this->assertDissolutionWarState($source);
 
             return;
         }
@@ -163,6 +161,14 @@ final readonly class AuthorizeGuildLifecycle
         if ($snapshot === null || ! $this->access->characters($actor)
             ->contains('external_character_id', $snapshot->owner)) {
             throw new AuthorizationException;
+        }
+    }
+
+    /** @throws GuildActionRejectedException If the offline-only legacy protocol cannot end active wars. */
+    private function assertDissolutionWarState(GuildLifecycleSnapshotData $source): void
+    {
+        if ($source->activeWar && ! $this->configuration->enabled('runtime_enabled')) {
+            throw new GuildActionRejectedException('An active guild war prevents dissolution.');
         }
     }
 }

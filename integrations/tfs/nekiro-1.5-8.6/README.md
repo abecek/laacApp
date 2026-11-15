@@ -33,6 +33,7 @@ Create that directory and copy these files there (repository paths below are rel
 | `integrations/tfs/nekiro-1.5-8.6/sql/007_guild_runtime.sql` | `data/laac-bridge/sql/007_guild_runtime.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/008_guild_activity.sql` | `data/laac-bridge/sql/008_guild_activity.sql` |
 | `integrations/tfs/sql/009_bridge_metrics.sql` | `data/laac-bridge/sql/009_bridge_metrics.sql` |
+| `integrations/tfs/nekiro-1.5-8.6/sql/010_guild_wars.sql` | `data/laac-bridge/sql/010_guild_wars.sql` |
 
 On the game host, start in the **TFS root directory**, then run the files in order from the SQL directory.
 Replace `GAME_DB_HOST`, `INSTALLER` and `GAME_DB_NAME` with actual values. Always explicitly select the
@@ -50,12 +51,16 @@ mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 007_guild_runtime.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 008_guild_activity.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 009_bridge_metrics.sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 010_guild_wars.sql
 ```
 
 Install the complete sequence above. `009` creates `laac_bridge_metrics` and the `bridge_completed_metrics` index;
 it does not change game ownership or membership.
-The procedure scripts create versioned handlers and deliberately do not drop existing ones. Do not overwrite a
-live handler. SQL installation is manual; `artisan migrate` only creates LAAC's local journal/reservation columns.
+The procedure scripts use MariaDB `CREATE OR REPLACE PROCEDURE`; rerunning installs the current definitions
+without clearing data or routine-specific grants. The installer needs CREATE ROUTINE and ALTER ROUTINE rights.
+Tables/indexes use `IF NOT EXISTS`, which does not reconcile a different existing table schema.
+Stop TFS and LAAC bridge producers/schedulers during installation; the file set is not an atomic deployment.
+SQL installation is manual; `artisan migrate` only creates LAAC's local journal/reservation columns.
 TFS does not read or execute these SQL files automatically. Keep them outside any public web directory and do not
 store passwords or database dumps beside them. Install only the scripts shipped for your selected profile.
 
@@ -72,6 +77,15 @@ SELECT/INSERT/UPDATE on `laac_bridge_guild_executions` and `laac_bridge_guild_no
 Install `008` and grant TFS SELECT/INSERT/UPDATE/DELETE on `laac_bridge_ban_guild_refresh` for post-ban guild refresh.
 For `009`, grant TFS SELECT/INSERT/UPDATE on `laac_bridge_metrics`; LAAC needs SELECT only on this table.
 The same source DML/predicate grants apply. Do not grant these writes or routine execution to LAAC.
+
+For wars, grant TFS EXECUTE on the seven operational routines from `010`: `laac_bridge_war_command_v1`,
+`laac_bridge_war_ack_v1`, `laac_bridge_war_death_v2`, `laac_bridge_war_due_v1`,
+`laac_bridge_war_end_locked`, `laac_bridge_war_notice_locked`, `laac_bridge_war_dissolve_locked`.
+The internal locked helpers also require INVOKER execution rights.
+Grant SELECT/INSERT/UPDATE on `laac_bridge_wars`, `laac_bridge_war_commands`, `laac_bridge_war_deaths`,
+`laac_bridge_war_notices`, SELECT/INSERT/UPDATE on `guild_wars`, and SELECT/INSERT on `guildwar_kills`.
+LAAC needs SELECT on `laac_bridge_wars` to verify source terminal proof; it must not mutate this ledger or execute
+the routines. Normal engine gameplay privileges remain necessary.
 
 LAAC runtime credentials need SELECT/INSERT on commands and UPDATE of **only the id column** for no-op duplicate
 delivery; SELECT on status. They do not need EXECUTE on the procedure, UPDATE on command payload/results or bridge DDL.
@@ -94,6 +108,9 @@ Inside your TFS directory create `data/laac-bridge/`. Copy:
 | `lua/guild_activity.lua` | `data/laac-bridge/guild_activity.lua` |
 | `lua/guild_ban_refresh.lua` | `data/laac-bridge/guild_ban_refresh.lua` |
 | `lua/guild_runtime.lua` | `data/laac-bridge/guild_runtime.lua` |
+| `lua/guild_wars.lua` | `data/laac-bridge/guild_wars.lua` |
+| `lua/war_notifications.lua` | `data/laac-bridge/war_notifications.lua` |
+| `lua/war_death_hook.lua` | `data/laac-bridge/war_death_hook.lua` |
 | `lua/online.lua` | `data/laac-bridge/online.lua` |
 | `lua/guild_join.lua` | `data/laac-bridge/guild_join.lua` |
 | `lua/guild_member_change.lua` | `data/laac-bridge/guild_member_change.lua` |
@@ -105,6 +122,11 @@ Inside your TFS directory create `data/laac-bridge/`. Copy:
 | `lua/laac_bridge.lua` | `data/globalevents/scripts/laac_bridge.lua` |
 
 Set `server` and `profile` in `bridge-settings.lua` to match LAAC (`primary`, `nekiro-1.5-8.6` by default).
+For runtime wars, install the [required death-script call](../../../docs/guild-war-death-hook.md) as well.
+The bootstrap loads war handlers/notifications; the death helper is loaded by the CreatureScript, not bootstrap.
+`allow_guild_wars=true` permits capability advertisement only when the helper, SQL and native API are present.
+`war_maintenance_batch=2` and `war_notification_batch=20` bound periodic work. Enable LAAC war writes only after
+the live frag test. Missing SQL/native support leaves war operations unadvertised, not falsely successful.
 Copy this file without renaming it. It contains no database credentials.
 Copy `bootstrap.lua` alongside all modules before loading the entry script. The GlobalEvent adapter delegates
 to it; settings, module initialization and periodic work are maintained in the bootstrap. Its explicit module list
@@ -137,6 +159,14 @@ All engine calls are isolated in `engine.lua`; customize it for API differences.
 English catalog in `guild_messages.lua`, delivered through `notifications.lua` in one orange console message.
 A separate named third-person announcement is broadcast once on the guild's open channel; closed channels are not
 reopened and a dissolved guild retains only personal notices.
+
+### Planned Guild Wars death-script integration
+
+War runtime handlers are not shipped yet. Their installation will also require the
+[death-script hook](../../../docs/guild-war-death-hook.md), replacing only legacy war-frag recording inside the
+existing `playerdeath.lua`. Loading the bridge GlobalEvent alone will not install that call. The dedicated guide
+will contain the exact helper paths and replacement snippet with the runtime implementation; do not append a
+second frag writer or enable war writes before that integration is installed and verified.
 
 ## 3. Enable LAAC
 

@@ -133,19 +133,10 @@
         {{ $members->onEachSide(1)->links() }}
     </section>
     @if (config('game-guilds.wars_enabled'))
-        <livewire:public.game-guild.guild-war-diplomacy :guild-id="$guild->id" />
-        <section class="space-y-3">
+        <section class="min-w-0 space-y-3">
             <h2 class="text-lg font-semibold text-stone-100">{{ __('Guild wars') }}</h2>
-            <ul class="space-y-2 text-sm">
-                @forelse ($wars as $war)
-                    <li><a class="text-amber-200 hover:text-amber-100"
-                        href="{{ public_route('guilds.war', ['warId' => $war->id]) }}">
-                        {{ $war->data['name1'] }} — {{ $war->data['name2'] }}</a>
-                        <span class="ml-2 text-stone-400">{{ __($war->state) }}</span></li>
-                @empty
-                    <li class="text-stone-400">{{ __('No recorded wars.') }}</li>
-                @endforelse
-            </ul>
+            <livewire:public.game-guild.guild-war-list :guild-id="$guild->id" :key="'guild-wars-'.$guild->id" />
         </section>
+        <livewire:public.game-guild.guild-war-diplomacy :guild-id="$guild->id" />
     @endif
 </div>

@@ -179,6 +179,16 @@ Lifecycle transitions use `guild_{transfer|succession|dissolve}_{transition}` in
 TFS bridge errors go to engine stdout with `[COMMAND_ULID][LAAC bridge][ERROR]`, or `[bridge]` before command selection.
 Retain stdout via the TFS service manager. See [source logging](../integrations/tfs/README.md#source-error-logging)
 for error codes, redaction and retention. No source credentials, raw SQL or uploaded binaries belong in these logs.
+War command handlers also emit `[COMMAND_ULID][LAAC bridge][INFO] operation=guild.war.start.v1 code=war_started`
+or the corresponding end result (`war_ended`, `war_already_ended`). Source rejections log their actual rejection
+code. Success is logged only after reading a confirmed terminal acknowledgement, not merely after a successful
+SQL CALL. Normal queued retries do not print a success message every tick. These logs do not require debug mode.
+Automatic war endings also log after native refresh and saved runtime evidence, including frag/time limits and
+war-aware dissolution. Example: `[deadline:3][LAAC bridge][INFO] operation=guild.war.end.v1 code=war_ended
+war_id=3 reason=time_limit outcome=two score=0:5`. The prefix identifies the originating deadline, death,
+command or dissolution. Already-refreshed wars are not replayed into stdout on subsequent ticks or deployment.
+Console output is best-effort diagnostics, not a transactional audit: a crash between saved refresh evidence and
+printing can omit a line. The immutable SQL terminal receipt remains authoritative.
 
 ## Database-Backed Admin Audit
 

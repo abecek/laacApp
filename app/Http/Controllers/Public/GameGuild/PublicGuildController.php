@@ -84,11 +84,12 @@ final class PublicGuildController extends PublicThemeController
     }
 
     /** A war can retain historical names even when either participating guild has disappeared. */
-    public function war(int $warId, ResolveThemeView $themes, GuildConfiguration $configuration,
+    public function war(int $warId, Request $request, ResolveThemeView $themes, GuildConfiguration $configuration,
         GuildWarQueries $queries): View
     {
         abort_unless($configuration->enabled() && $configuration->enabled('wars_enabled'), 404);
 
-        return $this->renderThemePage($themes, 'guilds.war', ['war' => $queries->wars()->findOrFail($warId)]);
+        return $this->renderThemePage($themes, 'guilds.war', ['war' => $queries->wars()->findOrFail($warId),
+            'backUrl' => $this->backUrl($request, public_route('guilds.wars'))]);
     }
 }

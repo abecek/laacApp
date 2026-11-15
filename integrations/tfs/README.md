@@ -58,6 +58,9 @@ Paths below are relative to `nekiro-1.5-8.6/`:
 - `lua/guild_activity.lua`: in-game announcements for portal guild settings and recruitment/lifecycle activity.
 - `sql/008_guild_activity.sql` and `lua/guild_ban_refresh.lua`: durable read-side retries for post-ban guild refresh;
   this table is not the portal activity outbox and retries never repeat a ban or membership mutation.
+- `sql/010_guild_wars.sql`, `lua/guild_wars.lua` and `lua/war_notifications.lua`: source war rules, exact counters,
+  immutable results, online enemy refresh and once-only notification attempts.
+- `lua/war_death_hook.lua`: integration with the existing death script, not a parallel frag writer.
 - [Core patches](patches/README.md): native `Game.refreshGuild` extensions required by the v2 guild handlers and
   refresh diagnostic, separate from the generic bus.
 
@@ -126,6 +129,13 @@ message per online recipient through `Bridge.notifyPlayer` / `Engine.sendSystemM
 broadcast on that guild's open channel. Replay does not repeat either delivery; closed channels are not reopened.
 No i18n is involved.
 
+## Guild war runtime installation
+
+War execution requires `010_guild_wars.sql`, `guild_wars.lua`, `war_notifications.lua`, native guild refresh and
+the [death-script hook](../../docs/guild-war-death-hook.md). Replace only the existing war-frag insertion block;
+copying the helper alone cannot provide correct scoring. Keep war writes disabled until installation and live
+verification. See [rules, receipts and recovery](../../docs/guild-wars.md#bridge-contract-and-recovery).
+
 ## SQL installation — Nekiro 1.5 / 8.60
 
 Take a game database backup first. On the TFS host, create `data/laac-bridge/sql/` inside the TFS root and copy
@@ -142,6 +152,7 @@ these installers there. Repository paths below are relative to the LAAC reposito
 | `integrations/tfs/nekiro-1.5-8.6/sql/007_guild_runtime.sql` | `data/laac-bridge/sql/007_guild_runtime.sql` |
 | `integrations/tfs/nekiro-1.5-8.6/sql/008_guild_activity.sql` | `data/laac-bridge/sql/008_guild_activity.sql` |
 | `integrations/tfs/sql/009_bridge_metrics.sql` | `data/laac-bridge/sql/009_bridge_metrics.sql` |
+| `integrations/tfs/nekiro-1.5-8.6/sql/010_guild_wars.sql` | `data/laac-bridge/sql/010_guild_wars.sql` |
 
 Use an installation administrator with CREATE TABLE, CREATE ROUTINE and INDEX privileges. Install during maintenance:
 `009` builds an index on the command journal, which can take time or wait for locks. Replace `GAME_DB_HOST`,
@@ -164,6 +175,7 @@ mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 007_guild_runtime.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 008_guild_activity.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 009_bridge_metrics.sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 010_guild_wars.sql
 ```
 
 `001` creates the generic queue/status tables; `002` installs `laac_bridge_guild_join_v1`; `003` installs
@@ -177,8 +189,13 @@ handlers rather than blindly installing these procedures.
 `009` creates `laac_bridge_metrics` and `bridge_completed_metrics`; it is generic and idempotent. Grant TFS
 SELECT/INSERT/UPDATE on the metrics table and LAAC SELECT only. It does not replace any existing procedure.
 
-Procedure installers deliberately use CREATE PROCEDURE without dropping an existing version. Do not rerun the
-existing procedure installers or drop a live procedure to work around an "already exists" error.
+Procedure installers use MariaDB `CREATE OR REPLACE PROCEDURE`: rerunning them installs the shipped definitions
+and preserves routine-specific grants. Tables use `CREATE TABLE IF NOT EXISTS`; the metrics index uses
+`CREATE INDEX IF NOT EXISTS`. No installer truncates tables or clears execution/history evidence.
+An existing table is not rebuilt or brought to a different schema by `IF NOT EXISTS`.
+Run installers during maintenance with TFS and LAAC bridge producers/schedulers stopped: the full SQL sequence
+is not one atomic operation, and a failure can leave a mixture of procedure versions. The installer account needs
+CREATE ROUTINE and ALTER ROUTINE rights for replacement, in addition to the table/index installation privileges.
 TFS does not execute these SQL files automatically; `artisan migrate` updates only LAAC's database.
 
 The TFS database user needs EXECUTE on the installed procedures and their source DML privileges. For member
@@ -199,6 +216,9 @@ Install the complete Lua set in the **TFS root**, using the destinations below:
 | `integrations/tfs/lua/bridge.lua` | `data/laac-bridge/bridge.lua` |
 | `integrations/tfs/lua/ping.lua` | `data/laac-bridge/ping.lua` |
 | `integrations/tfs/lua/notifications.lua` | `data/laac-bridge/notifications.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/guild_wars.lua` | `data/laac-bridge/guild_wars.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/war_notifications.lua` | `data/laac-bridge/war_notifications.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/war_death_hook.lua` | `data/laac-bridge/war_death_hook.lua` |
 | `integrations/tfs/lua/workload.lua` | `data/laac-bridge/workload.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/engine.lua` | `data/laac-bridge/engine.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_messages.lua` | `data/laac-bridge/guild_messages.lua` |

@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS laac_bridge_account_executions (
 ) ENGINE=InnoDB;
 
 DELIMITER $$
-CREATE PROCEDURE laac_bridge_account_action_v1(
+CREATE OR REPLACE PROCEDURE laac_bridge_account_action_v1(
     IN requested_command CHAR(26), IN expected_server VARCHAR(64), IN expected_profile VARCHAR(64)
 )
 SQL SECURITY INVOKER

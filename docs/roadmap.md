@@ -108,8 +108,8 @@ of LAAC account reconstruction. Eligible offline founders can create guilds thro
 and immediate guild refresh. Local descriptions, private avatars, recruitment settings, applications and invitations
 support fresh source-authority checks and permission-controlled admin grids/moderation. See [Guilds](guilds.md).
 
-Online membership and lifecycle changes use the v2 runtime bridge described below. Rank-definition edits and
-war writes remain unavailable; SQL alone is not a replacement for applying changes in engine memory.
+Online membership and lifecycle changes use the v2 runtime bridge described below. Rank-definition edits remain
+deferred. Runtime war writes require the complete war integration, including the death hook and native refresh.
 
 ### 10.2.7.1 — Generic Game Bridge and Offline Guild Admission
 
@@ -186,10 +186,13 @@ console reporting have separate intervals. See [monitoring](game-bridge-monitori
 Preset proposals, unilateral notices, peace/surrender, immutable rules, admin decisions, K/D display and gated
 start/end contracts are implemented. Stake hooks are prepared but accept no real assets. See [war rules](guild-wars.md).
 
-### Guild Wars — Lua/TFS execution (next minor)
+### 10.2.7.10 — Guild Wars Lua/TFS execution
 
-Implement runtime start/end, online opponent refresh, exact frag/time enforcement, war-aware dissolution and
-in-game notifications. Runtime writes require these source handlers and their receipts before activation.
+Runtime artifacts implement start/end, online opponent refresh, exact frag/time enforcement, war-aware dissolution
+and in-game notifications. Operator installation and live validation are required before activation.
+The [implementation plan](milestone-10-2-7-10-plan.md) includes the required death hook, immutable terminal-result
+races and tests with both/either/neither guild online. Item/gold war stakes remain an unprioritized future idea,
+not a planned milestone; existing hooks are preparation only.
 
 ### Houses (planned, after Guild Wars Runtime)
 

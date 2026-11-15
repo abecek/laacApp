@@ -8,7 +8,6 @@ use App\Application\GameGuild\GuildActorAccess;
 use App\Application\GameGuild\GuildConfiguration;
 use App\Application\GameGuild\GuildQueries;
 use App\Application\GameGuild\GuildReadRateLimiter;
-use App\Application\GameGuild\GuildWarQueries;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -56,7 +55,7 @@ final class GuildProfile extends Component
      * @throws Throwable If the online-status reader propagates a transaction lifecycle failure.
      */
     public function render(GuildQueries $queries, GuildConfiguration $configuration, GuildActorAccess $access,
-        GuildWarQueries $warQueries, GuildReadRateLimiter $limiter): View
+        GuildReadRateLimiter $limiter): View
     {
         abort_unless($configuration->enabled(), 404);
         $limiter->check();
@@ -72,8 +71,6 @@ final class GuildProfile extends Component
             'memberCount' => $queries->memberCount($guild),
             'averageLevel' => $queries->members($guild)->avg('game_characters.level'),
             'members' => $queries->memberPage($guild, $this->getPage(), $this->perPage),
-            'wars' => $configuration->enabled('wars_enabled')
-                ? $warQueries->wars($guild)->latest('id')->limit(10)->get() : [],
         ]);
     }
 }

@@ -16,15 +16,19 @@ final readonly class NavigationCache
         $guilds = (int) (bool) config('game-guilds.enabled');
         $wars = (int) (bool) config('game-guilds.wars_enabled');
 
-        return $this->baseKey($locale, $authenticated).":guilds-$guilds-$wars";
+        $houses = (int) (bool) config('game-houses.enabled');
+
+        return $this->baseKey($locale, $authenticated).":guilds-$guilds-$wars:houses-$houses";
     }
 
     public function clear(): void
     {
         foreach ($this->locales->codes() as $locale) {
             foreach (['0-0', '0-1', '1-0', '1-1'] as $flags) {
-                $this->cache->forget($this->baseKey($locale, false).':guilds-'.$flags);
-                $this->cache->forget($this->baseKey($locale, true).':guilds-'.$flags);
+                foreach ([0, 1] as $houses) {
+                    $this->cache->forget($this->baseKey($locale, false).':guilds-'.$flags.':houses-'.$houses);
+                    $this->cache->forget($this->baseKey($locale, true).':guilds-'.$flags.':houses-'.$houses);
+                }
             }
         }
     }

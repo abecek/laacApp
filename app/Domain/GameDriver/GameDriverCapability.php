@@ -6,6 +6,7 @@ namespace App\Domain\GameDriver;
 
 enum GameDriverCapability: string
 {
+    case HouseSnapshotRead = 'houses.read.snapshot';
     case GuildSnapshotRead = 'guilds.read.snapshot';
     case GuildCreate = 'guilds.create';
     case GuildWarSnapshotRead = 'guild_wars.read.snapshot';

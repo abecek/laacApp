@@ -19,5 +19,13 @@
         :$experienceLabel
         :$profileSections
         :game-account-banned="$character->gameAccountBanned"
-    />
+    >
+        @if ($ownedHouses->isNotEmpty())
+            <x-slot:house>
+                @foreach ($ownedHouses as $ownedHouse)
+                    <a class="block text-amber-200 hover:text-amber-100" href="{{ public_route('houses.show', ['houseId' => $ownedHouse->id]) }}">{{ $ownedHouse->name }}</a>
+                @endforeach
+            </x-slot:house>
+        @endif
+    </x-character.profile>
 </article>

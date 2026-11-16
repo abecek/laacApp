@@ -26,6 +26,7 @@ use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverFailureCategory;
 use App\Filament\Pages\Sections\CharacterCreationStatusSection;
 use App\Filament\Pages\Sections\GameBridgeStatusSection;
+use App\Filament\Pages\Sections\HouseStatusSection;
 use App\Models\AdminUser;
 use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\User;
@@ -153,6 +154,7 @@ class SystemStatus extends Page
                 app(CharacterCreationStatusSection::class)->make($this, $this->currentAdminIsSuperAdmin()),
             ]),
             app(GameBridgeStatusSection::class)->make($this, $this->currentAdminIsSuperAdmin()),
+            app(HouseStatusSection::class)->make(),
         ];
 
         return $schema->components([

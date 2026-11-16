@@ -60,6 +60,18 @@ An uncertain response is not a reason to invent a second debit or a compensating
 recorded outcome and retries the original request. The technical sections below explain the possible states and
 recovery behavior.
 
+### When is the patch required for Houses?
+
+The planned Houses module distinguishes `read` and `read_write` modes:
+
+- **`read`:** LAAC reads house data from TFS. This mode does not require the engine-operations patch, its SQL
+  tables or a bridge consumer for house purchases. TFS remains responsible for housing gameplay operations.
+- **`read_write`:** LAAC-managed auctions require the engine-operations patch and its SQL tables for durable bank
+  reservations and settlement. Compatible house bridge handlers and safe ownership settlement are also required;
+  installing the bank patch alone is not sufficient to enable purchases.
+
+Disabling public house pages does not remove the need to reconcile pending operations or settle held funds.
+
 ### What is available now?
 
 The optional [native extension](../integrations/tfs/patches/engine-operations/README.md) currently supplies bank

@@ -40,6 +40,8 @@ return [
     ],
 
     'automatic_redirect_routes' => [
+        'houses.index',
+        'houses.show',
         'home',
         'server.rules',
         'news.index',

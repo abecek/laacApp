@@ -6,6 +6,7 @@ namespace App\Domain\GameDriver;
 
 enum GameSyncDataset: string
 {
+    case Houses = 'houses';
     case Guilds = 'guilds';
     case GuildWars = 'guild_wars';
     case Characters = 'characters';

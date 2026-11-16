@@ -41,7 +41,7 @@
             @include($partialViews['announcement'])
 
             <main class="mx-auto grid w-full max-w-7xl grid-cols-1 gap-5 px-4 py-6
-                lg:grid-cols-[17rem_minmax(0,1fr)_18rem]">
+                lg:grid-cols-[15.3425rem_minmax(0,1fr)_16.245rem]">
                 @if ($prioritizeMainContent ?? false)
                     @include('themes.main.layouts.main-content')
                 @endif

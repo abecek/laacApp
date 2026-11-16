@@ -6,6 +6,11 @@ This optional native extension exposes a versioned operation dispatcher to trust
 escrow for future LAAC features; installing it does **not** enable house auctions, install a new driver profile or
 publish new bridge capabilities. No public talkaction or network endpoint is included.
 
+For the planned Houses module, this patch and its SQL installer are required for LAAC-managed auctions in
+`read_write` mode, but not for `read` mode. Read-only catalog synchronization does not use engine operations.
+Write mode also requires compatible house handlers and ownership settlement; this patch alone is not a complete
+house-purchase implementation. See [mode requirements](../../../../docs/engine-operations.md#when-is-the-patch-required-for-houses).
+
 Supported patch baselines: TFS 1.4.2, Nekiro TFS 1.5 downgrade 8.60, and TFS 1.6.
 Use the patch for the actual source tree, not just the client's protocol number.
 

@@ -1,0 +1,137 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\GameHouses;
+
+use App\Application\Admin\AdminPermissionChecker;
+use App\Application\GameHouse\HouseConfiguration;
+use App\Application\GameHouse\HouseQueries;
+use App\Domain\Auth\AdminPermissionKey;
+use App\Filament\Resources\GameHouses\Pages\EditGameHouse;
+use App\Filament\Resources\GameHouses\Pages\ListGameHouses;
+use App\Filament\Resources\GameHouses\Pages\ViewGameHouse;
+use App\Models\GameHouse\GameHouse;
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use UnitEnum;
+
+/**
+ * Schemas are UI composition only; all edits pass through the audited metadata action.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ * @SuppressWarnings("PHPMD.UnusedFormalParameter")
+ */
+final class GameHouseResource extends Resource
+{
+    protected static ?string $model = GameHouse::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Users';
+
+    protected static ?string $navigationLabel = 'Houses';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?int $navigationSort = 38;
+
+    /** @return Builder<GameHouse> */
+    public static function getEloquentQuery(): Builder
+    {
+        return GameHouse::query()->where(app(HouseConfiguration::class)->scope());
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->columns([
+            TextColumn::make('name')->searchable()->sortable(),
+            TextColumn::make('external_id')->label('TFS house ID'),
+            TextColumn::make('town_name')->label('Town')->state(
+                fn (GameHouse $record): string => app(HouseQueries::class)->town($record)),
+            TextColumn::make('local_type')->label('Type')->state(
+                fn (GameHouse $record): string => app(HouseQueries::class)->type($record)),
+            TextColumn::make('owner_kind')->label('Owner type'),
+            TextColumn::make('owner_id')->label('TFS owner ID')->placeholder('—'),
+            TextColumn::make('size')->numeric()->sortable(),
+            TextColumn::make('rent')->numeric()->sortable(),
+            TextColumn::make('observed_at')->dateTime('Y-m-d H:i')->timezone('UTC')->label('Last sync (UTC)'),
+            TextColumn::make('source_missing_at')->dateTime('Y-m-d H:i')->timezone('UTC')
+                ->label('Source missing (UTC)'),
+        ])->filters([
+            SelectFilter::make('town_id')->label('Town')->options(fn (): array => app(HouseQueries::class)->towns()),
+            SelectFilter::make('local_type')->label('Local type')->options(['house' => 'House',
+                'guild_house' => 'Guild house']),
+            TernaryFilter::make('owner_id')->label('Occupied')->nullable(),
+            TernaryFilter::make('source_missing_at')->label('Missing from source')->nullable(),
+        ])->recordActions([ViewAction::make(), EditAction::make()])->defaultSort('name')->paginated([25, 50, 100]);
+    }
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            Select::make('local_type')->label('House type')->options(['house' => 'House',
+                'guild_house' => 'Guild house'])->required(),
+            Textarea::make('reason')->label('Audit reason')->required()->maxLength(1000)->columnSpanFull(),
+        ]);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema->components([Section::make('House')->schema([
+            TextEntry::make('name'), TextEntry::make('external_id')->label('TFS house ID'),
+            TextEntry::make('town_name')->label('Town')->state(
+                fn (GameHouse $record): string => app(HouseQueries::class)->town($record)),
+            TextEntry::make('local_type')->label('Type')->state(
+                fn (GameHouse $record): string => app(HouseQueries::class)->type($record)),
+            TextEntry::make('owner_kind'), TextEntry::make('owner_id')->placeholder('—'),
+            TextEntry::make('size'), TextEntry::make('beds'), TextEntry::make('rent'),
+            TextEntry::make('observed_at')->dateTime('Y-m-d H:i')->timezone('UTC')->label('Last sync (UTC)'),
+            TextEntry::make('source_missing_at')->dateTime('Y-m-d H:i')->timezone('UTC'),
+        ])->columns(['sm' => 2])->columnSpanFull()]);
+    }
+
+    public static function canViewAny(): bool
+    {
+        return app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::GameHousesView);
+    }
+
+    public static function canView(Model $record): bool
+    {
+        return self::canViewAny();
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return self::canViewAny() && $record->getAttribute('source_missing_at') === null
+            && $record->getAttribute('source_type') === null
+            && app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::GameHousesManage);
+    }
+
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ListGameHouses::route('/'), 'view' => ViewGameHouse::route('/{record}'),
+            'edit' => EditGameHouse::route('/{record}/edit')];
+    }
+}

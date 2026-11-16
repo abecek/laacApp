@@ -82,7 +82,9 @@
                             {{ __('Guild wars') }}</a></li>
                     @endif
                 @endif
-                <li><a class="hover:text-amber-300" href="#">{{ __('Houses') }}</a></li>
+                @if (config('game-houses.enabled'))
+                    <li><a class="hover:text-amber-300" href="{{ public_route('houses.index') }}">{{ __('Houses') }}</a></li>
+                @endif
             </ul>
         </div>
 

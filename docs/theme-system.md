@@ -22,6 +22,15 @@ The main theme currently contains the shared public layout and pages for:
 Repeated content presentation and pagination are implemented as main-theme partials and pagination views. The layout
 keeps the header, sticky topbar, sidebars, central content region, and footer consistent across public routes.
 
+On desktop the shared main layout uses 15.3425rem and 16.245rem side columns; the central column takes the remaining
+space. Mobile keeps a single content column and the collapsible navigation.
+
+Shared Back links keep the server-validated local destination and perform normal navigation, so authentication is
+checked again. `resources/js/public-back-scroll.js` restores the visited destination's scroll position, including its
+exact filters and page, after clicking Back. Positions stay in tab-local session storage for up to 30 minutes
+(at most 30 URLs). Missing/disabled storage falls back to ordinary navigation; native browser Back restoration is
+not overridden. The link does not bypass access checks with `history.back()`.
+
 The sticky topbar contains the implemented `en`/`pl`/`br` locale switcher. It posts a CSRF-protected language choice,
 stores the encrypted preference cookie, and redirects to the server-generated localized equivalent of the current page.
 System paths retain their stable English route segments; News and Changelog details switch to the real translated slug.

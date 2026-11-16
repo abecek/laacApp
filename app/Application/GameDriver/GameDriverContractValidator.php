@@ -14,6 +14,7 @@ use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameGuild\Contracts\GameGuildCreatorInterface;
 use App\Application\GameGuild\Contracts\GameGuildReaderInterface;
 use App\Application\GameGuild\Contracts\GameGuildWarReaderInterface;
+use App\Application\GameHouse\Contracts\GameHouseReaderInterface;
 use App\Domain\GameBan\Contracts\GameBanSourceInterface;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverCapability;
@@ -63,6 +64,9 @@ final class GameDriverContractValidator
             GameDeathSnapshotReaderInterface::class,
         );
         $this->accountContracts->validate($driver);
+        $this->capabilityMatchesInterface(
+            $driver, GameDriverCapability::HouseSnapshotRead, GameHouseReaderInterface::class,
+        );
         $this->capabilityMatchesInterface(
             $driver, GameDriverCapability::GuildCreate, GameGuildCreatorInterface::class,
         );

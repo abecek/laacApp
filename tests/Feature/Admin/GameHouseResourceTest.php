@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Admin;
+
+use App\Application\GameHouse\HouseConfiguration;
+use App\Application\GameHouse\ManageHouseMetadata;
+use App\Domain\Auth\AdminRoleKey;
+use App\Filament\Resources\GameHouses\GameHouseResource;
+use App\Filament\Resources\GameHouses\Pages\EditGameHouse;
+use App\Filament\Resources\GameHouses\Pages\ListGameHouses;
+use App\Models\AdminUser;
+use App\Models\Auth\AdminRole;
+use App\Models\GameHouse\GameHouse;
+use Database\Seeders\AdminRoleSeeder;
+use Filament\Facades\Filament;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class GameHouseResourceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(AdminRoleSeeder::class);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->withoutVite();
+    }
+
+    public function test_admin_grid_and_audited_edit_never_update_source_owner(): void
+    {
+        $admin = AdminUser::factory()->create();
+        $admin->roles()->attach(AdminRole::query()->where('key', AdminRoleKey::SuperAdmin->value)->valueOrFail('id'));
+        $this->actingAs($admin, 'admin');
+        $house = $this->house();
+        Livewire::test(ListGameHouses::class)->assertCanSeeTableRecords([$house]);
+        Livewire::test(EditGameHouse::class, ['record' => $house->id])
+            ->fillForm(['local_type' => 'guild_house', 'reason' => 'Marked by the map author'])
+            ->call('save')->assertHasNoFormErrors();
+        $this->assertSame('guild_house', $house->refresh()->local_type);
+        $this->assertSame('42', $house->owner_id);
+        $this->assertDatabaseHas('game_house_audits', ['house_id' => $house->id, 'admin_id' => $admin->id,
+            'reason' => 'Marked by the map author']);
+        $this->assertFalse(GameHouseResource::canDelete($house));
+    }
+
+    public function test_unauthorized_admin_cannot_open_or_bypass_metadata_action(): void
+    {
+        $this->actingAs(AdminUser::factory()->create(), 'admin');
+        $house = $this->house();
+        $this->get(GameHouseResource::getUrl('edit', ['record' => $house]))->assertForbidden();
+        $this->expectException(AuthorizationException::class);
+        app(ManageHouseMetadata::class)->update($house->id, 'guild_house', 'Forged request');
+    }
+
+    public function test_source_defined_type_cannot_be_overridden_by_admin(): void
+    {
+        $admin = AdminUser::factory()->create();
+        $admin->roles()->attach(AdminRole::query()->where('key', AdminRoleKey::SuperAdmin->value)->valueOrFail('id'));
+        $this->actingAs($admin, 'admin');
+        $house = $this->house();
+        $house->update(['source_type' => 'house']);
+        $this->expectException(ValidationException::class);
+        app(ManageHouseMetadata::class)->update($house->id, 'guild_house', 'Attempt to override native type');
+    }
+
+    private function house(): GameHouse
+    {
+        return GameHouse::query()->create([...app(HouseConfiguration::class)->scope(), 'external_id' => '1',
+            'name' => 'Test house', 'town_id' => '1', 'size' => 10, 'beds' => 1, 'rent' => 100,
+            'owner_kind' => 'character', 'owner_id' => '42', 'native_bid' => 0, 'native_bid_end' => 0,
+            'paid_until' => 0, 'warnings' => 0, 'last_sync_run_id' => 1, 'observed_at' => now()]);
+    }
+}

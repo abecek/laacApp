@@ -88,6 +88,19 @@ class PublicAgreementPreferenceTest extends TestCase
             ->assertDontSee('You must open and review this agreement before accepting it.');
     }
 
+    public function test_server_rules_modal_uses_the_shared_themed_scrollbar(): void
+    {
+        $this->seed(AgreementSeeder::class);
+        $user = $this->activeUserWithCurrentRequiredAgreements();
+        $version = $this->agreementVersion(AgreementKey::SERVER_RULES);
+
+        Livewire::actingAs($user)->test(AgreementPreferenceForm::class)
+            ->call('openAgreementModal', $version->id)
+            ->assertSee('theme-scrollbar max-h-[60vh] overflow-y-auto p-4', false)
+            ->assertSee('Server Rules')
+            ->call('closeAgreementModal')->assertSet('openAgreementId', null);
+    }
+
     public function test_user_can_enable_and_disable_optional_agreement_without_deleting_acceptance_history(): void
     {
         $this->seed(AgreementSeeder::class);

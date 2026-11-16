@@ -130,7 +130,7 @@ class GameBridgeAdminTest extends TestCase
             'Infrastructure & security' => ['Application', 'Game database', 'Game driver',
                 'Admin two-factor authentication', 'Public-user two-factor authentication',
                 'Account recovery', 'Runtime'],
-            'Features' => ['Game accounts', 'Game bridge'],
+            'Features' => ['Game accounts', 'Game bridge', 'Houses'],
         ], $groups);
         $this->assertSame(1, $tabs->getActiveTab());
         $this->assertDatabaseCount('game_bridge_operations', 0);

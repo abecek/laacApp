@@ -64,6 +64,7 @@ use App\Http\Controllers\Public\GameCharacter\PublicCharacterOnlineController;
 use App\Http\Controllers\Public\GameCharacter\PublicCharacterShowController;
 use App\Http\Controllers\Public\GameGuild\PublicGuildAvatarController;
 use App\Http\Controllers\Public\GameGuild\PublicGuildController;
+use App\Http\Controllers\Public\GameHouse\PublicHouseController;
 use App\Http\Controllers\Public\Localization\PublicLocaleSwitchController;
 use App\Http\Controllers\Public\Server\PublicServerRulesController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportAttachmentPreviewController;
@@ -105,6 +106,10 @@ Route::get('/character-images/{image}', PublicCharacterImageController::class)
     ->where('image', '[0-9A-HJKMNP-TV-Z]{26}')->name('character-images.show');
 
 $registerPublicRoutes = static function (): void {
+    Route::get('/houses', [PublicHouseController::class, 'index'])
+        ->middleware('throttle:60,1')->name('houses.index');
+    Route::get('/houses/{houseId}', [PublicHouseController::class, 'show'])
+        ->whereNumber('houseId')->middleware('throttle:60,1')->name('houses.show');
     Route::get('/guilds', [PublicGuildController::class, 'index'])
         ->middleware('throttle:60,1')->name('guilds.index');
     Route::get('/guilds/wars', [PublicGuildController::class, 'wars'])

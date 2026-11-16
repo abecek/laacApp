@@ -20,6 +20,8 @@ class EditNavigationItem extends EditRecord
 
     /** Expose confirmed deletion through the same authorized, audited editor as the listing.
      * @return array<DeleteAction>
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess") Filament resource authorization uses static entry points.
      */
     protected function getHeaderActions(): array
     {

@@ -44,6 +44,33 @@ class PublicNavigationTest extends TestCase
         $this->assertSame(0.0, $xpath->evaluate('count(//nav//a[@href="#" and normalize-space(.)="Community"])'));
     }
 
+    public function test_public_layout_gives_content_the_space_saved_by_narrower_desktop_sidebars(): void
+    {
+        foreach ([route('home'), route('houses.index')] as $url) {
+            $this->get($url)->assertOk()
+                ->assertSee('lg:grid-cols-[15.3425rem_minmax(0,1fr)_16.245rem]', false)
+                ->assertDontSee('lg:grid-cols-[17rem_minmax(0,1fr)_18rem]', false);
+        }
+    }
+
+    public function test_houses_appears_once_at_the_end_of_each_world_menu_and_disappears_when_disabled(): void
+    {
+        config()->set('game-houses.enabled', true);
+        $response = $this->get(route('home'))->assertOk();
+        $xpath = $this->mobileMenuXPath($response->getContent() ?: '');
+        $menus = $xpath->query('//h3[normalize-space(.)="World"]/following-sibling::ul[1]');
+        $this->assertNotFalse($menus);
+        $this->assertSame(2, $menus->length);
+        foreach ($menus as $menu) {
+            $this->assertSame(1.0, $xpath->evaluate('count(li/a[normalize-space(.)="Houses"])', $menu));
+            $this->assertSame(route('houses.index'), $xpath->evaluate('string(li[last()]/a/@href)', $menu));
+        }
+        config()->set('game-houses.enabled', false);
+        $response = $this->get(route('home'))->assertOk();
+        $xpath = $this->mobileMenuXPath($response->getContent() ?: '');
+        $this->assertSame(0.0, $xpath->evaluate('count(//a[normalize-space(.)="Houses"])'));
+    }
+
     public function test_navigation_respects_order_grouping_locales_audience_and_safe_new_tabs(): void
     {
         $menu = NavigationMenu::query()->where('key', 'topbar')->firstOrFail();

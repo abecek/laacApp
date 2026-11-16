@@ -218,6 +218,7 @@ Agreement demo data and the first admin identity are created separately. See [do
 - [Game driver development](docs/game-driver-development.md)
 - [Game data ownership](docs/game-data-ownership.md)
 - [Game account integration](docs/game-account-integration.md)
+- [Houses catalog and ownership](docs/houses.md)
 - [Public authentication and recovery](docs/auth-model.md)
 - [Admin panel and ACL](docs/admin.md)
 - [Support](docs/support.md)

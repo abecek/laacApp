@@ -148,7 +148,7 @@
                     </button>
                 </div>
 
-                <div class="max-h-[60vh] overflow-y-auto p-4">
+                <div class="theme-scrollbar max-h-[60vh] overflow-y-auto p-4">
                     @include('themes.main.partials.content.body', [
                         'body' => $openAgreement->body,
                         'bodyFormat' => $openAgreement->bodyFormat,

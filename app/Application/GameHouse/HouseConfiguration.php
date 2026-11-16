@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\GameHouse;
+
+use App\Application\GameDriver\GameDriverConfiguration;
+use Illuminate\Contracts\Config\Repository;
+use InvalidArgumentException;
+
+final readonly class HouseConfiguration
+{
+    public function __construct(private Repository $config, private GameDriverConfiguration $driver) {}
+
+    /** @return array{server_key: string, driver_key: string, driver_profile: string} */
+    public function scope(): array
+    {
+        return ['server_key' => $this->driver->serverKey(), 'driver_key' => $this->driver->activeDriverKey(),
+            'driver_profile' => $this->driver->profile()];
+    }
+
+    public function enabled(): bool
+    {
+        return filter_var($this->config->get('game-houses.enabled'), FILTER_VALIDATE_BOOL);
+    }
+
+    /**
+     * Mirror the native signed-int32 price setting without inventing a price for unconfigured installations.
+     *
+     * @throws InvalidArgumentException If the configured native price is not -1 or a nonnegative integer.
+     */
+    public function nativePricePerSqm(): ?int
+    {
+        $raw = $this->config->get('game-houses.native_price_per_sqm');
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        if ((! is_int($raw) && ! is_string($raw)) || ! preg_match('/^(?:-1|0|[1-9][0-9]*)$/D', (string) $raw)) {
+            throw new InvalidArgumentException('Invalid Houses setting: native_price_per_sqm');
+        }
+        $value = filter_var($raw, FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => -1, 'max_range' => 2147483647]]);
+        if (! is_int($value)) {
+            throw new InvalidArgumentException('Invalid Houses setting: native_price_per_sqm');
+        }
+
+        return $value === -1 ? null : $value;
+    }
+
+    /** @throws InvalidArgumentException If a typo would otherwise silently change write ownership. */
+    public function mode(): string
+    {
+        $mode = $this->config->get('game-houses.mode');
+        if (! in_array($mode, ['read', 'read_write'], true)) {
+            throw new InvalidArgumentException('Houses mode must be read or read_write.');
+        }
+
+        return $mode;
+    }
+
+    /** @throws InvalidArgumentException If a configured safety or page bound is not a valid integer. */
+    public function number(string $key, int $maximum = 100000): int
+    {
+        $value = filter_var($this->config->get('game-houses.'.$key), FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1, 'max_range' => $maximum]]);
+        if (! is_int($value)) {
+            throw new InvalidArgumentException('Invalid Houses setting: '.$key);
+        }
+
+        return $value;
+    }
+
+    /** Return a bounded operator label, never HTML or an inferred map name. */
+    public function townName(string $townId): ?string
+    {
+        $name = $this->config->get('game-houses.town_names.'.$townId);
+
+        return is_string($name) && trim($name) !== '' ? mb_substr(trim($name), 0, 255) : null;
+    }
+}

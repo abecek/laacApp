@@ -6,6 +6,8 @@ namespace App\Domain\Auth;
 
 enum AdminPermissionKey: string
 {
+    case GameHousesView = 'game.houses.view';
+    case GameHousesManage = 'game.houses.manage';
     case AdminAccess = 'admin.access';
     case AdminDashboardView = 'admin.dashboard.view';
     case SystemStatusView = 'system.status.view';

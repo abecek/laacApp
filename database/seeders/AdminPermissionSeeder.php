@@ -34,6 +34,10 @@ class AdminPermissionSeeder extends Seeder
     private function permissions(): array
     {
         return [
+            ['key' => AdminPermissionKey::GameHousesView->value, 'name' => 'View game houses',
+                'description' => 'Inspect house catalogs and source observations.'],
+            ['key' => AdminPermissionKey::GameHousesManage->value, 'name' => 'Manage house metadata',
+                'description' => 'Change local house classification with a mandatory audit reason.'],
             ['key' => AdminPermissionKey::GameGuildsLeadershipManage->value, 'name' => 'Manage guild leadership',
                 'description' => 'Select an eligible guild member as leader with a mandatory reason.'],
             ['key' => AdminPermissionKey::GameGuildsDelete->value, 'name' => 'Dissolve game guilds',

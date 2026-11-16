@@ -32,6 +32,8 @@ use App\Application\GameGuild\Data\GameGuildSnapshotData;
 use App\Application\GameGuild\Data\GuildCreationData;
 use App\Application\GameGuild\Data\GuildLifecycleSnapshotData;
 use App\Application\GameGuild\Data\GuildRecruitmentRequirementsData;
+use App\Application\GameHouse\Contracts\GameHouseReaderInterface;
+use App\Application\GameHouse\Data\HouseSnapshotData;
 use App\Domain\GameBan\Contracts\GameBanSourceInterface as Bans;
 use App\Domain\GameBan\GameBanConflictException;
 use App\Domain\GameBan\GameBanHistoryRecord;
@@ -65,6 +67,7 @@ use Laac\TfsGameDriver\Contracts\TfsGuildCreatorInterface;
 use Laac\TfsGameDriver\Contracts\TfsGuildLifecycleReaderInterface;
 use Laac\TfsGameDriver\Contracts\TfsGuildReaderInterface;
 use Laac\TfsGameDriver\Contracts\TfsGuildRecruitmentEligibilityInterface;
+use Laac\TfsGameDriver\Contracts\TfsHouseReaderInterface;
 use Laac\TfsGameDriver\Contracts\TfsPublicVocationPolicyInterface;
 use Laac\TfsGameDriver\TfsAccountIdentityPolicy;
 use Laac\TfsGameDriver\TfsAccountImportReader;
@@ -83,6 +86,7 @@ use Throwable;
  * @SuppressWarnings("PHPMD.StaticAccess")
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
  * @SuppressWarnings("PHPMD.TooManyMethods") Profile facade delegates independent capability contracts to adapters.
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity") The capability facade delegates each feature to its adapter.
  */
 final readonly class NekiroTfsGameDriver extends Driver implements
     Bans,
@@ -97,6 +101,7 @@ final readonly class NekiroTfsGameDriver extends Driver implements
     GameGuildReaderInterface,
     GameGuildRecruitmentEligibilityInterface,
     GameGuildWarReaderInterface,
+    GameHouseReaderInterface,
     Lifecycle,
     Online
 {
@@ -127,10 +132,22 @@ final readonly class NekiroTfsGameDriver extends Driver implements
         private TfsGuildAuthorityInterface $guildAuthority = new NekiroGuildAuthority,
         private TfsGuildRecruitmentEligibilityInterface $recruitmentCheck = new NekiroGuildRecruitmentEligibility,
         private TfsGuildLifecycleReaderInterface $lifecycleReader = new NekiroGuildLifecycleReader,
+        private TfsHouseReaderInterface $houseReader = new NekiroHouseReader,
     ) {
         parent::__construct(
             $configuredProfile, $container, $failureClassifier, $importReader, $identityPolicy, $accountSchema,
         );
+    }
+
+    /**
+     * @throws QueryException If the native house catalog cannot be read.
+     * @throws RuntimeException If the full snapshot exceeds its safety bound.
+     * @throws PDOException If the source transaction cannot begin, commit or roll back.
+     * @throws Throwable If the source transaction lifecycle propagates another failure.
+     */
+    public function readHouses(int $maximumRows): HouseSnapshotData
+    {
+        return $this->houseReader->read($this->runtimeConnection(), $maximumRows);
     }
 
     /**
@@ -309,6 +326,7 @@ final readonly class NekiroTfsGameDriver extends Driver implements
                 GameDriverCapability::DeathSnapshotRead,
                 GameDriverCapability::AccountBanManagement,
                 GameDriverCapability::GuildSnapshotRead,
+                GameDriverCapability::HouseSnapshotRead,
                 GameDriverCapability::GuildCreate,
                 GameDriverCapability::GuildWarSnapshotRead,
                 GameDriverCapability::CharacterCreate,

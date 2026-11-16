@@ -201,7 +201,12 @@ target TFS 1.4.2, Nekiro 1.5 downgrade, and TFS 1.6; no new driver profile or
 house-auction capability is enabled. See [engine operations](engine-operations.md) for installation, recovery rules,
 limits and required full-build/live validation.
 
-### 10.2.8 — Houses Foundation, Catalog & Primary Auctions (planned)
+### 10.2.8 — Houses Foundation, Catalog & Primary Auctions (in progress)
+
+Read-only Nekiro catalog synchronization, public catalog/details, account/character ownership links and audited
+admin classification are implemented. Primary auctions, financial orchestration and durable runtime ownership
+settlement are not yet delivered; `read_write` does not enable purchases. See [current Houses behavior and remaining
+work](houses.md). No XML import is required; the native database supplies catalog metadata.
 
 - Driver-owned snapshots with dry runs, configurable scheduling and failure-safe missing-source handling.
   Public catalog/details, town/type/status filters, sorting, configurable pagination and responsive layouts;

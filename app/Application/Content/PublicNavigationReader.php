@@ -97,6 +97,9 @@ final readonly class PublicNavigationReader
     /** Keep administrator-managed system links consistent with module visibility flags. */
     private function routeEnabled(NavigationItem $item): bool
     {
+        if ($item->link_type === NavigationLinkType::SystemRoute && $item->route_name === 'houses.index') {
+            return (bool) config('game-houses.enabled');
+        }
         if ($item->link_type !== NavigationLinkType::SystemRoute
             || ! str_starts_with($item->route_name ?? '', 'guilds.')) {
             return true;

@@ -1,5 +1,19 @@
 # Functional Testing Scenarios
 
+## Houses read-only catalog
+
+1. Run `game:sync:houses --dry-run`, then a normal sync. Verify the dry run writes neither houses nor run history.
+2. On `/houses`, test name/town/type/state filters, sorting, page size and pagination in EN/PL/BR and a narrow viewport.
+3. Open a house and use Back after entering from the catalog and a character profile. Check the stale-data warning
+   against `GAME_HOUSES_STALE_AFTER_SECONDS`. Private/hidden character owners must not be named publicly.
+4. In admin, classify a Nekiro house with a reason. Sync again: local classification remains unchanged; owner and
+   other source fields refresh. An admin without house-management permission cannot edit it.
+5. Disable `GAME_HOUSES_ENABLED`: routes and navigation disappear, while explicitly scheduled source reads continue.
+6. Simulate a source failure or excessive snapshot in tests: previous rows remain published. A complete successful
+   snapshot may mark missing rows; an incomplete or failed read must not.
+7. Leave native TFS housing commands/rent enabled. LAAC auctions and ownership writes are not yet delivered;
+   setting `GAME_HOUSES_MODE=read_write` must not expose a bid form or move money. System Status explains this gap.
+
 ## Guild war agreements and runtime
 
 1. As a verified active leader, declare using the offered presets. Try a non-preset value in a forged submission;

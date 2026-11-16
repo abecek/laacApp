@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Public\GameCharacter;
 use App\Application\GameCharacter\PublicCharacterConfiguration;
 use App\Application\GameCharacter\PublicCharacterPresentation;
 use App\Application\GameCharacter\ShowPublicCharacter;
+use App\Application\GameHouse\ReadHouseOwnership;
 use App\Application\Localization\PublicLocalizationViewData;
 use App\Application\Theme\ResolveThemeView;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
@@ -24,6 +25,7 @@ final class PublicCharacterShowController extends PublicThemeController
         PublicCharacterPresentation $presentation,
         PublicLocalizationViewData $localizationViewData,
         PublicCharacterConfiguration $configuration,
+        ReadHouseOwnership $houseOwnership,
     ): View {
         $character = $showCharacter->find($characterName);
         $locale = app()->getLocale();
@@ -32,6 +34,7 @@ final class PublicCharacterShowController extends PublicThemeController
 
         return $this->renderThemePage($themeViews, 'characters.show', [
             'character' => $character,
+            'ownedHouses' => $houseOwnership->character($character->name),
             'sexLabel' => $presentation->sexLabel($character->sexKey),
             'vocationLabel' => $presentation->vocationLabel($character->vocationName),
             'lastLoginLabel' => $presentation->lastLoginLabel($character->lastLoginAt),

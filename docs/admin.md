@@ -78,6 +78,13 @@ moderation, support ticket administration, recovery-key change cancellation, man
 TOTP, localized content editing, safe game-database connection diagnostics, and dedicated game-account ban actions.
 Settings UI, direct recovery-key disclosure/replacement, and generic game database editing remain outside scope.
 
+## Houses catalog
+
+**Users → Houses** lists the active profile's source catalog. Viewing requires `game.houses.view`; local house/guild
+house classification requires `game.houses.manage` and an audit reason. Source owner IDs and rent cannot be edited
+through this form. System Status → Features → Houses distinguishes read-only availability from the unfinished
+write-mode settlement prerequisite. See [Houses](houses.md) for configuration and synchronization behavior.
+
 ## Game Account Bans
 
 Reason columns in admin listings share `ReasonColumn`: at most 50 display-width characters with an ellipsis,

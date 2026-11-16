@@ -20,6 +20,12 @@
                     </x-filament::input.select>
                 </x-filament::input.wrapper>
                 <x-filament::button wire:click="$refresh">Refresh</x-filament::button>
+                <x-filament::button color="gray" wire:click="export('json')" wire:loading.attr="disabled">
+                    Export JSON
+                </x-filament::button>
+                <x-filament::button color="gray" wire:click="export('csv')" wire:loading.attr="disabled">
+                    Export CSV
+                </x-filament::button>
             </div>
         </div>
         <p class="mt-4 text-sm text-gray-500">

@@ -1,0 +1,17 @@
+{
+  "variant": "nekiro-1.5-8.6-ek",
+  "source_sha256": {
+    "src/player.h": "f901d17c51c06c7890ef6c5225c5b0d3061a8f3524177eab9d6a1e57181e3ecd",
+    "src/iologindata.cpp": "c33a335f439d3dfddd2e04464663c854ba734d89b7df4205a92e2f1d7a32a7be",
+    "src/luascript.h": "fbcaf92e1a71365df59c8e6b2f05160f80d307ff269f2173b8519155b9538b15",
+    "src/luascript.cpp": "95d76c08cf1ebf9dde2ff91292a229f6a742def904c8f757ea0178567bff3e74",
+    "src/database.h": "165714f4949dc6d54df8ecec671059e7ff36e31eaff595ecced41e3ae3f54c56",
+    "src/database.cpp": "37fda831f73825b527dce5734d067f464e8aafc24106a6443249632f0a8f6d89"
+  },
+  "artifact_sha256": {
+    "engineoperations.h": "e708962b07df6b2d1102089377e02566ca0ff85887032d3e20c95b80a744bbc3",
+    "operationpolicy.h": "b7c59554e64bfaed9cc56e2bc4fa8e8d3ea922df7755ff8e0972aa61627530ec",
+    "operationruntime.inc": "5223df1e00e9e25f08bd95ca28ffd76449d2921783cab246188c6c5ef97e7699",
+    "operationlua.inc": "918ce9991eddf26dde69ef3d685f641444b1b8727bf38592b262b2d17bb1b6fd"
+  }
+}

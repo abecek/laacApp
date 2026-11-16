@@ -31,12 +31,31 @@ Published samples replace the previous source sample. LAAC separately retains co
 
 ### History and charts
 
-Open **System Status → Game bridge → Metrics history**. The page requires `system.status.view`, reads only the
+Open **System → Game Bridge Metrics**, directly above **Game Bridge Operations**, or follow
+**System Status → Game bridge → Metrics history**. The page requires `system.status.view`, reads only the
 LAAC database and offers the last hour, 6 hours, 24 hours and 7 days. Refresh is explicit; opening the page or
 changing its period does not connect to TFS. The four charts show pending categories, oldest queued-command age,
 tick/handler durations and processing/budget counters. Times are UTC. Empty charts mean no collected data.
 The local status shows whether collection is enabled, the latest source measurement and the last collector result.
 `unavailable`, `unsupported` or `stale` describe telemetry collection, not a business-operation outcome.
+
+#### Export for analysis
+
+**Export JSON** and **Export CSV**, immediately after Refresh, download full local reports from
+the selected period (1h, 6h, 24h or 7d), restricted to the active server/driver/profile. Bounds use source measurement
+time, like the charts, and are fixed when the export is requested. Exports do not query TFS or publish bridge commands.
+The same `system.status.view` permission is checked for every download, including Livewire calls.
+
+JSON includes UTC bounds, scope identity, export time, sample count and nested numeric/handler metrics. CSV uses
+UTF-8, stable metric columns, source/collection timestamps and engine-instance identity; `handlers_json` retains
+per-handler details. Spreadsheet-sensitive string identifiers are escaped against formula interpretation.
+No measurements are downsampled, summed or synthesized for gaps: overlapping 60-second counters remain overlapping
+source reports, not event totals. An empty period downloads an empty JSON sample list or CSV headers only.
+Downloads are private/no-store and contain no command payloads or ban reasons. Large periods/handler sets consume
+application/browser resources because Livewire captures the download body; choose a shorter period if needed.
+
+Entry point: [exporter](../app/Application/GameBridge/ExportGameBridgeMetrics.php). Historical reports remain
+exportable when collection or the bridge is disabled; only retained LAAC data is available.
 
 LAAC's scheduler executes `game:bridge:collect-metrics`. It reads one scoped row from `laac_bridge_metrics` using
 the active driver's metrics interface and configured game database transport, including an SSH tunnel when selected.

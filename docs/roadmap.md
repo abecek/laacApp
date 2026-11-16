@@ -3,10 +3,9 @@
 This roadmap separates the delivered baseline from upcoming work. Future scope can change after schema inventory
 and design review. The application targets one game world; multi-world is outside the current roadmap.
 
-Operator-facing non-secret settings currently supplied through `.env` and Laravel configuration are intended to move
-to database-backed settings editable in the admin panel in a separate future milestone. Keep configuration access
-behind application services so that changing storage does not spread environment reads through business logic.
-Credentials and secrets remain in `.env`; this future settings milestone does not move them into the admin database.
+Operator-facing non-secret settings gain admin-editable database overrides in 10.2.12, retaining `.env`/Laravel config
+as deployment defaults. Keep configuration access behind application services so that adding overrides does not
+spread environment reads through business logic. Credentials, secrets and bootstrap settings remain deployment-managed.
 
 ## Delivered Baseline
 
@@ -194,29 +193,163 @@ The [implementation plan](milestone-10-2-7-10-plan.md) includes the required dea
 races and tests with both/either/neither guild online. Item/gold war stakes remain an unprioritized future idea,
 not a planned milestone; existing hooks are preparation only.
 
-### Houses (planned, after Guild Wars Runtime)
+### 10.2.7.11 — Durable Engine Operations & Bank Escrow (pre-milestone)
 
-1. Driver-owned house synchronization, public catalog/details, filters/pagination and character/My Account links.
-2. First-hand purchase and auctions, with configurable eligibility, engine-confirmed ownership and safe money handling.
-3. Player-to-player sales/transfers and owner management. Define item/access handling and recovery before runtime writes.
+Generic `Game.executeOperation` / `Game.getOperationResult` native dispatch, versioned bank reserve/release/capture
+handlers, immutable receipts, escrow ownership and player-save transaction integration. Operator-applied patches
+target TFS 1.4.2, Nekiro 1.5 downgrade, and TFS 1.6; no new driver profile or
+house-auction capability is enabled. See [engine operations](engine-operations.md) for installation, recovery rules,
+limits and required full-build/live validation.
 
-Guild-house behavior during dissolution must be resolved when supporting that ownership model; see the
-[existing TODO](guild-leadership-and-deletion.md#todo--guild-houses-when-a-guild-is-dissolved).
+### 10.2.8 — Houses Foundation, Catalog & Primary Auctions (planned)
+
+- Driver-owned snapshots with dry runs, configurable scheduling and failure-safe missing-source handling.
+  Public catalog/details, town/type/status filters, sorting, configurable pagination and responsive layouts;
+  character, My Account and guild-profile links; admin listing, details and local-metadata editing.
+- Separate public-module visibility from synchronization. In `read` mode, TFS owns all gameplay operations;
+  hide write UI and reject backend writes. In `read_write` mode, LAAC manages supported operations through the
+  bridge. Guard mode changes while funds or operations remain unsettled.
+- Profile-specific ownership contracts distinguish character ownership, guild ownership and an optional character
+  representative. Implement Nekiro only; prepare contracts, not a TFS 1.8 profile. Preserve local house/guild-house
+  classification across sync where the source has no native type.
+- Primary-market auctions with configurable duration, level and premium requirements. JSON pricing defines a global
+  price per sqm and town overrides; freeze running-auction terms. Enforce character/account ownership limits,
+  configurable shared/separate guild-house caps and reservations for highest bidders.
+- Bank-funded bids, configurable increments, optional anti-sniping, no same-account self-bidding, safe escrow/refunds
+  and revalidated eligibility at settlement. Start a free-house auction on its first valid bid; confirm ownership
+  changes in the running engine without disconnecting players.
+- Ship profile-specific, copy/replace/remove installation instructions for replacing competing native purchase,
+  sale, startup-auction and rent paths. Document the supported rent handoff before enabling write mode.
+
+### 10.2.9 — Player House Sales & Guild House Lifecycle (planned)
+
+- Owner auctions with a seller-defined minimum and optional Buy Now. Allow seller cancellation/term changes only
+  before the first bid; later intervention requires admin authorization, a reason and safe refunds. Buy Now may
+  remain available after bidding and settles atomically with seller payment and other-bidder refunds.
+- Record both the first primary-market purchase price and the current owner's acquisition price; imported unknown
+  prices remain unknown. Use standard profile-specific TFS item relocation and access-list cleanup on sale,
+  with accurate seller warnings, rather than transferring house contents to the buyer.
+- Preserve guild ownership through succession/leadership changes without treating a representative change as a
+  sale or emptying the guild house. Handle guild dissolution and the house's return to market; see the
+  [guild-house TODO](guild-leadership-and-deletion.md#todo--guild-houses-when-a-guild-is-dissolved).
+- Block character deletion while ownership, selling or a highest-bid reservation prevents it. Reconcile external
+  ownership changes without overwriting TFS; invalidate stale sales and safely refund affected bids.
+- Add sale/bid/purchase/cancellation notifications, ownership history and permission-controlled admin intervention.
+
+### 10.2.10 — House Rent, Eligibility & Repossession (planned)
+
+- Configurable rent amount/interval, source-confirmed bank collection and premium revalidation at billing time.
+  Replace native rent collection without double charges. Prepare a payer hook for a future guild-bank integration;
+  do not implement that custom in Nekiro.
+- Track arrears, warnings and a configurable grace period; block voluntary sale while distressed. After the grace
+  period, open a repossession auction at the configured base price. Rescue before the auction deadline requires
+  outstanding rent plus a one-time configurable percentage penalty; missing required premium must also be restored.
+  Successful rescue cancels the auction and refunds bids. No-bid repossession returns the house to the primary market.
+- Permanent account bans trigger ordinary-house repossession after a configurable protection period. Lifting or
+  shortening the permanent ban before that deadline cancels that cause of repossession; temporary bans alone do
+  not confiscate houses. Apply the same rules to confirmed external bans in write mode.
+- Guild houses remain with the guild through succession; absence of an eligible successor requires admin
+  intervention rather than automatic confiscation. Use standard TFS item handling when ownership actually ends.
+- Add payment/recovery CTAs, notifications, billing history and admin diagnostics. Rescue eligibility ends at the
+  auction deadline even during downtime; source-confirmed settlement and retry-safe money handling remain required.
+
+All three Houses milestones include authorization, concurrency/downtime/retry tests, mobile UX and maintained
+configuration/integration documentation. Read mode never runs LAAC rent collection or repossession.
 Custom guild rank-definition management is deferred with low priority; it is not a prerequisite for these milestones.
 
-### Downloads and Versioned Releases (planned, after Houses)
+### 10.2.11 — Downloads & Versioned Releases (planned, after Houses)
 
 1. An admin-toggleable Download page using the existing CMS editor, with an embedded resource library, stable
    resource keys, versioned files, release notes, sizes and SHA-256 checksums.
 2. Private draft/scheduled releases, editable before publication, with scheduled UTC publication and admin preview.
    Unpublished files and metadata must remain inaccessible through direct download URLs and public APIs.
-3. A stable per-resource latest-release JSON endpoint and optional aggregate manifest for future game-client updaters,
+3. Stable JSON endpoints for a resource's latest published release and a specific published version, plus an optional
+   aggregate manifest for future game-client updaters,
    including version, release identity, download URL, size and checksum; use cache validation and rate limiting.
 
 Published descriptions/metadata remain editable; replacing file contents requires a new version. Support withdrawal
 and selecting an earlier published release as current, with audit. Separate CMS-page visibility from resource/API
 availability so hiding the page does not unintentionally break updaters. The updater itself is outside this scope.
-Proposed delivery split: CMS/library/manual publishing, then scheduled releases and the version API.
+Deliver the CMS/library/manual publication foundations first, followed by scheduled releases and the version API
+within this milestone. Scheduling and API access must enforce publication time even when the scheduler is delayed.
+
+### 10.2.12 — Database-backed Configuration & Admin Settings (planned)
+
+- Keep deployment configuration (`.env` through Laravel config files) as the fallback. A validated database override
+  takes precedence for explicitly supported non-secret settings. Absence of an override means inheritance, not a
+  false/empty value; offer a clear "use deployment default" action and display each setting's effective value/source.
+- Build an authorized admin settings page organized into functional tabs/sections, with descriptive labels, help
+  explaining purpose, units, defaults and consequences, appropriate field types and dependent-field visibility.
+- Register allowed settings and validation rules centrally; do not expose arbitrary Laravel configuration keys.
+  Secrets and bootstrap/infrastructure settings such as database credentials, encryption keys and connection setup
+  remain deployment-managed, not editable database overrides.
+- Cache effective settings, invalidate the relevant configuration cache on save, and provide an explicit admin
+  clear/refresh action with visible feedback. Never flush unrelated caches, sessions or queues. Define propagation
+  to long-running workers/schedulers and the difference from Laravel's deployment `config:cache`.
+- Apply validation, appropriate permissions and audited changes. Preserve frozen terms of existing auctions and
+  other in-flight operations rather than retroactively changing their contracts. Migrate feature settings through
+  shared accessors so existing code does not bypass the override layer.
+
+### 10.2.13 — Public Image Gallery & Sidebar Preview (planned)
+
+- Reuse the existing Media Library and albums, with explicit public publication controls. Private/internal assets
+  must not become public just because an album or sidebar preview references them.
+- Provide a public paginated album index and album views with optimized thumbnails, full-image viewing and
+  accessible keyboard/touch navigation. Preserve a responsive layout and avoid loading all full-size images.
+- Add a configurable system **Gallery** sidebar panel below **Server** on the right, with rotating thumbnails,
+  previous/next controls and links to the public gallery/album. Final panel layout, rotation/autoplay behavior and
+  image selection rules require UX decisions before implementation; account for reduced motion and empty albums.
+- Allow admin selection/order of published albums/images and independently control the gallery page and preview
+  panel. Integrate with the sidebar-panel direction without making the complete future navigation builder a hidden
+  prerequisite or creating a separate mobile configuration.
+
+### 10.2.14 — Theme Design Tokens & Reusable UI (planned)
+
+- Consolidate public styling currently repeated as concrete Tailwind utility combinations in Blade templates.
+  Keep Tailwind/Vite; prefer CSS custom properties and shared component styles rather than adding Less/Sass
+  solely for variables. Existing shared CSS and Blade partials are starting points, not a complete design system.
+- Define semantic tokens for surfaces, text, accents, borders, typography, spacing, radii, shadows and focus states.
+  Keep success/warning/danger meanings distinct from the theme accent and maintain accessible contrast.
+- Extract consistent visual primitives for buttons/links and their states, fields, panels, badges, tables,
+  pagination, dialogs, tooltips and feedback. Reuse Blade components where markup/behavior repeats; retain utility
+  classes where they genuinely describe layout rather than duplicating a component's entire appearance.
+- Provide a theme asset structure and loading/override contract compatible with existing view fallback. A visual
+  variant should inherit shared views/components and change one or a few token/style files, not copy every page.
+  Allow template overrides for actual layout changes; do not promise arbitrary redesigns through colors alone.
+- Migrate the public shell, pages and shared Livewire/component views, including those outside the theme directory,
+  so they all respect the active theme. Keep Filament admin styling a separate concern.
+- Supply an example alternate theme and a documented copy/rename/customize workflow, with build instructions and
+  representative component previews. Verify mobile, keyboard, loading/disabled/error states and absence of
+  unintended hardcoded color dependencies. Deliver before the first public release; precise sequencing can change.
+
+## Future UX TODO — Public Navigation Builder & Sidebar Panels
+
+Improve the admin editor for **public-site navigation**, not the Filament admin navigation itself. This work has no
+milestone number or agreed delivery position yet and does not change the Houses/Downloads sequence.
+
+- Let admins create links inside named public menu sections such as **Content**, **World** and **Library**,
+  rather than only select a broad placement and a parent link. Support section management and ordering.
+- Make placement explicit: **Topbar**, **Left sidebar**, **Right sidebar** and **Footer**. The current editor only
+  exposes topbar, left-sidebar and footer regions.
+- Introduce **sidebar panels** for titled containers such as **Account** and **Server**; distinguish these from
+  menu sections and individual links. Allow custom right-sidebar panels below the built-in panels, with ordered links.
+- Preserve the built-in Account/Server behavior and authorization. Custom panels must not replace security-sensitive
+  controls or reveal authenticated-only links to guests.
+- Reuse localized labels, audience rules, safe link targets, cache invalidation and audit; provide clear placement
+  previews and responsive/collapsible mobile behavior rather than creating a separate mobile menu configuration.
+
+## Future UX TODO — Optional Changelog & Homepage Presentation
+
+- Add a configurable Changelog feature switch. When disabled, hide its links in both configured navigation and
+  theme fallback menus, including mobile navigation; public listing/detail routes must return 404 in every locale,
+  not merely disappear from menus. Exclude disabled Changelog URLs from sitemap and public discovery.
+- Preserve stored entries so the feature can be re-enabled without data loss; decide how admin editing/preview
+  behaves independently of public availability.
+- Decide what replaces the current homepage Changelog placeholder: a real latest-entry summary, another component,
+  or removal. Define the disabled and enabled-but-empty states; do not leave a placeholder or broken links when
+  Changelog is disabled.
+
+This TODO has no milestone number or agreed delivery position yet.
 
 ## Future Infrastructure Research — Object Storage
 

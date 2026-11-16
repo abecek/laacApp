@@ -18,6 +18,7 @@ use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
 use App\Models\GameBridge\GameBridgeOperation;
 use Database\Seeders\AdminRoleSeeder;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
@@ -72,11 +73,33 @@ class GameBridgeAdminTest extends TestCase
         $this->assertFalse(app(GameBridgeStatusSection::class)->probe()['ready']);
     }
 
+    public function test_first_status_probe_updates_the_rendered_description_and_later_probes_refresh_it(): void
+    {
+        $bridge = $this->bridge();
+        $this->actingAs($this->superAdmin(), 'admin');
+        $page = Livewire::withQueryParams(['status-tab' => 'features::tab'])->test(SystemStatus::class)
+            ->assertSee('Not probed; source tables and Lua are required.');
+        $this->assertSame(0, $bridge->metricsReads);
+        $action = TestAction::make('probeGameBridge')->schemaComponent('gameBridge', 'content');
+
+        $page->callAction($action)->assertSee('Protocol 1; last contact:')
+            ->assertDontSee('Not probed; source tables and Lua are required.');
+        $this->assertSame(1, $bridge->metricsReads);
+
+        $bridge->stale = true;
+        $page->callAction($action)->assertSee('No fresh compatible consumer heartbeat.')
+            ->assertDontSee('Protocol 1; last contact:');
+        $this->assertDatabaseCount('game_bridge_operations', 0);
+    }
+
     public function test_disabled_bridge_has_a_badge_and_explicit_probe_feedback_without_source_access(): void
     {
         $this->actingAs($this->superAdmin(), 'admin');
-        Livewire::test(SystemStatus::class)->assertSuccessful()->assertSee('Bridge: Disabled')
+        $page = Livewire::test(SystemStatus::class);
+        $page->assertSuccessful()->assertSee('Bridge: Disabled')
             ->assertSee('Game bridge is disabled.')->assertSee('GAME_BRIDGE_ENABLED=true');
+        $page->callAction(TestAction::make('probeGameBridge')->schemaComponent('gameBridge', 'content'))
+            ->assertSee('No TFS connection was attempted.');
         $result = app(GameBridgeStatusSection::class)->probe();
         $this->assertFalse($result['ready']);
         $this->assertStringContainsString('Game bridge is disabled.', $result['description']);

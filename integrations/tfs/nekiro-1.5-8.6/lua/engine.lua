@@ -5,6 +5,27 @@ function Engine.getMilliseconds()
     return os.mtime()
 end
 
+-- Optional native prerequisite; business capabilities still need their own installed handlers.
+function Engine.isDurableOperationAvailable()
+    return type(Game.executeOperation) == 'function' and type(Game.getOperationResult) == 'function'
+end
+
+function Engine.executeOperation(requestId, operation, payload)
+    if not Engine.isDurableOperationAvailable() then
+        return { state = 'error', code = 'runtime_api_missing', data = {} }
+    end
+
+    return Game.executeOperation(requestId, operation, payload)
+end
+
+function Engine.getOperationResult(requestId)
+    if not Engine.isDurableOperationAvailable() then
+        return { state = 'unknown', code = 'runtime_api_missing', data = {} }
+    end
+
+    return Game.getOperationResult(requestId)
+end
+
 function Engine.query(sql)
     return db.query(sql)
 end

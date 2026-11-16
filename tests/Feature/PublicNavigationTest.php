@@ -36,6 +36,14 @@ class PublicNavigationTest extends TestCase
         $this->withoutVite();
     }
 
+    public function test_default_topbar_has_no_community_placeholder_on_desktop_or_mobile(): void
+    {
+        $response = $this->get(route('home'))->assertOk();
+        $xpath = $this->mobileMenuXPath($response->getContent() ?: '');
+
+        $this->assertSame(0.0, $xpath->evaluate('count(//nav//a[@href="#" and normalize-space(.)="Community"])'));
+    }
+
     public function test_navigation_respects_order_grouping_locales_audience_and_safe_new_tabs(): void
     {
         $menu = NavigationMenu::query()->where('key', 'topbar')->firstOrFail();

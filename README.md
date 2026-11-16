@@ -76,6 +76,10 @@ Rank-definition edits remain deferred. [War agreements](docs/guild-wars.md) supp
 peace/surrender and admin decisions with capability-gated runtime handlers, exact frag limits and source deadlines.
 War execution requires the complete bridge installation and the [death-script hook](docs/guild-war-death-hook.md).
 
+Optional [durable engine operations](docs/engine-operations.md) provide native bank escrow and replay-safe receipts
+for TFS 1.4.2, Nekiro 1.5 downgrade and TFS 1.6. The operator-applied patches are a prerequisite for future house
+auctions, not an implementation of Houses or additional LAAC driver profiles.
+
 The project currently uses Laravel 12.x, PHP 8.4 in the local container, Livewire 4, and Filament 5. Laravel 12 remains
 the selected baseline because the quality-tool dependency set is not yet compatible with Laravel 13's Symfony 8 chain.
 

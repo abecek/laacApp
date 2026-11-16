@@ -16,18 +16,18 @@
         <div
             class="mb-6 rounded border border-emerald-800 bg-emerald-950/30 p-4 text-sm text-emerald-100"
         >
-            <p>{{ $statusMessage }}</p>
+            <p>{{ __($statusMessage) }}</p>
 
             @if ($ticketReference !== null)
                 <p class="mt-2">
-                    Reference:
+                    {{ __('Reference:') }}
                     @if ($ticketUrl !== null)
                         <a class="font-semibold text-amber-300 transition hover:text-amber-200" href="{{ $ticketUrl }}">
                             {{ $ticketReference }}
                         </a>
                     @else
                         <span class="font-semibold">{{ $ticketReference }}</span><br>
-                        Please save this reference number. You may need it when contacting Support about this request.
+                        {{ __('Please save this reference number. You may need it when contacting Support about this request.') }}
                     @endif
                 </p>
             @endif
@@ -38,21 +38,21 @@
         <div
             class="mb-6 rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100"
         >
-            {{ $errorMessage }}
+            {{ __($errorMessage) }}
         </div>
     @endif
 
-    <form class="space-y-6" wire:submit="submit">
+    <form class="space-y-6" wire:submit="submit" novalidate>
         <div class="grid gap-5 md:grid-cols-2">
             <label class="block text-sm">
-                <span class="font-semibold text-stone-200">Category</span>
+                <span class="font-semibold text-stone-200">{{ __('Category') }}</span>
                 <select
                     class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
                         outline-none transition focus:border-amber-300"
                     wire:model="category"
                 >
                     @foreach ($categoryOptions as $value => $label)
-                        <option value="{{ $value }}">{{ $label }}</option>
+                        <option value="{{ $value }}">{{ __($label) }}</option>
                     @endforeach
                 </select>
                 @error('category')
@@ -61,7 +61,7 @@
             </label>
 
             <label class="block text-sm">
-                <span class="font-semibold text-stone-200">Contact Email</span>
+                <span class="font-semibold text-stone-200">{{ __('Contact Email') }}</span>
                 <input
                     class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
                         outline-none transition focus:border-amber-300 disabled:cursor-not-allowed disabled:opacity-70"
@@ -73,9 +73,9 @@
                 >
                 <span class="mt-2 block text-xs text-stone-500">
                     @if ($isAuthenticatedUser)
-                        This email comes from your account and cannot be changed here.
+                        {{ __('This email comes from your account and cannot be changed here.') }}
                     @else
-                        Required for guests. Stored in the app database only.
+                        {{ __('Enter the email address where you would like to receive our reply.') }}
                     @endif
                 </span>
                 @error('contactEmail')
@@ -85,7 +85,7 @@
         </div>
 
         <label class="block text-sm">
-            <span class="font-semibold text-stone-200">Subject</span>
+            <span class="font-semibold text-stone-200">{{ __('Subject') }}</span>
             <input
                 class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
                     outline-none transition focus:border-amber-300"
@@ -99,7 +99,7 @@
         </label>
 
         <label class="block text-sm">
-            <span class="font-semibold text-stone-200">Message</span>
+            <span class="font-semibold text-stone-200">{{ __('Message') }}</span>
             <textarea
                 class="mt-2 min-h-40 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
                     outline-none transition focus:border-amber-300"
@@ -112,9 +112,11 @@
 
         <div class="rounded border border-stone-700 bg-stone-950/70 p-4 lg:flex lg:items-end lg:gap-6">
             <div class="lg:min-w-0 lg:flex-1">
-                <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">Optional Game Position</h2>
+                <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">
+                    {{ __('Optional Game Position') }}
+                </h2>
                 <p class="mt-2 text-xs text-stone-500">
-                    X and Y accept values from 0 to 999999. Z accepts values from 0 to 15.
+                    {{ __('X and Y accept values from 0 to 999999. Z accepts values from 0 to 15.') }}
                 </p>
             </div>
 
@@ -170,7 +172,7 @@
         </div>
 
         <div class="rounded border border-stone-700 bg-stone-950/70 p-4">
-            <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">Screenshots</h2>
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">{{ __('Screenshots') }}</h2>
 
             @if ($allowsAttachments)
                 <input
@@ -183,10 +185,12 @@
                     multiple
                 >
                 <p class="mt-2 text-xs text-stone-500">
-                    Up to {{ $attachmentMaxFiles }} image files, {{ $attachmentMaxFileSizeKilobytes }} KB each.
+                    {{ __('Up to :count image files, :size KB each.', [
+                        'count' => $attachmentMaxFiles, 'size' => $attachmentMaxFileSizeKilobytes,
+                    ]) }}
                 </p>
                 <p class="mt-2 text-xs text-stone-400" wire:loading wire:target="attachmentFiles">
-                    Uploading screenshots...
+                    {{ __('Uploading screenshots...') }}
                 </p>
 
                 @if ($attachmentFiles !== [])
@@ -208,7 +212,7 @@
                                         type="button"
                                         wire:click="removeAttachment({{ $attachmentIndex }})"
                                     >
-                                        Remove
+                                        {{ __('Remove') }}
                                     </button>
                                 </li>
                             @endforeach
@@ -217,7 +221,7 @@
                 @endif
             @else
                 <p class="mt-4 text-sm text-stone-400">
-                    Sign in to attach screenshots to your support ticket.
+                    {{ __('Sign in to attach screenshots to your support ticket.') }}
                 </p>
             @endif
 
@@ -245,11 +249,11 @@
                 wire:loading.attr="disabled"
                 wire:target="submit,attachmentFiles"
             >
-                Create Ticket
+                {{ __('Create Ticket') }}
             </button>
 
             <span class="text-sm text-stone-400" wire:loading wire:target="submit">
-                Creating support ticket...
+                {{ __('Creating support ticket...') }}
             </span>
         </div>
     </form>

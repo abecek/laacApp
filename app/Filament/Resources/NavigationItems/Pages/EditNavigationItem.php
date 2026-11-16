@@ -9,6 +9,7 @@ use App\Filament\Resources\NavigationItems\NavigationItemResource;
 use App\Models\AdminUser;
 use App\Models\Content\NavigationItem;
 use App\Models\Content\NavigationItemTranslation;
+use Filament\Actions\DeleteAction;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +17,24 @@ use Illuminate\Database\Eloquent\Model;
 class EditNavigationItem extends EditRecord
 {
     protected static string $resource = NavigationItemResource::class;
+
+    /** Expose confirmed deletion through the same authorized, audited editor as the listing.
+     * @return array<DeleteAction>
+     */
+    protected function getHeaderActions(): array
+    {
+        return [
+            DeleteAction::make()
+                ->visible(fn (): bool => NavigationItemResource::canDelete($this->getRecord()))
+                ->using(function (NavigationItem $record): bool {
+                    $actor = Filament::auth()->user();
+                    abort_unless($actor instanceof AdminUser, 403);
+                    app(NavigationItemEditor::class)->delete($actor, $record);
+
+                    return true;
+                }),
+        ];
+    }
 
     /** @param array<string, mixed> $data
      * @return array<string, mixed>

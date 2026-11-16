@@ -61,6 +61,11 @@ If `PUBLIC_THEME=dark` and `themes.dark.pages.home` does not exist, the resolver
 
 ## Deferred Work
 
+The planned [Theme Design Tokens & Reusable UI milestone](roadmap.md#10214--theme-design-tokens--reusable-ui-planned)
+consolidates repeated Tailwind combinations into semantic CSS variables and shared visual components. The current
+view fallback does not by itself make all public styling configurable from a theme palette; shared Livewire views
+and components also need to adopt that contract.
+
 The current theme system does not include:
 
 - database-backed theme selection or Filament theme settings;

@@ -41,7 +41,6 @@
 @else
     <a class="{{ $linkClass }}" href="{{ public_route('home') }}">{{ __('Home') }}</a>
     <a class="{{ $linkClass }}" href="#">{{ __('Downloads') }}</a>
-    <a class="{{ $linkClass }}" href="#">{{ __('Community') }}</a>
     <a
         class="{{ $linkClass }}"
         href="{{ auth()->check() ? public_route('account.support.index') : public_route('support.index') }}"

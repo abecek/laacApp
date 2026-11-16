@@ -30,7 +30,7 @@ final class GameBridgeStatusSection
     {
         $enabled = filter_var(config('game-bridge.enabled'), FILTER_VALIDATE_BOOL);
 
-        return Section::make('Game bridge')->headerActions([
+        return Section::make('Game bridge')->key('gameBridge')->headerActions([
             Action::make('metricsHistory')->label('Metrics history')->url(GameBridgeMetricsHistory::getUrl()),
             Action::make('probeGameBridge')->label('Check bridge status')->visible($canProbe)
                 ->action(
@@ -48,7 +48,8 @@ final class GameBridgeStatusSection
             Text::make('Ban writer: '.(string) config('game-account-bans.write_mode', 'bridge')),
             Text::make('Administrative character kick: '
                 .(config('game-bridge.character_kick_enabled') === true ? 'Enabled' : 'Disabled')),
-            Text::make($page->bridgeDiagnostic['description'] ?? ($enabled
+            // Header actions run after schema construction; resolve the current result at render time.
+            Text::make(fn (): string => $page->bridgeDiagnostic['description'] ?? ($enabled
                 ? 'Not probed; source tables and Lua are required.'
                 : 'Game bridge is disabled. Set GAME_BRIDGE_ENABLED=true and refresh the configuration cache.')),
             Livewire::make(GameBridgeTest::class)->key('game-bridge-roundtrip-test')->visible($canProbe),

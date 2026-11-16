@@ -7,8 +7,8 @@ Other profiles must supply their own source handlers; standard read-only syncs r
 For a plain-language explanation of the shared database queue, heartbeat, command expiry, crash/restart behavior
 and timing configuration, read [how bridge communication works](../../docs/game-bridge-communication.md).
 
-Optional [guild runtime core patches](patches/README.md) expose `Game.refreshGuild(guildId)` for TFS 1.4.2,
-1.6 and the inspected EK/Nekiro fork. They are separate operator-installed extensions, required by the v2 guild
+Optional [guild runtime core patches](patches/guild-runtime-refresh/README.md) expose `Game.refreshGuild(guildId)`
+for TFS 1.4.2, 1.6 and the inspected EK/Nekiro fork. They are separate operator-installed extensions, required by the v2 guild
 runtime handlers and explicit diagnostic. Legacy v1 handlers retain their offline guards.
 
 An explicit [guild runtime refresh diagnostic](../../docs/guild-runtime-refresh.md) can test the extension through
@@ -61,8 +61,15 @@ Paths below are relative to `nekiro-1.5-8.6/`:
 - `sql/010_guild_wars.sql`, `lua/guild_wars.lua` and `lua/war_notifications.lua`: source war rules, exact counters,
   immutable results, online enemy refresh and once-only notification attempts.
 - `lua/war_death_hook.lua`: integration with the existing death script, not a parallel frag writer.
-- [Core patches](patches/README.md): native `Game.refreshGuild` extensions required by the v2 guild handlers and
-  refresh diagnostic, separate from the generic bus.
+- [Guild core patches](patches/guild-runtime-refresh/README.md): native `Game.refreshGuild` extensions required by
+  the v2 guild handlers and refresh diagnostic, separate from the generic bus.
+
+### Optional native financial prerequisite
+
+[Durable engine operations](patches/engine-operations/README.md) provide generic request/result dispatch and bank
+escrow patches for TFS 1.4.2, Nekiro 1.5 downgrade and TFS 1.6. They have a separate SQL installer and binary-build guide; they are
+not required by current guild/ban handlers and do not advertise a house-auction capability. The profile adapter has
+optional wrappers that report an unavailable API safely on an unpatched engine.
 
 ### LAAC publishing and confirmation
 
@@ -103,8 +110,8 @@ See [events, delivery guarantees and functional checks](../../docs/guild-activit
 
 ## Guild runtime installation
 
-Build/deploy the matching [engine extension](patches/README.md), complete the SQL/Lua installation below and verify
-the diagnostic above. `007_guild_runtime.sql` creates `laac_bridge_guild_executions`,
+Build/deploy the matching [engine extension](patches/guild-runtime-refresh/README.md), complete the SQL/Lua
+installation below and verify the diagnostic above. `007_guild_runtime.sql` creates `laac_bridge_guild_executions`,
 `laac_bridge_guild_notifications`, and four procedures:
 `laac_bridge_guild_join_v2`, `laac_bridge_guild_member_change_v2`, `laac_bridge_guild_lifecycle_v2` and the internal
 `laac_bridge_guild_record_v2`. The full SQL set also includes the supported offline v1 handlers.

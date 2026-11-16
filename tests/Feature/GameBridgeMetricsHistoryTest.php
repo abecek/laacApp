@@ -140,6 +140,12 @@ class GameBridgeMetricsHistoryTest extends TestCase
         config()->set(['game-driver.driver' => 'null', 'database.connections.game.driver' => 'invalid']);
         $page = Livewire::test(GameBridgeMetricsHistory::class);
         $page->assertSuccessful()->assertSee('No samples');
+        $system = collect(Filament::getNavigation())->first(fn ($group) => $group->getLabel() === 'System');
+        $this->assertNotNull($system);
+        $labels = collect($system->getItems())->map(fn ($item) => $item->getLabel())->values()->all();
+        $metricsPosition = array_search('Game Bridge Metrics', $labels, true);
+        $this->assertNotFalse($metricsPosition);
+        $this->assertSame('Game Bridge Operations', $labels[$metricsPosition + 1]);
         $page->set('range', '7d')->assertSuccessful();
         Livewire::test(GameBridgeMetricsChart::class)->assertSuccessful();
         $this->assertSame(0, $this->bridge->metricsReads);

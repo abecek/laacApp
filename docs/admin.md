@@ -6,15 +6,18 @@ the actual nickname attribute. Guild **Members (source)** shows the linked publi
 with a permission-controlled link. Ownership is resolved by the full server/driver/profile/account scope, not email.
 
 **System → Game Bridge Operations** is a read-only durable command journal requiring `system.status.view`.
-**System Status → Game bridge → Metrics history** uses the same permission for local-only charts, period selection,
-collection state and sample freshness. Page refreshes do not probe TFS. Configuration and interpretation are in
-[the monitoring guide](game-bridge-monitoring.md#history-and-charts).
 It shows command identity, operation/state, safe result/error codes, copyable payload/result data and UTC timestamps,
 with state filtering/search. **Result** includes ban runtime enforcement progress.
 No destructive reset or replay action is exposed for uncertain commands. System Status
 has an explicit super-admin-only bridge probe; normal page rendering does not open the game connection.
 Ban command rows additionally require `game.bans.view`, because their envelopes contain private reasons; technical
 status access alone does not expose them.
+
+**System → Game Bridge Metrics** (also linked from **System Status → Game bridge → Metrics history**) uses the same
+permission for local-only charts, period selection, collection state, sample freshness and JSON/CSV exports of
+the selected period. Refresh and export do not probe TFS. Configuration and data interpretation are in
+[the monitoring guide](game-bridge-monitoring.md#history-and-charts).
+
 The **Check bridge status** CTA reads the connection/consumer heartbeat without publishing a command.
 System Status opens on **Infrastructure & security**: application settings, game database/driver, authentication,
 recovery and runtime versions. **Features** contains game accounts/character creation and the game bridge.
@@ -759,7 +762,8 @@ permission.
 
 Navigation supports drag-and-drop ordering, one-level groups, localized labels, audience selection, allowlisted system
 routes, CMS Page targets, and safe HTTP(S) external URLs. Reordering and CRUD operations invalidate public navigation
-cache and write semantic audit events. Announcement creation/update/deletion and activation are also audited without
+cache and write semantic audit events. Confirmed deletion is available from both the listing and an existing item's
+edit page, with `navigation.update` permission. Announcement creation/update/deletion and activation are audited without
 copying messages or external URLs into audit context. `NavigationMenuSeeder` idempotently creates the `topbar`,
 `sidebar`, and `footer` regions and does not overwrite existing region names or editor-managed items.
 

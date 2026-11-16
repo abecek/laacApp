@@ -1,0 +1,17 @@
+{
+  "variant": "forgottenserver-1.4.2",
+  "source_sha256": {
+    "src/player.h": "43cbac5648346c2a5611c330b5bc28ee5cb3b44adc046d71d90739ff1117842c",
+    "src/iologindata.cpp": "b9d5bbe93415b5c4a5d707874adfc3a647bc1086090c2d210c27735986bc8b1d",
+    "src/luascript.h": "58b49324ea4d3bd880bbd95cfcdc5fda5b0d7c0365638c9d596c6c0ab1423044",
+    "src/luascript.cpp": "4b8d9cd86d096252bad20af24ba2291b6278b43a1c79d02cb9c1ab38b35bd081",
+    "src/database.h": "cfe9c32cc303cca076f5081a42c42f2fcd9b524f8101f90693477eaf3db94d4a",
+    "src/database.cpp": "d85629deabf0763cc2dd64f14db5d8a3b13e02d3d04703f7253e18d2fb77d306"
+  },
+  "artifact_sha256": {
+    "engineoperations.h": "e708962b07df6b2d1102089377e02566ca0ff85887032d3e20c95b80a744bbc3",
+    "operationpolicy.h": "b7c59554e64bfaed9cc56e2bc4fa8e8d3ea922df7755ff8e0972aa61627530ec",
+    "operationruntime.inc": "5223df1e00e9e25f08bd95ca28ffd76449d2921783cab246188c6c5ef97e7699",
+    "operationlua.inc": "918ce9991eddf26dde69ef3d685f641444b1b8727bf38592b262b2d17bb1b6fd"
+  }
+}

@@ -496,7 +496,7 @@ class GuildRecruitmentLifecycleTest extends TestCase
         $this->actingAs($this->user);
         Livewire::test(AccountGuilds::class)->assertDontSee('Private officer review proposal');
         $this->assertSame(0, app(ListAccountGuildRecruitment::class)
-            ->page($this->user, GameCharacter::query()->whereKey($this->target->id)->get(), 1)->total());
+            ->getPage($this->user, GameCharacter::query()->whereKey($this->target->id)->get(), 1)->total());
     }
 
     private function membershipSnapshot(): void

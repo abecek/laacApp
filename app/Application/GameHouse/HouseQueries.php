@@ -4,26 +4,32 @@ declare(strict_types=1);
 
 namespace App\Application\GameHouse;
 
+use App\Application\GameHouse\Auctions\HouseAuctionLabels;
 use App\Models\GameHouse\GameHouse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Pagination\LengthAwarePaginator;
-use InvalidArgumentException;
 
 final readonly class HouseQueries
 {
-    public function __construct(private HouseConfiguration $configuration, private HousePrice $prices) {}
+    public function __construct(
+        private HouseConfiguration $configuration,
+        private HousePrice $prices,
+    ) {}
 
     /** Display native reference pricing separately from rent and future auction offers. */
-    public function purchasePrice(GameHouse $house): string
+    public function getPurchasePrice(GameHouse $house): string
     {
-        return $this->prices->label($house);
+        return $this->prices->getLabel($house);
     }
 
     /** @return Builder<GameHouse> */
-    public function current(): Builder
+    public function getCurrentQuery(): Builder
     {
-        return GameHouse::query()->where($this->configuration->scope())->whereNull('source_missing_at');
+        return GameHouse::query()
+            ->with('activeAuction')
+            ->where($this->configuration->getScope())
+            ->whereNull('source_missing_at');
     }
 
     /**
@@ -33,10 +39,16 @@ final readonly class HouseQueries
      *
      * @throws QueryException If the local read model cannot be queried.
      */
-    public function page(string $search, string $town, string $type, string $state, string $sort,
-        int $perPage, int $page): LengthAwarePaginator
-    {
-        $query = $this->current();
+    public function getPage(
+        string $search,
+        string $town,
+        string $type,
+        string $state,
+        string $sort,
+        int $perPage,
+        int $page,
+    ): LengthAwarePaginator {
+        $query = $this->getCurrentQuery();
         $search = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_substr(trim($search), 0, 64));
         if ($search !== '') {
             $query->whereRaw("name LIKE ? ESCAPE '!'", ['%'.$search.'%']);
@@ -48,9 +60,15 @@ final readonly class HouseQueries
             $query->whereRaw('COALESCE(source_type, local_type) = ?', [$type]);
         }
         match ($state) {
-            'free' => $query->whereNull('owner_id')->where('native_bid_end', 0),
+            'free' => $query->whereNull('owner_id')
+                ->where('native_bid_end', 0)
+                ->whereDoesntHave('activeAuction'),
             'owned' => $query->whereNotNull('owner_id'),
-            'auction' => $query->whereNull('owner_id')->where('native_bid_end', '>', now()->timestamp),
+            'auction' => $query->whereNull('owner_id')
+                ->where(function (Builder $auctions): void {
+                    $auctions->where('native_bid_end', '>', now()->timestamp)
+                        ->orWhereHas('activeAuction');
+                }),
             default => null,
         };
         [$column, $direction] = match ($sort) {
@@ -72,37 +90,71 @@ final readonly class HouseQueries
     }
 
     /**
+     * Apply inclusive admin size bounds; malformed values fail closed rather than silently dropping the filter.
+     *
+     * @param  Builder<GameHouse>  $query
+     * @return Builder<GameHouse>
+     */
+    public function inSizeRange(Builder $query, mixed $minimum, mixed $maximum): Builder
+    {
+        foreach (['>=' => $minimum, '<=' => $maximum] as $operator => $bound) {
+            if ($bound === null || $bound === '') {
+                continue;
+            }
+            $number = is_int($bound) || is_string($bound)
+                ? filter_var($bound, FILTER_VALIDATE_INT,
+                    ['options' => ['min_range' => 0, 'max_range' => 4_294_967_295]]) : false;
+            if ($number === false) {
+                return $query->whereRaw('1 = 0');
+            }
+            $query->where('game_houses.size', $operator, $number);
+        }
+
+        return $query;
+    }
+
+    /**
      * Current source towns only; duplicate display names do not merge different IDs.
      *
      * @return array<string, string>
      *
      * @throws QueryException If the local catalog cannot be read.
      */
-    public function towns(): array
+    public function getTowns(): array
     {
         $towns = [];
-        foreach ($this->current()->select('town_id', 'town_name')->distinct()->orderBy('town_id')->get() as $house) {
-            $towns[$house->town_id] = $this->town($house);
+        $houses = $this->getCurrentQuery()
+            ->select('town_id', 'town_name')
+            ->distinct()
+            ->orderBy('town_id')
+            ->get();
+        foreach ($houses as $house) {
+            $towns[$house->town_id] = $this->getTown($house);
         }
 
         return $towns;
     }
 
-    public function town(GameHouse $house): string
+    public function getTown(GameHouse $house): string
     {
-        return $house->town_name ?? $this->configuration->townName($house->town_id)
+        return $house->town_name ?? $this->configuration->getTownName($house->town_id)
             ?? __('Town #:id', ['id' => $house->town_id]);
     }
 
-    public function type(GameHouse $house): string
+    public function getType(GameHouse $house): string
     {
         return ($house->source_type ?? $house->local_type) === 'guild_house' ? __('Guild house') : __('House');
     }
 
-    public function state(GameHouse $house): string
+    /** @SuppressWarnings("PHPMD.StaticAccess") Pure presentation mapper. */
+    public function getState(GameHouse $house): string
     {
         if ($house->owner_id !== null) {
             return __('Occupied');
+        }
+        if ($house->activeAuction !== null) {
+            return $house->activeAuction->state === 'open' ? __('Open auction')
+                : __(HouseAuctionLabels::state($house->activeAuction->state));
         }
 
         if ($house->native_bid_end > 0) {
@@ -119,20 +171,6 @@ final readonly class HouseQueries
      */
     private function orderByPrice(Builder $query, string $direction): void
     {
-        try {
-            $rate = $this->configuration->mode() === 'read' ? $this->configuration->nativePricePerSqm() : null;
-        } catch (InvalidArgumentException) {
-            return;
-        }
-        if ($rate === null) {
-            return;
-        }
-
-        // A shared positive rate preserves area order; zero makes all valid prices equal. Avoid SQL overflow.
-        $maximumSize = $rate > 0 ? intdiv(PHP_INT_MAX, $rate) : PHP_INT_MAX;
-        $value = $rate === 0 ? '0' : 'size';
-        $expression = "CASE WHEN size > 0 AND size <= ? THEN $value ELSE NULL END";
-        $query->orderByRaw("($expression) IS NULL", [$maximumSize])
-            ->orderByRaw("$expression $direction", [$maximumSize]);
+        $this->prices->sort($query, $direction);
     }
 }

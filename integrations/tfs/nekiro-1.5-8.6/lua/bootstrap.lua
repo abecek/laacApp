@@ -35,6 +35,7 @@ local modules = {
     'guild_wars.lua',
     'war_notifications.lua',
     'account_runtime.lua',
+    'house_auctions.lua',
 }
 
 for _, filename in ipairs(modules) do

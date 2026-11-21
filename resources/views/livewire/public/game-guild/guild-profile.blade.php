@@ -53,6 +53,15 @@
             </div>
         </dl>
         <p class="mt-3 whitespace-pre-line text-sm wrap-anywhere text-stone-300">{{ $guild->description }}</p>
+        @if ($houses->isNotEmpty())
+            <div class="mt-4 border-t border-stone-700 pt-3 text-sm">
+                <h3 class="font-semibold text-stone-300">{{ __('Guild houses') }}</h3>
+                @foreach ($houses as $house)
+                    <a class="mt-2 block text-amber-200 hover:text-amber-100"
+                        href="{{ public_route('houses.show', ['houseId' => $house->id]) }}">{{ $house->name }}</a>
+                @endforeach
+            </div>
+        @endif
     </header>
     <section class="min-w-0 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">

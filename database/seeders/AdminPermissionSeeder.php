@@ -34,6 +34,8 @@ class AdminPermissionSeeder extends Seeder
     private function permissions(): array
     {
         return [
+            ['key' => AdminPermissionKey::GameHouseAuctionsManage->value, 'name' => 'Manage house auctions',
+                'description' => 'Cancel eligible house auctions with an audited reason and source-confirmed refunds.'],
             ['key' => AdminPermissionKey::GameHousesView->value, 'name' => 'View game houses',
                 'description' => 'Inspect house catalogs and source observations.'],
             ['key' => AdminPermissionKey::GameHousesManage->value, 'name' => 'Manage house metadata',

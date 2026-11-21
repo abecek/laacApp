@@ -5,8 +5,9 @@
 The Nekiro profile implements `houses.read.snapshot` through a replaceable `TfsHouseReaderInterface` adapter.
 It reads the native `houses` table and optional `towns` names, without XML, map access, Lua or the bank extension.
 Ownership IDs are character GUIDs for this profile; the application contract also permits guild ownership and an
-optional representative for future profiles. No house-purchase capability is advertised. See
-[Houses](../../../docs/houses.md) for publication, local classification and write-mode limitations.
+optional representative for future profiles. The reader optionally imports native acquisition/guild evidence.
+House purchase capabilities come from the separately installed [native extension and Lua handler](../../../integrations/tfs/patches/house-auctions/README.md),
+not from merely enabling the snapshot reader. See [Houses](../../../docs/houses.md) for mode/installation rules.
 
 ## Character deletion
 

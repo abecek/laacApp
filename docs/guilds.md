@@ -27,7 +27,9 @@ This ordering is an approximation, not a reconstructed TFS join history.
 
 My Account recruitment entries show creation and decision timestamps in UTC (or the admission-request timestamp
 while processing). Completed accepted/cancelled/rejected/expired records remain visible after invitation expiry,
-ordered by latest local activity and paginated ten per page. Pending invitations still respect their expiry.
+ordered by latest local activity and paginated five per page. Guild tiles and native invitations on My Account
+also use five entries per page, each with an independent paginator and the public theme's controls.
+Pending invitations still respect their expiry.
 The officer recruitment listing also shows each application/invitation's creation date and time in UTC.
 
 My Account guild cards list the account's own participating characters beside each avatar. The alphabetical list is
@@ -181,8 +183,9 @@ whose individual current TFS membership/rank permits invitations to this guild. 
 selected character; owning a leader on the same account does not give other characters leadership privileges.
 My Account displays the invitation message as escaped plain text and **Invited by** with the selected character's
 observed nickname. Member proposals are not shown to recipients until an officer approves them.
-My Account recruitment requests show 10 entries per page, newest first. Pagination controls appear when more than
-10 matching entries exist and use a separate page parameter from native game invitations, also paginated by 10.
+My Account recruitment requests show 5 entries per page, newest first. Pagination controls appear when more than
+5 matching entries exist and use a separate page parameter from native game invitations and guild tiles,
+also paginated by 5. All three use the public theme pagination controls.
 
 Recipient cancellation automatically attributes **Cancelled by** to the invited character after checking ownership.
 Guild-side invitation cancellation opens a **Cancel as** character-selection modal; only currently authorized owned

@@ -31,7 +31,7 @@
                     {{ $previousLabel }}
                 </span>
             @else
-                <button type="button" wire:click="previousPage('{{ $paginator->getPageName() }}')" x-on:click="{{ $scrollIntoViewJsSnippet }}" wire:loading.attr="disabled" class="inline-flex h-9 items-center rounded border border-stone-700 px-3 text-sm font-medium text-stone-200 transition hover:border-amber-400 hover:text-amber-300 disabled:cursor-wait disabled:opacity-60">
+                <button type="button" wire:click="previousPage('{{ $paginator->getPageName() }}')" x-on:click="{{ $scrollIntoViewJsSnippet }}" wire:loading.attr="disabled" wire:target="previousPage,nextPage,gotoPage" class="inline-flex h-9 items-center rounded border border-stone-700 px-3 text-sm font-medium text-stone-200 transition hover:border-amber-400 hover:text-amber-300 disabled:cursor-wait disabled:opacity-60">
                     {{ $previousLabel }}
                 </button>
             @endif
@@ -51,7 +51,7 @@
                                     {{ $page }}
                                 </span>
                             @else
-                                <button type="button" wire:click="gotoPage({{ $page }}, '{{ $paginator->getPageName() }}')" x-on:click="{{ $scrollIntoViewJsSnippet }}" wire:loading.attr="disabled" class="inline-flex h-9 min-w-9 items-center justify-center rounded border border-stone-700 px-2 text-sm font-medium text-stone-300 transition hover:border-amber-400 hover:text-amber-300 disabled:cursor-wait disabled:opacity-60" aria-label="{{ __('Go to page :page', ['page' => $page]) }}">
+                                <button type="button" wire:click="gotoPage({{ $page }}, '{{ $paginator->getPageName() }}')" x-on:click="{{ $scrollIntoViewJsSnippet }}" wire:loading.attr="disabled" wire:target="previousPage,nextPage,gotoPage" class="inline-flex h-9 min-w-9 items-center justify-center rounded border border-stone-700 px-2 text-sm font-medium text-stone-300 transition hover:border-amber-400 hover:text-amber-300 disabled:cursor-wait disabled:opacity-60" aria-label="{{ __('Go to page :page', ['page' => $page]) }}">
                                     {{ $page }}
                                 </button>
                             @endif
@@ -61,7 +61,7 @@
             </div>
 
             @if ($paginator->hasMorePages())
-                <button type="button" wire:click="nextPage('{{ $paginator->getPageName() }}')" x-on:click="{{ $scrollIntoViewJsSnippet }}" wire:loading.attr="disabled" class="inline-flex h-9 items-center rounded border border-stone-700 px-3 text-sm font-medium text-stone-200 transition hover:border-amber-400 hover:text-amber-300 disabled:cursor-wait disabled:opacity-60">
+                <button type="button" wire:click="nextPage('{{ $paginator->getPageName() }}')" x-on:click="{{ $scrollIntoViewJsSnippet }}" wire:loading.attr="disabled" wire:target="previousPage,nextPage,gotoPage" class="inline-flex h-9 items-center rounded border border-stone-700 px-3 text-sm font-medium text-stone-200 transition hover:border-amber-400 hover:text-amber-300 disabled:cursor-wait disabled:opacity-60">
                     {{ $nextLabel }}
                 </button>
             @else

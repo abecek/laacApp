@@ -19,7 +19,7 @@ class HousePriceTest extends TestCase
         ?int $expected,
     ): void {
         config()->set(['game-houses.mode' => 'read', 'game-houses.native_price_per_sqm' => $rate]);
-        $this->assertSame($expected, app(HousePrice::class)->amount(new GameHouse(['size' => $area])));
+        $this->assertSame($expected, app(HousePrice::class)->getAmount(new GameHouse(['size' => $area])));
     }
 
     public static function referencePrices(): array
@@ -34,9 +34,9 @@ class HousePriceTest extends TestCase
     {
         config()->set(['game-houses.mode' => 'read', 'game-houses.native_price_per_sqm' => $rate]);
         $house = new GameHouse(['size' => 59]);
-        $this->assertSame('Unavailable', app(HousePrice::class)->label($house));
+        $this->assertSame('Unavailable', app(HousePrice::class)->getLabel($house));
         $this->expectException(InvalidArgumentException::class);
-        app(HousePrice::class)->amount($house);
+        app(HousePrice::class)->getAmount($house);
     }
 
     public static function invalidRates(): array
@@ -48,8 +48,8 @@ class HousePriceTest extends TestCase
     {
         config()->set(['game-houses.mode' => 'read', 'game-houses.native_price_per_sqm' => 1]);
         $house = new GameHouse(['size' => PHP_INT_MAX]);
-        $this->assertSame('9,223,372,036,854,775,807 gold', app(HousePrice::class)->label($house));
+        $this->assertSame('9,223,372,036,854,775,807 gold', app(HousePrice::class)->getLabel($house));
         config()->set('game-houses.mode', 'read_write');
-        $this->assertNull(app(HousePrice::class)->amount($house));
+        $this->assertNull(app(HousePrice::class)->getAmount($house));
     }
 }

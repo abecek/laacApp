@@ -26,6 +26,22 @@ function Engine.getOperationResult(requestId)
     return Game.getOperationResult(requestId)
 end
 
+-- A deliberately invalid, empty request probes handler registration before any DB/player mutation is possible.
+function Engine.isHouseAuctionAvailable()
+    if not Engine.isDurableOperationAvailable() then
+        return false
+    end
+
+    for _, operation in ipairs({ 'house.reserve.v1', 'house.release.v1', 'house.purchase.v1' }) do
+        local result = Engine.executeOperation('laac_house_capability_probe', operation, {})
+        if type(result) ~= 'table' or result.state ~= 'error' or result.code ~= 'invalid_payload' then
+            return false
+        end
+    end
+
+    return true
+end
+
 function Engine.query(sql)
     return db.query(sql)
 end

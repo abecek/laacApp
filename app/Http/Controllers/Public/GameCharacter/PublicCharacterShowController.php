@@ -34,7 +34,7 @@ final class PublicCharacterShowController extends PublicThemeController
 
         return $this->renderThemePage($themeViews, 'characters.show', [
             'character' => $character,
-            'ownedHouses' => $houseOwnership->character($character->name),
+            'ownedHouses' => $houseOwnership->getCharacterHouses($character->name),
             'sexLabel' => $presentation->sexLabel($character->sexKey),
             'vocationLabel' => $presentation->vocationLabel($character->vocationName),
             'lastLoginLabel' => $presentation->lastLoginLabel($character->lastLoginAt),

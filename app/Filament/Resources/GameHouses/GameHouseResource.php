@@ -16,11 +16,13 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
@@ -50,7 +52,7 @@ final class GameHouseResource extends Resource
     /** @return Builder<GameHouse> */
     public static function getEloquentQuery(): Builder
     {
-        return GameHouse::query()->where(app(HouseConfiguration::class)->scope());
+        return GameHouse::query()->where(app(HouseConfiguration::class)->getScope());
     }
 
     public static function table(Table $table): Table
@@ -59,9 +61,9 @@ final class GameHouseResource extends Resource
             TextColumn::make('name')->searchable()->sortable(),
             TextColumn::make('external_id')->label('TFS house ID'),
             TextColumn::make('town_name')->label('Town')->state(
-                fn (GameHouse $record): string => app(HouseQueries::class)->town($record)),
+                fn (GameHouse $record): string => app(HouseQueries::class)->getTown($record)),
             TextColumn::make('local_type')->label('Type')->state(
-                fn (GameHouse $record): string => app(HouseQueries::class)->type($record)),
+                fn (GameHouse $record): string => app(HouseQueries::class)->getType($record)),
             TextColumn::make('owner_kind')->label('Owner type'),
             TextColumn::make('owner_id')->label('TFS owner ID')->placeholder('—'),
             TextColumn::make('size')->numeric()->sortable(),
@@ -70,9 +72,22 @@ final class GameHouseResource extends Resource
             TextColumn::make('source_missing_at')->dateTime('Y-m-d H:i')->timezone('UTC')
                 ->label('Source missing (UTC)'),
         ])->filters([
-            SelectFilter::make('town_id')->label('Town')->options(fn (): array => app(HouseQueries::class)->towns()),
+            SelectFilter::make('town_id')->label('Town')->options(fn (): array => app(HouseQueries::class)->getTowns()),
             SelectFilter::make('local_type')->label('Local type')->options(['house' => 'House',
                 'guild_house' => 'Guild house']),
+            Filter::make('size')->label('Size (sqm)')->schema([
+                TextInput::make('minimum')->label('Size from (sqm)')->numeric()->integer()
+                    ->minValue(0)->maxValue(4_294_967_295),
+                TextInput::make('maximum')->label('Size to (sqm)')->numeric()->integer()
+                    ->minValue(0)->maxValue(4_294_967_295),
+            ])->query(fn (Builder $query, array $data): Builder => app(HouseQueries::class)
+                ->inSizeRange($query, $data['minimum'] ?? null, $data['maximum'] ?? null))
+                ->indicateUsing(fn (array $data): array => array_filter([
+                    is_scalar($data['minimum'] ?? null) && $data['minimum'] !== ''
+                        ? 'Size from: '.$data['minimum'].' sqm' : null,
+                    is_scalar($data['maximum'] ?? null) && $data['maximum'] !== ''
+                        ? 'Size to: '.$data['maximum'].' sqm' : null,
+                ])),
             TernaryFilter::make('owner_id')->label('Occupied')->nullable(),
             TernaryFilter::make('source_missing_at')->label('Missing from source')->nullable(),
         ])->recordActions([ViewAction::make(), EditAction::make()])->defaultSort('name')->paginated([25, 50, 100]);
@@ -92,9 +107,9 @@ final class GameHouseResource extends Resource
         return $schema->components([Section::make('House')->schema([
             TextEntry::make('name'), TextEntry::make('external_id')->label('TFS house ID'),
             TextEntry::make('town_name')->label('Town')->state(
-                fn (GameHouse $record): string => app(HouseQueries::class)->town($record)),
+                fn (GameHouse $record): string => app(HouseQueries::class)->getTown($record)),
             TextEntry::make('local_type')->label('Type')->state(
-                fn (GameHouse $record): string => app(HouseQueries::class)->type($record)),
+                fn (GameHouse $record): string => app(HouseQueries::class)->getType($record)),
             TextEntry::make('owner_kind'), TextEntry::make('owner_id')->placeholder('—'),
             TextEntry::make('size'), TextEntry::make('beds'), TextEntry::make('rent'),
             TextEntry::make('observed_at')->dateTime('Y-m-d H:i')->timezone('UTC')->label('Last sync (UTC)'),

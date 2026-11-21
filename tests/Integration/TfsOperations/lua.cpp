@@ -5,6 +5,10 @@
 #include <memory>
 #include <vector>
 
+#ifndef ADAPTER_MAX_FIELDS
+#define ADAPTER_MAX_FIELDS 16
+#endif
+
 constexpr int LUA_TNIL = 0;
 constexpr int LUA_TNUMBER = 3;
 constexpr int LUA_TSTRING = 4;
@@ -104,6 +108,22 @@ int main()
     assert(LuaScriptInterface::luaGameExecuteOperation(&state) == 1);
     assert(response(state, "state") == "applied");
     assert(EngineOperations::received.payload.at("amount") == "9223372036854775807");
+    for (const size_t count : {16, 17, 20, 32, 33}) {
+        payload = table();
+        EngineOperations::received = {};
+        for (size_t index = 0; index < count; ++index) {
+            payload.table->emplace_back(string("field" + std::to_string(index)), string("1"));
+        }
+        state.stack = {string("capacity-test"), string("test.operation.v1"), payload};
+        LuaScriptInterface::luaGameExecuteOperation(&state);
+        if (count <= ADAPTER_MAX_FIELDS) {
+            assert(response(state, "state") == "applied");
+            assert(EngineOperations::received.payload.size() == count);
+        } else {
+            assert(response(state, "code") == "invalid_payload");
+            assert(EngineOperations::received.payload.empty());
+        }
+    }
     state.stack = {string("id"), string("bank.reserve.v1"), Value{LUA_TNUMBER, "1", nullptr}};
     LuaScriptInterface::luaGameExecuteOperation(&state);
     assert(response(state, "code") == "invalid_arguments");

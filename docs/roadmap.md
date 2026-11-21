@@ -201,16 +201,24 @@ target TFS 1.4.2, Nekiro 1.5 downgrade, and TFS 1.6; no new driver profile or
 house-auction capability is enabled. See [engine operations](engine-operations.md) for installation, recovery rules,
 limits and required full-build/live validation.
 
-### 10.2.8 — Houses Foundation, Catalog & Primary Auctions (in progress)
+### 10.2.8 — Houses Foundation & Read-Only Catalog (implemented)
 
 Read-only Nekiro catalog synchronization, public catalog/details, account/character ownership links and audited
-admin classification are implemented. Primary auctions, financial orchestration and durable runtime ownership
-settlement are not yet delivered; `read_write` does not enable purchases. See [current Houses behavior and remaining
-work](houses.md). No XML import is required; the native database supplies catalog metadata.
+admin classification are implemented. No XML import is required; the native database supplies catalog metadata.
+Primary auctions and durable runtime settlement are the explicitly separated completion stage below.
 
-- Driver-owned snapshots with dry runs, configurable scheduling and failure-safe missing-source handling.
-  Public catalog/details, town/type/status filters, sorting, configurable pagination and responsive layouts;
-  character, My Account and guild-profile links; admin listing, details and local-metadata editing.
+Snapshots support dry runs, independent scheduling and failure-safe missing-source handling. The public UI includes
+catalog/details, town/type/status filters, price/size/rent sorting and pagination; account and character ownership
+links use the local publication. Admin classification is preserved across synchronization and audited.
+
+### 10.2.8.1 — Primary House Auctions & Runtime Settlement (implemented; operator activation required)
+
+This stage completes the original 10.2.8 purchase scope. It is not player resale (10.2.9) or rent/repossessions
+(10.2.10). Source-confirmed reserve/increase/refund/purchase handlers, native ownership settlement, scheduled
+recovery, bidding/account/admin UI and capability gating are implemented. Activation requires the matching native
+house patch, financial SQL, Lua handler and exclusive market handoff. See the [implementation plan](milestone-10-2-8-1-plan.md),
+[installation](../integrations/tfs/patches/house-auctions/README.md) and [Houses behavior](houses.md).
+
 - Separate public-module visibility from synchronization. In `read` mode, TFS owns all gameplay operations;
   hide write UI and reject backend writes. In `read_write` mode, LAAC manages supported operations through the
   bridge. Guard mode changes while funds or operations remain unsettled.
@@ -258,7 +266,7 @@ work](houses.md). No XML import is required; the native database supplies catalo
 - Add payment/recovery CTAs, notifications, billing history and admin diagnostics. Rescue eligibility ends at the
   auction deadline even during downtime; source-confirmed settlement and retry-safe money handling remain required.
 
-All three Houses milestones include authorization, concurrency/downtime/retry tests, mobile UX and maintained
+All Houses stages include authorization, concurrency/downtime/retry tests, mobile UX and maintained
 configuration/integration documentation. Read mode never runs LAAC rent collection or repossession.
 Custom guild rank-definition management is deferred with low priority; it is not a prerequisite for these milestones.
 
@@ -370,3 +378,23 @@ backup restore procedures, and the operational cost of running the service.
 
 Research starting point:
 [Amazon S3 alternatives](https://www.digitalocean.com/resources/articles/amazon-s3-alternatives).
+
+## Technical Debt TODO — Context-specific ViewModels
+
+Coordinate presentation helpers under each owning context's `App\Application\<Context>\ViewModels` namespace.
+This is a refactor task without a scheduled milestone; keep existing classes in place until their callers/tests can
+be migrated together. Candidates found in the current code:
+
+- `GameHouse\Auctions\HouseAuctionLabels` — auction, hold, refusal and bid-history display labels.
+- `GameGuild\GuildSettingsLabels` — recruitment settings and invitation-permission display labels.
+- `GameGuild\GuildRecruitmentLabels` — recruitment kind/status display labels.
+- `GameGuild\War\GuildWarLabels` — war mode/status/result display labels.
+- `GameCharacter\PublicCharacterPresentation` — public character display formatting.
+- `GameHouse\HousePrice` — extract only formatted-price presentation into a ViewModel; retain monetary computation
+  and SQL price sorting in dedicated application/query services.
+- `GameHouse\HouseQueries` — separate town/type/status/price presentation from scoped queries and pagination.
+- `GameHouse\ReadHouseOwnership` — consider an owner-name/link ViewModel while keeping ownership/privacy queries
+  in the application reader.
+
+Do not move authorization, database access, exact-price arithmetic or side effects into ViewModels. Preserve English
+presentation labels with PL/BR translations, driver scope, privacy and existing public/admin behavior.

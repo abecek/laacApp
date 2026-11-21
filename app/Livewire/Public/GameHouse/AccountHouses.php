@@ -24,6 +24,6 @@ final class AccountHouses extends Component
         abort_unless($user instanceof User && $user->email_verified_at !== null
             && $user->status === PublicUserStatus::Active, 403);
 
-        return view('livewire.public.game-house.account-houses', ['houses' => $ownership->account($user)]);
+        return view('livewire.public.game-house.account-houses', ['houses' => $ownership->getAccountHouses($user)]);
     }
 }

@@ -65,7 +65,7 @@ class GameBanOperationResource extends Resource
                 ->url(fn (GameAccountBanOperation $record): ?string => $record->bridge_operation_id !== null
                     && GameBridgeOperationResource::canViewAny()
                     ? GameBridgeOperationResource::getUrl('index',
-                        ['tableSearch' => $record->bridge_operation_id]) : null),
+                        ['search' => $record->bridge_operation_id]) : null),
             ReasonColumn::make('change_reason'),
             TextColumn::make('before_expires_at')->label('Previous expiry (UTC)')->placeholder('None')
                 ->formatStateUsing(fn (int $state): string => $state === 0

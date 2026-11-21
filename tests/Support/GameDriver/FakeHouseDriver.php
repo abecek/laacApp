@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Support\GameDriver;
 
+use App\Application\GameBridge\Contracts\GameBridgeProviderInterface;
+use App\Application\GameBridge\Contracts\GameBridgeTransportInterface;
 use App\Application\GameHouse\Contracts\GameHouseReaderInterface;
 use App\Application\GameHouse\Data\HouseSnapshotData;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
@@ -12,11 +14,18 @@ use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameDriverDescriptor;
 use RuntimeException;
 
-final class FakeHouseDriver implements GameDriverInterface, GameHouseReaderInterface
+final class FakeHouseDriver implements GameBridgeProviderInterface, GameDriverInterface, GameHouseReaderInterface
 {
+    public ?FakeGameBridgeTransport $bridge = null;
+
     public HouseSnapshotData $snapshot;
 
     public bool $fail = false;
+
+    public function bridgeTransport(): GameBridgeTransportInterface
+    {
+        return $this->bridge ??= new FakeGameBridgeTransport;
+    }
 
     public function descriptor(): GameDriverDescriptor
     {

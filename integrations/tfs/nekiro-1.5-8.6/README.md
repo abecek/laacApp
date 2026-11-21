@@ -92,7 +92,27 @@ delivery; SELECT on status. They do not need EXECUTE on the procedure, UPDATE on
 LAAC's other account/character features still require their separate existing source privileges. Prefer separate
 runtime and engine accounts; never publish their passwords in these files.
 
+### Optional financial schema for primary house auctions
+
+Read-only catalogs do not need these tables. For `read_write`, install native patches 002 and 003 as described in
+the [house extension guide](../patches/house-auctions/README.md). Copy
+`integrations/tfs/patches/engine-operations/001_engine_operations.sql` and
+`integrations/tfs/patches/house-auctions/001_house_auctions.sql` into the same `data/laac-bridge/sql/` directory.
+With TFS stopped, install the complete financial schema into the game database:
+
+```bash
+cd data/laac-bridge/sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 001_engine_operations.sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 001_house_auctions.sql
+```
+
+These are native extension installers, not replacements for bridge `001_bridge.sql` or the sequence above.
+
 ## 2. Install the Lua files
+
+For LAAC-managed house auctions, also complete the [house native/SQL installation and exclusive market handoff](../patches/house-auctions/README.md).
+The generic bridge SQL sequence remains unchanged; financial extension tables have separate installers.
+Read-only house catalogs require none of these housing write prerequisites.
 
 Inside your TFS directory create `data/laac-bridge/`. Copy:
 
@@ -103,6 +123,7 @@ Inside your TFS directory create `data/laac-bridge/`. Copy:
 | `../lua/notifications.lua` | `data/laac-bridge/notifications.lua` |
 | `../lua/workload.lua` | `data/laac-bridge/workload.lua` |
 | `lua/engine.lua` | `data/laac-bridge/engine.lua` |
+| `lua/house_auctions.lua` | `data/laac-bridge/house_auctions.lua` |
 | `lua/guild_messages.lua` | `data/laac-bridge/guild_messages.lua` |
 | `lua/guild_notifications.lua` | `data/laac-bridge/guild_notifications.lua` |
 | `lua/guild_activity.lua` | `data/laac-bridge/guild_activity.lua` |

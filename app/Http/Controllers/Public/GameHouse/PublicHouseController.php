@@ -19,7 +19,7 @@ final class PublicHouseController extends PublicThemeController
 {
     public function index(ResolveThemeView $themes, HouseConfiguration $configuration): View
     {
-        abort_unless($configuration->enabled(), 404);
+        abort_unless($configuration->isEnabled(), 404);
 
         return $this->renderThemePage($themes, 'houses.index');
     }
@@ -31,15 +31,25 @@ final class PublicHouseController extends PublicThemeController
      * @throws QueryException If the local publication cannot be read.
      * @throws InvalidArgumentException If the configured freshness bound is invalid.
      */
-    public function show(int $houseId, Request $request, ResolveThemeView $themes, HouseConfiguration $configuration,
-        HouseQueries $queries, ReadHouseOwnership $ownership): View
-    {
-        abort_unless($configuration->enabled(), 404);
-        $house = $queries->current()->findOrFail($houseId);
+    public function show(
+        int $houseId,
+        Request $request,
+        ResolveThemeView $themes,
+        HouseConfiguration $configuration,
+        HouseQueries $queries,
+        ReadHouseOwnership $ownership,
+    ): View {
+        abort_unless($configuration->isEnabled(), 404);
+        $house = $queries->getCurrentQuery()->findOrFail($houseId);
 
-        return $this->renderThemePage($themes, 'houses.show', ['house' => $house, 'presentation' => $queries,
-            'owner' => $ownership->publicOwner($house),
-            'stale' => $house->observed_at->lt(now()->subSeconds($configuration->number('stale_after_seconds'))),
-            'backUrl' => $this->backUrl($request, public_route('houses.index'))]);
+        $staleAfterSeconds = $configuration->getIntegerConfigValue('stale_after_seconds');
+
+        return $this->renderThemePage($themes, 'houses.show', [
+            'house' => $house,
+            'presentation' => $queries,
+            'owner' => $ownership->getPublicOwner($house),
+            'stale' => $house->observed_at->lt(now()->subSeconds($staleAfterSeconds)),
+            'backUrl' => $this->backUrl($request, public_route('houses.index')),
+        ]);
     }
 }

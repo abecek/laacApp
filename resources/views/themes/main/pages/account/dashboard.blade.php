@@ -129,6 +129,7 @@
     @include('themes.main.partials.account.game-account-summary')
     @if (config('game-houses.enabled'))
         <livewire:public.game-house.account-houses />
+        <livewire:public.game-house.account-house-bids />
     @endif
     <livewire:public.account.character-image-form />
     @if (config('game-guilds.enabled'))

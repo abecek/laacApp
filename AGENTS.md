@@ -28,6 +28,11 @@ This repository contains a Laravel + Livewire + Filament Account Maker / Web Por
   concession; keep context subdirectory names aligned with `app/Application` so the pairing stays obvious.
 - `app/Support` contains shared infrastructure-neutral utilities only.
 - Keep Eloquent models focused on persistence concerns such as relationships, casts, scopes, and simple accessors.
+- Put new presentation-only ViewModels and label/formatting helpers under the owning context's `ViewModels`
+  namespace (for example `App\Application\GameHouse\ViewModels`); never use one global cross-domain mapper.
+  ViewModels may shape existing data for display, but must not own persistence queries, authorization, monetary
+  calculations, transactions or business side effects. Split mixed classes before moving their presentation part.
+  Existing presentation helpers are tracked for a coordinated refactor; do not relocate isolated classes ad hoc.
 - Store non-secret application configuration in the app database in future milestones; credentials and secrets must remain in `.env`.
 - Every HTTP request should have a `correlationId` available through the correlation context. Do not confuse it with the OS process ID.
 
@@ -82,6 +87,16 @@ between engines. Do not modify or deploy these reference engines without a scope
 - Blade/templates may exceed 120 characters only as a justified readability exception, not as a default.
 - Do not use cryptic variable names.
 - Use clear camelCase variable and method names.
+- Name application-owned getters `get...`, setters `set...`, and boolean predicates `is...`.
+  Typed configuration accessors use `getIntegerConfigValue` / `getBooleanConfigValue`; a semantic boolean getter
+  uses `isEnabled`, `isOutbidMailEnabled`, etc. Use intent-revealing verbs for calculations (`calculate...`),
+  validation (`assert...` / `validate...`) and commands; a method is not a getter merely because it returns data.
+  Preserve framework/driver-interface method names and Eloquent relationship conventions such as `character()`.
+- When a signature spans multiple lines, put each parameter on its own line, with the closing parenthesis on a
+  separate line and a trailing comma. Use multi-line promoted constructors for multiple dependencies.
+- Format non-trivial query chains one operation per line. Give nested subqueries descriptive local variables
+  instead of embedding several builders in one expression. In multi-line arrays, put each key/value on its own line.
+  Keep notification text, links and other compound expressions readable through named locals, within 120 characters.
 - Code comments and technical documentation must be written in English.
 - Map enum/protocol codes to English presentation labels in feature-specific mappers before translation.
   Do not use raw storage codes as JSON translation keys or combine unrelated domains in a global label mapper.

@@ -49,7 +49,7 @@ final class HouseCatalog extends Component
     public function mount(HouseConfiguration $configuration): void
     {
         if (! request()->has('per_page')) {
-            $this->perPage = $configuration->number('per_page', 100);
+            $this->perPage = $configuration->getIntegerConfigValue('per_page', 100);
         }
         $this->searchDraft = $this->search;
         $this->townDraft = $this->town;
@@ -108,11 +108,20 @@ final class HouseCatalog extends Component
     /** @throws QueryException If the local house catalog is unavailable. */
     public function render(HouseConfiguration $configuration, HouseQueries $queries): View
     {
-        abort_unless($configuration->enabled(), 404);
+        abort_unless($configuration->isEnabled(), 404);
 
         return view('livewire.public.game-house.house-catalog', [
-            'houses' => $queries->page($this->search, $this->town, $this->type, $this->state, $this->sort,
-                $this->perPage, $this->getPage()), 'towns' => $queries->towns(), 'presentation' => $queries,
+            'houses' => $queries->getPage(
+                $this->search,
+                $this->town,
+                $this->type,
+                $this->state,
+                $this->sort,
+                $this->perPage,
+                $this->getPage(),
+            ),
+            'towns' => $queries->getTowns(),
+            'presentation' => $queries,
         ]);
     }
 }

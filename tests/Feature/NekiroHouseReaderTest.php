@@ -60,4 +60,27 @@ class NekiroHouseReaderTest extends TestCase
         $this->expectException(RuntimeException::class);
         app(NekiroHouseReader::class)->read(DB::connection('app'), 1);
     }
+
+    public function test_optional_native_purchase_evidence_tracks_prices_but_not_a_stale_current_owner(): void
+    {
+        Schema::connection('app')->create('engine_house_owners', function (Blueprint $table): void {
+            $table->integer('house_id');
+            $table->integer('player_id');
+            $table->integer('guild_id');
+            $table->unsignedBigInteger('primary_price');
+            $table->unsignedBigInteger('acquisition_price');
+        });
+        DB::connection('app')->table('engine_house_owners')->insert(['house_id' => 1, 'player_id' => 42,
+            'guild_id' => 7, 'primary_price' => 100, 'acquisition_price' => 200]);
+        $reader = app(NekiroHouseReader::class);
+        $row = $reader->read(DB::connection('app'), 10)->houses[0];
+        $this->assertSame(100, $row['first_purchase_price']);
+        $this->assertSame(200, $row['acquisition_price']);
+        $this->assertSame('7', $row['guild_external_id']);
+        DB::connection('app')->table('houses')->update(['owner' => 99]);
+        $row = $reader->read(DB::connection('app'), 10)->houses[0];
+        $this->assertSame(100, $row['first_purchase_price']);
+        $this->assertNull($row['acquisition_price']);
+        $this->assertNull($row['guild_external_id']);
+    }
 }

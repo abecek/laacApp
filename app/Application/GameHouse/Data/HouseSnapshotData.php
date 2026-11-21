@@ -12,7 +12,8 @@ final readonly class HouseSnapshotData
      * @param list<array{external_id: string, name: string, town_id: string, town_name: string|null,
      *     size: int, beds: int, rent: int, owner_kind: string, owner_id: string|null,
      *     representative_id: string|null, source_type: string|null, native_bid: int,
-     *     native_bid_end: int, paid_until: int, warnings: int}> $houses
+     *     native_bid_end: int, paid_until: int, warnings: int, first_purchase_price?: int|null,
+     *     acquisition_price?: int|null, guild_external_id?: string|null}> $houses
      */
     public function __construct(public array $houses) {}
 }

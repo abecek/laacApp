@@ -20,6 +20,7 @@ use App\Application\GameGuild\FinalizeGuildRuntimeRefresh;
 use App\Application\GameGuild\War\Contracts\GuildWarStakeHandlerInterface;
 use App\Application\GameGuild\War\FinalizeGuildWarCommand;
 use App\Application\GameGuild\War\NoGuildWarStakes;
+use App\Application\GameHouse\Auctions\FinalizeHouseAuctionCommand;
 use App\Infrastructure\GameDriver\DatabaseGameCharacterProjectionWriter;
 use App\Infrastructure\GameDriver\DatabaseGameOnlineProjectionWriter;
 use Illuminate\Support\ServiceProvider;
@@ -52,6 +53,9 @@ class GameDriverServiceProvider extends ServiceProvider
      */
     public function boot(GameBridgeConsumers $consumers): void
     {
+        foreach (['reserve', 'release', 'purchase'] as $action) {
+            $consumers->register('house.'.$action.'.v1', FinalizeHouseAuctionCommand::class);
+        }
         $consumers->register('guild.war.start.v1', FinalizeGuildWarCommand::class);
         $consumers->register('guild.war.end.v1', FinalizeGuildWarCommand::class);
         $consumers->register('bridge.ping.v1', FinalizeGameBridgePing::class);

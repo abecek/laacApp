@@ -21,6 +21,11 @@ return {
     -- Enabled by default; install 006_account_runtime.sql before loading these handlers.
     allow_ban_management = true,
     allow_character_kick = true,
+    -- Native patch 003 and its SQL are required; capabilities are never advertised without both.
+    allow_house_auctions = true,
+    -- Operator acknowledgement: disable competing buy/sell/leave and custom auction writers first (house guide).
+    -- False still permits refunds, but never advertises reserve/purchase. Read mode requires no changes.
+    house_market_exclusive = true,
     -- Optional safety scan: kick online accounts banned by SQL/other writers that did not disconnect them.
     -- Per-character SQL runs synchronously in Lua; enabling this can load the TFS DB and stall the engine.
     -- Independent of LAAC's DB ban sync and explicit bridge ban/kick commands. Not controlled by LAAC .env.

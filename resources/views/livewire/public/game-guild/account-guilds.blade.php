@@ -1,6 +1,6 @@
 @inject('recruitmentLabels', 'App\Application\GameGuild\GuildRecruitmentLabels')
 
-<section wire:poll.10s.visible class="min-w-0 space-y-4 rounded-lg border border-stone-700 bg-stone-950/30 p-4">
+<section id="account-guilds" wire:poll.10s.visible class="min-w-0 space-y-4 rounded-lg border border-stone-700 bg-stone-950/30 p-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-lg font-semibold text-stone-100">{{ __('Guilds') }}</h2>
     </div>
@@ -13,7 +13,7 @@
                 </a>
                 <div class="flex min-w-0 items-start gap-3">
                     <x-guild.avatar :$guild />
-                    <ul class="max-h-32 min-w-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pr-2 text-sm"
+                    <ul class="theme-scrollbar max-h-32 min-w-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pr-2 text-sm"
                         tabindex="0" aria-label="{{ __('My characters') }}">
                         @foreach ($guildCharacters[$guild->external_id] ?? [] as $character)
                             <li class="flex min-w-0 items-center gap-2">
@@ -38,6 +38,7 @@
             <li class="text-stone-400">{{ __('Your characters do not belong to a guild.') }}</li>
         @endforelse
     </ul>
+    {{ $guilds->onEachSide(1)->links('themes.main.pagination.livewire', ['scrollTo' => '#account-guilds']) }}
     @if (config('game-guilds.creation_enabled'))
         <div class="flex justify-end">
             @if ($creationUnavailableReason !== null)
@@ -74,7 +75,7 @@
                     :character="$characters[$invite->character_id] ?? null" /></li>
             @endforeach
         </ul>
-        {{ $sourceInvites->onEachSide(1)->links() }}
+        {{ $sourceInvites->onEachSide(1)->links('themes.main.pagination.livewire', ['scrollTo' => '#account-guilds']) }}
     @endif
     @if ($requests->isNotEmpty())
         <h3 class="text-sm font-semibold text-stone-200">{{ __('Recruitment requests') }}</h3>
@@ -136,6 +137,6 @@
                 </li>
             @endforeach
         </ul>
-        {{ $requests->onEachSide(1)->links() }}
+        {{ $requests->onEachSide(1)->links('themes.main.pagination.livewire', ['scrollTo' => '#account-guilds']) }}
     @endif
 </section>

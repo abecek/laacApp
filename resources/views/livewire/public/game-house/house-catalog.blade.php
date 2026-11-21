@@ -40,7 +40,7 @@
             </div>
         </div>
     </form>
-    <section aria-labelledby="house-results-heading" class="min-w-0 rounded-lg border border-stone-700 bg-stone-900/40">
+    <section id="house-results" aria-labelledby="house-results-heading" class="min-w-0 rounded-lg border border-stone-700 bg-stone-900/40">
         <div data-house-listing-toolbar class="flex min-w-0 flex-col gap-4 border-b border-stone-700 p-4 @lg:flex-row @lg:items-end @lg:justify-between">
             <h2 id="house-results-heading" class="font-semibold text-stone-100">
                 {{ __('Houses') }}
@@ -83,10 +83,10 @@
                 @forelse ($houses as $house)
                     <tr wire:key="house-{{ $house->id }}" class="even:bg-stone-800/40">
                         <td class="min-w-40 px-4 py-3 font-semibold text-amber-200"><a class="hover:text-amber-100" href="{{ public_route('houses.show', ['houseId' => $house->id]) }}">{{ $house->name }}</a></td>
-                        <td class="px-4 py-3">{{ $presentation->town($house) }}</td>
-                        <td class="px-4 py-3">{{ $presentation->state($house) }}</td>
+                        <td class="px-4 py-3">{{ $presentation->getTown($house) }}</td>
+                        <td class="px-4 py-3">{{ $presentation->getState($house) }}</td>
                         <td class="px-4 py-3 whitespace-nowrap tabular-nums">{{ number_format($house->size) }} sqm</td>
-                        <td class="px-4 py-3 whitespace-nowrap tabular-nums">{{ $presentation->purchasePrice($house) }}</td>
+                        <td class="px-4 py-3 whitespace-nowrap tabular-nums">{{ $presentation->getPurchasePrice($house) }}</td>
                         <td class="px-4 py-3 whitespace-nowrap tabular-nums">{{ number_format($house->rent) }} {{ __('gold') }}</td>
                     </tr>
                 @empty
@@ -96,7 +96,9 @@
         </table>
         </div>
         @if ($houses->hasPages())
-            <div class="border-t border-stone-700 p-4">{{ $houses->onEachSide(1)->links() }}</div>
+            <div class="p-4">
+                {{ $houses->onEachSide(1)->links('themes.main.pagination.livewire', ['scrollTo' => '#house-results']) }}
+            </div>
         @endif
     </section>
 </div>

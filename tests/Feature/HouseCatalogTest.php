@@ -135,16 +135,16 @@ class HouseCatalogTest extends TestCase
                 'native_bid_end' => now()->timestamp + 100])]);
         $this->artisan('game:sync:houses')->assertSuccessful();
         $queries = app(HouseQueries::class);
-        $this->assertSame(3, $queries->page('', '', '', '', 'size_desc', 25, 1)->total());
-        $this->assertSame(1, $queries->page('', '', '', 'free', 'name', 25, 1)->total());
-        $this->assertSame(1, $queries->page('', '', '', 'auction', 'name', 25, 1)->total());
-        $this->assertSame(1, $queries->page('', '2', '', 'owned', 'name', 25, 1)->total());
-        $this->assertSame(0, $queries->page('%', '', '', '', 'name', 25, 1)->total());
-        $this->assertSame(0, $queries->page("' OR 1=1 --", '', '', '', 'name', 25, 1)->total());
+        $this->assertSame(3, $queries->getPage('', '', '', '', 'size_desc', 25, 1)->total());
+        $this->assertSame(1, $queries->getPage('', '', '', 'free', 'name', 25, 1)->total());
+        $this->assertSame(1, $queries->getPage('', '', '', 'auction', 'name', 25, 1)->total());
+        $this->assertSame(1, $queries->getPage('', '2', '', 'owned', 'name', 25, 1)->total());
+        $this->assertSame(0, $queries->getPage('%', '', '', '', 'name', 25, 1)->total());
+        $this->assertSame(0, $queries->getPage("' OR 1=1 --", '', '', '', 'name', 25, 1)->total());
         Livewire::test(HouseCatalog::class)->set('perPage', 1)->call('applyFilters')
             ->assertSee('Auction home')->assertDontSee('Harbour View');
         config()->set('game-driver.profile', 'other');
-        $this->assertSame(0, app(HouseQueries::class)->current()->count());
+        $this->assertSame(0, app(HouseQueries::class)->getCurrentQuery()->count());
     }
 
     public function test_native_type_wins_over_local_classification_and_fallback_town_name_is_escaped(): void
@@ -154,7 +154,7 @@ class HouseCatalogTest extends TestCase
         $this->artisan('game:sync:houses')->assertSuccessful();
         config()->set('game-houses.town_names.1', '<script>Town</script>');
         $house = GameHouse::query()->sole();
-        $this->assertSame('Guild house', app(HouseQueries::class)->type($house));
+        $this->assertSame('Guild house', app(HouseQueries::class)->getType($house));
         $this->get('/houses/'.$house->id)->assertOk()->assertSee('&lt;script&gt;Town&lt;/script&gt;', false)
             ->assertDontSee('<script>Town</script>', false);
     }
@@ -175,7 +175,7 @@ class HouseCatalogTest extends TestCase
     {
         config()->set('game-houses.mode', 'read-write');
         $this->expectException(InvalidArgumentException::class);
-        app(HouseConfiguration::class)->mode();
+        app(HouseConfiguration::class)->getMode();
     }
 
     public function test_listing_toolbar_updates_immediately_resets_pagination_and_keeps_draft_filters_separate(): void
@@ -264,14 +264,14 @@ class HouseCatalogTest extends TestCase
         $this->artisan('game:sync:houses')->assertSuccessful();
         $queries = app(HouseQueries::class);
         $this->assertSame(['Small', 'Large', 'Unknown'],
-            $queries->page('', '', '', '', 'price_asc', 25, 1)->pluck('name')->all());
+            $queries->getPage('', '', '', '', 'price_asc', 25, 1)->pluck('name')->all());
         $this->assertSame(['Large', 'Small', 'Unknown'],
-            $queries->page('', '', '', '', 'price_desc', 25, 1)->pluck('name')->all());
+            $queries->getPage('', '', '', '', 'price_desc', 25, 1)->pluck('name')->all());
         Livewire::test(HouseCatalog::class)->set('perPage', 1)->set('sort', 'price_asc')
             ->assertHasNoErrors()->assertSee('Small')->assertDontSee('Large');
         foreach ([0, null, 'invalid'] as $rate) {
             config()->set('game-houses.native_price_per_sqm', $rate);
-            $names = $queries->page('', '', '', '', 'price_desc', 25, 1)->pluck('name')->all();
+            $names = $queries->getPage('', '', '', '', 'price_desc', 25, 1)->pluck('name')->all();
             $this->assertSame($rate === 0 ? ['Large', 'Small', 'Unknown'] : ['Large', 'Unknown', 'Small'], $names);
         }
     }
@@ -281,26 +281,26 @@ class HouseCatalogTest extends TestCase
         $this->driver->snapshot = new HouseSnapshotData([$this->house(['owner_id' => '42'])]);
         $this->artisan('game:sync:houses')->assertSuccessful();
         $user = User::factory()->create();
-        $user->gameAccountLinks()->create([...app(HouseConfiguration::class)->scope(),
+        $user->gameAccountLinks()->create([...app(HouseConfiguration::class)->getScope(),
             'external_account_id' => '100', 'status' => 'active']);
-        $character = GameCharacter::query()->create([...app(HouseConfiguration::class)->scope(),
+        $character = GameCharacter::query()->create([...app(HouseConfiguration::class)->getScope(),
             'external_character_id' => '42', 'external_account_id' => '100', 'name' => 'House Owner',
             'name_normalized' => 'house owner', 'level' => 30, 'experience' => '4200', 'vocation_key' => '4',
             'vocation_name' => 'Knight', 'sex_key' => 'male', 'visible' => true, 'public_visible' => true,
             'privileged' => false]);
         $ownership = app(ReadHouseOwnership::class);
         $house = GameHouse::query()->sole();
-        $this->assertSame('House Owner', $ownership->publicOwner($house)['name']);
-        $this->assertCount(1, $ownership->account($user));
-        $this->assertCount(0, $ownership->account(User::factory()->create()));
+        $this->assertSame('House Owner', $ownership->getPublicOwner($house)['name']);
+        $this->assertCount(1, $ownership->getAccountHouses($user));
+        $this->assertCount(0, $ownership->getAccountHouses(User::factory()->create()));
         $this->actingAs($user);
         Livewire::test(AccountHouses::class)->assertSee('Harbour View');
         $character->forceFill(['public_visible' => false])->save();
-        $this->assertNull($ownership->publicOwner($house));
+        $this->assertNull($ownership->getPublicOwner($house));
         $this->get('/houses/'.$house->id)->assertOk()->assertDontSee('House Owner');
-        $this->assertCount(1, $ownership->account($user));
+        $this->assertCount(1, $ownership->getAccountHouses($user));
         $user->gameAccountLinks()->update(['status' => 'disabled']);
-        $this->assertCount(0, $ownership->account($user));
+        $this->assertCount(0, $ownership->getAccountHouses($user));
     }
 
     public function test_expired_native_auction_is_not_presented_as_a_free_house(): void
@@ -309,8 +309,26 @@ class HouseCatalogTest extends TestCase
         $this->artisan('game:sync:houses')->assertSuccessful();
         $house = GameHouse::query()->sole();
         $queries = app(HouseQueries::class);
-        $this->assertSame('Awaiting auction settlement', $queries->state($house));
-        $this->assertSame(0, $queries->page('', '', '', 'free', 'name', 25, 1)->total());
+        $this->assertSame('Awaiting auction settlement', $queries->getState($house));
+        $this->assertSame(0, $queries->getPage('', '', '', 'free', 'name', 25, 1)->total());
+    }
+
+    public function test_pagination_uses_public_theme_and_keeps_navigation_scoped_to_results(): void
+    {
+        $this->driver->snapshot = new HouseSnapshotData([
+            $this->house(['name' => 'First house']),
+            $this->house(['external_id' => '2', 'name' => 'Second house']),
+        ]);
+        $this->artisan('game:sync:houses')->assertSuccessful();
+
+        Livewire::test(HouseCatalog::class)->set('perPage', 1)
+            ->assertSee('border-amber-400 bg-amber-400', false)
+            ->assertSee('#house-results', false)
+            ->assertDontSee('bg-white', false)
+            ->assertSee('First house')->assertDontSee('Second house')
+            ->call('nextPage')->assertSet('paginators.page', 2)
+            ->assertSee('Second house')->assertDontSee('First house')
+            ->call('previousPage')->assertSet('paginators.page', 1);
     }
 
     /** @return array<string, mixed> */

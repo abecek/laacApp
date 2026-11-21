@@ -11,8 +11,49 @@
 5. Disable `GAME_HOUSES_ENABLED`: routes and navigation disappear, while explicitly scheduled source reads continue.
 6. Simulate a source failure or excessive snapshot in tests: previous rows remain published. A complete successful
    snapshot may mark missing rows; an incomplete or failed read must not.
-7. Leave native TFS housing commands/rent enabled. LAAC auctions and ownership writes are not yet delivered;
-   setting `GAME_HOUSES_MODE=read_write` must not expose a bid form or move money. System Status explains this gap.
+7. In read mode leave native TFS housing commands/rent enabled. No bid form or portal money movement is available.
+
+## Primary house auctions
+
+Install the [house native extension and exclusive market handoff](../integrations/tfs/patches/house-auctions/README.md)
+before selecting read_write. Use test accounts and houses, not live customer funds.
+
+1. In System Status run **Check house auction runtime**. An old/missing native API, missing SQL, disabled exclusive
+   market acknowledgement or stale heartbeat must refuse a new bid without creating an auction/financial intent.
+2. Bid on a free house with an eligible verified account. Confirm the bank reservation first, then the open auction
+   and its deadline. Repeat with the bidder online and offline. Existing native auctions cannot be acquired.
+3. With a second account, outbid the first. Confirm its reserved funds are returned once. Increase your own leading
+   bid using the same character: only the difference is charged. Another character on that account cannot self-outbid.
+   My Account must mark the old bid as outbid, separately from pending/confirmed refund. With outbid mail enabled,
+   Scheduler and the queue worker send one notification after confirmation of the higher bid, not on submission.
+   Replay reconciliation/dispatch; no second normal delivery occurs. Failed higher bids and self-increases send none.
+   Disable `GAME_HOUSES_OUTBID_MAIL_ENABLED`; UI history still shows outbid status, but new emails are not recorded.
+4. Exercise minimum level/premium, insufficient balance, a foreign character, ban/deletion and both character/account
+   ownership limits. An unconfirmed/leading bid occupies capacity; neither forged form fields nor changed JSON can
+   alter an auction's frozen conditions.
+5. Use a short test deadline or edit only a test auction's local deadline. After closure, no new bids are accepted.
+   Scheduler or `game:houses:process-auctions` must produce one confirmed purchase: escrow captured once, owner
+   updated in TFS DB/runtime and LAAC, including door/access behavior without relogging. Test online/offline winners.
+6. Stop TFS before a request, and after a queued request where possible. Restore it and repeat reconciliation.
+   Pending/unknown outcomes must not announce success, refund speculatively, create another debit or lose locks.
+7. Disable new portal bidding/pages while a refund/purchase is pending; leave the bridge and Scheduler running.
+   Existing funds/results must still reconcile. Never disable the Lua financial handler while funds are held.
+8. In **Users → House Auctions**, inspect bidder funds and operation history. Cancel an open auction with a reason:
+   refunds remain pending until source-confirmed. A pending source operation cannot be force-cancelled. Check ACL.
+9. Try character deletion while leading/reserving/refunding, and local house type edits during an active auction.
+   Both must be refused. Change source ownership of a test house externally: open auction cancels/refunds, while
+   an uncertain purchase must first be reconciled. No stale sync overwrites auction evidence.
+10. Check EN/PL/BR, mobile forms, live confirmation feedback, account pagination and catalogue auction/free filters.
+    Guild-house acquisition requires a current leader and displays its explicit association on the guild profile.
+    Guild succession/sale/billing is not part of this primary-auction acceptance.
+    My house bids is a bounded summary, not a paginated archive: at most 20 latest entries, subtle UTC submission/status
+    dates and `GAME_HOUSES_ACCOUNT_BIDS_VISIBLE_ROWS` complete cards before themed scrolling (default 5). Verify mobile
+    wrapping, scroll preservation and that a self-increase moves its entry to the top without deleting older records.
+    The house detail's private history lists actual own submissions/increases in the current auction (five per page),
+    with UTC dates, amounts and refusal reasons. Check Leading bid versus outbid and earlier self-increases;
+    rejected/pending increases must leave the previous confirmed bid leading. Check guest/other-account privacy,
+    polling on page two and that
+    completion or a new auction removes previous-round entries from this view without deleting the journal.
 
 ## Guild war agreements and runtime
 

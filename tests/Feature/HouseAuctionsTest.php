@@ -1,0 +1,742 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Application\GameBridge\ReconcileGameBridgeOperation;
+use App\Application\GameDriver\GameDriverRegistry;
+use App\Application\GameHouse\Auctions\AdvanceHouseAuctions;
+use App\Application\GameHouse\Auctions\CancelHouseAuction;
+use App\Application\GameHouse\Auctions\DeliverHouseOutbidMail;
+use App\Application\GameHouse\Auctions\HouseAuctionLabels;
+use App\Application\GameHouse\Auctions\HouseCharacterDeletionGuard;
+use App\Application\GameHouse\Auctions\ListAccountHouseBids;
+use App\Application\GameHouse\Auctions\PlaceHouseBid;
+use App\Application\GameHouse\Data\HouseSnapshotData;
+use App\Application\GameHouse\HouseQueries;
+use App\Application\GameHouse\Notifications\HouseOutbidNotification;
+use App\Domain\Auth\PublicUserStatus;
+use App\Domain\GameBridge\GameBridgeException;
+use App\Domain\GameHouse\HouseAuctionException;
+use App\Filament\Resources\GameBridgeOperations\GameBridgeOperationResource;
+use App\Filament\Resources\GameBridgeOperations\Pages\ListGameBridgeOperations;
+use App\Filament\Resources\HouseAuctions\HouseAuctionResource;
+use App\Filament\Resources\HouseAuctions\Pages\ListHouseAuctions;
+use App\Filament\Resources\HouseAuctions\Pages\ViewHouseAuction;
+use App\Filament\Resources\HouseAuctions\RelationManagers\ActionsRelationManager;
+use App\Filament\Resources\HouseAuctions\RelationManagers\HoldsRelationManager;
+use App\Jobs\GameHouse\SendHouseOutbidMail;
+use App\Livewire\Public\GameHouse\AccountHouseBids;
+use App\Livewire\Public\GameHouse\HouseAuctionPanel;
+use App\Models\AdminUser;
+use App\Models\Auth\AdminRole;
+use App\Models\GameBridge\GameBridgeOperation;
+use App\Models\GameDriver\GameCharacter;
+use App\Models\GameHouse\GameHouse;
+use App\Models\GameHouse\HouseAuction;
+use App\Models\GameHouse\HouseAuctionAction;
+use App\Models\GameHouse\HouseAuctionHold;
+use App\Models\GameHouse\HouseOutbidMail;
+use App\Models\User;
+use Filament\Facades\Filament;
+use Filament\Tables\Columns\TextColumn;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
+use Tests\Support\GameDriver\FakeGameBridgeTransport;
+use Tests\Support\GameDriver\FakeHouseDriver;
+use Tests\TestCase;
+
+class HouseAuctionsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private FakeGameBridgeTransport $bridge;
+
+    private GameHouse $house;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        config()->set(['game-driver.driver' => 'house-test', 'game-driver.profile' => 'test',
+            'game-bridge.enabled' => true, 'game-houses.mode' => 'read_write',
+            'game-houses.auctions.bid_increment' => 100, 'game-houses.outbid_mail_enabled' => true]);
+        $this->bridge = new FakeGameBridgeTransport;
+        $this->bridge->additionalOperations = ['house.reserve.v1', 'house.release.v1', 'house.purchase.v1'];
+        $driver = new FakeHouseDriver;
+        $driver->bridge = $this->bridge;
+        $driver->snapshot = new HouseSnapshotData([['external_id' => '42', 'name' => 'Auction House',
+            'town_id' => '99', 'town_name' => 'Town', 'size' => 10, 'beds' => 1, 'rent' => 100,
+            'owner_kind' => 'character', 'owner_id' => null, 'representative_id' => null, 'source_type' => null,
+            'native_bid' => 0, 'native_bid_end' => 0, 'paid_until' => 0, 'warnings' => 0]]);
+        app(GameDriverRegistry::class)->register('house-test', fn () => $driver);
+        $this->artisan('game:sync:houses')->assertSuccessful();
+        $this->house = GameHouse::query()->sole();
+    }
+
+    public function test_bid_waits_for_source_confirmation_and_records_one_immutable_command(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $command = $this->bid($user, $character, '10000');
+        $this->assertSame('awaiting_bid', HouseAuction::query()->sole()->state);
+        $this->assertSame('reserving', HouseAuctionHold::query()->sole()->state);
+        $this->assertNull($this->house->refresh()->owner_id);
+        app(ReconcileGameBridgeOperation::class)->run($command);
+        $this->assertDatabaseCount('game_bridge_operations', 1);
+        $this->confirm($command);
+        $auction = HouseAuction::query()->sole();
+        $this->assertSame('open', $auction->state);
+        $this->assertSame(10000, HouseAuctionHold::query()->sole()->amount);
+        $this->assertNotNull($auction->ends_at);
+        $this->assertNull($auction->pending_command_id);
+    }
+
+    public function test_outbid_refund_and_purchase_remain_recoverable_after_public_writes_are_disabled(): void
+    {
+        [$first, $firstCharacter] = $this->bidder('100');
+        [$second, $secondCharacter] = $this->bidder('200');
+        $this->confirm($this->bid($first, $firstCharacter, '10000'));
+        $this->confirm($this->bid($second, $secondCharacter, '10100'));
+        $this->assertSame('refund_pending', HouseAuctionHold::query()->oldest('id')->firstOrFail()->state);
+        config()->set(['game-houses.enabled' => false, 'game-houses.mode' => 'read']);
+        app(AdvanceHouseAuctions::class)->run();
+        $release = GameBridgeOperation::query()->where('operation', 'house.release.v1')->sole();
+        app(AdvanceHouseAuctions::class)->run();
+        $this->confirm($release);
+        $auction = HouseAuction::query()->sole();
+        $auction->update(['ends_at' => now()->subSecond()]);
+        app(AdvanceHouseAuctions::class)->run();
+        $purchase = GameBridgeOperation::query()->where('operation', 'house.purchase.v1')->sole();
+        $this->assertNull($this->house->refresh()->owner_id);
+        $this->confirm($purchase);
+        $this->assertSame($secondCharacter->external_character_id, $this->house->refresh()->owner_id);
+        $this->assertSame(10100, $this->house->acquisition_price);
+        $this->assertSame('settled', $auction->refresh()->state);
+        $this->assertNull($auction->active_house_id);
+        $this->assertDatabaseCount('house_auction_actions', 4);
+    }
+
+    public function test_rebid_explains_pending_refund_and_becomes_available_after_confirmation(): void
+    {
+        [$first, $firstCharacter] = $this->bidder('100');
+        [$second, $secondCharacter] = $this->bidder('200');
+        $this->confirm($this->bid($first, $firstCharacter, '10000'));
+        $this->confirm($this->bid($second, $secondCharacter, '10100'));
+        $this->actingAs($first);
+        Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id])
+            ->set('characterId', (string) $firstCharacter->id)->set('amount', '10200')->call('submit')
+            ->assertHasErrors('bid')
+            ->assertSee('Please wait for your previous bid to be refunded before bidding again.')
+            ->assertDontSee('The house ownership or active-bid limit has been reached.');
+        $this->assertDatabaseCount('house_auction_holds', 2);
+        $this->assertDatabaseCount('game_bridge_operations', 2);
+        app(AdvanceHouseAuctions::class)->run();
+        $this->confirm(GameBridgeOperation::query()->where('operation', 'house.release.v1')->sole());
+        $this->confirm($this->bid($first, $firstCharacter, '10200'));
+        $leading = HouseAuctionHold::query()->where('state', 'leading')->sole();
+        $this->assertSame($firstCharacter->id, $leading->character_id);
+    }
+
+    public function test_pending_refund_does_not_block_rebid_with_spare_capacity(): void
+    {
+        config()->set('game-houses.auctions.maximum_per_character', 2);
+        [$first, $firstCharacter] = $this->bidder('100');
+        [$second, $secondCharacter] = $this->bidder('200');
+        $this->confirm($this->bid($first, $firstCharacter, '10000'));
+        $this->confirm($this->bid($second, $secondCharacter, '10100'));
+        $this->confirm($this->bid($first, $firstCharacter, '10200'));
+        $this->assertSame(2, HouseAuctionHold::query()->where('state', 'refund_pending')->count());
+    }
+
+    public function test_own_bid_reuses_reservation_and_rejection_preserves_the_leading_bid(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $this->confirm($this->bid($user, $character, '10000'));
+        $firstId = HouseAuctionHold::query()->sole()->reservation_id;
+        $increase = $this->bid($user, $character, '10100');
+        $this->assertDatabaseCount('house_auction_holds', 1);
+        $this->assertSame($firstId, json_decode($increase->payload, true)['reservationId']);
+        $this->bridge->states[$increase->id] = 'rejected';
+        app(ReconcileGameBridgeOperation::class)->run($increase);
+        $this->assertSame(10000, HouseAuctionHold::query()->sole()->amount);
+        $this->assertSame('leading', HouseAuctionHold::query()->sole()->state);
+        $this->assertNull(HouseAuction::query()->sole()->pending_command_id);
+    }
+
+    public function test_unavailable_bridge_never_creates_a_financial_intent(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $this->bridge->stale = true;
+        try {
+            $this->bid($user, $character, '10000');
+            $this->fail('Stale heartbeat must reject bidding.');
+        } catch (GameBridgeException) {
+            $this->assertDatabaseCount('house_auction_holds', 0);
+            $this->assertDatabaseCount('house_auctions', 0);
+        }
+    }
+
+    public function test_pending_bid_blocks_races_and_character_switching_cannot_self_outbid(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $first = $this->bid($user, $character, '10000');
+        try {
+            $this->bid($user, $character, '10100');
+            $this->fail('Pending native reservation must serialize bidding.');
+        } catch (HouseAuctionException) {
+            $this->assertDatabaseCount('game_bridge_operations', 1);
+        }
+        $this->confirm($first);
+        $other = $character->replicate();
+        $other->external_character_id = '101';
+        $other->name = 'Another Character';
+        $other->name_normalized = 'another character';
+        $other->save();
+        $this->expectException(HouseAuctionException::class);
+        $this->bid($user, $other, '10100');
+    }
+
+    public function test_missing_financial_evidence_keeps_the_operation_locked_for_verification(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $command = $this->bid($user, $character, '10000');
+        $this->bridge->states[$command->id] = 'applied';
+        $this->bridge->resultCodes[$command->id] = 'completed';
+        app(ReconcileGameBridgeOperation::class)->run($command);
+        $this->assertNull($command->refresh()->finalized_at);
+        $this->assertSame($command->id, HouseAuction::query()->sole()->pending_command_id);
+        $this->assertSame('reserving', HouseAuctionHold::query()->sole()->state);
+    }
+
+    public function test_admin_auction_journal_links_to_existing_bridge_listing_and_both_tabs_render(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $command = $this->bid($user, $character, '10000');
+        $this->confirm($command);
+        $otherCommand = $this->bid($user, $character, '10100');
+        $this->admin();
+        $auction = HouseAuction::query()->sole();
+        $props = ['ownerRecord' => $auction, 'pageClass' => ViewHouseAuction::class];
+        $journal = Livewire::test(ActionsRelationManager::class, $props);
+        $journal->assertSuccessful();
+        $journal->assertCanSeeTableRecords(HouseAuctionAction::all())
+            ->assertSee(GameBridgeOperationResource::getUrl('index', ['search' => $command->id]), false);
+        Livewire::test(HoldsRelationManager::class, $props)
+            ->assertCanSeeTableRecords(HouseAuctionHold::all())->assertSuccessful();
+        $journal->call('$refresh')->assertSuccessful();
+        Livewire::withQueryParams(['search' => $command->id])->test(ListGameBridgeOperations::class)
+            ->assertSet('tableSearch', $command->id)->assertCountTableRecords(1)
+            ->assertCanSeeTableRecords([$command])->assertCanNotSeeTableRecords([$otherCommand]);
+    }
+
+    public function test_admin_copies_full_reservation_and_command_ids_despite_visual_truncation(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $command = $this->bid($user, $character, '10000');
+        $this->admin();
+        $auction = HouseAuction::query()->sole();
+        $props = ['ownerRecord' => $auction, 'pageClass' => ViewHouseAuction::class];
+        $holds = Livewire::test(HoldsRelationManager::class, $props);
+        $holds->assertSee('aria-label="Copy identifier"', false)->assertSee('clipboard.writeText(value)', false);
+        $hold = HouseAuctionHold::query()->sole();
+        $holdsComponent = $holds->instance();
+        $this->assertInstanceOf(HoldsRelationManager::class, $holdsComponent);
+        $reservation = $holdsComponent->getTable()->getColumn('reservation_id');
+        $this->assertInstanceOf(TextColumn::class, $reservation);
+        $reservation->record($hold);
+        $this->assertSame($hold->reservation_id, $reservation->getCopyableState($hold->reservation_id));
+        $this->assertNotSame($hold->reservation_id, $reservation->formatState($hold->reservation_id));
+        $journal = Livewire::test(ActionsRelationManager::class, $props);
+        $journal->assertSee('aria-label="Copy identifier"', false)->assertSee('clipboard.writeText(value)', false);
+        $journalComponent = $journal->instance();
+        $this->assertInstanceOf(ActionsRelationManager::class, $journalComponent);
+        $bridge = $journalComponent->getTable()->getColumn('bridge_operation_id');
+        $this->assertInstanceOf(TextColumn::class, $bridge);
+        $bridge->record(HouseAuctionAction::query()->sole());
+        $this->assertSame($command->id, $bridge->getCopyableState($command->id));
+        $this->assertNotSame($command->id, $bridge->formatState($command->id));
+    }
+
+    public function test_administrative_cancellation_is_audited_and_refunds_only_after_source_confirmation(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $this->confirm($this->bid($user, $character, '10000'));
+        $this->admin();
+        Livewire::test(ListHouseAuctions::class)->assertCanSeeTableRecords(HouseAuction::all());
+        $auction = HouseAuction::query()->sole();
+        $this->get(HouseAuctionResource::getUrl('view', ['record' => $auction->id]))->assertOk();
+        app(CancelHouseAuction::class)->cancel($auction->id, 'Map maintenance');
+        $this->assertSame('refunding', $auction->refresh()->state);
+        $this->assertDatabaseHas('house_auction_actions', ['kind' => 'cancel', 'reason' => 'Map maintenance']);
+        app(AdvanceHouseAuctions::class)->run();
+        $this->confirm(GameBridgeOperation::query()->where('operation', 'house.release.v1')->sole());
+        app(AdvanceHouseAuctions::class)->run();
+        $this->assertSame('cancelled', $auction->refresh()->state);
+        $this->assertNull($auction->active_house_id);
+    }
+
+    public function test_admin_cannot_cancel_an_unknown_source_effect_and_deletion_cannot_destroy_its_recipient(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $this->bid($user, $character, '10000');
+        $this->admin();
+        try {
+            app(CancelHouseAuction::class)->cancel(HouseAuction::query()->sole()->id, 'Must not invent a refund');
+            $this->fail('An unresolved source command must remain locked.');
+        } catch (HouseAuctionException) {
+            $this->assertDatabaseCount('house_auction_actions', 1);
+        }
+        $this->expectException(ValidationException::class);
+        app(HouseCharacterDeletionGuard::class)->assertAvailable($character);
+    }
+
+    public function test_losing_portal_eligibility_at_deadline_refunds_instead_of_purchasing(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $this->confirm($this->bid($user, $character, '10000'));
+        HouseAuction::query()->sole()->update(['ends_at' => now()->subSecond()]);
+        $user->update(['status' => PublicUserStatus::Banned]);
+        app(AdvanceHouseAuctions::class)->run();
+        $this->assertSame('refunding', HouseAuction::query()->sole()->state);
+        $this->assertFalse(GameBridgeOperation::query()->where('operation', 'house.purchase.v1')->exists());
+        app(AdvanceHouseAuctions::class)->run();
+        $this->assertTrue(GameBridgeOperation::query()->where('operation', 'house.release.v1')->exists());
+    }
+
+    public function test_capacity_is_reserved_by_leading_bids_and_unknown_money_keeps_its_slot(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $this->confirm($this->bid($user, $character, '10000'));
+        $other = $this->house->replicate();
+        $other->external_id = '43';
+        $other->name = 'Second home';
+        $other->save();
+        $this->expectException(HouseAuctionException::class);
+        app(PlaceHouseBid::class)->place($user, $other->id, $character->id, '10000');
+    }
+
+    public function test_write_price_ordering_uses_town_json_not_area_alone(): void
+    {
+        $this->house->update(['town_id' => '1', 'size' => 10]);
+        $other = $this->house->replicate();
+        $other->external_id = '43';
+        $other->town_id = '99';
+        $other->size = 12;
+        $other->save();
+        $query = app(HouseQueries::class);
+        $this->assertSame([$other->id, $this->house->id],
+            $query->getPage('', '', '', '', 'price_asc', 25, 1)->pluck('id')->all());
+        $this->assertSame([$this->house->id, $other->id],
+            $query->getPage('', '', '', '', 'price_desc', 25, 1)->pluck('id')->all());
+    }
+
+    public function test_active_auction_status_and_filter_are_not_overwritten_by_a_free_source_snapshot(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $this->confirm($this->bid($user, $character, '10000'));
+        $this->artisan('game:sync:houses')->assertSuccessful();
+        $query = app(HouseQueries::class);
+        $this->assertSame(0, $query->getPage('', '', '', 'free', 'name', 25, 1)->total());
+        $this->assertSame(1, $query->getPage('', '', '', 'auction', 'name', 25, 1)->total());
+        $this->assertSame('Open auction', $query->getState($query->getCurrentQuery()->sole()));
+    }
+
+    public function test_public_write_form_and_configuration_failure_are_safe_and_scoped(): void
+    {
+        [$user] = $this->bidder('100');
+        $this->actingAs($user)->get('/houses/'.$this->house->id)->assertOk()->assertSee('Place bid');
+        config()->set('game-houses.auctions.pricing_path', '/missing-house-auction-prices.json');
+        $this->get('/houses/'.$this->house->id)->assertOk()->assertDontSee('Place bid')
+            ->assertSee('House bidding is temporarily unavailable. Please contact support.');
+        config()->set('game-houses.mode', 'read');
+        $this->get('/houses/'.$this->house->id)->assertOk()->assertDontSee('Place bid');
+    }
+
+    public function test_rejected_bid_polling_keeps_the_form_and_scopes_button_loading_to_submission(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $this->actingAs($user);
+        $panel = Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id])
+            ->set('characterId', (string) $character->id)->set('amount', '10000')->call('submit');
+        $command = GameBridgeOperation::query()->sole();
+        $this->bridge->states[$command->id] = 'rejected';
+        $this->bridge->resultCodes[$command->id] = 'insufficient_funds';
+        $panel->call('refreshStatus')->assertSet('commandId', null)
+            ->assertSee('Your character has insufficient gold in the bank.')
+            ->assertSee('Place bid')->assertSee('wire:target="submit"', false)
+            ->assertSee('wire:poll.5s="refreshStatus"', false)
+            ->call('refreshStatus')->call('refreshStatus')
+            ->assertSet('characterId', (string) $character->id)->assertSet('amount', '10000')
+            ->assertSee('Your character has insufficient gold in the bank.')
+            ->assertSee('Place bid')->assertSee('wire:target="submit"', false);
+    }
+
+    public function test_unissued_refunds_survive_settlement_and_changed_source_house_metadata(): void
+    {
+        [$first, $firstCharacter] = $this->bidder('100');
+        [$second, $secondCharacter] = $this->bidder('200');
+        $this->confirm($this->bid($first, $firstCharacter, '10000'));
+        $this->confirm($this->bid($second, $secondCharacter, '10100'));
+        $auction = HouseAuction::query()->sole();
+        $auction->update(['active_house_id' => null, 'state' => 'settled']);
+        $this->house->update(['owner_id' => $secondCharacter->external_character_id, 'size' => 0]);
+        app(AdvanceHouseAuctions::class)->run();
+        $release = GameBridgeOperation::query()->where('operation', 'house.release.v1')->sole();
+        $this->assertSame('10', json_decode($release->payload, true)['houseSize']);
+        $this->confirm($release);
+        $this->assertSame('released', HouseAuctionHold::query()->oldest('id')->firstOrFail()->state);
+    }
+
+    public function test_bid_history_shows_requested_amount_and_premium_refusal_without_inventing_escrow(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $command = $this->bid($user, $character, '10000');
+        $this->actingAs($user);
+        Livewire::test(AccountHouseBids::class)->assertSee('Bid amount')->assertSee('10,000 gold')
+            ->assertSee('Awaiting bank confirmation');
+        $this->bridge->states[$command->id] = 'rejected';
+        $this->bridge->resultCodes[$command->id] = 'premium_required';
+        app(ReconcileGameBridgeOperation::class)->run($command);
+        $hold = HouseAuctionHold::query()->sole();
+        $this->assertSame(0, $hold->amount);
+        HouseAuctionAction::query()->create(['auction_id' => $hold->auction_id, 'hold_id' => $hold->id,
+            'kind' => 'cancel', 'amount' => 0, 'state' => 'applied']);
+        Livewire::test(AccountHouseBids::class)->assertSee('Bid amount')->assertSee('10,000 gold')
+            ->assertSee('Bid declined')->assertSee('Your character needs premium to bid on this house.')
+            ->assertSee('No funds were reserved.')->assertDontSee('>0 gold', false);
+        $this->actingAs(User::factory()->create());
+        Livewire::test(AccountHouseBids::class)->assertDontSee('Auction House')->assertDontSee('10,000 gold');
+    }
+
+    public function test_failed_increase_history_preserves_confirmed_amount_and_explains_latest_refusal(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $this->confirm($this->bid($user, $character, '10000'));
+        $command = $this->bid($user, $character, '10100');
+        $this->bridge->states[$command->id] = 'rejected';
+        $this->bridge->resultCodes[$command->id] = 'insufficient_funds';
+        app(ReconcileGameBridgeOperation::class)->run($command);
+        $this->actingAs($user);
+        Livewire::test(AccountHouseBids::class)->assertSee('Confirmed bid')->assertSee('10,000 gold')
+            ->assertSee('Leading bid')->assertSee('Last bid declined')->assertSee('10,100 gold')
+            ->assertSee('Your character has insufficient gold in the bank.')
+            ->assertDontSee('No funds were reserved.');
+    }
+
+    public function test_confirmed_outbid_records_one_mail_and_distinguishes_refund_status(): void
+    {
+        Notification::fake();
+        [$first, $firstCharacter] = $this->bidder('100');
+        [$second, $secondCharacter] = $this->bidder('200');
+        $this->confirm($this->bid($first, $firstCharacter, '10000'));
+        $command = $this->bid($second, $secondCharacter, '10100');
+        $this->assertDatabaseCount('house_outbid_mail_outbox', 0);
+        $this->confirm($command);
+        app(ReconcileGameBridgeOperation::class)->run($command);
+        $this->assertDatabaseCount('house_outbid_mail_outbox', 1);
+        Notification::assertNothingSent();
+        $this->actingAs($first);
+        Livewire::test(AccountHouseBids::class)->assertSee('Your bid was outbid.')
+            ->assertSee('Refund awaiting game confirmation')->assertDontSee('Refund confirmed');
+        Queue::fake();
+        $this->artisan('game:houses:dispatch-outbid-mail')->assertSuccessful();
+        Queue::assertPushed(SendHouseOutbidMail::class);
+        $mail = HouseOutbidMail::query()->sole();
+        $delivery = app(DeliverHouseOutbidMail::class);
+        $delivery->deliver($mail->id);
+        $delivery->deliver($mail->id);
+        Notification::assertSentToTimes($first, HouseOutbidNotification::class, 1);
+        Notification::assertNotSentTo($second, HouseOutbidNotification::class);
+        Notification::assertSentTo($first, HouseOutbidNotification::class,
+            function (HouseOutbidNotification $notification) use ($first): bool {
+                $message = $notification->toMail($first);
+                $text = implode(' ', $message->introLines);
+                $this->assertStringContainsString('Auction House', $text);
+                $this->assertStringContainsString('Bidder 100', $text);
+                $this->assertStringContainsString('10,000', $text);
+                $this->assertStringContainsString('10,100', $text);
+                $this->assertStringNotContainsString('Bidder 200', $text);
+                $this->assertSame(route('account.dashboard', ['section' => 'my-house-bids']).'#my-house-bids',
+                    $message->actionUrl);
+
+                return true;
+            });
+        app(AdvanceHouseAuctions::class)->run();
+        $this->confirm(GameBridgeOperation::query()->where('operation', 'house.release.v1')->sole());
+        Livewire::test(AccountHouseBids::class)->assertSee('Your bid was outbid.')->assertSee('Refund confirmed');
+    }
+
+    public function test_no_outbid_mail_for_failed_higher_bid_self_increase_or_disabled_notifications(): void
+    {
+        [$first, $firstCharacter] = $this->bidder('100');
+        [$second, $secondCharacter] = $this->bidder('200');
+        $this->confirm($this->bid($first, $firstCharacter, '10000'));
+        $failed = $this->bid($second, $secondCharacter, '10100');
+        $this->bridge->states[$failed->id] = 'rejected';
+        $this->bridge->resultCodes[$failed->id] = 'insufficient_funds';
+        app(ReconcileGameBridgeOperation::class)->run($failed);
+        $this->assertDatabaseCount('house_outbid_mail_outbox', 0);
+        $this->confirm($this->bid($first, $firstCharacter, '10100'));
+        $this->assertDatabaseCount('house_outbid_mail_outbox', 0);
+        config()->set('game-houses.outbid_mail_enabled', false);
+        $this->confirm($this->bid($second, $secondCharacter, '10200'));
+        $this->assertDatabaseCount('house_outbid_mail_outbox', 0);
+        $this->actingAs($first);
+        Livewire::test(AccountHouseBids::class)->assertSee('Your bid was outbid.');
+    }
+
+    #[DataProvider('invalidOutbidRecipients')]
+    public function test_outbid_delivery_discards_changed_recipient_or_disabled_mail(string $change): void
+    {
+        Notification::fake();
+        [$first, $firstCharacter] = $this->bidder('100');
+        [$second, $secondCharacter] = $this->bidder('200');
+        $this->confirm($this->bid($first, $firstCharacter, '10000'));
+        $this->confirm($this->bid($second, $secondCharacter, '10100'));
+        if ($change === 'email') {
+            $first->update(['email' => 'changed@example.test']);
+        } elseif ($change === 'link') {
+            $first->gameAccountLinks()->update(['external_account_id' => '999']);
+        } elseif ($change === 'character') {
+            $firstCharacter->update(['external_account_id' => '999']);
+        } else {
+            config()->set('game-houses.outbid_mail_enabled', false);
+        }
+        $mail = HouseOutbidMail::query()->sole();
+        app(DeliverHouseOutbidMail::class)->deliver($mail->id);
+        $this->assertNotNull($mail->refresh()->discarded_at);
+        Notification::assertNothingSent();
+    }
+
+    /** @return list<array{string}> */
+    public static function invalidOutbidRecipients(): array
+    {
+        return [['email'], ['link'], ['character'], ['disabled']];
+    }
+
+    public function test_delivery_failure_keeps_outbox_retryable_without_repeating_financial_actions(): void
+    {
+        [$first, $firstCharacter] = $this->bidder('100');
+        [$second, $secondCharacter] = $this->bidder('200');
+        $this->confirm($this->bid($first, $firstCharacter, '10000'));
+        $this->confirm($this->bid($second, $secondCharacter, '10100'));
+        Notification::shouldReceive('send')->once()->andThrow(new RuntimeException('Mail transport unavailable'));
+        $mail = HouseOutbidMail::query()->sole();
+        try {
+            app(DeliverHouseOutbidMail::class)->deliver($mail->id);
+            $this->fail('Delivery failure must propagate to the queue.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Mail transport unavailable', $exception->getMessage());
+        }
+        $this->assertNull($mail->refresh()->sent_at);
+        $this->assertDatabaseCount('house_auction_actions', 2);
+        Notification::fake();
+        app(DeliverHouseOutbidMail::class)->deliver($mail->id);
+        Notification::assertSentToTimes($first, HouseOutbidNotification::class, 1);
+        $this->assertDatabaseCount('house_auction_actions', 2);
+    }
+
+    public function test_account_bid_summary_limits_recent_entries_orders_increases_and_displays_utc_dates(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $this->confirm($this->bid($user, $character, '10000'));
+        $original = HouseAuctionHold::query()->sole();
+        for ($index = 1; $index <= 21; $index++) {
+            $hold = $original->replicate();
+            $hold->reservation_id = str_pad((string) $index, 26, '0', STR_PAD_LEFT);
+            $hold->save();
+            HouseAuctionAction::query()->create(['auction_id' => $hold->auction_id, 'hold_id' => $hold->id,
+                'kind' => 'reserve', 'amount' => 10000 + $index, 'state' => 'applied']);
+        }
+        config()->set('game-houses.account_bids_visible_rows', 2);
+        $reader = app(ListAccountHouseBids::class);
+        $summary = $reader->read($user);
+        $this->assertCount(20, $summary['holds']);
+        $this->assertSame(2, $summary['visibleBids']);
+        $this->assertFalse($summary['holds']->contains('id', $original->id));
+        $submittedAt = now()->utc()->subMinutes(5)->startOfMinute();
+        HouseAuctionAction::query()->create(['auction_id' => $original->auction_id, 'hold_id' => $original->id,
+            'kind' => 'reserve', 'amount' => 20000, 'state' => 'rejected', 'result_code' => 'insufficient_funds',
+            'created_at' => $submittedAt, 'updated_at' => $submittedAt]);
+        $this->assertSame($original->id, $reader->read($user)['holds']->first()->id);
+        $this->assertDatabaseCount('house_auction_holds', 22);
+        $this->actingAs($user);
+        Livewire::test(AccountHouseBids::class)->assertSee('boundedItemList(2)', false)
+            ->assertSee('id="my-house-bids"', false)->assertSee('scroll-mt-24', false)
+            ->assertSee('theme-scrollbar', false)->assertSee('overflow-y-auto', false)
+            ->assertSee('Bid placed (UTC)')->assertSee('Status updated (UTC)')
+            ->assertSee($submittedAt->format('Y-m-d H:i'))->assertDontSee('nextPage(', false)
+            ->assertViewHas('holds', fn ($holds) => $holds->count() === 20);
+    }
+
+    public function test_house_history_lists_own_submissions_and_increases_with_themed_pagination(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $this->confirm($this->bid($user, $character, '10000'));
+        for ($index = 1; $index <= 6; $index++) {
+            $this->confirm($this->bid($user, $character, (string) (10000 + $index * 100)));
+        }
+        $this->actingAs($user);
+        $panel = Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id]);
+        $panel->assertViewHas('bidHistory', fn ($history) => $history->count() === 5 && $history->total() === 7)
+            ->assertSee('My bids in this auction')->assertSee('10,600 gold')->assertSee('Leading bid')
+            ->assertSee('Replaced by your higher bid')->assertDontSee('Bid accepted')
+            ->assertSee('wire:target="previousPage,nextPage,gotoPage"', false)
+            ->assertSee('theme-scrollbar', false)->assertSee("nextPage('houseBidHistoryPage')", false);
+        $panel->call('nextPage', 'houseBidHistoryPage')
+            ->assertViewHas('bidHistory', fn ($history) => $history->currentPage() === 2 && $history->count() === 2)
+            ->assertSee('10,100 gold')->assertSee('10,000 gold')
+            ->assertViewHas('bidHistory', fn ($history) => $history->every(
+                fn ($attempt) => HouseAuctionLabels::bidAttempt($attempt, HouseAuction::query()->sole())
+                    === 'Replaced by your higher bid'));
+        $panel->call('refreshStatus')->assertSet('paginators.houseBidHistoryPage', 2);
+    }
+
+    public function test_house_history_is_private_and_does_not_follow_a_house_into_its_next_auction(): void
+    {
+        [$first, $firstCharacter] = $this->bidder('100');
+        [$second, $secondCharacter] = $this->bidder('200');
+        $this->confirm($this->bid($first, $firstCharacter, '12000'));
+        Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id])
+            ->assertViewHas('bidHistory', null)->assertDontSee('My bids in this auction');
+        $this->actingAs($second);
+        Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id])
+            ->assertViewHas('bidHistory', fn ($history) => $history->total() === 0)
+            ->assertSee('You have not submitted a bid in this auction.')->assertDontSee('Bidder 100');
+        $this->actingAs($first);
+        $panel = Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id]);
+        $panel->call('setPage', 2, 'houseBidHistoryPage');
+        HouseAuction::query()->sole()->update(['state' => 'settled', 'active_house_id' => null]);
+        $panel->call('refreshStatus')->assertViewHas('bidHistory', null)
+            ->assertDontSee('My bids in this auction');
+        $this->confirm($this->bid($second, $secondCharacter, '13000'));
+        $panel->call('refreshStatus')->assertSet('paginators.houseBidHistoryPage', 1)
+            ->assertViewHas('bidHistory', fn ($history) => $history->total() === 0);
+    }
+
+    public function test_active_auction_history_distinguishes_rejected_increases_from_accepted_bids(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $this->confirm($this->bid($user, $character, '10000'));
+        $command = $this->bid($user, $character, '10100');
+        $this->bridge->states[$command->id] = 'rejected';
+        $this->bridge->resultCodes[$command->id] = 'insufficient_funds';
+        app(ReconcileGameBridgeOperation::class)->run($command);
+        $this->actingAs($user);
+        Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id])
+            ->assertViewHas('bidHistory', fn ($history) => $history->total() === 2)
+            ->assertSee('10,100 gold')->assertSee('Bid declined')->assertSee('Leading bid')
+            ->assertDontSee('Replaced by your higher bid')->assertDontSee('Your bid was outbid.')
+            ->assertSee('Your character has insufficient gold in the bank.');
+    }
+
+    public function test_history_marks_displaced_bid_outbid_and_earlier_self_increase_superseded(): void
+    {
+        [$first, $firstCharacter] = $this->bidder('100');
+        [$second, $secondCharacter] = $this->bidder('200');
+        $this->confirm($this->bid($first, $firstCharacter, '10000'));
+        $this->confirm($this->bid($first, $firstCharacter, '10100'));
+        $this->confirm($this->bid($second, $secondCharacter, '10200'));
+        $auction = HouseAuction::query()->sole();
+        $this->actingAs($first);
+        Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id])
+            ->assertSee('Your bid was outbid.')->assertSee('Replaced by your higher bid')
+            ->assertDontSee('Bid accepted')
+            ->assertViewHas('bidHistory', fn ($history) => $history->map(
+                fn ($attempt) => HouseAuctionLabels::bidAttempt($attempt, $auction))->all()
+                    === ['Your bid was outbid.', 'Replaced by your higher bid']);
+        $this->actingAs($second);
+        Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id])
+            ->assertSee('Leading bid')->assertDontSee('Your bid was outbid.')
+            ->assertDontSee('Replaced by your higher bid');
+    }
+
+    public function test_pending_increase_does_not_replace_the_confirmed_leading_submission(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $this->confirm($this->bid($user, $character, '10000'));
+        $this->bid($user, $character, '10100');
+        $auction = HouseAuction::query()->sole();
+        $this->actingAs($user);
+        Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id])
+            ->assertViewHas('bidHistory', fn ($history) => $history->map(
+                fn ($attempt) => HouseAuctionLabels::bidAttempt($attempt, $auction))->all()
+                    === ['Awaiting bank confirmation', 'Leading bid'])
+            ->assertDontSee('Replaced by your higher bid')->assertDontSee('Your bid was outbid.');
+    }
+
+    public function test_feedback_distinguishes_pending_success_and_refusal_without_stale_success_styling(): void
+    {
+        [$user, $character] = $this->bidder('100');
+        $this->actingAs($user);
+        $panel = Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id]);
+        $panel->set('characterId', (string) $character->id)->set('amount', '10000')->call('submit')
+            ->assertSet('feedbackType', 'info')->assertSee('data-feedback-type="info"', false)
+            ->assertSee('border-sky-700', false);
+        $this->confirm(GameBridgeOperation::query()->sole());
+        $panel->call('refreshStatus')->assertSet('feedbackType', 'success')
+            ->assertSee('Your bid has been accepted.')->assertSee('data-feedback-type="success"', false)
+            ->assertSee('border-emerald-700', false);
+        $panel->set('amount', '10100')->call('submit')->assertSet('feedbackType', 'info')
+            ->assertSee('data-feedback-type="info"', false)->assertDontSee('data-feedback-type="success"', false);
+        $command = GameBridgeOperation::query()->latest('id')->firstOrFail();
+        $this->bridge->states[$command->id] = 'rejected';
+        $this->bridge->resultCodes[$command->id] = 'insufficient_funds';
+        $panel->call('refreshStatus')->assertSet('feedbackType', 'error')
+            ->assertSee('Your character has insufficient gold in the bank.')
+            ->assertSee('data-feedback-type="error"', false)->assertSee('border-red-700', false);
+    }
+
+    public function test_outbid_section_hint_survives_the_guest_login_redirect(): void
+    {
+        $target = route('account.dashboard', ['section' => 'my-house-bids']);
+        $this->get($target)->assertRedirect(public_route('login.show', ['redirect' => $target]));
+    }
+
+    private function admin(): void
+    {
+        $admin = AdminUser::factory()->create();
+        $role = AdminRole::query()->create(['key' => 'super_admin', 'name' => 'Super Admin']);
+        $admin->roles()->attach($role);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($admin, 'admin');
+    }
+
+    /** @return array{User, GameCharacter} */
+    private function bidder(string $externalId): array
+    {
+        $user = User::factory()->create();
+        $scope = $this->house->only(['server_key', 'driver_key', 'driver_profile']);
+        $user->gameAccountLinks()->create([...$scope, 'external_account_id' => $externalId, 'status' => 'active']);
+        $character = GameCharacter::query()->create([...$scope, 'external_account_id' => $externalId,
+            'external_character_id' => $externalId, 'name' => 'Bidder '.$externalId,
+            'name_normalized' => 'bidder '.$externalId, 'level' => 20, 'experience' => '1000',
+            'vocation_key' => '1', 'sex_key' => 'male', 'visible' => true, 'privileged' => false]);
+
+        return [$user, $character];
+    }
+
+    private function bid(User $user, GameCharacter $character, string $amount): GameBridgeOperation
+    {
+        return app(PlaceHouseBid::class)->place($user, $this->house->id, $character->id, $amount);
+    }
+
+    private function confirm(GameBridgeOperation $command): void
+    {
+        $action = HouseAuctionAction::query()->where('bridge_operation_id', $command->id)->sole();
+        $hold = HouseAuctionHold::query()->findOrFail($action->hold_id);
+        $this->bridge->states[$command->id] = 'applied';
+        $this->bridge->resultCodes[$command->id] = 'completed';
+        $this->bridge->resultData[$command->id] = ['reservationId' => $hold->reservation_id,
+            'amount' => (string) $action->amount, 'recordedAt' => (string) time(), 'guildId' => '0',
+            'houseId' => $this->house->external_id, 'ownerId' => $hold->external_character_id];
+        app(ReconcileGameBridgeOperation::class)->run($command);
+        $this->assertNotNull($command->refresh()->finalized_at);
+    }
+}

@@ -10,18 +10,29 @@ use InvalidArgumentException;
 
 final readonly class HouseConfiguration
 {
-    public function __construct(private Repository $config, private GameDriverConfiguration $driver) {}
+    public function __construct(
+        private Repository $config,
+        private GameDriverConfiguration $driver,
+    ) {}
 
     /** @return array{server_key: string, driver_key: string, driver_profile: string} */
-    public function scope(): array
+    public function getScope(): array
     {
-        return ['server_key' => $this->driver->serverKey(), 'driver_key' => $this->driver->activeDriverKey(),
-            'driver_profile' => $this->driver->profile()];
+        return [
+            'server_key' => $this->driver->serverKey(),
+            'driver_key' => $this->driver->activeDriverKey(),
+            'driver_profile' => $this->driver->profile(),
+        ];
     }
 
-    public function enabled(): bool
+    public function isEnabled(): bool
     {
         return filter_var($this->config->get('game-houses.enabled'), FILTER_VALIDATE_BOOL);
+    }
+
+    public function isOutbidMailEnabled(): bool
+    {
+        return filter_var($this->config->get('game-houses.outbid_mail_enabled', true), FILTER_VALIDATE_BOOL);
     }
 
     /**
@@ -29,7 +40,7 @@ final readonly class HouseConfiguration
      *
      * @throws InvalidArgumentException If the configured native price is not -1 or a nonnegative integer.
      */
-    public function nativePricePerSqm(): ?int
+    public function getNativePricePerSqm(): ?int
     {
         $raw = $this->config->get('game-houses.native_price_per_sqm');
         if ($raw === null || $raw === '') {
@@ -48,7 +59,7 @@ final readonly class HouseConfiguration
     }
 
     /** @throws InvalidArgumentException If a typo would otherwise silently change write ownership. */
-    public function mode(): string
+    public function getMode(): string
     {
         $mode = $this->config->get('game-houses.mode');
         if (! in_array($mode, ['read', 'read_write'], true)) {
@@ -59,7 +70,7 @@ final readonly class HouseConfiguration
     }
 
     /** @throws InvalidArgumentException If a configured safety or page bound is not a valid integer. */
-    public function number(string $key, int $maximum = 100000): int
+    public function getIntegerConfigValue(string $key, int $maximum = 100000): int
     {
         $value = filter_var($this->config->get('game-houses.'.$key), FILTER_VALIDATE_INT,
             ['options' => ['min_range' => 1, 'max_range' => $maximum]]);
@@ -71,7 +82,7 @@ final readonly class HouseConfiguration
     }
 
     /** Return a bounded operator label, never HTML or an inferred map name. */
-    public function townName(string $townId): ?string
+    public function getTownName(string $townId): ?string
     {
         $name = $this->config->get('game-houses.town_names.'.$townId);
 

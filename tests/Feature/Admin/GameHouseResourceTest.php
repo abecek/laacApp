@@ -19,6 +19,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class GameHouseResourceTest extends TestCase
@@ -50,6 +51,46 @@ class GameHouseResourceTest extends TestCase
         $this->assertFalse(GameHouseResource::canDelete($house));
     }
 
+    /** @param list<int> $sizes */
+    #[DataProvider('sizeRanges')]
+    public function test_size_filter_has_inclusive_optional_bounds(mixed $minimum, mixed $maximum, array $sizes): void
+    {
+        $admin = AdminUser::factory()->create();
+        $admin->roles()->attach(AdminRole::query()->where('key', AdminRoleKey::SuperAdmin->value)->valueOrFail('id'));
+        $this->actingAs($admin, 'admin');
+        $base = $this->house();
+        foreach ([0, 20, 100] as $size) {
+            $house = $base->replicate();
+            $house->external_id = (string) ($size + 2);
+            $house->size = $size;
+            $house->save();
+        }
+        $houses = GameHouse::all();
+        Livewire::test(ListGameHouses::class)
+            ->filterTable('size', ['minimum' => $minimum, 'maximum' => $maximum])
+            ->assertCountTableRecords(count($sizes))
+            ->assertCanSeeTableRecords($houses->whereIn('size', $sizes))
+            ->assertCanNotSeeTableRecords($houses->whereNotIn('size', $sizes))
+            ->removeTableFilter('size')->assertCountTableRecords(4);
+    }
+
+    /** @return array<string, array{mixed, mixed, list<int>}> */
+    public static function sizeRanges(): array
+    {
+        return [
+            'both bounds inclusive' => ['10', '20', [10, 20]],
+            'minimum only' => ['20', null, [20, 100]],
+            'maximum only' => [null, '10', [0, 10]],
+            'empty bounds' => ['', '', [0, 10, 20, 100]],
+            'zero is a bound' => ['0', '0', [0]],
+            'reversed bounds' => ['20', '10', []],
+            'negative bound' => ['-1', null, []],
+            'fractional bound' => ['1.5', null, []],
+            'malformed bound' => [['10'], null, []],
+            'out of range' => ['4294967296', null, []],
+        ];
+    }
+
     public function test_unauthorized_admin_cannot_open_or_bypass_metadata_action(): void
     {
         $this->actingAs(AdminUser::factory()->create(), 'admin');
@@ -72,7 +113,7 @@ class GameHouseResourceTest extends TestCase
 
     private function house(): GameHouse
     {
-        return GameHouse::query()->create([...app(HouseConfiguration::class)->scope(), 'external_id' => '1',
+        return GameHouse::query()->create([...app(HouseConfiguration::class)->getScope(), 'external_id' => '1',
             'name' => 'Test house', 'town_id' => '1', 'size' => 10, 'beds' => 1, 'rent' => 100,
             'owner_kind' => 'character', 'owner_id' => '42', 'native_bid' => 0, 'native_bid_end' => 0,
             'paid_until' => 0, 'warnings' => 0, 'last_sync_run_id' => 1, 'observed_at' => now()]);

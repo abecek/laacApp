@@ -4,12 +4,24 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages\Sections;
 
+use App\Application\Admin\AdminPermissionChecker;
+use App\Application\GameBridge\GameBridgeConnection;
+use App\Application\GameHouse\Auctions\FreezeHouseAuctionTerms;
 use App\Application\GameHouse\HouseConfiguration;
+use App\Domain\Auth\AdminPermissionKey;
+use App\Domain\GameBridge\GameBridgeException;
+use App\Models\GameHouse\GameHouse;
+use App\Models\GameHouse\HouseAuction;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use InvalidArgumentException;
 
-/** @SuppressWarnings("PHPMD.StaticAccess") */
+/**
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects") Administrative configuration/probe composition.
+ */
 final readonly class HouseStatusSection
 {
     public function __construct(private HouseConfiguration $configuration) {}
@@ -18,22 +30,39 @@ final readonly class HouseStatusSection
     public function make(): Section
     {
         try {
-            $mode = $this->configuration->mode();
-            $this->configuration->number('maximum_rows');
-            $this->configuration->number('per_page', 100);
-            $this->configuration->number('stale_after_seconds');
-            $this->configuration->nativePricePerSqm();
-            $description = $mode === 'read' ? 'Read-only catalog. No engine-operations patch or house bridge is required.'
-                : 'Write mode is not ready: durable house settlement and its runtime handler are not implemented. '
-                    .'The bank patch alone does not enable auctions. No bids or money movements are available.';
+            $mode = $this->configuration->getMode();
+            $this->configuration->getIntegerConfigValue('maximum_rows');
+            $this->configuration->getIntegerConfigValue('per_page', 100);
+            $this->configuration->getIntegerConfigValue('stale_after_seconds');
+            $this->configuration->getNativePricePerSqm();
+            $description = $mode === 'read' ? 'Read-only catalog. No bank patch or house bridge is required.'
+                : 'Portal auctions require native patch 003, house SQL and the house Lua handler. '
+                    .'Run the explicit capability check before accepting bids. The bank patch alone is insufficient.';
+            if ($mode === 'read_write') {
+                app(FreezeHouseAuctionTerms::class)->freeze(new GameHouse(['size' => 1, 'town_id' => '0']));
+            }
         } catch (InvalidArgumentException $exception) {
             $description = $exception->getMessage();
         }
 
-        return Section::make('Houses')->schema([
-            Text::make('Public module: '.($this->configuration->enabled() ? 'Enabled' : 'Disabled')),
+        return Section::make('Houses')->headerActions([
+            Action::make('checkHouseRuntime')->label('Check house auction runtime')->action(function (): void {
+                abort_unless(app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::SystemStatusView), 403);
+                try {
+                    foreach (['reserve', 'release', 'purchase'] as $operation) {
+                        app(GameBridgeConnection::class)->requireOperation('house.'.$operation.'.v1');
+                    }
+                    Notification::make()->title('House auction runtime is available.')->success()->send();
+                } catch (GameBridgeException $exception) {
+                    Notification::make()->title($exception->getMessage())->warning()->send();
+                }
+            }),
+        ])->schema([
+            Text::make('Public module: '.($this->configuration->isEnabled() ? 'Enabled' : 'Disabled')),
             Text::make('Scheduled synchronization: '.(config('game-houses.sync_enabled') ? 'Enabled' : 'Disabled')),
             Text::make($description),
+            Text::make('Unsettled auctions: '.HouseAuction::query()->whereNotNull('active_house_id')->count()
+                .'. Keep the bridge and scheduler running until all reservations and results are reconciled.'),
         ]);
     }
 }

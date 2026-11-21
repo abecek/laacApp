@@ -11,7 +11,7 @@ local expected = { 'bridge-settings.lua', 'engine.lua', 'bridge.lua', 'online.lu
     'notifications.lua', 'guild_notifications.lua', 'guild_activity.lua', 'guild_ban_refresh.lua',
     'ping.lua', 'guild_join.lua',
     'guild_member_change.lua', 'guild_lifecycle.lua', 'guild_refresh.lua', 'guild_runtime.lua',
-    'guild_wars.lua', 'war_notifications.lua', 'account_runtime.lua' }
+    'guild_wars.lua', 'war_notifications.lua', 'account_runtime.lua', 'house_auctions.lua' }
 local shippedSettings = originalDofile('integrations/tfs/nekiro-1.5-8.6/lua/bridge-settings.lua')
 assert(shippedSettings.allow_ban_management == true and shippedSettings.allow_character_kick == true,
     'Shipped explicit ban and kick features must default to enabled')

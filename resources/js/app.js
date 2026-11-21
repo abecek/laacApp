@@ -1,5 +1,6 @@
 import { highscoreLocaleTarget } from './highscore-locale-target.js';
 import { characterImageDialog } from './character-image-dialog.js';
+import { boundedItemList } from './bounded-item-list.js';
 import './public-navigation.js';
 import { initializeBackScroll } from './public-back-scroll.js';
 
@@ -7,6 +8,7 @@ initializeBackScroll(window, document);
 
 window.highscoreLocaleTarget = (target) => highscoreLocaleTarget(target, window.location.href);
 window.characterImageDialog = characterImageDialog;
+window.boundedItemList = boundedItemList;
 
 let turnstileScriptPromise;
 

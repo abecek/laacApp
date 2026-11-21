@@ -15,6 +15,7 @@ Variant directories below are relative to `integrations/tfs/patches/`, not to th
 | --- | --- | --- |
 | `forgottenserver-1.4.2` | Operator-provided TFS 1.4.2 sources | 10.98 |
 | `forgottenserver-1.6` | Operator-provided TFS 1.6 sources | 13.10 |
+| `nekiro-1.5-8.6` | Unmodified Nekiro TFS 1.5 downgrade reference | 8.60 |
 | `nekiro-1.5-8.6-ek` | Operator-provided EK fork of Nekiro TFS 1.5 downgrade | 8.60 |
 
 Each directory contains `001-guild-runtime-refresh.diff` and `baseline.json` with SHA-256 checksums of the seven
@@ -25,7 +26,9 @@ The inspected EK baseline reported HEAD
 `1921c77ff4fb4f168e7e6e443fd8ed642346ea36`; checksums, not HEAD alone, identify the inspected working files.
 The inspected `Player::setGuild`, `Game::getGuild`, Lua `Guild(id)` binding and creature-update packet method match
 the local reference Nekiro implementation after line-ending normalization. Customizations elsewhere are not certified.
-The other two supplied directories have no Git metadata, so their source checksums are the baseline identifiers.
+The plain Nekiro diff has the same content as the EK diff after line-ending normalization; each preserves its own
+source line endings and has a separate checksum manifest. Reference trees without Git metadata are identified by
+their source checksums.
 
 Do not apply another version's patch just because some hunks happen to match. TFS 1.6 uses shared guild ownership;
 the older variants must explicitly manage raw-pointer lifetimes. No supplied engine directory is modified by generation

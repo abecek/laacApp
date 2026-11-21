@@ -447,6 +447,35 @@ class GuildCatalogTest extends TestCase
             ->assertSee('max-h-32')->assertSee('overflow-y-auto');
     }
 
+    public function test_account_guilds_paginate_five_tiles_with_theme_controls_and_independent_page_names(): void
+    {
+        $scope = ['server_key' => 'primary', 'driver_key' => 'guild-test', 'driver_profile' => 'test',
+            'last_sync_run_id' => 1, 'observed_at' => now()];
+        foreach (range(1, 6) as $index) {
+            $guild = $this->guild->replicate();
+            $guild->forceFill(['external_id' => (string) (500 + $index),
+                'name' => sprintf('Account Guild %02d', $index),
+                'name_normalized' => sprintf('account guild %02d', $index)])->save();
+            $character = $this->character->replicate();
+            $character->forceFill(['external_character_id' => (string) (500 + $index),
+                'name' => 'Account Knight '.$index, 'name_normalized' => 'account knight '.$index])->save();
+            GameGuildMembership::query()->create([...$scope, 'external_id' => $character->external_character_id,
+                'guild_id' => $guild->external_id, 'character_id' => $character->external_character_id,
+                'data' => ['rank_id' => '1']]);
+        }
+        $this->actingAs($this->user);
+        $page = Livewire::test(AccountGuilds::class);
+        $page->assertViewHas('guilds', fn ($guilds) => $guilds->count() === 5 && $guilds->total() === 6)
+            ->assertSee('Account Guild 01')->assertDontSee('Account Guild 06')
+            ->assertSee('border-amber-400 bg-amber-400', false)
+            ->assertSee("nextPage('accountGuildsPage')", false)->assertDontSee('bg-white', false);
+        $page->call('nextPage', 'accountGuildsPage')
+            ->assertViewHas('guilds', fn ($guilds) => $guilds->count() === 1 && $guilds->currentPage() === 2)
+            ->assertSee('Account Guild 06')->assertDontSee('Account Guild 01');
+        $page->call('nextPage', 'guildRequestsPage')
+            ->assertViewHas('guilds', fn ($guilds) => $guilds->currentPage() === 2);
+    }
+
     public function test_public_members_are_paginated_and_shared_visibility_hides_the_leader(): void
     {
         foreach (range(1, 30) as $index) {

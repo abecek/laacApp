@@ -25,7 +25,7 @@ arbitrary SQL or executable code: the engine only recognizes explicitly implemen
 
 ### Example: bidding on a house
 
-Suppose a character has **1,000 gold** in the bank and places a **200 gold** bid. The intended future auction flow is:
+Suppose a character has **1,000 gold** in the bank and places a **200 gold** bid. The auction flow is:
 
 1. LAAC checks whether the player is allowed to bid on this house.
 2. The bridge delivers the request to the running TFS server.
@@ -62,7 +62,7 @@ recovery behavior.
 
 ### When is the patch required for Houses?
 
-The planned Houses module distinguishes `read` and `read_write` modes:
+The Houses module distinguishes `read` and `read_write` modes:
 
 - **`read`:** LAAC reads house data from TFS. This mode does not require the engine-operations patch, its SQL
   tables or a bridge consumer for house purchases. TFS remains responsible for housing gameplay operations.
@@ -75,9 +75,9 @@ Disabling public house pages does not remove the need to reconcile pending opera
 ### What is available now?
 
 The optional [native extension](../integrations/tfs/patches/engine-operations/README.md) currently supplies bank
-reserve, release and capture handlers through a common operation/result API. **House auctions, rent and their
-bridge handlers are not connected to this API yet.** The house example above explains the intended use, not a
-currently available purchase flow.
+reserve, release and capture handlers through a common operation/result API. The separate
+[House extension](../integrations/tfs/patches/house-auctions/README.md) adds auction reserve/increase/release
+and atomic purchase handlers, connected through the house bridge module. Rent and player resale are not implemented.
 
 The API name is deliberately broader than banking. Future handlers can reuse request identity and recorded results,
 but each new action needs its own validation, persistence and failure handling. The extension does not automatically
@@ -136,6 +136,9 @@ Request IDs are globally unique and never reused, including after an auction or 
 IDs are canonical positive decimal uint32 strings; amounts are positive decimal strings up to `9223372036854775807`.
 Leading zeroes, signs, whitespace, exponents, fractions, numeric Lua values, unknown fields and nested tables fail
 validation. Request identity includes the operation name and the complete canonical payload, not only the ID.
+The base bank adapter accepts at most 16 fields. The house extension raises this bounded transport ceiling to 32
+fields; it does not change handler schemas. House operations require exactly 17 fields, so adding an unknown field
+still fails. Each key/value is limited to 128 bytes and must be a nonempty string without embedded NUL bytes.
 
 ```lua
 assert(type(Game.executeOperation) == 'function', 'Durable engine operations are not installed')
@@ -163,8 +166,9 @@ through the same native transaction path. `allowClones=true` and characters with
 
 Release/capture accept no caller-supplied amount. They resolve it from the original reservation and verify its
 character/account owner. A different request cannot reuse an existing reservation ID, release it twice, or capture
-it after release. Increasing an auction bid is a future business orchestration decision, not an undocumented
-reservation mutation. Seller payments and guild-bank funding are not implemented by this extension.
+it after release. The separate house extension implements explicit `house.reserve.v1` increases for its own
+reservation/auction identity; generic `bank.reserve.v1` never silently increases an existing reservation.
+Seller payments and guild-bank funding are not implemented by this extension.
 
 The return value is `{ state = '...', code = '...', data = { ... } }`. Applied bank receipts include string
 `amount`, `balance` and `reservationId` fields. `balance` is the historical balance immediately after preparation,

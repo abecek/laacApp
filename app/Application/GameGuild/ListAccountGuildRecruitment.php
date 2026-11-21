@@ -14,6 +14,10 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 final readonly class ListAccountGuildRecruitment
 {
+    private const int PER_PAGE = 5;
+
+    private const int MAXIMUM_PAGE = 100_000;
+
     public function __construct(private GuildConfiguration $configuration) {}
 
     /**
@@ -25,11 +29,18 @@ final readonly class ListAccountGuildRecruitment
      *
      * @throws QueryException If scoped recruitment history cannot be read.
      */
-    public function page(User $user, Collection $characters, int $page): LengthAwarePaginator
+    public function getPage(User $user, Collection $characters, int $page): LengthAwarePaginator
     {
-        return GuildRecruitmentRequest::query()->with('supersedingGuild')
+        // Bound SQL offsets for forged pagination input as well as nonpositive page numbers.
+        $currentPage = max(1, min(self::MAXIMUM_PAGE, $page));
+        $guildIds = GameGuild::query()
+            ->where($this->configuration->scope())
+            ->select('id');
+
+        return GuildRecruitmentRequest::query()
+            ->with('supersedingGuild')
             ->whereIn('character_id', $characters->pluck('external_character_id'))
-            ->whereIn('guild_id', GameGuild::query()->where($this->configuration->scope())->select('id'))
+            ->whereIn('guild_id', $guildIds)
             ->where(fn ($query) => $query->where('kind', '!=', 'application')->orWhere('user_id', $user->id))
             ->where(fn ($query) => $query->where('state', '!=', 'superseded')
                 ->orWhereNull('superseded_from_state')->orWhere('superseded_from_state', '!=', 'officer_review'))
@@ -43,7 +54,8 @@ final readonly class ListAccountGuildRecruitment
             ->where(fn ($query) => $query->where('state', 'processing')
                 ->orWhereIn('state', ['accepted', 'cancelled', 'rejected', 'expired', 'superseded'])
                 ->orWhere(fn ($pending) => $pending->where('state', 'pending')->where('expires_at', '>', now())))
-            ->orderByDesc('updated_at')->orderByDesc('id')
-            ->paginate(10, ['*'], 'guildRequestsPage', max(1, min(100000, $page)));
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->paginate(self::PER_PAGE, ['*'], 'guildRequestsPage', $currentPage);
     }
 }

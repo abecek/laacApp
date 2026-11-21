@@ -115,22 +115,27 @@ final class AccountGuilds extends Component
      * @throws QueryException If ownership, memberships, invitations or character names cannot be read.
      * @throws InvalidArgumentException If configured guild creation requirements are malformed.
      */
-    public function render(GuildActorAccess $access, GuildQueries $queries, GuildConfiguration $configuration,
-        ReadRecruitmentCharacters $names, GuildCreationAvailability $creation,
-        ListAccountGuildRecruitment $history): View
-    {
+    public function render(
+        GuildActorAccess $access,
+        GuildQueries $queries,
+        GuildConfiguration $configuration,
+        ReadRecruitmentCharacters $names,
+        GuildCreationAvailability $creation,
+        ListAccountGuildRecruitment $history,
+    ): View {
         $actor = auth()->user();
         abort_unless($actor instanceof User, 403);
         $owned = $access->characters($actor);
         $ids = $owned->pluck('external_character_id');
         $guildCharacters = $names->byGuild($owned);
-        $guilds = $queries->guilds()->whereIn('external_id', array_keys($guildCharacters))->orderBy('name')->get();
-        $requests = $history->page($actor, $owned, $this->getPage('guildRequestsPage'));
+        $guilds = $queries->guilds()->whereIn('external_id', array_keys($guildCharacters))
+            ->orderBy('name')->orderBy('id')->paginate(5, ['*'], 'accountGuildsPage');
+        $requests = $history->getPage($actor, $owned, $this->getPage('guildRequestsPage'));
 
         $sourceInvites = GameGuildInvite::query()->where($configuration->scope())
             ->whereNull('source_missing_at')->whereIn('character_id', $ids)
             ->whereIn('guild_id', $queries->guilds()->select('external_id'))
-            ->latest('id')->paginate(10, ['*'], 'sourceInvitesPage');
+            ->latest('id')->paginate(5, ['*'], 'sourceInvitesPage');
 
         $inviters = GameGuild::query()->where($configuration->scope())->where(fn ($query) => $query
             ->whereIn('id', $requests->getCollection()->pluck('guild_id'))

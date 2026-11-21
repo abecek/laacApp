@@ -227,7 +227,7 @@ class GuildRecruitmentActorsTest extends TestCase
         return [['leader'], ['vice_leader']];
     }
 
-    public function test_account_requests_paginate_ten_at_a_time_without_exposing_another_owners_requests(): void
+    public function test_account_requests_paginate_five_at_a_time_without_exposing_another_owners_requests(): void
     {
         foreach (range(1, 23) as $index) {
             GuildRecruitmentRequest::query()->create(['guild_id' => $this->guild->id,
@@ -241,18 +241,19 @@ class GuildRecruitmentActorsTest extends TestCase
         $this->actingAs($this->recipient);
         $form = Livewire::test(AccountGuilds::class);
         $form->assertViewHas('requests', function ($page): bool {
-            return $page->total() === 23 && $page->count() === 10 && $page->perPage() === 10;
+            return $page->total() === 23 && $page->count() === 5 && $page->perPage() === 5;
         })->assertSee('Recipient request 23')->assertDontSee('Recipient request 13')
             ->assertDontSee('Another account private request')
+            ->assertSee('border-amber-400 bg-amber-400', false)->assertDontSee('bg-white', false)
             ->assertSee("nextPage('guildRequestsPage')", false);
         $form->call('nextPage', 'guildRequestsPage')->assertViewHas('requests', function ($page): bool {
-            return $page->currentPage() === 2 && $page->count() === 10;
-        })->assertSee('Recipient request 13')->assertDontSee('Recipient request 23');
-        $form->call('gotoPage', 3, 'guildRequestsPage')->assertViewHas('requests', function ($page): bool {
-            return $page->currentPage() === 3 && $page->count() === 3;
+            return $page->currentPage() === 2 && $page->count() === 5;
+        })->assertSee('Recipient request 18')->assertDontSee('Recipient request 23');
+        $form->call('gotoPage', 5, 'guildRequestsPage')->assertViewHas('requests', function ($page): bool {
+            return $page->currentPage() === 5 && $page->count() === 3;
         })->assertSee('Recipient request 01')->assertDontSee('Recipient request 13');
         $form->call('previousPage', 'guildRequestsPage')->assertViewHas('requests', function ($page): bool {
-            return $page->currentPage() === 2;
+            return $page->currentPage() === 4;
         });
     }
 

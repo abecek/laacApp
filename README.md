@@ -77,8 +77,11 @@ peace/surrender and admin decisions with capability-gated runtime handlers, exac
 War execution requires the complete bridge installation and the [death-script hook](docs/guild-war-death-hook.md).
 
 Optional [durable engine operations](docs/engine-operations.md) provide native bank escrow and replay-safe receipts
-for TFS 1.4.2, Nekiro 1.5 downgrade and TFS 1.6. The operator-applied patches are a prerequisite for future house
-auctions, not an implementation of Houses or additional LAAC driver profiles.
+for TFS 1.4.2, Nekiro 1.5 downgrade (including the inspected EK variant) and TFS 1.6. All these engine variants also
+have a [native house settlement patch](integrations/tfs/patches/house-auctions/README.md) for primary house auctions.
+LAAC currently supplies the house reader and bridge profile only for Nekiro; native patches alone do not add profiles
+for other engines. Read/write auctions require both native extensions, financial SQL and the profile's Lua handler.
+Read-only house catalogs need neither native extension.
 
 The project currently uses Laravel 12.x, PHP 8.4 in the local container, Livewire 4, and Filament 5. Laravel 12 remains
 the selected baseline because the quality-tool dependency set is not yet compatible with Laravel 13's Symfony 8 chain.

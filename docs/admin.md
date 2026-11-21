@@ -82,8 +82,16 @@ Settings UI, direct recovery-key disclosure/replacement, and generic game databa
 
 **Users → Houses** lists the active profile's source catalog. Viewing requires `game.houses.view`; local house/guild
 house classification requires `game.houses.manage` and an audit reason. Source owner IDs and rent cannot be edited
-through this form. System Status → Features → Houses distinguishes read-only availability from the unfinished
-write-mode settlement prerequisite. See [Houses](houses.md) for configuration and synchronization behavior.
+through this form. System Status → Features → Houses distinguishes read-only availability from the installed
+write-mode prerequisites. See [Houses](houses.md) for configuration and synchronization behavior.
+
+Size filters accept optional inclusive minimum/maximum sqm bounds. Missing from source means a house was absent
+from the last successfully published TFS snapshot; its retained admin record is hidden from public listings.
+
+**Users → House Auctions** uses `game.houses.view` for the scoped auction grid, frozen terms, bidder reservations and
+financial operation journal. Cancellation requires `game.houses.auctions.manage`, a reason and no uncertain source
+command. It stops bids and schedules source-confirmed refunds; it never resets unknown money or declares an early
+refund. System Status → Houses includes an explicit capability check and an unsettled-work warning.
 
 ## Game Account Bans
 

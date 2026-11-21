@@ -7,6 +7,7 @@ namespace App\Application\GameHouse;
 use App\Application\Admin\AdminPermissionChecker;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Models\GameHouse\GameHouse;
+use App\Models\GameHouse\HouseAuction;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -52,10 +53,15 @@ final readonly class ManageHouseMetadata
         }
 
         return $this->database->connection('app')->transaction(function () use ($houseId, $type, $reason): GameHouse {
-            $house = GameHouse::query()->where($this->configuration->scope())->whereNull('source_missing_at')
+            $house = GameHouse::query()->where($this->configuration->getScope())->whereNull('source_missing_at')
                 ->lockForUpdate()->findOrFail($houseId);
             if ($house->source_type !== null) {
                 throw ValidationException::withMessages(['local_type' => 'The active profile defines the house type.']);
+            }
+            if (HouseAuction::query()->where('active_house_id', $house->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'local_type' => 'Resolve the active auction before changing house type.',
+                ]);
             }
             $before = $house->local_type;
             $house->local_type = $type;

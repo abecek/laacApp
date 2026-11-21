@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models\GameHouse;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -31,6 +32,10 @@ use Illuminate\Support\Carbon;
  * @property int $last_sync_run_id
  * @property Carbon $observed_at
  * @property Carbon|null $source_missing_at
+ * @property int|null $first_purchase_price
+ * @property int|null $acquisition_price
+ * @property string|null $guild_external_id
+ * @property-read HouseAuction|null $activeAuction
  */
 final class GameHouse extends Model
 {
@@ -38,10 +43,17 @@ final class GameHouse extends Model
 
     protected $guarded = [];
 
+    /** @return HasOne<HouseAuction, $this> */
+    public function activeAuction(): HasOne
+    {
+        return $this->hasOne(HouseAuction::class, 'house_id')->whereNotNull('active_house_id');
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['size' => 'integer', 'beds' => 'integer', 'rent' => 'integer', 'native_bid' => 'integer',
+        return ['first_purchase_price' => 'integer', 'acquisition_price' => 'integer',
+            'size' => 'integer', 'beds' => 'integer', 'rent' => 'integer', 'native_bid' => 'integer',
             'native_bid_end' => 'integer', 'paid_until' => 'integer', 'warnings' => 'integer',
             'observed_at' => 'datetime', 'source_missing_at' => 'datetime'];
     }

@@ -47,8 +47,8 @@ final readonly class SynchronizeHouses
         $run = null;
         try {
             $driver = $this->drivers->resolve();
-            $scope = $this->configuration->scope();
-            $maximum = $this->configuration->number('maximum_rows');
+            $scope = $this->configuration->getScope();
+            $maximum = $this->configuration->getIntegerConfigValue('maximum_rows');
             $run = $dryRun ? null : $this->runs->start($scope['server_key'], $driver->descriptor(),
                 GameSyncDataset::Houses, GameSyncMode::Snapshot, null);
             if (! $driver instanceof GameHouseReaderInterface) {

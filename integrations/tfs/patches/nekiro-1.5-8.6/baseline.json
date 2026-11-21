@@ -1,0 +1,12 @@
+{
+  "variant": "nekiro-1.5-8.6",
+  "source_sha256": {
+    "src/game.h": "d17e57df0835b47a6989a4d5727383f691981e6f9d3b9737be529138389d3962",
+    "src/game.cpp": "7f259d677844606385bbbfb5f2560ff2334b740d0b818bb841dd6f824928da2b",
+    "src/guild.h": "9cae4f5d17b66bebc8c66874f123f01767d8d808bfbf0fd55b6dafebf2de26ef",
+    "src/chat.h": "0588d45c685c0ebc72a9ab47c33f87216c318386b2709b3b46c2dc1fc9166924",
+    "src/chat.cpp": "d65b34395a73fd858e6098d28331c5b959f38e92a062cc2c39431af8d7b2ba0f",
+    "src/luascript.h": "a98f902d11d817cfc69e0c2770d891266d3095353fc91a33ec4bc608be056803",
+    "src/luascript.cpp": "78ddedf05bdd6ad31d56ff9c75ff6b52ebe3fd9540b5c559a84fac1b6a31e3ff"
+  }
+}

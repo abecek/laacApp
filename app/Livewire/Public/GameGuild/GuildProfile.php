@@ -8,6 +8,7 @@ use App\Application\GameGuild\GuildActorAccess;
 use App\Application\GameGuild\GuildConfiguration;
 use App\Application\GameGuild\GuildQueries;
 use App\Application\GameGuild\GuildReadRateLimiter;
+use App\Application\GameHouse\ReadHouseOwnership;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -54,9 +55,13 @@ final class GuildProfile extends Component
      * @throws PDOException If the online-status read transaction cannot begin, commit or roll back.
      * @throws Throwable If the online-status reader propagates a transaction lifecycle failure.
      */
-    public function render(GuildQueries $queries, GuildConfiguration $configuration, GuildActorAccess $access,
-        GuildReadRateLimiter $limiter): View
-    {
+    public function render(
+        GuildQueries $queries,
+        GuildConfiguration $configuration,
+        GuildActorAccess $access,
+        GuildReadRateLimiter $limiter,
+        ReadHouseOwnership $houses,
+    ): View {
         abort_unless($configuration->enabled(), 404);
         $limiter->check();
         $guild = $queries->guilds()->findOrFail($this->guildId);
@@ -68,6 +73,7 @@ final class GuildProfile extends Component
 
         return view('livewire.public.game-guild.guild-profile', ['guild' => $guild, 'role' => $role,
             'leader' => $queries->leader($guild),
+            'houses' => $houses->getGuildHouses($guild),
             'memberCount' => $queries->memberCount($guild),
             'averageLevel' => $queries->members($guild)->avg('game_characters.level'),
             'members' => $queries->memberPage($guild, $this->getPage(), $this->perPage),

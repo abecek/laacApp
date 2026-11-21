@@ -38,7 +38,7 @@ class HouseAuctionMariaDbTest extends TestCase
             $source->table('players')->insert(['id' => 1, 'balance' => 800]);
             $source->table('houses')->insert(['id' => 42, 'owner' => 0]);
             $source->table('engine_bank_reservations')->insert(['id' => 'escrow', 'player_id' => 1, 'account_id' => 2,
-                'amount' => 200, 'state' => 'held', 'last_operation_id' => 'reserve',
+                'amount' => 200, 'state' => 'held', 'type' => 'house_auction', 'last_operation_id' => 'reserve',
                 'created_at' => 1, 'updated_at' => 1]);
             $source->beginTransaction();
             $source->table('engine_bank_reservations')->where('id', 'escrow')->update(['state' => 'captured']);

@@ -86,6 +86,24 @@ function Engine.getPlayerAccountId(player)
     return player:getAccountId()
 end
 
+-- Keep SQL's exact decimal total as text, including amounts beyond Lua's safe integer range.
+function Engine.getHeldBankFunds(player)
+    local sql = ('SELECT CAST(COALESCE(SUM(amount), 0) AS CHAR) AS total FROM engine_bank_reservations '
+        .. "WHERE account_id=%.0f AND player_id=%.0f AND state='held'")
+        :format(Engine.getPlayerAccountId(player), Engine.getPlayerGuid(player))
+    local handle = Engine.storeQuery(sql)
+    if not handle then
+        return nil
+    end
+
+    local total = Engine.getResultString(handle, 'total')
+    Engine.resultFree(handle)
+    if type(total) == 'string' and total:match('^%d+$') then
+        return total
+    end
+    return nil
+end
+
 function Engine.getPlayerLoginTime(player)
     return player:getLastLoginSaved()
 end

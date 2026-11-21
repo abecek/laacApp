@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS engine_bank_reservations (
     account_id INT UNSIGNED NOT NULL,
     amount BIGINT UNSIGNED NOT NULL,
     state VARCHAR(16) CHARACTER SET ascii NOT NULL,
+    type VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     last_operation_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     created_at BIGINT UNSIGNED NOT NULL,
     updated_at BIGINT UNSIGNED NOT NULL,

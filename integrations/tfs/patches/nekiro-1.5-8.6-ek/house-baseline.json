@@ -3,16 +3,16 @@
   "requires": "002-durable-engine-operations.diff",
   "source_sha256": {
     "src/engineoperations.h": "e708962b07df6b2d1102089377e02566ca0ff85887032d3e20c95b80a744bbc3",
-    "src/operationruntime.inc": "5223df1e00e9e25f08bd95ca28ffd76449d2921783cab246188c6c5ef97e7699",
+    "src/operationruntime.inc": "db2d914dbaac31d161ef4fa3fe13fe971fcdd18ea59a2e503526102ed31ed75e",
     "src/iomapserialize.cpp": "3070c14d2d337c77fc3f82db45d57cdead5d67077096d725caf6b5e69dd1c8b6",
     "src/operationlua.inc": "918ce9991eddf26dde69ef3d685f641444b1b8727bf38592b262b2d17bb1b6fd"
   },
   "artifact_sha256": {
     "src/engineoperations.h": "ea530d4531619108fee7ce99d6dd74cb8696d6d8b6fb792039d380208152e55c",
-    "src/operationruntime.inc": "d6b208cd500983d4f5db2a8d7be8569f11f3db224713051efba1f01e0855066a",
+    "src/operationruntime.inc": "6819462065e6f01a3a07f68f53d5e793d9868f16bceaa588e304b21c5639ea41",
     "src/iomapserialize.cpp": "0e10ee4d2a35d9fccab68061bc9fa68339b4dda05368d1e3c764b123f0e23951",
-    "src/houseoperations.inc": "26fac240d9fc44db311f50d57e98fc617170759b2ad479e2cfaf19b113cf6e78",
+    "src/houseoperations.inc": "16880d35b75189b037e8339d16ba696119b2de05d245053af556b01c73251493",
     "src/operationlua.inc": "1d5d0f6d6019d0bba0b3ea63cefbafe608f6bade3dc154b71b3f8367d9030875"
   },
-  "patch_sha256": "d8c363c1544fb4279152ba61323aa116bee4cc788436b8138773ff669a341c5d"
+  "patch_sha256": "98a7425490ea40d179812e9add9ee1d5c93cf3966778ff471f6efb6e75c71b96"
 }

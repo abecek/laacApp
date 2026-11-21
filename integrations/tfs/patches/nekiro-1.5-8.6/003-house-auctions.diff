@@ -38,7 +38,7 @@ diff --git a/src/operationruntime.inc b/src/operationruntime.inc
  }
  
  bool isCloningEnabled()
-@@ -132,6 +135,9 @@
+@@ -135,6 +138,9 @@
  {
      const auto pending = player->pendingEngineOperation;
      if (IOLoginData::savePlayer(player)) {
@@ -48,7 +48,7 @@ diff --git a/src/operationruntime.inc b/src/operationruntime.inc
          return pending->result;
      }
      // Never restore the projected balance here: COMMIT may already have succeeded.
-@@ -174,12 +180,17 @@
+@@ -177,12 +183,17 @@
      bool (*persist)(Player*, const Pending&, Database&);
  };
  
@@ -66,7 +66,7 @@ diff --git a/src/operationruntime.inc b/src/operationruntime.inc
      };
      return registry;
  }
-@@ -271,6 +282,9 @@
+@@ -274,6 +285,9 @@
      if (!preparation.commit()) {
          return {"error", "database_unavailable", {}};
      }
@@ -76,7 +76,7 @@ diff --git a/src/operationruntime.inc b/src/operationruntime.inc
      player->setBankBalance(pending->after);
      player->pendingEngineOperation = pending;
      return savePending(player);
-@@ -338,8 +352,20 @@
+@@ -341,8 +355,20 @@
          "," + database.escapeString(pack(pending->result.data)) + "," + std::to_string(time(nullptr)) + ")");
  }
  
@@ -123,7 +123,7 @@ diff --git a/src/houseoperations.inc b/src/houseoperations.inc
 new file mode 100644
 --- /dev/null
 +++ b/src/houseoperations.inc
-@@ -0,0 +1,294 @@
+@@ -0,0 +1,296 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// Included inside EngineOperations' private namespace, after Handler and the bank handlers.
 +std::map<uint32_t, std::shared_ptr<Pending>> pendingHousePurchases;
@@ -270,7 +270,7 @@ new file mode 100644
 +    }
 +    pending.reservation = field(pending.request.payload, "reservationId");
 +    parseUnsigned(field(pending.request.payload, "amount"), maximumAmount(), pending.amount);
-+    const auto row = database.storeQuery("SELECT r.id,r.amount,r.state,r.player_id,r.account_id,c.house_id,c.auction_id "
++    const auto row = database.storeQuery("SELECT r.id,r.amount,r.state,r.type,r.player_id,r.account_id,c.house_id,c.auction_id "
 +        "FROM (SELECT 1 AS sentinel) s LEFT JOIN engine_bank_reservations r ON r.id=" +
 +        database.escapeString(pending.reservation) + " LEFT JOIN engine_house_claims c ON c.reservation_id=r.id");
 +    if (!row) {
@@ -278,7 +278,8 @@ new file mode 100644
 +    }
 +    const bool exists = !row->getString("id").empty();
 +    const auto previous = exists ? row->getNumber<uint64_t>("amount") : 0;
-+    if (exists && (row->getString("state") != "held" || row->getNumber<uint32_t>("player_id") != player->getGUID() ||
++    if (exists && (row->getString("state") != "held" || row->getString("type") != "house_auction" ||
++        row->getNumber<uint32_t>("player_id") != player->getGUID() ||
 +        row->getNumber<uint32_t>("account_id") != player->getAccount() ||
 +        row->getNumber<uint32_t>("house_id") != houseNumber(pending.request.payload, "houseId") ||
 +        row->getString("auction_id") != field(pending.request.payload, "auctionId"))) {
@@ -334,10 +335,11 @@ new file mode 100644
 +    const auto houseId = field(fields, "houseId");
 +    const auto now = std::to_string(time(nullptr));
 +    const auto previous = field(pending.result.data, "previousAmount");
-+    const auto row = database.storeQuery("SELECT r.id,r.amount,r.state,r.player_id,r.account_id FROM "
++    const auto row = database.storeQuery("SELECT r.id,r.amount,r.state,r.type,r.player_id,r.account_id FROM "
 +        "(SELECT 1 AS sentinel) s LEFT JOIN engine_bank_reservations r ON r.id=" + id + " FOR UPDATE");
 +    if (!row || (previous == "0" && !row->getString("id").empty()) ||
 +        (previous != "0" && (row->getString("amount") != previous || row->getString("state") != "held" ||
++         row->getString("type") != "house_auction" ||
 +         row->getNumber<uint32_t>("player_id") != player->getGUID() ||
 +         row->getNumber<uint32_t>("account_id") != player->getAccount()))) {
 +        return false;
@@ -349,9 +351,9 @@ new file mode 100644
 +        }
 +        if (previous == "0") {
 +            return database.executeQuery("INSERT INTO engine_bank_reservations "
-+                "(id,player_id,account_id,amount,state,last_operation_id,created_at,updated_at) VALUES (" + id + "," +
++                "(id,player_id,account_id,amount,state,type,last_operation_id,created_at,updated_at) VALUES (" + id + "," +
 +                std::to_string(player->getGUID()) + "," + std::to_string(player->getAccount()) + "," +
-+                std::to_string(pending.amount) + ",'held'," + operationId + "," + now + "," + now + ")") &&
++                std::to_string(pending.amount) + ",'held','house_auction'," + operationId + "," + now + "," + now + ")") &&
 +                database.executeQuery("INSERT INTO engine_house_claims "
 +                "(reservation_id,house_id,player_id,account_id,house_kind,guild_id,auction_id) VALUES (" + id + "," +
 +                houseId + "," + std::to_string(player->getGUID()) + "," + std::to_string(player->getAccount()) + "," +

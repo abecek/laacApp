@@ -116,10 +116,10 @@ public:
         }
         if (query.find("INSERT INTO engine_bank_reservations ") == 0) {
             const auto cells = values(query);
-            assert(cells.size() == 8);
+            assert(cells.size() == 9);
             return state.reservations.emplace(cells[0], Fields{{"id", cells[0]}, {"player_id", cells[1]},
                 {"account_id", cells[2]}, {"amount", cells[3]}, {"state", cells[4]},
-                {"last_operation_id", cells[5]}}).second;
+                {"type", cells[5]}, {"last_operation_id", cells[6]}}).second;
         }
         if (query.find("UPDATE engine_bank_reservations ") == 0) {
             std::smatch match;

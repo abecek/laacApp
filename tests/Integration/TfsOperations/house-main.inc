@@ -34,6 +34,9 @@ int main()
     auto reserve = houseRequest("reserve-house", "house.reserve.v1", "200");
     assert(executeHouseLua(reserve).state == "applied");
     assert(player.balance == 800 && db.state.players.at(1).balance == 800);
+    assert(db.state.reservations.at("houseEscrow").at("type") == "house_auction");
+    assert(EngineOperations::execute(request("wrong-release", "bank.release.v1", "houseEscrow")).code ==
+        "reservation_type_mismatch");
     assert(EngineOperations::execute(reserve).state == "applied" && player.balance == 800);
     auto changed = reserve;
     changed.payload["amount"] = "300";

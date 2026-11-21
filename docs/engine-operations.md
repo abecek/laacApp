@@ -242,7 +242,9 @@ measure on the actual server before enabling high-volume consumers.
 ## Persistence and recovery
 
 `engine_operations` stores immutable requests/results. `engine_bank_reservations` stores escrow ownership, amount,
-state and the last changing operation. Data uses deterministic length-prefixed string fields, not JSON; native
+state, type and the last changing operation. Generic bank operations own type `bank` and house auctions own
+`house_auction`. Each handler checks its own type when changing an existing reservation. A character's total held
+funds includes every type with state `held`. Data uses deterministic length-prefixed string fields, not JSON; native
 encoding avoids Lua number rounding and field-order differences. Do not edit its contents manually.
 
 The tables deliberately have no cascading player FK. Never prune receipts or reuse reservation IDs: doing so would

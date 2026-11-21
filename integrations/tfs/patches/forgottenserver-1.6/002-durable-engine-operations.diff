@@ -467,7 +467,7 @@ diff --git a/src/operationruntime.inc b/src/operationruntime.inc
 new file mode 100644
 --- /dev/null
 +++ b/src/operationruntime.inc
-@@ -0,0 +1,346 @@
+@@ -0,0 +1,349 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// Included once by iologindata.cpp; uses the engine's existing build target.
 +#include "operationpolicy.h"
@@ -565,7 +565,7 @@ new file mode 100644
 +        }
 +    }
 +    const auto row = database.storeQuery(
-+        "SELECT r.id, r.player_id, r.account_id, r.amount, r.state "
++        "SELECT r.id, r.player_id, r.account_id, r.amount, r.state, r.type "
 +        "FROM (SELECT 1 AS sentinel) AS s LEFT JOIN engine_bank_reservations AS r ON r.id=" +
 +        database.escapeString(pending.reservation));
 +    if (!row) {
@@ -586,6 +586,9 @@ new file mode 100644
 +        if (row->getNumber<uint32_t>("player_id") != player->getGUID() ||
 +            row->getNumber<uint32_t>("account_id") != player->getAccount()) {
 +            return {"rejected", "reservation_owner_mismatch", {}};
++        }
++        if (row->getString("type") != "bank") {
++            return {"rejected", "reservation_type_mismatch", {}};
 +        }
 +        if (row->getString("state") != "held") {
 +            return {"rejected", "reservation_closed", {}};
@@ -620,13 +623,13 @@ new file mode 100644
 +    if (pending.request.operation == "bank.reserve.v1") {
 +        return database.executeQuery(
 +            "INSERT INTO engine_bank_reservations "
-+            "(id,player_id,account_id,amount,state,last_operation_id,created_at,updated_at) VALUES (" + id + "," +
++            "(id,player_id,account_id,amount,state,type,last_operation_id,created_at,updated_at) VALUES (" + id + "," +
 +            std::to_string(player->getGUID()) + "," + std::to_string(player->getAccount()) + "," +
-+            std::to_string(pending.amount) + ",'held'," + requestId + "," + now + "," + now + ")");
++            std::to_string(pending.amount) + ",'held','bank'," + requestId + "," + now + "," + now + ")");
 +    }
-+    const auto row = database.storeQuery("SELECT player_id,account_id,amount,state FROM engine_bank_reservations "
++    const auto row = database.storeQuery("SELECT player_id,account_id,amount,state,type FROM engine_bank_reservations "
 +        "WHERE id=" + id + " FOR UPDATE");
-+    if (!row || row->getString("state") != "held" ||
++    if (!row || row->getString("state") != "held" || row->getString("type") != "bank" ||
 +        row->getNumber<uint32_t>("player_id") != player->getGUID() ||
 +        row->getNumber<uint32_t>("account_id") != player->getAccount() ||
 +        row->getNumber<uint64_t>("amount") != pending.amount) {

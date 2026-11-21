@@ -15,7 +15,9 @@ return function(Bridge, settings)
     local schema = Engine.storeQuery('SELECT COUNT(*) AS compatible FROM information_schema.TABLES '
         .. 'WHERE TABLE_SCHEMA=DATABASE() AND ENGINE=\'InnoDB\' AND TABLE_NAME IN '
         .. '(\'players\',\'houses\',\'engine_operations\',\'engine_bank_reservations\','
-        .. '\'engine_house_claims\',\'engine_house_owners\')')
+        .. '\'engine_house_claims\',\'engine_house_owners\') '
+        .. 'AND EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() '
+        .. 'AND TABLE_NAME=\'engine_bank_reservations\' AND COLUMN_NAME=\'type\' AND IS_NULLABLE=\'NO\')')
     if not schema then
         return
     end

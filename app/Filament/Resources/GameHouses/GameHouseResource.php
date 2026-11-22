@@ -7,10 +7,14 @@ namespace App\Filament\Resources\GameHouses;
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\GameHouse\HouseConfiguration;
 use App\Application\GameHouse\HouseQueries;
+use App\Application\GameHouse\ReadAdminHouseOwners;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Filament\Resources\GameHouses\Pages\EditGameHouse;
 use App\Filament\Resources\GameHouses\Pages\ListGameHouses;
 use App\Filament\Resources\GameHouses\Pages\ViewGameHouse;
+use App\Filament\Resources\GameHouses\RelationManagers\AuctionActionsRelationManager;
+use App\Filament\Resources\GameHouses\RelationManagers\AuctionsRelationManager;
+use App\Filament\Resources\PublicUsers\PublicUserResource;
 use App\Models\GameHouse\GameHouse;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
@@ -54,7 +58,9 @@ final class GameHouseResource extends Resource
     /** @return Builder<GameHouse> */
     public static function getEloquentQuery(): Builder
     {
-        return GameHouse::query()->where(app(HouseConfiguration::class)->getScope());
+        return app(ReadAdminHouseOwners::class)->withNames(
+            GameHouse::query()->where(app(HouseConfiguration::class)->getScope()),
+        );
     }
 
     public static function table(Table $table): Table
@@ -68,6 +74,11 @@ final class GameHouseResource extends Resource
                 fn (GameHouse $record): string => app(HouseQueries::class)->getType($record)),
             TextColumn::make('owner_kind')->label('Owner type'),
             TextColumn::make('owner_id')->label('TFS owner ID')->placeholder('—'),
+            TextColumn::make('owner_character_name')->label('Owner character')->placeholder('—')
+                ->url(self::getOwnerCharacterUrl(...))
+                ->searchable(query: fn (Builder $query, string $search): Builder => app(ReadAdminHouseOwners::class)
+                    ->search($query, $search)),
+            TextColumn::make('owning_guild_name')->label('Owning guild')->placeholder('—'),
             TextColumn::make('size')->numeric()->sortable(),
             TextColumn::make('rent')->numeric()->sortable(),
             TextColumn::make('observed_at')->dateTime('Y-m-d H:i')->timezone('UTC')->label('Last sync (UTC)'),
@@ -113,6 +124,9 @@ final class GameHouseResource extends Resource
             TextEntry::make('local_type')->label('Type')->state(
                 fn (GameHouse $record): string => app(HouseQueries::class)->getType($record)),
             TextEntry::make('owner_kind'), TextEntry::make('owner_id')->placeholder('—'),
+            TextEntry::make('owner_character_name')->label('Owner character')->placeholder('—')
+                ->url(self::getOwnerCharacterUrl(...)),
+            TextEntry::make('owning_guild_name')->label('Owning guild')->placeholder('—'),
             IconEntry::make('market_held')->label('Market hold')->boolean(),
             TextEntry::make('size'), TextEntry::make('beds'), TextEntry::make('rent'),
             TextEntry::make('observed_at')->dateTime('Y-m-d H:i')->timezone('UTC')->label('Last sync (UTC)'),
@@ -153,9 +167,22 @@ final class GameHouseResource extends Resource
         return false;
     }
 
+    public static function getRelations(): array
+    {
+        return [AuctionsRelationManager::class, AuctionActionsRelationManager::class];
+    }
+
     public static function getPages(): array
     {
         return ['index' => ListGameHouses::route('/'), 'view' => ViewGameHouse::route('/{record}'),
             'edit' => EditGameHouse::route('/{record}/edit')];
+    }
+
+    /** Link to the account only when the character is linked and this admin can view public users. */
+    private static function getOwnerCharacterUrl(GameHouse $record): ?string
+    {
+        return $record->owner_public_user_id !== null && PublicUserResource::canAccess()
+            ? PublicUserResource::getUrl('view', ['record' => $record->owner_public_user_id])
+            : null;
     }
 }

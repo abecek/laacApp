@@ -21,6 +21,10 @@ return {
     -- Enabled by default; install 006_account_runtime.sql before loading these handlers.
     allow_ban_management = true,
     allow_character_kick = true,
+    allow_character_teleport = true,
+    -- Enable after the running executable includes the character login restriction reader.
+    allow_login_restrictions = true,
+    allow_guild_rename = true,
     -- Native patch 003 and its SQL are required; capabilities are never advertised without both.
     allow_house_auctions = true,
     -- Operator acknowledgement: disable competing buy/sell/leave and custom auction writers first (house guide).

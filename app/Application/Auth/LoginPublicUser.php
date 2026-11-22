@@ -13,6 +13,7 @@ use App\Application\Auth\Exceptions\PublicLoginPendingVerificationException;
 use App\Application\Auth\Exceptions\PublicLoginSuspendedException;
 use App\Application\Consent\RequiredAgreementResolver;
 use App\Application\GameBan\ReadAccountGameBan;
+use App\Application\GameCharacter\CharacterAccessHolds;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Illuminate\Contracts\Hashing\Hasher;
@@ -25,6 +26,8 @@ class LoginPublicUser
 {
     /**
      * Coordinate public login without exposing auth internals to Livewire or controllers.
+     *
+     * @SuppressWarnings("PHPMD.ExcessiveParameterList") Each independent login gate remains injectable.
      */
     public function __construct(
         private readonly Hasher $hasher,
@@ -32,6 +35,7 @@ class LoginPublicUser
         private readonly PublicAuthRateLimiter $rateLimiter,
         private readonly AccountActivityLogger $accountLogger,
         private readonly RequiredAgreementResolver $agreementResolver,
+        private readonly CharacterAccessHolds $holds,
         private readonly PublicTwoFactorConfiguration $mfaConfig,
         private readonly PendingPublicTwoFactorChallenge $pendingMfa,
         private readonly CompletePublicUserLogin $completeLogin,
@@ -145,7 +149,8 @@ class LoginPublicUser
      */
     private function isSuspended(User $user): bool
     {
-        return $user->getRawOriginal('status') === PublicUserStatus::Suspended->value;
+        return $user->getRawOriginal('status') === PublicUserStatus::Suspended->value
+            || $this->holds->getWebRestriction($user) === 'security_report';
     }
 
     /**

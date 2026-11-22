@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\PublicUsers;
 
 use App\Application\Admin\AdminPermissionChecker;
+use App\Application\GameCharacter\CharacterAccessHolds;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\PublicUserStatus;
@@ -15,6 +16,7 @@ use App\Filament\Resources\PublicUsers\Pages\ViewPublicUser;
 use App\Filament\Resources\PublicUsers\RelationManagers\CurrentGameBanRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\EmailChangeHistoryRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\GameBanHistoryRelationManager;
+use App\Filament\Resources\PublicUsers\RelationManagers\GameCharacterOperationsRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\GameCharactersRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\LoginEventsRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\RecoveryKeyChangeRequestsRelationManager;
@@ -142,6 +144,13 @@ class PublicUserResource extends Resource
                 TextEntry::make('email'),
                 TextEntry::make('status')
                     ->badge(),
+                TextEntry::make('access_restrictions')->label('Account access')->badge()
+                    ->state(fn (User $record): ?string => match (app(CharacterAccessHolds::class)
+                        ->getWebRestriction($record)) {
+                        'security_report' => 'Suspended pending security review',
+                        'name_strike' => 'Restricted pending character rename',
+                        default => null,
+                    })->placeholder('—'),
                 TextEntry::make('country_code')
                     ->label('Country'),
                 TextEntry::make('gender'),
@@ -261,6 +270,7 @@ class PublicUserResource extends Resource
                 GameBanHistoryRelationManager::class,
             ]),
             GameCharactersRelationManager::class,
+            GameCharacterOperationsRelationManager::class,
         ];
     }
 

@@ -26,3 +26,14 @@ CREATE TABLE IF NOT EXISTS laac_bridge_status (
     capabilities LONGTEXT NOT NULL CHECK (JSON_VALID(capabilities)),
     checked_at BIGINT UNSIGNED NOT NULL
 ) ENGINE=InnoDB;
+
+-- Active LAAC restrictions; releasing one operation deletes only that restriction.
+CREATE TABLE IF NOT EXISTS laac_character_login_restrictions (
+    id CHAR(26) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+    account_id INT UNSIGNED NOT NULL,
+    character_id INT UNSIGNED NULL,
+    reason VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    message VARCHAR(255) CHARACTER SET utf8mb4 NOT NULL,
+    priority INT UNSIGNED NOT NULL DEFAULT 0,
+    INDEX character_login_restrictions_lookup (account_id, character_id, priority, id)
+) ENGINE=InnoDB;

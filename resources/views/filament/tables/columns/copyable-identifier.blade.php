@@ -1,6 +1,6 @@
 @php
     $value = $getState();
-    $url = $getUrl();
+    $url = $getUrl($value) ?? $getUrl();
 @endphp
 
 <div class="flex items-center gap-2 px-3 py-4"

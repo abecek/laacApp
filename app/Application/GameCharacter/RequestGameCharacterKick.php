@@ -59,7 +59,33 @@ final readonly class RequestGameCharacterKick
      */
     public function request(AdminUser $actor, ?User $owner, GameCharacter $target, string $reason): GameBridgeOperation
     {
-        $this->authorize($actor, trim($reason));
+        return $this->queue($actor, $owner, $target, $reason, AdminPermissionKey::GameCharactersKick);
+    }
+
+    /** Enforce a confirmed name strike through the same audited kick operation. */
+    public function requestForNameStrike(
+        AdminUser $actor,
+        User $owner,
+        GameCharacter $target,
+    ): GameBridgeOperation {
+        return $this->queue(
+            $actor,
+            $owner,
+            $target,
+            'Character name strike',
+            AdminPermissionKey::GameCharactersRequireRename,
+        );
+    }
+
+    /** Share character protection, deduplication and source receipt handling. */
+    private function queue(
+        AdminUser $actor,
+        ?User $owner,
+        GameCharacter $target,
+        string $reason,
+        AdminPermissionKey $permission,
+    ): GameBridgeOperation {
+        $this->authorize($actor, trim($reason), $permission);
         $this->assertCharacter($target);
         $this->bridge->requireOperation('character.kick.v1');
         // Global moderation also covers imported accounts with no LAAC owner. Verify their identity at the source.
@@ -142,11 +168,11 @@ final readonly class RequestGameCharacterKick
      * @throws QueryException If permissions cannot be read.
      * @throws Throwable If the configured cache store cannot check the rate limit.
      */
-    private function authorize(AdminUser $actor, string $reason): void
+    private function authorize(AdminUser $actor, string $reason, AdminPermissionKey $permission): void
     {
         if (config('game-bridge.character_kick_enabled') !== true
             || ! $this->permissions->can($actor, AdminPermissionKey::PublicUsersView)
-            || ! $this->permissions->can($actor, AdminPermissionKey::GameCharactersKick)) {
+            || ! $this->permissions->can($actor, $permission)) {
             throw new GameBridgeException('Character kick is disabled or not permitted.');
         }
         if ($reason === '' || mb_strlen($reason) > 255) {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Auth;
 
 use App\Application\GameBan\ReadAccountGameBan;
+use App\Application\GameCharacter\CharacterAccessHolds;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Illuminate\Contracts\Session\Session;
@@ -18,6 +19,7 @@ final readonly class PendingPublicTwoFactorChallenge
         private Session $session,
         private PublicTwoFactorConfiguration $configuration,
         private ReadAccountGameBan $accountBan,
+        private CharacterAccessHolds $holds,
     ) {}
 
     public function begin(User $user, string $identifier): void
@@ -47,8 +49,7 @@ final readonly class PendingPublicTwoFactorChallenge
 
         $user = User::query()->find($state['user_id']);
 
-        if (! $user instanceof User
-            || ($user->status !== PublicUserStatus::Active && ! $this->accountBan->allowsRestrictedLogin($user))
+        if (! $user instanceof User || ! $this->isEligible($user)
             || $user->getRawOriginal('email_verified_at') === null
             || (int) $user->auth_session_version !== $state['auth_session_version']
             || ! $user->hasPublicTwoFactorAuthentication()
@@ -59,6 +60,13 @@ final readonly class PendingPublicTwoFactorChallenge
         }
 
         return $user;
+    }
+
+    /** Recheck holds established since the password step before completing MFA. */
+    private function isEligible(User $user): bool
+    {
+        return $this->holds->getWebRestriction($user) !== 'security_report'
+            && ($user->status === PublicUserStatus::Active || $this->accountBan->allowsRestrictedLogin($user));
     }
 
     public function identifier(): ?string

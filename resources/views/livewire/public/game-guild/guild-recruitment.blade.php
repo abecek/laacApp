@@ -3,7 +3,11 @@
 <div wire:poll.10s.visible
     class="min-w-0 space-y-6" x-data="{ cancellationTrigger: null }">
     <h2 class="text-xl font-semibold wrap-anywhere text-amber-100">{{ $guild->name }}</h2>
-    <livewire:public.game-guild.guild-invitation-form :guild-id="$guildId" :key="'guild-invitation-'.$guildId" />
+    @if ($guild->name_hold_operation_id === null)
+        <livewire:public.game-guild.guild-invitation-form :guild-id="$guildId" :key="'guild-invitation-'.$guildId" />
+    @else
+        <p role="status" class="text-sm text-amber-300">{{ __('This guild must change its name before making other changes.') }}</p>
+    @endif
     <section class="space-y-3">
         <h3 class="font-semibold text-stone-100">{{ __('Recruitment requests') }}</h3>
         @if ($feedbackRequestId !== null && ! $requests->getCollection()->contains('id', $feedbackRequestId))
@@ -98,7 +102,7 @@
                         </p>
                     @endif
                     <p class="whitespace-pre-line wrap-anywhere text-stone-200">{{ $request->message }}</p>
-                    @if (in_array($role, ['leader', 'vice_leader'])
+                    @if ($guild->name_hold_operation_id === null && in_array($role, ['leader', 'vice_leader'])
                         && in_array($request->state, ['pending', 'officer_review']))
                         <div class="flex flex-wrap gap-3">
                             @if ($request->kind === 'application' && config('game-bridge.enabled'))

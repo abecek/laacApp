@@ -7,7 +7,9 @@ namespace App\Filament\Resources\GuildOperations;
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\GameGuild\GuildConfiguration;
 use App\Domain\Auth\AdminPermissionKey;
+use App\Filament\Resources\GameGuilds\GameGuildResource;
 use App\Filament\Resources\GuildOperations\Pages\ListGuildOperations;
+use App\Filament\Tables\Columns\CopyableIdentifierColumn;
 use App\Filament\Tables\Columns\JsonDataColumn;
 use App\Filament\Tables\Columns\ReasonColumn;
 use App\Models\GameGuild\GuildOperation;
@@ -17,6 +19,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use UnitEnum;
 
 /**
@@ -39,15 +42,29 @@ final class GuildOperationResource extends Resource
     /** @return Builder<GuildOperation> */
     public static function getEloquentQuery(): Builder
     {
-        return GuildOperation::query()->where(app(GuildConfiguration::class)->scope())->with(['user', 'admin']);
+        $scope = app(GuildConfiguration::class)->scope();
+
+        return GuildOperation::query()->where($scope)->with([
+            'user', 'admin', 'guild' => function (Relation $relation) use ($scope): void {
+                $relation->where($scope);
+            },
+        ]);
     }
 
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('operation_key')->label('Operation key')->searchable()->copyable(),
+            TextColumn::make('operation_key')->label('Operation key')->searchable()->copyable()
+                ->state(fn (GuildOperation $record): ?string => ($record->payload['bridge_id'] ?? null)
+                    === $record->operation_key ? null : $record->operation_key)
+                ->placeholder('—'),
+            CopyableIdentifierColumn::bridgeCommand('payload.bridge_id'),
             TextColumn::make('action')->badge(), TextColumn::make('state')->badge(),
-            TextColumn::make('payload.name')->label('Guild name'),
+            TextColumn::make('payload.name')->label('Guild name')
+                ->default(fn (GuildOperation $record): ?string => $record->guild?->name)
+                ->url(fn (GuildOperation $record): ?string => $record->guild !== null
+                    && GameGuildResource::canView($record->guild)
+                    ? GameGuildResource::getUrl('view', ['record' => $record->guild]) : null),
             TextColumn::make('payload.character_id')->label('TFS character ID'),
             TextColumn::make('payload.external_guild_id')->label('TFS guild ID'),
             ...GuildOperationColumns::actors(),

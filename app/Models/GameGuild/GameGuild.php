@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $observed_at
  * @property Carbon|null $source_missing_at
  * @property string $name
+ * @property int|null $name_hold_operation_id
  * @property string $name_normalized
  * @property string $leader_id
  * @property Carbon|null $deleted_at

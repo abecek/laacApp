@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Public\Auth;
 
 use App\Application\Auth\CancelPublicTwoFactorReset;
+use App\Application\GameCharacter\ApplySecurityReportHold;
 use App\Application\Theme\ResolveThemeView;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
 use App\Models\Auth\UserTwoFactorResetRequest;
@@ -34,6 +35,10 @@ final class PublicTwoFactorResetCancellationController extends PublicThemeContro
         CancelPublicTwoFactorReset $canceller,
     ): RedirectResponse {
         abort_unless($canceller->cancel($resetRequest, $token), 404);
+        app(ApplySecurityReportHold::class)->apply(
+            $resetRequest->user()->firstOrFail(), 'two-factor-reset:'.$resetRequest->id,
+            'Two-factor reset security report',
+        );
 
         return redirect()->to(public_route('login.show'))->with(
             'status',

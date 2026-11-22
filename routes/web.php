@@ -26,6 +26,7 @@ use App\Http\Controllers\Public\Account\PublicAccountSupportShowController;
 use App\Http\Controllers\Public\Account\PublicAgreementPreferenceController;
 use App\Http\Controllers\Public\Account\PublicCharacterCreateController;
 use App\Http\Controllers\Public\Account\PublicCharacterDeleteController;
+use App\Http\Controllers\Public\Account\PublicCharacterRenameController;
 use App\Http\Controllers\Public\Account\PublicPasswordChangeController;
 use App\Http\Controllers\Public\Account\PublicPasswordChangeShowController;
 use App\Http\Controllers\Public\Account\PublicRecoveryKeyChangeReportController;
@@ -280,6 +281,11 @@ $registerPublicRoutes = static function (): void {
         ->where('characterId', '[1-9][0-9]{0,17}')
         ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.characters.delete');
+    Route::get('/account/character-name', [PublicCharacterRenameController::class, 'show'])
+        ->middleware('auth')->name('account.characters.rename.show');
+    Route::post('/account/character-name/{hold}', [PublicCharacterRenameController::class, 'store'])
+        ->where('hold', '[0-9A-HJKMNP-TV-Z]{26}')->middleware(['auth', 'throttle:6,1'])
+        ->name('account.characters.rename.store');
     Route::get('/account', PublicAccountDashboardController::class)
         ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.dashboard');

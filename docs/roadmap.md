@@ -250,14 +250,18 @@ house patch, financial SQL, Lua handler and exclusive market handoff. See the [i
 - The admin panel provides ownership history and permission-controlled approval and cancellation. Email
   and in-game notices follow publication and settlement, with configurable administrator approval alerts.
 
-### 10.2.9.1 — Admin Character Actions & Operation Journals (planned)
+### 10.2.9.1 — Admin Character Actions & Operation Journals (implemented, live acceptance pending)
 
 - Let authorized admins issue character name strikes, suspend the linked LAAC account pending a confirmed
-  rename, and optionally disconnect the affected character. Investigate blocking game login for that character.
+  rename, and optionally disconnect the affected character. Use the shared game login restriction reader.
 - Add an authorized **Teleport to temple** action to the shared character menus for writable runtime integrations.
 - Standardize bridge command columns across admin journals. Add a house-specific operation journal, owner names
   and owner-name search to the house administration views.
 - Let the current guild leader rename the guild, with a configurable cooldown per guild.
+- Let authorized admins require a guild rename and put the guild in read-only mode in LAAC until TFS
+  confirms the replacement name.
+- Let verified “This was not me” reports apply an optional security hold with the same game login restriction reader.
+- Show game account premium status in the **Identity** section of **My Account**.
 
 See the [10.2.9.1 implementation TODO](milestone-10-2-9-1-plan.md).
 
@@ -297,7 +301,7 @@ All Houses stages include authorization, concurrency/downtime/retry tests, mobil
 configuration/integration documentation. Read mode never runs LAAC rent collection or repossession.
 Custom guild rank-definition management is deferred with low priority; it is not a prerequisite for these milestones.
 
-### 10.2.11 — Downloads & Versioned Releases (planned, after Houses)
+### 10.3 — Downloads & Versioned Releases (planned, after Houses)
 
 1. An admin-toggleable Download page using the existing CMS editor, with an embedded resource library, stable
    resource keys, versioned files, release notes, sizes and SHA-256 checksums.
@@ -313,7 +317,7 @@ availability so hiding the page does not unintentionally break updaters. The upd
 Deliver the CMS/library/manual publication foundations first, followed by scheduled releases and the version API
 within this milestone. Scheduling and API access must enforce publication time even when the scheduler is delayed.
 
-### 10.2.12 — Database-backed Configuration & Admin Settings (planned)
+### 10.4 — Database-backed Configuration & Admin Settings (planned)
 
 - Keep deployment configuration (`.env` through Laravel config files) as the fallback. A validated database override
   takes precedence for explicitly supported non-secret settings. Absence of an override means inheritance, not a
@@ -330,7 +334,7 @@ within this milestone. Scheduling and API access must enforce publication time e
   other in-flight operations rather than retroactively changing their contracts. Migrate feature settings through
   shared accessors so existing code does not bypass the override layer.
 
-### 10.2.13 — Public Image Gallery & Sidebar Preview (planned)
+### 10.5 — Public Image Gallery & Sidebar Preview (planned)
 
 - Reuse the existing Media Library and albums, with explicit public publication controls. Private/internal assets
   must not become public just because an album or sidebar preview references them.
@@ -343,7 +347,7 @@ within this milestone. Scheduling and API access must enforce publication time e
   panel. Integrate with the sidebar-panel direction without making the complete future navigation builder a hidden
   prerequisite or creating a separate mobile configuration.
 
-### 10.2.14 — Theme Design Tokens & Reusable UI (planned)
+### 10.6 — Theme Design Tokens & Reusable UI (planned)
 
 - Consolidate public styling currently repeated as concrete Tailwind utility combinations in Blade templates.
   Keep Tailwind/Vite; prefer CSS custom properties and shared component styles rather than adding Less/Sass

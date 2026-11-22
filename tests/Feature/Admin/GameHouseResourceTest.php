@@ -10,9 +10,14 @@ use App\Domain\Auth\AdminRoleKey;
 use App\Filament\Resources\GameHouses\GameHouseResource;
 use App\Filament\Resources\GameHouses\Pages\EditGameHouse;
 use App\Filament\Resources\GameHouses\Pages\ListGameHouses;
+use App\Filament\Resources\GameHouses\Pages\ViewGameHouse;
+use App\Filament\Resources\PublicUsers\PublicUserResource;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminRole;
+use App\Models\GameAccount\UserGameAccountLink;
+use App\Models\GameDriver\GameCharacter;
 use App\Models\GameHouse\GameHouse;
+use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -49,6 +54,47 @@ class GameHouseResourceTest extends TestCase
         $this->assertDatabaseHas('game_house_audits', ['house_id' => $house->id, 'admin_id' => $admin->id,
             'reason' => 'Marked by the map author']);
         $this->assertFalse(GameHouseResource::canDelete($house));
+    }
+
+    public function test_owner_name_links_to_the_public_account_and_survives_livewire_refresh(): void
+    {
+        $admin = AdminUser::factory()->create();
+        $admin->roles()->attach(AdminRole::query()->where('key', AdminRoleKey::SuperAdmin->value)->valueOrFail('id'));
+        $this->actingAs($admin, 'admin');
+        $house = $this->house();
+        GameCharacter::query()->create([
+            ...app(HouseConfiguration::class)->getScope(),
+            'external_character_id' => $house->owner_id,
+            'external_account_id' => '100',
+            'name' => 'House Owner',
+            'name_normalized' => 'house owner',
+            'level' => 8,
+            'experience' => '4200',
+            'vocation_key' => '4',
+            'sex_key' => 'male',
+        ]);
+
+        $owner = User::factory()->create();
+        $ownerUrl = 'href="'.PublicUserResource::getUrl('view', ['record' => $owner]).'"';
+        $view = Livewire::withQueryParams(['relation' => 1])
+            ->test(ViewGameHouse::class, ['record' => $house->id])
+            ->assertSee('House Owner')
+            ->assertDontSeeHtml($ownerUrl);
+
+        UserGameAccountLink::query()->create([
+            ...app(HouseConfiguration::class)->getScope(),
+            'user_id' => $owner->id,
+            'external_account_id' => '100',
+            'status' => 'active',
+        ]);
+
+        $view->call('$refresh')
+            ->assertSee('House Owner')
+            ->assertSeeHtml($ownerUrl);
+        Livewire::test(ListGameHouses::class)
+            ->searchTable('House Owner')
+            ->assertCanSeeTableRecords([$house])
+            ->assertSeeHtml($ownerUrl);
     }
 
     /** @param list<int> $sizes */

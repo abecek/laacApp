@@ -59,6 +59,11 @@ class AdminPermissionSeeder extends Seeder
             ['key' => AdminPermissionKey::GameGuildWarsManage->value, 'name' => 'Manage guild war outcomes',
                 'description' => 'Request an audited administrative end; only TFS confirmation finalizes it.'],
             [
+                'key' => AdminPermissionKey::GameGuildsRequireRename->value,
+                'name' => 'Require guild name change',
+                'description' => 'Restrict guild writes until the leader changes the guild name.',
+            ],
+            [
                 'key' => AdminPermissionKey::GameCharactersImagesManage->value,
                 'name' => 'Remove character profile images',
                 'description' => 'Allows audited removal of user-uploaded character avatars and backgrounds.',
@@ -67,6 +72,21 @@ class AdminPermissionSeeder extends Seeder
                 'key' => AdminPermissionKey::GameCharactersKick->value,
                 'name' => 'Kick game characters',
                 'description' => 'Disconnect an eligible game character through the game bridge.',
+            ],
+            [
+                'key' => AdminPermissionKey::GameCharactersOperationsView->value,
+                'name' => 'View character operations',
+                'description' => 'Read the character operation journal and its moderation notes.',
+            ],
+            [
+                'key' => AdminPermissionKey::GameCharactersRequireRename->value,
+                'name' => 'Require character name change',
+                'description' => 'Restrict a character until its linked owner changes the name.',
+            ],
+            [
+                'key' => AdminPermissionKey::GameCharactersTeleport->value,
+                'name' => 'Teleport game characters to their temple',
+                'description' => 'Move a character in game or update the offline character login position.',
             ],
             [
                 'key' => AdminPermissionKey::GameCharactersDeletionCancel->value,

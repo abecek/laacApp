@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models\GameHouse;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
@@ -39,6 +41,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $acquisition_operation_id
  * @property bool $market_held
  * @property-read string|null $owner_character_name Character name selected for the private account listing.
+ * @property-read int|null $owner_public_user_id Linked LAAC user selected by the admin query.
  * @property-read string|null $owner_character_url Public profile URL for the matched owner, when available.
  * @property-read HouseAuction|null $activeAuction
  */
@@ -52,6 +55,18 @@ final class GameHouse extends Model
     public function activeAuction(): HasOne
     {
         return $this->hasOne(HouseAuction::class, 'house_id')->whereNotNull('active_house_id');
+    }
+
+    /** @return HasMany<HouseAuction, $this> */
+    public function auctions(): HasMany
+    {
+        return $this->hasMany(HouseAuction::class, 'house_id');
+    }
+
+    /** @return HasManyThrough<HouseAuctionAction, HouseAuction, $this> */
+    public function auctionActions(): HasManyThrough
+    {
+        return $this->hasManyThrough(HouseAuctionAction::class, HouseAuction::class, 'house_id', 'auction_id');
     }
 
     /** @return array<string, string> */

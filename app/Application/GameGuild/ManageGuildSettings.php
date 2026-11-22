@@ -152,6 +152,7 @@ final readonly class ManageGuildSettings
             $current = GameGuild::query()->whereKey($guild->id)->lockForUpdate()->firstOrFail();
             abort_unless($current->source_missing_at === null && $current->deleted_at === null
                 && $current->only(array_keys($this->configuration->scope())) === $this->configuration->scope(), 409);
+            abort_if($current->name_hold_operation_id !== null, 409, 'The guild must change its name.');
             $before = $current->only(array_keys($input));
             $current->update($input);
             $operation = GuildOperation::query()->create([...$this->configuration->scope(),

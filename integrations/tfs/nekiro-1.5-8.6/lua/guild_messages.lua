@@ -22,6 +22,9 @@ return function(Bridge)
         dissolution_scheduled_channel = '{actor} scheduled the dissolution of {guild} for {details}.',
         dissolution_cancelled_guild = '{actor} cancelled the scheduled dissolution of {guild}.',
         dissolution_cancelled_channel = '{actor} cancelled the scheduled dissolution of {guild}.',
+        name_change_required_channel = 'Administration requires a name change for {guild}. '
+            .. 'The leader can review the reason and change the name on the website.',
+        guild_renamed_guild = 'Your guild changed its name from {character} to {details}.',
         house_sale_listed_guild = 'The guild house {character} has been listed for sale on the website.',
         house_sale_listed_channel = 'The guild house {character} has been listed for sale on the website.',
         house_purchased_channel = 'The guild has purchased {house}.',

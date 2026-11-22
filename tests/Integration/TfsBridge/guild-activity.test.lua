@@ -148,4 +148,15 @@ data.character = 'Golden Cross Hall'
 run()
 assert(#sent == 1 and #announcements == 1 and announcements[1]:find('has been cancelled', 1, true))
 
+reset('name_change_required')
+run()
+assert(state == 'applied' and #sent == 0 and #announcements == 1)
+assert(announcements[1]:find('requires a name change for Knights', 1, true))
+
+reset('guild_renamed')
+data.character, data.details = 'Old Knights', 'New Knights'
+run()
+assert(state == 'applied' and #sent == 1 and #announcements == 0)
+assert(sent[1] == '[GUILD]: Your guild changed its name from Old Knights to New Knights.')
+
 print('TFS guild activity Lua: all checks passed')

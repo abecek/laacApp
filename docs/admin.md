@@ -100,6 +100,47 @@ On the house detail page, **Ownership history** reads the source journal and **M
 operator steps for a held house. System Status → Features → Houses checks primary auction and player sale
 capabilities separately and shows an unsettled-work count.
 
+**Houses** shows the owning character and the guild, when applicable. Use the house grid search with a
+character name to find the corresponding houses. Each house detail has an **Auctions** tab and an
+**Operation journal** tab. The journal shows the underlying actions and source results. Bridge command
+columns show a shortened identifier, copy the full value, and link to the bridge journal for authorized admins.
+
+## Character teleport
+
+The character action is available with `GAME_CHARACTER_TELEPORT_MODE=read_write`, a compatible running
+bridge, and `game.characters.teleport.temple`. Use the dropdown on **Game Characters** or on the public user's
+**Game Characters** tab. For an online character the engine performs the teleport and keeps the session open.
+For an offline character the bridge persists the temple as the next login position. It uses the character's
+town in TFS and reports the confirmed outcome in the bridge journal.
+
+## Name moderation and security holds
+
+The **Require name change** action on character grids requires `game.characters.rename.require` and
+`GAME_CHARACTER_NAME_STRIKE_ENABLED=true`. The portal owner retains access to the rename page while the
+strike is active. Enter the explanation for the player in **Reason shown to the player**. The **Internal
+note** is visible in the admin journal. Older strikes have no player-facing explanation.
+TFS rejects new sessions for the affected character and displays the Account Maker message.
+`GAME_CHARACTER_NAME_STRIKE_KICK=true` also queues the existing audited character kick after the engine
+confirms the block. The kick setting is captured when the administrator submits the strike.
+An online character with kick disabled receives a private game message after the block is confirmed.
+The replacement name is applied while the character is offline.
+
+With `GAME_SECURITY_REPORT_HOLD_ENABLED=true`, a verified email-change, recovery-key or two-factor-reset
+security report suspends portal access and queues a restriction for the linked game account. The **Account
+access** entry shows the restriction independently of the user's ordinary moderation status. An authorized
+support reviewer requests **Release security report hold** on the public-user detail page. Release is
+published after the game confirms it. The security email or guest support thread remains accessible.
+The option defaults to off. Both moderation flows require the native restriction reader and the profile's
+login restriction bridge module. Enable the bridge setting after the corresponding TFS build is active.
+
+### Character operation journal
+
+**Game Characters Operations** lists kicks, temple teleports, required name changes and replacement names
+in the active game profile. **Character Operations** on a public user's detail page shows the same history
+for that account. The journal reads existing bridge receipts and local moderation records, including
+operations created before the journal was installed. Access requires public-user view permission and
+`game.characters.operations.view`.
+
 ## Game Account Bans
 
 Reason columns in admin listings share `ReasonColumn`: at most 50 display-width characters with an ellipsis,

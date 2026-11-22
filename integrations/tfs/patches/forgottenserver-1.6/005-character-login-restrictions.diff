@@ -1,0 +1,70 @@
+--- a/src/protocolgame.cpp
++++ b/src/protocolgame.cpp
+@@ -6,6 +6,7 @@
+ #include "protocolgame.h"
+ 
+ #include "ban.h"
++#include "database.h"
+ #include "base64.h"
+ #include "condition.h"
+ #include "configmanager.h"
+@@ -150,6 +151,19 @@
+ 	Protocol::release();
+ }
+ 
++static std::string getLaacLoginRestriction(uint32_t accountId, uint32_t characterId)
++{
++	const auto row = Database::getInstance().storeQuery(fmt::format(
++	    "SELECT message FROM laac_character_login_restrictions WHERE account_id = {:d} "
++	    "AND (character_id IS NULL OR character_id = {:d}) ORDER BY priority DESC, id ASC LIMIT 1", accountId, characterId));
++	if (!row) {
++		return {};
++	}
++
++	const std::string message{row->getString("message")};
++	return message.empty() ? "This character cannot log in. Contact support in the Account Maker." : message;
++}
++
+ void ProtocolGame::login(uint32_t characterId, uint32_t accountId, OperatingSystem_t operatingSystem)
+ {
+ 	// dispatcher thread
+@@ -163,6 +177,12 @@
+ 
+ 		if (!IOLoginData::preloadPlayer(player)) {
+ 			disconnectClient("Your character could not be loaded.");
++			return;
++		}
++
++		const auto restriction = getLaacLoginRestriction(player->getAccount(), player->getGUID());
++		if (!restriction.empty()) {
++			disconnectClient(restriction);
+ 			return;
+ 		}
+ 
+@@ -242,6 +262,12 @@
+ 			return;
+ 		}
+ 
++		const auto restriction = getLaacLoginRestriction(foundPlayer->getAccount(), foundPlayer->getGUID());
++		if (!restriction.empty()) {
++			disconnectClient(restriction);
++			return;
++		}
++
+ 		if (foundPlayer->client) {
+ 			foundPlayer->disconnect();
+ 			foundPlayer->isConnecting = true;
+@@ -270,6 +296,13 @@
+ 	if (isConnectionExpired()) {
+ 		// ProtocolGame::release() has been called at this point and the Connection object no longer exists, so we
+ 		// return to prevent leakage of the Player.
++		return;
++	}
++
++	const auto restriction = getLaacLoginRestriction(foundPlayer->getAccount(), foundPlayer->getGUID());
++	if (!restriction.empty()) {
++		foundPlayer->isConnecting = false;
++		disconnectClient(restriction);
+ 		return;
+ 	}
+ 

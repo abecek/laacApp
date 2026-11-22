@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Account;
 
+use App\Application\GameCharacter\CharacterAccessHolds;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\User;
@@ -24,6 +25,7 @@ final readonly class RecoveryKeyCredentialVerifier
         private RecoveryKeyCandidateLocator $candidateLocator,
         private RecoveryKeyLookupDigester $digester,
         private RecoveryKeyLookupOperationsLogger $operationsLogger,
+        private CharacterAccessHolds $holds,
     ) {}
 
     public function normalize(string $recoveryKey): string
@@ -62,6 +64,7 @@ final readonly class RecoveryKeyCredentialVerifier
         if (
             $user->getRawOriginal('status') !== PublicUserStatus::Active->value
             || $user->getAttribute('recovery_key_revoked_at') !== null
+            || $this->holds->getWebRestriction($user) === 'security_report'
         ) {
             throw $this->invalidRecoveryKeyException();
         }

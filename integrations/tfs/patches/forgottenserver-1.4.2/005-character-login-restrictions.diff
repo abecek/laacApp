@@ -1,0 +1,70 @@
+--- a/src/protocolgame.cpp
++++ b/src/protocolgame.cpp
+@@ -17,6 +17,7 @@
+ #include "iologindata.h"
+ #include "iomarket.h"
+ #include "ban.h"
++#include "database.h"
+ #include "scheduler.h"
+ 
+ #include <fmt/format.h>
+@@ -137,6 +138,19 @@
+ 	Protocol::release();
+ }
+ 
++static std::string getLaacLoginRestriction(uint32_t accountId, uint32_t characterId)
++{
++	const auto row = Database::getInstance().storeQuery(fmt::format(
++	    "SELECT message FROM laac_character_login_restrictions WHERE account_id = {:d} "
++	    "AND (character_id IS NULL OR character_id = {:d}) ORDER BY priority DESC, id ASC LIMIT 1", accountId, characterId));
++	if (!row) {
++		return {};
++	}
++
++	const std::string message{row->getString("message")};
++	return message.empty() ? "This character cannot log in. Contact support in the Account Maker." : message;
++}
++
+ void ProtocolGame::login(const std::string& name, uint32_t accountId, OperatingSystem_t operatingSystem)
+ {
+ 	//dispatcher thread
+@@ -150,6 +164,12 @@
+ 
+ 		if (!IOLoginData::preloadPlayer(player, name)) {
+ 			disconnectClient("Your character could not be loaded.");
++			return;
++		}
++
++		const auto restriction = getLaacLoginRestriction(player->getAccount(), player->getGUID());
++		if (!restriction.empty()) {
++			disconnectClient(restriction);
+ 			return;
+ 		}
+ 
+@@ -228,6 +248,12 @@
+ 			return;
+ 		}
+ 
++		const auto restriction = getLaacLoginRestriction(foundPlayer->getAccount(), foundPlayer->getGUID());
++		if (!restriction.empty()) {
++			disconnectClient(restriction);
++			return;
++		}
++
+ 		if (foundPlayer->client) {
+ 			foundPlayer->disconnect();
+ 			foundPlayer->isConnecting = true;
+@@ -253,6 +279,13 @@
+ 	if (isConnectionExpired()) {
+ 		//ProtocolGame::release() has been called at this point and the Connection object
+ 		//no longer exists, so we return to prevent leakage of the Player.
++		return;
++	}
++
++	const auto restriction = getLaacLoginRestriction(foundPlayer->getAccount(), foundPlayer->getGUID());
++	if (!restriction.empty()) {
++		foundPlayer->isConnecting = false;
++		disconnectClient(restriction);
+ 		return;
+ 	}
+ 

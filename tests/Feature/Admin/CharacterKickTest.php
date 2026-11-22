@@ -4,15 +4,22 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Admin;
 
+use App\Application\GameBridge\ReconcileGameBridgeOperation;
+use App\Application\GameCharacter\ApplySecurityReportHold;
+use App\Application\GameCharacter\CharacterAccessHolds;
 use App\Application\GameCharacter\ReadAdminCharacterKickResult;
+use App\Application\GameCharacter\RequestCharacterTeleport;
 use App\Application\GameCharacter\RequestGameCharacterKick;
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Domain\Auth\AdminPermissionKey;
+use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameBan\GameBanIdentity;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Filament\Resources\GameBridgeOperations\GameBridgeOperationResource;
+use App\Filament\Resources\GameCharacterOperations\Pages\ListGameCharacterOperations;
 use App\Filament\Resources\GameCharacters\Pages\ListGameCharacters;
 use App\Filament\Resources\PublicUsers\Pages\ViewPublicUser;
+use App\Filament\Resources\PublicUsers\RelationManagers\GameCharacterOperationsRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\GameCharactersRelationManager;
 use App\Livewire\Admin\CharacterKickFeedback;
 use App\Models\AdminUser;
@@ -26,6 +33,7 @@ use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Tests\Support\GameDriver\FakeGameBanDriver;
 use Tests\Support\GameDriver\FakeGameBridgeTransport;
 use Tests\TestCase;
@@ -59,6 +67,182 @@ class CharacterKickTest extends TestCase
             'driver_profile' => 'fake-v1', 'external_character_id' => '10', 'external_account_id' => '42',
             'name' => 'Test Knight', 'name_normalized' => 'test knight', 'level' => 8, 'experience' => '4200',
             'vocation_key' => '4', 'sex_key' => 'male', 'visible' => true, 'privileged' => false]);
+    }
+
+    public function test_confirmed_character_strike_limits_the_portal_until_the_source_rename_is_confirmed(): void
+    {
+        config()->set([
+            'game-bridge.character_name_strike_enabled' => true,
+            'game-bridge.kick_on_name_strike' => false,
+        ]);
+        $this->bridge->additionalOperations = [CharacterAccessHolds::RESTRICT, CharacterAccessHolds::RENAME];
+        $admin = $this->admin([AdminPermissionKey::PublicUsersView, AdminPermissionKey::GameCharactersRequireRename]);
+        $this->actingAs($admin, 'admin');
+        Livewire::test(ListGameCharacters::class)
+            ->callTableAction('requireCharacterNameChange', $this->character, data: ['reason' => 'Choose a name without a title.', 'audit_reason' => 'Internal moderation note']);
+
+        $restrict = GameBridgeOperation::query()->sole();
+        $this->assertSame(CharacterAccessHolds::RESTRICT, $restrict->operation);
+        $payload = json_decode($restrict->payload, true, flags: JSON_THROW_ON_ERROR);
+        $this->assertFalse($payload['kick_on_restriction']);
+
+        // Receipt processing may run in a scheduler process that still has the previous configuration.
+        config()->set('game-bridge.kick_on_name_strike', true);
+        $this->bridge->states[$restrict->id] = 'applied';
+        $this->bridge->resultCodes[$restrict->id] = 'restricted';
+        app(ReconcileGameBridgeOperation::class)->run($restrict);
+        $this->assertNotNull($restrict->refresh()->finalized_at);
+        $this->assertDatabaseCount('game_bridge_operations', 1);
+        $this->assertDatabaseCount('game_character_kick_operations', 0);
+
+        $this->actingAs($this->user, 'web')->get('/account/profile')->assertRedirectContains('/account/character-name');
+        $this->get('/account/character-name')->assertOk()->assertSee('Test Knight')
+            ->assertSee('Choose a name without a title.')->assertDontSee('Internal moderation note');
+        $renameUrl = '/account/character-name/'.$payload['restriction_id'];
+        $this->from('/account/character-name')->post($renameUrl, ['name' => 'OnLiNe'])
+            ->assertSessionHasErrors(['name' => 'This character name is reserved.']);
+        $this->post($renameUrl, ['name' => 'Sir  Knight'])->assertSessionHasErrors('name');
+        $this->assertDatabaseCount('game_bridge_operations', 1);
+        $this->post($renameUrl, ['name' => 'Silver Knight'])
+            ->assertRedirectContains('/account');
+        $rename = GameBridgeOperation::query()->where('operation', CharacterAccessHolds::RENAME)->sole();
+        $this->bridge->states[$rename->id] = 'applied';
+        $this->bridge->resultCodes[$rename->id] = 'renamed';
+        app(ReconcileGameBridgeOperation::class)->run($rename);
+        $this->assertSame('Silver Knight', $this->character->refresh()->name);
+        $this->assertNull(app(CharacterAccessHolds::class)->getWebRestriction($this->user));
+        $this->get('/pl/account/character-name')->assertForbidden()
+            ->assertSee('Żadna z Twoich postaci nie wymaga teraz zmiany nazwy.')
+            ->assertSee('Przejdź na stronę główną')
+            ->assertSee('href="'.public_route('home', locale: 'pl').'"', false);
+    }
+
+    public function test_character_journal_includes_global_teleport_and_scopes_history_to_the_account(): void
+    {
+        config()->set([
+            'game-bridge.character_teleport_mode' => 'read_write',
+            'game-bridge.character_name_strike_enabled' => true,
+            'game-bridge.kick_on_name_strike' => false,
+        ]);
+        $this->bridge->additionalOperations = [RequestCharacterTeleport::OPERATION, CharacterAccessHolds::RESTRICT];
+        $admin = $this->admin([
+            AdminPermissionKey::PublicUsersView,
+            AdminPermissionKey::GameCharactersTeleport,
+            AdminPermissionKey::GameCharactersKick,
+            AdminPermissionKey::GameCharactersRequireRename,
+            AdminPermissionKey::GameCharactersOperationsView,
+        ]);
+        $this->actingAs($admin, 'admin');
+        $teleport = app(RequestCharacterTeleport::class)->request($admin, null, $this->character);
+        $kick = app(RequestGameCharacterKick::class)->request(
+            $admin,
+            $this->user,
+            $this->character,
+            'Remove stuck session',
+        );
+        app(CharacterAccessHolds::class)->strike(
+            $admin,
+            $this->user,
+            $this->character,
+            'Rename reason for player',
+            'Internal name policy case',
+        );
+        $strike = GameBridgeOperation::query()->where('operation', CharacterAccessHolds::RESTRICT)->sole();
+
+        $journal = Livewire::test(ListGameCharacterOperations::class);
+        $journal->assertCanSeeTableRecords([$teleport, $strike, $kick])
+            ->assertSee('Teleport to temple')->assertSee('Require name change')->assertSee('Internal name policy case')
+            ->assertSee('Kick from game')->assertSee('Remove stuck session');
+        $journal->searchTable('Test Knight')->assertCanSeeTableRecords([$teleport, $strike, $kick]);
+        $journal->searchTable('No matching character')->assertCanNotSeeTableRecords([$teleport, $strike, $kick]);
+        $props = ['ownerRecord' => $this->user, 'pageClass' => ViewPublicUser::class];
+        Livewire::test(GameCharacterOperationsRelationManager::class, $props)
+            ->assertCanSeeTableRecords([$teleport, $strike, $kick]);
+        $props['ownerRecord'] = User::factory()->create();
+        Livewire::test(GameCharacterOperationsRelationManager::class, $props)
+            ->assertCanNotSeeTableRecords([$teleport, $strike, $kick]);
+    }
+
+    public function test_forbidden_view_uses_the_supplied_reason_or_default_message(): void
+    {
+        $exception = new AccessDeniedHttpException('This action requires approval.');
+        $this->view('errors.403', ['exception' => $exception])->assertSee('This action requires approval.')
+            ->assertSee('Go to the homepage');
+        $this->view('errors.403')->assertSee('You do not have access to this page.')
+            ->assertSee('Go to the homepage');
+    }
+
+    public function test_enabled_strike_kick_uses_the_original_setting_on_confirmation(): void
+    {
+        config()->set([
+            'game-bridge.character_name_strike_enabled' => true,
+            'game-bridge.kick_on_name_strike' => true,
+        ]);
+        $this->bridge->additionalOperations = [CharacterAccessHolds::RESTRICT];
+        $admin = $this->admin([AdminPermissionKey::PublicUsersView, AdminPermissionKey::GameCharactersRequireRename]);
+        app(CharacterAccessHolds::class)->strike($admin, $this->user, $this->character, 'Name moderation');
+        $restrict = GameBridgeOperation::query()->sole();
+
+        config()->set('game-bridge.kick_on_name_strike', false);
+        $this->bridge->states[$restrict->id] = 'applied';
+        $this->bridge->resultCodes[$restrict->id] = 'restricted';
+        app(ReconcileGameBridgeOperation::class)->run($restrict);
+
+        $this->assertDatabaseHas('game_character_kick_operations', ['reason' => 'Character name strike']);
+    }
+
+    public function test_security_report_uses_one_account_hold_and_release_retains_independent_status(): void
+    {
+        config()->set('game-bridge.security_report_hold_enabled', true);
+        $this->bridge->additionalOperations = [CharacterAccessHolds::RESTRICT, CharacterAccessHolds::RELEASE];
+        $holds = app(CharacterAccessHolds::class);
+        $reports = app(ApplySecurityReportHold::class);
+        $reports->apply($this->user, 'report:1', 'Verified report');
+        $reports->apply($this->user, 'report:1', 'Same report');
+
+        $restrict = GameBridgeOperation::query()->sole();
+        $payload = json_decode($restrict->payload, true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('42', $payload['account_id']);
+        $this->assertNull($payload['character_id']);
+        $this->assertSame('security_report', $holds->getWebRestriction($this->user));
+        $this->bridge->states[$restrict->id] = 'applied';
+        $this->bridge->resultCodes[$restrict->id] = 'restricted';
+        app(ReconcileGameBridgeOperation::class)->run($restrict);
+
+        $admin = $this->admin([AdminPermissionKey::PublicUsersView, AdminPermissionKey::PublicUsersStatusSuspend]);
+        $this->user->forceFill(['status' => PublicUserStatus::Suspended])->save();
+        $holds->releaseSecurity($admin, $this->user);
+        $release = GameBridgeOperation::query()->where('operation', CharacterAccessHolds::RELEASE)->sole();
+        $this->assertSame('security_report', $holds->getWebRestriction($this->user));
+        $this->bridge->states[$release->id] = 'applied';
+        $this->bridge->resultCodes[$release->id] = 'released';
+        app(ReconcileGameBridgeOperation::class)->run($release);
+        $this->assertNull($holds->getWebRestriction($this->user));
+        $this->assertSame(PublicUserStatus::Suspended, $this->user->refresh()->status);
+        $reports->apply($this->user, 'report:1', 'Replay after release');
+        $this->assertNull($holds->getWebRestriction($this->user));
+        $this->assertDatabaseCount('game_bridge_operations', 2);
+    }
+
+    public function test_temple_action_queues_for_an_offline_character_and_finalizes_its_game_receipt(): void
+    {
+        config()->set('game-bridge.character_teleport_mode', 'read_write');
+        $this->bridge->additionalOperations = [RequestCharacterTeleport::OPERATION];
+        $this->actingAs($this->admin([
+            AdminPermissionKey::PublicUsersView,
+            AdminPermissionKey::GameCharactersTeleport,
+        ]), 'admin');
+        Livewire::test(ListGameCharacters::class)
+            ->assertTableActionVisible('teleportToTemple', $this->character)
+            ->callTableAction('teleportToTemple', $this->character);
+
+        $command = GameBridgeOperation::query()->sole();
+        $this->assertSame(RequestCharacterTeleport::OPERATION, $command->operation);
+        $this->assertNull($command->finalized_at);
+        $this->bridge->states[$command->id] = 'applied';
+        $this->bridge->resultCodes[$command->id] = 'teleported_offline';
+        app(ReconcileGameBridgeOperation::class)->run($command);
+        $this->assertNotNull($command->refresh()->finalized_at);
     }
 
     public function test_both_grids_expose_kick_without_the_three_technical_columns(): void

@@ -13,10 +13,26 @@ use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 final class ViewGameHouse extends ViewRecord
 {
     protected static string $resource = GameHouseResource::class;
+
+    /**
+     * Restore the owner and guild names selected by the resource query after Livewire reloads the model.
+     *
+     * @throws ModelNotFoundException If the house no longer exists in the configured source.
+     */
+    public function hydrate(): void
+    {
+        parent::hydrate();
+
+        $house = $this->getRecord();
+        assert($house instanceof GameHouse);
+
+        $this->record = $this->resolveRecord($house->id);
+    }
 
     /** @SuppressWarnings("PHPMD.StaticAccess") */
     protected function getHeaderActions(): array

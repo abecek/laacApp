@@ -9,6 +9,7 @@ use App\Application\Auth\Exceptions\PasswordTokenExpiredException;
 use App\Application\Auth\Exceptions\PasswordTokenInvalidException;
 use App\Application\Auth\Notifications\PublicPasswordResetCompletedNotification;
 use App\Application\GameAccount\SynchronizeLinkedGameAccountCredentials;
+use App\Application\GameCharacter\CharacterAccessHolds;
 use App\Models\Auth\UserPasswordChangeToken;
 use App\Models\Auth\UserPasswordResetToken;
 use App\Models\User;
@@ -31,6 +32,7 @@ class ResetPublicUserPassword
         private readonly Hasher $hasher,
         private readonly AccountActivityLogger $accountLogger,
         private readonly SynchronizeLinkedGameAccountCredentials $gameCredentials,
+        private readonly CharacterAccessHolds $holds,
     ) {}
 
     /**
@@ -60,6 +62,10 @@ class ResetPublicUserPassword
         $this->ensureNotExpired($token);
 
         $this->databaseManager->connection('app')->transaction(function () use ($user, $token, $newPassword): void {
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
+            if ($this->holds->getWebRestriction($user) === 'security_report') {
+                throw new PasswordTokenInvalidException;
+            }
             $gameOperation = $this->gameCredentials->updatePassword($user, $newPassword);
             $token->forceFill(['used_at' => now()])->save();
 
@@ -86,6 +92,10 @@ class ResetPublicUserPassword
      */
     private function findToken(User $user, string $rawToken): UserPasswordResetToken
     {
+        if ($this->holds->getWebRestriction($user) === 'security_report') {
+            throw new PasswordTokenInvalidException;
+        }
+
         /** @var UserPasswordResetToken|null $token */
         $token = UserPasswordResetToken::query()
             ->where('user_id', $user->getKey())

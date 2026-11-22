@@ -16,6 +16,7 @@ use App\Application\GameGuild\ReadRecruitmentCharacters;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Filament\Resources\AdminUsers\AdminUserResource;
+use App\Filament\Resources\GameGuilds\GameGuildResource;
 use App\Filament\Resources\GameGuilds\Pages\EditGameGuild;
 use App\Filament\Resources\GameGuilds\Pages\ListGameGuilds;
 use App\Filament\Resources\GameGuilds\Pages\ViewGameGuild;
@@ -390,6 +391,8 @@ class GuildCatalogTest extends TestCase
         $globalJournal = Livewire::test(ListGuildOperations::class);
         $globalJournal->assertCanSeeTableRecords([$operation])->assertSee($this->user->nickname)
             ->assertSee($admin->nickname)->assertDontSee('LAAC user ID')->assertDontSee('Admin ID');
+        $globalJournal->assertSee($this->guild->name)
+            ->assertSee(GameGuildResource::getUrl('view', ['record' => $this->guild]), false);
         $globalJournal->searchTable($this->user->nickname)->assertCanSeeTableRecords([$operation]);
         $globalJournal->searchTable($admin->nickname)->assertCanSeeTableRecords([$operation]);
         $globalJournal->searchTable('Nonexistent actor')->assertCanNotSeeTableRecords([$operation]);

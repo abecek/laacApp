@@ -11,10 +11,12 @@ use App\Application\Admin\RecordAdminUserActivity;
 use App\Application\Admin\ResendPublicUserActivation;
 use App\Application\Auth\ManagePublicTwoFactorAuthentication;
 use App\Application\Auth\PublicTwoFactorConfiguration;
+use App\Application\GameCharacter\CharacterAccessHolds;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Auth\PublicUserStatus;
+use App\Domain\GameBridge\GameBridgeException;
 use App\Filament\Resources\PublicUsers\PublicUserResource;
 use App\Filament\Support\GameBanActions;
 use App\Models\AdminUser;
@@ -100,6 +102,19 @@ class ViewPublicUser extends ViewRecord
                 ->visible(fn (): bool => $this->canSuspendPublicUser())
                 ->action(function (array $data): void {
                     $this->suspendPublicUser($data);
+                }),
+            Action::make('releaseSecurityReportHold')->label('Release security report hold')->requiresConfirmation()
+                ->visible(fn (): bool => app(CharacterAccessHolds::class)->getWebRestriction($user) === 'security_report'
+                    && app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::PublicUsersStatusSuspend))
+                ->action(function () use ($user): void {
+                    $admin = app(AdminPermissionChecker::class)->currentAdminUser();
+                    abort_if($admin === null, 403);
+                    try {
+                        app(CharacterAccessHolds::class)->releaseSecurity($admin, $user);
+                        Notification::make()->title('Security hold release requested.')->success()->send();
+                    } catch (GameBridgeException $exception) {
+                        Notification::make()->title($exception->getMessage())->warning()->send();
+                    }
                 }),
             ...GameBanActions::forUser($user),
             EditAction::make()

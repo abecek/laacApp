@@ -41,6 +41,18 @@
                     <dt class="text-stone-400">{{ __('Email') }}</dt>
                     <dd class="text-right text-stone-100">{{ $user->email }}</dd>
                 </div>
+                <div class="flex justify-between gap-4">
+                    <dt class="text-stone-400">{{ __('Premium') }}</dt>
+                    <dd class="text-right text-stone-100">
+                        @if ($gameAccount->hasActivePremium === null)
+                            {{ __('Unknown') }}
+                        @elseif ($gameAccount->hasActivePremium)
+                            {{ __('Active') }}
+                        @else
+                            {{ __('Inactive') }}
+                        @endif
+                    </dd>
+                </div>
                 @if ($pendingEmailChange !== null)
                     <div class="flex justify-between gap-4">
                         <dt class="text-stone-400">{{ __('Email change') }}</dt>

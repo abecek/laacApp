@@ -62,7 +62,7 @@ command_body: BEGIN
     IF EXISTS (SELECT 1 FROM laac_bridge_account_executions e WHERE e.command_id = requested_command) THEN
         COMMIT; LEAVE command_body;
     END IF;
-    IF SHA2(v_body,256) <> v_hash OR JSON_TYPE(v_body) <> 'OBJECT' THEN
+    IF BINARY SHA2(v_body,256) <> BINARY v_hash OR JSON_TYPE(v_body) <> 'OBJECT' THEN
         SET v_rejection = 'invalid_payload';
     ELSEIF v_deadline <= UNIX_TIMESTAMP() THEN SET v_rejection = 'expired';
     END IF;
@@ -75,8 +75,8 @@ command_body: BEGIN
     IF v_rejection IS NULL THEN
         SELECT a.name,a.email,a.type INTO v_name,v_email,v_type FROM accounts a WHERE a.id = v_account FOR UPDATE;
         IF v_name IS NULL OR v_type NOT IN (1,2,3) THEN SET v_rejection = 'account_protected';
-        ELSEIF NOT (SHA2(LOWER(TRIM(v_name)),256) <=> JSON_UNQUOTE(JSON_EXTRACT(v_body,'$.name_hash')))
-            OR NOT (SHA2(LOWER(TRIM(v_email)),256) <=> JSON_UNQUOTE(JSON_EXTRACT(v_body,'$.email_hash'))) THEN
+        ELSEIF NOT (BINARY SHA2(LOWER(TRIM(v_name)),256) <=> BINARY JSON_UNQUOTE(JSON_EXTRACT(v_body,'$.name_hash')))
+            OR NOT (BINARY SHA2(LOWER(TRIM(v_email)),256) <=> BINARY JSON_UNQUOTE(JSON_EXTRACT(v_body,'$.email_hash'))) THEN
             SET v_rejection = 'identity_changed';
         END IF;
     END IF;
@@ -89,8 +89,8 @@ command_body: BEGIN
         ELSE SET v_character = CAST(v_value AS UNSIGNED);
         END IF;
         IF v_rejection IS NULL AND NOT EXISTS (SELECT 1 FROM players p WHERE p.id = v_character
-            AND p.account_id = v_account AND p.group_id IN (1,2,3) AND p.deleted = 0
-            AND SHA2(LOWER(TRIM(p.name)),256) = JSON_UNQUOTE(JSON_EXTRACT(v_body,'$.character_name_hash'))
+            AND p.account_id = v_account AND p.group_id IN (1,2,3) AND p.deletion = 0
+            AND BINARY SHA2(LOWER(TRIM(p.name)),256) = BINARY JSON_UNQUOTE(JSON_EXTRACT(v_body,'$.character_name_hash'))
             FOR UPDATE) THEN SET v_rejection = 'character_changed_or_protected';
         END IF;
     ELSEIF v_rejection IS NULL THEN
@@ -203,6 +203,114 @@ command_body: BEGIN
             'enforcement',IF(v_operation IN ('account.ban.shorten.v1','account.ban.lift.v1'),'not_required','pending')),
         completed_at = IF(v_operation IN ('account.ban.shorten.v1','account.ban.lift.v1'),UNIX_TIMESTAMP(),NULL)
       WHERE id = requested_command;
+    COMMIT;
+END$$
+DELIMITER ;
+
+DELIMITER $$
+CREATE OR REPLACE PROCEDURE laac_character_login_restriction_v1(
+    IN command_id CHAR(26), IN expected_server VARCHAR(64), IN expected_profile VARCHAR(64), IN is_online BOOLEAN
+)
+SQL SECURITY INVOKER
+action_body: BEGIN
+    DECLARE body LONGTEXT DEFAULT NULL;
+    DECLARE operation_name VARCHAR(64);
+    DECLARE deadline BIGINT;
+    DECLARE command_hash CHAR(64);
+    DECLARE character_key INT UNSIGNED DEFAULT NULL;
+    DECLARE account_key INT UNSIGNED DEFAULT 0;
+    DECLARE matched_account INT UNSIGNED DEFAULT NULL;
+    DECLARE matched_character INT UNSIGNED DEFAULT NULL;
+    DECLARE old_name VARCHAR(255);
+    DECLARE current_name VARCHAR(255);
+    DECLARE new_name VARCHAR(255);
+    DECLARE restriction_id CHAR(26);
+    DECLARE restriction_reason VARCHAR(64);
+    DECLARE player_message VARCHAR(255);
+    DECLARE result VARCHAR(64) DEFAULT NULL;
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    START TRANSACTION;
+    SELECT c.payload,c.operation,c.expires_at,c.payload_hash INTO body,operation_name,deadline,command_hash
+        FROM laac_bridge_commands c WHERE c.id=command_id AND c.protocol_version=1 AND c.state='queued'
+        AND c.server_key=expected_server AND c.profile=expected_profile
+        AND c.operation IN ('character.login.restrict.v1','character.login.release.v1','character.rename.v1')
+        FOR UPDATE;
+    IF body IS NULL THEN COMMIT; LEAVE action_body; END IF;
+    IF deadline <= UNIX_TIMESTAMP() AND NOT (operation_name='character.login.restrict.v1'
+        AND JSON_UNQUOTE(JSON_EXTRACT(body,'$.reason')) <=> 'security_report') THEN
+        SET result='expired';
+    ELSEIF BINARY SHA2(body,256) <> BINARY command_hash
+        OR (JSON_TYPE(JSON_EXTRACT(body,'$.character_id')) <> 'NULL'
+            AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(body,'$.character_id')),'') NOT REGEXP '^[1-9][0-9]{0,9}$')
+        OR COALESCE(JSON_UNQUOTE(JSON_EXTRACT(body,'$.account_id')),'') NOT REGEXP '^[1-9][0-9]{0,9}$'
+        OR COALESCE(JSON_UNQUOTE(JSON_EXTRACT(body,'$.restriction_id')),'') NOT REGEXP '^[0-9A-HJKMNP-TV-Z]{26}$'
+        OR COALESCE(JSON_UNQUOTE(JSON_EXTRACT(body,'$.reason')),'') NOT REGEXP '^[a-z][a-z0-9_]{1,63}$'
+        OR CAST(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(body,'$.character_id')),'null') AS UNSIGNED)>4294967295
+        OR CAST(JSON_UNQUOTE(JSON_EXTRACT(body,'$.account_id')) AS UNSIGNED)>4294967295 THEN
+        SET result='invalid_payload';
+    ELSE
+        SET character_key=CAST(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(body,'$.character_id')),'null') AS UNSIGNED);
+        SET account_key=CAST(JSON_UNQUOTE(JSON_EXTRACT(body,'$.account_id')) AS UNSIGNED);
+        SET restriction_id=JSON_UNQUOTE(JSON_EXTRACT(body,'$.restriction_id'));
+        SET restriction_reason=JSON_UNQUOTE(JSON_EXTRACT(body,'$.reason'));
+        IF operation_name <> 'character.login.release.v1' THEN
+            IF character_key IS NULL AND restriction_reason='security_report' AND operation_name<>'character.rename.v1' THEN
+                SELECT a.id INTO matched_account FROM accounts a WHERE a.id=account_key AND a.type IN (1,2,3) FOR UPDATE;
+                IF matched_account IS NULL THEN SET result='character_changed'; END IF;
+            ELSE
+                SELECT p.id,p.name INTO matched_character,current_name FROM players p
+                    JOIN accounts a ON a.id=p.account_id WHERE p.id=character_key AND p.account_id=account_key
+                    AND p.group_id IN (1,2,3) AND p.deletion=0 AND a.type IN (1,2,3) FOR UPDATE;
+                IF matched_character IS NULL THEN SET result='character_changed'; END IF;
+            END IF;
+        END IF;
+    END IF;
+
+    IF result IS NULL AND operation_name='character.login.restrict.v1' THEN
+        IF CHAR_LENGTH(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(body,'$.message')),'')) NOT BETWEEN 1 AND 255 THEN
+            SET result='invalid_payload';
+        ELSE
+            SET player_message=JSON_UNQUOTE(JSON_EXTRACT(body,'$.message'));
+            INSERT IGNORE INTO laac_character_login_restrictions (id,account_id,character_id,reason,message,priority)
+                VALUES (restriction_id,account_key,character_key,restriction_reason,player_message,
+                    IF(restriction_reason='security_report',10,0));
+            IF NOT EXISTS(SELECT 1 FROM laac_character_login_restrictions r WHERE r.id=restriction_id
+                AND r.account_id=account_key AND (r.character_id <=> character_key) AND r.reason=restriction_reason) THEN
+                SET result='restriction_changed';
+            END IF;
+        END IF;
+    END IF;
+    IF result IS NULL AND operation_name='character.rename.v1' THEN
+        SET old_name=JSON_UNQUOTE(JSON_EXTRACT(body,'$.old_name'));
+        SET new_name=JSON_UNQUOTE(JSON_EXTRACT(body,'$.name'));
+        IF is_online OR EXISTS(SELECT 1 FROM players_online WHERE player_id=character_key) THEN
+            SET result='character_online';
+        ELSEIF NOT (BINARY current_name <=> BINARY old_name) OR NOT EXISTS(
+            SELECT 1 FROM laac_character_login_restrictions r WHERE r.id=restriction_id
+            AND r.account_id=account_key AND r.character_id=character_key AND r.reason='name_strike') THEN
+            SET result='restriction_changed';
+        ELSEIF new_name IS NULL OR new_name NOT REGEXP '^[A-Za-z][A-Za-z .''-]{0,254}$'
+            OR BINARY new_name=BINARY current_name THEN
+            SET result='invalid_payload';
+        ELSEIF EXISTS(SELECT 1 FROM players p WHERE p.name=new_name AND p.id<>character_key) THEN
+            SET result='name_taken';
+        ELSE
+            UPDATE players SET name=new_name WHERE id=character_key;
+        END IF;
+    END IF;
+    IF result IS NULL AND operation_name IN ('character.rename.v1','character.login.release.v1') THEN
+        DELETE FROM laac_character_login_restrictions
+            WHERE id=restriction_id AND account_id=account_key AND (character_id <=> character_key) AND reason=restriction_reason;
+    END IF;
+    UPDATE laac_bridge_commands SET state=IF(result IS NULL,'applied','rejected'),
+        result_code=COALESCE(result,CASE operation_name WHEN 'character.rename.v1' THEN 'renamed'
+            WHEN 'character.login.restrict.v1' THEN 'restricted' ELSE 'released' END),
+        completed_at=UNIX_TIMESTAMP() WHERE id=command_id;
     COMMIT;
 END$$
 DELIMITER ;

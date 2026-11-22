@@ -127,6 +127,7 @@ final readonly class ReconcileGameAccountLinks
                 $link->forceFill([
                     'external_account_id' => $record->externalAccountId,
                     'status' => GameAccountLinkStatus::Active,
+                    'premium_ends_at' => $record->premiumEndsAt,
                     'last_reconciled_at' => now(),
                 ])->save();
             }
@@ -151,6 +152,7 @@ final readonly class ReconcileGameAccountLinks
 
         $link->forceFill([
             'status' => GameAccountLinkStatus::ReconciliationRequired,
+            'premium_ends_at' => null,
             'last_reconciled_at' => now(),
         ])->save();
     }

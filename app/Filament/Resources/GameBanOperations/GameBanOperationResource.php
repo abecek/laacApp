@@ -11,8 +11,8 @@ use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Domain\GameBan\GameBanAction;
 use App\Filament\Resources\AdminUsers\AdminUserResource;
 use App\Filament\Resources\GameBanOperations\Pages\ListGameBanOperations;
-use App\Filament\Resources\GameBridgeOperations\GameBridgeOperationResource;
 use App\Filament\Resources\PublicUsers\PublicUserResource;
+use App\Filament\Tables\Columns\CopyableIdentifierColumn;
 use App\Filament\Tables\Columns\ReasonColumn;
 use App\Models\GameBan\GameAccountBanOperation;
 use App\Models\User;
@@ -48,6 +48,7 @@ class GameBanOperationResource extends Resource
     {
         return $table->defaultSort('id', 'desc')->columns([
             TextColumn::make('id')->sortable(),
+            CopyableIdentifierColumn::bridgeCommand(),
             TextColumn::make('external_account_id')->label('TFS account ID')->searchable()
                 ->url(fn (GameAccountBanOperation $record): ?string => self::linkedUserUrl($record)),
             TextColumn::make('user.nickname')->label('Public User')->placeholder('—')->searchable()
@@ -61,11 +62,6 @@ class GameBanOperationResource extends Resource
                 'completed' => 'success', 'pending', 'review' => 'warning', default => 'danger',
             }),
             TextColumn::make('enforcement_state')->label('Game enforcement')->badge()->placeholder('Direct mode'),
-            TextColumn::make('bridge_operation_id')->label('Bridge command')->copyable()->limit(12)
-                ->url(fn (GameAccountBanOperation $record): ?string => $record->bridge_operation_id !== null
-                    && GameBridgeOperationResource::canViewAny()
-                    ? GameBridgeOperationResource::getUrl('index',
-                        ['search' => $record->bridge_operation_id]) : null),
             ReasonColumn::make('change_reason'),
             TextColumn::make('before_expires_at')->label('Previous expiry (UTC)')->placeholder('None')
                 ->formatStateUsing(fn (int $state): string => $state === 0

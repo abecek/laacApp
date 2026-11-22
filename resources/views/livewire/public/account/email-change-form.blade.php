@@ -51,7 +51,7 @@
             Another email change can be requested after {{ $changeAvailableAt->format('Y-m-d H:i:s T') }}.
         </div>
     @else
-        <form class="space-y-5" wire:submit="requestChange">
+        <form class="space-y-5" wire:submit="requestChange" autocomplete="off">
             <label class="block text-sm">
                 <span class="font-semibold text-stone-200">New email</span>
                 <input
@@ -59,7 +59,6 @@
                         outline-none transition focus:border-amber-300"
                     type="email"
                     wire:model="newEmail"
-                    autocomplete="email"
                 >
                 @error('newEmail')
                     <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
@@ -73,7 +72,6 @@
                         outline-none transition focus:border-amber-300"
                     type="email"
                     wire:model="newEmailConfirmation"
-                    autocomplete="email"
                 >
                 @error('newEmailConfirmation')
                     <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
@@ -87,7 +85,7 @@
                         outline-none transition focus:border-amber-300"
                     type="password"
                     wire:model="currentPassword"
-                    autocomplete="current-password"
+                    autocomplete="new-password"
                 >
                 @error('currentPassword')
                     <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>

@@ -43,6 +43,27 @@ final class GameAccountDashboardTest extends TestCase
             ->assertDontSee('My characters')->assertDontSee('Other Account Character');
     }
 
+    public function test_dashboard_distinguishes_unknown_active_and_expired_account_premium(): void
+    {
+        $user = $this->user();
+        $link = $this->link($user);
+        $this->actingAs($user)->get('/account')->assertOk()->assertViewHas(
+            'gameAccount',
+            fn ($account): bool => $account->hasActivePremium === null,
+        );
+
+        $link->update(['premium_ends_at' => now()->addDay()->getTimestamp()]);
+        $this->get('/account')->assertOk()->assertSee('Premium')->assertViewHas(
+            'gameAccount',
+            fn ($account): bool => $account->hasActivePremium === true,
+        );
+        $this->travel(2)->days();
+        $this->get('/account')->assertOk()->assertViewHas(
+            'gameAccount',
+            fn ($account): bool => $account->hasActivePremium === false,
+        );
+    }
+
     public function test_dashboard_shows_each_nonactive_link_state_without_disclosing_characters(): void
     {
         $user = $this->user();

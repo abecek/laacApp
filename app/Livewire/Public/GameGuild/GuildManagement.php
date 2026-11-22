@@ -8,7 +8,12 @@ use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameGuild\GuildConfiguration;
 use App\Application\GameGuild\GuildQueries;
 use App\Application\GameGuild\ManageGuildSettings;
+use App\Application\GameGuild\RequestGuildRename;
 use App\Application\GameGuild\VerifyGuildOfficer;
+use App\Domain\GameBridge\GameBridgeException;
+use App\Domain\GameGuild\GuildActionRejectedException;
+use App\Models\GameBridge\GameBridgeOperation;
+use App\Models\GameGuild\GameGuild;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
@@ -33,6 +38,13 @@ final class GuildManagement extends Component
 {
     #[Locked]
     public int $guildId;
+
+    #[Locked]
+    public ?string $renameCommandId = null;
+
+    public string $newGuildName = '';
+
+    public ?string $renameMessage = null;
 
     public string $description = '';
 
@@ -59,7 +71,11 @@ final class GuildManagement extends Component
     public function mount(GuildQueries $queries, VerifyGuildOfficer $officers, ManageGuildSettings $settings): void
     {
         $guild = $queries->guilds()->findOrFail($this->guildId);
-        abort_unless($officers->role($this->actor(), $guild) === 'leader', 403);
+        abort_unless(
+            $officers->role($this->actor(), $guild) === 'leader',
+            403,
+            __('Only the current guild leader can access guild management.'),
+        );
         $this->description = $guild->description ?? '';
         $this->shortDescription = $guild->short_description ?? '';
         $this->recruitmentMode = $guild->recruitment_mode;
@@ -108,12 +124,74 @@ final class GuildManagement extends Component
         $guild = $queries->guilds()->findOrFail($this->guildId);
         $actor = $this->actor();
         $role = $officers->role($actor, $guild);
-        abort_unless($role === 'leader', 403);
+        abort_unless($role === 'leader', 403, __('Only the current guild leader can access guild management.'));
 
         return view('livewire.public.game-guild.guild-management', ['guild' => $guild, 'role' => $role,
             'actors' => $settings->actors($actor, $guild),
+            'canRenameGuild' => app(RequestGuildRename::class)->isEnabled($guild),
+            'renameReason' => $this->getRenameReason($guild),
             'shortDescriptionMaximumLength' => $configuration->shortDescriptionMaximumLength(),
             'descriptionMaximumLength' => $configuration->descriptionMaximumLength()]);
+    }
+
+    /** Validate and queue a rename without allowing the client to supply source guild or leader IDs. */
+    public function renameGuild(RequestGuildRename $rename, GuildQueries $queries): void
+    {
+        $this->renameMessage = null;
+        $this->resetValidation();
+        try {
+            $command = $rename->request(
+                $this->actor(),
+                $queries->guilds()->findOrFail($this->guildId),
+                $this->newGuildName,
+            );
+            $this->renameCommandId = $command->id;
+            $this->renameMessage = __('Guild rename queued. The new name appears after the game confirms it.');
+            $this->refreshRename();
+        } catch (GuildActionRejectedException|GameBridgeException $exception) {
+            $this->addError('newGuildName', __($exception->getMessage()));
+        } catch (ValidationException $exception) {
+            $this->addError('newGuildName', $exception->errors()['name'][0] ?? $exception->getMessage());
+        }
+    }
+
+    /** Read only the result of this user's previously submitted rename. */
+    public function refreshRename(): void
+    {
+        if ($this->renameCommandId === null) {
+            return;
+        }
+
+        $command = GameBridgeOperation::query()->where('user_id', $this->actor()->id)
+            ->where('operation', RequestGuildRename::OPERATION)->findOrFail($this->renameCommandId);
+        if ($command->finalized_at === null) {
+            return;
+        }
+
+        $this->renameCommandId = null;
+        if ($command->state === 'applied') {
+            $this->newGuildName = '';
+            $this->renameMessage = __('Guild renamed.');
+
+            return;
+        }
+
+        $this->renameMessage = null;
+        $this->addError('newGuildName', $command->result_code === 'name_taken'
+            ? __('This guild name is already taken.') : __('The game declined the guild rename.'));
+    }
+
+    /** Read the public explanation for the current guild hold. */
+    private function getRenameReason(GameGuild $guild): ?string
+    {
+        if ($guild->name_hold_operation_id === null) {
+            return null;
+        }
+        $hold = $guild->operations()->whereKey($guild->name_hold_operation_id)
+            ->where('action', 'require_rename')->first();
+        $reason = $hold?->payload['player_reason'] ?? null;
+
+        return is_string($reason) ? $reason : null;
     }
 
     /** Resolve a fresh public guard identity rather than accepting an actor ID from component state. */

@@ -83,6 +83,9 @@ between engines. Do not modify or deploy these reference engines without a scope
 
 - Follow PSR standards.
 - Use Laravel Pint, PHPStan/Larastan, PHPMD, and PHPUnit.
+- Keep tests independent of local `.env` settings. Set any configuration that affects the scenario explicitly
+  in the test or its setup, using `config()->set(...)` for Laravel settings. For feature flags that change
+  behavior, set the flag explicitly in each scenario and cover both states where relevant.
 - Use a hard 120-character line-length limit in PHP classes, tests, config files, and project scripts.
 - Blade/templates may exceed 120 characters only as a justified readability exception, not as a default.
 - Do not use cryptic variable names.

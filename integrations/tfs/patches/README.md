@@ -47,3 +47,13 @@ These native handlers do not automatically add a LAAC house driver profile for 1
 Local helpers, if present, live in `tools/guild-runtime-refresh/` and `tools/engine-operations/`. They are not part of
 the repository and must not be required by installation instructions or repository tests. See each extension's
 guide for available artifact checks and the distinction between boundary tests and full engine/live validation.
+
+## Character login restriction reader
+
+The 005 patch for each source profile adds a reader for `laac_character_login_restrictions` around world
+entry and reconnection. The table is part of the full `integrations/tfs/sql/001_bridge.sql` installation.
+The TFS database user needs SELECT on it. The reader displays the selected row's message, or a default when
+the message is empty. It does not change the core name-lock flow. This patch supplies the engine reader;
+the Nekiro bridge applies and releases restrictions using the account runtime installer. An account-wide
+security hold takes precedence over a character-specific name strike. A bridge release removes only the
+restriction identified in its command.

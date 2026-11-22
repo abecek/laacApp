@@ -7,6 +7,8 @@
     "src/chat.h": "0588d45c685c0ebc72a9ab47c33f87216c318386b2709b3b46c2dc1fc9166924",
     "src/chat.cpp": "d65b34395a73fd858e6098d28331c5b959f38e92a062cc2c39431af8d7b2ba0f",
     "src/luascript.h": "a98f902d11d817cfc69e0c2770d891266d3095353fc91a33ec4bc608be056803",
-    "src/luascript.cpp": "95d76c08cf1ebf9dde2ff91292a229f6a742def904c8f757ea0178567bff3e74"
+    "src/luascript.cpp": "95d76c08cf1ebf9dde2ff91292a229f6a742def904c8f757ea0178567bff3e74",
+    "src/player.h": "f901d17c51c06c7890ef6c5225c5b0d3061a8f3524177eab9d6a1e57181e3ecd",
+    "src/player.cpp": "9537bc17296a5bace77a65eac3c2f069920c9d53477e87e4bb3b0dad566a54de"
   }
 }

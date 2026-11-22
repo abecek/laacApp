@@ -29,7 +29,9 @@
                         <td class="p-3 wrap-anywhere">{{ $member->vocation }}</td>
                         <td class="p-3 tabular-nums">{{ $member->level }}</td>
                         <td class="min-w-48 p-3">
-                            @if ($member->processing)
+                            @if ($guild->name_hold_operation_id !== null)
+                                <span class="text-stone-500">—</span>
+                            @elseif ($member->processing)
                                 <p class="text-amber-200">{{ __('Guild operation in progress.') }}</p>
                             @elseif (count($member->actions) > 0 && config('game-bridge.enabled'))
                                 <details name="guild-member-actions" class="relative" x-data

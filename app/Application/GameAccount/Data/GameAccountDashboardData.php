@@ -16,5 +16,6 @@ final readonly class GameAccountDashboardData
         public ?CarbonImmutable $lastCharacterSyncAt = null,
         public int $characterCount = 0,
         public int $maximumCharacters = 10,
+        public ?bool $hasActivePremium = null,
     ) {}
 }

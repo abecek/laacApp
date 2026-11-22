@@ -10,5 +10,6 @@ final readonly class GameAccountRecordData
         public string $externalAccountId,
         public string $nickname,
         public string $email,
+        public ?int $premiumEndsAt = null,
     ) {}
 }

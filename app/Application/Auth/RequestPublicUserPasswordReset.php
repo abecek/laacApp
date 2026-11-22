@@ -6,6 +6,7 @@ namespace App\Application\Auth;
 
 use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\Notifications\PublicUserPasswordResetNotification;
+use App\Application\GameCharacter\CharacterAccessHolds;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Throwable;
@@ -25,6 +26,7 @@ class RequestPublicUserPasswordReset
     public function __construct(
         private readonly CreatePasswordResetToken $createToken,
         private readonly AccountActivityLogger $accountLogger,
+        private readonly CharacterAccessHolds $holds,
     ) {}
 
     /**
@@ -74,7 +76,8 @@ class RequestPublicUserPasswordReset
             return null;
         }
 
-        if ($user->getRawOriginal('status') !== PublicUserStatus::Active->value) {
+        if ($user->getRawOriginal('status') !== PublicUserStatus::Active->value
+            || $this->holds->getWebRestriction($user) === 'security_report') {
             return null;
         }
 

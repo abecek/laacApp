@@ -27,6 +27,8 @@ use App\Domain\GameHouse\HouseAuctionException;
 use App\Filament\Resources\GameBridgeOperations\GameBridgeOperationResource;
 use App\Filament\Resources\GameBridgeOperations\Pages\ListGameBridgeOperations;
 use App\Filament\Resources\GameHouses\Pages\ViewGameHouse;
+use App\Filament\Resources\GameHouses\RelationManagers\AuctionActionsRelationManager;
+use App\Filament\Resources\GameHouses\RelationManagers\AuctionsRelationManager;
 use App\Filament\Resources\HouseAuctions\HouseAuctionResource;
 use App\Filament\Resources\HouseAuctions\Pages\ListHouseAuctions;
 use App\Filament\Resources\HouseAuctions\Pages\ViewHouseAuction;
@@ -551,6 +553,14 @@ class HouseAuctionsTest extends TestCase
         Livewire::test(HoldsRelationManager::class, $props)
             ->assertCanSeeTableRecords(HouseAuctionHold::all())->assertSuccessful();
         $journal->call('$refresh')->assertSuccessful();
+        $houseProps = ['ownerRecord' => $auction->house, 'pageClass' => ViewGameHouse::class];
+        $houseAuctions = Livewire::test(AuctionsRelationManager::class, $houseProps);
+        $houseAuctions->assertSuccessful();
+        $houseAuctions->assertCanSeeTableRecords([$auction]);
+        $houseJournal = Livewire::test(AuctionActionsRelationManager::class, $houseProps);
+        $houseJournal->assertSuccessful();
+        $houseJournal->assertCanSeeTableRecords(HouseAuctionAction::all())
+            ->assertSee(GameBridgeOperationResource::getUrl('index', ['search' => $command->id]), false);
         Livewire::withQueryParams(['search' => $command->id])->test(ListGameBridgeOperations::class)
             ->assertSet('tableSearch', $command->id)->assertCountTableRecords(1)
             ->assertCanSeeTableRecords([$command])->assertCanNotSeeTableRecords([$otherCommand]);

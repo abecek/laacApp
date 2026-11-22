@@ -200,6 +200,11 @@ The dashboard links to profile editing, agreement preferences, account security,
 TOTP management are reached through the account security area. See [Game Account Integration](game-account-integration.md#game-account-dashboard)
 for game ownership and read-model freshness. Full Recovery Key account takeover recovery remains deferred.
 
+The **Identity** section shows the linked game account's Premium status from the local account projection.
+Account linking and `game:accounts:reconcile` record the source expiry when the driver exposes it. The page
+evaluates expiry at request time. It shows **Unknown** until valid source data is available. Server-wide free
+Premium and character-specific privileges do not affect this account value.
+
 ## Public Account Profile
 
 The public account profile page is available at `/account/profile` and requires the `web` guard. Profile updates are

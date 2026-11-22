@@ -31,10 +31,13 @@ local modules = {
     'guild_member_change.lua',
     'guild_lifecycle.lua',
     'guild_refresh.lua',
+    'guild_rename.lua',
     'guild_runtime.lua',
     'guild_wars.lua',
     'war_notifications.lua',
     'account_runtime.lua',
+    'character_teleport.lua',
+    'login_restrictions.lua',
     'house_auctions.lua',
 }
 

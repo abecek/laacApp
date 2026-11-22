@@ -87,7 +87,9 @@ final readonly class PublishGuildActivity
     {
         $obsolete = $guild === null || $guild->source_missing_at !== null || $guild->deleted_at !== null
             || $guild->source_created_at !== (int) $notice->payload['guild_created']
-            || (int) $notice->payload['occurred_at'] <= time() - 3600;
+            || (int) $notice->payload['occurred_at'] <= time() - 3600
+            || ($notice->payload['event'] === 'name_change_required'
+                && $notice->event_key !== $guild->id.':name-change-required:'.$guild->name_hold_operation_id);
 
         return $obsolete || $this->isSupersededSuccession($notice);
     }

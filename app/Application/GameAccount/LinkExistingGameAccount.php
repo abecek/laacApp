@@ -96,6 +96,7 @@ final readonly class LinkExistingGameAccount
                     'external_account_id' => $account->externalAccountId,
                     'status' => GameAccountLinkStatus::Active,
                     'credentials_managed' => false,
+                    'premium_ends_at' => $account->premiumEndsAt,
                     'last_reconciled_at' => now(),
                 ]);
                 $this->audit($link);

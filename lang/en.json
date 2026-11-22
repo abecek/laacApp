@@ -717,5 +717,21 @@
     "Your house purchase is complete": "Your house purchase is complete",
     "Your house sale is complete": "Your house sale is complete",
     "Your house auction refund is confirmed": "Your house auction refund is confirmed",
-    "Your house auction status changed": "Your house auction status changed"
+    "Your house auction status changed": "Your house auction status changed",
+    "Premium": "Premium",
+    "Inactive": "Inactive",
+    "New guild name": "New guild name",
+    "Rename guild": "Rename guild",
+    "Guild rename queued. The new name appears after the game confirms it.": "Guild rename queued. The new name appears after the game confirms it.",
+    "Guild renamed.": "Guild renamed.",
+    "This guild name is already taken.": "This guild name is already taken.",
+    "The game declined the guild rename.": "The game declined the guild rename.",
+    "This guild must change its name before making other changes.": "This guild must change its name before making other changes.",
+    "Change your character name": "Change your character name",
+    "Log out of the character in the game before submitting a replacement name.": "Log out of the character in the game before submitting a replacement name.",
+    "Waiting for game confirmation. Reload this page to check again.": "Waiting for game confirmation. Reload this page to check again.",
+    "New character name": "New character name",
+    "Change name": "Change name",
+    "Choose a valid replacement name.": "Choose a valid replacement name.",
+    "The game declined the rename. Log out and retry.": "The game declined the rename. Log out and retry."
 }

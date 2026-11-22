@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Public\Auth;
 use App\Application\Account\ReportEmailChangeNotRequested;
 use App\Application\Auth\CancelPublicUserEmailChange;
 use App\Application\Auth\Exceptions\EmailChangeTokenInvalidException;
+use App\Application\GameCharacter\ApplySecurityReportHold;
 use App\Application\Support\SupportGuestThreadAccessManager;
 use App\Application\Theme\ResolveThemeView;
 use App\Domain\Account\EmailChangeRequestStatus;
@@ -18,6 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
+/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") Verified recovery and security hold stay in one entry point. */
 final class PublicEmailChangeSecurityController extends PublicThemeController
 {
     public function show(
@@ -65,7 +67,13 @@ final class PublicEmailChangeSecurityController extends PublicThemeController
         }
 
         if ($emailChangeRequest->status === EmailChangeRequestStatus::Confirmed) {
-            return $this->redirectToTicket($reportEmailChange->report($emailChangeRequest), $guestLinks);
+            $ticket = $reportEmailChange->report($emailChangeRequest);
+            app(ApplySecurityReportHold::class)->apply(
+                $emailChangeRequest->user()->firstOrFail(), 'email-change:'.$emailChangeRequest->id,
+                'Email change security report',
+            );
+
+            return $this->redirectToTicket($ticket, $guestLinks);
         }
 
         try {
@@ -78,6 +86,12 @@ final class PublicEmailChangeSecurityController extends PublicThemeController
                 'isCancelled' => false,
             ]);
         }
+
+        app(ApplySecurityReportHold::class)->apply(
+            $emailChangeRequest->user()->firstOrFail(),
+            'email-change:'.$emailChangeRequest->id,
+            'Email change security report',
+        );
 
         return $this->renderThemePage($themeViews, 'auth.email-change-security', [
             'emailChangeRequest' => $emailChangeRequest->refresh(),

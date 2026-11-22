@@ -11,6 +11,7 @@ use App\Application\GameHouse\HouseConfiguration;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameHouse\HouseAuctionException;
 use App\Models\GameBridge\GameBridgeOperation;
+use App\Models\GameDriver\GameCharacter;
 use App\Models\GameHouse\GameHouse;
 use App\Models\GameHouse\HouseAuction;
 use App\Models\GameHouse\HouseAuctionAction;
@@ -102,6 +103,7 @@ final readonly class AdvanceHouseAuctions
                 return;
             }
             $this->invalidateUnavailable($auction);
+            $this->releaseRestrictedBidder($auction);
             $this->queueRefunds($auction);
             if ($auction->state === 'refunding' && ! HouseAuctionHold::query()->where('auction_id', $id)
                 ->whereNotIn('state', ['released', 'rejected'])->exists()) {
@@ -124,10 +126,32 @@ final readonly class AdvanceHouseAuctions
         $house = $auction->house;
         $unavailable = $auction->market === 'resale' ? ! $this->sales->isCurrentOwnership($house, $auction)
             : ($house->source_missing_at !== null || $house->owner_id !== null || $house->market_held);
-        if ($unavailable) {
-            $auction->update(['state' => 'refunding', 'result_code' => 'source_changed']);
+        $sellerRestricted = $this->access->isSellerGuildRestricted($auction);
+        if ($unavailable || $sellerRestricted) {
+            $auction->update(['state' => 'refunding',
+                'result_code' => $sellerRestricted ? 'guild_name_required' : 'source_changed']);
             $this->notices->cancel($auction);
         }
+    }
+
+    /** Release a held guild leader's bid without cancelling another owner's listing. */
+    private function releaseRestrictedBidder(HouseAuction $auction): void
+    {
+        if (! in_array($auction->state, ['open', 'settling'], true) || $auction->leading_hold_id === null) {
+            return;
+        }
+        $house = $auction->house;
+        if (($house->source_type ?? $house->local_type) !== 'guild_house') {
+            return;
+        }
+        $hold = HouseAuctionHold::query()->findOrFail($auction->leading_hold_id);
+        $character = GameCharacter::query()->find($hold->character_id);
+        if ($character === null || ! $this->access->isGuildLeaderRestricted($character)) {
+            return;
+        }
+        $hold->update(['state' => 'refund_pending']);
+        $auction->update(['leading_hold_id' => null, 'state' => 'open']);
+        $this->notices->recordAccount($auction, $hold->external_account_id, 'refund_pending');
     }
 
     /**

@@ -10,7 +10,9 @@ return function(Bridge)
         dissolution_scheduled = true,
         dissolution_cancelled = true,
         house_sale_listed = true,
-        house_sale_cancelled = true
+        house_sale_cancelled = true,
+        name_change_required = 'channel',
+        guild_renamed = 'players',
     }
     local fields = { 'guild_id', 'guild_created', 'event', 'actor', 'character', 'details', 'occurred_at' }
 
@@ -22,18 +24,22 @@ return function(Bridge)
     end
 
     local function deliver(commandId, guildId, event, arguments)
-        for _, player in ipairs(Engine.getPlayers()) do
-            if Engine.getPlayerGuildId(player) == guildId then
-                local ok, sent = pcall(Bridge.notifyPlayer, player, event .. '_guild', arguments)
-                if not ok or sent == false then
-                    Bridge.logError(commandId, operation, 'notification_failed')
+        if events[event] ~= 'channel' then
+            for _, player in ipairs(Engine.getPlayers()) do
+                if Engine.getPlayerGuildId(player) == guildId then
+                    local ok, sent = pcall(Bridge.notifyPlayer, player, event .. '_guild', arguments)
+                    if not ok or sent == false then
+                        Bridge.logError(commandId, operation, 'notification_failed')
+                    end
                 end
             end
         end
 
-        local ok = pcall(Bridge.notifyGuildChannel, guildId, event .. '_guild', arguments)
-        if not ok then
-            Bridge.logError(commandId, operation, 'guild_channel_notification_failed')
+        if events[event] ~= 'players' then
+            local ok = pcall(Bridge.notifyGuildChannel, guildId, event .. '_guild', arguments)
+            if not ok then
+                Bridge.logError(commandId, operation, 'guild_channel_notification_failed')
+            end
         end
     end
 

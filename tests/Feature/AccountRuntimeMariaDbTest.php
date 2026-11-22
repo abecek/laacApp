@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Application\GameBridge\Data\GameBridgeCommandData;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laac\TfsGameDriver\Bridge\DatabaseBridgeTransport;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -40,6 +42,7 @@ class AccountRuntimeMariaDbTest extends TestCase
             'accounts (id INT PRIMARY KEY, name VARCHAR(255), email VARCHAR(255), type INT)',
             'players (id INT PRIMARY KEY, account_id INT, name VARCHAR(255), group_id INT,
                 deleted INT DEFAULT 0, deletion INT DEFAULT 0)',
+            'players_online (player_id INT PRIMARY KEY)',
             'account_bans (account_id INT PRIMARY KEY, reason VARCHAR(255), banned_at BIGINT,
                 expires_at BIGINT, banned_by INT)',
             'account_ban_history (id INT AUTO_INCREMENT PRIMARY KEY, account_id INT, reason VARCHAR(255),
@@ -50,7 +53,11 @@ class AccountRuntimeMariaDbTest extends TestCase
         $this->source->unprepared((string) file_get_contents(base_path('integrations/tfs/sql/001_bridge.sql')));
         $sql = (string) file_get_contents(base_path('integrations/tfs/nekiro-1.5-8.6/sql/006_account_runtime.sql'));
         $sql = preg_replace('/^DELIMITER.*$/m', '', $sql);
-        $this->source->unprepared(str_replace('END$$', 'END', (string) $sql));
+        foreach (explode('$$', (string) $sql) as $statement) {
+            if (trim($statement) !== '') {
+                $this->source->unprepared($statement);
+            }
+        }
         $this->source->table('accounts')->insert([
             ['id' => 42, 'name' => 'TESTER', 'email' => 'test@example.com', 'type' => 1],
             ['id' => 99, 'name' => 'MODERATOR', 'email' => 'mod@example.com', 'type' => 6],
@@ -69,6 +76,50 @@ class AccountRuntimeMariaDbTest extends TestCase
         }
         DB::purge('runtime_admin');
         parent::tearDown();
+    }
+
+    public function test_character_rename_lifts_only_its_own_restriction_and_requires_offline(): void
+    {
+        $account = (string) Str::ulid();
+        $strike = (string) Str::ulid();
+        $this->restriction('character.login.restrict.v1', $account, 'security_report', null);
+        $this->restriction('character.login.restrict.v1', $strike, 'name_strike', '10');
+        $this->assertSame(2, $this->source->table('laac_character_login_restrictions')->count());
+
+        $online = $this->restriction('character.rename.v1', $strike, 'name_strike', '10', true);
+        $this->assertSame('character_online', $online);
+        $this->assertSame('Test Knight', $this->source->table('players')->where('id', 10)->value('name'));
+
+        $this->assertSame('renamed', $this->restriction('character.rename.v1', $strike, 'name_strike', '10'));
+        $this->assertSame('Silver Knight', $this->source->table('players')->where('id', 10)->value('name'));
+        $this->assertSame($account, $this->source->table('laac_character_login_restrictions')->value('id'));
+        $this->assertSame('released', $this->restriction('character.login.release.v1', $account, 'security_report', null));
+        $this->assertSame(0, $this->source->table('laac_character_login_restrictions')->count());
+    }
+
+    /** Submit one immutable command to the restriction procedure on this disposable schema. */
+    private function restriction(
+        string $operation,
+        string $restriction,
+        string $reason,
+        ?string $character,
+        bool $online = false,
+    ): string {
+        $id = (string) Str::ulid();
+        $payload = json_encode([
+            'account_id' => '42', 'character_id' => $character, 'restriction_id' => $restriction,
+            'reason' => $reason, 'message' => 'Contact Account Maker', 'old_name' => 'Test Knight',
+            'name' => 'Silver Knight',
+        ], JSON_THROW_ON_ERROR);
+        $bridge = new DatabaseBridgeTransport($this->source);
+        $bridge->send(new GameBridgeCommandData(
+            $id, 'primary', 'nekiro-1.5-8.6', $operation, $payload, hash('sha256', $payload), time(), time() + 60,
+        ));
+        $this->source->statement("CALL laac_character_login_restriction_v1(?, 'primary', 'nekiro-1.5-8.6', ?)", [
+            $id, (int) $online,
+        ]);
+
+        return (string) $this->source->table('laac_bridge_commands')->where('id', $id)->value('result_code');
     }
 
     public function test_impose_receipt_commits_with_ban_and_replay_never_rewrites_or_rejects_after_expiry(): void

@@ -27,6 +27,7 @@ use Throwable;
 /** @SuppressWarnings("PHPMD.CouplingBetweenObjects") @SuppressWarnings("PHPMD.StaticAccess") */
 final readonly class CreateGuild
 {
+    /** @SuppressWarnings("PHPMD.ExcessiveParameterList") Use the same name validation as guild rename. */
     public function __construct(
         private GuildActorAccess $access,
         private GuildConfiguration $configuration,
@@ -37,6 +38,7 @@ final readonly class CreateGuild
         private GuildActionLimiter $limiter,
         private GuildCreationAvailability $availability,
         private GuildDescriptionValidator $descriptions,
+        private GuildNameValidator $names,
     ) {}
 
     /**
@@ -58,7 +60,7 @@ final readonly class CreateGuild
     public function create(User $actor, int $characterId, string $name, string $key,
         array $presentation = []): GuildOperation
     {
-        $name = $this->name($name);
+        $name = $this->names->validate($name);
         $descriptions = $this->descriptions->validate($presentation);
         if (! $this->configuration->enabled('creation_enabled') || ! preg_match('/^[0-9A-HJKMNP-TV-Z]{26}$/D', $key)) {
             throw new GuildActionRejectedException('Guild creation is unavailable.');
@@ -76,31 +78,6 @@ final readonly class CreateGuild
         $this->sync->synchronize(GameSyncDataset::Guilds);
 
         return $operation->refresh();
-    }
-
-    /**
-     * @throws ValidationException If the name contains unsafe separators or violates configured bounds/fragments.
-     * @throws InvalidArgumentException If configured name bounds are invalid.
-     */
-    private function name(string $name): string
-    {
-        $name = trim($name, ' ');
-        $minimum = $this->configuration->number('name_minimum_length', 1, 255);
-        $maximum = $this->configuration->number('name_maximum_length', $minimum, 255);
-        $valid = strlen($name) >= $minimum && strlen($name) <= $maximum
-            && preg_match('/^(?=.*[A-Za-z])[A-Za-z0-9]+(?:[ \'-][A-Za-z0-9]+)*$/D', $name);
-        foreach (explode(',', (string) config('game-guilds.name_forbidden_fragments')) as $fragment) {
-            if (trim($fragment) !== '' && str_contains(strtolower($name), strtolower(trim($fragment)))) {
-                $valid = false;
-            }
-        }
-        if (! $valid) {
-            throw ValidationException::withMessages([
-                'name' => __('The guild name does not meet the configured rules.'),
-            ]);
-        }
-
-        return $name;
     }
 
     /**

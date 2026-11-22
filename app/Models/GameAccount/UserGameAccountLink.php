@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $external_account_id
  * @property GameAccountLinkStatus $status
  * @property bool $credentials_managed
+ * @property int|null $premium_ends_at
  * @property Carbon|null $last_reconciled_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -38,6 +39,7 @@ class UserGameAccountLink extends Model
         'external_account_id',
         'status',
         'credentials_managed',
+        'premium_ends_at',
         'last_reconciled_at',
     ];
 
@@ -59,6 +61,7 @@ class UserGameAccountLink extends Model
         return [
             'status' => GameAccountLinkStatus::class,
             'credentials_managed' => 'boolean',
+            'premium_ends_at' => 'integer',
             'last_reconciled_at' => 'datetime',
         ];
     }

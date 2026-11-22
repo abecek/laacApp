@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Public\Account;
 
 use App\Application\Account\ReportRecoveryKeyChangeNotRequested;
+use App\Application\GameCharacter\ApplySecurityReportHold;
 use App\Application\Support\SupportGuestThreadAccessManager;
 use App\Application\Theme\ResolveThemeView;
 use App\Domain\Support\SupportTicketPublicAccessMode;
@@ -18,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
+/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") Verified recovery and security hold stay in one entry point. */
 final class PublicRecoveryKeyChangeReportController extends PublicThemeController
 {
     /**
@@ -118,6 +120,8 @@ final class PublicRecoveryKeyChangeReportController extends PublicThemeControlle
             $changeRequest,
             SupportTicketPublicAccessMode::ExternalSecurityReporter,
         );
+
+        app(ApplySecurityReportHold::class)->apply($user, 'recovery-key:'.$changeRequest->id, 'Recovery key security report');
 
         return $this->redirectToTicket($ticket, $guestLinks);
     }

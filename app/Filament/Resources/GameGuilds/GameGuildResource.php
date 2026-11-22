@@ -161,6 +161,7 @@ final class GameGuildResource extends Resource
     {
         return self::canViewAny() && $record->getAttribute('source_missing_at') === null
             && $record->getAttribute('deleted_at') === null
+            && $record->getAttribute('name_hold_operation_id') === null
             && app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::GameGuildsManage);
     }
 

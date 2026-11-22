@@ -22,6 +22,18 @@ final readonly class RecordGuildActivity
         $this->record($guild, $event.':'.$auctionId, $event, 'Guild leader', mb_substr($houseName, 0, 255));
     }
 
+    /** Publish a channel notice for the administrative hold without disclosing its reason. */
+    public function nameChangeRequired(GameGuild $guild, int $operationId): void
+    {
+        $this->record($guild, 'name-change-required:'.$operationId, 'name_change_required', 'Administration');
+    }
+
+    /** Preserve the old and new names in the confirmed rename event. */
+    public function renamed(GameGuild $guild, string $commandId, string $previousName, string $name): void
+    {
+        $this->record($guild, 'renamed:'.$commandId, 'guild_renamed', 'Guild leader', $previousName, $name);
+    }
+
     /**
      * Coalesce changed recruitment fields into one public notice; descriptions and avatars stay silent.
      *

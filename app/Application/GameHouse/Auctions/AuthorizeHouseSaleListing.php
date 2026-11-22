@@ -6,6 +6,7 @@ namespace App\Application\GameHouse\Auctions;
 
 use App\Application\GameGuild\GuildLifecycleGuard;
 use App\Application\GameHouse\HouseConfiguration;
+use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Domain\GameHouse\HouseAuctionException;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;
@@ -70,8 +71,18 @@ final readonly class AuthorizeHouseSaleListing
         if ($guild === null || $house->acquisition_operation_id === null) {
             throw new HouseAuctionException('Only the current leader can list a confirmed guild house.');
         }
-        $this->guilds->mutable($guild);
+        $this->assertGuildCanSell($guild);
 
         return $guild;
+    }
+
+    /** @throws HouseAuctionException|QueryException If moderation or lifecycle guards reject the sale. */
+    private function assertGuildCanSell(GameGuild $guild): void
+    {
+        try {
+            $this->guilds->mutable($guild);
+        } catch (GuildActionRejectedException $exception) {
+            throw new HouseAuctionException($exception->getMessage(), previous: $exception);
+        }
     }
 }

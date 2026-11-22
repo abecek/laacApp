@@ -10,12 +10,20 @@ use App\Application\GameBridge\ReconcileGameBridgeOperation;
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
 use App\Application\GameGuild\GuildCharacterReservations;
+use App\Application\GameGuild\GuildLifecycleGuard;
+use App\Application\GameGuild\Notifications\GuildNameChangeRequiredNotification;
 use App\Application\GameGuild\RequestGuildAdmission;
 use App\Application\GameGuild\RequestGuildMemberChange;
+use App\Application\GameGuild\RequestGuildRename;
+use App\Application\GameGuild\RequireGuildRename;
+use App\Domain\Auth\AdminRoleKey;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Domain\GameGuild\GuildMemberAction;
+use App\Livewire\Public\GameGuild\GuildManagement;
 use App\Livewire\Public\GameGuild\GuildMemberChangeForm;
 use App\Livewire\Public\GameGuild\GuildMembers;
+use App\Models\AdminUser;
+use App\Models\Auth\AdminRole;
 use App\Models\GameBridge\GameBridgeOperation;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;
@@ -24,9 +32,11 @@ use App\Models\GameGuild\GuildMemberOperation;
 use App\Models\GameGuild\GuildOperation;
 use App\Models\GameGuild\GuildRecruitmentRequest;
 use App\Models\User;
+use Database\Seeders\AdminRoleSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -79,6 +89,101 @@ class GuildMemberManagementTest extends TestCase
                 'name_normalized' => 'knight '.$id, 'level' => 25, 'experience' => '4200', 'vocation_key' => '4',
                 'sex_key' => 'male', 'visible' => true, 'privileged' => false]);
         }
+    }
+
+    public function test_forced_guild_rename_blocks_mutations_until_confirmed_and_bypasses_cooldown(): void
+    {
+        config()->set(['game-guilds.rename_enabled' => true, 'game-guilds.runtime_enabled' => true]);
+        Notification::fake();
+        $this->bridge->additionalOperations = [RequestGuildRename::OPERATION];
+        $this->seed(AdminRoleSeeder::class);
+        $admin = AdminUser::factory()->create();
+        $admin->roles()->attach(AdminRole::query()->where('key', AdminRoleKey::SuperAdmin->value)->valueOrFail('id'));
+        $rename = app(RequestGuildRename::class);
+        $first = $rename->request($this->owner, $this->guild, 'Golden Knights');
+        $this->bridge->states[$first->id] = 'applied';
+        $this->bridge->resultCodes[$first->id] = 'renamed';
+        app(ReconcileGameBridgeOperation::class)->run($first);
+
+        Notification::assertNothingSent();
+        config()->set('game-guilds.name_strike_mail_enabled', true);
+        app(RequireGuildRename::class)->apply(
+            $admin,
+            $this->guild->refresh(),
+            'Choose a guild name without the reserved term.',
+            'Internal guild moderation note',
+        );
+        Notification::assertSentTo(
+            $this->owner,
+            GuildNameChangeRequiredNotification::class,
+            fn (GuildNameChangeRequiredNotification $notice): bool => in_array(
+                'Reason: Choose a guild name without the reserved term.',
+                $notice->toMail($this->owner)->introLines,
+                true,
+            ),
+        );
+        $this->assertDatabaseHas('guild_activity_outbox', [
+            'event_key' => $this->guild->id.':name-change-required:'.$this->guild->refresh()->name_hold_operation_id,
+        ]);
+        $this->actingAs($this->owner, 'web');
+        Livewire::test(GuildManagement::class, ['guildId' => $this->guild->id])
+            ->assertSee('Reason:')->assertSee('Choose a guild name without the reserved term.')
+            ->assertDontSee('Internal guild moderation note')
+            ->set('newGuildName', 'Name !!!')
+            ->call('renameGuild')->assertHasErrors('newGuildName');
+        $this->assertDatabaseCount('game_bridge_operations', 1);
+        $this->assertNotNull($this->guild->refresh()->name_hold_operation_id);
+        try {
+            app(GuildLifecycleGuard::class)->mutable($this->guild, 'leave');
+            $this->fail('A held guild cannot change membership.');
+        } catch (GuildActionRejectedException $exception) {
+            $this->assertStringContainsString('must change its name', $exception->getMessage());
+        }
+
+        $forced = $rename->request($this->owner, $this->guild, 'Silver Knights');
+        $this->assertNotNull($this->guild->refresh()->name_hold_operation_id);
+        $this->bridge->states[$forced->id] = 'applied';
+        $this->bridge->resultCodes[$forced->id] = 'renamed';
+        app(ReconcileGameBridgeOperation::class)->run($forced);
+        $this->assertNull($this->guild->refresh()->name_hold_operation_id);
+        $this->assertSame('Silver Knights', $this->guild->name);
+        $this->assertDatabaseHas('guild_activity_outbox', ['event_key' => $this->guild->id.':renamed:'.$forced->id]);
+        Livewire::test(GuildManagement::class, ['guildId' => $this->guild->id])
+            ->assertSee('Silver Knights')->assertDontSee('Choose a guild name without the reserved term.');
+    }
+
+    public function test_non_leader_sees_localized_guild_management_forbidden_page(): void
+    {
+        config()->set('app.debug', false);
+        $this->driver->role = 'member';
+        $id = $this->guild->id;
+
+        $this->actingAs($this->owner, 'web')->get('/pl/account/guilds/'.$id.'/manage')
+            ->assertForbidden()->assertSee('Tylko aktualny lider może zarządzać gildią.')
+            ->assertSee('href="'.public_route('home', locale: 'pl').'"', false);
+    }
+
+    public function test_guild_rename_publishes_only_after_confirmation_and_counts_towards_cooldown(): void
+    {
+        config()->set(['game-guilds.rename_enabled' => true, 'game-guilds.runtime_enabled' => true]);
+        $this->bridge->additionalOperations = [RequestGuildRename::OPERATION];
+        $rename = app(RequestGuildRename::class);
+        $command = $rename->request($this->owner, $this->guild, 'Golden Knights');
+        $payload = json_decode($command->payload, true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('1', $payload['guild_id']);
+        $this->assertSame('42', $payload['leader_id']);
+        $this->assertSame('Knights', $this->guild->refresh()->name);
+
+        $this->bridge->states[$command->id] = 'applied';
+        $this->bridge->resultCodes[$command->id] = 'renamed';
+        app(ReconcileGameBridgeOperation::class)->run($command);
+
+        $this->assertSame('Golden Knights', $this->guild->refresh()->name);
+        $this->assertSame('confirmed', GuildOperation::query()->where('action', 'rename')->sole()->state);
+        $this->assertNotNull($command->refresh()->finalized_at);
+        $this->expectException(GuildActionRejectedException::class);
+        $this->expectExceptionMessage('The next guild rename is available');
+        $rename->request($this->owner, $this->guild, 'Silver Knights');
     }
 
     public function test_runtime_member_action_uses_v2_and_waits_for_engine_acknowledgement(): void

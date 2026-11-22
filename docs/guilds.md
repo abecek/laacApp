@@ -306,6 +306,32 @@ without changing the invitation. As with other SMTP delivery, a connection loss 
 the local sent marker commits can cause a duplicate; exactly-once SMTP delivery is not guaranteed.
 Only actionable invitation mail intents are delivered; historical invitations are not emailed retrospectively.
 
+### Changing a guild name
+
+With `GAME_GUILDS_RENAME_ENABLED` and writable guild runtime enabled, the current leader can request a name
+change in guild management. The name uses the same rules as guild creation. TFS rechecks the current leader,
+guild identity and availability of the requested name during execution. The guild ID and existing relationships
+remain the same. The game refreshes its guild state after the write, and LAAC publishes the confirmed result.
+An open guild channel with the old name closes and can be reopened with the updated name.
+
+`GAME_GUILDS_RENAME_COOLDOWN_DAYS` is 30 by default. One request per guild can await confirmation, and only a
+confirmed rename counts toward the cooldown.
+
+### Required name change
+
+An administrator with `game.guilds.rename.require` can require a guild to change its name. Public and member
+views remain available during the restriction. The reason entered for the leader is displayed in guild management.
+The internal note is available to administrators. An open guild channel receives a notice when the hold is
+placed. If `GAME_GUILDS_NAME_STRIKE_MAIL_ENABLED` is on, LAAC also emails the verified linked leader.
+After TFS confirms the new name, online guild members receive individual messages with both names. The leader can submit a replacement name even during the
+ordinary rename cooldown. LAAC removes the restriction after TFS confirms the replacement name.
+
+Membership, guild management, war requests and guild-house market operations are restricted while the hold
+is active. An in-flight guild-house command must reach a source receipt before the moderation action can
+apply. An unsettled listing by the restricted guild is cancelled and reservations are refunded. A pending bid
+from a restricted guild leader is withdrawn from the other seller's auction. Completed source purchases are
+reconciled using their original receipts.
+
 ## In-game activity notices
 
 Online members receive activity notices for recruitment settings, invitations, confirmed admissions, succession and

@@ -65,11 +65,16 @@ final class EmailChangeForm extends Component
     ): void {
         $this->resetFeedback();
 
-        $validatedInput = $this->validate([
-            'newEmail' => ['required', 'string', 'email:rfc', 'max:255'],
-            'newEmailConfirmation' => ['required', 'same:newEmail'],
-            'currentPassword' => ['required', 'string', 'max:255'],
-        ]);
+        try {
+            $validatedInput = $this->validate([
+                'newEmail' => ['required', 'string', 'email:rfc', 'max:255'],
+                'newEmailConfirmation' => ['required', 'same:newEmail'],
+                'currentPassword' => ['required', 'string', 'max:255'],
+            ]);
+        } finally {
+            $this->currentPassword = '';
+        }
+
         $user = $this->publicUser();
 
         try {
@@ -184,7 +189,6 @@ final class EmailChangeForm extends Component
     {
         $this->newEmail = '';
         $this->newEmailConfirmation = '';
-        $this->currentPassword = '';
     }
 
     private function resetFeedback(): void

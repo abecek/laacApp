@@ -19,7 +19,7 @@ final class ListAdminGameCharacters
      */
     public function query(): Builder
     {
-        $owner = $this->ownerQuery()->orderBy('user_game_account_links.id')->limit(1);
+        $owner = $this->getOwnerQuery()->orderBy('user_game_account_links.id')->limit(1);
 
         return GameCharacter::query()->select('game_characters.*')
             ->selectSub((clone $owner)->select('users.id'), 'public_user_id')
@@ -86,7 +86,7 @@ final class ListAdminGameCharacters
         if ($owner === null || $owner === '') {
             return $query;
         }
-        $owners = $this->ownerQuery()->selectRaw('1');
+        $owners = $this->getOwnerQuery()->selectRaw('1');
         if ($owner === 'unlinked') {
             return $query->whereNotExists($owners);
         }
@@ -128,7 +128,7 @@ final class ListAdminGameCharacters
     }
 
     /** @return Builder<UserGameAccountLink> Correlate on source scope, never on external account ID alone. */
-    private function ownerQuery(): Builder
+    public function getOwnerQuery(): Builder
     {
         return UserGameAccountLink::query()->join('users', 'users.id', '=', 'user_game_account_links.user_id')
             ->whereColumn('user_game_account_links.server_key', 'game_characters.server_key')

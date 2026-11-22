@@ -7,6 +7,7 @@ namespace App\Http\Middleware;
 use App\Application\Auth\AuthSessionVersion;
 use App\Application\Auth\EndGuardSession;
 use App\Application\GameBan\ReadAccountGameBan;
+use App\Application\GameCharacter\CharacterAccessHolds;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Closure;
@@ -43,6 +44,7 @@ class EnsurePublicUserIsActive
         private readonly AuthFactory $authFactory,
         private readonly EndGuardSession $endGuardSession,
         private readonly ReadAccountGameBan $accountBan,
+        private readonly CharacterAccessHolds $holds,
     ) {}
 
     /**
@@ -59,10 +61,10 @@ class EnsurePublicUserIsActive
             return $next($request);
         }
 
-        $logoutMessage = $this->logoutMessage($user);
-
-        if ($this->canKeepPublicSession($user) && $this->hasCurrentSessionVersion($request, $user)) {
-            return $next($request);
+        $restriction = $this->holds->getWebRestriction($user);
+        $response = $this->handleActiveSession($request, $next, $user, $restriction);
+        if ($response !== null) {
+            return $response;
         }
 
         if ($this->canInspectBan($request, $user)) {
@@ -83,9 +85,46 @@ class EnsurePublicUserIsActive
             return $next($request);
         }
 
-        $request->session()->flash('error', $logoutMessage);
+        $request->session()->flash('error', $this->logoutMessage($user, $restriction));
 
         return new RedirectResponse(public_route('login.show'));
+    }
+
+    /**
+     * Return a response only when a valid session can stay authenticated.
+     *
+     * @param  Closure(Request): Response  $next
+     */
+    private function handleActiveSession(
+        Request $request,
+        Closure $next,
+        User $user,
+        ?string $restriction,
+    ): ?Response {
+        if (! $this->canKeepPublicSession($user) || ! $this->hasCurrentSessionVersion($request, $user)) {
+            return null;
+        }
+        if ($restriction === null || $this->isNameRemediationRequest($request, $restriction)) {
+            return $next($request);
+        }
+        if ($restriction === 'name_strike' && ! $this->isSessionIndependentTokenRoute($request)) {
+            return new RedirectResponse(public_route('account.characters.rename.show'));
+        }
+
+        return null;
+    }
+
+    /** Permit the rename workflow and explicit logout during a restricted public session. */
+    private function isNameRemediationRequest(Request $request, string $restriction): bool
+    {
+        return $restriction === 'name_strike' && $request->routeIs(
+            'account.characters.rename.show',
+            'localized.account.characters.rename.show',
+            'account.characters.rename.store',
+            'localized.account.characters.rename.store',
+            'logout',
+            'localized.logout',
+        );
     }
 
     /**
@@ -143,9 +182,9 @@ class EnsurePublicUserIsActive
             === (int) $user->auth_session_version;
     }
 
-    private function logoutMessage(User $user): string
+    private function logoutMessage(User $user, ?string $restriction): string
     {
-        if ($user->getRawOriginal('status') === PublicUserStatus::Suspended->value) {
+        if ($restriction !== null || $user->getRawOriginal('status') === PublicUserStatus::Suspended->value) {
             return 'Your account is suspended. Please contact support if you believe this is a mistake.';
         }
 

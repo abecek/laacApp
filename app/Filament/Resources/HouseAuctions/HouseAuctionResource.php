@@ -18,8 +18,10 @@ use App\Filament\Resources\HouseAuctions\Pages\ViewHouseAuction;
 use App\Filament\Resources\HouseAuctions\RelationManagers\ActionsRelationManager;
 use App\Filament\Resources\HouseAuctions\RelationManagers\HoldsRelationManager;
 use App\Filament\Resources\PublicUsers\PublicUserResource;
+use App\Filament\Tables\Columns\CopyableIdentifierColumn;
 use App\Models\GameHouse\GameHouse;
 use App\Models\GameHouse\HouseAuction;
+use App\Models\GameHouse\HouseAuctionAction;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -58,20 +60,28 @@ final class HouseAuctionResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
-            TextColumn::make('id')->sortable(),
-            TextColumn::make('market')->label('Market')
-                ->formatStateUsing(fn (string $state): string => ucfirst($state)),
-            TextColumn::make('house.name')->searchable()->label('House')->url(function (HouseAuction $record): string {
-                return GameHouseResource::getUrl('view', ['record' => $record->house_id]);
-            }),
-            TextColumn::make('state')->badge()
-                ->formatStateUsing(fn (string $state): string => HouseAuctionLabels::state($state)),
-            TextColumn::make('ends_at')->label('Ends (UTC)')->dateTime('Y-m-d H:i')->timezone('UTC')->sortable(),
-            TextColumn::make('result_code')->label('Result')->placeholder('—'),
-            TextColumn::make('created_at')->label('Created (UTC)')->dateTime('Y-m-d H:i')->timezone('UTC'),
-        ])->filters([SelectFilter::make('state')->options(self::getStateOptions()),
-            SelectFilter::make('market')->options(['primary' => 'Primary', 'resale' => 'Resale'])])
+        return $table->modifyQueryUsing(fn (Builder $query): Builder => $query
+            ->addSelect(['bridge_operation_id' => HouseAuctionAction::query()
+                ->select('bridge_operation_id')
+                ->whereColumn('auction_id', 'house_auctions.id')
+                ->whereNotNull('bridge_operation_id')
+                ->orderByDesc('id')
+                ->limit(1)]))
+            ->columns([
+                TextColumn::make('id')->sortable(),
+                CopyableIdentifierColumn::bridgeCommand(),
+                TextColumn::make('market')->label('Market')
+                    ->formatStateUsing(fn (string $state): string => ucfirst($state)),
+                TextColumn::make('house.name')->searchable()->label('House')->url(function (HouseAuction $record): string {
+                    return GameHouseResource::getUrl('view', ['record' => $record->house_id]);
+                }),
+                TextColumn::make('state')->badge()
+                    ->formatStateUsing(fn (string $state): string => HouseAuctionLabels::state($state)),
+                TextColumn::make('ends_at')->label('Ends (UTC)')->dateTime('Y-m-d H:i')->timezone('UTC')->sortable(),
+                TextColumn::make('result_code')->label('Result')->placeholder('—'),
+                TextColumn::make('created_at')->label('Created (UTC)')->dateTime('Y-m-d H:i')->timezone('UTC'),
+            ])->filters([SelectFilter::make('state')->options(self::getStateOptions()),
+                SelectFilter::make('market')->options(['primary' => 'Primary', 'resale' => 'Resale'])])
             ->recordActions([
                 ActionGroup::make([ViewAction::make(), self::getApproveAction(), self::getCancelAction()])
                     ->label('Actions')->icon('heroicon-m-chevron-down')->button()->color('gray'),

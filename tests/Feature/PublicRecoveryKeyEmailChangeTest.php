@@ -10,6 +10,7 @@ use App\Application\Auth\Notifications\PublicEmailChangeConfirmationNotification
 use App\Application\Auth\Notifications\PublicEmailChangedNewNotification;
 use App\Application\Auth\Notifications\PublicEmailChangedOldNotification;
 use App\Application\Auth\Notifications\PublicEmailChangeSecurityNotification;
+use App\Application\GameCharacter\CharacterAccessHolds;
 use App\Domain\Account\EmailChangeMethod;
 use App\Domain\Account\EmailChangeRequestStatus;
 use App\Domain\Account\RecoveryKeyChangeStatus;
@@ -130,6 +131,7 @@ class PublicRecoveryKeyEmailChangeTest extends TestCase
 
     public function test_old_mailbox_can_cancel_pending_recovery_request_or_report_confirmed_change(): void
     {
+        config()->set('game-bridge.security_report_hold_enabled', false);
         Notification::fake();
         $user = $this->recoveryUser('security-old@example.com');
         $this->requestRecoveryEmailChange('security-new@example.com');
@@ -153,6 +155,27 @@ class PublicRecoveryKeyEmailChangeTest extends TestCase
         $this->post($reportUrl)->assertRedirect();
         $this->assertSame(1, SupportTicket::query()->count());
         $this->assertSame('security-confirmed@example.com', $user->refresh()->email);
+    }
+
+    public function test_old_mailbox_cancellation_blocks_another_recovery_request_when_security_holds_are_enabled(): void
+    {
+        config()->set('game-bridge.security_report_hold_enabled', true);
+        Notification::fake();
+        $user = $this->recoveryUser('security-old@example.com');
+        $this->requestRecoveryEmailChange('security-new@example.com');
+
+        $this->post($this->securityUrl())->assertOk()->assertSee('pending email change was cancelled');
+        $this->assertSame(EmailChangeRequestStatus::Cancelled, UserEmailChangeRequest::query()->sole()->status);
+        $this->assertSame('security_report', app(CharacterAccessHolds::class)->getWebRestriction($user));
+
+        Livewire::test(RecoveryKeyEmailChangeForm::class)
+            ->set('recoveryKey', self::RECOVERY_KEY)
+            ->set('newEmail', 'security-retry@example.com')
+            ->set('newEmailConfirmation', 'security-retry@example.com')
+            ->call('submit')
+            ->assertHasErrors(['recoveryKey']);
+
+        $this->assertDatabaseCount('user_email_change_requests', 1);
     }
 
     public function test_recovery_key_email_change_rejects_invalid_pending_and_recently_used_keys(): void

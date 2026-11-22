@@ -7,7 +7,11 @@ namespace App\Providers;
 use App\Application\GameBan\FinalizeGameBanCommand;
 use App\Application\GameBridge\FinalizeGameBridgePing;
 use App\Application\GameBridge\GameBridgeConsumers;
+use App\Application\GameCharacter\CharacterAccessHolds;
+use App\Application\GameCharacter\FinalizeCharacterAccessHold;
+use App\Application\GameCharacter\FinalizeCharacterTeleport;
 use App\Application\GameCharacter\FinalizeGameCharacterKick;
+use App\Application\GameCharacter\RequestCharacterTeleport;
 use App\Application\GameDriver\Contracts\GameCharacterProjectionWriterInterface;
 use App\Application\GameDriver\Contracts\GameOnlineProjectionWriterInterface;
 use App\Application\GameDriver\GameDriverRegistry;
@@ -16,7 +20,9 @@ use App\Application\GameGuild\FinalizeGuildActivity;
 use App\Application\GameGuild\FinalizeGuildAdmission;
 use App\Application\GameGuild\FinalizeGuildLifecycle;
 use App\Application\GameGuild\FinalizeGuildMemberChange;
+use App\Application\GameGuild\FinalizeGuildRename;
 use App\Application\GameGuild\FinalizeGuildRuntimeRefresh;
+use App\Application\GameGuild\RequestGuildRename;
 use App\Application\GameGuild\War\Contracts\GuildWarStakeHandlerInterface;
 use App\Application\GameGuild\War\FinalizeGuildWarCommand;
 use App\Application\GameGuild\War\NoGuildWarStakes;
@@ -61,9 +67,14 @@ class GameDriverServiceProvider extends ServiceProvider
         $consumers->register('guild.war.start.v1', FinalizeGuildWarCommand::class);
         $consumers->register('guild.war.end.v1', FinalizeGuildWarCommand::class);
         $consumers->register('bridge.ping.v1', FinalizeGameBridgePing::class);
+        $consumers->register(RequestGuildRename::OPERATION, FinalizeGuildRename::class);
         $consumers->register('guild.refresh.v1', FinalizeGuildRuntimeRefresh::class);
         $consumers->register('guild.activity.v1', FinalizeGuildActivity::class);
         $consumers->register('character.kick.v1', FinalizeGameCharacterKick::class);
+        $consumers->register(RequestCharacterTeleport::OPERATION, FinalizeCharacterTeleport::class);
+        foreach ([CharacterAccessHolds::RESTRICT, CharacterAccessHolds::RELEASE, CharacterAccessHolds::RENAME] as $op) {
+            $consumers->register($op, FinalizeCharacterAccessHold::class);
+        }
         foreach (['impose', 'shorten', 'lift'] as $action) {
             $consumers->register('account.ban.'.$action.'.v1', FinalizeGameBanCommand::class);
         }

@@ -78,8 +78,15 @@ final readonly class ReadGameAccountDashboard
                     ->where(fn ($query) => $query->whereNull('owned.source_missing_at')
                         ->orWhere('owned.deletion_pending', true)))->count(),
                 max(1, min(100, (int) config('game-character-creation.maximum_per_account', 10))),
+                $this->readPremiumStatus($link),
             );
         });
+    }
+
+    /** Evaluate expiry on each read so an elapsed subscription never needs a new sync to display as inactive. */
+    private function readPremiumStatus(UserGameAccountLink $link): ?bool
+    {
+        return $link->premium_ends_at === null ? null : $link->premium_ends_at > now()->getTimestamp();
     }
 
     /**

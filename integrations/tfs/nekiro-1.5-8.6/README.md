@@ -137,9 +137,12 @@ Inside your TFS directory create `data/laac-bridge/`. Copy:
 | `lua/guild_member_change.lua` | `data/laac-bridge/guild_member_change.lua` |
 | `lua/guild_lifecycle.lua` | `data/laac-bridge/guild_lifecycle.lua` |
 | `lua/account_runtime.lua` | `data/laac-bridge/account_runtime.lua` |
+| `lua/character_teleport.lua` | `data/laac-bridge/character_teleport.lua` |
+| `lua/login_restrictions.lua` | `data/laac-bridge/login_restrictions.lua` |
 | `lua/bridge-settings.lua` | `data/laac-bridge/bridge-settings.lua` |
 | `lua/bootstrap.lua` | `data/laac-bridge/bootstrap.lua` |
 | `lua/guild_refresh.lua` | `data/laac-bridge/guild_refresh.lua` |
+| `lua/guild_rename.lua` | `data/laac-bridge/guild_rename.lua` |
 | `lua/laac_bridge.lua` | `data/globalevents/scripts/laac_bridge.lua` |
 
 Set `server` and `profile` in `bridge-settings.lua` to match LAAC (`primary`, `nekiro-1.5-8.6` by default).
@@ -198,6 +201,11 @@ Only online members receive notices and existing guild channels are never reopen
 
 Account runtime handlers require the source installation and grants documented in
 [account runtime configuration](../README.md#account-bans-and-administrative-kick).
+Character and account login restrictions use the native 005 reader, the shared bridge table and the
+profile account runtime installer. The TFS game database user needs SELECT, INSERT and DELETE on
+`laac_character_login_restrictions`. After deploying the patched binary, set `allow_login_restrictions = true`
+in `bridge-settings.lua` to advertise the restriction, release and offline rename operations.
+
 The shipped `allow_ban_management` and `allow_character_kick` settings default to true.
 `enforce_external_bans` defaults to false: this optional synchronous SQL scan catches banned sessions not kicked
 by their original ban writer, but may load the TFS DB and stall the engine. It is configured only in Lua, not LAAC

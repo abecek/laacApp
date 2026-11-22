@@ -22,9 +22,7 @@ final readonly class GuildLifecycleGuard
      */
     public function mutable(GameGuild $guild, string $action = ''): void
     {
-        if ($guild->deleted_at !== null || $guild->source_missing_at !== null) {
-            throw new GuildActionRejectedException('The guild is unavailable.');
-        }
+        $this->assertAvailable($guild, $action);
         $operation = GuildLifecycleOperation::query()->where('active_guild_id', $guild->id)->first();
         if ($operation !== null && ! ($action === 'leave' && $operation->action === 'dissolve'
             && $operation->state === 'waiting' && $operation->bridge_operation_id === null)) {
@@ -49,6 +47,17 @@ final readonly class GuildLifecycleGuard
             ->where(fn ($query) => $query->where('guild_one_id', $guild->id)
                 ->orWhere('guild_two_id', $guild->id))->exists()) {
             throw new GuildActionRejectedException('A guild operation is already in progress.');
+        }
+    }
+
+    /** Preserve read-only guild records while allowing the required remediation. */
+    private function assertAvailable(GameGuild $guild, string $action): void
+    {
+        if ($guild->deleted_at !== null || $guild->source_missing_at !== null) {
+            throw new GuildActionRejectedException('The guild is unavailable.');
+        }
+        if ($guild->name_hold_operation_id !== null && $action !== 'rename') {
+            throw new GuildActionRejectedException('This guild must change its name before making other changes.');
         }
     }
 }

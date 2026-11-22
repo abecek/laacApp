@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $reason
  * @property Carbon $created_at
  * @property Carbon $updated_at
+ * @property-read GameGuild|null $guild
  * @property-read User|null $user
  * @property-read AdminUser|null $admin
  */
@@ -35,6 +36,12 @@ final class GuildOperation extends Model
     protected $table = 'guild_operations';
 
     protected $guarded = [];
+
+    /** @return BelongsTo<GameGuild, $this> */
+    public function guild(): BelongsTo
+    {
+        return $this->belongsTo(GameGuild::class);
+    }
 
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo

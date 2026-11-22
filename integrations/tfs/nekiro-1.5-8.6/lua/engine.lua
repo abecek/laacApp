@@ -95,6 +95,19 @@ function Engine.getPlayerById(id)
     return Player(id)
 end
 
+function Engine.getPlayerByName(name)
+    return Player(name)
+end
+
+function Engine.getTownTemplePosition(townId)
+    local town = Town(townId)
+    local position = town and town:getTemplePosition()
+    if position and Tile(position) then
+        return position
+    end
+    return nil
+end
+
 function Engine.getPlayerGuid(player)
     return player:getGuid()
 end

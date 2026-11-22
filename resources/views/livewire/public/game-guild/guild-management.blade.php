@@ -2,7 +2,34 @@
 
 <div class="min-w-0 space-y-6">
     <h2 class="text-xl font-semibold wrap-anywhere text-amber-100">{{ $guild->name }}</h2>
-    @if ($role === 'leader')
+    @if (filled($renameReason))
+        <p class="break-words text-red-300">
+            <strong>{{ __('Reason:') }}</strong>
+            <span class="whitespace-pre-wrap">{{ $renameReason }}</span>
+        </p>
+    @endif
+    @if ($canRenameGuild)
+        <form wire:submit="renameGuild" @if ($renameCommandId !== null) wire:poll.5s="refreshRename" @endif
+            class="space-y-4 rounded-lg border border-stone-700 p-4">
+            <label class="block space-y-2 text-sm text-stone-300">
+                <span>{{ __('New guild name') }}</span>
+                <input wire:model="newGuildName" required maxlength="255"
+                    class="min-h-11 w-full rounded border border-stone-600 bg-stone-950 p-3">
+            </label>
+            @if ($renameMessage !== null)
+                <p role="status" class="text-sm text-amber-200">{{ $renameMessage }}</p>
+            @endif
+            @error('newGuildName')
+                <p role="alert" class="text-sm text-red-300">{{ $message }}</p>
+            @enderror
+            <x-forms.primary-button wire:loading.attr="disabled" :disabled="$renameCommandId !== null">
+                {{ __('Rename guild') }}
+            </x-forms.primary-button>
+        </form>
+    @endif
+    @if ($guild->name_hold_operation_id !== null)
+        <p role="status" class="text-sm text-amber-300">{{ __('This guild must change its name before making other changes.') }}</p>
+    @elseif ($role === 'leader')
         <form wire:submit="save" novalidate class="space-y-4 rounded-lg border border-stone-700 p-4">
             <x-guild.description-fields :$shortDescriptionMaximumLength :$descriptionMaximumLength />
             @if ($actors->count() > 1)

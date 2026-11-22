@@ -59,7 +59,7 @@ diff --git a/src/chat.cpp b/src/chat.cpp
 +    auto& channel = found->second;
 +    if (!exists || channel.name != name) {
 +        for (const auto& entry : channel.users) {
-+            entry.second->sendClosePrivate(CHANNEL_GUILD);
++            entry.second->sendClosePrivate(CHANNEL_GUILD, false);
 +        }
 +        guildChannels.erase(found);
 +        return;
@@ -67,7 +67,7 @@ diff --git a/src/chat.cpp b/src/chat.cpp
 +    for (auto user = channel.users.begin(); user != channel.users.end();) {
 +        const auto guild = user->second->getGuild();
 +        if (!guild || guild->getId() != guildId) {
-+            user->second->sendClosePrivate(CHANNEL_GUILD);
++            user->second->sendClosePrivate(CHANNEL_GUILD, false);
 +            user = channel.users.erase(user);
 +        } else {
 +            ++user;
@@ -126,6 +126,34 @@ diff --git a/src/luascript.cpp b/src/luascript.cpp
 +    }
 +    return 2;
 +}
+diff --git a/src/player.h b/src/player.h
+--- a/src/player.h
++++ b/src/player.h
+@@ -854,7 +854,7 @@
+ 				client->sendCreatePrivateChannel(channelId, channelName);
+ 			}
+ 		}
+-		void sendClosePrivate(uint16_t channelId);
++		void sendClosePrivate(uint16_t channelId, bool removeFromChat = true);
+ 		void sendIcons() const {
+ 			if (client) {
+ 				client->sendIcons(getClientIcons());
+diff --git a/src/player.cpp b/src/player.cpp
+--- a/src/player.cpp
++++ b/src/player.cpp
+@@ -4400,9 +4400,9 @@
+ 	return helpers;
+ }
+ 
+-void Player::sendClosePrivate(uint16_t channelId)
+-{
+-	if (channelId == CHANNEL_GUILD || channelId == CHANNEL_PARTY) {
++void Player::sendClosePrivate(uint16_t channelId, bool removeFromChat)
++{
++	if (removeFromChat && (channelId == CHANNEL_GUILD || channelId == CHANNEL_PARTY)) {
+ 		g_chat->removeUserFromChannel(*this, channelId);
+ 	}
+ 
 diff --git a/src/guildruntime.inc b/src/guildruntime.inc
 new file mode 100644
 --- /dev/null

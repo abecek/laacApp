@@ -32,7 +32,7 @@ final readonly class CreateAccountCharacter
         private SynchronizeAccountCharacters $sync,
         private DatabaseManager $database,
         private RateLimiter $limiter,
-        private CharacterNameConfiguration $names,
+        private ValidateCharacterName $names,
     ) {}
 
     /**
@@ -47,19 +47,12 @@ final readonly class CreateAccountCharacter
      */
     public function create(User $user, string $requestKey, string $name, ?int $sex, string $template): bool
     {
-        $name = $this->names->normalize($name);
-        $constraints = $this->names->constraints();
-        Validator::make(compact('requestKey', 'name', 'sex', 'template'), [
+        $name = $this->names->validate($name);
+        Validator::make(compact('requestKey', 'sex', 'template'), [
             'requestKey' => ['required', 'uuid'],
-            'name' => ['bail', 'required', 'string', 'max:'.$constraints['maximum'],
-                'regex:/^'.$constraints['pattern'].'$/D',
-                'not_in:online,deaths,highscores,create'],
-            'sex' => ['required', 'integer', 'in:0,1'], 'template' => ['required', 'string', 'max:64'],
-        ], ['name.regex' => $this->names->isForbidden($name)
-            ? __('This character name is reserved.') : $constraints['message']])->validate();
-        if (in_array(mb_strtolower($name), ['online', 'deaths', 'highscores', 'create'], true)) {
-            throw ValidationException::withMessages(['name' => __('This character name is reserved.')]);
-        }
+            'sex' => ['required', 'integer', 'in:0,1'],
+            'template' => ['required', 'string', 'max:64'],
+        ])->validate();
         [$driver, $link, $user] = $this->access->resolve($user);
         $rateKey = 'character-creation:'.$user->id;
         if ($this->limiter->tooManyAttempts($rateKey, (int) config('game-character-creation.requests_per_minute', 3))) {

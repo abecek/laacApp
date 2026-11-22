@@ -9,6 +9,7 @@ use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Domain\GameHouse\HouseAuctionException;
 use App\Models\GameDriver\GameCharacter;
+use App\Models\GameGuild\GameGuild;
 use App\Models\GameHouse\GameHouse;
 use App\Models\GameHouse\HouseAuction;
 use App\Models\GameHouse\HouseAuctionHold;
@@ -52,12 +53,18 @@ final readonly class HouseAuctionAccess
      */
     public function assertCapacity(GameCharacter $character, HouseAuction $auction): void
     {
+        if ($this->isSellerGuildRestricted($auction)) {
+            throw new HouseAuctionException('The selling guild must change its name before the sale can proceed.');
+        }
         $terms = $auction->terms;
         if ($character->level < (int) $terms['minimumLevel']) {
             throw new HouseAuctionException('This character does not meet the minimum house auction level.');
         }
         $house = $auction->house;
         $guildHouse = ($house->source_type ?? $house->local_type) === 'guild_house';
+        if ($guildHouse && $this->isGuildLeaderRestricted($character)) {
+            throw new HouseAuctionException('Your guild must change its name before buying a guild house.');
+        }
         $separate = ! $terms['guildSharedLimit'];
         $type = $guildHouse ? 'guild_house' : 'house';
         $scope = $this->configuration->getScope();
@@ -95,6 +102,23 @@ final readonly class HouseAuctionAccess
             $charMaximum - $charOwned - $charHeld,
             $accMaximum - $accountUsed,
         );
+    }
+
+    /** Block publication or bids against the held selling guild incarnation. */
+    public function isSellerGuildRestricted(HouseAuction $auction): bool
+    {
+        return $auction->seller_guild_id !== null && GameGuild::query()->where($this->configuration->getScope())
+            ->where('external_id', $auction->seller_guild_id)->where('source_created_at', $auction->seller_guild_birth)
+            ->lockForUpdate()->first(['name_hold_operation_id'])?->name_hold_operation_id !== null;
+    }
+
+    /** Check the current source-scoped guild leader, independent of public character visibility. */
+    public function isGuildLeaderRestricted(GameCharacter $character): bool
+    {
+        return GameGuild::query()->where($this->configuration->getScope())
+            ->where('leader_id', $character->external_character_id)
+            ->whereNull('source_missing_at')->whereNull('deleted_at')
+            ->lockForUpdate()->first(['name_hold_operation_id'])?->name_hold_operation_id !== null;
     }
 
     /** @throws HouseAuctionException|InvalidArgumentException If new portal writes are disabled or misconfigured. */

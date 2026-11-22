@@ -242,7 +242,10 @@ Install the complete Lua set in the **TFS root**, using the destinations below:
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_member_change.lua` | `data/laac-bridge/guild_member_change.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_lifecycle.lua` | `data/laac-bridge/guild_lifecycle.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_refresh.lua` | `data/laac-bridge/guild_refresh.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/guild_rename.lua` | `data/laac-bridge/guild_rename.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/account_runtime.lua` | `data/laac-bridge/account_runtime.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/character_teleport.lua` | `data/laac-bridge/character_teleport.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/login_restrictions.lua` | `data/laac-bridge/login_restrictions.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/house_auctions.lua` | `data/laac-bridge/house_auctions.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/bridge-settings.lua` | `data/laac-bridge/bridge-settings.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/bootstrap.lua` | `data/laac-bridge/bootstrap.lua` |

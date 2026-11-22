@@ -191,7 +191,8 @@ class PublicEmailChangeTest extends TestCase
             ->set('newEmailConfirmation', 'turnstile@example.com')
             ->set('currentPassword', 'CurrentPassword123!')
             ->call('requestChange')
-            ->assertHasErrors(['humanChallengeToken']);
+            ->assertHasErrors(['humanChallengeToken'])
+            ->assertSet('currentPassword', '');
 
         Livewire::test(EmailChangeForm::class)
             ->set('newEmail', 'turnstile@example.com')

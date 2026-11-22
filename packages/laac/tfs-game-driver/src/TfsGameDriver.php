@@ -348,6 +348,7 @@ readonly class TfsGameDriver implements BulkRead, Driver, Email, Link, LoginBloc
             (string) ($row->id ?? ''),
             (string) ($row->name ?? ''),
             (string) ($row->email ?? ''),
+            isset($row->premium_ends_at) ? (int) $row->premium_ends_at : null,
         );
     }
 }

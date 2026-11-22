@@ -37,7 +37,9 @@ final class GameCharactersTable
                 ->url(fn (GameCharacter $record): ?string => $record->public_user_id !== null
                     && PublicUserResource::canAccess()
                     ? PublicUserResource::getUrl('view', ['record' => $record->public_user_id]) : null),
-        ], CharacterKickActions::make())->pushFilters(GameCharacterFilters::make());
+        ], [...CharacterKickActions::make(),
+            CharacterTeleportAction::make(), CharacterNameStrikeAction::make(),
+        ])->pushFilters(GameCharacterFilters::make());
     }
 
     /**

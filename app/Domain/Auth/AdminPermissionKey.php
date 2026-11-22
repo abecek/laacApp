@@ -30,6 +30,7 @@ enum AdminPermissionKey: string
     case GameHouseSalesManage = 'game.houses.sales.manage';
     case GameGuildsView = 'game.guilds.view';
     case GameGuildsManage = 'game.guilds.manage';
+    case GameGuildsRequireRename = 'game.guilds.rename.require';
     case GameGuildsLeadershipManage = 'game.guilds.leadership.manage';
     case GameGuildsDelete = 'game.guilds.delete';
     case GameGuildsRecruitmentManage = 'game.guilds.recruitment.manage';
@@ -39,6 +40,9 @@ enum AdminPermissionKey: string
     case GameCharactersDeletionCancel = 'game.characters.deletion.cancel';
     case GameCharactersImagesManage = 'game.characters.images.manage';
     case GameCharactersKick = 'game.characters.kick';
+    case GameCharactersRequireRename = 'game.characters.rename.require';
+    case GameCharactersOperationsView = 'game.characters.operations.view';
+    case GameCharactersTeleport = 'game.characters.teleport.temple';
     case GameBansImpose = 'game.bans.impose';
     case GameBansManage = 'game.bans.manage';
     case PublicUsersRecoveryKeyChangesStop = 'public.users.recovery_key_changes.stop';

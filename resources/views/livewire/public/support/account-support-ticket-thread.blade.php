@@ -1,3 +1,5 @@
+@use('App\Application\Support\SupportTicketLabels')
+
 @php
     /** @var \App\Models\Support\SupportTicket $ticket */
     /** @var bool $allowsAttachments */
@@ -6,9 +8,9 @@
     /** @var bool $canReply */
     /** @var bool $showAdminNickname */
     /** @var int|null $editableMessageId */
-    $categoryLabel = \Illuminate\Support\Str::headline($ticket->category->value);
-    $statusLabel = \Illuminate\Support\Str::headline($ticket->status->value);
-    $replyBlockedStatusLabel = $statusLabel;
+    $categoryLabel = __(SupportTicketLabels::category($ticket->category));
+    $statusLabel = __(SupportTicketLabels::status($ticket->status));
+    $locale = app()->getLocale();
 @endphp
 
 <div
@@ -38,19 +40,19 @@
             class="inline-flex items-center rounded border border-stone-700 bg-stone-900/70 px-4 py-2 text-sm font-semibold text-stone-100 transition hover:border-amber-300 hover:text-amber-200"
             href="{{ public_route('account.support.index') }}"
         >
-            Back to tickets
+            {{ __('Back to tickets') }}
         </a>
     </div>
 
     @if ($statusMessage !== null)
         <div class="rounded border border-emerald-800 bg-emerald-950/30 p-4 text-sm text-emerald-100">
-            {{ $statusMessage }}
+            {{ __($statusMessage) }}
         </div>
     @endif
 
     @if ($errorMessage !== null)
         <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
-            {{ $errorMessage }}
+            {{ __($errorMessage) }}
         </div>
     @endif
 
@@ -67,18 +69,18 @@
                             @if ($showAdminNickname && $message->authorAdminUser?->nickname)
                                 {{ $message->authorAdminUser->nickname }}
                             @else
-                                Support staff
+                                {{ __('Support staff') }}
                             @endif
                         @elseif ($message->author_type->value === 'external_security_reporter')
-                            External security reporter
+                            {{ __('External security reporter') }}
                         @else
-                            You
+                            {{ __('You') }}
                         @endif
                     </p>
                     <p class="text-xs text-stone-500">
-                        {{ $message->created_at?->diffForHumans() }}
+                        {{ SupportTicketLabels::relativeTime($message->created_at, $locale) }}
                         @if ($message->edited_at !== null)
-                            · edited
+                            · {{ __('edited') }}
                         @endif
                     </p>
                 </div>
@@ -92,7 +94,7 @@
                             type="button"
                             wire:click="startEditingLastMessage({{ $message->getKey() }})"
                         >
-                            Edit my last reply
+                            {{ __('Edit my last reply') }}
                         </button>
                     </div>
                 @endif
@@ -106,7 +108,7 @@
                                         {{ $attachment->original_name }}
                                     </p>
                                     <p class="mt-1 text-xs text-stone-500">
-                                        Attachment existed, but was removed after retention.
+                                        {{ __('Attachment existed, but was removed after retention.') }}
                                     </p>
                                 </div>
                             @else
@@ -141,16 +143,16 @@
 
     @if ($editingMessageId !== null)
         <form class="space-y-4 rounded border border-stone-700 bg-stone-900/70 p-4" wire:submit="saveEdit">
-            <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">Edit Last Message</h2>
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">{{ __('Edit Last Message') }}</h2>
 
             <label class="block text-sm">
-                <span class="font-semibold text-stone-200">Message</span>
+                <span class="font-semibold text-stone-200">{{ __('Message') }}</span>
                 <textarea
                     class="mt-2 min-h-32 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100 outline-none transition focus:border-amber-300"
                     wire:model="editingBody"
                 ></textarea>
                 @error('body')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                    <span class="mt-2 block text-xs text-red-300">{{ __($message) }}</span>
                 @enderror
             </label>
 
@@ -159,14 +161,14 @@
                     class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
                     type="submit"
                 >
-                    Save Changes
+                    {{ __('Save Changes') }}
                 </button>
                 <button
                     class="rounded border border-stone-700 bg-stone-950/70 px-4 py-2 text-sm font-semibold text-stone-200 transition hover:border-stone-500 hover:text-white"
                     type="button"
                     wire:click="cancelEditing"
                 >
-                    Cancel
+                    {{ __('Cancel') }}
                 </button>
             </div>
         </form>
@@ -174,24 +176,24 @@
 
     @if ($canReply)
         <form class="space-y-4 rounded border border-stone-700 bg-stone-900/70 p-4" wire:submit="reply">
-            <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">Add Reply</h2>
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">{{ __('Add Reply') }}</h2>
 
             <label class="block text-sm">
-                <span class="font-semibold text-stone-200">Message</span>
+                <span class="font-semibold text-stone-200">{{ __('Message') }}</span>
                 <textarea
                     class="mt-2 min-h-32 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100 outline-none transition focus:border-amber-300"
                     wire:model="replyBody"
                 ></textarea>
                 @error('body')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                    <span class="mt-2 block text-xs text-red-300">{{ __($message) }}</span>
                 @enderror
                 @error('reply')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                    <span class="mt-2 block text-xs text-red-300">{{ __($message) }}</span>
                 @enderror
             </label>
 
             <div class="rounded border border-stone-800 bg-stone-950/70 p-4">
-                <h3 class="text-sm font-semibold uppercase tracking-wide text-amber-300">Screenshots</h3>
+                <h3 class="text-sm font-semibold uppercase tracking-wide text-amber-300">{{ __('Screenshots') }}</h3>
 
                 @if ($allowsAttachments)
                     <input
@@ -204,10 +206,12 @@
                         multiple
                     >
                     <p class="mt-2 text-xs text-stone-500">
-                        Up to {{ $attachmentMaxFiles }} image files, {{ $attachmentMaxFileSizeKilobytes }} KB each.
+                        {{ __('Up to :count image files, :size KB each.', [
+                            'count' => $attachmentMaxFiles, 'size' => $attachmentMaxFileSizeKilobytes,
+                        ]) }}
                     </p>
                     <p class="mt-2 text-xs text-stone-400" wire:loading wire:target="attachmentFiles">
-                        Uploading screenshots...
+                        {{ __('Uploading screenshots...') }}
                     </p>
 
                     @if ($attachmentFiles !== [])
@@ -229,7 +233,7 @@
                                             type="button"
                                             wire:click="removeAttachment({{ $attachmentIndex }})"
                                         >
-                                            Remove
+                                            {{ __('Remove') }}
                                         </button>
                                     </li>
                                 @endforeach
@@ -238,16 +242,16 @@
                     @endif
                 @else
                     <p class="mt-4 text-sm text-stone-400">
-                        Support attachments are currently disabled.
+                        {{ __('Support attachments are currently disabled.') }}
                     </p>
                 @endif
 
                 @error('attachmentFiles')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                    <span class="mt-2 block text-xs text-red-300">{{ __($message) }}</span>
                 @enderror
 
                 @error('attachmentFiles.*')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                    <span class="mt-2 block text-xs text-red-300">{{ __($message) }}</span>
                 @enderror
             </div>
 
@@ -262,12 +266,14 @@
                 wire:loading.attr="disabled"
                 wire:target="reply,attachmentFiles"
             >
-                Send Reply
+                {{ __('Send Reply') }}
             </button>
         </form>
     @else
         <div class="rounded border border-stone-700 bg-stone-900/70 p-4 text-sm text-stone-300">
-            You cannot reply to this support ticket anymore because its status is {{ $replyBlockedStatusLabel }}.
+            {{ __('You cannot reply to this support ticket anymore because its status is :status.', [
+                'status' => $statusLabel,
+            ]) }}
         </div>
     @endif
 </div>

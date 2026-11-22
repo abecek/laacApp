@@ -17,7 +17,6 @@ use App\Models\GameHouse\GameHouse;
 use App\Models\GameHouse\HouseAuction;
 use App\Models\GameHouse\HouseAuctionHold;
 use App\Models\User;
-use Illuminate\Cache\RateLimiter;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
@@ -25,6 +24,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use JsonException;
 use PDOException;
+use SensitiveParameter;
 use Throwable;
 
 /** @SuppressWarnings("PHPMD.CouplingBetweenObjects") @SuppressWarnings("PHPMD.StaticAccess") */
@@ -39,7 +39,7 @@ final readonly class PlaceHouseBid
         private GameBridgeConnection $bridge,
         private ReconcileGameBridgeOperation $reconcile,
         private DatabaseManager $database,
-        private RateLimiter $limiter,
+        private AuthorizeHouseAuctionBuyer $buyers,
     ) {}
 
     /**
@@ -59,16 +59,42 @@ final readonly class PlaceHouseBid
             || filter_var($amount, FILTER_VALIDATE_INT) === false) {
             throw new HouseAuctionException('Enter a positive whole-number gold amount.');
         }
-        $key = 'house-bids:'.$actor->id;
-        if ($this->limiter->tooManyAttempts($key, 10)) {
-            throw new HouseAuctionException('Too many house bids. Please try again later.');
-        }
-        $this->limiter->hit($key, 60);
-        $this->bridge->requireOperation('house.reserve.v1');
-        $this->bridge->requireOperation('house.purchase.v1');
+
+        return $this->submit($actor, $houseId, $characterId, (int) $amount);
+    }
+
+    /** @throws Throwable If authentication, auction state, eligibility or the source envelope cannot be confirmed. */
+    public function buyNow(
+        User $actor,
+        int $houseId,
+        int $characterId,
+        int $listingRevision,
+        #[SensitiveParameter] string $password,
+        #[SensitiveParameter] string $code,
+    ): GameBridgeOperation {
+        $this->access->requireWrites();
+
+        return $this->submit($actor, $houseId, $characterId, null, [$listingRevision, $password, $code]);
+    }
+
+    /**
+     * Serialize all buyer mutations on the same active auction, including a purchase at the fixed price.
+     *
+     * @param  array{int, string, string}|null  $confirmation
+     *
+     * @throws Throwable If cache, source, authentication or the auction transaction fails.
+     */
+    private function submit(
+        User $actor,
+        int $houseId,
+        int $characterId,
+        ?int $amount,
+        #[SensitiveParameter] ?array $confirmation = null,
+    ): GameBridgeOperation {
+        $this->buyers->assertRate($actor);
         $this->bridge->requireOperation('house.release.v1');
         $command = $this->database->connection('app')->transaction(function () use (
-            $actor, $houseId, $characterId, $amount,
+            $actor, $houseId, $characterId, $amount, $confirmation,
         ): GameBridgeOperation {
             $user = User::query()
                 ->lockForUpdate()
@@ -82,13 +108,19 @@ final readonly class PlaceHouseBid
                 ->where($this->configuration->getScope())
                 ->lockForUpdate()
                 ->findOrFail($houseId);
-            if ($house->owner_id !== null || $house->source_missing_at !== null || $house->native_bid_end !== 0) {
-                throw new HouseAuctionException('This house is not available for a primary auction.');
-            }
             $auction = HouseAuction::query()
                 ->where('active_house_id', $house->id)
                 ->lockForUpdate()
                 ->first();
+            if ($auction?->market === 'resale') {
+                return $this->submitSale($user, $character, $house, $auction, $amount, $confirmation);
+            }
+            if ($confirmation !== null || $amount === null || $house->owner_id !== null
+                || $house->source_missing_at !== null || $house->native_bid_end !== 0 || $house->market_held) {
+                throw new HouseAuctionException('This house is not available for a primary auction.');
+            }
+            $this->bridge->requireOperation('house.reserve.v1');
+            $this->bridge->requireOperation('house.purchase.v1');
             $auction ??= HouseAuction::query()->create([
                 'house_id' => $house->id,
                 'active_house_id' => $house->id,
@@ -100,11 +132,41 @@ final readonly class PlaceHouseBid
                 ],
             ]);
 
-            return $this->reserve($user, $character, $auction, (int) $amount);
+            return $this->reserve($user, $character, $auction, $amount);
         }, 3);
         $this->reconcile->run($command);
 
         return $command->refresh();
+    }
+
+    /**
+     * @param  array{int, string, string}|null  $confirmation
+     *
+     * @throws Throwable If source capabilities, ownership, purchase threshold or authorization have changed.
+     */
+    private function submitSale(
+        User $user,
+        GameCharacter $character,
+        GameHouse $house,
+        HouseAuction $auction,
+        ?int $amount,
+        #[SensitiveParameter] ?array $confirmation,
+    ): GameBridgeOperation {
+        $this->buyers->assertResale($house, $auction, $character);
+        $missingCapability = 'The game server has not enabled player house sales.';
+        $this->bridge->requireOperation('house.sale.reserve.v1', $missingCapability);
+        $this->bridge->requireOperation('house.sale.settle.v1', $missingCapability);
+        $this->assertAccepting($auction);
+        if ($confirmation === null && $amount !== null) {
+            return $this->reserve($user, $character, $auction, $amount);
+        }
+        $leading = HouseAuctionHold::query()->find($auction->leading_hold_id);
+        $price = $this->buyers->getConfirmedPrice($user, $auction, $leading, $confirmation);
+        $this->assertSameBidderCharacter($leading, $character);
+        $this->access->assertCapacity($character, $auction);
+        $hold = $this->getHold($leading, $character, $user, $auction);
+
+        return $this->commands->queue($auction, $hold, 'buy_now', $price);
     }
 
     /**
@@ -122,10 +184,7 @@ final readonly class PlaceHouseBid
     ): GameBridgeOperation {
         $this->assertAccepting($auction);
         $leading = HouseAuctionHold::query()->find($auction->leading_hold_id);
-        if ($leading !== null && $leading->external_account_id === $character->external_account_id
-            && $leading->character_id !== $character->id) {
-            throw new HouseAuctionException('Use the same character to increase your leading bid.');
-        }
+        $this->assertSameBidderCharacter($leading, $character);
         $minimum = $this->bids->calculateMinimumBid(
             (int) $auction->terms['minimumPrice'],
             $leading?->amount,
@@ -135,8 +194,25 @@ final readonly class PlaceHouseBid
             throw new HouseAuctionException('The bid is below the minimum accepted amount.');
         }
         $this->access->assertCapacity($character, $auction);
-        $hold = $leading?->character_id === $character->id ? $leading : null;
-        $hold ??= HouseAuctionHold::query()->create([
+        $hold = $this->getHold($leading, $character, $user, $auction);
+
+        return $this->commands->queue($auction, $hold, 'reserve', $amount);
+    }
+
+    /** @throws HouseAuctionException If a bidder attempts to replace their own leading character. */
+    private function assertSameBidderCharacter(?HouseAuctionHold $leading, GameCharacter $character): void
+    {
+        if ($leading !== null && $leading->external_account_id === $character->external_account_id
+            && $leading->character_id !== $character->id) {
+            throw new HouseAuctionException('Use the same character to increase your leading bid.');
+        }
+    }
+
+    /** @throws QueryException If the bidder's escrow identity cannot be persisted. */
+    private function getHold(
+        ?HouseAuctionHold $leading, GameCharacter $character, User $user, HouseAuction $auction,
+    ): HouseAuctionHold {
+        return ($leading?->character_id === $character->id ? $leading : null) ?? HouseAuctionHold::query()->create([
             'auction_id' => $auction->id,
             'user_id' => $user->id,
             'character_id' => $character->id,
@@ -144,8 +220,6 @@ final readonly class PlaceHouseBid
             'external_character_id' => $character->external_character_id,
             'reservation_id' => (string) Str::ulid(),
         ]);
-
-        return $this->commands->queue($auction, $hold, 'reserve', $amount);
     }
 
     /** @throws HouseAuctionException If an in-flight or expired auction cannot accept another bid. */

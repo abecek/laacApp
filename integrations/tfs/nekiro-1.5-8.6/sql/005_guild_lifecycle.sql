@@ -190,6 +190,16 @@ command_body: BEGIN
             IF v_best IS NULL OR v_best<>v_target THEN SET v_rejection='candidate_changed'; END IF;
         END IF;
     END IF;
+    IF v_rejection IS NULL THEN
+        IF EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()
+                   AND TABLE_NAME='engine_house_owners') THEN
+            IF EXISTS (SELECT 1 FROM engine_house_owners e JOIN houses h ON h.id=e.house_id AND h.owner=e.player_id
+                       WHERE e.guild_id=v_guild AND e.acquired_at>=v_created
+                         AND e.house_kind='guild_house' AND h.owner<>0 FOR UPDATE) THEN
+                SET v_rejection=IF(v_action='dissolve','guild_house_owned','guild_house_runtime_required');
+            END IF;
+        END IF;
+    END IF;
     IF v_rejection IS NULL AND v_action='dissolve' THEN
         IF EXISTS (SELECT 1 FROM guild_wars WHERE (guild1=v_guild OR guild2=v_guild)
                    AND status=1 AND ended=0) THEN SET v_rejection='active_war'; END IF;

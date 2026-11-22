@@ -1,18 +1,21 @@
+@use('App\Application\Support\SupportTicketLabels')
+
 @php
     /** @var \Illuminate\Pagination\LengthAwarePaginator<int, \App\Models\Support\SupportTicket> $tickets */
+    $locale = app()->getLocale();
 @endphp
 
 <div id="account-support-ticket-list" class="space-y-4 scroll-mt-24">
     @if ($tickets->isEmpty())
         <div class="rounded border border-stone-700 bg-stone-900/70 p-4 text-sm text-stone-300">
-            You have not created any authenticated support tickets yet.
+            {{ __('You have not created any authenticated support tickets yet.') }}
         </div>
     @else
         <div class="space-y-3">
             @foreach ($tickets as $ticket)
                 @php
-                    $categoryLabel = \Illuminate\Support\Str::headline($ticket->category->value);
-                    $statusLabel = \Illuminate\Support\Str::headline($ticket->status->value);
+                    $categoryLabel = __(SupportTicketLabels::category($ticket->category));
+                    $statusLabel = __(SupportTicketLabels::status($ticket->status));
                 @endphp
 
                 <a
@@ -35,8 +38,10 @@
                         </div>
 
                         <div class="text-sm text-stone-400 sm:text-right">
-                            <p>Created {{ $ticket->created_at?->diffForHumans() }}</p>
-                            <p class="mt-1">Last activity {{ $ticket->last_activity_at?->diffForHumans() ?? 'n/a' }}</p>
+                            <p>{{ __('Created :time', ['time' => SupportTicketLabels::relativeTime($ticket->created_at, $locale)]) }}</p>
+                            <p class="mt-1">{{ __('Last activity :time', [
+                                'time' => SupportTicketLabels::relativeTime($ticket->last_activity_at, $locale) ?? __('Unknown'),
+                            ]) }}</p>
                         </div>
                     </div>
                 </a>

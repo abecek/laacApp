@@ -204,7 +204,7 @@ class GuildMemberManagementTest extends TestCase
         Livewire::test(GuildMembers::class, ['guildId' => $this->guild->id])->assertSee('Knight 99')
             ->assertSee('name="guild-member-actions"', false)
             ->assertSee('<span class="sr-only">Actions</span>', false)
-            ->assertSee('Actions for Knight 99');
+            ->assertSeeInOrder(['Actions for Knight 99', 'Promote to vice-leader', 'Kick member']);
         $this->driver->characterRoles = ['43' => 'member'];
         $form = Livewire::test(GuildMembers::class, ['guildId' => $this->guild->id])
             ->assertSee('Knight 43')->assertDontSee('Knight 99');

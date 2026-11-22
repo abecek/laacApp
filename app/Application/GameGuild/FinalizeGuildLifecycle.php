@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\GameGuild;
 
 use App\Application\GameBridge\Contracts\GameBridgeResultConsumerInterface;
+use App\Application\GameHouse\SynchronizeHouses;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameDriver\GameSyncDataset;
 use App\Domain\GameDriver\GameSyncStatus;
@@ -29,6 +30,7 @@ final readonly class FinalizeGuildLifecycle implements GameBridgeResultConsumerI
         private GuildCharacterReservations $reservations,
         private GuildLifecycleIntents $intents,
         private GuildLifecycleOutcomePolicy $policy,
+        private SynchronizeHouses $houses,
     ) {}
 
     /**
@@ -76,6 +78,28 @@ final readonly class FinalizeGuildLifecycle implements GameBridgeResultConsumerI
             : $guild->leader_id === $payload['target_id'] && $guild->source_missing_at === null;
         if ($result->status !== GameSyncStatus::Completed || ! $confirmed) {
             throw new GameBridgeException('The game confirmed the change; local synchronization is pending.');
+        }
+        $this->confirmTransferredHouses($operation);
+    }
+
+    /**
+     * Wait for local house publication only when the engine reports a house representative transfer.
+     *
+     * @throws GameBridgeException If the source receipt or affected house publication cannot be confirmed.
+     * @throws QueryException If recording a house synchronization failure is unavailable.
+     */
+    private function confirmTransferredHouses(GameBridgeOperation $operation): void
+    {
+        $count = $operation->result_payload['house_representative_count'] ?? null;
+        if ($operation->result_code !== 'leadership_transferred' || $count === null) {
+            return;
+        }
+        $number = filter_var($count, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (! is_int($number)) {
+            throw new GameBridgeException('The guild house transfer receipt has an invalid house count.');
+        }
+        if ($this->houses->synchronizeTransfer($operation, $number)->status !== GameSyncStatus::Completed) {
+            throw new GameBridgeException('The game confirmed the transfer; local house synchronization is pending.');
         }
     }
 

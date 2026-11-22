@@ -14,6 +14,7 @@ using EngineOperations::Request;
 
 struct DBResult {
     Fields values;
+    bool next() const { return false; }
     std::string getString(const std::string& key) const { return EngineOperations::field(values, key); }
     template<class T> T getNumber(const std::string& key) const
     {

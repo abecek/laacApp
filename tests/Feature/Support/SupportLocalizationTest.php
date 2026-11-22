@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Support;
 
+use App\Domain\Support\SupportTicketStatus;
+use App\Livewire\Public\Support\AccountSupportTicketThread;
 use App\Livewire\Public\Support\SupportTicketForm;
+use App\Models\Support\SupportTicket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -56,6 +59,45 @@ class SupportLocalizationTest extends TestCase
             ->assertSee('Este email é o da sua conta e não pode ser alterado aqui.')
             ->assertSee('Capturas de tela')
             ->assertSee('Abrir chamado');
+    }
+
+    #[DataProvider('accountLocales')]
+    public function test_account_support_pages_and_reply_validation_use_the_route_locale(
+        string $locale,
+        string $title,
+        string $empty,
+        string $create,
+        string $activity,
+        string $status,
+        string $reply,
+        string $required,
+    ): void {
+        $this->withoutVite();
+        $owner = User::factory()->create();
+        $this->actingAs($owner);
+        $url = '/'.$locale.'/account/support';
+        $this->get($url)->assertOk()->assertSee($title)->assertSee($empty)->assertDontSee('My Support Tickets');
+
+        $ticket = SupportTicket::factory()->create(['public_user_id' => $owner->id,
+            'status' => SupportTicketStatus::WaitingUser, 'last_activity_at' => now()->subMinutes(5)]);
+        $this->get($url)->assertOk()->assertSee($status)->assertSee($activity)->assertSee('5 minut')
+            ->assertDontSee('5 minutes ago')->assertDontSee('Waiting User');
+        $this->get($url.'/create')->assertOk()->assertSee($create)->assertDontSee('Create Support Ticket');
+        $this->get($url.'/'.$ticket->getKey())->assertOk()->assertSee($reply)->assertDontSee('Send Reply');
+
+        Livewire::test(AccountSupportTicketThread::class, ['ticketId' => $ticket->getKey()])
+            ->call('reply')->assertHasErrors('body')->assertSee($required);
+    }
+
+    /** @return iterable<string, array{string, string, string, string, string, string, string, string}> */
+    public static function accountLocales(): iterable
+    {
+        yield 'Polish' => ['pl', 'Moje zgłoszenia do wsparcia', 'Nie masz jeszcze zgłoszeń z tego konta.',
+            'Utwórz zgłoszenie', 'Ostatnia aktywność', 'Oczekuje na Twoją odpowiedź', 'Wyślij odpowiedź',
+            'Pole Wiadomość jest wymagane.'];
+        yield 'Brazilian Portuguese' => ['br', 'Meus chamados de suporte', 'Você ainda não abriu chamados nesta conta.',
+            'Abrir chamado de suporte', 'Última atividade', 'Aguardando sua resposta', 'Enviar resposta',
+            'O campo Mensagem é obrigatório.'];
     }
 
     /** @return iterable<string, array{string, string, string, string}> */

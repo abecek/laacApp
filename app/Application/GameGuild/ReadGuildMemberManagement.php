@@ -114,13 +114,17 @@ final readonly class ReadGuildMemberManagement
     /**
      * @param  array<array-key, string>  $roles
      * @return list<string>
-     *
-     * @SuppressWarnings("PHPMD.StaticAccess") Enum case enumeration only.
      */
     private function actions(string $targetId, string $targetRole, array $roles): array
     {
         $actions = [];
-        foreach (GuildMemberAction::cases() as $action) {
+        $orderedActions = [
+            GuildMemberAction::Leave,
+            GuildMemberAction::Promote,
+            GuildMemberAction::Demote,
+            GuildMemberAction::Kick,
+        ];
+        foreach ($orderedActions as $action) {
             foreach ($roles as $actorId => $actorRole) {
                 if ($this->policy->allows($action, $actorRole, $targetRole, (string) $actorId === $targetId)) {
                     $actions[] = $action->value;

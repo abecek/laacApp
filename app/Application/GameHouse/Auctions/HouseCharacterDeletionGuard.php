@@ -31,7 +31,9 @@ final readonly class HouseCharacterDeletionGuard
             ->exists();
         $owned = config('game-houses.mode') === 'read_write'
             && $houses->where('owner_id', $character->external_character_id)->exists();
-        if ($held || $owned) {
+        $selling = HouseAuction::query()->where('seller_character_id', $character->id)
+            ->whereNotNull('active_house_id')->exists();
+        if ($held || $owned || $selling) {
             throw ValidationException::withMessages([
                 'deletion' => __('Resolve house ownership and reserved auction funds before deleting this character.'),
             ]);

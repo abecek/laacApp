@@ -55,10 +55,11 @@ Paths below are relative to `nekiro-1.5-8.6/`:
 - `sql/007_guild_runtime.sql` and `lua/guild_runtime.lua`: v2 admission, membership and lifecycle transactions,
   durable execution/notification evidence, native guild refresh and final acknowledgement without disconnection.
 - `lua/guild_refresh.lua`: explicit read-side diagnostic for native `Game.refreshGuild`; no dedicated SQL procedure.
-- `lua/house_auctions.lua`: native reserve/increase/refund/purchase dispatch for primary house auctions, with
-  exact receipt validation, expired-command recovery and no player disconnection. Requires the separate
+- `lua/house_auctions.lua`: native reserve, increase, refund and settlement dispatch for primary auctions and
+  player sales, with exact receipt validation and expired-command recovery. Players stay connected. Requires the
   [house extension and exclusive market handoff](patches/house-auctions/README.md).
-- `lua/guild_activity.lua`: in-game announcements for portal guild settings and recruitment/lifecycle activity.
+- `lua/guild_activity.lua`: in-game announcements for portal guild settings, recruitment, lifecycle activity
+  and guild house listing publication or cancellation.
 - `sql/008_guild_activity.sql` and `lua/guild_ban_refresh.lua`: durable read-side retries for post-ban guild refresh;
   this table is not the portal activity outbox and retries never repeat a ban or membership mutation.
 - `sql/010_guild_wars.sql`, `lua/guild_wars.lua` and `lua/war_notifications.lua`: source war rules, exact counters,
@@ -70,9 +71,9 @@ Paths below are relative to `nekiro-1.5-8.6/`:
 ### Optional native financial prerequisite
 
 [Durable engine operations](patches/engine-operations/README.md) provide generic request/result dispatch and bank
-escrow patches for TFS 1.4.2, Nekiro 1.5 downgrade and TFS 1.6. They have a separate SQL installer and binary-build guide; they are
-not required by current guild/ban handlers and do not by themselves advertise a house-auction capability. The profile adapter has
-optional wrappers that report an unavailable API safely on an unpatched engine.
+escrow for TFS 1.4.2, Nekiro 1.5 downgrade (including EK) and TFS 1.6. The
+[house guide](patches/house-auctions/README.md) covers the complete native patch and financial SQL sequence
+required for the Nekiro profile's house capabilities.
 
 ### LAAC publishing and confirmation
 
@@ -242,6 +243,7 @@ Install the complete Lua set in the **TFS root**, using the destinations below:
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_lifecycle.lua` | `data/laac-bridge/guild_lifecycle.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/guild_refresh.lua` | `data/laac-bridge/guild_refresh.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/account_runtime.lua` | `data/laac-bridge/account_runtime.lua` |
+| `integrations/tfs/nekiro-1.5-8.6/lua/house_auctions.lua` | `data/laac-bridge/house_auctions.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/bridge-settings.lua` | `data/laac-bridge/bridge-settings.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/bootstrap.lua` | `data/laac-bridge/bootstrap.lua` |
 | `integrations/tfs/nekiro-1.5-8.6/lua/laac_bridge.lua` | `data/globalevents/scripts/laac_bridge.lua` |

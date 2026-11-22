@@ -1033,3 +1033,43 @@ running (or invoke `bin/artisan game:bans:dispatch-notifications` manually after
    Expect `discarded_at` and no disclosure to an old or unrelated address. A later distinct ban can notify again.
 7. Run ban sync with `--dry-run`: no outbox writes or mails. Check that a rejected or uncertain ban request creates
    no notice until authoritative recovery confirms the operation. Existing owner-login restrictions must remain intact.
+
+## Player house sales and guild houses
+
+Use disposable accounts and houses on the selected TFS profile.
+
+In System Status, **Check house auction runtime** must confirm player sales. With primary-only support, it reports
+primary auctions as available and player sales as unavailable. Verify that a sale submission requires the resale
+handlers in the running TFS binary, financial SQL and the bridge.
+
+1. List an occupied house, edit it before a confirmed bid and verify the original deadline remains. Withdraw
+   and try again within the configured hour. Check the disabled listing button's tooltip and rejection of a
+   direct submission. Repeat for a guild and verify its quota survives leadership transfer. An approval of an
+   already submitted listing should still succeed at the quota. Let an unbid sale expire and verify that
+   ownership, contents and access are preserved.
+2. Check password and configured TOTP, own-account bids from an alt, and changes outside the portal. Confirm
+   only a current guild leader can submit a guild offer. Approve the exact revision with the dedicated permission.
+   Submit the approval without a reason and inspect its audit entry. Verify that obsolete revisions are refused.
+   With approval mail enabled, verify only active administrators with panel, house view and approval access
+   receive the review link. Disable the setting and confirm queued approval mail is discarded when processed.
+   After publication, verify the guild members' verified-address emails, personal notices and guild chat message.
+3. Raise a confirmed offer to the Buy Now price and verify the fixed-price action closes. In a separate sale
+   use Buy Now while leading and verify only the difference is debited. Repeat with another highest bidder
+   and verify that bidder receives a confirmed refund. Race two purchase requests and confirm one settlement.
+4. Test ordinary and guild sales with buyer and seller online and offline. Compare both balances, holdings,
+   house owner and contents before and after. Check the profile's depot or inbox and the cleared access lists.
+   Interrupt before and after the source commit and retry the original command. Confirm one settlement and
+   ownership history entry. Verify the outgoing items are removed from the house and present once in the
+   recipient's storage.
+5. Change guild leadership while a sale is active. Keep the former leader inside without independent access and
+   verify relocation to the exit or temple. Verify rent, access lists, contents and the ongoing sale after transfer.
+   Check the old leader's auction controls, the new leader's **My Houses** after returning to the browser tab,
+   and that settlement pays and relocates items to the current leader.
+6. Check that LAAC blocks dissolution while the guild has a house. In a separate test, confirm a live bid,
+   remove a disposable guild in TFS, and run `game:sync:houses`, `game:houses:process-auctions` and `game:sync:guilds`.
+   Verify public guild archival, the house's market hold, cancellation and the confirmed refund. Inspect
+   **Market hold review** from the house's admin page and exercise the
+   [source release procedure](guild-leadership-and-deletion.md#guild-houses-and-dissolution) after resolving
+   ownership, contents and escrow.
+7. Cancel a resale with the dedicated permission and reason, inspect the auction, participant links and
+   bridge receipts, and verify the pending and confirmed refund notices have distinct wording.

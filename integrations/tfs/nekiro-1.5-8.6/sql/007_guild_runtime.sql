@@ -395,6 +395,7 @@ command_body: BEGIN
     DECLARE v_best BIGINT UNSIGNED DEFAULT NULL;
     DECLARE v_rejection VARCHAR(64) DEFAULT NULL;
     DECLARE v_result LONGTEXT DEFAULT '{}';
+    DECLARE v_house_count INT UNSIGNED DEFAULT 0;
     DECLARE v_transaction BOOLEAN DEFAULT FALSE;
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
@@ -549,6 +550,27 @@ command_body: BEGIN
             IF v_best IS NULL OR v_best<>v_target THEN SET v_rejection='candidate_changed'; END IF;
         END IF;
     END IF;
+    IF v_rejection IS NULL AND EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()
+                                    AND TABLE_NAME='engine_house_owners') THEN
+        SELECT COUNT(*) INTO v_house_count FROM engine_house_owners e
+          JOIN houses h ON h.id=e.house_id AND h.owner=e.player_id
+          WHERE e.guild_id=v_guild AND e.acquired_at>=v_created AND e.house_kind='guild_house'
+            AND h.owner<>0 FOR UPDATE;
+        IF v_house_count>0 THEN
+            IF v_action='dissolve' THEN
+                SET v_rejection='guild_house_owned';
+            ELSEIF runtime_ready<>2 OR NOT EXISTS (SELECT 1 FROM information_schema.TABLES
+                       WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='engine_house_representative_transfers') THEN
+                SET v_rejection='guild_house_runtime_required';
+            ELSEIF EXISTS (SELECT 1 FROM engine_house_owners e JOIN houses h ON h.id=e.house_id AND h.owner=e.player_id
+                       WHERE e.guild_id=v_guild AND e.acquired_at>=v_created AND e.house_kind='guild_house'
+                         AND (h.owner<>v_owner OR e.ownership_revision IS NULL
+                           OR NOT (e.ownership_revision <=> (SELECT MAX(j.revision)
+                           FROM engine_house_ownership_events j WHERE j.house_id=h.id)))) THEN
+                SET v_rejection='guild_house_ownership_changed';
+            END IF;
+        END IF;
+    END IF;
     IF v_rejection IS NULL AND v_action='dissolve' THEN
         IF EXISTS (SELECT 1 FROM guild_wars WHERE (guild1=v_guild OR guild2=v_guild)
                    AND status=1 AND ended=0) THEN
@@ -571,6 +593,20 @@ command_body: BEGIN
             IF(v_action='transfer','leadership_transferred','guild_dissolved'),v_result,
             IF(v_action='transfer',v_target,0),v_owner,NULL);
         IF v_action='transfer' THEN
+            IF v_house_count>0 THEN
+                INSERT INTO engine_house_representative_transfers (command_id,house_id,previous_owner,new_owner)
+                  SELECT command_id,h.id,h.owner,v_target FROM engine_house_owners e
+                  JOIN houses h ON h.id=e.house_id AND h.owner=e.player_id
+                  WHERE e.guild_id=v_guild AND e.acquired_at>=v_created AND e.house_kind='guild_house' AND h.owner<>0;
+                UPDATE houses h JOIN engine_house_representative_transfers t ON t.house_id=h.id
+                  SET h.owner=t.new_owner WHERE t.command_id=command_id AND h.owner=t.previous_owner;
+                UPDATE engine_house_owners e JOIN engine_house_representative_transfers t ON t.house_id=e.house_id
+                  SET e.player_id=t.new_owner WHERE t.command_id=command_id AND e.player_id=t.previous_owner;
+                UPDATE engine_house_representative_transfers t JOIN engine_house_owners e ON e.house_id=t.house_id
+                  SET t.ownership_revision=e.ownership_revision WHERE t.command_id=command_id;
+                UPDATE laac_bridge_guild_executions e SET e.source_result=JSON_SET(e.source_result,
+                  '$.house_representative_count',CAST(v_house_count AS CHAR)) WHERE e.command_id=command_id;
+            END IF;
             UPDATE guild_membership SET rank_id=v_vice_rank WHERE guild_id=v_guild AND player_id=v_owner;
             UPDATE guild_membership SET rank_id=v_leader_rank WHERE guild_id=v_guild AND player_id=v_target;
             UPDATE guilds SET ownerid=v_target WHERE id=v_guild AND creationdata=v_created AND ownerid=v_owner;

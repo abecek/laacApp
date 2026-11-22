@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $amount
  * @property string $state
  * @property string|null $result_code
+ * @property string|null $expected_ownership_revision
  * @property-read HouseAuctionHold|null $hold
  */
 final class HouseAuctionAction extends Model

@@ -2,7 +2,7 @@
 local directory = 'integrations/tfs/nekiro-1.5-8.6/lua/'
 local handlers, logs, writes, refreshes, notices, players
 local available, installed, callSuccess, evidence, nativeResult, nativeError, failRefresh, failNotice
-local proof, fields
+local proof, fields, transferred, transferChecks
 local Engine = {}
 function Engine.isGuildRuntimeAvailable() return available end
 function Engine.getPlayers() return players end
@@ -15,6 +15,12 @@ function Engine.storeQuery(sql)
         return { compatible = installed and (sql:find('TABLES', 1, true) and '11' or '4') or '0' }
     end
     if sql:find('LEFT JOIN guilds', 1, true) then return evidence and proof or false end
+    if sql:find('engine_house_representative_transfers', 1, true) then
+        assert(sql:find("command_id='" .. string.rep('A', 26) .. "'", 1, true))
+        assert(sql:find('house_id=7 AND previous_owner=10', 1, true))
+        transferChecks = transferChecks + 1
+        return { transferred = transferred }
+    end
     return fields
 end
 function Engine.refreshGuild(id)
@@ -43,6 +49,7 @@ local function reset(admin)
     handlers, logs, writes, refreshes, notices, players = {}, {}, {}, 0, 0, {}
     available, installed, callSuccess, evidence, nativeResult = true, true, true, true, true
     nativeError, failRefresh, failNotice = nil, false, false
+    transferred, transferChecks = '1', 0
     proof = { guild_id = '1', guild_created = '1000', current_created = '1000', action = 'join',
         source_code = 'joined', source_result = '{}' }
     fields = { guild_id = '1', character_id = '20' }
@@ -97,4 +104,90 @@ reset(); available = false; load()
 assert(next(handlers) == nil, 'Runtime capability was advertised without the native API')
 reset(); installed = false; load()
 assert(next(handlers) == nil, 'Runtime capability was advertised without the SQL installation')
+
+reset()
+local representativeReady, representativeRefreshes = false, 0
+function Engine.isHouseRepresentativeRuntimeAvailable() return true end
+function Engine.refreshHouseRepresentatives(commandId, count)
+    assert(commandId == id and count == '2', 'House refresh was not bound to the source proof')
+    representativeRefreshes = representativeRefreshes + 1
+    return representativeReady
+end
+proof.action = 'transfer'
+proof.house_count = '2'
+load()
+handlers['guild.leadership.v2'](id, config)
+assert(writes[1]:find(',1,2,1)', 1, true), 'Source was not told that the house runtime is available')
+assert(representativeRefreshes == 1 and refreshes == 0 and not acknowledged())
+representativeReady = true
+handlers['guild.leadership.v2'](id, config)
+assert(representativeRefreshes == 2 and refreshes == 1 and acknowledged())
+
+-- Use the real adapter for house access and teleportation.
+local adapter = dofile(directory .. 'engine.lua')
+Engine.getUninvitedHouseExit = adapter.getUninvitedHouseExit
+Engine.teleportOutOfHouse = adapter.teleportOutOfHouse
+RETURNVALUE_PLAYERISNOTINVITED = 123
+local exitPosition, templePosition = {}, {}
+local house = {
+    getId = function() return 7 end,
+    getExitPosition = function() return exitPosition end,
+}
+local outsideTile = { getHouse = function() return nil end }
+local insideTile = {
+    getHouse = function() return house end,
+    queryAdd = function(_, target)
+        assert(target.guid == 10 and refreshes > 0 and representativeRefreshes > 0)
+        return target.invited and 0 or RETURNVALUE_PLAYERISNOTINVITED
+    end,
+}
+
+local function transfer(options)
+    reset()
+    representativeRefreshes = 0
+    local attempts = {}
+    local player = { guid = 10, tile = insideTile, invited = options.invited }
+    function player:getTile() return self.tile end
+    function player:getTown()
+        return { getTemplePosition = function() return templePosition end }
+    end
+    function player:teleportTo(position)
+        attempts[#attempts + 1] = position
+        if (position == exitPosition and options.blocked) or (position == templePosition and options.templeBlocked) then
+            return false
+        end
+        self.tile = outsideTile
+        return true
+    end
+    function Engine.getPlayerById(guid)
+        assert(guid == 10)
+        return not options.offline and player or nil
+    end
+    function Tile(position)
+        assert(position == exitPosition)
+        return not options.invalidExit and outsideTile or nil
+    end
+    proof.action, proof.house_count, proof.former_leader = 'transfer', '2', '10'
+    if options.otherHouse then
+        transferred = '0'
+    end
+    load()
+    handlers['guild.leadership.v2'](id, config)
+    assert(acknowledged(), 'Relocation must not block the transfer')
+    return attempts
+end
+
+local attempts = transfer({})
+assert(#attempts == 1 and attempts[1] == exitPosition and transferChecks == 1)
+handlers['guild.leadership.v2'](id, config)
+assert(#attempts == 1 and transferChecks == 1, 'A replay must not move the player a second time')
+attempts = transfer({ blocked = true })
+assert(#attempts == 2 and attempts[1] == exitPosition and attempts[2] == templePosition)
+attempts = transfer({ invalidExit = true })
+assert(#attempts == 1 and attempts[1] == templePosition)
+assert(#transfer({ invited = true }) == 0 and transferChecks == 0)
+assert(#transfer({ offline = true }) == 0 and transferChecks == 0)
+assert(#transfer({ otherHouse = true }) == 0 and transferChecks == 1)
+assert(#transfer({ blocked = true, templeBlocked = true }) == 2)
+assert(logs[1] == 'guild.leadership.v2:former_leader_relocation_unconfirmed')
 print('TFS guild runtime Lua: all checks passed')

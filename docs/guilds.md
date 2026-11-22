@@ -363,6 +363,8 @@ before/after snapshots. Audit views do not invent historical values missing from
 The detail page exposes permission-controlled transfer, delayed dissolution and cancellation actions, not raw or
 bulk model deletion. Deleted source identities remain archived and non-public; audit and private media remain
 retained. Pending state, due dates and leadership attention are visible to authorized administrators.
+Guild profiles show houses with a confirmed source association. An owned guild house blocks dissolution and
+follows the guild through leadership transfers. See [guild houses and dissolution](guild-leadership-and-deletion.md#guild-houses-and-dissolution).
 
 ## Functional checks
 

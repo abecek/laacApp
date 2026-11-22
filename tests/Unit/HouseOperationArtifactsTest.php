@@ -37,6 +37,27 @@ class HouseOperationArtifactsTest extends TestCase
         }
     }
 
+    #[DataProvider('variants')]
+    public function test_resale_patch_matches_its_manifest_and_profile_storage(string $variant): void
+    {
+        $directory = dirname(__DIR__, 2).'/integrations/tfs/patches/'.$variant.'/';
+        $patch = (string) file_get_contents($directory.'004-house-sales.diff');
+        $manifest = json_decode((string) file_get_contents($directory.'sale-baseline.json'),
+            true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame($variant, $manifest['variant']);
+        $this->assertSame(hash('sha256', $patch), $manifest['patch_sha256']);
+        $this->assertSame('003-house-auctions.diff', $manifest['requires']);
+        $this->assertStringContainsString('house.sale.reserve.v1', $patch);
+        $this->assertStringContainsString('house.sale.settle.v1', $patch);
+        $this->assertStringContainsString('request.payload.size() != 26', $patch);
+        $this->assertStringContainsString('saveHouseSaleTilesInTransaction', $patch);
+        $this->assertStringContainsString('saveHouseSaleRecipientInTransaction', $patch);
+        $this->assertStringContainsString('pendingHouseSales.emplace', $patch);
+        $table = str_starts_with($variant, 'nekiro') ? 'player_depotlockeritems' : 'player_inboxitems';
+        $this->assertStringContainsString('DELETE FROM `'.$table.'`', $patch);
+        $this->assertStringNotContainsString('/mnt/c/otsDev/', $patch);
+    }
+
     /** @return list<array{string}> */
     public static function variants(): array
     {

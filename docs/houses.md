@@ -1,20 +1,40 @@
-# Houses: catalog, ownership and primary auctions
+# Houses
 
 ## Available functionality
 
-LAAC reads the active profile's native house catalog into its own database. Public house pages, filters,
-pagination, character/account ownership links and an administrative catalog use that local publication.
-Normal catalog reads do not query TFS on every page request. In `read` mode TFS owns all housing gameplay.
-In `read_write` mode LAAC manages primary auctions through source-confirmed escrow and native purchases.
-Player resale, Buy Now and portal rent/repossessions are not enabled.
+LAAC reads the active profile's house catalog from TFS and publishes it in the application database.
+Players can browse houses and see their ownership and prices. Administrators can review source data and
+manage local classification.
+
+- `read` provides the catalog and ownership information. TFS handles housing gameplay.
+- `read_write` also enables LAAC-managed primary auctions and player sales. TFS confirms bids and settles
+  purchases. Native rent remains authoritative in both modes.
+
+## Public and administrative pages
+
+`/houses` supports literal name search, town/type/state filters, name/size/price/rent sorting and pagination.
+Type remains a filter rather than a table column. The compact Price column shows the base purchase price;
+price sorting runs before pagination and keeps unavailable prices last in either direction.
+Search filters apply on submission. Sorting and page size belong to the results toolbar, update immediately and
+return to the first page without applying unfinished filter edits. Reset filters clears both applied and draft
+filters and returns to page one, preserving sorting and page size. Horizontal table scrolling uses the shared
+theme scrollbar and supports keyboard focus; controls and pagination stay outside the scrollable table.
+`/houses/{houseId}` uses the local LAAC ID, shows source information and returns through the shared safe Back
+mechanism. Names are escaped. Native auction deadlines are displayed as source state, not as LAAC auction terms.
+An elapsed native auction is awaiting settlement, not a free home. Private or protected character owners are not
+exposed by the house page. **My Houses** resolves ownership through the current user's active source-account
+link, displays the owning character beside the house name, and refreshes when the browser tab becomes visible.
+Character names link to available public profiles.
+
+Admin **Users → Houses** requires `game.houses.view`; metadata edits additionally require `game.houses.manage`.
+Edits require a reason and append an immutable before/after record to `game_house_audits`. The form does not accept
+an owner ID, rent or bank mutation. Native house deletion and purchase actions are deliberately not exposed.
+System Status → Features → Houses validates configuration, shows unsettled auction counts, and provides an explicit
+house-runtime capability check. Ping success alone does not prove house prerequisites.
 
 The detail header uses the reusable `x-house.profile` component, accepting the house, presentation service and
 resolved public owner. Its optional `headingLevel` supports an embedded heading for future previews; delayed-hover
 previews are not enabled. Detail Back links use the shared safe destination and tab-local scroll restoration.
-
-Write activation requires the [native house extension and installation guide](../integrations/tfs/patches/house-auctions/README.md),
-not merely the bank patch. New financial intents require all three house capabilities on a fresh bridge heartbeat.
-Read mode requires neither extension. Never disable native housing commands merely to install the read catalog.
 
 ## Source data: no map or XML dependency
 
@@ -24,9 +44,8 @@ The optional native `towns` table supplies city names. If names are missing, con
 `config/game-houses.php`; the public fallback is a translated town ID, not a guessed name.
 
 Neither a house XML file nor the map is supplied to LAAC. After changing a map, allow TFS to save its house data.
-Native map saves may leave obsolete house rows behind; a database snapshot is not proof that every record still
-exists in the running map. Future runtime purchase validation must check the actual house before accepting a bid
-or transferring ownership. Catalog synchronization does not delete source rows or repair the map.
+Native map saves may leave obsolete house rows behind. The runtime checks that the house exists in the active map
+before accepting a bid or transferring ownership. Catalog synchronization only updates the LAAC projection.
 
 The application contract distinguishes character ownership, guild ownership and an optional representative.
 Only the Nekiro reader is implemented. The other supplied reference engines do not automatically gain a house
@@ -57,9 +76,7 @@ price: native area multiplied by this rate (59 sqm at 1000 gold/sqm means 59,000
 native periodic fee, including a legitimate zero. An unset/empty rate, -1 (native purchases disabled), malformed
 setting, missing area or integer overflow displays Unavailable, not a fabricated zero. An explicit rate of zero
 means a zero native base price. Changing this setting does not write to TFS and requires no new snapshot.
-This reference is not an owner's asking price or an auction offer. Write mode uses the separate JSON town-aware
-price list. An auction's terms freeze when its initial intent is created, and its countdown starts at the first
-source-confirmed bid. Refresh configuration after changing PHP/environment settings.
+Refresh configuration after changing PHP/environment settings.
 
 ```bash
 bin/artisan migrate
@@ -74,27 +91,24 @@ preserve the previous publication. Missing rows disappear from public pages but 
 Reappearance restores the same scoped row and its local classification. Snapshot identity includes server, driver,
 profile and native house ID; switching profiles cannot expose the previous profile's records.
 
-## Public and administrative pages
+## Enable house auctions in read_write mode
 
-`/houses` supports literal name search, town/type/state filters, name/size/price/rent sorting and pagination.
-Type remains a filter rather than a table column. The compact Price column shows the base purchase price;
-price sorting runs before pagination and keeps unavailable prices last in either direction.
-Search filters apply on submission. Sorting and page size belong to the results toolbar, update immediately and
-return to the first page without applying unfinished filter edits. Reset filters clears both applied and draft
-filters and returns to page one, preserving sorting and page size. Horizontal table scrolling uses the shared
-theme scrollbar and supports keyboard focus; controls and pagination stay outside the scrollable table.
-`/houses/{houseId}` uses the local LAAC ID, shows source information and returns through the shared safe Back
-mechanism. Names are escaped. Native auction deadlines are displayed as source state, not as LAAC auction terms.
-An elapsed native auction is awaiting settlement, not a free home. Private or protected character owners are not
-exposed by the house page. My Account resolves ownership through the current user's active source-account link.
+Set `GAME_HOUSES_MODE=read_write` after installing the native house extension and completing the
+market handoff. In this mode players can bid, use Buy Now and manage their own listings from the house detail
+page. In `read`, those controls are hidden and the server rejects new bids, purchases and listing changes.
+Existing settlement and refund work continues. See the
+[native house extension and installation guide](../integrations/tfs/patches/house-auctions/README.md).
 
-Admin **Users → Houses** requires `game.houses.view`; metadata edits additionally require `game.houses.manage`.
-Edits require a reason and append an immutable before/after record to `game_house_audits`. The form does not accept
-an owner ID, rent or bank mutation. Native house deletion and purchase actions are deliberately not exposed.
-System Status → Features → Houses validates configuration, shows unsettled auction counts, and provides an explicit
-house-runtime capability check. Ping success alone does not prove house prerequisites.
+The bridge must advertise the relevant source operations on a fresh heartbeat. Primary auctions use
+`house.reserve.v1`, `house.purchase.v1` and `house.release.v1`. Player sales use
+`house.sale.reserve.v1`, `house.sale.settle.v1` and the shared `house.release.v1`. The explicit **Check house
+auction runtime** action distinguishes primary auction capability from resale capability.
+The check can also be run from a read-only installation to diagnose the source capabilities.
 
-## Auction rules and configuration
+## Primary auctions and bidding rules
+
+A primary auction sells a free house at a starting price set by the server's pricing file. The terms freeze
+when the first bid intent is created. The countdown begins when TFS confirms the first bid.
 
 `FreezeHouseAuctionTerms` and `ReadHouseAuctionPricing` validate immutable terms. `PlaceHouseBid` owns authorization,
 capacity reservation and durable intents. `HouseBidPolicy` checks exact integers and bounded deadline extensions.
@@ -111,15 +125,21 @@ Term configuration uses `GAME_HOUSES_AUCTION_DURATION_HOURS` (24), `GAME_HOUSES_
 Limits use `GAME_HOUSES_MAXIMUM_PER_CHARACTER` (1), `GAME_HOUSES_MAXIMUM_PER_ACCOUNT` (2),
 `GAME_HOUSES_GUILD_HOUSES_SHARED_LIMIT` (true), `GAME_HOUSES_MAXIMUM_GUILD_PER_CHARACTER` (1), and
 `GAME_HOUSES_MAXIMUM_GUILD_PER_ACCOUNT` (1). The separate guild-house limits apply only when sharing is false.
+The values above are configuration fallbacks. The sample environment explicitly selects a 48-hour primary
+auction, a 1,000 gold bid increment and separate guild-house limits.
 Highest and unconfirmed reservations occupy capacity; unknown money never silently frees a slot. Both portal and
 source validate capacity. A bidder must be verified, active, linked and own a nonprivileged, nondeleted character.
 TFS validates current level, premium, ban/deletion state, live map identity, source owner and source capacity.
+To acquire a guild house through either market, bid with a character who is the current leader of a guild.
 
 The first bid starts an auction only after source confirmation. A zero JSON rate permits a first positive bid;
 zero-gold reservations are not created. Bid amounts are whole positive signed-int64 gold, never Lua floating-point
-amounts. A leading bidder increases using the same character/reservation and only the difference leaves the bank.
-Other characters on that same source account cannot self-outbid. An outbid holder is refunded through a separate
-durable release. Anti-sniping adds one frozen window near the deadline, up to its frozen total-extension cap.
+amounts. A leading bidder can increase the bid with the same character. The existing reservation is reused and
+only the difference leaves the bank. Another character on the same TFS account cannot replace that leading bid.
+An outbid holder is refunded through a separate durable release. Anti-sniping adds one frozen window near the
+deadline, up to its frozen total-extension cap.
+
+### Bid status and history
 
 House details show requirements, minimum/current bid, deadline and local confirmation status. My Account includes
 up to 20 latest own bid/refund entries ordered by the latest submitted bid, including self-increases. Older records
@@ -132,23 +152,6 @@ attempt separately. This presentation never changes financial records. Active LA
 normal house status/filter independently of
 native `bid_end`. Invalid price files close the form with a support notice instead of rendering a free auction.
 
-### Outbid notices
-
-My Account explicitly marks displaced bids as outbid and shows refund status separately. It does not label an
-administrative cancellation as a competing bid. Existing bid history can display this distinction without sending
-historical emails. A confirmed higher bid records one private email intent per displaced reservation; a pending or
-refused higher bid and an increase by the same leading character record none.
-
-`GAME_HOUSES_OUTBID_MAIL_ENABLED=true` controls these emails independently of public house pages. Disabled recording
-does not accumulate mail for later backfill. Disabling delivery discards queued unsent intents. Recipient email and
-the original active game-account link/character ownership are rechecked before sending; changed recipients are
-discarded rather than redirected. The email includes the house, character, old bid and the higher accepted amount,
-not the other bidder's identity. It directs the recipient to My Account and never promises an unconfirmed refund.
-
-Scheduler runs `game:houses:dispatch-outbid-mail` every minute; keep the queue worker running. The same command can
-dispatch pending intents manually. Queue outages retain the outbox; failed sends retry delivery only, not game funds.
-Unique reservation intents and serialized delivery prevent normal replay/concurrent-worker duplicates. SMTP cannot
-guarantee exactly-once delivery if it accepts a message and the process fails before recording `sent_at`.
 English labels have PL/BR translations; forms use application validation rather than native browser popups.
 Bid feedback distinguishes blue informational waiting, green confirmed success and red refusal/error messages;
 submitting another bid resets the previous outcome's styling before waiting for its own confirmation.
@@ -163,6 +166,26 @@ asks them to wait for their previous bid's refund. It does not report this tempo
 limit exhaustion, release money early or block rebidding when the configured limits leave spare capacity.
 Completed/cancelled auctions are hidden there; a new auction starts an empty history
 for that house without exposing previous rounds or another account's attempts. Financial/admin journals remain intact.
+
+
+### Outbid notices
+
+My Account explicitly marks displaced bids as outbid and shows refund status separately. It does not label an
+administrative cancellation as a competing bid. Existing bid history can display this distinction without sending
+historical emails. A confirmed higher bid records one private email intent per displaced reservation; a pending or
+refused higher bid and an increase by the same leading character record none.
+
+`GAME_HOUSES_OUTBID_MAIL_ENABLED=true` controls these emails independently of public house pages. Disabled recording
+does not accumulate mail for later backfill. Disabling delivery discards queued unsent intents. Recipient email and
+the original active game-account link/character ownership are rechecked before sending; changed recipients are
+discarded rather than redirected. The email includes the house, character, old bid and the higher accepted amount,
+not the other bidder's identity. It directs the recipient to My Account and never promises an unconfirmed refund.
+
+Scheduler runs `game:houses:dispatch-outbid-mail` every minute to queue outbid, sale and administrator approval
+emails. Keep the queue worker running. The same command dispatches pending intents manually. Queue outages retain
+the outbox, and failed sends retry delivery independently of the game transaction.
+Unique reservation intents and serialized delivery prevent normal replay/concurrent-worker duplicates. SMTP cannot
+guarantee exactly-once delivery if it accepts a message and the process fails before recording `sent_at`.
 
 ## Settlement, maintenance and edge cases
 
@@ -189,17 +212,77 @@ bridge, source house handler and scheduler running until every reservation and r
 - Native rejection such as a refund overflow/conflicting escrow leaves an attention state for administration.
   Do not delete journals, reset requests, invent compensation or reuse IDs to resolve it.
 
-**Users → House Auctions** requires `game.houses.view`. Cancellation additionally requires
-`game.houses.auctions.manage` and a reason. The listing/detail includes bidders/held funds and an immutable
-operation journal. Cancellation refuses unconfirmed source effects; otherwise it stops bids and schedules refunds.
+**Users → House Auctions** requires `game.houses.view`. For primary auctions, cancellation additionally requires
+`game.houses.auctions.manage` and a reason. The detail page includes bidders, held funds and an operation
+journal. Cancellation stops new bids and schedules refunds once the source has resolved pending commands.
 
 Source-confirmed purchases record original primary price, current acquisition price and explicit guild association.
+The ownership journal assigns a new source revision whenever a house changes owner or its source row is removed
+or recreated. Acquisition evidence is bound to that revision. Confirming a purchase with revision tracking enabled
+publishes a fresh source snapshot, even if the house changed hands again before LAAC processed the receipt.
 An explicitly associated guild house links to the guild as public owner, while Nekiro still stores its character
 representative in the native `houses.owner` column.
 The optional native evidence table is read on sync, preserving unknown imported prices and clearing stale current
 acquisition/guild associations after external ownership changes. Guild pages show explicitly associated houses;
 local classification alone does not infer ownership from a leader GUID.
 
+## Player sales
+
+A player sale auctions a house that already has an owner. An eligible owner can list it from its detail page
+or follow **Manage house sale** from My Account.
+The seller sets a starting price and optionally a Buy Now price. Listing, editing, cancellation and Buy Now require
+fresh password confirmation and configured TOTP. The auction starts at publication. An owner may change or cancel
+the listing before a confirmed leading reservation or pending game command. Guild houses require the current leader
+and administrator approval of the exact listing revision. A subsequent edit requires fresh
+approval and keeps the original deadline. With
+`GAME_HOUSES_GUILD_SALE_APPROVAL_MAIL_ENABLED=true` (the default), each submission queues an email with a review
+link for active administrators with `admin.access`, `game.houses.view` and `game.houses.sales.approve`.
+The worker rechecks permissions before sending. With the setting disabled,
+new submissions skip these emails, and the worker discards any pending approval emails it processes.
+New listings count toward separate rolling one-hour limits per submitting game account and per selling guild.
+Guild listings count as soon as the leader submits them for approval. Edits and administrator approval of an
+existing listing use the original slot. A cancelled listing still counts for its original window.
+Sellers at the limit can see when the next slot opens in the disabled listing button's tooltip.
+A guild publication queues email for verified LAAC recipients in the current roster and requests a personal
+and guild-channel notice through the guild activity outbox.
+Cancelling a published guild sale also sends a guild notice. A confirmed guild house purchase announces the
+house name in the buyer's guild channel. A resale also announces the sale in the seller's guild channel.
+Personal in-game bid, purchase, sale and refund messages include the house name.
+
+`GAME_HOUSES_SALE_DURATION_HOURS` defaults to 24. `GAME_HOUSES_SALE_PUBLICATIONS_PER_HOUR` and
+`GAME_HOUSES_GUILD_SALE_PUBLICATIONS_PER_HOUR` limit new listings and default to one. Existing auction level,
+premium, capacity, bid increments and anti-sniping rules apply. A sale and primary auction share the same active
+house slot.
+
+Bidding and Buy Now require a different TFS account from the seller's. This applies to every character on that
+account. For a guild house, the current leader's TFS account counts as the seller's. A confirmed bid at or above
+the Buy Now price closes the fixed-price option. The leading bidder can use Buy Now with the same character and
+pay the difference between the confirmed reservation and the fixed price.
+
+### Settlement and recovery
+
+TFS settles the sale in one source transaction. The transaction captures escrow, debits any Buy Now top-up,
+credits the seller and saves the new owner, the depot or inbox and the house item snapshot. TFS clears house
+access lists and resets rent warnings while preserving the paid rent period. For a guild sale, the current
+source leader at settlement receives the credit and property. The stored acquisition evidence follows the
+guild through a representative change. An unidentified original price stays unknown. Confirmed sales, purchases
+and refunds are delivered from the mail outbox independently of gold. Refunds owed to other bidders are
+handled separately through confirmed release commands.
+
+An ambiguous source commit keeps affected runtime writes guarded until the receipt is resolved. If the process
+restarts after commit, the engine loads the committed ownership, house state and recipient storage from the
+source database. Retrying reconciliation uses the original command identity. A stale listing is invalidated and
+remaining holds follow the normal confirmed refund flow. A house associated with a guild removed outside LAAC
+is excluded from sales and native rent while it requires administrator review.
+
+Administrators can approve or cancel a sale from **Users → House Auctions** or the active sale's **Houses**
+detail page. Approval uses `game.houses.sales.approve` and accepts an optional reason. Cancellation uses
+`game.houses.sales.manage` and requires a reason. **Ownership history** reads source revisions on demand.
+For a held house, **Market hold review** describes the operator's recovery steps.
+
+## Native rent and guild leadership
+
 Native rent remains authoritative; see the supported [handoff](../integrations/tfs/patches/house-auctions/README.md#rent-handoff-for-this-stage).
-Player resale, guild-house succession/dissolution, portal billing, arrears and ban repossession are separate planned
-features. No LAAC automatic confiscation runs in read mode.
+The [guild lifecycle](guild-leadership-and-deletion.md#guild-houses-and-dissolution) preserves existing guild houses
+when leadership changes and blocks dissolution while a guild house is owned. Portal billing, arrears and ban
+repossession are planned. No LAAC automatic confiscation runs in read mode.

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Application\GameGuild;
 
 use App\Application\Admin\AdminPermissionChecker;
-use App\Application\Auth\PublicTwoFactorAuthenticator;
+use App\Application\Auth\ConfirmPublicUserCredentials;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameGuild\Data\GuildLifecycleSnapshotData;
 use App\Domain\Auth\AdminPermissionKey;
@@ -15,7 +15,6 @@ use App\Models\GameGuild\GameGuild;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Encryption\DecryptException;
-use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -33,8 +32,7 @@ final readonly class AuthorizeGuildLifecycle
 {
     public function __construct(
         private GuildActorAccess $access,
-        private Hasher $hasher,
-        private PublicTwoFactorAuthenticator $twoFactor,
+        private ConfirmPublicUserCredentials $credentials,
         private InspectGuildLifecycle $source,
         private AdminPermissionChecker $permissions,
         private GuildConfiguration $configuration,
@@ -64,12 +62,7 @@ final readonly class AuthorizeGuildLifecycle
         if (! $this->configuration->enabled('management_enabled')) {
             throw new AuthorizationException;
         }
-        if (! $this->hasher->check($password, $user->password)) {
-            throw ValidationException::withMessages(['password' => __('The password is incorrect.')]);
-        }
-        if ($user->hasPublicTwoFactorAuthentication() && ! $this->twoFactor->verifyCode($user, $code)) {
-            throw ValidationException::withMessages(['code' => __('Enter a valid, unused two-factor code.')]);
-        }
+        $this->credentials->assertCurrent($user, $password, $code);
         $source = $this->source->read($guild);
         $owned = $this->access->characters($user)->pluck('external_character_id')->all();
         if ($source === null || $source->owner !== $guild->leader_id || ! in_array($source->owner, $owned, true)
@@ -120,6 +113,9 @@ final readonly class AuthorizeGuildLifecycle
     public function target(GuildLifecycleSnapshotData $source, string $action, ?string $target, string $mode): void
     {
         if ($action === 'dissolve') {
+            if ($source->ownsGuildHouse) {
+                throw new GuildActionRejectedException('Sell the guild house before dissolving the guild.');
+            }
             $this->assertDissolutionWarState($source);
 
             return;

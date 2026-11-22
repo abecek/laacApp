@@ -131,6 +131,14 @@ between engines. Do not modify or deploy these reference engines without a scope
   Match the PSR-4 filename to the class name and use that name consistently in imports, catches, PHPDoc and tests.
 - Prefer `use` imports plus short class names; tolerate full FQCN mostly in templates and only when it keeps existing code clearer.
 
+## Documentation structure
+
+- Organize documentation from general concepts to specific workflows. Start with the feature's purpose,
+  basic functionality and operating modes. Introduce prerequisites and shared behavior before features
+  that depend on them.
+- Put implementation details, recovery procedures and edge cases after the workflow they support.
+  For example, introduce the house catalog and `read_write` mode before documenting player sales.
+
 ## Milestone closeout
 
 - LAAC has not had its first public release. Until that release, assume a clean installation of the complete

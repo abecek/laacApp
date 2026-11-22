@@ -199,7 +199,7 @@ class PublicCharacterCatalogTest extends TestCase
         DB::listen(fn ($query) => $this->assertSame('app', $query->connectionName));
 
         $this->get('/characters/Profile%20Knight')->assertOk()
-            ->assertSeeInOrder(['Character profile', 'Skills', 'Alchemy', 'Magic Level', 'Recent deaths'])
+            ->assertSeeInOrder(['Character profile', 'Skills', 'Alchemy', 'Magic Level', 'Recent deaths', 'Back'])
             ->assertSee('123,456,789,012,345,678')->assertSee('aria-labelledby="character-skills"', false)
             ->assertViewHas('character', static fn ($profile): bool => array_column($profile->skills, 'value') === [
                 0, 55,

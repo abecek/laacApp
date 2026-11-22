@@ -11,12 +11,15 @@ final readonly class GuildLifecycleSnapshotData
      *     id: string, name: string, account: string, rank: string, role: int, level: int, eligible: bool
      * }>  $members
      * @param  array{started: string, moderator: string, reason_hash: string}|null  $permanentBan
+     *
+     * @SuppressWarnings("PHPMD.BooleanArgumentFlag") Snapshot values describe source facts.
      */
     public function __construct(
         public string $owner,
         public array $members,
         public ?array $permanentBan,
         public bool $activeWar,
+        public bool $ownsGuildHouse = false,
     ) {}
 
     /**

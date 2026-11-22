@@ -102,6 +102,10 @@ class ReplyToSupportTicket
                 'mimetypes:image/jpeg,image/png,image/webp,image/gif',
                 'max:'.$this->supportConfig->attachmentMaxFileSizeKilobytes(),
             ],
+        ], SupportValidationMessages::getMessages(), [
+            'body' => __('Message'),
+            'attachmentFiles' => __('Attachments'),
+            'attachmentFiles.*' => __('Attachment'),
         ]);
 
         $validator->after(function ($validator) use ($data): void {
@@ -242,10 +246,10 @@ class ReplyToSupportTicket
 
             if ($replyCount >= $replyLimit) {
                 throw ValidationException::withMessages([
-                    'reply' => sprintf(
+                    'reply' => __(
                         'Please wait for a support reply before sending more messages. '.
-                        'The limit is %d consecutive replies.',
-                        $replyLimit,
+                        'The limit is :limit consecutive replies.',
+                        ['limit' => $replyLimit],
                     ),
                 ]);
             }

@@ -141,16 +141,38 @@ may create a fresh command after revalidation; a source rejection is not an ambi
 reservations or reset journals to unblock the UI. A later external source change that prevents confirming an applied
 result requires operator review, not an inferred second mutation.
 
-## TODO — Guild houses when a guild is dissolved
+## Guild houses and dissolution
 
-**Important: guild-house handling during guild dissolution is not yet functionally defined or verified.**
-Before supporting this case, define what happens to the house ownership, rent/deposit, stored items and access
-lists. Decide whether dissolution must be blocked until the house is released, or whether a controlled release/
-transfer is part of dissolution; do not silently choose a policy or discard player property.
+For guilds with a source-confirmed guild house, use runtime mode and the house extension. Leadership changes,
+including succession and administrator intervention, update the house representative in the same source transaction.
+The engine refreshes the representative's identity and preserves the guild's contents, access lists, rent state,
+and acquisition data. The bridge acknowledges leadership only after refreshing both the house and guild in memory.
+LAAC uses the acknowledged command's transfer journal to refresh only the affected houses, along with the guild
+publication. An incomplete house publication is retried through reconciliation of the same confirmed command.
+The account's **My houses** section refreshes when the browser tab becomes visible again.
+If the online former leader is still inside a transferred house and loses access, the bridge moves them to
+the house exit or falls back to their town temple. A failed relocation logs
+`former_leader_relocation_unconfirmed` and the committed transfer can still complete.
 
-Verify the active engine/profile's actual ownership model and foreign-key behavior. Cover LAAC-initiated and
-external guild deletion, online occupants, engine-memory refresh, retries and partial failures. Ensure that no
-orphaned ownership or stale access rights remain, and add functional/regression tests for the agreed policy.
+A guild with a source-confirmed guild house cannot schedule or complete dissolution. This also applies to
+administrative requests. If the guild acquires a house during the delay, the pending dissolution is rejected.
+The source procedure checks ownership again while holding the guild row, which also serializes source house purchases.
+
+If a guild is deleted outside LAAC, its house is held out of the market and native rent. Affected offers close
+and their reservations go through confirmed refunds. A successful guild synchronization archives the missing
+guild and removes it from public views. The engine continues to apply normal house-entry rules while the hold
+is active. Review the contents and access lists before clearing the owner with the profile's native house tools.
+Verify that the change and item relocation are saved. Stop TFS
+for the source review and release. Once the house has no owner, native auction or held auction escrow, an
+authorized source operator can record the review and release the hold.
+Use the revision recorded in the active hold, which predates clearing the owner's GUID.
+
+```sql
+CALL laac_release_house_market_hold(<house_id>, <ownership_revision>, '<reviewer>', '<reason>');
+```
+
+The source retains the hold and its release evidence. Synchronize houses after restarting TFS. The held house's
+admin detail page displays these review steps.
 
 ## Functional checks
 

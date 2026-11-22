@@ -33,6 +33,8 @@ use App\Application\GameGuild\Data\GuildCreationData;
 use App\Application\GameGuild\Data\GuildLifecycleSnapshotData;
 use App\Application\GameGuild\Data\GuildRecruitmentRequirementsData;
 use App\Application\GameHouse\Contracts\GameHouseReaderInterface;
+use App\Application\GameHouse\Contracts\GuildHouseTransferReader;
+use App\Application\GameHouse\Contracts\HouseOwnershipHistoryReader;
 use App\Application\GameHouse\Data\HouseSnapshotData;
 use App\Domain\GameBan\Contracts\GameBanSourceInterface as Bans;
 use App\Domain\GameBan\GameBanConflictException;
@@ -64,6 +66,7 @@ use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSkillProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsGuildAuthorityInterface;
 use Laac\TfsGameDriver\Contracts\TfsGuildCreatorInterface;
+use Laac\TfsGameDriver\Contracts\TfsGuildHouseTransferReaderInterface;
 use Laac\TfsGameDriver\Contracts\TfsGuildLifecycleReaderInterface;
 use Laac\TfsGameDriver\Contracts\TfsGuildReaderInterface;
 use Laac\TfsGameDriver\Contracts\TfsGuildRecruitmentEligibilityInterface;
@@ -102,6 +105,8 @@ final readonly class NekiroTfsGameDriver extends Driver implements
     GameGuildRecruitmentEligibilityInterface,
     GameGuildWarReaderInterface,
     GameHouseReaderInterface,
+    GuildHouseTransferReader,
+    HouseOwnershipHistoryReader,
     Lifecycle,
     Online
 {
@@ -148,6 +153,26 @@ final readonly class NekiroTfsGameDriver extends Driver implements
     public function readHouses(int $maximumRows): HouseSnapshotData
     {
         return $this->houseReader->read($this->runtimeConnection(), $maximumRows);
+    }
+
+    /** @throws QueryException|RuntimeException|PDOException|Throwable If affected homes cannot be read. */
+    public function readTransferredGuildHouses(string $commandId, int $maximumRows): HouseSnapshotData
+    {
+        if (! $this->houseReader instanceof TfsGuildHouseTransferReaderInterface) {
+            throw new RuntimeException('The configured house reader does not support guild transfers.');
+        }
+
+        return $this->houseReader->readTransferred($this->runtimeConnection(), $commandId, $maximumRows);
+    }
+
+    /**
+     * @return list<array{revision: string, previous: string|null, owner: string|null, at: int, representative: bool}>
+     *
+     * @throws QueryException If the native journal cannot be read.
+     */
+    public function readHouseOwnershipHistory(string $houseId): array
+    {
+        return $this->houseReader->history($this->runtimeConnection(), $houseId);
     }
 
     /**

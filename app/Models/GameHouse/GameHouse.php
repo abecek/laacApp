@@ -35,6 +35,11 @@ use Illuminate\Support\Carbon;
  * @property int|null $first_purchase_price
  * @property int|null $acquisition_price
  * @property string|null $guild_external_id
+ * @property string|null $ownership_revision
+ * @property string|null $acquisition_operation_id
+ * @property bool $market_held
+ * @property-read string|null $owner_character_name Character name selected for the private account listing.
+ * @property-read string|null $owner_character_url Public profile URL for the matched owner, when available.
  * @property-read HouseAuction|null $activeAuction
  */
 final class GameHouse extends Model
@@ -55,6 +60,6 @@ final class GameHouse extends Model
         return ['first_purchase_price' => 'integer', 'acquisition_price' => 'integer',
             'size' => 'integer', 'beds' => 'integer', 'rent' => 'integer', 'native_bid' => 'integer',
             'native_bid_end' => 'integer', 'paid_until' => 'integer', 'warnings' => 'integer',
-            'observed_at' => 'datetime', 'source_missing_at' => 'datetime'];
+            'observed_at' => 'datetime', 'source_missing_at' => 'datetime', 'market_held' => 'boolean'];
     }
 }

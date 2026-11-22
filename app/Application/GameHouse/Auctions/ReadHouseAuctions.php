@@ -13,6 +13,7 @@ use App\Models\GameHouse\GameHouse;
 use App\Models\GameHouse\HouseAuction;
 use App\Models\GameHouse\HouseAuctionHold;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
@@ -26,6 +27,9 @@ final readonly class ReadHouseAuctions
         private FreezeHouseAuctionTerms $terms,
         private HouseBidPolicy $bids,
         private ReadHouseBidHistory $history,
+        private HouseSalePolicy $sales,
+        private AuthorizeHouseAuctionBuyer $buyers,
+        private HouseSaleListingLimit $listingLimit,
     ) {}
 
     /**
@@ -40,19 +44,20 @@ final readonly class ReadHouseAuctions
     {
         abort_unless($this->configuration->isEnabled(), 404);
         $house = GameHouse::query()
+            ->with('activeAuction')
             ->where($this->configuration->getScope())
             ->whereNull('source_missing_at')
             ->findOrFail($id);
-        $auction = HouseAuction::query()
-            ->where('house_id', $house->id)
-            ->latest('id')
-            ->first();
-        $active = $auction !== null && $auction->active_house_id !== null;
-        $leading = $active ? HouseAuctionHold::query()->find($auction->leading_hold_id) : null;
-        $write = $this->configuration->getMode() === 'read_write';
-        [$terms, $configurationError] = $this->getDisplayTerms($house, $auction, $write && ! $active);
-        $minimum = $this->getMinimumBid($terms, $leading);
         $characters = $this->getCharacters($user);
+        $seller = $characters->firstWhere('external_character_id', $house->owner_id);
+        $auction = $this->getVisibleAuction($house, $seller);
+        $active = $auction?->active_house_id === null ? null : $auction;
+        $leading = $this->getLeadingHold($active);
+        $write = $this->configuration->getMode() === 'read_write';
+        [$terms, $configurationError] = $this->getDisplayTerms($house, $auction, $write && $active === null);
+        $minimum = $this->getMinimumBid($terms, $leading);
+        $canBid = $write && $minimum !== null && $this->isAcceptingBids($house, $active, $characters->first());
+        $canManageSale = $write && $this->canManageSale($house, $seller, $active);
 
         return [
             'house' => $house,
@@ -62,11 +67,53 @@ final readonly class ReadHouseAuctions
             'minimum' => $minimum,
             'characters' => $characters,
             'configurationError' => $configurationError,
-            'historyAuctionId' => $active ? $auction->id : null,
+            'historyAuctionId' => $active?->id,
             'bidHistory' => $this->history->getPage($user, $auction, $historyPage),
-            'canBid' => $write && $minimum !== null && $characters->isNotEmpty()
-                && $this->isAcceptingBids($house, $active ? $auction : null),
+            'canBid' => $canBid,
+            'canBuyNow' => $canBid && $this->isBuyNowAvailable($auction, $leading),
+            'seller' => $seller,
+            'canManageSale' => $canManageSale,
+            'saleListingAvailableAt' => $this->getListingAvailability($canManageSale ? $seller : null, $house, $active),
+            'writeEnabled' => $write,
         ];
+    }
+
+    /** @throws QueryException|InvalidArgumentException If the available listing quota cannot be determined. */
+    private function getListingAvailability(
+        ?GameCharacter $seller,
+        GameHouse $house,
+        ?HouseAuction $active,
+    ): ?CarbonImmutable {
+        return $seller !== null && $active === null
+            ? $this->listingLimit->getAvailableAt($seller->external_account_id, $house->guild_external_id)
+            : null;
+    }
+
+    /** @throws QueryException If the current reserve cannot be read. */
+    private function getLeadingHold(?HouseAuction $auction): ?HouseAuctionHold
+    {
+        return $auction?->leading_hold_id === null ? null : HouseAuctionHold::query()->find($auction->leading_hold_id);
+    }
+
+    /** @throws QueryException If the active or historical auction cannot be read. */
+    private function getVisibleAuction(GameHouse $house, ?GameCharacter $seller): ?HouseAuction
+    {
+        $auction = HouseAuction::query()->where('house_id', $house->id)->latest('id')->first();
+
+        return $auction?->state === 'awaiting_approval' && $seller === null ? null : $auction;
+    }
+
+    private function canManageSale(GameHouse $house, ?GameCharacter $seller, ?HouseAuction $auction): bool
+    {
+        return $seller !== null && $house->ownership_revision !== null && $this->sales->canSellHouse($house)
+            && ($auction === null || ($auction->market === 'resale' && $auction->leading_hold_id === null
+                && $auction->pending_command_id === null
+                && in_array($auction->state, ['open', 'awaiting_approval'], true)));
+    }
+
+    private function isBuyNowAvailable(?HouseAuction $auction, ?HouseAuctionHold $leading): bool
+    {
+        return $auction !== null && $this->sales->isBuyNowAvailable($auction, $leading);
     }
 
     /** @param array<string, int|bool|string>|null $terms */
@@ -124,14 +171,24 @@ final readonly class ReadHouseAuctions
         return $characters;
     }
 
-    /** Keep forms closed for unconfirmed first bids and settlement; the action repeats these guards under locks. */
-    private function isAcceptingBids(GameHouse $house, ?HouseAuction $auction): bool
+    /** @throws QueryException If the current selling guild representative cannot be resolved. */
+    private function isAcceptingBids(GameHouse $house, ?HouseAuction $auction, ?GameCharacter $bidder): bool
     {
-        if ($house->owner_id !== null || $house->native_bid_end !== 0) {
+        if ($bidder === null || ($auction !== null && ! $this->isOpen($auction))) {
             return false;
         }
+        if ($auction?->market === 'resale') {
+            return $this->sales->isCurrentOwnership($house, $auction)
+                && $this->buyers->isBuyerAccountDifferent($house, $auction, $bidder);
+        }
 
-        return $auction === null || ($auction->state === 'open' && $auction->pending_command_id === null
-            && $auction->ends_at?->timestamp > time());
+        return $house->owner_id === null && $house->native_bid_end === 0 && ! $house->market_held;
+    }
+
+    private function isOpen(HouseAuction $auction): bool
+    {
+        return $auction->state === 'open'
+            && $auction->pending_command_id === null
+            && $auction->ends_at?->timestamp > time();
     }
 }

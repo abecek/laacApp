@@ -35,6 +35,15 @@ final readonly class HouseConfiguration
         return filter_var($this->config->get('game-houses.outbid_mail_enabled', true), FILTER_VALIDATE_BOOL);
     }
 
+    /** Control recording and delivery of administrator emails for guild house sale approval. */
+    public function isGuildSaleApprovalMailEnabled(): bool
+    {
+        return filter_var(
+            $this->config->get('game-houses.sales.guild_approval_mail_enabled', true),
+            FILTER_VALIDATE_BOOL,
+        );
+    }
+
     /**
      * Mirror the native signed-int32 price setting without inventing a price for unconfigured installations.
      *

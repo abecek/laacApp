@@ -63,7 +63,8 @@ final readonly class NekiroGuildLifecycleReader implements TfsGuildLifecycleRead
 
             return new GuildLifecycleSnapshotData((string) $guild->ownerid, $rows, $ban === null ? null :
                 ['started' => (string) $ban->banned_at, 'moderator' => (string) $ban->banned_by,
-                    'reason_hash' => hash('sha256', (string) $ban->reason)], $war);
+                    'reason_hash' => hash('sha256', (string) $ban->reason)], $war,
+                $this->ownsGuildHouse($connection, $guildId, $createdAt));
         });
     }
 
@@ -75,5 +76,23 @@ final readonly class NekiroGuildLifecycleReader implements TfsGuildLifecycleRead
             ->where('state', 'applied')->where('result_code', 'joined')->value('completed_at');
 
         return is_numeric($time) && (int) $time > 0 ? (int) $time : null;
+    }
+
+    /**
+     * Require source-confirmed guild association on profiles with the optional house storage installed.
+     *
+     * @throws QueryException If house ownership evidence cannot be read.
+     */
+    private function ownsGuildHouse(Connection $connection, string $guildId, int $createdAt): bool
+    {
+        return $connection->getSchemaBuilder()->hasTable('engine_house_owners')
+            && $connection->table('engine_house_owners as evidence')
+                ->join('houses as house', 'house.id', '=', 'evidence.house_id')
+                ->where('evidence.guild_id', $guildId)
+                ->where('evidence.acquired_at', '>=', $createdAt)
+                ->where('evidence.house_kind', 'guild_house')
+                ->where('house.owner', '<>', 0)
+                ->whereColumn('house.owner', 'evidence.player_id')
+                ->exists();
     }
 }

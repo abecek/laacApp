@@ -8,6 +8,12 @@ return [
     'outbid_mail_enabled' => env('GAME_HOUSES_OUTBID_MAIL_ENABLED', true),
     'account_bids_visible_rows' => env('GAME_HOUSES_ACCOUNT_BIDS_VISIBLE_ROWS', 5),
     'mode' => env('GAME_HOUSES_MODE', 'read'),
+    'sales' => [
+        'duration_hours' => env('GAME_HOUSES_SALE_DURATION_HOURS', 24),
+        'publications_per_hour' => env('GAME_HOUSES_SALE_PUBLICATIONS_PER_HOUR', 1),
+        'guild_publications_per_hour' => env('GAME_HOUSES_GUILD_SALE_PUBLICATIONS_PER_HOUR', 1),
+        'guild_approval_mail_enabled' => env('GAME_HOUSES_GUILD_SALE_APPROVAL_MAIL_ENABLED', true),
+    ],
     'sync_enabled' => env('GAME_HOUSES_SYNC_ENABLED', true),
     'sync_schedule' => env('GAME_HOUSES_SYNC_SCHEDULE', '*/5 * * * *'),
     'maximum_rows' => env('GAME_HOUSES_MAXIMUM_ROWS', 10000),

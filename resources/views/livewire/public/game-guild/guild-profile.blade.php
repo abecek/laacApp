@@ -101,9 +101,22 @@
                             <td class="p-3 tabular-nums">{{ $member->level }}</td>
                             <td class="p-3 text-xs">
                                 @if ($member->online === null)
-                                    <span class="relative inline-block" x-data="{ showStatusHelp: false }"
+                                    <span class="inline-block" x-data="{
+                                        showStatusHelp: false,
+                                        getStatusHelpPosition() {
+                                            if (!this.showStatusHelp) return {}
+                                            const anchor = this.$refs.statusTrigger.getBoundingClientRect()
+                                            const spaceBelow = window.innerHeight - anchor.bottom
+                                            return {
+                                                left: Math.max(8, Math.min(anchor.left, window.innerWidth - 232)) + 'px',
+                                                top: spaceBelow >= 120 ? (anchor.bottom + 8) + 'px' : 'auto',
+                                                bottom: spaceBelow < 120 ? (window.innerHeight - anchor.top + 8) + 'px' : 'auto',
+                                            }
+                                        },
+                                    }"
                                         x-on:click.outside="showStatusHelp = false"
                                         x-on:scroll.window.capture="showStatusHelp = false"
+                                        x-on:resize.window="showStatusHelp = false"
                                         x-on:mouseenter="showStatusHelp = true" x-on:mouseleave="showStatusHelp = false"
                                         x-on:focusin="showStatusHelp = true" x-on:focusout="showStatusHelp = false"
                                         x-on:keydown.escape.stop="showStatusHelp = false">
@@ -113,17 +126,14 @@
                                             aria-describedby="member-status-{{ $loop->index }}">
                                             {{ __('Status unavailable') }}
                                         </button>
-                                        <span id="member-status-{{ $loop->index }}" role="tooltip" x-cloak
-                                            x-show="showStatusHelp"
-                                            x-bind:style="'top:' + Math.max(8, Math.min(window.innerHeight - 120,
-                                                $refs.statusTrigger.getBoundingClientRect().bottom + 8)) + 'px;left:'
-                                                + Math.max(8, Math.min(window.innerWidth - 232,
-                                                $refs.statusTrigger.getBoundingClientRect().left)) + 'px'"
-                                            class="fixed z-50
-                                                w-56 rounded border border-stone-600 bg-stone-950 p-3
-                                                text-xs text-stone-200 shadow-lg">
-                                            {{ __('Online information is missing or outdated. This does not mean the character is offline.') }}
-                                        </span>
+                                        <template x-teleport="body">
+                                            <span id="member-status-{{ $loop->index }}" role="tooltip" x-cloak
+                                                x-show="showStatusHelp" x-bind:style="getStatusHelpPosition()"
+                                                class="fixed z-50 w-56 rounded border border-stone-600
+                                                    bg-stone-950 p-3 text-xs text-stone-200 shadow-lg">
+                                                {{ __('Online information is missing or outdated. This does not mean the character is offline.') }}
+                                            </span>
+                                        </template>
                                     </span>
                                 @else
                                     <span @class(['font-semibold', 'text-emerald-300' => $member->online,

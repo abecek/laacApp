@@ -64,6 +64,9 @@ the same account/player identity and optional creation stamp before every transi
 Requests and purges reject online characters (authoritative `players_online`), protected groups, configured starter
 samples, the configured technical ban moderator, guild leaders, house owners, penalty issuers and active account bans.
 Guards are repeated at purge, not trusted from an old projection. A dependency added during the delay postpones purge.
+LAAC also checks for an active house listing or unresolved house auction funds before accepting deletion.
+In house `read_write` mode it checks published house ownership. See [Houses](houses.md).
+
 Required guard tables are `players_online`, `guilds.ownerid`, `houses.owner`, `account_bans`, `account_ban_history`,
 `ip_bans` and `player_namelocks.namelocked_by`. Missing tables, privileges or incompatible schemas fail closed.
 

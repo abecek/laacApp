@@ -73,7 +73,7 @@ final class AccountSupportTicketThread extends Component
             ));
         } catch (ValidationException $exception) {
             $this->setErrorBag($exception->validator->errors());
-            $this->errorMessage = $exception->getMessage();
+            $this->errorMessage = $exception->validator->errors()->first();
             $this->dispatch('account-support-thread-feedback');
 
             return;
@@ -141,7 +141,7 @@ final class AccountSupportTicketThread extends Component
             $editor->editByPublicUser($message, $user, $this->editingBody);
         } catch (ValidationException $exception) {
             $this->setErrorBag($exception->validator->errors());
-            $this->errorMessage = $exception->getMessage();
+            $this->errorMessage = $exception->validator->errors()->first();
             $this->dispatch('account-support-thread-feedback');
 
             return;

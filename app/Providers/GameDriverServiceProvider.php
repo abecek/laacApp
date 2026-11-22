@@ -56,6 +56,8 @@ class GameDriverServiceProvider extends ServiceProvider
         foreach (['reserve', 'release', 'purchase'] as $action) {
             $consumers->register('house.'.$action.'.v1', FinalizeHouseAuctionCommand::class);
         }
+        $consumers->register('house.sale.reserve.v1', FinalizeHouseAuctionCommand::class);
+        $consumers->register('house.sale.settle.v1', FinalizeHouseAuctionCommand::class);
         $consumers->register('guild.war.start.v1', FinalizeGuildWarCommand::class);
         $consumers->register('guild.war.end.v1', FinalizeGuildWarCommand::class);
         $consumers->register('bridge.ping.v1', FinalizeGameBridgePing::class);

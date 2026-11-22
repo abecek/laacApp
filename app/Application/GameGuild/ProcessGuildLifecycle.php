@@ -169,6 +169,11 @@ final readonly class ProcessGuildLifecycle
 
             return false;
         }
+        if ($intent->action === 'dissolve' && $source->ownsGuildHouse) {
+            $this->invalidate($guild, $intent, 'guild_house_owned');
+
+            return false;
+        }
         if ($intent->action === 'succession' && ! $this->succession->prepare($guild, $intent, $source)) {
             return false;
         }

@@ -12,6 +12,11 @@
         <p class="mt-3 text-sm text-stone-300">{{ __('Owner') }}:
             @if ($owner !== null)
                 <a class="font-semibold text-amber-200 hover:text-amber-100" href="{{ $owner['url'] }}">{{ $owner['name'] }}</a>
+                @if (isset($owner['leader']))
+                    <span>({{ __('Leader') }}:
+                        <a class="font-semibold text-amber-200 hover:text-amber-100"
+                            href="{{ $owner['leader']['url'] }}">{{ $owner['leader']['name'] }}</a>)</span>
+                @endif
             @else
                 {{ __('Unavailable') }}
             @endif

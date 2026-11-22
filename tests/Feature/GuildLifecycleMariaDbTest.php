@@ -187,6 +187,91 @@ class GuildLifecycleMariaDbTest extends TestCase
         $this->assertSame(20, (int) $this->source->table('guilds')->value('ownerid'));
     }
 
+    public function test_dissolution_refuses_confirmed_guild_house_ownership_in_both_protocols(): void
+    {
+        $this->source->unprepared('CREATE TABLE houses (id INT UNSIGNED PRIMARY KEY, owner INT UNSIGNED,
+            paid BIGINT UNSIGNED DEFAULT 100, warnings INT UNSIGNED DEFAULT 3) ENGINE=InnoDB');
+        $this->source->unprepared((string) file_get_contents(base_path(
+            'integrations/tfs/patches/house-auctions/001_house_auctions.sql',
+        )));
+        $this->source->table('houses')->insert(['id' => 1, 'owner' => 10]);
+        $this->source->table('engine_house_owners')->insert(['house_id' => 1, 'player_id' => 10,
+            'guild_id' => 1, 'house_kind' => 'guild_house', 'primary_price' => 100, 'acquisition_price' => 100,
+            'operation_id' => 'purchase', 'acquired_at' => 1200]);
+
+        $payload = ['action' => 'dissolve', 'target_id' => '0', 'target_account' => '0', 'target_rank' => '0'];
+        $legacy = $this->command($payload);
+        $this->execute($legacy);
+        $this->assertSame('guild_house_owned', $this->source->table('laac_bridge_commands')->where('id', $legacy)
+            ->value('result_code'));
+
+        $this->installGuildRuntimeSql($this->source);
+        $runtime = $this->command([...$payload, 'mode' => 'admin']);
+        $this->source->table('laac_bridge_commands')->where('id', $runtime)
+            ->update(['operation' => 'guild.lifecycle.admin.v2']);
+        $this->source->statement('CALL laac_bridge_guild_lifecycle_v2(?,?,?,?,?,?)',
+            [$runtime, 'primary', 'test', 1, 1, 1]);
+        $this->assertSame('guild_house_owned', $this->source->table('laac_bridge_commands')->where('id', $runtime)
+            ->value('result_code'));
+        $this->assertSame(1, $this->source->table('guilds')->count());
+        $this->assertSame(2, $this->source->table('guild_membership')->count());
+        $this->assertSame(10, (int) $this->source->table('houses')->value('owner'));
+    }
+
+    public function test_guild_house_representative_change_commits_with_leadership_and_preserves_acquisition(): void
+    {
+        $this->source->unprepared('CREATE TABLE houses (id INT UNSIGNED PRIMARY KEY, owner INT UNSIGNED,
+            paid BIGINT UNSIGNED DEFAULT 100, warnings INT UNSIGNED DEFAULT 3) ENGINE=InnoDB');
+        $this->source->unprepared((string) file_get_contents(base_path(
+            'integrations/tfs/patches/house-auctions/001_house_auctions.sql',
+        )));
+        $ownership = (string) file_get_contents(base_path(
+            'integrations/tfs/patches/house-auctions/002_house_ownership.sql',
+        ));
+        [$storage, $triggers] = explode('DELIMITER $$', $ownership);
+        $this->source->unprepared($storage);
+        foreach (array_filter(array_map(trim(...), explode('$$', str_replace('DELIMITER ;', '', $triggers)))) as $sql) {
+            $this->source->unprepared($sql);
+        }
+        $this->installGuildRuntimeSql($this->source);
+        $this->source->table('houses')->insert(['id' => 1, 'owner' => 10]);
+        $this->source->table('engine_house_owners')->insert(['house_id' => 1, 'player_id' => 10,
+            'guild_id' => 1, 'house_kind' => 'guild_house', 'primary_price' => 100, 'acquisition_price' => 150,
+            'operation_id' => 'purchase', 'acquired_at' => 1200]);
+        $id = $this->command();
+        $this->source->table('laac_bridge_commands')->where('id', $id)->update(['operation' => 'guild.leadership.v2']);
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $this->source->statement('CALL laac_bridge_guild_lifecycle_v2(?,?,?,?,?,?)',
+                [$id, 'primary', 'test', 1, 2, 1]);
+        }
+
+        $house = $this->source->table('houses')->sole();
+        $evidence = $this->source->table('engine_house_owners')->sole();
+        $transfer = $this->source->table('engine_house_representative_transfers')->sole();
+        $this->assertSame(20, (int) $this->source->table('guilds')->value('ownerid'));
+        $this->assertSame(20, (int) $house->owner);
+        $this->assertSame(100, (int) $house->paid);
+        $this->assertSame(3, (int) $house->warnings);
+        $this->assertSame(20, (int) $evidence->player_id);
+        $this->assertSame(150, (int) $evidence->acquisition_price);
+        $this->assertSame('purchase', $evidence->operation_id);
+        $this->assertSame($id, $transfer->command_id);
+        $this->assertSame((int) $evidence->ownership_revision, (int) $transfer->ownership_revision);
+        $this->assertSame('queued', $this->source->table('laac_bridge_commands')->where('id', $id)->value('state'));
+
+        $this->source->table('houses')->where('id', 1)->update(['owner' => 99]);
+        $this->source->table('houses')->where('id', 1)->update(['owner' => 20]);
+        $stale = $this->command(['guild_owner' => '20', 'owner_account' => '2', 'target_id' => '10',
+            'target_account' => '1']);
+        $this->source->table('laac_bridge_commands')->where('id', $stale)
+            ->update(['operation' => 'guild.leadership.v2']);
+        $this->source->statement('CALL laac_bridge_guild_lifecycle_v2(?,?,?,?,?,?)',
+            [$stale, 'primary', 'test', 1, 2, 1]);
+        $this->assertSame('guild_house_ownership_changed', $this->source->table('laac_bridge_commands')
+            ->where('id', $stale)->value('result_code'));
+        $this->assertSame(20, (int) $this->source->table('houses')->value('owner'));
+    }
+
     #[DataProvider('successionEvidence')]
     public function test_bad_or_changed_succession_evidence_cannot_change_source_leadership(string $change): void
     {

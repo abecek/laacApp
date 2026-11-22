@@ -40,6 +40,8 @@ return function(Bridge, settings)
         return
     end
 
+    local houseRuntime = Engine.isHouseRepresentativeRuntimeAvailable and Engine.isHouseRepresentativeRuntimeAvailable()
+
     local function read(sql, names)
         local row = Engine.storeQuery(sql)
         if not row then
@@ -72,14 +74,41 @@ return function(Bridge, settings)
         return true
     end
 
-    -- SQL is already committed here: a protected native failure keeps this command pending.
+    -- Verify only the house occupied by the online former leader against this command's immutable transfer.
+    local function relocateFormerLeader(commandId, formerLeader)
+        local guid = Bridge.parseSourceId(formerLeader or '', true)
+        local player = guid > 0 and Engine.getPlayerById(guid)
+        if not player or Engine.getPlayerGuid(player) ~= guid then
+            return true
+        end
 
+        local houseId, exitPosition = Engine.getUninvitedHouseExit(player)
+        if not houseId then
+            return true
+        end
+
+        local match = read('SELECT EXISTS (SELECT 1 FROM engine_house_representative_transfers WHERE command_id='
+            .. Engine.escapeString(commandId) .. ' AND house_id=' .. string.format('%.0f', houseId)
+            .. ' AND previous_owner=' .. string.format('%.0f', guid) .. ') AS transferred', { 'transferred' })
+        return match ~= nil and (match.transferred == '0'
+            or (match.transferred == '1' and Engine.teleportOutOfHouse(player, exitPosition)))
+    end
+
+    -- SQL is already committed here: a protected native failure keeps this command pending.
     local function refreshCommittedGuild(commandId, operation, proof)
         local missing = proof.current_created == nil or proof.current_created == ''
         if (not missing and proof.current_created ~= proof.guild_created)
             or (missing and proof.action ~= 'dissolve') then
             Bridge.logError(commandId, operation, 'source_identity_changed')
             return false
+        end
+
+        if proof.house_count ~= '' and proof.house_count ~= nil then
+            local ok, refreshed = pcall(Engine.refreshHouseRepresentatives, commandId, proof.house_count)
+            if not ok or refreshed ~= true then
+                Bridge.logError(commandId, operation, 'house_representative_refresh_unconfirmed')
+                return false
+            end
         end
 
         -- Repeating a read-side refresh after an uncertain acknowledgement is safe, including after TFS restart.
@@ -93,6 +122,13 @@ return function(Bridge, settings)
                 commandId, operation, 'progress_write_unconfirmed')
             Bridge.logError(commandId, operation, code)
             return false
+        end
+
+        if proof.action == 'transfer' and proof.house_count and proof.house_count ~= '' then
+            local ok, relocated = pcall(relocateFormerLeader, commandId, proof.former_leader)
+            if not ok or relocated ~= true then
+                Bridge.logError(commandId, operation, 'former_leader_relocation_unconfirmed')
+            end
         end
 
         if not Bridge.query('UPDATE laac_bridge_guild_executions SET runtime_done_at=UNIX_TIMESTAMP(),last_error=NULL'
@@ -126,18 +162,22 @@ return function(Bridge, settings)
         checked = Bridge.parseSourceId(checked or '', true)
         local extra = procedure == 'laac_bridge_guild_lifecycle_v2'
             and (config.allow_admin_guild_ops == true and ',1' or ',0') or ''
+        local ready = procedure == 'laac_bridge_guild_lifecycle_v2' and houseRuntime and ',2' or ',1'
         if not Bridge.query('CALL ' .. procedure .. '(' .. escaped .. ',' .. Engine.escapeString(config.server)
-            .. ',' .. Engine.escapeString(config.profile) .. ',' .. string.format('%.0f', checked) .. ',1'
+            .. ',' .. Engine.escapeString(config.profile) .. ',' .. string.format('%.0f', checked) .. ready
             .. extra .. ')', commandId, operation, 'sql_call_unconfirmed') then
             return
         end
 
         local proof = read('SELECT e.guild_id,e.guild_created,e.action,e.source_code,e.source_result,'
+            .. 'JSON_UNQUOTE(JSON_EXTRACT(e.source_result,\'$.house_representative_count\')) AS house_count,'
+            .. 'JSON_UNQUOTE(JSON_EXTRACT(c.payload,\'$.guild_owner\')) AS former_leader,'
             .. 'e.runtime_done_at,CAST(g.creationdata AS CHAR) AS current_created '
             .. 'FROM laac_bridge_guild_executions e JOIN laac_bridge_commands c ON c.id=e.command_id '
             .. 'LEFT JOIN guilds g ON g.id=e.guild_id WHERE ' .. guard
             .. ' AND BINARY e.payload_hash=BINARY c.payload_hash',
-            { 'guild_id','guild_created','action','source_code','source_result','runtime_done_at','current_created' })
+            { 'guild_id','guild_created','action','source_code','source_result','runtime_done_at','current_created',
+                'house_count', 'former_leader' })
         if not proof then
             return
         end -- A rejected command has no runtime work; the portal reads its exact result.

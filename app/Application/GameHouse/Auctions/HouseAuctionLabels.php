@@ -13,6 +13,7 @@ final readonly class HouseAuctionLabels
     {
         return match ($state) {
             'awaiting_bid' => 'Awaiting first bid', 'open' => 'Bidding open',
+            'awaiting_approval' => 'Awaiting administrator approval', 'expired' => 'Expired without a sale',
             'settling' => 'Purchase awaiting game confirmation',
             'refunding' => 'Refunds in progress', 'settled' => 'House purchased', 'cancelled' => 'Auction cancelled',
             'attention' => 'Administrator verification required', default => 'Unknown',
@@ -37,9 +38,13 @@ final readonly class HouseAuctionLabels
             'minimum_level_required' => 'Your character does not meet the required level.',
             'house_limit_reached' => 'The house ownership or active-bid limit has been reached.',
             'house_unavailable' => 'This house is no longer available for bidding.',
+            'source_changed' => 'This house sale no longer matches the current owner.',
+            'seller_balance_overflow' => 'The seller’s bank cannot accept the payment.',
             'guild_leader_required' => 'Only a current guild leader can bid on a guild house.',
             'expired' => 'The bid was not processed before its deadline. Please try again if bidding is still open.',
             'account_banned' => 'Banned game accounts cannot bid on houses.',
+            'protected_character' => 'Protected characters cannot bid on houses.',
+            'protected_or_missing_character' => 'Privileged accounts and unavailable characters cannot bid.',
             default => 'Your bid was declined by the game. Check your bank balance and auction requirements.',
         };
     }

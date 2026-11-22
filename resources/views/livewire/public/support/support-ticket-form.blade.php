@@ -241,20 +241,28 @@
             livewire
         />
 
-        <div class="flex items-center gap-3">
-            <button
-                class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
-                    transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
-                type="submit"
-                wire:loading.attr="disabled"
-                wire:target="submit,attachmentFiles"
-            >
-                {{ __('Create Ticket') }}
-            </button>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            @if ($isAuthenticatedUser)
+                @include('themes.main.partials.content.back-link', [
+                    'url' => public_route('account.support.index'),
+                    'wrapperClass' => 'm-0',
+                ])
+            @endif
+            <div @class(['flex flex-wrap items-center gap-3', 'ml-auto' => $isAuthenticatedUser])>
+                <button
+                    class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
+                        transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+                    type="submit"
+                    wire:loading.attr="disabled"
+                    wire:target="submit,attachmentFiles"
+                >
+                    {{ __('Create Ticket') }}
+                </button>
 
-            <span class="text-sm text-stone-400" wire:loading wire:target="submit">
-                {{ __('Creating support ticket...') }}
-            </span>
+                <span class="text-sm text-stone-400" wire:loading wire:target="submit">
+                    {{ __('Creating support ticket...') }}
+                </span>
+            </div>
         </div>
     </form>
 </div>

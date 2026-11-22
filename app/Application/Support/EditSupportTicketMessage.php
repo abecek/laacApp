@@ -184,6 +184,6 @@ class EditSupportTicketMessage
             'body' => $body,
         ], [
             'body' => ['required', 'string', 'min:2', 'max:5000'],
-        ])->validate();
+        ], SupportValidationMessages::getMessages(), ['body' => __('Message')])->validate();
     }
 }

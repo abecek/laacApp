@@ -22,3 +22,4 @@ CREATE TABLE IF NOT EXISTS engine_house_owners (
 ) ENGINE=InnoDB;
 
 -- Evidence has no cascading character/guild FK and must not be pruned to make a request reusable.
+CREATE INDEX IF NOT EXISTS engine_house_guild_owner ON engine_house_owners (guild_id, house_kind);

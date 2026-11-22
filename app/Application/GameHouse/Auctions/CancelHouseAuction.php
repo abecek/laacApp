@@ -11,7 +11,6 @@ use App\Domain\GameHouse\HouseAuctionException;
 use App\Models\GameHouse\GameHouse;
 use App\Models\GameHouse\HouseAuction;
 use App\Models\GameHouse\HouseAuctionAction;
-use App\Models\GameHouse\HouseAuctionHold;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -26,6 +25,7 @@ final readonly class CancelHouseAuction
         private AdminPermissionChecker $permissions,
         private HouseConfiguration $configuration,
         private DatabaseManager $database,
+        private RecordHouseSaleNotice $notices,
     ) {}
 
     /**
@@ -40,9 +40,6 @@ final readonly class CancelHouseAuction
      */
     public function cancel(int $id, string $reason): void
     {
-        if (! $this->permissions->currentCan(AdminPermissionKey::GameHouseAuctionsManage)) {
-            throw new AuthorizationException;
-        }
         if (trim($reason) === '' || mb_strlen($reason) > 1000) {
             throw new HouseAuctionException('Provide a cancellation reason between 1 and 1000 characters.');
         }
@@ -54,14 +51,17 @@ final readonly class CancelHouseAuction
                 ->whereIn('house_id', $houseIds)
                 ->lockForUpdate()
                 ->findOrFail($id);
-            if (! in_array($auction->state, ['awaiting_bid', 'open'], true) || $auction->pending_command_id !== null) {
+            $permission = $auction->market === 'resale' ? AdminPermissionKey::GameHouseSalesManage
+                : AdminPermissionKey::GameHouseAuctionsManage;
+            if (! $this->permissions->currentCan($permission)) {
+                throw new AuthorizationException;
+            }
+            if (! in_array($auction->state, ['awaiting_bid', 'open', 'awaiting_approval'], true)
+                || $auction->pending_command_id !== null) {
                 throw new HouseAuctionException('Resolve the pending game operation before cancelling this auction.');
             }
             $auction->update(['state' => 'refunding', 'result_code' => 'administrative']);
-            HouseAuctionHold::query()
-                ->where('auction_id', $auction->id)
-                ->where('state', 'leading')
-                ->update(['state' => 'refund_pending']);
+            $this->notices->cancel($auction);
             HouseAuctionAction::query()->create([
                 'auction_id' => $auction->id,
                 'kind' => 'cancel',

@@ -7,18 +7,24 @@ namespace App\Filament\Resources\HouseAuctions;
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\GameHouse\Auctions\CancelHouseAuction;
 use App\Application\GameHouse\Auctions\HouseAuctionLabels;
+use App\Application\GameHouse\Auctions\ManageHouseSale;
 use App\Application\GameHouse\HouseConfiguration;
 use App\Domain\Auth\AdminPermissionKey;
+use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameHouse\HouseAuctionException;
 use App\Filament\Resources\GameHouses\GameHouseResource;
 use App\Filament\Resources\HouseAuctions\Pages\ListHouseAuctions;
 use App\Filament\Resources\HouseAuctions\Pages\ViewHouseAuction;
 use App\Filament\Resources\HouseAuctions\RelationManagers\ActionsRelationManager;
 use App\Filament\Resources\HouseAuctions\RelationManagers\HoldsRelationManager;
+use App\Filament\Resources\PublicUsers\PublicUserResource;
 use App\Models\GameHouse\GameHouse;
 use App\Models\GameHouse\HouseAuction;
+use App\Models\User;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
@@ -54,6 +60,8 @@ final class HouseAuctionResource extends Resource
     {
         return $table->columns([
             TextColumn::make('id')->sortable(),
+            TextColumn::make('market')->label('Market')
+                ->formatStateUsing(fn (string $state): string => ucfirst($state)),
             TextColumn::make('house.name')->searchable()->label('House')->url(function (HouseAuction $record): string {
                 return GameHouseResource::getUrl('view', ['record' => $record->house_id]);
             }),
@@ -62,8 +70,12 @@ final class HouseAuctionResource extends Resource
             TextColumn::make('ends_at')->label('Ends (UTC)')->dateTime('Y-m-d H:i')->timezone('UTC')->sortable(),
             TextColumn::make('result_code')->label('Result')->placeholder('—'),
             TextColumn::make('created_at')->label('Created (UTC)')->dateTime('Y-m-d H:i')->timezone('UTC'),
-        ])->filters([SelectFilter::make('state')->options(self::getStateOptions())])
-            ->recordActions([ViewAction::make(), self::getCancelAction()])
+        ])->filters([SelectFilter::make('state')->options(self::getStateOptions()),
+            SelectFilter::make('market')->options(['primary' => 'Primary', 'resale' => 'Resale'])])
+            ->recordActions([
+                ActionGroup::make([ViewAction::make(), self::getApproveAction(), self::getCancelAction()])
+                    ->label('Actions')->icon('heroicon-m-chevron-down')->button()->color('gray'),
+            ])
             ->defaultSort('id', 'desc')->paginated([25, 50, 100]);
     }
 
@@ -77,6 +89,15 @@ final class HouseAuctionResource extends Resource
             TextEntry::make('started_at')->dateTime('Y-m-d H:i')->timezone('UTC')->label('Started (UTC)'),
             TextEntry::make('ends_at')->dateTime('Y-m-d H:i')->timezone('UTC')->label('Ends (UTC)'),
             TextEntry::make('terms.minimumPrice')->label('Starting price')->numeric(),
+            TextEntry::make('buy_now_price')->label('Buy Now')->numeric()->placeholder('—'),
+            TextEntry::make('listing_revision')->label('Listing revision')->numeric(),
+            TextEntry::make('sellerUser.nickname')->label('Listed by')->placeholder('—')
+                ->visible(fn (HouseAuction $record): bool => $record->market === 'resale'
+                    && PublicUserResource::canAccess())
+                ->url(fn (HouseAuction $record): ?string => self::getParticipantUrl($record->sellerUser)),
+            TextEntry::make('leadingHold.user.nickname')->label('Leading bidder or buyer')->placeholder('—')
+                ->visible(fn (): bool => PublicUserResource::canAccess())
+                ->url(fn (HouseAuction $record): ?string => self::getParticipantUrl($record->leadingHold?->user)),
             TextEntry::make('terms.minimumLevel')->label('Minimum level'),
             TextEntry::make('terms.premiumRequired')->label('Premium required')
                 ->formatStateUsing(fn (bool $state): string => $state ? 'Yes' : 'No'),
@@ -84,19 +105,47 @@ final class HouseAuctionResource extends Resource
         ])->columns(2)->columnSpanFull()]);
     }
 
+    private static function getParticipantUrl(?User $user): ?string
+    {
+        return $user === null || ! PublicUserResource::canView($user)
+            ? null : PublicUserResource::getUrl('view', ['record' => $user->id]);
+    }
+
     public static function getCancelAction(): Action
     {
         return Action::make('cancelAuction')->label('Cancel auction')->requiresConfirmation()
             ->schema([Textarea::make('reason')->required()->maxLength(1000)])
             ->visible(fn (HouseAuction $record): bool => $record->pending_command_id === null
-                && in_array($record->state, ['awaiting_bid', 'open'], true)
-                && app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::GameHouseAuctionsManage))
+                && in_array($record->state, ['awaiting_bid', 'open', 'awaiting_approval'], true)
+                && app(AdminPermissionChecker::class)->currentCan($record->market === 'resale'
+                    ? AdminPermissionKey::GameHouseSalesManage : AdminPermissionKey::GameHouseAuctionsManage))
             ->action(function (HouseAuction $record, array $data): void {
                 try {
                     app(CancelHouseAuction::class)->cancel($record->id, (string) $data['reason']);
                     Notification::make()->title('Auction cancelled; held funds await confirmed refunds.')
                         ->success()->send();
                 } catch (HouseAuctionException $exception) {
+                    Notification::make()->title($exception->getMessage())->warning()->send();
+                }
+            });
+    }
+
+    /** Allow revision-bound approval only to the dedicated permission. */
+    public static function getApproveAction(): Action
+    {
+        return Action::make('approveHouseSale')->label('Approve guild house sale')->requiresConfirmation()
+            ->schema([Hidden::make('revision'), Textarea::make('reason')->maxLength(1000)])
+            ->fillForm(fn (HouseAuction $record): array => ['revision' => $record->listing_revision])
+            ->visible(fn (HouseAuction $record): bool => $record->state === 'awaiting_approval'
+                && config('game-houses.enabled') && config('game-houses.mode') === 'read_write'
+                && app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::GameHouseSalesApprove))
+            ->action(function (HouseAuction $record, array $data): void {
+                try {
+                    app(ManageHouseSale::class)->approve(
+                        $record->id, (int) $data['revision'], (string) ($data['reason'] ?? ''),
+                    );
+                    Notification::make()->title('Guild house sale approved.')->success()->send();
+                } catch (HouseAuctionException|GameBridgeException $exception) {
                     Notification::make()->title($exception->getMessage())->warning()->send();
                 }
             });
@@ -132,7 +181,8 @@ final class HouseAuctionResource extends Resource
     private static function getStateOptions(): array
     {
         $states = [];
-        foreach (['awaiting_bid', 'open', 'settling', 'refunding', 'settled', 'cancelled', 'attention'] as $state) {
+        foreach (['awaiting_bid', 'awaiting_approval', 'open', 'settling', 'refunding', 'settled', 'expired',
+            'cancelled', 'attention'] as $state) {
             $states[$state] = HouseAuctionLabels::state($state);
         }
 

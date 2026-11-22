@@ -36,6 +36,10 @@ class AdminPermissionSeeder extends Seeder
         return [
             ['key' => AdminPermissionKey::GameHouseAuctionsManage->value, 'name' => 'Manage house auctions',
                 'description' => 'Cancel eligible house auctions with an audited reason and source-confirmed refunds.'],
+            ['key' => AdminPermissionKey::GameHouseSalesApprove->value, 'name' => 'Approve guild house sales',
+                'description' => 'Approve the current terms of a guild house sale with an optional audit reason.'],
+            ['key' => AdminPermissionKey::GameHouseSalesManage->value, 'name' => 'Manage player house sales',
+                'description' => 'Cancel eligible resale auctions with an audit reason and confirmed refunds.'],
             ['key' => AdminPermissionKey::GameHousesView->value, 'name' => 'View game houses',
                 'description' => 'Inspect house catalogs and source observations.'],
             ['key' => AdminPermissionKey::GameHousesManage->value, 'name' => 'Manage house metadata',

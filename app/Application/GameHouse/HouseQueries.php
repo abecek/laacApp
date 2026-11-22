@@ -61,14 +61,26 @@ final readonly class HouseQueries
         }
         match ($state) {
             'free' => $query->whereNull('owner_id')
+                ->where('market_held', false)
                 ->where('native_bid_end', 0)
                 ->whereDoesntHave('activeAuction'),
             'owned' => $query->whereNotNull('owner_id'),
-            'auction' => $query->whereNull('owner_id')
-                ->where(function (Builder $auctions): void {
-                    $auctions->where('native_bid_end', '>', now()->timestamp)
-                        ->orWhereHas('activeAuction');
-                }),
+            'auction' => $query->where('market_held', false)->where(function (Builder $auctions): void {
+                $auctions->where('native_bid_end', '>', now()->timestamp)
+                    ->orWhereHas(
+                        'activeAuction',
+                        fn (Builder $active) => $active->whereIn(
+                            'state',
+                            [
+                                'open',
+                                'settling',
+                                'refunding',
+                                'awaiting_bid',
+                                'attention',
+                            ]
+                        )
+                    );
+            }),
             default => null,
         };
         [$column, $direction] = match ($sort) {
@@ -149,12 +161,15 @@ final readonly class HouseQueries
     /** @SuppressWarnings("PHPMD.StaticAccess") Pure presentation mapper. */
     public function getState(GameHouse $house): string
     {
-        if ($house->owner_id !== null) {
-            return __('Occupied');
+        if ($house->market_held) {
+            return __('Administrator verification required');
         }
-        if ($house->activeAuction !== null) {
+        if ($house->activeAuction !== null && $house->activeAuction->state !== 'awaiting_approval') {
             return $house->activeAuction->state === 'open' ? __('Open auction')
                 : __(HouseAuctionLabels::state($house->activeAuction->state));
+        }
+        if ($house->owner_id !== null) {
+            return __('Occupied');
         }
 
         if ($house->native_bid_end > 0) {

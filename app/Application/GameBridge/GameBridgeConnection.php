@@ -43,14 +43,17 @@ final readonly class GameBridgeConnection
      * @throws GameBridgeException If no compatible consumer currently advertises this operation.
      * @throws GameDriverOperationException If the active driver cannot initialize.
      */
-    public function requireOperation(string $operation): void
+    public function requireOperation(string $operation, ?string $missingMessage = null): void
     {
         $status = $this->transport()->status($this->configuration->serverKey());
         $stale = max(5, min(300, (int) config('game-bridge.stale_after_seconds', 15)));
         if ($status === null || $status['protocol'] !== 1 || $status['profile'] !== $this->configuration->profile()
-            || $status['checkedAt'] < time() - $stale || $status['checkedAt'] > time() + 5
-            || ! in_array($operation, $status['capabilities'], true)) {
+            || $status['checkedAt'] < time() - $stale || $status['checkedAt'] > time() + 5) {
             throw new GameBridgeException('A compatible game bridge is unavailable or its heartbeat is stale.');
+        }
+        if (! in_array($operation, $status['capabilities'], true)) {
+            throw new GameBridgeException($missingMessage
+                ?? 'A compatible game bridge is unavailable or its heartbeat is stale.');
         }
     }
 }

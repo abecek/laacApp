@@ -13,6 +13,10 @@ use App\Application\GameGuild\GuildQueries;
 use App\Application\GameGuild\ManageGuildLifecycle;
 use App\Application\GameGuild\ManageGuildRecruitment;
 use App\Application\GameGuild\ProcessGuildLifecycle;
+use App\Application\GameHouse\Auctions\FreezeHouseAuctionTerms;
+use App\Application\GameHouse\Auctions\ReadHouseAuctions;
+use App\Application\GameHouse\Data\HouseSnapshotData;
+use App\Application\GameHouse\ReadHouseOwnership;
 use App\Application\Support\ResolveSupportTicketTemplate;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameGuild\GuildActionRejectedException;
@@ -26,6 +30,8 @@ use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;
 use App\Models\GameGuild\GameGuildMembership;
 use App\Models\GameGuild\GuildLifecycleOperation;
+use App\Models\GameHouse\GameHouse;
+use App\Models\GameHouse\HouseAuction;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
@@ -106,6 +112,60 @@ class GuildLifecycleTest extends TestCase
         $this->assertDatabaseCount('guild_character_reservations', 0);
         app(ReconcileGameBridgeOperation::class)->run(GameBridgeOperation::query()->sole());
         $this->assertSame(1, $this->bridge->sends);
+    }
+
+    public function test_transfer_finalization_retries_and_refreshes_only_affected_houses(): void
+    {
+        config()->set(['game-guilds.runtime_enabled' => true, 'game-houses.enabled' => true,
+            'game-houses.mode' => 'read_write']);
+        $scope = $this->guild->only(['server_key', 'driver_key', 'driver_profile']);
+        $first = $this->guildHouseRow('51', '42', '510');
+        $second = $this->guildHouseRow('52', '42', '520');
+        $house = GameHouse::query()->create([...$scope, ...$first, 'last_sync_run_id' => 1, 'observed_at' => now()]);
+        GameHouse::query()->create([...$scope, ...$second, 'last_sync_run_id' => 1, 'observed_at' => now()]);
+        $other = GameHouse::query()->create([...$scope, ...$this->guildHouseRow('53', '99', '530'),
+            'guild_external_id' => '2', 'last_sync_run_id' => 1, 'observed_at' => now()]);
+        $auction = HouseAuction::query()->create([
+            'house_id' => $house->id,
+            'active_house_id' => $house->id,
+            'market' => 'resale',
+            'state' => 'open',
+            'seller_guild_id' => '1',
+            'seller_acquisition_operation_id' => 'acquisition-51',
+            'terms' => get_object_vars(app(FreezeHouseAuctionTerms::class)->freeze($house, 10000)),
+        ]);
+        $intent = $this->transfer();
+        $command = GameBridgeOperation::query()->sole();
+        $this->bridge->resultData[$command->id] = ['owner_id' => '43', 'house_representative_count' => '2'];
+        $first = [...$first, 'owner_id' => '43', 'ownership_revision' => '531'];
+        $this->driver->transferredHouses = new HouseSnapshotData([$first]);
+
+        $this->confirmTransfer($intent);
+        $this->assertSame('processing', $intent->refresh()->state);
+        $this->assertSame('applied', $command->refresh()->state);
+        $this->assertSame('42', $house->refresh()->owner_id);
+
+        $this->driver->transferredHouses = new HouseSnapshotData([
+            $first, [...$second, 'owner_id' => '43', 'ownership_revision' => '532'],
+        ]);
+        app(ReconcileGameBridgeOperation::class)->run($command);
+        $this->assertSame('completed', $intent->refresh()->state);
+        $this->assertSame($command->id, $this->driver->lastHouseTransferId);
+        $this->assertSame(1, $this->bridge->sends);
+        $this->assertSame('43', $house->refresh()->owner_id);
+        $this->assertDatabaseHas('game_houses', [...$scope, 'external_id' => '52', 'owner_id' => '43']);
+        $this->assertSame(1, $other->refresh()->last_sync_run_id);
+        $this->assertNull($other->source_missing_at);
+        $this->assertSame('open', $auction->refresh()->state);
+
+        $successor = User::factory()->create();
+        $successor->gameAccountLinks()->create([...$scope, 'external_account_id' => '200', 'status' => 'active']);
+        $ownership = app(ReadHouseOwnership::class);
+        $this->assertTrue($ownership->getAccountHouses($this->owner)->isEmpty());
+        $this->assertSame(['51', '52'], $ownership->getAccountHouses($successor)->pluck('external_id')->all());
+        $auctions = app(ReadHouseAuctions::class);
+        $this->assertFalse($auctions->getDetail($house->id, $this->owner)['canManageSale']);
+        $this->assertTrue($auctions->getDetail($house->id, $successor)['canManageSale']);
     }
 
     public function test_wrong_password_and_non_vice_target_leave_no_intent(): void
@@ -190,6 +250,32 @@ class GuildLifecycleTest extends TestCase
         $this->get('/guilds/'.$this->guild->id)->assertNotFound();
         $this->assertSame('processing', $intent->refresh()->state);
         $this->assertDatabaseCount('guild_character_reservations', 3);
+    }
+
+    public function test_dissolution_cannot_be_scheduled_while_the_guild_owns_a_house(): void
+    {
+        $this->driver->lifecycle = new GuildLifecycleSnapshotData('42', $this->members(), null, false,
+            ownsGuildHouse: true);
+
+        $this->expectException(GuildActionRejectedException::class);
+        $this->expectExceptionMessage('Sell the guild house before dissolving the guild.');
+        app(ManageGuildLifecycle::class)->request($this->owner, $this->guild->id, 'dissolve', null, 'password', '');
+    }
+
+    public function test_house_acquired_during_the_dissolution_delay_invalidates_unsent_consent(): void
+    {
+        $intent = app(ManageGuildLifecycle::class)->request($this->owner, $this->guild->id, 'dissolve', null,
+            'password', '');
+        $this->driver->lifecycle = new GuildLifecycleSnapshotData('42', $this->members(), null, false,
+            ownsGuildHouse: true);
+
+        $this->travel(25)->hours();
+        app(ProcessGuildLifecycle::class)->process($intent->id);
+
+        $this->assertSame('rejected', $intent->refresh()->state);
+        $this->assertSame('guild_house_owned', $intent->result_code);
+        $this->assertNull($intent->active_guild_id);
+        $this->assertDatabaseCount('game_bridge_operations', 0);
     }
 
     public function test_no_eligible_vice_requires_support_but_admin_can_choose_an_ordinary_member(): void
@@ -445,6 +531,21 @@ class GuildLifecycleTest extends TestCase
     {
         return app(ManageGuildLifecycle::class)->request($this->owner, $this->guild->id,
             'transfer', '43', 'password', '');
+    }
+
+    /**
+     * @return array{external_id: string, name: string, town_id: string, town_name: null, size: int, beds: int,
+     *     rent: int, owner_kind: string, owner_id: string, representative_id: null, source_type: string,
+     *     native_bid: int, native_bid_end: int, paid_until: int, warnings: int, guild_external_id: string,
+     *     ownership_revision: string, acquisition_operation_id: string}
+     */
+    private function guildHouseRow(string $id, string $owner, string $revision): array
+    {
+        return ['external_id' => $id, 'name' => 'Guild home '.$id, 'town_id' => '1', 'town_name' => null,
+            'size' => 40, 'beds' => 1, 'rent' => 100, 'owner_kind' => 'character', 'owner_id' => $owner,
+            'representative_id' => null, 'source_type' => 'guild_house', 'native_bid' => 0, 'native_bid_end' => 0,
+            'paid_until' => 0, 'warnings' => 0, 'guild_external_id' => '1', 'ownership_revision' => $revision,
+            'acquisition_operation_id' => 'acquisition-'.$id];
     }
 
     private function confirmTransfer(GuildLifecycleOperation $intent): void

@@ -61,6 +61,29 @@ class NekiroHouseReaderTest extends TestCase
         app(NekiroHouseReader::class)->read(DB::connection('app'), 1);
     }
 
+    public function test_transfer_reader_uses_only_the_houses_in_the_command_journal(): void
+    {
+        Schema::connection('app')->create('engine_house_representative_transfers', function (Blueprint $table): void {
+            $table->string('command_id');
+            $table->unsignedInteger('house_id');
+            $table->primary(['command_id', 'house_id']);
+        });
+        $connection = DB::connection('app');
+        $connection->table('houses')->insert([
+            ['id' => 2, 'name' => 'Transferred home', 'owner' => 43],
+            ['id' => 3, 'name' => 'Unrelated home', 'owner' => 99],
+        ]);
+        $connection->table('engine_house_representative_transfers')->insert([
+            ['command_id' => 'transfer-a', 'house_id' => 1],
+            ['command_id' => 'transfer-a', 'house_id' => 2],
+            ['command_id' => 'transfer-b', 'house_id' => 3],
+        ]);
+
+        $snapshot = app(NekiroHouseReader::class)->readTransferred($connection, 'transfer-a', 2);
+        $this->assertSame(['1', '2'], array_column($snapshot->houses, 'external_id'));
+        $this->assertSame(['42', '43'], array_column($snapshot->houses, 'owner_id'));
+    }
+
     public function test_optional_native_purchase_evidence_tracks_prices_but_not_a_stale_current_owner(): void
     {
         Schema::connection('app')->create('engine_house_owners', function (Blueprint $table): void {

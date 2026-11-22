@@ -49,8 +49,8 @@ final class ValidateHouseSnapshot
      */
     private function validateValues(array $row): void
     {
-        foreach (['owner_id', 'representative_id'] as $field) {
-            if ($row[$field] !== null && ! preg_match('/^[1-9][0-9]{0,19}$/D', (string) $row[$field])) {
+        foreach (['owner_id', 'representative_id', 'ownership_revision'] as $field) {
+            if (isset($row[$field]) && ! preg_match('/^[1-9][0-9]{0,19}$/D', (string) $row[$field])) {
                 throw new RuntimeException('House snapshot contains an invalid owner identity.');
             }
         }

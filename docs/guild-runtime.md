@@ -11,10 +11,12 @@ Install the matching native `Game.refreshGuild(id)` extension and the complete S
 [bridge installation guide](../integrations/tfs/nekiro-1.5-8.6/README.md).
 LAAC does not install source tables, procedures, scripts or engine patches automatically.
 
-These actions work with online targets and officers. **They never kick, teleport or save players.** Membership,
-exact rank IDs, cached guild objects/counts, online rosters, guild channels and client emblems are refreshed by the
-engine extension. Test the exact engine binary and client before production use. Creating a guild still requires
-an offline founder; editing rank definitions and war writes remain outside this integration.
+These actions work with online targets and officers and keep them connected. The engine extension refreshes
+membership, exact rank IDs, cached guild objects/counts, online rosters, guild channels and client emblems.
+After a guild house representative change, the bridge may move the former leader to the exit if they lose access
+while inside. See [guild houses and dissolution](guild-leadership-and-deletion.md#guild-houses-and-dissolution).
+Test the exact engine binary and client before production use. Creating a guild still requires an offline founder.
+Editing rank definitions and war writes remain outside this integration.
 
 Setting the option false explicitly selects the older offline-only v1 path for new requests. There is no automatic
 downgrade when a v2 capability is absent. Existing v1 and v2 intents retain their original immutable operation names

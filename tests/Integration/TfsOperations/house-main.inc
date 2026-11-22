@@ -14,6 +14,37 @@ void resetHouse(Player& player)
     EngineOperations::pendingHousePurchases.clear();
 }
 
+Request houseSaleRequest(const std::string& id, const std::string& operation,
+                         const std::string& amount, const std::string& held)
+{
+    auto request = houseRequest(id, operation, amount);
+    request.payload.insert({{"sellerGuid", "20"}, {"sellerAccountId", "4"}, {"sellerGuildId", "0"},
+        {"sellerGuildBirth", "0"}, {"sellerOwnershipRevision", "99"}, {"sellerAcquisitionId", "0"},
+        {"listingRevision", "1"}, {"buyNow", operation == "house.sale.settle.v1" ? "1" : "0"},
+        {"expectedHeld", held}});
+    return request;
+}
+
+void prepareHouseSaleFixture(Player& buyer, Player& seller, bool buyerOnline = true, bool sellerOnline = true)
+{
+    resetHouse(buyer);
+    seller.id = 20;
+    seller.account = 4;
+    seller.balance = 400;
+    if (!buyerOnline) {
+        g_game.players.clear();
+    }
+    if (sellerOnline) {
+        g_game.players[20] = &seller;
+    }
+    auto& db = Database::getInstance();
+    db.state.players[20] = StoredPlayer{4, 400, true};
+    testHouse.owner = db.state.houseOwner = 20;
+    testHouse.saleItemPresent = true;
+    testHouse.paid = 77;
+    db.state.houseAssets = 1;
+}
+
 // Traverse the shipped Lua C-API adapter before the real native handler and save boundary.
 EngineOperations::Result executeHouseLua(const Request& request)
 {
@@ -30,6 +61,78 @@ int main()
 {
     Player player(nullptr);
     auto& db = Database::getInstance();
+    resetHouse(player);
+    testHouse.owner = 1;
+    testHouse.paid = 900;
+    db.state.houseOwner = 20;
+    Request transfer{std::string(26, 'A'), "house.representative.refresh.v1", {{"houseCount", "1"}}};
+    assert(executeHouseLua(transfer).state == "applied");
+    assert(testHouse.owner == 20 && testHouse.paid == 900);
+    assert(testHouse.representativeAccount == 4 && testHouse.representativeName == "New leader");
+    assert(executeHouseLua(transfer).state == "applied");
+    db.state.houseOwner = 30;
+    assert(executeHouseLua(transfer).code == "representative_source_changed" && testHouse.owner == 20);
+
+    Player seller(nullptr);
+    prepareHouseSaleFixture(player, seller);
+    const auto resaleBid = houseSaleRequest("resale-bid", "house.sale.reserve.v1", "200", "0");
+    assert(executeHouseLua(resaleBid).state == "applied");
+    assert(player.balance == 800 && seller.balance == 400);
+    const auto buyNow = houseSaleRequest("resale-buy-now", "house.sale.settle.v1", "300", "200");
+    db.saleFault = 1;
+    assert(executeHouseLua(buyNow).state == "error");
+    assert(db.state.houseOwner == 20 && db.state.houseAssets == 1 && db.state.sellerAssets == 0);
+    assert(db.state.players.at(1).balance == 800 && db.state.players.at(20).balance == 400);
+    db.saleFault = 2;
+    assert(executeHouseLua(buyNow).state == "pending");
+    assert(!EngineOperations::canMutateHouseSale(42) && !EngineOperations::canMutateHouseSalePlayer(20));
+    assert(db.state.houseOwner == 1 && testHouse.owner == 20);
+    assert(db.state.houseAssets == 0 && db.state.sellerAssets == 1);
+    assert(db.state.players.at(1).balance == 700 && db.state.players.at(20).balance == 700);
+    assert(EngineOperations::getResult(buyNow.id).state == "applied");
+    assert(player.balance == 700 && seller.balance == 700);
+    assert(testHouse.owner == 1 && testHouse.paid == 77 && !testHouse.saleItemPresent);
+    assert(executeHouseLua(buyNow).state == "applied" && db.state.sellerAssets == 1 && seller.balance == 700);
+
+    for (const bool buyerOnline : {false, true}) {
+        for (const bool sellerOnline : {false, true}) {
+            prepareHouseSaleFixture(player, seller, buyerOnline, sellerOnline);
+            auto guildSale = buyNow;
+            guildSale.payload["houseKind"] = "guild_house";
+            guildSale.payload["guildId"] = "9";
+            guildSale.payload["sellerGuid"] = "30"; // The seller has changed since publication.
+            guildSale.payload["sellerAccountId"] = "6";
+            guildSale.payload["sellerGuildId"] = "8";
+            guildSale.payload["sellerGuildBirth"] = "77";
+            guildSale.payload["sellerAcquisitionId"] = "guildPurchase";
+            guildSale.payload["sellerOwnershipRevision"] = "98";
+            auto guildBid = guildSale;
+            guildBid.id = "guild-sale-bid";
+            guildBid.operation = "house.sale.reserve.v1";
+            guildBid.payload["amount"] = "200";
+            guildBid.payload["expectedHeld"] = "0";
+            guildBid.payload["buyNow"] = "0";
+            assert(executeHouseLua(guildBid).state == "applied");
+            const auto result = EngineOperations::execute(guildSale);
+            assert(result.state == "applied" && result.data.at("sellerGuid") == "20");
+            assert(db.state.players.at(1).balance == 700 && db.state.players.at(20).balance == 700);
+            assert(db.state.houseAssets == 0 && db.state.sellerAssets == 1 && testHouse.owner == 1);
+            if (buyerOnline) {
+                assert(player.balance == 700);
+            }
+            if (sellerOnline) {
+                assert(seller.balance == 700);
+            }
+        }
+    }
+
+    prepareHouseSaleFixture(player, seller);
+    const auto directBuy = houseSaleRequest("direct-purchase", "house.sale.settle.v1", "300", "0");
+    assert(executeHouseLua(directBuy).state == "applied");
+    assert(db.state.players.at(1).balance == 700 && db.state.players.at(20).balance == 700);
+    assert(db.state.reservations.at("houseEscrow").at("state") == "captured");
+    assert(db.state.houseAssets == 0 && db.state.sellerAssets == 1 && testHouse.owner == 1);
+
     resetHouse(player);
     auto reserve = houseRequest("reserve-house", "house.reserve.v1", "200");
     assert(executeHouseLua(reserve).state == "applied");

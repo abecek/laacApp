@@ -2,8 +2,16 @@
 return function(Bridge)
     local Engine = Bridge.engine
     local operation = 'guild.activity.v1'
-    local events = { settings = true, invitation = true, succession_pending = true,
-        succession_attention = true, dissolution_scheduled = true, dissolution_cancelled = true }
+    local events = {
+        settings = true,
+        invitation = true,
+        succession_pending = true,
+        succession_attention = true,
+        dissolution_scheduled = true,
+        dissolution_cancelled = true,
+        house_sale_listed = true,
+        house_sale_cancelled = true
+    }
     local fields = { 'guild_id', 'guild_created', 'event', 'actor', 'character', 'details', 'occurred_at' }
 
     local function acknowledge(commandId, guard, state, code, token)

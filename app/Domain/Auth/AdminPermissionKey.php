@@ -26,6 +26,8 @@ enum AdminPermissionKey: string
     case PublicUsersStatusSuspend = 'public.users.status.suspend';
     case GameBansView = 'game.bans.view';
     case GameHouseAuctionsManage = 'game.houses.auctions.manage';
+    case GameHouseSalesApprove = 'game.houses.sales.approve';
+    case GameHouseSalesManage = 'game.houses.sales.manage';
     case GameGuildsView = 'game.guilds.view';
     case GameGuildsManage = 'game.guilds.manage';
     case GameGuildsLeadershipManage = 'game.guilds.leadership.manage';

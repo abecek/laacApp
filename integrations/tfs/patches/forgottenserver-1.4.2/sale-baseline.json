@@ -1,0 +1,32 @@
+{
+  "variant": "forgottenserver-1.4.2",
+  "requires": "003-house-auctions.diff",
+  "source_sha256": {
+    "src/engineoperations.h": "ea530d4531619108fee7ce99d6dd74cb8696d6d8b6fb792039d380208152e55c",
+    "src/game.cpp": "94c456ab056d61ea57d14cb6036952cd8f3ee6c2e114af9b4fc57cc5bf0ca70e",
+    "src/house.cpp": "de3ad9630d081e806046636589005b7ebc0f3ae2479368d110ac8cfa58eb0e5f",
+    "src/house.h": "2d08f73244f5f3725acbf3958fe04f1057987e27cffe281aea1354aa9432f780",
+    "src/houseoperations.inc": "727f3ce57b161446902a62d560d2afd5ff1f4fb4e43ace2db92c6b622553fbef",
+    "src/iologindata.cpp": "8088a2675e500741d5c1103b422a15fb3fa869356503027b9679457d329c6715",
+    "src/iologindata.h": "9d1bb03c73312e671dd877c95f7362486a4a3765b7b2894eb46110d0bfb4a75a",
+    "src/iomapserialize.cpp": "b9a59d328585024347150a998c08ec7838436ab3af60b18518cfc1397795d4c1",
+    "src/iomapserialize.h": "030263fd2aa4a49277b52d726db44c985b2909437a2db9bf04f5354bad7590c0",
+    "src/operationruntime.inc": "284a30e20fa1dbe8c4a56005ee5092be2413ee839a43c472269341376e58f0ce",
+    "src/player.h": "b54ce694a00a91d07f35637bd137a8edd93542ac385387562482e516ea524dd4"
+  },
+  "artifact_sha256": {
+    "src/engineoperations.h": "bfdb3af4a7d41c7d2f924f222510c7fe8859149e2a34e5ab769ebfb2ea6f1644",
+    "src/game.cpp": "4a00d891d310f28209e2590deee099736f27022582734d3d4c2a092197f8dab0",
+    "src/house.cpp": "a130b0680900c8321fa3590964b025956b50b7ab3366380bcbe103ce3e581dfd",
+    "src/house.h": "2eca7cfca5091fb9bd5f71f5f4f4e5afad2effbff800195d75e04702527b46fe",
+    "src/houseoperations.inc": "0ae503f2cd7b1d0ea462b8478839d7e7f27f57c029450645320a535e64e91729",
+    "src/housesaleoperations.inc": "6357ec714a434fa6b143ced2f59297cb8ae0dddc153f9221e2ee55749a55007f",
+    "src/iologindata.cpp": "7e34511ed0e64eb3e015d1ba094534156b30b6bcc077b5186a60532611e73737",
+    "src/iologindata.h": "41a5be21926443c35f3a3270b8023f2c22ebb1f9218b12150960d56a5d6b14d5",
+    "src/iomapserialize.cpp": "ef52c55aec9518973886e11c3169a394f7ac6f59e3fd6bd3151f73750c246882",
+    "src/iomapserialize.h": "e5bfced44fc44da865652118f82ab69a3b8a1b0a30e5bb8afbe4be0217f18603",
+    "src/operationruntime.inc": "f7e3c88a2a642a96d1c530f04765997cb50113c2bd8e80c8b2100b8101b708e2",
+    "src/player.h": "5c7028f27e1b8c4f9f2d1f739726f000446eefb046741e0636fe5c792494ab91"
+  },
+  "patch_sha256": "b7ca56856186e04e2c2aaa9a6f5d9280f8e971d5a3a4171653017094f84a1727"
+}

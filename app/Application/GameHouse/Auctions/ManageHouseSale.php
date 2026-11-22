@@ -1,0 +1,214 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\GameHouse\Auctions;
+
+use App\Application\Admin\AdminPermissionChecker;
+use App\Application\Auth\ConfirmPublicUserCredentials;
+use App\Domain\Auth\AdminPermissionKey;
+use App\Domain\GameHouse\HouseAuctionException;
+use App\Models\GameDriver\GameCharacter;
+use App\Models\GameGuild\GameGuild;
+use App\Models\GameHouse\GameHouse;
+use App\Models\GameHouse\HouseAuction;
+use App\Models\GameHouse\HouseAuctionAction;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
+use InvalidArgumentException;
+use SensitiveParameter;
+use Throwable;
+
+/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") @SuppressWarnings("PHPMD.StaticAccess") */
+final readonly class ManageHouseSale
+{
+    public function __construct(
+        private DatabaseManager $database,
+        private HouseAuctionAccess $access,
+        private ConfirmPublicUserCredentials $credentials,
+        private FreezeHouseAuctionTerms $terms,
+        private HouseSalePolicy $policy,
+        private AdminPermissionChecker $permissions,
+        private PublishHouseSale $publisher,
+        private AuthorizeHouseSaleListing $listing,
+        private NotifyGuildHouseSaleApprovers $approvalMail,
+    ) {}
+
+    /**
+     * Create one sale or edit its unbid terms. A guild sale waits for approval of the submitted terms.
+     *
+     * @throws HouseAuctionException If the sale, buyer terms or live owner are unavailable.
+     * @throws ModelNotFoundException|QueryException If scoped records cannot be read or saved.
+     * @throws Throwable If credential validation, bridge, transaction, cache or model hooks fail.
+     */
+    public function list(
+        User $user,
+        int $houseId,
+        int $characterId,
+        string $minimum,
+        string $buyNow,
+        #[SensitiveParameter] string $password,
+        #[SensitiveParameter] string $code,
+    ): HouseAuction {
+        [$minimum, $buyNow] = $this->policy->getPrices($minimum, $buyNow);
+        $this->publisher->assertMarketAvailable();
+        $this->listing->assertAuthenticationRate($user);
+
+        return $this->database->connection('app')->transaction(function () use (
+            $user, $houseId, $characterId, $minimum, $buyNow, $password, $code,
+        ): HouseAuction {
+            $current = User::query()->lockForUpdate()->findOrFail($user->id);
+            $this->credentials->assertCurrent($current, $password, $code);
+            $character = $this->access->getCharacter($current, $characterId);
+            GameCharacter::query()->lockForUpdate()->findOrFail($character->id);
+            $house = $this->listing->getLockedHouse($houseId);
+            $guild = $this->listing->getSellingGuild($house, $character);
+            $auction = $this->getEditableOrNewSale($house, $character, $guild);
+            $wasPublished = $auction->published_at !== null;
+            $terms = $auction->exists ? [...$auction->terms, 'minimumPrice' => $minimum] : [
+                ...get_object_vars($this->terms->freeze($house, $minimum)),
+                'houseKind' => $guild === null ? 'house' : 'guild_house',
+                'houseSize' => $house->size,
+                'townId' => $house->town_id,
+            ];
+            $auction->fill([
+                'terms' => $terms,
+                'seller_user_id' => $current->id,
+                'seller_character_id' => $character->id,
+                'seller_guid' => $character->external_character_id,
+                'seller_account_id' => $character->external_account_id,
+                'seller_guild_id' => $guild?->external_id,
+                'seller_guild_birth' => $guild?->source_created_at,
+                'seller_ownership_revision' => $house->ownership_revision,
+                'seller_acquisition_operation_id' => $house->acquisition_operation_id,
+                'buy_now_price' => $buyNow,
+                'listing_revision' => $auction->exists ? $auction->listing_revision + 1 : 1,
+                'state' => $guild === null ? 'open' : 'awaiting_approval',
+            ])->save();
+            $this->audit($auction, $auction->listing_revision === 1 ? 'listing' : 'edit_listing');
+            if ($guild !== null) {
+                $this->approvalMail->record($auction, $house->name, $guild->name);
+            } elseif (! $wasPublished) {
+                $this->publisher->publish($auction, $house, null);
+            }
+
+            return $auction;
+        }, 3);
+    }
+
+    /**
+     * Approve current guild terms and record the first public publication in the same transaction.
+     *
+     * @throws AuthorizationException If the administrator lacks the sale-approval permission.
+     * @throws HouseAuctionException If ownership or approval evidence changed, or the optional reason is too long.
+     * @throws QueryException|ModelNotFoundException If scoped records cannot be read or saved.
+     * @throws Throwable If source resolution, audit, transaction or delivery-intent creation fail.
+     */
+    public function approve(int $auctionId, int $revision, string $reason = ''): void
+    {
+        if (! $this->permissions->currentCan(AdminPermissionKey::GameHouseSalesApprove)) {
+            throw new AuthorizationException;
+        }
+        if (mb_strlen($reason) > 1000) {
+            throw new HouseAuctionException('The approval reason may not exceed 1000 characters.');
+        }
+        $reason = trim($reason);
+        $this->publisher->assertMarketAvailable();
+        $this->database->connection('app')->transaction(function () use ($auctionId, $revision, $reason): void {
+            $chosen = HouseAuction::query()->findOrFail($auctionId);
+            $house = $this->listing->getLockedHouse($chosen->house_id);
+            $auction = HouseAuction::query()->lockForUpdate()->findOrFail($auctionId);
+            $this->assertEditable($house, $auction);
+            if ($auction->state !== 'awaiting_approval' || $auction->listing_revision !== $revision) {
+                throw new HouseAuctionException('The sale terms changed. Review the current terms before approval.');
+            }
+            $character = GameCharacter::query()->findOrFail($auction->seller_character_id);
+            $guild = $this->listing->getSellingGuild($house, $character);
+            if ($guild === null || $guild->source_created_at !== $auction->seller_guild_birth) {
+                throw new HouseAuctionException('The guild or its current leader has changed.');
+            }
+            $this->publisher->publish($auction, $house, $guild);
+            $this->audit($auction, 'approve_listing', $this->permissions->currentAdminUser()?->id,
+                $reason === '' ? null : $reason);
+        }, 3);
+    }
+
+    /**
+     * Cancel an unbid sale as the current owner after a fresh credential confirmation.
+     *
+     * @throws HouseAuctionException If ownership, bids or source health prevent withdrawal.
+     * @throws QueryException|ModelNotFoundException If scoped records cannot be read or saved.
+     * @throws Throwable If authentication, cache or the transaction cannot complete.
+     */
+    public function cancel(
+        User $user,
+        int $houseId,
+        int $characterId,
+        #[SensitiveParameter] string $password,
+        #[SensitiveParameter] string $code,
+    ): void {
+        $this->access->requireWrites();
+        $this->listing->assertAuthenticationRate($user);
+        $this->publisher->refreshHouses();
+        $this->database->connection('app')->transaction(function () use (
+            $user, $houseId, $characterId, $password, $code,
+        ): void {
+            $current = User::query()->lockForUpdate()->findOrFail($user->id);
+            $this->credentials->assertCurrent($current, $password, $code);
+            $character = $this->access->getCharacter($current, $characterId);
+            $house = $this->listing->getLockedHouse($houseId);
+            $this->listing->getSellingGuild($house, $character);
+            $auction = HouseAuction::query()->where('active_house_id', $houseId)->lockForUpdate()->firstOrFail();
+            $this->assertEditable($house, $auction);
+            $auction->update(['state' => 'cancelled', 'active_house_id' => null,
+                'finished_at' => now(), 'result_code' => 'seller_cancelled']);
+            $this->publisher->recordWithdrawal($auction);
+            $this->audit($auction, 'cancel_listing');
+        }, 3);
+    }
+
+    /**
+     * Reuse an active editable sale or charge the original seller's quota for a new listing.
+     *
+     * @throws HouseAuctionException|QueryException|InvalidArgumentException If the sale or quota is unavailable.
+     */
+    private function getEditableOrNewSale(GameHouse $house, GameCharacter $character, ?GameGuild $guild): HouseAuction
+    {
+        $auction = HouseAuction::query()->where('active_house_id', $house->id)->lockForUpdate()->first();
+        if ($auction !== null) {
+            $this->assertEditable($house, $auction);
+
+            return $auction;
+        }
+        $this->listing->assertCanCreateListing($character, $guild);
+
+        return new HouseAuction([
+            'house_id' => $house->id,
+            'active_house_id' => $house->id,
+            'market' => 'resale',
+            'listing_account_id' => $character->external_account_id,
+        ]);
+    }
+
+    /** @throws HouseAuctionException If a sale is locked by financial commitments or changed ownership. */
+    private function assertEditable(GameHouse $house, HouseAuction $auction): void
+    {
+        if ($auction->market !== 'resale' || $auction->active_house_id === null
+            || $auction->pending_command_id !== null || $auction->leading_hold_id !== null
+            || ! in_array($auction->state, ['open', 'awaiting_approval'], true)
+            || ($auction->ends_at !== null && ! $auction->ends_at->isFuture())
+            || ! $this->policy->isCurrentOwnership($house, $auction)) {
+            throw new HouseAuctionException('This sale can no longer be changed by the owner.');
+        }
+    }
+
+    /** @throws QueryException If the sale's immutable action evidence cannot be recorded. */
+    private function audit(HouseAuction $auction, string $kind, ?int $admin = null, ?string $reason = null): void
+    {
+        HouseAuctionAction::query()->create(['auction_id' => $auction->id, 'kind' => $kind, 'admin_id' => $admin,
+            'state' => 'applied', 'amount' => $auction->terms['minimumPrice'], 'reason' => $reason]);
+    }
+}

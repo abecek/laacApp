@@ -138,4 +138,14 @@ assert(state == 'applied' and #sent == 0 and #announcements == 0)
 function Engine.getPlayers() return { player } end
 run()
 assert(#sent == 0, 'Offline recipient received a next-login backlog')
+reset('house_sale_listed')
+data.character = 'Golden Cross Hall'
+run()
+assert(#sent == 1 and #announcements == 1 and announcements[1]:find('Golden Cross Hall', 1, true))
+
+reset('house_sale_cancelled')
+data.character = 'Golden Cross Hall'
+run()
+assert(#sent == 1 and #announcements == 1 and announcements[1]:find('has been cancelled', 1, true))
+
 print('TFS guild activity Lua: all checks passed')

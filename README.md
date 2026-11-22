@@ -70,18 +70,22 @@ Leadership transfer, permanent-ban succession and delayed dissolution use profil
 see [leadership and dissolution](docs/guild-leadership-and-deletion.md). The default
 [guild runtime integration](docs/guild-runtime.md) requires the supplied engine refresh extension and v2 handlers;
 it updates online players without disconnecting them. Explicit legacy mode remains offline-only.
-Online [guild activity notices](docs/guild-activity-notifications.md) announce recruitment and lifecycle changes;
-the installation includes a separate post-ban guild memory refresh retry table.
+Online [guild activity notices](docs/guild-activity-notifications.md) announce recruitment, lifecycle changes
+and guild house sales. The installation includes a separate post-ban guild memory refresh retry table.
 Rank-definition edits remain deferred. [War agreements](docs/guild-wars.md) support local declarations, consent,
 peace/surrender and admin decisions with capability-gated runtime handlers, exact frag limits and source deadlines.
 War execution requires the complete bridge installation and the [death-script hook](docs/guild-war-death-hook.md).
 
-Optional [durable engine operations](docs/engine-operations.md) provide native bank escrow and replay-safe receipts
-for TFS 1.4.2, Nekiro 1.5 downgrade (including the inspected EK variant) and TFS 1.6. All these engine variants also
-have a [native house settlement patch](integrations/tfs/patches/house-auctions/README.md) for primary house auctions.
-LAAC currently supplies the house reader and bridge profile only for Nekiro; native patches alone do not add profiles
-for other engines. Read/write auctions require both native extensions, financial SQL and the profile's Lua handler.
-Read-only house catalogs need neither native extension.
+[Houses](docs/houses.md) offers a read-only catalog and ownership views. In `read_write`, players can bid on
+free houses or list owned houses for sale with an optional Buy Now price. The current guild leader lists a guild
+house and an authorized administrator approves the terms. Leadership transfers preserve guild house ownership
+and contents.
+
+[Durable engine operations](docs/engine-operations.md) and the
+[native house patches](integrations/tfs/patches/house-auctions/README.md) provide bank escrow, primary auction
+settlement and player sales for TFS 1.4.2, Nekiro 1.5 downgrade (including EK) and TFS 1.6. LAAC supplies the
+house reader and bridge profile for Nekiro. The installation guide covers the native patches, financial SQL,
+Lua files and market handoff for `read_write`. The read-only catalog works with the standard TFS binary.
 
 The project currently uses Laravel 12.x, PHP 8.4 in the local container, Livewire 4, and Filament 5. Laravel 12 remains
 the selected baseline because the quality-tool dependency set is not yet compatible with Laravel 13's Symfony 8 chain.

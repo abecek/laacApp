@@ -139,11 +139,8 @@ final readonly class ReadGameAccountDashboard
     /** Reject ambiguous or unrouteable names without calling the public profile reader for each row. */
     private function hasPublicProfile(GameCharacter $row): bool
     {
-        $name = $this->normalizer->normalize($row->name);
-
         return ! $row->privileged && (int) $row->getAttribute('public_profile_matches') === 1
-            && $name !== '' && mb_strlen($name) <= 255 && $name === $row->name_normalized
-            && ! str_contains($row->name, '/') && ! in_array($row->name, ['online', 'deaths'], true);
+            && $this->normalizer->isProfileNameRoutable($row->name, $row->name_normalized);
     }
 
     /**

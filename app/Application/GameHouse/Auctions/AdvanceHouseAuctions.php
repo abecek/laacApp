@@ -37,6 +37,8 @@ final readonly class AdvanceHouseAuctions
         private ReconcileGameBridgeOperation $reconcile,
         private DatabaseManager $database,
         private HouseAuctionAccess $access,
+        private HouseSalePolicy $sales,
+        private RecordHouseSaleNotice $notices,
     ) {}
 
     /**
@@ -99,15 +101,7 @@ final readonly class AdvanceHouseAuctions
             if ($auction->pending_command_id !== null) {
                 return;
             }
-            $house = $auction->house;
-            if (in_array($auction->state, ['open', 'settling'], true)
-                && ($house->source_missing_at !== null || $house->owner_id !== null)) {
-                $auction->update(['state' => 'refunding', 'result_code' => 'source_changed']);
-                HouseAuctionHold::query()
-                    ->where('auction_id', $id)
-                    ->where('state', 'leading')
-                    ->update(['state' => 'refund_pending']);
-            }
+            $this->invalidateUnavailable($auction);
             $this->queueRefunds($auction);
             if ($auction->state === 'refunding' && ! HouseAuctionHold::query()->where('auction_id', $id)
                 ->whereNotIn('state', ['released', 'rejected'])->exists()) {
@@ -116,6 +110,24 @@ final readonly class AdvanceHouseAuctions
             $this->queuePurchase($auction);
             $auction->touch();
         }, 3);
+    }
+
+    /**
+     * @throws QueryException If the source change or its refund obligations cannot be recorded.
+     * @throws Throwable If model lifecycle extensions fail while recording cancellation or refund notices.
+     */
+    private function invalidateUnavailable(HouseAuction $auction): void
+    {
+        if (! in_array($auction->state, ['open', 'settling', 'awaiting_approval'], true)) {
+            return;
+        }
+        $house = $auction->house;
+        $unavailable = $auction->market === 'resale' ? ! $this->sales->isCurrentOwnership($house, $auction)
+            : ($house->source_missing_at !== null || $house->owner_id !== null || $house->market_held);
+        if ($unavailable) {
+            $auction->update(['state' => 'refunding', 'result_code' => 'source_changed']);
+            $this->notices->cancel($auction);
+        }
     }
 
     /**
@@ -159,8 +171,13 @@ final readonly class AdvanceHouseAuctions
      */
     private function queuePurchase(HouseAuction $auction): void
     {
-        $due = $auction->state === 'open' && $auction->ends_at !== null && $auction->ends_at->timestamp <= time();
-        if ($due || $auction->state === 'settling') {
+        if ($this->isDueWithoutWinner($auction)) {
+            $auction->update(['state' => 'expired', 'active_house_id' => null,
+                'finished_at' => now(), 'result_code' => 'no_bids']);
+
+            return;
+        }
+        if ($auction->state === 'settling' || ($auction->state === 'open' && $this->isDue($auction))) {
             $hold = HouseAuctionHold::query()->findOrFail($auction->leading_hold_id);
             try {
                 $user = User::query()->find($hold->user_id);
@@ -170,14 +187,27 @@ final readonly class AdvanceHouseAuctions
                 $character = $this->access->getCharacter($user, $hold->character_id);
                 $this->access->assertCapacity($character, $auction);
             } catch (HouseAuctionException) {
-                $hold->update(['state' => 'refund_pending']);
+                $this->notices->cancel($auction);
                 $auction->update(['state' => 'refunding', 'result_code' => 'bidder_ineligible']);
 
                 return;
             }
-            $this->bridge->requireOperation('house.purchase.v1');
+            $operation = $auction->market === 'resale' ? 'house.sale.settle.v1' : 'house.purchase.v1';
+            $this->bridge->requireOperation($operation);
             $this->commands->queue($auction, $hold, 'purchase', $hold->amount);
             $auction->update(['state' => 'settling']);
         }
+    }
+
+    /** Confirmed bids are optional for published resales and a pending edit keeps its original deadline. */
+    private function isDueWithoutWinner(HouseAuction $auction): bool
+    {
+        return $auction->leading_hold_id === null && in_array($auction->state, ['open', 'awaiting_approval'], true)
+            && $this->isDue($auction);
+    }
+
+    private function isDue(HouseAuction $auction): bool
+    {
+        return $auction->ends_at !== null && ! $auction->ends_at->isFuture();
     }
 }

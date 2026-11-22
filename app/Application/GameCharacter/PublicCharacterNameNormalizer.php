@@ -14,6 +14,15 @@ final readonly class PublicCharacterNameNormalizer
         return mb_strtolower(is_string($collapsed) ? $collapsed : trim($value));
     }
 
+    /** Check that a projected name resolves through the public character profile route. */
+    public function isProfileNameRoutable(string $name, string $storedNormalizedName): bool
+    {
+        $normalized = $this->normalize($name);
+
+        return $normalized !== '' && mb_strlen($normalized) <= 255 && $normalized === $storedNormalizedName
+            && ! str_contains($name, '/') && ! in_array($name, ['online', 'deaths'], true);
+    }
+
     /** Escape LIKE metacharacters with a fixed, query-owned escape character. */
     public function escapedPrefix(string $normalized): string
     {

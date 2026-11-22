@@ -64,7 +64,7 @@ class AccountSupportTicketTest extends TestCase
             ->assertSee('Create Support Ticket')
             ->assertSee('account-create-support@example.com')
             ->assertSee('Screenshots')
-            ->assertSee('Back')
+            ->assertSeeInOrder(['Screenshots', 'Back', 'Create Ticket'])
             ->assertSee(route('account.support.index'), false);
     }
 

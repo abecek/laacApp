@@ -17,7 +17,9 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -111,10 +113,17 @@ final class GameHouseResource extends Resource
             TextEntry::make('local_type')->label('Type')->state(
                 fn (GameHouse $record): string => app(HouseQueries::class)->getType($record)),
             TextEntry::make('owner_kind'), TextEntry::make('owner_id')->placeholder('—'),
+            IconEntry::make('market_held')->label('Market hold')->boolean(),
             TextEntry::make('size'), TextEntry::make('beds'), TextEntry::make('rent'),
             TextEntry::make('observed_at')->dateTime('Y-m-d H:i')->timezone('UTC')->label('Last sync (UTC)'),
             TextEntry::make('source_missing_at')->dateTime('Y-m-d H:i')->timezone('UTC'),
-        ])->columns(['sm' => 2])->columnSpanFull()]);
+        ])->columns(['sm' => 2])->columnSpanFull(),
+            Section::make('Market hold review')
+                ->visible(fn (GameHouse $record): bool => $record->market_held)
+                ->schema([ViewEntry::make('marketHoldReview')->hiddenLabel()
+                    ->view('filament.game-houses.market-hold-review')])
+                ->columnSpanFull(),
+        ]);
     }
 
     public static function canViewAny(): bool

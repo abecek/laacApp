@@ -22,4 +22,11 @@ interface TfsHouseReaderInterface
      * @throws Throwable If source transaction lifecycle listeners propagate another failure.
      */
     public function read(Connection $connection, int $maximum): HouseSnapshotData;
+
+    /**
+     * @return list<array{revision: string, previous: string|null, owner: string|null, at: int, representative: bool}>
+     *
+     * @throws QueryException If the native ownership journal cannot be read.
+     */
+    public function history(Connection $connection, string $houseId): array;
 }

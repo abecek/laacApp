@@ -7,11 +7,17 @@ namespace App\Livewire\Public\GameHouse;
 use App\Application\GameBridge\ReconcileGameBridgeOperation;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameHouse\Auctions\HouseAuctionLabels;
+use App\Application\GameHouse\Auctions\ManageHouseSale;
 use App\Application\GameHouse\Auctions\PlaceHouseBid;
 use App\Application\GameHouse\Auctions\ReadHouseAuctions;
+use App\Application\GameHouse\HouseConfiguration;
+use App\Application\GameHouse\HouseQueries;
+use App\Application\GameHouse\ReadHouseOwnership;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameHouse\HouseAuctionException;
 use App\Models\GameBridge\GameBridgeOperation;
+use App\Models\GameDriver\GameCharacter;
+use App\Models\GameHouse\HouseAuction;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -34,6 +40,9 @@ final class HouseAuctionPanel extends Component
     public int $houseId;
 
     #[Locked]
+    public ?string $backUrl = null;
+
+    #[Locked]
     public ?string $commandId = null;
 
     public string $characterId = '';
@@ -46,7 +55,24 @@ final class HouseAuctionPanel extends Component
     public string $feedbackType = 'info';
 
     #[Locked]
+    public ?string $saleFailure = null;
+
+    #[Locked]
     public ?int $historyAuctionId = null;
+
+    /** @var array{action: string, revision: int, buyNowPrice: int|null}|null */
+    #[Locked]
+    public ?array $saleDialog = null;
+
+    public string $minimumPrice = '';
+
+    public string $buyNowPrice = '';
+
+    public string $password = '';
+
+    public string $code = '';
+
+    public bool $confirmed = false;
 
     /**
      * The application owns authorization and financial orchestration; errors stay next to the confirmation CTA.
@@ -102,12 +128,93 @@ final class HouseAuctionPanel extends Component
         }
     }
 
+    /** @throws Throwable If the requested action or current publication is unavailable. */
+    public function openSaleAction(string $action, ReadHouseAuctions $auctions): void
+    {
+        $user = auth()->user();
+        abort_unless($user instanceof User && in_array($action, ['list', 'cancel', 'buy'], true), 403);
+        $data = $auctions->getDetail($this->houseId, $user);
+        abort_unless($action === 'buy' ? $data['canBuyNow'] : $data['canManageSale'], 403);
+        $this->closeSaleAction();
+        if ($action === 'list' && $data['saleListingAvailableAt'] !== null) {
+            return;
+        }
+        $this->fillSaleDialog($action, $data['auction'], $data['seller']);
+    }
+
+    /** Clear transient confirmation and credentials whenever the modal is dismissed. */
+    public function closeSaleAction(): void
+    {
+        $this->resetValidation();
+        $this->reset('saleDialog', 'password', 'code', 'confirmed',
+            'minimumPrice', 'buyNowPrice', 'saleFailure');
+    }
+
+    /** @throws Throwable If credential verification or the scoped sale transaction fails. */
+    public function confirmSaleAction(ManageHouseSale $sales, PlaceHouseBid $bids): void
+    {
+        $this->resetValidation();
+        $this->saleFailure = null;
+        $this->validate(['confirmed' => 'accepted', 'characterId' => 'required|integer|min:1',
+            'password' => 'required|string', 'code' => 'string|max:32']);
+        $user = auth()->user();
+        $dialog = $this->saleDialog;
+        abort_unless($user instanceof User && $dialog !== null
+            && in_array($dialog['action'], ['list', 'cancel', 'buy'], true), 403);
+        try {
+            $this->applySaleAction($user, $sales, $bids, $dialog);
+            $this->closeSaleAction();
+        } catch (HouseAuctionException|GameBridgeException $exception) {
+            $this->saleFailure = __($exception->getMessage());
+            $this->addError('sale', $this->saleFailure);
+        } finally {
+            $this->reset('password', 'code');
+        }
+    }
+
+    /**
+     * @param  array{action: string, revision: int, buyNowPrice: int|null}  $dialog
+     *
+     * @throws Throwable If the requested market action cannot record or reconcile its intent.
+     */
+    private function applySaleAction(User $user, ManageHouseSale $sales, PlaceHouseBid $bids, array $dialog): void
+    {
+        if ($dialog['action'] === 'buy') {
+            $command = $bids->buyNow($user, $this->houseId, (int) $this->characterId, $dialog['revision'],
+                $this->password, $this->code);
+            $this->commandId = $command->id;
+            $this->feedbackType = 'info';
+            $this->feedback = 'Your purchase is awaiting game confirmation.';
+            if ($command->finalized_at !== null) {
+                $this->setConfirmedFeedback($command);
+            }
+
+            return;
+        }
+        if ($dialog['action'] === 'cancel') {
+            $sales->cancel($user, $this->houseId, (int) $this->characterId, $this->password, $this->code);
+            $this->feedbackType = 'success';
+            $this->feedback = 'House sale cancelled.';
+
+            return;
+        }
+        $auction = $sales->list($user, $this->houseId, (int) $this->characterId,
+            $this->minimumPrice, $this->buyNowPrice, $this->password, $this->code);
+        $awaiting = $auction->state === 'awaiting_approval';
+        $this->feedbackType = $awaiting ? 'info' : 'success';
+        $this->feedback = $awaiting ? 'The sale is awaiting administrator approval.' : 'Your house is listed for sale.';
+    }
+
     /**
      * @throws QueryException|ModelNotFoundException If the scoped house or private history cannot be read.
      * @throws InvalidArgumentException If write-mode pricing or configuration is malformed.
      */
-    public function render(ReadHouseAuctions $auctions): View
-    {
+    public function render(
+        ReadHouseAuctions $auctions,
+        ReadHouseOwnership $ownership,
+        HouseQueries $presentation,
+        HouseConfiguration $configuration,
+    ): View {
         $user = auth()->user();
 
         $actor = $user instanceof User ? $user : null;
@@ -118,7 +225,30 @@ final class HouseAuctionPanel extends Component
             $data = $auctions->getDetail($this->houseId, $actor);
         }
 
-        return view('livewire.public.game-house.house-auction-panel', $data);
+        $house = $data['house'];
+        $staleAfterSeconds = $configuration->getIntegerConfigValue('stale_after_seconds');
+
+        return view('livewire.public.game-house.house-detail', [
+            ...$data,
+            'presentation' => $presentation,
+            'owner' => $ownership->getPublicOwner($house),
+            'stale' => $house->observed_at->lt(now()->subSeconds($staleAfterSeconds)),
+        ]);
+    }
+
+    /** Set confirmation data for the specific active offer shown to the seller or buyer. */
+    private function fillSaleDialog(string $action, ?HouseAuction $auction, ?GameCharacter $seller): void
+    {
+        $this->saleDialog = ['action' => $action, 'revision' => 0, 'buyNowPrice' => null];
+        if ($auction !== null && $auction->market === 'resale' && $auction->active_house_id !== null) {
+            $this->saleDialog['revision'] = $auction->listing_revision;
+            $this->saleDialog['buyNowPrice'] = $auction->buy_now_price;
+            $this->minimumPrice = (string) $auction->terms['minimumPrice'];
+            $this->buyNowPrice = (string) $auction->buy_now_price;
+        }
+        if ($action !== 'buy' && $seller !== null) {
+            $this->characterId = (string) $seller->id;
+        }
     }
 
     /**
@@ -129,7 +259,9 @@ final class HouseAuctionPanel extends Component
     private function setConfirmedFeedback(GameBridgeOperation $command): void
     {
         $this->feedbackType = $command->state === 'applied' ? 'success' : 'error';
-        $this->feedback = $command->state === 'applied' ? 'Your bid has been accepted.'
+        $this->feedback = $command->state === 'applied'
+            ? ($command->operation === 'house.sale.settle.v1' ? 'Your house purchase is complete.'
+                : 'Your bid has been accepted.')
             : HouseAuctionLabels::failure($command->result_code);
         $this->commandId = null;
     }

@@ -14,6 +14,6 @@ final class ViewHouseAuction extends ViewRecord
     /** @SuppressWarnings("PHPMD.StaticAccess") Filament action factory. */
     protected function getHeaderActions(): array
     {
-        return [HouseAuctionResource::getCancelAction()];
+        return [HouseAuctionResource::getApproveAction(), HouseAuctionResource::getCancelAction()];
     }
 }

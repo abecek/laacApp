@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\GameHouse;
 
 use App\Application\GameCharacter\PublicCharacterEligibility;
+use App\Application\GameCharacter\PublicCharacterNameNormalizer;
 use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;
@@ -12,6 +13,7 @@ use App\Models\GameHouse\GameHouse;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
+use InvalidArgumentException;
 
 final readonly class ReadHouseOwnership
 {
@@ -19,12 +21,13 @@ final readonly class ReadHouseOwnership
         private HouseQueries $queries,
         private HouseConfiguration $configuration,
         private PublicCharacterEligibility $publicCharacters,
+        private PublicCharacterNameNormalizer $characterNames,
     ) {}
 
     /**
      * Public ownership respects character visibility; an owner ID must not disclose a protected/hidden name.
      *
-     * @return array{name: string, url: string}|null
+     * @return array{name: string, url: string, leader?: array{name: string, url: string}|null}|null
      *
      * @throws QueryException If the local character projection is unavailable.
      */
@@ -42,21 +45,14 @@ final readonly class ReadHouseOwnership
             return $guild === null ? null : [
                 'name' => $guild->name,
                 'url' => public_route('guilds.show', ['guildId' => $guild->id]),
+                'leader' => $this->getPublicCharacter($house, $guild->leader_id),
             ];
         }
         if ($house->owner_kind !== 'character' || $house->owner_id === null) {
             return null;
         }
-        $character = $this->publicCharacters->queryForServer($house->server_key)
-            ->where('driver_key', $house->driver_key)
-            ->where('driver_profile', $house->driver_profile)
-            ->where('external_character_id', $house->owner_id)
-            ->first();
 
-        return $character === null ? null : [
-            'name' => $character->name,
-            'url' => public_route('characters.show', ['characterName' => $character->name]),
-        ];
+        return $this->getPublicCharacter($house, $house->owner_id);
     }
 
     /**
@@ -65,6 +61,7 @@ final readonly class ReadHouseOwnership
      * @return Collection<int, GameHouse>
      *
      * @throws QueryException If account links, character identities or houses cannot be read.
+     * @throws InvalidArgumentException If the default public world configuration is invalid.
      */
     public function getAccountHouses(User $user): Collection
     {
@@ -80,16 +77,36 @@ final readonly class ReadHouseOwnership
             return new Collection;
         }
         $characters = GameCharacter::query()
-            ->select('external_character_id')
+            ->select('id', 'external_character_id', 'name', 'name_normalized')
             ->where($scope)
             ->where('external_account_id', $link->external_account_id)
             ->whereNull('source_missing_at');
 
-        return $this->queries->getCurrentQuery()
-            ->where('owner_kind', 'character')
-            ->whereIn('owner_id', $characters)
-            ->orderBy('name')
+        $publicProfile = $this->publicCharacters->getUniqueProfileIdQuery('account_characters.name_normalized');
+
+        $houses = $this->queries->getCurrentQuery()
+            ->joinSub($characters, 'account_characters', 'account_characters.external_character_id', '=',
+                'game_houses.owner_id')
+            ->where('game_houses.owner_kind', 'character')
+            ->select('game_houses.*', 'account_characters.name as owner_character_name',
+                'account_characters.name_normalized as owner_character_normalized',
+                'account_characters.id as owner_character_id')
+            ->selectSub($publicProfile, 'public_profile_character_id')
+            ->orderBy('game_houses.name')
             ->get();
+
+        foreach ($houses as $house) {
+            $name = $house->owner_character_name;
+            if ($name !== null && (int) $house->getAttribute('owner_character_id')
+                === (int) $house->getAttribute('public_profile_character_id')
+                && $this->characterNames->isProfileNameRoutable(
+                    $name, (string) $house->getAttribute('owner_character_normalized'),
+                )) {
+                $house->setAttribute('owner_character_url', public_route('characters.show', ['characterName' => $name]));
+            }
+        }
+
+        return $houses;
     }
 
     /**
@@ -139,5 +156,24 @@ final readonly class ReadHouseOwnership
             ->where('guild_external_id', $guild->external_id)
             ->orderBy('name')
             ->get();
+    }
+
+    /**
+     * @return array{name: string, url: string}|null
+     *
+     * @throws QueryException If the scoped character cannot be read.
+     */
+    private function getPublicCharacter(GameHouse $house, string $id): ?array
+    {
+        $character = $this->publicCharacters->queryForServer($house->server_key)
+            ->where('driver_key', $house->driver_key)
+            ->where('driver_profile', $house->driver_profile)
+            ->where('external_character_id', $id)
+            ->first();
+
+        return $character === null ? null : [
+            'name' => $character->name,
+            'url' => public_route('characters.show', ['characterName' => $character->name]),
+        ];
     }
 }

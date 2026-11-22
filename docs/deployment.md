@@ -667,7 +667,7 @@ the bridge installation instructions. Verify the ping, admission and member-chan
 `GAME_BRIDGE_COMMAND_TTL_SECONDS=120` and `GAME_BRIDGE_STALE_AFTER_SECONDS=15` bound command/heartbeat validity.
 Keep Scheduler running for ten-second reconciliation; no queue worker is required. System Status has an explicit
 bridge probe, and System / Game Bridge Operations shows its read-only journal. Online guild changes also require
-the engine runtime-refresh extension; war writes remain blocked.
+the engine runtime-refresh extension. War writes use their own runtime handlers and death hook.
 Local [war agreements](guild-wars.md) use preset settings from `GAME_GUILD_WARS_*`. Keep
 `GAME_GUILD_WARS_WRITES_ENABLED=false` until the war-specific Lua handlers are available. The minute
 `game:guilds:process-wars` scheduler handles local expiry and capability-gated publication; it needs no queue worker.
@@ -690,6 +690,18 @@ source/client checks and recovery limitations.
 
 Scheduler runs recruitment maintenance every five minutes and bridge reconciliation every ten seconds.
 See [recruitment recovery](guild-recruitment-lifecycle.md) before manually intervening in pending operations.
+
+## Houses deployment
+
+Use `game:sync:houses --dry-run` before the first catalog publication. The [Houses configuration](houses.md)
+covers both modes and their schedules. For `read_write`, complete the [native house installation and market
+handoff](../integrations/tfs/patches/house-auctions/README.md), apply application migrations, seed admin
+permissions, and run **Check house auction runtime** in System Status. Verify the primary and player sale
+capabilities against the running TFS binary.
+
+Keep Scheduler running for financial reconciliation. The queue worker delivers outbid notices, sale emails and
+guild sale approval alerts. Runtime leadership transfers with a guild house require LAAC's game database account
+to read the native transfer journal. See the [source grants](../integrations/tfs/patches/house-auctions/README.md#2-install-financial-sql).
 
 ## Public Locale Configuration
 

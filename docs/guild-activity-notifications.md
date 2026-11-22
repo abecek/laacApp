@@ -16,6 +16,8 @@ Offline members receive no next-login backlog. The feature never kicks or telepo
 | Automatic succession | Pending discovery, no-eligible-vice attention, or confirmed previous/new leader |
 | Dissolution scheduled | Actor and scheduled UTC deadline, not a claim that deletion already happened |
 | Dissolution cancelled | Actor who cancelled the scheduled dissolution |
+| Guild house sale published | House name after administrator approval publishes the sale |
+| Published guild house sale cancelled | House name after withdrawal or cancellation |
 
 One settings save combines changed fields into one notice. No-op saves and description/avatar edits are silent.
 Invitation cancellation/rejection, expiry and technical supersession are not announced to the guild.
@@ -48,6 +50,8 @@ Admission and confirmed leadership notices continue through the existing v2 exec
 second outbox broadcast. Lua distinguishes applicant approval from invitation acceptance and automatic succession
 from a voluntary transfer using the immutable command's authority/mode. Missing channels and individual send
 failures do not roll back, repeat or indefinitely block confirmed business changes.
+The house command handler announces confirmed guild house purchases to the buyer's guild channel and confirmed
+resales to the seller's guild channel. House sale email delivery is described in [Houses](houses.md#player-sales).
 
 Claims are persisted **before** sending. Normal retries do not repeat announcements. A crash after a claim but before
 delivery can lose a notice; the system favors avoiding chat spam over guaranteed delivery. This is not an exactly-once

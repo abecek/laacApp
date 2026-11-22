@@ -46,17 +46,9 @@ final readonly class HouseStatusSection
         }
 
         return Section::make('Houses')->headerActions([
-            Action::make('checkHouseRuntime')->label('Check house auction runtime')->action(function (): void {
-                abort_unless(app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::SystemStatusView), 403);
-                try {
-                    foreach (['reserve', 'release', 'purchase'] as $operation) {
-                        app(GameBridgeConnection::class)->requireOperation('house.'.$operation.'.v1');
-                    }
-                    Notification::make()->title('House auction runtime is available.')->success()->send();
-                } catch (GameBridgeException $exception) {
-                    Notification::make()->title($exception->getMessage())->warning()->send();
-                }
-            }),
+            Action::make('checkHouseRuntime')
+                ->label('Check house auction runtime')
+                ->action($this->checkRuntime(...)),
         ])->schema([
             Text::make('Public module: '.($this->configuration->isEnabled() ? 'Enabled' : 'Disabled')),
             Text::make('Scheduled synchronization: '.(config('game-houses.sync_enabled') ? 'Enabled' : 'Disabled')),
@@ -64,5 +56,31 @@ final readonly class HouseStatusSection
             Text::make('Unsettled auctions: '.HouseAuction::query()->whereNotNull('active_house_id')->count()
                 .'. Keep the bridge and scheduler running until all reservations and results are reconciled.'),
         ]);
+    }
+
+    private function checkRuntime(): void
+    {
+        abort_unless(app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::SystemStatusView), 403);
+        try {
+            foreach (['reserve', 'release', 'purchase'] as $operation) {
+                app(GameBridgeConnection::class)->requireOperation('house.'.$operation.'.v1');
+            }
+        } catch (GameBridgeException $exception) {
+            Notification::make()->title($exception->getMessage())->warning()->send();
+
+            return;
+        }
+        try {
+            foreach (['house.sale.reserve.v1', 'house.sale.settle.v1'] as $operation) {
+                app(GameBridgeConnection::class)->requireOperation($operation);
+            }
+        } catch (GameBridgeException) {
+            Notification::make()->title('Primary auctions are available. Player house sales are unavailable.')
+                ->body('Check that the running TFS binary, house SQL, and Lua bridge support player sales.')
+                ->warning()->send();
+
+            return;
+        }
+        Notification::make()->title('Primary auctions and player house sales are available.')->success()->send();
     }
 }

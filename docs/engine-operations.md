@@ -75,9 +75,9 @@ Disabling public house pages does not remove the need to reconcile pending opera
 ### What is available now?
 
 The optional [native extension](../integrations/tfs/patches/engine-operations/README.md) currently supplies bank
-reserve, release and capture handlers through a common operation/result API. The separate
-[House extension](../integrations/tfs/patches/house-auctions/README.md) adds auction reserve/increase/release
-and atomic purchase handlers, connected through the house bridge module. Rent and player resale are not implemented.
+reserve, release and capture handlers through a common operation/result API. The
+[house extension](../integrations/tfs/patches/house-auctions/README.md) uses this API for primary auctions and
+player sales, including Buy Now. Native TFS rent remains authoritative.
 
 The API name is deliberately broader than banking. Future handlers can reuse request identity and recorded results,
 but each new action needs its own validation, persistence and failure handling. The extension does not automatically
@@ -248,13 +248,14 @@ funds includes every type with state `held`. Data uses deterministic length-pref
 encoding avoids Lua number rounding and field-order differences. Do not edit its contents manually.
 
 The tables deliberately have no cascading player FK. Never prune receipts or reuse reservation IDs: doing so would
-remove replay protection. Future character deletion must refuse held escrow or provide a confirmed settlement
-workflow first. No deletion integration is enabled by this pre-milestone.
+remove replay protection. LAAC's character deletion flow checks house ownership, active listings and unresolved
+house reservations. Each feature that introduces another reservation type owns its deletion policy.
 
 Back up and restore native players, reservations and receipts together. Restoring only LAAC, only the player table,
 or only the journal can invalidate business assumptions; stop consumers and reconcile before resuming. Reserve,
-release and capture are individually atomic; house ownership, items and future seller payouts do not magically
-participate in one distributed transaction. Those features need their own durable orchestration.
+release and capture are individually atomic. The resale handler explicitly includes the two balances, ownership,
+transferred items and receipt in its source transaction. Any other business handler must define which records
+participate in its own operation.
 
 ## Extension points and source entry points
 

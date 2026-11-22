@@ -1,17 +1,16 @@
-# Primary house auctions: native settlement and installation
+# TFS installation for LAAC house auctions and player sales
 
-This extension adds `house.reserve.v1`, `house.release.v1` and `house.purchase.v1` to the existing generic
-`Game.executeOperation` / `Game.getOperationResult` API. It supports online and offline characters without logout.
-It is required only for LAAC `read_write` housing. Read-only catalogs need no patch, extra SQL or housing Lua.
+LAAC supports two [housing modes](../../../../docs/houses.md). In `read`, LAAC publishes the TFS house catalog
+for browsing and TFS handles the housing market. The catalog works with the standard game schema and binary.
+In `read_write`, LAAC manages auctions for free houses and sales of player-owned houses, including Buy Now.
+TFS confirms bids, holds funds and settles purchases for online and offline characters.
 
-The dispatcher is a delivery mechanism, not the financial authority. TFS saves bank reservations, purchase capture,
-house ownership and the immutable native receipt together. Runtime ownership follows the confirmed receipt.
-An unconfirmed purchase blocks `saveHouseInfo()` from overwriting SQL with stale runtime ownership. Restarting after
-a commit loads the committed house owner normally. No public talkaction or arbitrary SQL executor is introduced.
+This guide covers the `read_write` setup. Install the matching binary changes and database schema, hand off
+the market from TFS commands to LAAC, then enable and validate the bridge and application settings.
 
 ## Prerequisites and scope
 
-- TFS 1.4.2, Nekiro 1.5 downgrade / inspected EK variant, or TFS 1.6, with the matching bank patch `002` applied.
+- Use the matching source baseline for TFS 1.4.2, Nekiro 1.5 downgrade, the inspected EK variant, or TFS 1.6.
 - A single engine owns the database, `allowClones=false`, all financial tables and `players`/`houses` use InnoDB.
 - Full bridge SQL/Lua installation from the [profile guide](../../nekiro-1.5-8.6/README.md).
 - Native house handlers cover all four baselines. LAAC currently supplies only the Nekiro house reader/bridge
@@ -21,45 +20,69 @@ a commit loads the committed house owner normally. No public talkaction or arbit
 ## 1. Apply native patches and build
 
 Choose `forgottenserver-1.4.2`, `forgottenserver-1.6`, `nekiro-1.5-8.6` or `nekiro-1.5-8.6-ek` for the actual source.
-From the engine source root (the example selects EK; substitute the directory in both paths):
+Apply `002-durable-engine-operations.diff` for bank escrow, `003-house-auctions.diff` for primary auctions,
+then `004-house-sales.diff` for player sales. If you also use the guild runtime, apply the matching
+`001-guild-runtime-refresh.diff` first and follow the [guild runtime prerequisites](../../README.md#guild-runtime-installation).
+
+Run these commands from the engine source root. The example uses EK. For another variant, change the patch directory.
+Apply the guild runtime patch first when the installation uses runtime guild operations.
 
 ```bash
 git status --short
-bank_patch=/path/to/laacApp/integrations/tfs/patches/nekiro-1.5-8.6-ek/002-durable-engine-operations.diff
-house_patch=/path/to/laacApp/integrations/tfs/patches/nekiro-1.5-8.6-ek/003-house-auctions.diff
+patch_dir=/path/to/laacApp/integrations/tfs/patches/nekiro-1.5-8.6-ek
+
+# Run these two commands for a guild runtime installation.
+git apply --check "$patch_dir/001-guild-runtime-refresh.diff"
+git apply "$patch_dir/001-guild-runtime-refresh.diff"
+
+bank_patch="$patch_dir/002-durable-engine-operations.diff"
+house_patch="$patch_dir/003-house-auctions.diff"
+sale_patch="$patch_dir/004-house-sales.diff"
 git apply --check "$bank_patch"
 git apply "$bank_patch"
 git apply --check "$house_patch"
 git apply "$house_patch"
+git apply --check "$sale_patch"
+git apply "$sale_patch"
 cmake -S . -B build-laac
 cmake --build build-laac --parallel 2
 ```
 
-All required C++ is embedded in the diffs; no maintainer templates/generators are installed.
-The house diff also updates `src/operationlua.inc`: its transport ceiling is 32 fields, while each house handler
-requires exactly its 17 named fields. Keep this adapter change with the native house handlers when building;
-the original bank adapter's 16-field limit cannot carry a house request.
-Deploy the built binary using the server's normal procedure. Patch application alone does not change a running binary.
+The diffs contain all required C++ changes. Deploy the built binary using the server's normal procedure.
 
 ## 2. Install financial SQL
 
 Copy the following repository files into `data/laac-bridge/sql/` on the game host:
 
 - `integrations/tfs/patches/engine-operations/001_engine_operations.sql`;
-- `integrations/tfs/patches/house-auctions/001_house_auctions.sql`.
+- `integrations/tfs/patches/house-auctions/001_house_auctions.sql`;
+- `integrations/tfs/patches/house-auctions/002_house_ownership.sql`.
 
-Install both into the **game** database (in addition to the complete bridge sequence):
+Install them in order into the **game** database (in addition to the complete bridge sequence):
 
 ```bash
 cd data/laac-bridge/sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 001_engine_operations.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 001_house_auctions.sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 002_house_ownership.sql
 ```
 
-Both installers preserve records on repetition. The TFS DB principal needs SELECT/INSERT/UPDATE on
+The installers preserve records on repetition. The TFS DB principal needs SELECT/INSERT/UPDATE on
 `engine_operations`, `engine_bank_reservations`, `engine_house_claims`, `engine_house_owners`, and its normal player,
-account and house access. LAAC does not directly mutate these financial tables. Its house reader may SELECT
-`engine_house_owners` to publish acquisition evidence. Keep installer privileges separate from runtime credentials.
+account and house access. The ownership installer defines triggers on `houses` and `engine_house_owners`.
+Keep its trigger definer and privileges available to record ownership events and bind purchase evidence during
+native saves. Grant LAAC SELECT on `engine_house_owners` and `engine_house_ownership_events` so it can publish
+source revisions and acquisition evidence. Keep installer privileges separate from runtime credentials.
+
+For guild leadership in Nekiro runtime mode, grant the TFS principal SELECT on `engine_house_ownership_events`
+and SELECT/INSERT/UPDATE on `engine_house_representative_transfers`. Install the current guild runtime SQL and
+Lua from the profile guide. The engine reads the committed transfer evidence before refreshing the house in memory.
+Grant the LAAC game database principal SELECT on `engine_house_representative_transfers` to refresh the affected
+houses and display representative changes in ownership history.
+For player sales, grant both readers SELECT on `engine_house_market_holds`. The TFS runtime needs its native
+write permissions on `players`, `houses`, `house_lists`, `tile_store` and the recipient storage table
+(`player_depotlockeritems` on Nekiro and `player_inboxitems` on 1.4.2 and 1.6). These tables participate in the
+same InnoDB transaction. Guild deletion and ownership triggers write the quarantine journal under their definer.
 
 ## 3. Disable competing native market writers
 
@@ -81,15 +104,14 @@ system before handing the market over; LAAC does not clear native bids or refund
 
 ### Rent handoff for this stage
 
-Keep native `houseRentPeriod` and `Houses::payHouses()` enabled. LAAC does **not** bill rent, enforce arrears or
-repossess houses in this stage. The purchase persists its initial paid-until value according to the native period;
+Keep native `houseRentPeriod` and `Houses::payHouses()` enabled so TFS continues handling rent, arrears and
+repossession. A primary purchase persists its initial paid-until value according to the native period;
 the native owner/rent behavior remains authoritative afterwards. Free houses under LAAC bidding have owner zero,
 so native rent must not be made into a second auction system. If native rent/custom code later ends ownership,
 the next sync reflects that source state; an old LAAC sale receipt is not authority to restore ownership.
 
-Do not add a LAAC rent cron or disable native rent on the assumption that this extension implements billing.
-The later rent milestone supplies the replacement. Player resale and guild-house succession/dissolution belong to
-the following house lifecycle stage, not this primary-market installer.
+Guild succession, dissolution and market holds follow the
+[guild lifecycle rules](../../../../docs/guild-leadership-and-deletion.md#guild-houses-and-dissolution).
 
 ## 4. Lua, activation and validation
 
@@ -103,18 +125,22 @@ house_market_exclusive = true,
 ```
 
 `house_market_exclusive` is the operator's explicit acknowledgement that competing market writers above are off.
-When false, new reserves and purchases are not advertised; refunds remain available. Missing native handlers or
-nontransactional/missing financial tables advertise no house capabilities at all. Never disable the bridge or
-refund handler while reservations are outstanding.
+When false, the bridge advertises only refunds. Primary auction operations require the primary native handlers
+and transactional storage. Resale operations also require the matching resale handlers and storage. Keep the
+bridge and refund handler running while reservations are outstanding.
 
 In LAAC, select `GAME_HOUSES_MODE=read_write`, adapt the JSON price list and requirement/limit settings, refresh the
-configuration cache, run normal application migrations and permission seeding, and keep Scheduler running.
-System Status → Houses → **Check house auction runtime** must confirm all three capabilities on a fresh heartbeat.
-Use the existing round-trip bridge test separately: ping success alone does not prove house prerequisites.
+configuration cache and run application migrations and permission seeding. Keep Scheduler and the queue worker
+running for reconciliation and email delivery.
+In System Status → Features → Houses, **Check house auction runtime** reports whether the bridge advertises
+primary auction and player sale operations on a fresh heartbeat. Check the running binary, source schema and Lua
+when the primary check passes and player sales are unavailable. Validate settlement with the scenarios below. Use the
+round-trip bridge test to verify delivery separately.
 
 ## 5. Acceptance, observation and recovery
 
-Run the [house auction scenarios](../../../../docs/functional-testing.md#primary-house-auctions).
+Run the [primary auction scenarios](../../../../docs/functional-testing.md#primary-house-auctions) and the
+[player sale and guild house scenarios](../../../../docs/functional-testing.md#player-house-sales-and-guild-houses).
 In particular test an online and an offline bidder, own-bid increases, outbid refunds and a completed acquisition.
 Money stays in escrow until a source-confirmed release/capture. `game:houses:process-auctions` can reconcile manually;
 Scheduler calls it every minute even if public pages/new bidding are disabled.
@@ -143,14 +169,27 @@ boundaries. They do not replace a full build and live acceptance on the operator
 
 ## Why the extension is needed on these baselines
 
-All four engines already expose `House:setOwnerGuid` and implement native runtime ownership and rent. The patch
-reuses `House::setOwner` rather than replacing that logic. Their native buy-house scripts debit money and change
+All four engines already expose `House:setOwnerGuid` and implement native runtime ownership and rent. The extension
+uses `House::setOwner` when applying confirmed ownership in memory. Their native buy-house scripts debit money and change
 ownership as separate operations; neither the scripts nor the `highest_bidder` schema provide durable request
 receipts, auction escrow/increases/refunds or an atomic bank/ownership/receipt commit. The bank patch `002` supplies
 generic escrow but does not include house validation or ownership in its capture transaction. `003` adds that
-coordination and protects ambiguous commits against stale map saves. It is not required for ordinary native
-house purchases or read-only LAAC catalogs.
+coordination and protects ambiguous commits against stale map saves. `004` extends settlement to occupied houses
+by committing buyer and seller balances, ownership, outgoing items and the source receipt together, then applying
+the confirmed result in memory.
 
 The 1.4.2 and 1.6 inspected schemas retain character GUID ownership, the same auction columns and premium expiry.
 TFS 1.6 uses namespaced configuration access and no `asLowerCaseString` helper; its diff adapts those APIs.
 None of these compatibility statements applies automatically to custom forks or TFS 1.8 guild-owned houses.
+
+### Native operations and transport
+
+The bridge delivers requests through `Game.executeOperation` and reads native receipts through
+`Game.getOperationResult`. Primary auctions use `house.reserve.v1`, `house.release.v1` and `house.purchase.v1`.
+Player sales add `house.sale.reserve.v1` and `house.sale.settle.v1`. TFS owns financial settlement. During an
+uncertain purchase, the runtime guards against stale saves. After a restart it loads the committed state from
+the game database.
+
+The `003` patch updates `src/operationlua.inc` to accept up to 32 named fields, up from 16 in the bank adapter.
+Primary auction handlers require 17 fields and resale handlers require 26. Keep the adapter change with the
+native handlers when building.

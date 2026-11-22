@@ -16,6 +16,12 @@ use Throwable;
 /** @SuppressWarnings("PHPMD.StaticAccess") */
 final readonly class RecordGuildActivity
 {
+    /** @throws QueryException|JsonEncodingException|Throwable If the committed listing notice cannot be recorded. */
+    public function houseSale(GameGuild $guild, int $auctionId, string $houseName, string $event): void
+    {
+        $this->record($guild, $event.':'.$auctionId, $event, 'Guild leader', mb_substr($houseName, 0, 255));
+    }
+
     /**
      * Coalesce changed recruitment fields into one public notice; descriptions and avatars stay silent.
      *

@@ -77,6 +77,24 @@ class HouseCatalogTest extends TestCase
         $this->assertSame(40, GameHouse::query()->sole()->size);
     }
 
+    public function test_older_ownership_observation_cannot_restore_the_previous_owner(): void
+    {
+        $this->driver->snapshot = new HouseSnapshotData([
+            $this->house(['owner_id' => '12', 'ownership_revision' => '17', 'acquisition_price' => 300]),
+        ]);
+        $this->artisan('game:sync:houses')->assertSuccessful();
+        $this->driver->snapshot = new HouseSnapshotData([
+            $this->house(['owner_id' => '8', 'ownership_revision' => '16', 'acquisition_price' => 100]),
+        ]);
+        $this->artisan('game:sync:houses')->assertSuccessful();
+
+        $house = GameHouse::query()->sole();
+        $this->assertSame('12', $house->owner_id);
+        $this->assertSame('17', $house->ownership_revision);
+        $this->assertSame(300, $house->acquisition_price);
+        $this->assertNull($house->source_missing_at);
+    }
+
     public function test_complete_empty_snapshot_marks_missing_and_reappearance_restores_same_local_row(): void
     {
         $this->artisan('game:sync:houses')->assertSuccessful();
@@ -294,11 +312,14 @@ class HouseCatalogTest extends TestCase
         $this->assertCount(1, $ownership->getAccountHouses($user));
         $this->assertCount(0, $ownership->getAccountHouses(User::factory()->create()));
         $this->actingAs($user);
-        Livewire::test(AccountHouses::class)->assertSee('Harbour View');
+        $ownerUrl = public_route('characters.show', ['characterName' => 'House Owner']);
+        Livewire::test(AccountHouses::class)
+            ->assertSeeHtmlInOrder(['Harbour View', 'href="'.$ownerUrl.'">House Owner</a>)']);
         $character->forceFill(['public_visible' => false])->save();
         $this->assertNull($ownership->getPublicOwner($house));
         $this->get('/houses/'.$house->id)->assertOk()->assertDontSee('House Owner');
         $this->assertCount(1, $ownership->getAccountHouses($user));
+        Livewire::test(AccountHouses::class)->assertSee('(House Owner)')->assertDontSee($ownerUrl);
         $user->gameAccountLinks()->update(['status' => 'disabled']);
         $this->assertCount(0, $ownership->getAccountHouses($user));
     }

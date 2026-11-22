@@ -79,6 +79,7 @@
         "analyse": "phpstan analyse",
         "mess": "@php -d error_reporting=8191 vendor/bin/phpmd app,packages/laac/example-game-driver/src,packages/laac/tfs-game-driver/src text phpmd.xml",
         "test": [
+            "Composer\\Config::disableProcessTimeout",
             "@php artisan config:clear --ansi @no_additional_args",
             "@php artisan test"
         ],

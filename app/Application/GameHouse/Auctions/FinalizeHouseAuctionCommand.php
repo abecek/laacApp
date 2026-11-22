@@ -6,9 +6,12 @@ namespace App\Application\GameHouse\Auctions;
 
 use App\Application\GameBridge\Contracts\GameBridgeExpiryConsumerInterface;
 use App\Application\GameBridge\Contracts\GameBridgeResultConsumerInterface;
+use App\Application\GameHouse\SynchronizeHouses;
+use App\Domain\GameDriver\GameSyncStatus;
 use App\Domain\GameHouse\HouseAuctionException;
 use App\Domain\GameHouse\HouseBidPolicy;
 use App\Models\GameBridge\GameBridgeOperation;
+use App\Models\GameHouse\GameHouse;
 use App\Models\GameHouse\HouseAuction;
 use App\Models\GameHouse\HouseAuctionAction;
 use App\Models\GameHouse\HouseAuctionHold;
@@ -32,12 +35,16 @@ final readonly class FinalizeHouseAuctionCommand implements
         private DatabaseManager $database,
         private HouseBidPolicy $bids,
         private RecordHouseOutbidMail $outbidMail,
+        private SynchronizeHouses $synchronize,
+        private FinalizeHouseSaleEffects $sales,
+        private AssertHouseAuctionReceipt $evidence,
     ) {}
 
     /** Source handlers consult durable native receipts before refusing any unexecuted expired envelope. */
     public function canDeliverExpired(GameBridgeOperation $operation): bool
     {
-        return in_array($operation->operation, ['house.reserve.v1', 'house.release.v1', 'house.purchase.v1'], true);
+        return in_array($operation->operation, ['house.reserve.v1', 'house.release.v1', 'house.purchase.v1',
+            'house.sale.reserve.v1', 'house.sale.settle.v1'], true);
     }
 
     /**
@@ -51,10 +58,12 @@ final readonly class FinalizeHouseAuctionCommand implements
      */
     public function consume(GameBridgeOperation $operation): void
     {
-        $this->database->connection('app')->transaction(function () use ($operation): void {
-            $action = HouseAuctionAction::query()
-                ->where('bridge_operation_id', $operation->id)
-                ->firstOrFail();
+        $action = HouseAuctionAction::query()->where('bridge_operation_id', $operation->id)->firstOrFail();
+        if (in_array($action->kind, ['purchase', 'buy_now'], true)
+            && $action->state === 'pending' && $operation->state === 'applied') {
+            $this->confirmOwnershipProjection($action);
+        }
+        $this->database->connection('app')->transaction(function () use ($operation, $action): void {
             $auction = HouseAuction::query()
                 ->lockForUpdate()
                 ->findOrFail($action->auction_id);
@@ -66,7 +75,7 @@ final readonly class FinalizeHouseAuctionCommand implements
                 ->lockForUpdate()
                 ->findOrFail($action->hold_id);
             if ($operation->state === 'applied') {
-                $this->assertReceipt($action, $hold, $operation);
+                $this->evidence->assert($action, $hold, $operation);
                 $this->applyConfirmation($auction, $hold, $action, $operation->result_payload ?? []);
             }
             if ($operation->state === 'rejected') {
@@ -81,52 +90,25 @@ final readonly class FinalizeHouseAuctionCommand implements
     }
 
     /**
-     * @throws HouseAuctionException If financial identity or confirmed values are missing or inconsistent.
-     * @throws JsonException If immutable purchase evidence is malformed.
+     * A confirmed historical purchase must leave the projection at the latest source ownership revision.
+     *
+     * @throws HouseAuctionException If a complete post-purchase source snapshot has not been published yet.
+     * @throws QueryException|ModelNotFoundException If the auction house cannot be read.
      */
-    private function assertReceipt(
-        HouseAuctionAction $action,
-        HouseAuctionHold $hold,
-        GameBridgeOperation $command,
-    ): void {
-        $data = $command->result_payload ?? [];
-        $this->assertEnvelopeEvidence($action, $hold, $command);
-        if (! is_string($data['recordedAt'] ?? null) || ! ctype_digit($data['recordedAt'])
-            || (int) $data['recordedAt'] > time() + 5) {
-            throw new HouseAuctionException('House operation evidence requires verification.');
+    private function confirmOwnershipProjection(HouseAuctionAction $action): void
+    {
+        $house = HouseAuction::query()->with('house')->findOrFail($action->auction_id)->house;
+        if ($house->ownership_revision === null && $action->expected_ownership_revision === null) {
+            return;
         }
-        $this->assertRecordedTime($action, $command, (int) $data['recordedAt']);
-        if ($action->kind === 'purchase') {
-            $payload = json_decode($command->payload, true, flags: JSON_THROW_ON_ERROR);
-            if (($data['houseId'] ?? null) !== $payload['houseId']
-                || ($data['ownerId'] ?? null) !== $hold->external_character_id) {
-                throw new HouseAuctionException('House ownership evidence requires verification.');
-            }
+        if ($this->synchronize->synchronize()->status !== GameSyncStatus::Completed) {
+            throw new HouseAuctionException('The game confirmed the purchase; ownership synchronization is pending.');
         }
-    }
-
-    /** @throws HouseAuctionException If a terminal reply belongs to a different financial obligation. */
-    private function assertEnvelopeEvidence(
-        HouseAuctionAction $action,
-        HouseAuctionHold $hold,
-        GameBridgeOperation $command,
-    ): void {
-        $data = $command->result_payload ?? [];
-        if ($command->result_code !== 'completed' || ($data['reservationId'] ?? null) !== $hold->reservation_id
-            || ($data['amount'] ?? null) !== (string) $action->amount) {
-            throw new HouseAuctionException('House operation evidence requires verification.');
-        }
-    }
-
-    /** @throws HouseAuctionException If source timestamps contradict the command's authorization window. */
-    private function assertRecordedTime(
-        HouseAuctionAction $action,
-        GameBridgeOperation $command,
-        int $timestamp,
-    ): void {
-        if ($timestamp < $command->created_at->timestamp - 5
-            || ($action->kind === 'reserve' && $timestamp > $command->expires_at)) {
-            throw new HouseAuctionException('House operation time requires verification.');
+        $house->refresh();
+        $expected = $action->expected_ownership_revision;
+        if ($expected !== null && $house->source_missing_at === null
+            && ($house->ownership_revision === null || strnatcmp($house->ownership_revision, $expected) <= 0)) {
+            throw new HouseAuctionException('The game confirmed the purchase; ownership synchronization is pending.');
         }
     }
 
@@ -168,10 +150,31 @@ final readonly class FinalizeHouseAuctionCommand implements
         }
         if ($action->kind === 'release') {
             $hold->update(['state' => 'released']);
+            $this->sales->recordRefund($auction, $hold);
         }
-        if ($action->kind === 'purchase') {
-            $hold->update(['state' => 'captured']);
-            $house = $auction->house;
+        if (in_array($action->kind, ['purchase', 'buy_now'], true)) {
+            if ($auction->market === 'resale') {
+                $this->sales->recordSettlement($auction, $hold, (string) $data['sellerAccountId'], $action->amount);
+            }
+            $guildId = (string) ($data['guildId'] ?? '0');
+            $hold->update(['state' => 'captured', 'amount' => $action->amount,
+                'guild_external_id' => $guildId === '0' ? null : $guildId]);
+            $this->recordLegacyPurchase($auction, $hold);
+            $auction->update([
+                'state' => 'settled',
+                'leading_hold_id' => $hold->id,
+                'active_house_id' => null,
+                'finished_at' => now(),
+                'result_code' => 'purchased',
+            ]);
+        }
+    }
+
+    /** @throws QueryException If a source without ownership revisions cannot record its purchase projection. */
+    private function recordLegacyPurchase(HouseAuction $auction, HouseAuctionHold $hold): void
+    {
+        $house = GameHouse::query()->lockForUpdate()->findOrFail($auction->house_id);
+        if ($house->ownership_revision === null) {
             $house->update([
                 'owner_id' => $hold->external_character_id,
                 'owner_kind' => 'character',
@@ -180,12 +183,6 @@ final readonly class FinalizeHouseAuctionCommand implements
                 'first_purchase_price' => $house->first_purchase_price ?? $hold->amount,
                 'acquisition_price' => $hold->amount,
                 'observed_at' => now(),
-            ]);
-            $auction->update([
-                'state' => 'settled',
-                'active_house_id' => null,
-                'finished_at' => now(),
-                'result_code' => 'purchased',
             ]);
         }
     }
@@ -197,9 +194,9 @@ final readonly class FinalizeHouseAuctionCommand implements
         HouseAuctionAction $action,
         string $code,
     ): void {
-        if ($action->kind === 'reserve' && $hold->amount === 0) {
+        if (in_array($action->kind, ['reserve', 'buy_now'], true) && $hold->amount === 0) {
             $hold->update(['state' => 'rejected']);
-            if ($auction->leading_hold_id === null) {
+            if ($auction->market === 'primary' && $auction->leading_hold_id === null) {
                 $auction->update([
                     'state' => 'cancelled',
                     'active_house_id' => null,
@@ -209,7 +206,7 @@ final readonly class FinalizeHouseAuctionCommand implements
             }
         }
         if ($action->kind === 'purchase' && $code !== 'expired') {
-            $hold->update(['state' => 'refund_pending']);
+            $this->sales->recordFailedPurchase($auction);
             $auction->update(['state' => 'refunding', 'result_code' => $code]);
         }
         if ($action->kind === 'release' && $code !== 'expired') {

@@ -12,15 +12,17 @@ diff --git a/src/engineoperations.h b/src/engineoperations.h
 diff --git a/src/operationruntime.inc b/src/operationruntime.inc
 --- a/src/operationruntime.inc
 +++ b/src/operationruntime.inc
-@@ -3,6 +3,7 @@
+@@ -3,7 +3,9 @@
  #include "operationpolicy.h"
  #include "configmanager.h"
  #include "game.h"
 +#include "house.h"
  #include <ctime>
++#include <vector>
  
  extern Game g_game;
-@@ -17,6 +18,8 @@
+ 
+@@ -17,6 +19,8 @@
      Result result;
  };
  
@@ -29,7 +31,7 @@ diff --git a/src/operationruntime.inc b/src/operationruntime.inc
  bool isTransactionalStorage(Database& database)
  {
      const auto storage = database.storeQuery(
-@@ -74,7 +77,7 @@
+@@ -74,7 +78,7 @@
          // A receipt proves the earlier save committed. Reveal deferred credit without restoring an old balance.
          committed(entry.second);
      }
@@ -38,7 +40,7 @@ diff --git a/src/operationruntime.inc b/src/operationruntime.inc
  }
  
  bool isCloningEnabled()
-@@ -135,6 +138,9 @@
+@@ -135,6 +139,9 @@
  {
      const auto pending = player->pendingEngineOperation;
      if (IOLoginData::savePlayer(player)) {
@@ -48,7 +50,7 @@ diff --git a/src/operationruntime.inc b/src/operationruntime.inc
          return pending->result;
      }
      // Never restore the projected balance here: COMMIT may already have succeeded.
-@@ -177,12 +183,17 @@
+@@ -177,12 +184,17 @@
      bool (*persist)(Player*, const Pending&, Database&);
  };
  
@@ -66,7 +68,17 @@ diff --git a/src/operationruntime.inc b/src/operationruntime.inc
      };
      return registry;
  }
-@@ -274,6 +285,9 @@
+@@ -191,6 +203,9 @@
+ 
+ Result execute(const Request& request)
+ {
++    if (request.operation == "house.representative.refresh.v1") {
++        return refreshHouseRepresentatives(request);
++    }
+     const auto handler = handlers().find(request.operation);
+     if (handler == handlers().end()) {
+         return {"error", "unsupported_operation", {}};
+@@ -274,6 +289,9 @@
      if (!preparation.commit()) {
          return {"error", "database_unavailable", {}};
      }
@@ -76,7 +88,7 @@ diff --git a/src/operationruntime.inc b/src/operationruntime.inc
      player->setBankBalance(pending->after);
      player->pendingEngineOperation = pending;
      return savePending(player);
-@@ -341,8 +355,20 @@
+@@ -341,8 +359,20 @@
          "," + database.escapeString(pack(pending->result.data)) + "," + std::to_string(time(nullptr)) + ")");
  }
  
@@ -119,11 +131,25 @@ diff --git a/src/iomapserialize.cpp b/src/iomapserialize.cpp
  	Database& db = Database::getInstance();
  
  	DBTransaction transaction;
+@@ -313,8 +318,12 @@
+ 
+ 	for (const auto& it : g_game.map.houses.getHouses()) {
+ 		House* house = it.second;
+-		DBResult_ptr result = db.storeQuery(fmt::format("SELECT `id` FROM `houses` WHERE `id` = {:d}", house->getId()));
++		DBResult_ptr result = db.storeQuery(fmt::format("SELECT `owner` FROM `houses` WHERE `id` = {:d} FOR UPDATE", house->getId()));
+ 		if (result) {
++			// A committed source owner must survive a delayed or failed memory refresh.
++			if (result->getNumber<uint32_t>("owner") != house->getOwner()) {
++				return false;
++			}
+ 			db.executeQuery(fmt::format("UPDATE `houses` SET `owner` = {:d}, `paid` = {:d}, `warnings` = {:d}, `name` = {:s}, `town_id` = {:d}, `rent` = {:d}, `size` = {:d}, `beds` = {:d} WHERE `id` = {:d}", house->getOwner(), house->getPaidUntil(), house->getPayRentWarnings(), db.escapeString(house->getName()), house->getTownId(), house->getRent(), house->getTiles().size(), house->getBedCount(), house->getId()));
+ 		} else {
+ 			db.executeQuery(fmt::format("INSERT INTO `houses` (`id`, `owner`, `paid`, `warnings`, `name`, `town_id`, `rent`, `size`, `beds`) VALUES ({:d}, {:d}, {:d}, {:d}, {:s}, {:d}, {:d}, {:d}, {:d})", house->getId(), house->getOwner(), house->getPaidUntil(), house->getPayRentWarnings(), db.escapeString(house->getName()), house->getTownId(), house->getRent(), house->getTiles().size(), house->getBedCount()));
 diff --git a/src/houseoperations.inc b/src/houseoperations.inc
 new file mode 100644
 --- /dev/null
 +++ b/src/houseoperations.inc
-@@ -0,0 +1,296 @@
+@@ -0,0 +1,352 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// Included inside EngineOperations' private namespace, after Handler and the bank handlers.
 +std::map<uint32_t, std::shared_ptr<Pending>> pendingHousePurchases;
@@ -364,6 +390,14 @@ new file mode 100644
 +            ",last_operation_id=" + operationId + ",updated_at=" + now + " WHERE id=" + id);
 +    }
 +    if (pending.request.operation == "house.purchase.v1") {
++        if (field(fields, "houseKind") == "guild_house") {
++            // Guild dissolution holds this same source row until its house check has committed.
++            const auto guild = database.storeQuery("SELECT ownerid FROM guilds WHERE id=" +
++                field(fields, "guildId") + " FOR UPDATE");
++            if (!guild || guild->getNumber<uint32_t>("ownerid") != player->getGUID()) {
++                return false;
++            }
++        }
 +        if (checkHouse(player, pending, database).state != "applied") {
 +            return false;
 +        }
@@ -420,6 +454,54 @@ new file mode 100644
 +    }
 +    return true;
 +}
++
++Result refreshHouseRepresentatives(const Request& request)
++{
++    uint64_t expected = 0;
++    if (request.id.size() != 26 || !isIdentifier(request.id) || request.payload.size() != 1 ||
++        !parseUnsigned(field(request.payload, "houseCount"), UINT32_MAX, expected) || expected == 0) {
++        return {"error", "invalid_payload", {}};
++    }
++
++    auto& database = Database::getInstance();
++    const auto rows = database.storeQuery("SELECT t.house_id,t.previous_owner,t.new_owner,t.ownership_revision,"
++        "h.owner,p.account_id,p.name,(SELECT MAX(j.revision) FROM engine_house_ownership_events j "
++        "WHERE j.house_id=t.house_id) AS current_revision FROM engine_house_representative_transfers t "
++        "LEFT JOIN houses h ON h.id=t.house_id LEFT JOIN players p ON p.id=t.new_owner "
++        "WHERE t.command_id=" + database.escapeString(request.id) + " ORDER BY t.house_id");
++    if (!rows) {
++        return {"error", "representative_evidence_unavailable", {}};
++    }
++
++    struct Refresh {
++        House* house;
++        uint32_t owner;
++        uint32_t account;
++        std::string name;
++    };
++    std::vector<Refresh> changes;
++    do {
++        const auto house = g_game.map.houses.getHouse(rows->getNumber<uint32_t>("house_id"));
++        const auto owner = rows->getNumber<uint32_t>("new_owner");
++        const auto previous = rows->getNumber<uint32_t>("previous_owner");
++        const auto account = rows->getNumber<uint32_t>("account_id");
++        const auto name = rows->getString("name");
++        const auto revision = rows->getString("ownership_revision");
++        if (!house || owner == 0 || account == 0 || name.empty() || revision.empty() ||
++            revision != rows->getString("current_revision") || rows->getNumber<uint32_t>("owner") != owner ||
++            (house->getOwner() != previous && house->getOwner() != owner)) {
++            return {"error", "representative_source_changed", {}};
++        }
++        changes.push_back({house, owner, account, name});
++    } while (rows->next());
++    if (changes.size() != expected) {
++        return {"error", "representative_evidence_mismatch", {}};
++    }
++    for (const auto& change : changes) {
++        change.house->setOwnerRepresentative(change.owner, change.account, change.name);
++    }
++    return {"applied", "completed", {}};
++}
 diff --git a/src/operationlua.inc b/src/operationlua.inc
 --- a/src/operationlua.inc
 +++ b/src/operationlua.inc
@@ -442,3 +524,32 @@ diff --git a/src/operationlua.inc b/src/operationlua.inc
              lua_pop(state, 2);
              return pushOperationResult(state, {"error", "invalid_payload", {}});
          }
+diff --git a/src/house.h b/src/house.h
+--- a/src/house.h
++++ b/src/house.h
+@@ -162,6 +162,7 @@
+ 		}
+ 
+ 		void setOwner(uint32_t guid, bool updateDatabase = true, Player* player = nullptr);
++		void setOwnerRepresentative(uint32_t guid, uint32_t account, const std::string& name);
+ 		uint32_t getOwner() const {
+ 			return owner;
+ 		}
+diff --git a/src/house.cpp b/src/house.cpp
+--- a/src/house.cpp
++++ b/src/house.cpp
+@@ -117,6 +117,14 @@
+ 	updateDoorDescription();
+ }
+ 
++void House::setOwnerRepresentative(uint32_t guid, uint32_t account, const std::string& name)
++{
++	owner = guid;
++	ownerAccountId = account;
++	ownerName = name;
++	updateDoorDescription();
++}
++
+ void House::updateDoorDescription() const
+ {
+ 	const int32_t housePrice = g_config.getNumber(ConfigManager::HOUSE_PRICE);

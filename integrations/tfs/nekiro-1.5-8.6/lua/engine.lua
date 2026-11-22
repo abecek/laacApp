@@ -26,6 +26,16 @@ function Engine.getOperationResult(requestId)
     return Game.getOperationResult(requestId)
 end
 
+function Engine.isHouseRepresentativeRuntimeAvailable()
+    local probe = Engine.executeOperation('laac_house_representative_probe', 'house.representative.refresh.v1', {})
+    return type(probe) == 'table' and probe.state == 'error' and probe.code == 'invalid_payload'
+end
+
+function Engine.refreshHouseRepresentatives(commandId, houseCount)
+    local receipt = Engine.executeOperation(commandId, 'house.representative.refresh.v1', { houseCount = houseCount })
+    return type(receipt) == 'table' and receipt.state == 'applied' and receipt.code == 'completed'
+end
+
 -- A deliberately invalid, empty request probes handler registration before any DB/player mutation is possible.
 function Engine.isHouseAuctionAvailable()
     if not Engine.isDurableOperationAvailable() then
@@ -34,6 +44,17 @@ function Engine.isHouseAuctionAvailable()
 
     for _, operation in ipairs({ 'house.reserve.v1', 'house.release.v1', 'house.purchase.v1' }) do
         local result = Engine.executeOperation('laac_house_capability_probe', operation, {})
+        if type(result) ~= 'table' or result.state ~= 'error' or result.code ~= 'invalid_payload' then
+            return false
+        end
+    end
+
+    return true
+end
+
+function Engine.isHouseSaleAvailable()
+    for _, operation in ipairs({ 'house.sale.reserve.v1', 'house.sale.settle.v1' }) do
+        local result = Engine.executeOperation('laac_house_sale_probe', operation, {})
         if type(result) ~= 'table' or result.state ~= 'error' or result.code ~= 'invalid_payload' then
             return false
         end
@@ -124,6 +145,25 @@ end
 function Engine.teleportToTemple(player)
     local town = player:getTown()
     return town and player:teleportTo(town:getTemplePosition()) or false
+end
+
+-- Ask the current house tile to apply the same invitation check as ordinary movement.
+function Engine.getUninvitedHouseExit(player)
+    local tile = player:getTile()
+    local house = tile and tile:getHouse()
+    if house and type(RETURNVALUE_PLAYERISNOTINVITED) == 'number'
+        and tile:queryAdd(player) == RETURNVALUE_PLAYERISNOTINVITED then
+        return house:getId(), house:getExitPosition()
+    end
+end
+
+function Engine.teleportOutOfHouse(player, exitPosition)
+    local exitTile = exitPosition and Tile(exitPosition)
+    if exitTile and not exitTile:getHouse() and player:teleportTo(exitPosition) then
+        return true
+    end
+
+    return Engine.teleportToTemple(player)
 end
 
 function Engine.savePlayer(player)

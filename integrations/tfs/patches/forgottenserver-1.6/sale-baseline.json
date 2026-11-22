@@ -1,0 +1,32 @@
+{
+  "variant": "forgottenserver-1.6",
+  "requires": "003-house-auctions.diff",
+  "source_sha256": {
+    "src/engineoperations.h": "ea530d4531619108fee7ce99d6dd74cb8696d6d8b6fb792039d380208152e55c",
+    "src/game.cpp": "711d8828f5a0294b9c068781eacef562571483d4c2c7b6f18c7a389429888e78",
+    "src/house.cpp": "d2e5d11cfa7fd2f588c38df4827aca8d8bca975834081565b16e428de6524362",
+    "src/house.h": "8eb4765adc8679410b910e7e5133d00eba8e2ff589ea82a005c4dde2306af83e",
+    "src/houseoperations.inc": "fe54db0d8e5ddecaaeec4239d3c5f7ed07d0fe0992cc779108720ba041a8945a",
+    "src/iologindata.cpp": "e4a1d53719de17e33c21b838f92fc36970220bbe1d92c73f067d0fc76dbad610",
+    "src/iologindata.h": "858300c7a888556a14092e7cfd7f353087b9be24b2268bff1a465a5016356d3a",
+    "src/iomapserialize.cpp": "481bea2c8913f4b65b80b6e77dfb8df45813c3e8dc84c324b1746edf8bb7236c",
+    "src/iomapserialize.h": "241f9147238c4861b4667bec7c6a264684fec72440250a7b46278d1de064a713",
+    "src/operationruntime.inc": "284a30e20fa1dbe8c4a56005ee5092be2413ee839a43c472269341376e58f0ce",
+    "src/player.h": "745ed986a043cab86bd90ff5792726a7e3e4744eedea7a7f566821319082390d"
+  },
+  "artifact_sha256": {
+    "src/engineoperations.h": "bfdb3af4a7d41c7d2f924f222510c7fe8859149e2a34e5ab769ebfb2ea6f1644",
+    "src/game.cpp": "036b200a34f947f7616e649a5439ac813021424ca9ec9c2166e819581deefc94",
+    "src/house.cpp": "31b78847aae034ad123dc85a6dd862b40626001a1ec96ac71448bbc8d1217655",
+    "src/house.h": "ab33f5666a9790724d943ef4e8ec7adeab6353adf120573cf6050dd021b6f322",
+    "src/houseoperations.inc": "10996117f7aeb7daf3299ff865c019188c8094acbd5790037566e469d4157985",
+    "src/housesaleoperations.inc": "6357ec714a434fa6b143ced2f59297cb8ae0dddc153f9221e2ee55749a55007f",
+    "src/iologindata.cpp": "2ad7855820af1777934396c48e26a6b4d9b02413563fba112aa5609a8cbae2d6",
+    "src/iologindata.h": "75daeb10486ac2db9d8a28c33039727ff2faab78ec94e4cecb89a9e2fc31ad65",
+    "src/iomapserialize.cpp": "7b4d0a3b37e015aa291b1d756136a5f3e153ba801c2d901d15be03d4517aef62",
+    "src/iomapserialize.h": "0f99f4eb8c8ac67b51902ee3084dfe5a2a46cf63fae4ae5c6de48f8e40a85c0f",
+    "src/operationruntime.inc": "f7e3c88a2a642a96d1c530f04765997cb50113c2bd8e80c8b2100b8101b708e2",
+    "src/player.h": "c9efc259bcc0784e3dc77692f3f4f0c58dbdcc653d620df0fe3fc6e491f1d285"
+  },
+  "patch_sha256": "2a6f74c18ce1eb7285604c491a897ff8ee8a27e7291d35f101a2ecc9884e97e2"
+}

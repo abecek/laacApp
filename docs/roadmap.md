@@ -234,20 +234,40 @@ house patch, financial SQL, Lua handler and exclusive market handoff. See the [i
 - Ship profile-specific, copy/replace/remove installation instructions for replacing competing native purchase,
   sale, startup-auction and rent paths. Document the supported rent handoff before enabling write mode.
 
-### 10.2.9 — Player House Sales & Guild House Lifecycle (planned)
+### 10.2.9 — Player House Sales & Guild House Lifecycle (implementation requires live acceptance)
 
-- Owner auctions with a seller-defined minimum and optional Buy Now. Allow seller cancellation/term changes only
-  before the first bid; later intervention requires admin authorization, a reason and safe refunds. Buy Now may
-  remain available after bidding and settles atomically with seller payment and other-bidder refunds.
-- Record both the first primary-market purchase price and the current owner's acquisition price; imported unknown
-  prices remain unknown. Use standard profile-specific TFS item relocation and access-list cleanup on sale,
-  with accurate seller warnings, rather than transferring house contents to the buyer.
-- Preserve guild ownership through succession/leadership changes without treating a representative change as a
-  sale or emptying the guild house. Handle guild dissolution and the house's return to market; see the
-  [guild-house TODO](guild-leadership-and-deletion.md#todo--guild-houses-when-a-guild-is-dissolved).
-- Block character deletion while ownership, selling or a highest-bid reservation prevents it. Reconcile external
-  ownership changes without overwriting TFS; invalidate stale sales and safely refund affected bids.
-- Add sale/bid/purchase/cancellation notifications, ownership history and permission-controlled admin intervention.
+- Player listings have a seller-defined minimum and optional Buy Now. Owners can edit or cancel before a
+  confirmed leading bid. A new listing uses a slot in the account and, where applicable, guild listing limits.
+  Guild sales require approval of the current revision. Buy Now closes at a confirmed bid at or above its price.
+- Settlement atomically records the buyer and seller balances, ownership and item relocation. Other bidders
+  receive confirmed refunds separately. LAAC records the primary purchase and current acquisition prices
+  when known. A completed sale clears access lists and moves goods to the seller's depot or inbox.
+- Leadership changes preserve guild ownership, contents and active sales. A guild with a house cannot dissolve
+  through LAAC. External deletion holds the house for operator review before it can return to market. See the
+  [guild-house dissolution rules](guild-leadership-and-deletion.md#guild-houses-and-dissolution).
+- Character deletion checks ownership in write mode, active listings and unresolved house reservations. Source
+  ownership changes invalidate stale sales and schedule confirmed refunds.
+- The admin panel provides ownership history and permission-controlled approval and cancellation. Email
+  and in-game notices follow publication and settlement, with configurable administrator approval alerts.
+
+### 10.2.9.1 — Admin Character Actions & Operation Journals (planned)
+
+- Let authorized admins issue character name strikes, suspend the linked LAAC account pending a confirmed
+  rename, and optionally disconnect the affected character. Investigate blocking game login for that character.
+- Add an authorized **Teleport to temple** action to the shared character menus for writable runtime integrations.
+- Standardize bridge command columns across admin journals. Add a house-specific operation journal, owner names
+  and owner-name search to the house administration views.
+- Let the current guild leader rename the guild, with a configurable cooldown per guild.
+
+See the [10.2.9.1 implementation TODO](milestone-10-2-9-1-plan.md).
+
+### 10.2.9.2 — Runtime Guild Creation (planned)
+
+- Let an eligible founder create a guild while logged in to TFS when guild runtime mode is enabled.
+- Create the guild, default ranks and founder membership atomically. Confirm the TFS memory refresh before
+  reporting success, and resume incomplete operations using the original bridge command.
+- Keep the offline founder requirement in legacy mode. See the
+  [10.2.9.2 implementation TODO](milestone-10-2-9-2-plan.md).
 
 ### 10.2.10 — House Rent, Eligibility & Repossession (planned)
 
@@ -263,6 +283,13 @@ house patch, financial SQL, Lua handler and exclusive market handoff. See the [i
   not confiscate houses. Apply the same rules to confirmed external bans in write mode.
 - Guild houses remain with the guild through succession; absence of an eligible successor requires admin
   intervention rather than automatic confiscation. Use standard TFS item handling when ownership actually ends.
+- [ ] Enforce temporary in-game access restrictions on houses under **Market hold**, including orphaned guild
+  houses. When TFS detects a new hold, move players already inside, including the owner, to the house exit,
+  with their town temple as a fallback. Route players logging in inside the house to the same destinations.
+- [ ] Load active holds at TFS startup and refresh the in-memory state when holds change in the source,
+  including changes made outside LAAC. Check the in-memory hold in the native house-entry path so movement
+  requires no database query. Allow entry for authorized in-game inspectors. Preserve ownership, contents
+  and access lists during the hold. Restore normal access rules after the operator releases it.
 - Add payment/recovery CTAs, notifications, billing history and admin diagnostics. Rescue eligibility ends at the
   auction deadline even during downtime; source-confirmed settlement and retry-safe money handling remain required.
 

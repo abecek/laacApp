@@ -89,9 +89,16 @@ Size filters accept optional inclusive minimum/maximum sqm bounds. Missing from 
 from the last successfully published TFS snapshot; its retained admin record is hidden from public listings.
 
 **Users → House Auctions** uses `game.houses.view` for the scoped auction grid, frozen terms, bidder reservations and
-financial operation journal. Cancellation requires `game.houses.auctions.manage`, a reason and no uncertain source
-command. It stops bids and schedules source-confirmed refunds; it never resets unknown money or declares an early
-refund. System Status → Houses includes an explicit capability check and an unsettled-work warning.
+financial operation journal. The row's **Actions** menu contains **View** and the available approval or
+cancellation actions. The house detail also exposes actions for its active auction.
+Guild sale approval requires `game.houses.sales.approve` and accepts an optional reason. Primary auction
+cancellation requires `game.houses.auctions.manage` and resale cancellation requires `game.houses.sales.manage`.
+Cancellation requires a reason and becomes available once pending source commands are resolved. It stops bids and
+schedules refunds.
+
+On the house detail page, **Ownership history** reads the source journal and **Market hold review** shows the
+operator steps for a held house. System Status → Features → Houses checks primary auction and player sale
+capabilities separately and shows an unsettled-work count.
 
 ## Game Account Bans
 

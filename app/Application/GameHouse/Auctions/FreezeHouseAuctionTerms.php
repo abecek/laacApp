@@ -21,12 +21,12 @@ final readonly class FreezeHouseAuctionTerms
      *
      * @throws InvalidArgumentException If pricing, area, configuration or multiplication is invalid.
      */
-    public function freeze(GameHouse $house): HouseAuctionTermsData
+    public function freeze(GameHouse $house, ?int $sellerMinimum = null): HouseAuctionTermsData
     {
         if ($house->size <= 0) {
             throw new InvalidArgumentException('House area must be positive before starting an auction.');
         }
-        $rate = $this->pricing->getRate($house->town_id);
+        $rate = $sellerMinimum === null ? $this->pricing->getRate($house->town_id) : 0;
         if ($rate > 0 && $house->size > intdiv(PHP_INT_MAX, $rate)) {
             throw new InvalidArgumentException('House auction price exceeds the supported gold amount.');
         }
@@ -34,8 +34,8 @@ final readonly class FreezeHouseAuctionTerms
 
         return new HouseAuctionTermsData(
             pricePerSqm: $rate,
-            minimumPrice: $house->size * $rate,
-            durationSeconds: $this->getIntegerConfigValue('duration_hours', 1, 8760) * 3600,
+            minimumPrice: $sellerMinimum ?? ($house->size * $rate),
+            durationSeconds: $this->getDurationSeconds($sellerMinimum),
             minimumLevel: $this->getIntegerConfigValue('minimum_level', 1, 100000),
             premiumRequired: $premium,
             bidIncrement: $this->getIntegerConfigValue('bid_increment', 1, 2147483647),
@@ -49,10 +49,18 @@ final readonly class FreezeHouseAuctionTerms
         );
     }
 
-    /** @throws InvalidArgumentException If an auction setting is not a bounded canonical integer. */
-    private function getIntegerConfigValue(string $key, int $minimum, int $maximum): int
+    /** @throws InvalidArgumentException If the selected market duration is outside the supported range. */
+    private function getDurationSeconds(?int $sellerMinimum): int
     {
-        $raw = $this->config->get('game-houses.auctions.'.$key);
+        $block = $sellerMinimum === null ? 'auctions' : 'sales';
+
+        return $this->getIntegerConfigValue('duration_hours', 1, 8760, $block) * 3600;
+    }
+
+    /** @throws InvalidArgumentException If an auction setting is not a bounded canonical integer. */
+    private function getIntegerConfigValue(string $key, int $minimum, int $maximum, string $block = 'auctions'): int
+    {
+        $raw = $this->config->get('game-houses.'.$block.'.'.$key);
         $value = (is_string($raw) || is_int($raw)) && preg_match('/^(0|[1-9][0-9]*)$/D', (string) $raw)
             ? filter_var($raw, FILTER_VALIDATE_INT, ['options' => ['min_range' => $minimum, 'max_range' => $maximum]])
             : false;

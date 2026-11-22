@@ -6,39 +6,53 @@ namespace Tests\Feature;
 
 use App\Application\GameBridge\ReconcileGameBridgeOperation;
 use App\Application\GameDriver\GameDriverRegistry;
+use App\Application\GameGuild\Data\GuildLifecycleSnapshotData;
 use App\Application\GameHouse\Auctions\AdvanceHouseAuctions;
 use App\Application\GameHouse\Auctions\CancelHouseAuction;
 use App\Application\GameHouse\Auctions\DeliverHouseOutbidMail;
+use App\Application\GameHouse\Auctions\FreezeHouseAuctionTerms;
 use App\Application\GameHouse\Auctions\HouseAuctionLabels;
 use App\Application\GameHouse\Auctions\HouseCharacterDeletionGuard;
 use App\Application\GameHouse\Auctions\ListAccountHouseBids;
+use App\Application\GameHouse\Auctions\ManageHouseSale;
 use App\Application\GameHouse\Auctions\PlaceHouseBid;
 use App\Application\GameHouse\Data\HouseSnapshotData;
 use App\Application\GameHouse\HouseQueries;
+use App\Application\GameHouse\Notifications\GuildHouseSaleApprovalNotification;
 use App\Application\GameHouse\Notifications\HouseOutbidNotification;
+use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameHouse\HouseAuctionException;
 use App\Filament\Resources\GameBridgeOperations\GameBridgeOperationResource;
 use App\Filament\Resources\GameBridgeOperations\Pages\ListGameBridgeOperations;
+use App\Filament\Resources\GameHouses\Pages\ViewGameHouse;
 use App\Filament\Resources\HouseAuctions\HouseAuctionResource;
 use App\Filament\Resources\HouseAuctions\Pages\ListHouseAuctions;
 use App\Filament\Resources\HouseAuctions\Pages\ViewHouseAuction;
 use App\Filament\Resources\HouseAuctions\RelationManagers\ActionsRelationManager;
 use App\Filament\Resources\HouseAuctions\RelationManagers\HoldsRelationManager;
+use App\Jobs\GameHouse\SendGuildHouseSaleApprovalMail;
 use App\Jobs\GameHouse\SendHouseOutbidMail;
 use App\Livewire\Public\GameHouse\AccountHouseBids;
+use App\Livewire\Public\GameHouse\AccountHouses;
 use App\Livewire\Public\GameHouse\HouseAuctionPanel;
 use App\Models\AdminUser;
+use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
 use App\Models\GameBridge\GameBridgeOperation;
 use App\Models\GameDriver\GameCharacter;
+use App\Models\GameGuild\GameGuild;
 use App\Models\GameHouse\GameHouse;
+use App\Models\GameHouse\GuildHouseSaleApprovalMail;
 use App\Models\GameHouse\HouseAuction;
 use App\Models\GameHouse\HouseAuctionAction;
 use App\Models\GameHouse\HouseAuctionHold;
 use App\Models\GameHouse\HouseOutbidMail;
 use App\Models\User;
+use Database\Seeders\AdminPermissionSeeder;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Tables\Columns\TextColumn;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -58,6 +72,8 @@ class HouseAuctionsTest extends TestCase
 
     private FakeGameBridgeTransport $bridge;
 
+    private FakeHouseDriver $driver;
+
     private GameHouse $house;
 
     protected function setUp(): void
@@ -66,10 +82,11 @@ class HouseAuctionsTest extends TestCase
         $this->withoutVite();
         config()->set(['game-driver.driver' => 'house-test', 'game-driver.profile' => 'test',
             'game-bridge.enabled' => true, 'game-houses.mode' => 'read_write',
-            'game-houses.auctions.bid_increment' => 100, 'game-houses.outbid_mail_enabled' => true]);
+            'game-houses.auctions.bid_increment' => 100, 'game-houses.outbid_mail_enabled' => true,
+            'game-houses.auctions.maximum_per_character' => 1, 'game-houses.auctions.maximum_per_account' => 2]);
         $this->bridge = new FakeGameBridgeTransport;
         $this->bridge->additionalOperations = ['house.reserve.v1', 'house.release.v1', 'house.purchase.v1'];
-        $driver = new FakeHouseDriver;
+        $driver = $this->driver = new FakeHouseDriver;
         $driver->bridge = $this->bridge;
         $driver->snapshot = new HouseSnapshotData([['external_id' => '42', 'name' => 'Auction House',
             'town_id' => '99', 'town_name' => 'Town', 'size' => 10, 'beds' => 1, 'rent' => 100,
@@ -97,6 +114,286 @@ class HouseAuctionsTest extends TestCase
         $this->assertNull($auction->pending_command_id);
     }
 
+    public function test_listing_uses_one_market_and_buy_now_reuses_the_confirmed_bid(): void
+    {
+        [$seller, $owner, $original] = $this->sellingHouse();
+        [$buyer, $bidder] = $this->bidder('200');
+        $sales = app(ManageHouseSale::class);
+        $auction = $sales->list($seller, $this->house->id, $owner->id, '10000', '16000', 'password', '');
+        $this->assertSame('resale', $auction->market);
+        $this->assertDatabaseCount('guild_house_sale_approval_mail', 0);
+        $this->assertSame('open', $auction->state);
+        $this->assertSame($auction->published_at->timestamp, $auction->started_at->timestamp);
+        $this->confirm($this->bid($buyer, $bidder, '12000'));
+        $leading = HouseAuctionHold::query()->sole();
+        $this->actingAs($buyer);
+        $panel = Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id])
+            ->assertSee('Bidder 100')
+            ->call('openSaleAction', 'buy')
+            ->set('characterId', (string) $bidder->id)
+            ->set('confirmed', true)
+            ->set('password', 'password')
+            ->call('confirmSaleAction')
+            ->assertHasNoErrors()
+            ->assertSee('Your purchase is awaiting game confirmation.');
+        $purchase = GameBridgeOperation::query()->where('operation', 'house.sale.settle.v1')->sole();
+        $this->assertSame('house.sale.settle.v1', $purchase->operation);
+        $payload = json_decode($purchase->payload, true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('12000', $payload['expectedHeld']);
+        $this->assertSame('16000', $payload['amount']);
+        $this->assertSame($leading->reservation_id, $payload['reservationId']);
+        $this->assertSame('1', $payload['buyNow']);
+
+        $this->driver->snapshot = new HouseSnapshotData([
+            [...$original, 'owner_id' => '200', 'ownership_revision' => '12', 'acquisition_price' => 16000],
+        ]);
+        $this->confirm($purchase);
+        $panel->call('refreshStatus')->assertSee('Your house purchase is complete.')
+            ->assertSee('Bidder 200')->assertSee('Occupied')->assertDontSee('Bidder 100')
+            ->assertDontSee('Place bid')->assertDontSee('Buy Now')->assertSee('List house for sale');
+        $this->assertSame('settled', $auction->refresh()->state);
+        $this->assertSame('captured', $leading->refresh()->state);
+        $this->assertSame(16000, $leading->amount);
+        $this->assertSame('200', $this->house->refresh()->owner_id);
+        $this->assertDatabaseCount('house_sale_mail', 2);
+    }
+
+    public function test_owner_cannot_buy_their_sale_and_expiration_preserves_ownership(): void
+    {
+        [$seller, $owner] = $this->sellingHouse();
+        [$buyer] = $this->bidder('200');
+        $auction = app(ManageHouseSale::class)->list($seller, $this->house->id, $owner->id,
+            '10000', '16000', 'password', '');
+        $url = '/houses/'.$this->house->id;
+        $this->actingAs($seller);
+        Livewire::test(AccountHouses::class)->assertSee('Sale in progress')->assertSee('Manage house sale');
+        $this->get($url)->assertOk()->assertSee('Edit house sale')
+            ->assertDontSee('Place bid')->assertDontSee('Buy Now')->assertDontSee('Your bid (gold)');
+        $this->actingAs($buyer)->get($url)->assertOk()->assertSeeInOrder(['Place bid', 'Buy Now']);
+        try {
+            $this->bid($seller, $owner, '15000');
+            $this->fail('Seller was able to bid from the selling TFS account.');
+        } catch (HouseAuctionException $exception) {
+            $this->assertSame('You cannot buy a house from your own game account.', $exception->getMessage());
+        }
+        $auction->update(['ends_at' => now()->subSecond()]);
+        app(AdvanceHouseAuctions::class)->run();
+        $this->assertSame('expired', $auction->refresh()->state);
+        $this->assertSame('100', $this->house->refresh()->owner_id);
+        $this->assertDatabaseCount('game_bridge_operations', 0);
+        $this->actingAs($seller);
+        Livewire::test(AccountHouses::class)->assertDontSee('Sale in progress');
+    }
+
+    public function test_read_mode_blocks_withdrawal_from_an_already_open_sale_dialog(): void
+    {
+        [$seller, $owner] = $this->sellingHouse();
+        $auction = app(ManageHouseSale::class)->list($seller, $this->house->id, $owner->id,
+            '10000', '16000', 'password', '');
+        $this->actingAs($seller);
+        $panel = Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id])
+            ->call('openSaleAction', 'cancel')
+            ->set('confirmed', true)
+            ->set('password', 'password');
+
+        config()->set('game-houses.mode', 'read');
+
+        $panel->call('confirmSaleAction')->assertHasErrors('sale')
+            ->assertDontSee('Cancel house sale')->assertDontSee('Edit house sale');
+        $this->assertSame('open', $auction->refresh()->state);
+        $this->assertDatabaseCount('game_bridge_operations', 0);
+    }
+
+    public function test_sale_reports_missing_runtime_and_keeps_the_error_visible_after_polling(): void
+    {
+        [$seller] = $this->sellingHouse();
+        $this->artisan('game:sync:houses')->assertSuccessful();
+        $this->bridge->additionalOperations = ['house.reserve.v1', 'house.release.v1', 'house.purchase.v1'];
+        $this->actingAs($seller);
+        $this->get('/houses/'.$this->house->id)->assertSeeInOrder(['Back', 'List house for sale']);
+
+        $message = 'The game server has not enabled player house sales.';
+        Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id])
+            ->call('openSaleAction', 'list')
+            ->assertSeeHtml('name="buy_now_price" wire:model="buyNowPrice" autocomplete="off"')
+            ->assertSeeHtml('name="username" autocomplete="username"')
+            ->assertSeeHtml('name="password" wire:model="password" autocomplete="current-password"')
+            ->set('minimumPrice', '10000')
+            ->set('confirmed', true)
+            ->set('password', 'password')
+            ->call('confirmSaleAction')
+            ->assertSet('saleFailure', $message)
+            ->assertSee($message)
+            ->call('refreshStatus')
+            ->assertSee($message);
+        $this->assertDatabaseCount('house_auctions', 0);
+    }
+
+    public function test_confirmed_bid_at_the_fixed_price_disables_buy_now(): void
+    {
+        [$seller, $owner] = $this->sellingHouse();
+        [$buyer, $bidder] = $this->bidder('200');
+        $auction = app(ManageHouseSale::class)->list($seller, $this->house->id, $owner->id,
+            '10000', '16000', 'password', '');
+        $this->confirm($this->bid($buyer, $bidder, '16000'));
+
+        $this->expectException(HouseAuctionException::class);
+        $this->expectExceptionMessage('Buy Now is unavailable');
+        app(PlaceHouseBid::class)->buyNow($buyer, $this->house->id, $bidder->id, $auction->listing_revision,
+            'password', '');
+    }
+
+    public function test_guild_sale_approval_records_notice_for_current_linked_members_once(): void
+    {
+        $this->seed(AdminPermissionSeeder::class);
+        Notification::fake();
+        $approver = $this->admin();
+        $delegatedApprover = $this->saleReviewAdmin(canApprove: true);
+        $revokedApprover = $this->saleReviewAdmin(canApprove: true);
+        $viewer = $this->saleReviewAdmin(canApprove: false);
+        $this->saleReviewAdmin(canApprove: true, canView: false);
+        AdminUser::factory()->disabled()->create()->roles()->attach($approver->roles()->sole());
+        [$seller, $owner, $guild] = $this->sellingGuildHouse();
+        $this->bidder('200');
+        [$successor] = $this->bidder('300');
+        HouseAuction::query()->create([
+            'house_id' => $this->house->id,
+            'market' => 'resale',
+            'state' => 'cancelled',
+            'terms' => [],
+            'listing_account_id' => $owner->external_account_id,
+            'seller_account_id' => $owner->external_account_id,
+            'seller_guild_id' => $guild->external_id,
+            'created_at' => now()->subHours(2),
+            'published_at' => now()->subMinute(),
+        ]);
+        $sales = app(ManageHouseSale::class);
+        $auction = $sales->list($seller, $this->house->id, $owner->id, '10000', '16000', 'password', '');
+        $this->assertSame('awaiting_approval', $auction->state);
+        $this->assertNull($auction->published_at);
+        $this->assertDatabaseCount('house_sale_mail', 0);
+        $this->assertGuildSaleApprovalMail($auction, $approver, $delegatedApprover, $revokedApprover);
+        $this->actingAs($viewer, 'admin');
+        Livewire::test(ViewGameHouse::class, ['record' => $this->house->id])
+            ->assertActionHidden('approveHouseSale')->assertActionHidden('cancelAuction');
+        $this->actingAs($approver, 'admin');
+        Livewire::test(ListHouseAuctions::class)
+            ->assertActionVisible(TestAction::make('approveHouseSale')->table($auction));
+        Livewire::test(ViewGameHouse::class, ['record' => $this->house->id])
+            ->callAction('approveHouseSale', arguments: ['auctionId' => $auction->id])
+            ->assertHasNoActionErrors()
+            ->assertActionHidden('approveHouseSale');
+        $this->assertSame('open', $auction->refresh()->state);
+        $this->assertDatabaseHas('house_auction_actions', [
+            'auction_id' => $auction->id,
+            'kind' => 'approve_listing',
+            'admin_id' => $approver->id,
+            'reason' => null,
+        ]);
+        $this->assertSame($guild->external_id, $auction->seller_guild_id);
+        $this->assertDatabaseCount('house_sale_mail', 2);
+        $this->assertDatabaseCount('guild_activity_outbox', 1);
+        $this->get('/houses/'.$this->house->id)->assertOk()->assertSeeInOrder(['Test Guild', 'Leader', 'Bidder 100'])
+            ->assertSee(public_route('characters.show', ['characterName' => 'Bidder 100']));
+        $house = $this->house->refresh();
+        $house->update(['owner_id' => '300', 'representative_id' => '300', 'ownership_revision' => '12']);
+        $guild->update(['leader_id' => '300']);
+        $this->actingAs($successor, 'web')->get('/houses/'.$house->id)->assertOk()
+            ->assertSee('Player house sale')->assertDontSee('Place bid')->assertDontSee('Buy Now')
+            ->assertSee(public_route('characters.show', ['characterName' => 'Bidder 300']))
+            ->assertDontSee('Bidder 100');
+        app(CancelHouseAuction::class)->cancel($auction->id, 'Cancel published guild sale');
+        $this->assertDatabaseHas('guild_activity_outbox', [
+            'event_key' => $guild->id.':house_sale_cancelled:'.$auction->id,
+        ]);
+    }
+
+    public function test_guild_sale_approval_mail_can_be_disabled_at_submission_and_delivery(): void
+    {
+        Notification::fake();
+        $this->admin();
+        [$seller, $owner] = $this->sellingGuildHouse();
+        $sales = app(ManageHouseSale::class);
+        $setting = 'game-houses.sales.guild_approval_mail_enabled';
+
+        config()->set($setting, false);
+        $auction = $sales->list($seller, $this->house->id, $owner->id, '10000', '16000', 'password', '');
+        $this->assertSame('awaiting_approval', $auction->state);
+        $this->assertDatabaseCount('guild_house_sale_approval_mail', 0);
+
+        config()->set($setting, true);
+        $revision = $sales->list($seller, $this->house->id, $owner->id, '11000', '16000', 'password', '');
+        $mail = GuildHouseSaleApprovalMail::query()->sole();
+        $job = new SendGuildHouseSaleApprovalMail($mail->id);
+        $this->assertSame($revision->listing_revision, $mail->listing_revision);
+
+        config()->set($setting, false);
+        app()->call([$job, 'handle']);
+        $this->assertNotNull($mail->refresh()->discarded_at);
+        $this->assertNull($mail->sent_at);
+        Livewire::test(ViewHouseAuction::class, ['record' => $revision->id])
+            ->callAction('approveHouseSale', ['reason' => 'Confirmed sale terms'])
+            ->assertHasNoActionErrors();
+        $this->assertSame('open', $revision->refresh()->state);
+        $this->assertDatabaseHas('house_auction_actions', [
+            'auction_id' => $revision->id,
+            'kind' => 'approve_listing',
+            'reason' => 'Confirmed sale terms',
+        ]);
+        $this->assertDatabaseCount('house_sale_mail', 1);
+        $this->assertDatabaseCount('guild_activity_outbox', 1);
+        Notification::assertNothingSent();
+    }
+
+    #[DataProvider('listingLimitSubjects')]
+    public function test_recent_submission_blocks_another_listing_until_the_slot_reopens(string $subject): void
+    {
+        $this->freezeSecond();
+        [$seller, $owner, $guild] = $this->sellingGuildHouse();
+        $sales = app(ManageHouseSale::class);
+        HouseAuction::query()->create([
+            'house_id' => $this->house->id,
+            'market' => 'resale',
+            'state' => 'cancelled',
+            'terms' => get_object_vars(app(FreezeHouseAuctionTerms::class)->freeze($this->house, 10000)),
+            'listing_account_id' => $subject === 'account' ? $owner->external_account_id : '200',
+            'seller_guild_id' => $subject === 'guild' ? $guild->external_id : null,
+        ]);
+        $this->artisan('game:sync:houses')->assertSuccessful();
+        $this->actingAs($seller);
+        $panel = Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id])
+            ->assertSee('Listing limit reached. You can list another house at '.now()->addHour()->format(
+                'Y-m-d H:i:s',
+            ).' (UTC).')
+            ->assertSeeHtml('aria-describedby="house-sale-listing-limit"')
+            ->assertSeeHtml('id="house-sale-listing-limit" role="tooltip" x-cloak x-show="showLimit"')
+            ->call('openSaleAction', 'list')
+            ->assertSet('saleDialog', null);
+
+        try {
+            $sales->list($seller, $this->house->id, $owner->id, '10000', '16000', 'password', '');
+            $this->fail('A direct request bypassed the listing limit.');
+        } catch (HouseAuctionException $exception) {
+            $this->assertSame('The house sale publication limit has been reached. Try again later.',
+                $exception->getMessage());
+        }
+        $this->assertDatabaseCount('house_auctions', 1);
+        $this->assertDatabaseCount('guild_house_sale_approval_mail', 0);
+
+        $this->travel(1)->hour();
+        $panel->call('refreshStatus')->assertDontSeeHtml('id="house-sale-listing-limit"');
+        $auction = $sales->list($seller, $this->house->id, $owner->id, '10000', '16000', 'password', '');
+        $this->assertSame('awaiting_approval', $auction->state);
+        $this->assertSame($owner->external_account_id, $auction->listing_account_id);
+        $this->travelBack();
+    }
+
+    /** @return array<string, array{string}> */
+    public static function listingLimitSubjects(): array
+    {
+        return ['game account' => ['account'], 'guild after leadership transfer' => ['guild']];
+    }
+
     public function test_outbid_refund_and_purchase_remain_recoverable_after_public_writes_are_disabled(): void
     {
         [$first, $firstCharacter] = $this->bidder('100');
@@ -120,6 +417,30 @@ class HouseAuctionsTest extends TestCase
         $this->assertSame('settled', $auction->refresh()->state);
         $this->assertNull($auction->active_house_id);
         $this->assertDatabaseCount('house_auction_actions', 4);
+    }
+
+    public function test_historical_purchase_confirmation_never_restores_the_purchaser_as_current_owner(): void
+    {
+        $original = [...$this->driver->snapshot->houses[0], 'ownership_revision' => '11'];
+        $this->driver->snapshot = new HouseSnapshotData([$original]);
+        $this->artisan('game:sync:houses')->assertSuccessful();
+        [$user, $buyer] = $this->bidder('100');
+        $this->confirm($this->bid($user, $buyer, '10000'));
+        $auction = HouseAuction::query()->sole();
+        $auction->update(['ends_at' => now()->subSecond()]);
+        app(AdvanceHouseAuctions::class)->run();
+        $purchase = GameBridgeOperation::query()->where('operation', 'house.purchase.v1')->sole();
+
+        $this->driver->snapshot = new HouseSnapshotData([
+            [...$original, 'owner_id' => '99', 'ownership_revision' => '13', 'acquisition_price' => null],
+        ]);
+        $this->confirm($purchase);
+
+        $this->assertSame('settled', $auction->refresh()->state);
+        $this->assertSame('captured', HouseAuctionHold::query()->sole()->state);
+        $this->assertSame('99', $this->house->refresh()->owner_id);
+        $this->assertSame('13', $this->house->ownership_revision);
+        $this->assertNull($this->house->acquisition_price);
     }
 
     public function test_rebid_explains_pending_refund_and_becomes_available_after_confirmation(): void
@@ -263,15 +584,35 @@ class HouseAuctionsTest extends TestCase
         $this->assertNotSame($command->id, $bridge->formatState($command->id));
     }
 
+    public function test_admin_house_detail_shows_release_guidance_for_a_market_hold(): void
+    {
+        $this->admin();
+        Livewire::test(ViewGameHouse::class, ['record' => $this->house->id])->assertDontSee('Market hold review');
+        $this->house->update(['market_held' => true, 'owner_id' => '100']);
+        Livewire::test(ViewGameHouse::class, ['record' => $this->house->id])
+            ->assertSee('Market hold review')->assertSee('laac_release_house_market_hold')
+            ->assertSee('engine_house_market_holds');
+    }
+
     public function test_administrative_cancellation_is_audited_and_refunds_only_after_source_confirmation(): void
     {
         [$user, $character] = $this->bidder('100');
         $this->confirm($this->bid($user, $character, '10000'));
         $this->admin();
-        Livewire::test(ListHouseAuctions::class)->assertCanSeeTableRecords(HouseAuction::all());
         $auction = HouseAuction::query()->sole();
+        $list = Livewire::test(ListHouseAuctions::class)->assertCanSeeTableRecords([$auction])
+            ->assertActionVisible(TestAction::make('view')->table($auction))
+            ->assertActionVisible(TestAction::make('cancelAuction')->table($auction));
+        $listComponent = $list->instance();
+        $this->assertInstanceOf(ListHouseAuctions::class, $listComponent);
+        $this->assertInstanceOf(ActionGroup::class, $listComponent->getTable()->getRecordActions()[0]);
         $this->get(HouseAuctionResource::getUrl('view', ['record' => $auction->id]))->assertOk();
-        app(CancelHouseAuction::class)->cancel($auction->id, 'Map maintenance');
+        $housePage = Livewire::test(ViewGameHouse::class, ['record' => $this->house->id]);
+        $housePage->callAction('cancelAuction', ['reason' => 'Old confirmation'], ['auctionId' => $auction->id + 1]);
+        $this->assertSame('open', $auction->refresh()->state);
+        $housePage->callAction('cancelAuction', ['reason' => 'Map maintenance'], ['auctionId' => $auction->id])
+            ->assertHasNoActionErrors()
+            ->assertActionHidden('cancelAuction');
         $this->assertSame('refunding', $auction->refresh()->state);
         $this->assertDatabaseHas('house_auction_actions', ['kind' => 'cancel', 'reason' => 'Map maintenance']);
         app(AdvanceHouseAuctions::class)->run();
@@ -699,13 +1040,67 @@ class HouseAuctionsTest extends TestCase
         $this->get($target)->assertRedirect(public_route('login.show', ['redirect' => $target]));
     }
 
-    private function admin(): void
+    private function admin(): AdminUser
     {
         $admin = AdminUser::factory()->create();
         $role = AdminRole::query()->create(['key' => 'super_admin', 'name' => 'Super Admin']);
         $admin->roles()->attach($role);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         $this->actingAs($admin, 'admin');
+
+        return $admin;
+    }
+
+    /** Create an admin with independently assignable house view and sale approval permissions. */
+    private function saleReviewAdmin(bool $canApprove, bool $canView = true): AdminUser
+    {
+        $admin = AdminUser::factory()->create();
+        $role = AdminRole::query()->create(['key' => 'reviewer-'.$admin->id, 'name' => 'House reviewer']);
+        $keys = [AdminPermissionKey::AdminAccess->value];
+        if ($canView) {
+            $keys[] = AdminPermissionKey::GameHousesView->value;
+        }
+        if ($canApprove) {
+            $keys[] = AdminPermissionKey::GameHouseSalesApprove->value;
+        }
+        $role->permissions()->attach(AdminPermission::query()->whereIn('key', $keys)->pluck('id'));
+        $admin->roles()->attach($role);
+
+        return $admin;
+    }
+
+    /** Run the recurring dispatcher and exercise delivery with a permission revoked after submission. */
+    private function assertGuildSaleApprovalMail(
+        HouseAuction $auction,
+        AdminUser $approver,
+        AdminUser $delegatedApprover,
+        AdminUser $revokedApprover,
+    ): void {
+        $this->assertDatabaseCount('guild_house_sale_approval_mail', 3);
+        $revokedApprover->roles()->detach();
+        Queue::fake();
+        $this->artisan('game:houses:dispatch-outbid-mail')->assertSuccessful();
+        Queue::assertPushed(SendGuildHouseSaleApprovalMail::class, 3);
+        foreach (GuildHouseSaleApprovalMail::query()->get() as $mail) {
+            $job = new SendGuildHouseSaleApprovalMail($mail->id);
+            app()->call([$job, 'handle']);
+            app()->call([$job, 'handle']);
+        }
+        Notification::assertCount(2);
+        Notification::assertSentTo($delegatedApprover, GuildHouseSaleApprovalNotification::class);
+        Notification::assertNotSentTo($revokedApprover, GuildHouseSaleApprovalNotification::class);
+        Notification::assertSentTo($approver, GuildHouseSaleApprovalNotification::class,
+            function (GuildHouseSaleApprovalNotification $notification) use ($auction, $approver): bool {
+                $message = $notification->toMail($approver);
+                $this->assertStringContainsString('Test Guild', implode(' ', $message->introLines));
+                $this->assertStringContainsString('Auction House', implode(' ', $message->introLines));
+                $this->assertSame(
+                    HouseAuctionResource::getUrl('view', ['record' => $auction->id], panel: 'admin'),
+                    $message->actionUrl,
+                );
+
+                return true;
+            });
     }
 
     /** @return array{User, GameCharacter} */
@@ -727,6 +1122,39 @@ class HouseAuctionsTest extends TestCase
         return app(PlaceHouseBid::class)->place($user, $this->house->id, $character->id, $amount);
     }
 
+    /** @return array{User, GameCharacter, array<string, int|string|null>} */
+    private function sellingHouse(): array
+    {
+        [$seller, $character] = $this->bidder('100');
+        $this->bridge->additionalOperations = [...$this->bridge->additionalOperations,
+            'house.sale.reserve.v1', 'house.sale.settle.v1'];
+        $row = [...$this->driver->snapshot->houses[0], 'owner_id' => '100', 'ownership_revision' => '11'];
+        $this->driver->snapshot = new HouseSnapshotData([$row]);
+
+        return [$seller, $character, $row];
+    }
+
+    /** @return array{User, GameCharacter, GameGuild} */
+    private function sellingGuildHouse(): array
+    {
+        [$seller, $owner, $source] = $this->sellingHouse();
+        $scope = $this->house->only(['server_key', 'driver_key', 'driver_profile']);
+        $guild = GameGuild::query()->create([...$scope, 'external_id' => '7', 'source_created_at' => 10,
+            'data' => [], 'name' => 'Test Guild', 'name_normalized' => 'test guild', 'leader_id' => '100',
+            'last_sync_run_id' => 1, 'observed_at' => now()]);
+        $this->driver->snapshot = new HouseSnapshotData([
+            [...$source, 'guild_external_id' => '7', 'acquisition_operation_id' => 'original-purchase'],
+        ]);
+        $this->driver->guildLifecycle = new GuildLifecycleSnapshotData('100', [
+            ['id' => '100', 'name' => 'Leader', 'account' => '100', 'rank' => '3', 'role' => 3,
+                'level' => 20, 'eligible' => true],
+            ['id' => '200', 'name' => 'Member', 'account' => '200', 'rank' => '1', 'role' => 1,
+                'level' => 20, 'eligible' => true],
+        ], null, false, true);
+
+        return [$seller, $owner, $guild];
+    }
+
     private function confirm(GameBridgeOperation $command): void
     {
         $action = HouseAuctionAction::query()->where('bridge_operation_id', $command->id)->sole();
@@ -736,6 +1164,12 @@ class HouseAuctionsTest extends TestCase
         $this->bridge->resultData[$command->id] = ['reservationId' => $hold->reservation_id,
             'amount' => (string) $action->amount, 'recordedAt' => (string) time(), 'guildId' => '0',
             'houseId' => $this->house->external_id, 'ownerId' => $hold->external_character_id];
+        if (in_array($command->operation, ['house.sale.reserve.v1', 'house.sale.settle.v1'], true)) {
+            $payload = json_decode($command->payload, true, flags: JSON_THROW_ON_ERROR);
+            $this->bridge->resultData[$command->id] += ['sellerGuid' => $payload['sellerGuid'],
+                'sellerAccountId' => $payload['sellerAccountId'], 'sellerGuildId' => $payload['sellerGuildId'],
+                'listingRevision' => $payload['listingRevision'], 'previousAmount' => $payload['expectedHeld']];
+        }
         app(ReconcileGameBridgeOperation::class)->run($command);
         $this->assertNotNull($command->refresh()->finalized_at);
     }

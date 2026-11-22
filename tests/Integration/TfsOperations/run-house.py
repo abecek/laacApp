@@ -35,6 +35,10 @@ def boundary():
             row->values = {{"account_owned", "0"}, {"player_owned", "0"}, {"account_held", "0"}, {"player_held", "0"}};
         } else if (query.find("SELECT owner FROM houses") == 0) {
             row->values = {{"owner", std::to_string(state.houseOwner)}};
+        } else if (query.find("SELECT t.house_id,t.previous_owner,t.new_owner") == 0) {
+            row->values = {{"house_id", "42"}, {"previous_owner", "1"}, {"new_owner", "20"},
+                {"owner", std::to_string(state.houseOwner)}, {"ownership_revision", "99"},
+                {"current_revision", "99"}, {"name", "New leader"}, {"account_id", "4"}};
 ''' + anchor)
     text = replace(text, "            row->values = found->second;\n        } else if (std::regex_search(query",
         "            row->values = found->second;\n"
@@ -44,7 +48,8 @@ def boundary():
     anchor = '        if (query.find("UPDATE engine_bank_reservations ") == 0) {'
     text = replace(text, anchor, '''        if (query.find("INSERT INTO engine_house_claims ") == 0) {
             const auto cells = values(query);
-            state.claims = {{"house_id", cells[1]}, {"auction_id", cells[6]}};
+            state.claims = {{"house_id", cells[1]}, {"auction_id", cells[6]},
+                {"house_kind", cells[4]}, {"guild_id", cells[5]}};
             return true;
         }
         if (query.find("INSERT INTO engine_house_owners ") == 0) { return true; }
@@ -69,6 +74,94 @@ def boundary():
     return text + stubs + binding + (TESTS / "house-main.inc").read_text()
 
 
+def sale_boundary(text):
+    text = replace(text, '    uint32_t houseOwner = 0;',
+        '    uint32_t houseOwner = 0;\n    int houseAssets = 0;\n    int sellerAssets = 0;')
+    text = replace(text, '    int saveFailure = 0;', '    int saveFailure = 0;\n    int saleFault = 0;')
+    text = replace(text, '    bool next() const { return false; }', '''    Fields following;
+    bool next() {
+        if (following.empty()) { return false; }
+        values.swap(following);
+        following.clear();
+        return true;
+    }''')
+    text = replace(text, '    uint32_t getGUID() const { return id; }',
+        '    uint32_t getID() const { return id + 100; }\n    uint32_t getGUID() const { return id; }')
+    text = replace(text, '{"compatible", "3"}',
+        '{"compatible", query.find("tile_store") != std::string::npos ? "11" : "3"}')
+    anchor = '        } else if (query.find("SELECT h.owner,h.bid_end") == 0) {'
+    text = replace(text, anchor, '''        } else if (query.find("SELECT h.owner,p.account_id") == 0) {
+            row->values = {{"owner", std::to_string(state.houseOwner)}, {"account_id", "4"},
+                {"deletion", "0"}, {"save", "1"}, {"group_id", "1"}, {"revision", "99"}};
+            if (query.find("g ON g.id=8") != std::string::npos) {
+                row->values.insert({{"guild_id", "8"}, {"operation_id", "guildPurchase"},
+                    {"ownership_revision", "99"}, {"ownerid", "20"}, {"creationdata", "77"}});
+            }
+        } else if (query.find("SELECT id FROM guilds WHERE id") == 0) {
+            row->values = {{"id", "9"}};
+        } else if (query.find("SELECT h.id,h.owner FROM (SELECT 1 AS sentinel)") == 0) {
+            row->values = {{"id", "42"}, {"owner", std::to_string(state.houseOwner)}};
+        } else if (query.find("SELECT IF(b.house_id") == 0) {
+            row->values = {{"held", "0"}};
+        } else if (query.find("SELECT id,account_id,`save` FROM players WHERE id IN") == 0) {
+            row->values = {{"id", "1"}, {"account_id", "2"}, {"save", "1"}};
+            row->following = {{"id", "20"}, {"account_id", "4"}, {"save", "1"}};
+''' + anchor)
+    anchor = '        if (query.find("UPDATE houses SET owner=") == 0) { state.houseOwner = 1; return true; }'
+    text = replace(text, anchor, '''        if (query.find("UPDATE players SET balance=CASE") == 0) {
+            std::smatch match;
+            assert(std::regex_search(query, match, std::regex("WHEN 1 THEN ([0-9]+) ELSE ([0-9]+)")));
+            state.players.at(1).balance = std::stoull(match[1]);
+            state.players.at(20).balance = std::stoull(match[2]);
+            return true;
+        }
+        if (query.find("DELETE FROM house_lists") == 0) { return true; }
+        if (query.find("UPDATE engine_bank_reservations SET amount=") == 0 &&
+            query.find("state='captured'") != std::string::npos) {
+            state.reservations.at("houseEscrow")["state"] = "captured";
+            state.reservations.at("houseEscrow")["amount"] = "300";
+            return true;
+        }
+''' + anchor)
+    old_transaction = '''class DBTransaction {
+public:
+    bool begin() { return !Database::getInstance().failRead; }
+    bool commit() { return true; }
+};'''
+    text = replace(text, old_transaction, '''class DBTransaction {
+    State before;
+    bool active = false;
+public:
+    bool begin() {
+        before = Database::getInstance().state;
+        active = !Database::getInstance().failRead;
+        return active;
+    }
+    bool commit() {
+        active = false;
+        auto& db = Database::getInstance();
+        if (db.saleFault == 2) {
+            db.saleFault = 0;
+            return false;
+        }
+        return true;
+    }
+    ~DBTransaction() {
+        if (active) {
+            Database::getInstance().state = before;
+        }
+    }
+};''')
+    anchor = '    static bool savePlayer(Player* player)\n'
+    return replace(text, anchor, '''    static bool saveHouseSaleRecipientInTransaction(Player*, uint32_t, const std::vector<Item*>& items)
+    {
+        Database::getInstance().state.sellerAssets += static_cast<int>(items.size());
+        return true;
+    }
+
+''' + anchor)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--variant", default="nekiro-1.5-8.6-ek",
@@ -89,9 +182,13 @@ def main():
             str(patches / "003-house-auctions.diff")], cwd=directory,
             env={**os.environ, 'GIT_CEILING_DIRECTORIES': str(directory.parent)}, check=True)
         assert 'housesReadyForSave' in (source / 'engineoperations.h').read_text()
-        for name in ["configmanager.h", "game.h", "house.h"]:
+        sale = patches / "004-house-sales.diff"
+        subprocess.run(["git", "apply", "--include=src/engineoperations.h", "--include=src/operationruntime.inc",
+            "--include=src/houseoperations.inc", "--include=src/housesaleoperations.inc", str(sale)], cwd=directory,
+            env={**os.environ, 'GIT_CEILING_DIRECTORIES': str(directory.parent)}, check=True)
+        for name in ["configmanager.h", "game.h", "house.h", "iomapserialize.h"]:
             (source / name).touch()
-        test_source = boundary()
+        test_source = sale_boundary(boundary())
         if args.variant == "forgottenserver-1.6":
             test_source = replace(test_source, "struct TestConfig {",
                 "std::string getString(int) { return \"monthly\"; }\n"

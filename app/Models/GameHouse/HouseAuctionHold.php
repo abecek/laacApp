@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read HouseAuctionAction|null $latestBid
  * @property-read HouseAuctionAction|null $latestAcceptedBid
  * @property-read GameCharacter|null $character
+ * @property-read User|null $user
  */
 final class HouseAuctionHold extends Model
 {

@@ -92,26 +92,26 @@ delivery; SELECT on status. They do not need EXECUTE on the procedure, UPDATE on
 LAAC's other account/character features still require their separate existing source privileges. Prefer separate
 runtime and engine accounts; never publish their passwords in these files.
 
-### Optional financial schema for primary house auctions
+### Optional financial schema for house auctions and player sales
 
-Read-only catalogs do not need these tables. For `read_write`, install native patches 002 and 003 as described in
+Read-only catalogs do not need these tables. For `read_write`, install native patches 002, 003 and 004 as described in
 the [house extension guide](../patches/house-auctions/README.md). Copy
-`integrations/tfs/patches/engine-operations/001_engine_operations.sql` and
-`integrations/tfs/patches/house-auctions/001_house_auctions.sql` into the same `data/laac-bridge/sql/` directory.
+`integrations/tfs/patches/engine-operations/001_engine_operations.sql` and both SQL files from
+`integrations/tfs/patches/house-auctions/` into the same `data/laac-bridge/sql/` directory.
 With TFS stopped, install the complete financial schema into the game database:
 
 ```bash
 cd data/laac-bridge/sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 001_engine_operations.sql
 mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 001_house_auctions.sql
+mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 002_house_ownership.sql
 ```
 
 These are native extension installers, not replacements for bridge `001_bridge.sql` or the sequence above.
 
 ## 2. Install the Lua files
 
-For LAAC-managed house auctions, also complete the [house native/SQL installation and exclusive market handoff](../patches/house-auctions/README.md).
-The generic bridge SQL sequence remains unchanged; financial extension tables have separate installers.
+For LAAC-managed auctions and player sales, complete the [native house installation and exclusive market handoff](../patches/house-auctions/README.md).
 Read-only house catalogs require none of these housing write prerequisites.
 
 Inside your TFS directory create `data/laac-bridge/`. Copy:
@@ -239,7 +239,8 @@ bin/artisan game:bridge:reconcile
 
 `GAME_GUILDS_RUNTIME_ENABLED=true` selects v2 without automatic fallback. Online admission, departure/removal,
 rank assignments, leadership/succession/admin intervention and dissolution commit source SQL/evidence before native
-refresh and final acknowledgement. They never disconnect players. See [runtime recovery and messages](../../../docs/guild-runtime.md).
+refresh and final acknowledgement while players remain connected. The house extension can move a former leader
+out of a transferred guild house if they lose access. See [runtime recovery and messages](../../../docs/guild-runtime.md).
 Existing legacy commands keep their immutable v1 operation name and handler.
 
 ## Legacy v1 admission behavior and restrictions

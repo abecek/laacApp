@@ -16,6 +16,8 @@ use App\Application\GameGuild\Data\GameGuildSnapshotData;
 use App\Application\GameGuild\Data\GuildCreationData;
 use App\Application\GameGuild\Data\GuildLifecycleSnapshotData;
 use App\Application\GameGuild\Data\GuildRecruitmentRequirementsData;
+use App\Application\GameHouse\Contracts\GuildHouseTransferReader;
+use App\Application\GameHouse\Data\HouseSnapshotData;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverApiVersion;
@@ -35,7 +37,8 @@ final class FakeGuildDriver implements
     GameGuildLifecycleReaderInterface,
     GameGuildReaderInterface,
     GameGuildRecruitmentEligibilityInterface,
-    GameGuildWarReaderInterface
+    GameGuildWarReaderInterface,
+    GuildHouseTransferReader
 {
     public GameGuildSnapshotData $guilds;
 
@@ -46,6 +49,10 @@ final class FakeGuildDriver implements
     public bool $failAuthority = false;
 
     public ?GuildLifecycleSnapshotData $lifecycle = null;
+
+    public ?HouseSnapshotData $transferredHouses = null;
+
+    public ?string $lastHouseTransferId = null;
 
     public ?int $joinTime = null;
 
@@ -102,6 +109,14 @@ final class FakeGuildDriver implements
     public function readGuildJoinTime(string $commandId, string $payloadHash): ?int
     {
         return $this->joinTime;
+    }
+
+    /** Record the scope of the targeted request so tests can check it against the receipt. */
+    public function readTransferredGuildHouses(string $commandId, int $maximumRows): HouseSnapshotData
+    {
+        $this->lastHouseTransferId = $commandId;
+
+        return $this->transferredHouses ?? new HouseSnapshotData([]);
     }
 
     /**

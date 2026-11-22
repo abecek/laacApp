@@ -1,7 +1,7 @@
 -- Run from the application root: lua5.1 tests/Integration/TfsBridge/guild-runtime.test.lua
 local directory = 'integrations/tfs/nekiro-1.5-8.6/lua/'
 local handlers, logs, writes, refreshes, notices, players
-local available, installed, callSuccess, evidence, nativeResult, nativeError, failRefresh, failNotice
+local available, installed, creationInstalled, callSuccess, evidence, nativeResult, nativeError, failRefresh, failNotice
 local proof, fields, transferred, transferChecks
 local Engine = {}
 function Engine.isGuildRuntimeAvailable() return available end
@@ -12,6 +12,9 @@ function Engine.getResultString(row, key) return row[key] end
 function Engine.resultFree() end
 function Engine.storeQuery(sql)
     if sql:find('information_schema', 1, true) then
+        if sql:find('laac_bridge_guild_create_v1', 1, true) then
+            return { compatible = creationInstalled and '1' or '0' }
+        end
         return { compatible = installed and (sql:find('TABLES', 1, true) and '11' or '4') or '0' }
     end
     if sql:find('LEFT JOIN guilds', 1, true) then return evidence and proof or false end
@@ -47,7 +50,7 @@ local config = { server = 'primary', profile = 'test', allow_admin_guild_ops = t
 local id = string.rep('A', 26)
 local function reset(admin)
     handlers, logs, writes, refreshes, notices, players = {}, {}, {}, 0, 0, {}
-    available, installed, callSuccess, evidence, nativeResult = true, true, true, true, true
+    available, installed, creationInstalled, callSuccess, evidence, nativeResult = true, true, true, true, true, true
     nativeError, failRefresh, failNotice = nil, false, false
     transferred, transferChecks = '1', 0
     proof = { guild_id = '1', guild_created = '1000', current_created = '1000', action = 'join',
@@ -69,6 +72,19 @@ for _, operation in ipairs({ 'guild.join.v2', 'guild.leave.v2', 'guild.kick.v2',
     assert(refreshes == 1 and notices == 1 and acknowledged(), 'Runtime action did not complete: ' .. operation)
     assert(writes[1]:find('CALL laac_bridge_guild_', 1, true), 'No source-owned business CALL')
 end
+reset()
+creationInstalled = false
+load()
+assert(handlers['guild.create.v1'] == nil and handlers['guild.join.v2'] ~= nil,
+    'Missing creation SQL must disable only the creation capability')
+
+reset(); load()
+proof.action, proof.source_code = 'create', 'created'
+players = { { guid = 20 } }
+handlers['guild.create.v1'](id, config)
+assert(writes[1]:find('CALL laac_bridge_guild_create_v1', 1, true))
+assert(refreshes == 1 and notices == 1 and acknowledged(), 'Online founder creation must refresh and notify')
+
 for _, failure in ipairs({ 'database_unavailable', 'source_identity_changed', 'invalid_guild_state',
     'clones_unsupported', 'exception' }) do
     reset(); load()

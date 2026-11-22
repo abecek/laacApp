@@ -4,16 +4,17 @@ Make guild creation available to online and offline founders when the configured
 guild creation capability and `GAME_GUILDS_RUNTIME_ENABLED=true`. Keep the existing offline creation flow in
 legacy mode. See the [current creation flow](guilds.md) and [guild runtime integration](guild-runtime.md).
 
-## Implementation TODO
+## Implementation
 
-- [ ] Add a versioned guild creation command to the bridge. Require the matching capability and a fresh
+- [x] Add a versioned guild creation command to the bridge. Require the matching capability and a fresh
   heartbeat in runtime mode. Report missing capabilities before accepting a creation request.
-- [ ] Preserve the current eligibility, name validation and uniqueness, rate limits, and account leadership cap.
+- [x] Preserve the current eligibility, name validation and uniqueness, rate limits, and account leadership cap.
   Recheck source account ownership and guild membership before creation. Commit the guild, default ranks,
   founder membership, and durable creation evidence in one source transaction.
-- [ ] Refresh the guild and founder membership in TFS memory. Show success in LAAC after TFS confirms the
-  refresh and LAAC publishes the new guild. Preserve the existing behavior for the short and full descriptions.
-- [ ] Reconcile crashes and timeouts using the original command and source evidence. If the source commit is
+- [x] Refresh the guild and founder membership in TFS memory. Show success in LAAC after TFS confirms the
+  refresh and LAAC publishes the new guild. Preserve the short and full descriptions. Send the online founder a
+  private system message.
+- [x] Reconcile crashes and timeouts using the original command and source evidence. If the source commit is
   already confirmed, retry the pending memory refresh or LAAC publication from that evidence.
 
 ## Acceptance checks

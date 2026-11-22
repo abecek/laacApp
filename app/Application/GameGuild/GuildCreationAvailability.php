@@ -24,6 +24,7 @@ final readonly class GuildCreationAvailability
     public function __construct(
         private GuildConfiguration $configuration,
         private ResolveActiveGameDriver $drivers,
+        private RequestRuntimeGuildCreation $runtime,
     ) {}
 
     /**
@@ -50,32 +51,8 @@ final readonly class GuildCreationAvailability
         if ($candidates->isEmpty()) {
             return __('You need a character without a guild at level :level or higher.', ['level' => $minimum]);
         }
-        try {
-            $driver = $this->drivers->resolve();
-            if (! $driver instanceof GameGuildCreatorInterface) {
-                return __('The active game profile cannot create guilds.');
-            }
-            $reasons = [];
-            foreach ($candidates as $character) {
-                try {
-                    $driver->assertGuildCreationEligible(new GuildCreationData($character->external_account_id,
-                        $character->external_character_id, '', time(), $minimum,
-                        $this->configuration->enabled('premium_required'),
-                        $this->configuration->number('minimum_character_age_days', 0, 36500),
-                        $this->configuration->number('maximum_led_per_account')));
 
-                    return null;
-                } catch (GuildActionRejectedException $exception) {
-                    $reasons[] = __($exception->getMessage());
-                }
-            }
-
-            return implode(' ', array_unique($reasons));
-        } catch (GameDriverOperationException|PDOException|InvalidArgumentException $exception) {
-            report($exception);
-
-            return __('Guild creation requirements could not be checked. Try again later.');
-        }
+        return $this->previewReason($candidates, $minimum);
     }
 
     /**
@@ -108,14 +85,53 @@ final readonly class GuildCreationAvailability
     {
         $query = GuildOperation::query()->where($this->configuration->scope())->where('user_id', $user->id)
             ->where('action', 'create');
-        if ((clone $query)->whereIn('state', ['prepared', 'unknown'])->exists()) {
+        if ((clone $query)->where(fn ($pending) => $pending->whereIn('state', ['prepared', 'unknown'])
+            ->orWhere(fn ($publishing) => $publishing->where('state', 'game_committed')
+                ->whereNotNull('payload->bridge_id')))->exists()) {
             return 'A guild creation is awaiting confirmation.';
         }
         $hours = $this->configuration->number('creation_cooldown_hours', 0, 8760);
-        if ($query->where('state', 'game_committed')->where('created_at', '>', now()->subHours($hours))->exists()) {
+        if ($query->whereIn('state', ['game_committed', 'confirmed'])
+            ->where('created_at', '>', now()->subHours($hours))->exists()) {
             return 'The guild creation cooldown is still active.';
         }
 
         return null;
+    }
+
+    /** @param Collection<int, GameCharacter> $candidates */
+    private function previewReason(Collection $candidates, int $minimum): ?string
+    {
+        try {
+            $driver = $this->drivers->resolve();
+            if (! $driver instanceof GameGuildCreatorInterface) {
+                return __('The active game profile cannot create guilds.');
+            }
+            $runtime = $this->configuration->enabled('runtime_enabled');
+            $reason = $runtime ? $this->runtime->getUnavailableReason() : null;
+            if ($reason !== null) {
+                return __($reason);
+            }
+            $reasons = [];
+            foreach ($candidates as $character) {
+                try {
+                    $driver->assertGuildCreationEligible(new GuildCreationData($character->external_account_id,
+                        $character->external_character_id, '', time(), $minimum,
+                        $this->configuration->enabled('premium_required'),
+                        $this->configuration->number('minimum_character_age_days', 0, 36500),
+                        $this->configuration->number('maximum_led_per_account'), $runtime));
+
+                    return null;
+                } catch (GuildActionRejectedException $exception) {
+                    $reasons[] = __($exception->getMessage());
+                }
+            }
+
+            return implode(' ', array_unique($reasons));
+        } catch (GameDriverOperationException|PDOException|InvalidArgumentException $exception) {
+            report($exception);
+
+            return __('Guild creation requirements could not be checked. Try again later.');
+        }
     }
 }

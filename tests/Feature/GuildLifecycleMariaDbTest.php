@@ -82,6 +82,48 @@ class GuildLifecycleMariaDbTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_runtime_creation_commits_once_and_preserves_trigger_ranks_for_online_founder(): void
+    {
+        $this->installGuildRuntimeSql($this->source);
+        $this->source->statement('ALTER TABLE guilds MODIFY id INT AUTO_INCREMENT, ADD COLUMN motd VARCHAR(255),
+            ADD UNIQUE KEY (name), ADD UNIQUE KEY (ownerid)');
+        $this->source->statement('ALTER TABLE guild_ranks MODIFY id INT AUTO_INCREMENT');
+        $this->source->unprepared("CREATE TRIGGER guild_default_ranks AFTER INSERT ON guilds FOR EACH ROW
+            INSERT INTO guild_ranks (guild_id,level,name)
+            VALUES (NEW.id,1,'a Member'),(NEW.id,2,'a Vice-Leader'),(NEW.id,3,'the Leader')");
+        $this->source->table('players')->insert(['id' => 30, 'account_id' => 3, 'name' => 'Founder']);
+        $this->source->table('players_online')->insert(['player_id' => 30]);
+
+        $transport = new DatabaseBridgeTransport($this->source);
+        $id = (string) Str::ulid();
+        $birth = time();
+        $payload = json_encode(['name' => "Founder's Guild", 'character_id' => '30', 'account_id' => '3',
+            'created_at' => $birth, 'minimum_level' => 20, 'minimum_age_days' => 0, 'premium_required' => false,
+            'maximum_led' => 1], JSON_THROW_ON_ERROR);
+        $transport->send(new GameBridgeCommandData($id, 'primary', 'test', 'guild.create.v1',
+            $payload, hash('sha256', $payload), $birth, $birth + 120));
+        $parameters = [$id, 'primary', 'test', 30, 1];
+        $this->source->statement('CALL laac_bridge_guild_create_v1(?,?,?,?,?)', $parameters);
+        $this->source->table('laac_bridge_commands')->where('id', $id)->update(['expires_at' => $birth - 1]);
+        $this->source->statement('CALL laac_bridge_guild_create_v1(?,?,?,?,?)', $parameters);
+
+        $result = $transport->result($id);
+        $this->assertSame('queued', $result['state']);
+        $this->assertSame('runtime_pending', $result['code']);
+        $guild = $this->source->table('guilds')->where('ownerid', 30)->sole();
+        $this->assertSame("Founder's Guild", $guild->name);
+        $this->assertSame(3, $this->source->table('guild_ranks')->where('guild_id', $guild->id)->count());
+        $membership = $this->source->table('guild_membership')->where('player_id', 30)->sole();
+        $this->assertSame('the Leader', $this->source->table('guild_ranks')->where('id', $membership->rank_id)
+            ->value('name'));
+        $notice = $this->source->table('laac_bridge_guild_notifications')->where('command_id', $id)->sole();
+        $this->assertSame('create_self', $notice->event_key);
+        $this->assertSame(30, (int) $notice->character_id);
+        $proof = $this->source->table('laac_bridge_guild_executions')->where('command_id', $id)->sole();
+        $this->assertSame(['guild_id' => (string) $guild->id, 'guild_created' => $birth, 'character_id' => '30'],
+            json_decode($proof->source_result, true, flags: JSON_THROW_ON_ERROR));
+    }
+
     public function test_transfer_commits_both_ranks_and_owner_once(): void
     {
         $id = $this->command();

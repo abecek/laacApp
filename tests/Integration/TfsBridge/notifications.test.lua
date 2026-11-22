@@ -113,6 +113,14 @@ for _, case in ipairs({
     assert(#sent == 2 and #guildMessages == 1 and guildMessages[1] == case.expected)
 end
 
+-- Founding a guild sends one private message to the online founder and leaves guild chat quiet.
+claims, sent, guildMessages, errors = 0, {}, {}, {}
+rows = { { character_id = '20', account_id = '2', event_key = 'create_self', guild_id = '1', guild_name = 'Knights' } }
+assert(Bridge.deliverGuildNotifications(string.rep('A', 26)))
+assert(Bridge.deliverGuildNotifications(string.rep('A', 26)))
+assert(#sent == 1 and sent[1] == '[GUILD]: You founded Knights and are now its leader.')
+assert(#guildMessages == 0 and #errors == 0)
+
 for _, action in ipairs({ 'join', 'leave', 'kick', 'promote', 'demote', 'transfer', 'dissolve' }) do
     Bridge.notifyGuildChannel(1, action .. '_guild',
         { character = 'Knight', actor = 'Leader', guild = 'Knights', rank = 'Member' })

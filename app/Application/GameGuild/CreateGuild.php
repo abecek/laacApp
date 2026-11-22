@@ -39,6 +39,7 @@ final readonly class CreateGuild
         private GuildCreationAvailability $availability,
         private GuildDescriptionValidator $descriptions,
         private GuildNameValidator $names,
+        private RequestRuntimeGuildCreation $runtime,
     ) {}
 
     /**
@@ -66,6 +67,9 @@ final readonly class CreateGuild
             throw new GuildActionRejectedException('Guild creation is unavailable.');
         }
         $this->access->character($actor, $characterId);
+        if ($this->configuration->enabled('runtime_enabled')) {
+            return $this->runtime->request($actor, $characterId, $name, $key, $descriptions, $this->availability);
+        }
         $lock = $this->locks->acquire(GameSyncDataset::Guilds);
         if ($lock === null) {
             throw new GuildActionRejectedException('Guild synchronization is busy. Please try again.');

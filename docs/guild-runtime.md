@@ -5,8 +5,9 @@ Activity notices and post-ban read-side recovery are described in
 
 ## Requirements and scope
 
-`GAME_GUILDS_RUNTIME_ENABLED=true` (default) selects v2 commands for admission, Leave/Kick, promotion/demotion,
-leadership transfer, automatic permanent-ban succession, administrator intervention and final dissolution.
+`GAME_GUILDS_RUNTIME_ENABLED=true` (default) enables runtime guild creation and selects v2 commands for admission,
+Leave/Kick, promotion/demotion, leadership transfer, automatic permanent-ban succession, administrator intervention
+and final dissolution.
 Install the matching native `Game.refreshGuild(id)` extension and the complete SQL/Lua set from the
 [bridge installation guide](../integrations/tfs/nekiro-1.5-8.6/README.md).
 LAAC does not install source tables, procedures, scripts or engine patches automatically.
@@ -15,18 +16,20 @@ These actions work with online targets and officers and keep them connected. The
 membership, exact rank IDs, cached guild objects/counts, online rosters, guild channels and client emblems.
 After a guild house representative change, the bridge may move the former leader to the exit if they lose access
 while inside. See [guild houses and dissolution](guild-leadership-and-deletion.md#guild-houses-and-dissolution).
-Test the exact engine binary and client before production use. Creating a guild still requires an offline founder.
+Test the exact engine binary and client before production use. The bridge advertises `guild.create.v1` when
+the compatible native refresh and creation routine are available. Creation works for online or offline founders.
+The online founder receives a private system message with the new guild name after the memory refresh.
 Editing rank definitions and war writes remain outside this integration.
 
-Setting the option false explicitly selects the older offline-only v1 path for new requests. There is no automatic
-downgrade when a v2 capability is absent. Existing v1 and v2 intents retain their original immutable operation names
+Setting the option false explicitly selects the older offline-only path for new requests. There is no automatic
+downgrade when the corresponding runtime capability is absent. Existing v1 and v2 intents retain their original immutable operation names
 regardless of later configuration changes. Keep old handlers/procedures installed while their commands remain.
 
 ## Source transaction, memory and portal
 
 1. LAAC validates authority/consent and durably reserves affected identities before publishing an immutable command.
-2. TFS calls one static v2 procedure. It rechecks account, guild birth, owner, ranks, bans and action-specific rules.
-   Online status is not a rejection. Joining requirements use persisted source level/premium values; this workflow
+2. TFS calls a versioned SQL procedure. It rechecks account, guild birth, owner, ranks, bans and action-specific rules.
+   Online status is allowed in runtime mode. Creation and joining requirements use persisted level and premium; this workflow
    does not flush online player state or bypass premium/minimum-level requirements.
 3. The same transaction changes business SQL, inserts `laac_bridge_guild_executions` and snapshots notification
    recipients/arguments in `laac_bridge_guild_notifications`. It records `runtime_pending`, with

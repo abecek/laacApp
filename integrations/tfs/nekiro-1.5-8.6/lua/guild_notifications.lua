@@ -83,7 +83,7 @@ return function(Bridge)
         -- All rows share one action/argument snapshot. The claim gates this broadcast once, not once per member.
         -- An offline personal recipient does not suppress the announcement for other guild-channel readers.
         local announcement = notices[1]
-        if announcement then
+        if announcement and announcement.event ~= 'create_self' then
             local ok = pcall(Bridge.notifyGuildChannel, announcement.guildId,
                 announcement.event, announcement.arguments)
             if not ok then

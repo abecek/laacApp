@@ -22,7 +22,9 @@ use App\Application\GameGuild\FinalizeGuildLifecycle;
 use App\Application\GameGuild\FinalizeGuildMemberChange;
 use App\Application\GameGuild\FinalizeGuildRename;
 use App\Application\GameGuild\FinalizeGuildRuntimeRefresh;
+use App\Application\GameGuild\FinalizeRuntimeGuildCreation;
 use App\Application\GameGuild\RequestGuildRename;
+use App\Application\GameGuild\RequestRuntimeGuildCreation;
 use App\Application\GameGuild\War\Contracts\GuildWarStakeHandlerInterface;
 use App\Application\GameGuild\War\FinalizeGuildWarCommand;
 use App\Application\GameGuild\War\NoGuildWarStakes;
@@ -68,6 +70,7 @@ class GameDriverServiceProvider extends ServiceProvider
         $consumers->register('guild.war.end.v1', FinalizeGuildWarCommand::class);
         $consumers->register('bridge.ping.v1', FinalizeGameBridgePing::class);
         $consumers->register(RequestGuildRename::OPERATION, FinalizeGuildRename::class);
+        $consumers->register(RequestRuntimeGuildCreation::OPERATION, FinalizeRuntimeGuildCreation::class);
         $consumers->register('guild.refresh.v1', FinalizeGuildRuntimeRefresh::class);
         $consumers->register('guild.activity.v1', FinalizeGuildActivity::class);
         $consumers->register('character.kick.v1', FinalizeGameCharacterKick::class);

@@ -265,9 +265,9 @@ house patch, financial SQL, Lua handler and exclusive market handoff. See the [i
 
 See the [10.2.9.1 implementation TODO](milestone-10-2-9-1-plan.md).
 
-### 10.2.9.2 — Runtime Guild Creation (planned)
+### 10.2.9.2 — Runtime Guild Creation (implemented, live acceptance pending)
 
-- Let an eligible founder create a guild while logged in to TFS when guild runtime mode is enabled.
+- Let an eligible founder create a guild while logged in to TFS in runtime mode and notify them in game.
 - Create the guild, default ranks and founder membership atomically. Confirm the TFS memory refresh before
   reporting success, and resume incomplete operations using the original bridge command.
 - Keep the offline founder requirement in legacy mode. See the

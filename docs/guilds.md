@@ -105,7 +105,7 @@ membership is still rechecked transactionally on submission.
 My Account disables **Create guild** when no eligible owned, guildless character meets the configured requirements.
 The disabled control has a translated explanation available on hover, keyboard focus and touch. Local membership,
 level, pending creation and cooldown checks precede a read-only driver preview of current source eligibility
-(including premium, character age, leadership limit, offline state and bans). This private view may read TFS;
+(including premium, character age, leadership limit, bans, and offline status in legacy mode). This private view may read TFS;
 public guild listings remain projection-only. Source unavailability disables creation with a retry explanation,
 without writing an intent or consuming a creation attempt. The preview is not a reservation or authorization grant:
 the source writer repeats its checks inside the creation transaction. An enabled control can therefore still be
@@ -113,6 +113,7 @@ rejected if source state changes before submission.
 
 ```dotenv
 GAME_GUILDS_CREATION_ENABLED=true
+GAME_GUILDS_RUNTIME_ENABLED=true
 GAME_GUILDS_MINIMUM_LEVEL=20
 GAME_GUILDS_PREMIUM_REQUIRED=false
 GAME_GUILDS_MINIMUM_CHARACTER_AGE_DAYS=0
@@ -145,22 +146,17 @@ If immediate sync fails, a scheduled sync recovers the texts without replaying c
 syncs are not overwritten by the original creation payload; reused source IDs with a different creation timestamp
 cannot inherit those texts. Retry with the same creation key must retain the original presentation fields as well.
 
-Creation uses one TFS runtime transaction for guild/default ranks/leader membership and supports the standard
-rank-creation trigger without duplicating ranks. Source names are unique. The runtime game connection needs suitable
-SELECT/INSERT grants and transactional tables; sync credentials need SELECT only. Existing guilds are not mutated
-as a side effect. Once committed, LAAC immediately refreshes the guild snapshot, not the character snapshot.
-Guild membership is a separate projection, so the character profile can display it without resyncing characters.
-The offline check is a source observation, not a cross-process game-login lock. If a founder logs in concurrently
-with creation, the game may need a subsequent login to load the new membership; the website does not claim an
-engine-memory acknowledgement.
+In runtime mode, online and offline founders can create a guild through the `guild.create.v1` bridge capability.
+LAAC shows the request as pending until the source has committed the guild, verified the native memory refresh and
+LAAC has published the result. An online founder receives one private system notification after the refresh.
+Creation uses the source's default-rank trigger where present. It inserts only missing ranks and requires exactly
+one rank for each default level. See [guild runtime integration](guild-runtime.md) for source grants and recovery.
 
-`guild_operations` persists the intent before a source write. `game_committed` acknowledges the source commit;
-retrying the exact actor/account/character/name/key only retries local synchronization. `failed` means a known
-business rejection and allows a corrected new intent. `prepared` or `unknown` must not be replayed: a timeout
-may follow a successful commit. The global admin **Guild Operations** grid includes these rows even if no guild
-projection exists yet. Check TFS for the intended name, owner and creation timestamp, then synchronize. There is
-no automatic/manual UI reset that can accidentally insert the same guild again. Unresolved ambiguous intents
-block further creation for that owner until operator-led investigation; do not delete their journal rows blindly.
+With runtime explicitly disabled, the legacy writer requires an offline founder and uses a direct SQL transaction.
+Its offline check observes source presence. A concurrent login may require a subsequent relog to load membership.
+In **Guild Operations**, legacy `game_committed` allows retrying publication, while a legacy `prepared` or `unknown`
+operation requires source verification. Runtime operations use the original bridge command to reconcile both
+source and portal progress. In either mode a known rejection permits a corrected request.
 
 ## Recruitment, roles and presentation
 
@@ -362,8 +358,8 @@ source acknowledgement. No endpoint writes war SQL directly.
 The game server caches guild/rank/war information. SQL alone does not reliably refresh logged-in players.
 The default [runtime integration](guild-runtime.md) uses versioned bridge handlers and the supplied native engine
 refresh extension to apply membership, rank, leadership and dissolution changes without disconnecting players.
-Creating a new guild still requires an offline founder. Explicit legacy v1 mode is offline-only and retains its
-cache limitations; there is no silent downgrade when runtime capabilities are missing.
+Guild creation also uses the native refresh in runtime mode. Explicit legacy mode retains its offline requirement
+and cache limitations. Missing runtime capabilities disable the corresponding operation.
 
 See [member management](guild-member-management.md) and [leadership/dissolution](guild-leadership-and-deletion.md)
 for authority, private UI, reservations and functional rules. Local presentation/recruitment data is not replaced

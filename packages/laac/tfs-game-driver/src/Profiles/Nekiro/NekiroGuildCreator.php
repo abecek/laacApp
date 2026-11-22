@@ -28,6 +28,9 @@ final class NekiroGuildCreator implements TfsGuildCreatorInterface
         $player = $connection->table('players')->where('id', $request->characterId)
             ->where('account_id', $request->accountId)->first();
         $this->eligible($connection, $request, $account, $player);
+        if (! $request->allowOnlinePreview) {
+            $this->assertOffline($connection, $request);
+        }
     }
 
     /**
@@ -47,6 +50,7 @@ final class NekiroGuildCreator implements TfsGuildCreatorInterface
             $player = $connection->table('players')->where('id', $request->characterId)
                 ->where('account_id', $request->accountId)->lockForUpdate()->first();
             $this->eligible($connection, $request, $account, $player);
+            $this->assertOffline($connection, $request);
             if ($connection->table('guilds')->where('name', $request->name)->exists()) {
                 throw new GuildActionRejectedException('This guild name is already in use.');
             }
@@ -104,19 +108,28 @@ final class NekiroGuildCreator implements TfsGuildCreatorInterface
     }
 
     /**
-     * @throws GuildActionRejectedException If the player is online, already a member or the account is banned.
+     * @throws GuildActionRejectedException If the player is already a member or the account is banned.
      * @throws QueryException If required source predicates cannot be queried.
      */
     private function membershipAndBans(Connection $connection, GuildCreationData $request): void
     {
-        if ($connection->table('players_online')->where('player_id', $request->characterId)->exists()
-            || $connection->table('guild_membership')->where('player_id', $request->characterId)->exists()) {
-            throw new GuildActionRejectedException('The selected character must be offline and without a guild.');
+        if ($connection->table('guild_membership')->where('player_id', $request->characterId)->exists()) {
+            throw new GuildActionRejectedException($request->allowOnlinePreview
+                ? 'The selected leader must be without a guild.'
+                : 'The selected character must be offline and without a guild.');
         }
         if ($connection->table('account_bans')->where('account_id', $request->accountId)
             ->where(fn ($query) => $query->where('expires_at', 0)
                 ->orWhere('expires_at', '>', $request->createdAt))->exists()) {
             throw new GuildActionRejectedException('The game account is banned.');
+        }
+    }
+
+    /** @throws GuildActionRejectedException If the legacy writer observes a connected founder. */
+    private function assertOffline(Connection $connection, GuildCreationData $request): void
+    {
+        if ($connection->table('players_online')->where('player_id', $request->characterId)->exists()) {
+            throw new GuildActionRejectedException('The selected character must be offline and without a guild.');
         }
     }
 }

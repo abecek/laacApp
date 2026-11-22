@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Application\GameBridge\ReconcileGameBridgeOperation;
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Application\GameGuild\CreateGuild;
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
+use App\Application\GameGuild\RequestRuntimeGuildCreation;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Livewire\Public\GameGuild\CreateGuildForm;
+use App\Models\GameBridge\GameBridgeOperation;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;
 use App\Models\GameGuild\GameGuildMembership;
@@ -21,6 +24,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\GameDriver\FakeGameBridgeTransport;
 use Tests\Support\GameDriver\FakeGuildDriver;
 use Tests\TestCase;
 
@@ -37,6 +41,7 @@ class GuildCreationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config()->set('game-guilds.runtime_enabled', false);
         config()->set(['game-driver.driver' => 'guild-test', 'game-driver.profile' => 'test']);
         $this->driver = new FakeGuildDriver;
         app(GameDriverRegistry::class)->register('guild-test', fn () => $this->driver);
@@ -70,6 +75,77 @@ class GuildCreationTest extends TestCase
         }
         $this->assertSame(0, $this->driver->writes);
         $this->assertDatabaseCount('guild_operations', 0);
+    }
+
+    public function test_runtime_creation_recovers_publication_and_releases_the_founder_only_after_confirmation(): void
+    {
+        $bridge = $this->enableRuntimeCreation();
+        $form = Livewire::actingAs($this->user)->test(CreateGuildForm::class)
+            ->assertSee('The selected leader must be without a guild.')
+            ->set('name', 'Knights')->set('shortDescription', 'Short motto')
+            ->set('description', 'Full story')->set('characterId', $this->character->id)
+            ->call('submit')->assertHasNoErrors()->assertSet('pending', true);
+        $command = GameBridgeOperation::query()->sole();
+        $operation = GuildOperation::query()->sole();
+        $this->assertSame($command->id, $operation->operation_key);
+        $this->assertDatabaseCount('guild_character_reservations', 1);
+        $this->assertSame(0, $this->driver->writes);
+
+        Livewire::test(CreateGuildForm::class)->assertSet('pending', true)->assertSet('requestKey', $command->id);
+        $bridge->states[$command->id] = 'applied';
+        $bridge->resultCodes[$command->id] = 'created';
+        $birth = $operation->payload['created_at'];
+        $bridge->resultData[$command->id] = ['guild_id' => '10', 'guild_created' => $birth, 'character_id' => '42'];
+        $this->driver->fail = true;
+        $reconcile = app(ReconcileGameBridgeOperation::class);
+        $reconcile->run($command);
+        $form->call('poll')->assertSet('pending', true);
+        $this->assertDatabaseCount('guild_character_reservations', 1);
+
+        $this->driver->fail = false;
+        $this->driver->guilds = new GameGuildSnapshotData([
+            'guilds' => [['external_id' => '10', 'name' => 'Knights', 'leader_id' => '42', 'creationdata' => $birth]],
+            'ranks' => [['external_id' => '5', 'guild_id' => '10', 'name' => 'Leader', 'level' => 3]],
+            'memberships' => [['external_id' => '42', 'character_id' => '42', 'guild_id' => '10',
+                'rank_id' => '5', 'nick' => '']],
+            'invites' => [],
+        ]);
+        $reconcile->run($command->refresh());
+        $form->call('poll')->assertSet('pending', false)->assertSee('The guild was created.');
+        $this->assertDatabaseCount('guild_character_reservations', 0);
+        $this->assertDatabaseHas('game_guilds', ['name' => 'Knights', 'short_description' => 'Short motto',
+            'description' => 'Full story']);
+        $this->assertSame(1, $bridge->sends);
+    }
+
+    public function test_stale_runtime_bridge_disables_creation_without_a_legacy_write(): void
+    {
+        $bridge = $this->enableRuntimeCreation();
+        $bridge->stale = true;
+        Livewire::actingAs($this->user)->test(CreateGuildForm::class)
+            ->assertSee('A compatible game bridge is unavailable or its heartbeat is stale.')
+            ->set('name', 'Knights')->set('characterId', $this->character->id)
+            ->call('submit')->assertHasErrors('name');
+        $this->assertDatabaseCount('guild_operations', 0);
+        $this->assertSame(0, $this->driver->writes);
+    }
+
+    public function test_runtime_creation_reconciles_an_expired_undelivered_command_without_renewing_it(): void
+    {
+        $bridge = $this->enableRuntimeCreation();
+        $key = (string) Str::ulid();
+        app(CreateGuild::class)->create($this->user, $this->character->id, 'Knights', $key);
+        unset($bridge->commands[$key]);
+        $command = GameBridgeOperation::query()->findOrFail($key);
+        $expiry = time() - 1;
+        $command->update(['expires_at' => $expiry]);
+        $bridge->states[$key] = 'rejected';
+        $bridge->resultCodes[$key] = 'expired';
+
+        app(ReconcileGameBridgeOperation::class)->run($command);
+        $this->assertSame($expiry, $bridge->commands[$key]->expiresAt);
+        $this->assertSame('failed', GuildOperation::query()->sole()->state);
+        $this->assertDatabaseCount('guild_character_reservations', 0);
     }
 
     /** @param array<string, string> $membership */
@@ -256,5 +332,15 @@ class GuildCreationTest extends TestCase
         $this->assertNull($guild->description);
         $this->assertNull($operation->refresh()->guild_id);
         $this->assertSame(1, $this->driver->writes);
+    }
+
+    private function enableRuntimeCreation(): FakeGameBridgeTransport
+    {
+        config()->set(['game-guilds.runtime_enabled' => true, 'game-bridge.enabled' => true]);
+        $bridge = new FakeGameBridgeTransport;
+        $bridge->additionalOperations = [RequestRuntimeGuildCreation::OPERATION];
+        $this->driver->bridge = $bridge;
+
+        return $bridge;
     }
 }

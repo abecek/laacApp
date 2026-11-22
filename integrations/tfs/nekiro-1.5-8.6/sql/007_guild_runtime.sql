@@ -628,4 +628,183 @@ command_body: BEGIN
       completed_at = IF(v_rejection IS NULL,NULL,UNIX_TIMESTAMP()) WHERE id=command_id;
     COMMIT;
 END$$
+CREATE OR REPLACE PROCEDURE laac_bridge_guild_create_v1(
+    IN command_key CHAR(26), IN expected_server VARCHAR(64), IN expected_profile VARCHAR(64),
+    IN checked_character BIGINT UNSIGNED, IN runtime_ready BOOLEAN
+)
+SQL SECURITY INVOKER
+creation: BEGIN
+    DECLARE command_state VARCHAR(16) DEFAULT NULL;
+    DECLARE body LONGTEXT;
+    DECLARE fingerprint CHAR(64);
+    DECLARE deadline BIGINT;
+    DECLARE founder BIGINT UNSIGNED;
+    DECLARE founder_account BIGINT UNSIGNED;
+    DECLARE locked_account BIGINT UNSIGNED DEFAULT NULL;
+    DECLARE actual_account BIGINT UNSIGNED DEFAULT NULL;
+    DECLARE guild_name VARCHAR(255);
+    DECLARE birth BIGINT UNSIGNED;
+    DECLARE guild_key INT UNSIGNED;
+    DECLARE leader_rank INT UNSIGNED;
+    DECLARE minimum_level BIGINT;
+    DECLARE minimum_age BIGINT;
+    DECLARE age_column_present BOOLEAN;
+    DECLARE maximum_led BIGINT;
+    DECLARE premium_required BOOLEAN;
+    DECLARE rejection VARCHAR(64) DEFAULT NULL;
+    DECLARE owns_transaction BOOLEAN DEFAULT FALSE;
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        IF owns_transaction THEN ROLLBACK; END IF;
+        RESIGNAL;
+    END;
+
+    IF @@in_transaction <> 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'LAAC bridge requires a standalone CALL';
+    END IF;
+    IF (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND ENGINE='InnoDB'
+        AND TABLE_NAME IN ('players','accounts','guilds','guild_ranks','guild_membership','guild_invites',
+                           'account_bans','laac_bridge_commands','laac_bridge_guild_executions',
+                           'laac_bridge_guild_notifications')) <> 10 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'LAAC bridge requires transactional source tables';
+    END IF;
+    -- Eligibility reads after the locks must observe winners that committed while this command waited.
+    SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+    START TRANSACTION;
+    SET owns_transaction = TRUE;
+    SELECT state, payload, payload_hash, expires_at INTO command_state, body, fingerprint, deadline
+        FROM laac_bridge_commands WHERE id=command_key AND server_key=expected_server
+        AND profile=expected_profile AND protocol_version=1 AND operation='guild.create.v1' FOR UPDATE;
+    IF command_state IS NULL OR command_state <> 'queued' THEN
+        COMMIT;
+        LEAVE creation;
+    END IF;
+    IF BINARY SHA2(body,256)=BINARY fingerprint AND EXISTS (
+        SELECT 1 FROM laac_bridge_guild_executions e
+        WHERE e.command_id=command_key AND BINARY e.payload_hash=BINARY fingerprint
+    ) THEN COMMIT; LEAVE creation; END IF;
+
+    IF BINARY SHA2(body,256) <> BINARY fingerprint OR NOT JSON_VALID(body)
+        OR NOT COALESCE(JSON_UNQUOTE(JSON_EXTRACT(body,'$.character_id')) REGEXP '^[1-9][0-9]{0,9}$',FALSE)
+        OR NOT COALESCE(JSON_UNQUOTE(JSON_EXTRACT(body,'$.account_id')) REGEXP '^[1-9][0-9]{0,9}$',FALSE)
+        OR NOT COALESCE(JSON_TYPE(JSON_EXTRACT(body,'$.name')) = 'STRING',FALSE)
+        OR NOT COALESCE(JSON_TYPE(JSON_EXTRACT(body,'$.created_at')) = 'INTEGER',FALSE)
+        OR NOT COALESCE(JSON_TYPE(JSON_EXTRACT(body,'$.minimum_level')) = 'INTEGER',FALSE)
+        OR NOT COALESCE(JSON_TYPE(JSON_EXTRACT(body,'$.minimum_age_days')) = 'INTEGER',FALSE)
+        OR NOT COALESCE(JSON_TYPE(JSON_EXTRACT(body,'$.maximum_led')) = 'INTEGER',FALSE)
+        OR NOT COALESCE(JSON_TYPE(JSON_EXTRACT(body,'$.premium_required')) = 'BOOLEAN',FALSE)
+        OR NOT COALESCE(JSON_UNQUOTE(JSON_EXTRACT(body,'$.name'))
+            REGEXP '^[A-Za-z0-9]+([ ''-][A-Za-z0-9]+)*$',FALSE)
+        OR NOT COALESCE(JSON_UNQUOTE(JSON_EXTRACT(body,'$.name')) REGEXP '[A-Za-z]',FALSE)
+        OR CHAR_LENGTH(JSON_UNQUOTE(JSON_EXTRACT(body,'$.name'))) > 255 THEN
+        SET rejection='invalid_payload';
+    ELSEIF deadline <= UNIX_TIMESTAMP() THEN
+        SET rejection='expired';
+    ELSE
+        SET founder=JSON_UNQUOTE(JSON_EXTRACT(body,'$.character_id'));
+        SET founder_account=JSON_UNQUOTE(JSON_EXTRACT(body,'$.account_id'));
+        SET guild_name=JSON_UNQUOTE(JSON_EXTRACT(body,'$.name'));
+        SET minimum_level=JSON_EXTRACT(body,'$.minimum_level');
+        SET minimum_age=JSON_EXTRACT(body,'$.minimum_age_days');
+        SET maximum_led=JSON_EXTRACT(body,'$.maximum_led');
+        SET premium_required=JSON_EXTRACT(body,'$.premium_required') = true;
+
+        IF NOT COALESCE(JSON_EXTRACT(body,'$.created_at') BETWEEN 1 AND deadline,FALSE)
+            OR founder > 4294967295 OR founder_account > 4294967295
+            OR minimum_level NOT BETWEEN 1 AND 4294967295 OR minimum_age NOT BETWEEN 0 AND 36500
+            OR maximum_led NOT BETWEEN 1 AND 4294967295 THEN
+            SET rejection='invalid_payload';
+        ELSEIF runtime_ready IS NOT TRUE OR NOT (checked_character <=> founder) THEN
+            SET rejection='runtime_unavailable';
+        ELSE
+            SET birth=JSON_EXTRACT(body,'$.created_at');
+        END IF;
+    END IF;
+
+    IF rejection IS NULL THEN
+        -- Serialize account leadership checks and share the founder lock with guild admission.
+        SELECT a.id INTO locked_account FROM accounts a WHERE a.id=founder_account FOR UPDATE;
+        SELECT p.account_id INTO actual_account FROM players p WHERE p.id=founder FOR UPDATE;
+        IF locked_account IS NULL OR NOT (actual_account <=> founder_account) THEN
+            SET rejection='ownership_changed';
+        ELSEIF NOT EXISTS (SELECT 1 FROM players p WHERE p.id=founder AND p.group_id IN (1,2,3)
+                            AND p.level >= minimum_level AND p.deletion=0) THEN
+            SET rejection='character_ineligible';
+        ELSEIF EXISTS (SELECT 1 FROM guild_membership m WHERE m.player_id=founder) THEN
+            SET rejection='already_member';
+        ELSEIF EXISTS (SELECT 1 FROM account_bans b WHERE b.account_id=founder_account
+                       AND (b.expires_at=0 OR b.expires_at>UNIX_TIMESTAMP())) THEN
+            SET rejection='banned';
+        ELSEIF premium_required AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id=founder_account
+                                                AND a.premium_ends_at>UNIX_TIMESTAMP()) THEN
+            SET rejection='premium_required';
+        ELSEIF (SELECT COUNT(*) FROM guilds g JOIN players p ON p.id=g.ownerid
+                WHERE p.account_id=founder_account) >= maximum_led THEN
+            SET rejection='leadership_limit';
+        ELSEIF EXISTS (SELECT 1 FROM guilds g WHERE g.name=guild_name) THEN
+            SET rejection='name_taken';
+        END IF;
+    END IF;
+
+    -- Some source variants omit these optional legacy character columns.
+    IF rejection IS NULL AND EXISTS (SELECT 1 FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='players' AND COLUMN_NAME='deleted') THEN
+        EXECUTE IMMEDIATE 'SELECT COALESCE(deleted,0) INTO @laac_founder_deleted FROM players WHERE id=?' USING founder;
+        IF @laac_founder_deleted <> 0 THEN SET rejection='character_ineligible'; END IF;
+    END IF;
+    IF rejection IS NULL AND minimum_age > 0 THEN
+        SELECT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='players' AND COLUMN_NAME='create_date')
+            INTO age_column_present;
+        SET @laac_founder_age_eligible=0;
+        IF age_column_present THEN
+            EXECUTE IMMEDIATE 'SELECT COALESCE(create_date>0 AND CAST(create_date AS SIGNED)
+                <= UNIX_TIMESTAMP()-?*86400,0) INTO @laac_founder_age_eligible FROM players WHERE id=?'
+                USING minimum_age,founder;
+        END IF;
+        IF @laac_founder_age_eligible <> 1 THEN SET rejection='character_too_new'; END IF;
+    END IF;
+
+    IF rejection IS NULL THEN
+        SAVEPOINT guild_creation;
+        BEGIN
+            DECLARE CONTINUE HANDLER FOR 1062 SET rejection='creation_conflict';
+            INSERT INTO guilds (name,ownerid,creationdata,motd) VALUES (guild_name,founder,birth,'');
+        END;
+        IF rejection IS NULL THEN
+            SET guild_key=LAST_INSERT_ID();
+            INSERT INTO guild_ranks (guild_id,name,level)
+                SELECT guild_key, defaults.name, defaults.level
+                FROM (SELECT 'Member' AS name, 1 AS level UNION ALL SELECT 'Vice-Leader',2
+                      UNION ALL SELECT 'Leader',3) defaults
+                WHERE NOT EXISTS (SELECT 1 FROM guild_ranks r
+                                  WHERE r.guild_id=guild_key AND r.level=defaults.level);
+            IF (SELECT COUNT(*) FROM guild_ranks r WHERE r.guild_id=guild_key AND r.level IN (1,2,3)) <> 3
+                OR (SELECT COUNT(DISTINCT r.level) FROM guild_ranks r
+                    WHERE r.guild_id=guild_key AND r.level IN (1,2,3)) <> 3 THEN
+                SET rejection='rank_invalid';
+            ELSE
+                SELECT r.id INTO leader_rank FROM guild_ranks r WHERE r.guild_id=guild_key AND r.level=3;
+                BEGIN
+                    DECLARE CONTINUE HANDLER FOR 1062 SET rejection='creation_conflict';
+                    INSERT INTO guild_membership (player_id,guild_id,rank_id,nick)
+                        VALUES (founder,guild_key,leader_rank,'');
+                END;
+            END IF;
+        END IF;
+        IF rejection IS NOT NULL THEN
+            ROLLBACK TO SAVEPOINT guild_creation;
+        ELSE
+            DELETE FROM guild_invites WHERE player_id=founder;
+            CALL laac_bridge_guild_record_v2(command_key,guild_key,birth,'create','created',
+                JSON_OBJECT('guild_id',CAST(guild_key AS CHAR),'guild_created',CAST(birth AS UNSIGNED),
+                            'character_id',CAST(founder AS CHAR)),founder,founder,leader_rank);
+        END IF;
+    END IF;
+    UPDATE laac_bridge_commands SET state=IF(rejection IS NULL,'queued','rejected'),
+        result_code=COALESCE(rejection,'runtime_pending'),
+        result_json=IF(rejection IS NULL,JSON_OBJECT('guild_committed',1,'runtime','pending'),'{}'),
+        completed_at=IF(rejection IS NULL,NULL,UNIX_TIMESTAMP()) WHERE id=command_key;
+    COMMIT;
+END$$
 DELIMITER ;

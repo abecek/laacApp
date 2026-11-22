@@ -184,7 +184,7 @@ return function(Bridge, settings)
         if not refreshCommittedGuild(commandId, operation, proof) then
             return
         end
-        if Bridge.refreshWarsForGuild and not Bridge.refreshWarsForGuild(
+        if proof.action ~= 'create' and Bridge.refreshWarsForGuild and not Bridge.refreshWarsForGuild(
             string.format('%.0f', Bridge.parseSourceId(proof.guild_id, true))) then
             return
         end
@@ -214,6 +214,15 @@ return function(Bridge, settings)
     }
     if settings.allow_admin_guild_ops == true then
         operations['guild.lifecycle.admin.v2'] = 'laac_bridge_guild_lifecycle_v2'
+    end
+
+    rows = Engine.storeQuery('SELECT COUNT(*) AS compatible FROM information_schema.ROUTINES '
+        .. "WHERE ROUTINE_SCHEMA=DATABASE() AND ROUTINE_NAME='laac_bridge_guild_create_v1'")
+    if rows then
+        if Engine.getResultString(rows, 'compatible') == '1' then
+            operations['guild.create.v1'] = 'laac_bridge_guild_create_v1'
+        end
+        Engine.resultFree(rows)
     end
 
     for operation, procedure in pairs(operations) do

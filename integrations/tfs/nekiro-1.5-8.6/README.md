@@ -72,6 +72,10 @@ DELETE on guild_invites, UPDATE/DELETE on guilds and DELETE on guild_ranks for l
 uses SQL SECURITY INVOKER, not elevated definer privileges. Check engine-specific existing grants before restricting
 them: normal TFS gameplay still needs its existing DB privileges.
 
+Runtime creation also requires TFS EXECUTE on `laac_bridge_guild_create_v1` from `007` and INSERT on
+`guilds` and `guild_ranks`. Its existing guild runtime grants cover membership, invitation cleanup,
+execution receipts and notices. The handler advertises `guild.create.v1` only when its routine is installed.
+
 For v2, also grant TFS EXECUTE on the four `laac_bridge_guild_*_v2` routines installed by `007`, and
 SELECT/INSERT/UPDATE on `laac_bridge_guild_executions` and `laac_bridge_guild_notifications`.
 Install `008` and grant TFS SELECT/INSERT/UPDATE/DELETE on `laac_bridge_ban_guild_refresh` for post-ban guild refresh.

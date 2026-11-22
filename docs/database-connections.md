@@ -11,8 +11,8 @@ the same authoritative database. Their local snapshot, ownership tokens, and ope
 ## Application Database
 
 Guild/rank/member/native-invite and war/kill snapshots also read through `game`, independently of public feature flags.
-Only offline-founder guild creation uses the runtime connection for guild/rank/membership INSERTs in one source
-transaction. Local presentation, avatars, recruitment and operation journals live exclusively on `app`.
+The legacy offline-founder writer uses the runtime connection for guild/rank/membership INSERTs. Runtime guild
+creation sends a bridge command, and TFS owns the source transaction. Local presentation, avatars, recruitment and operation journals live exclusively on `app`.
 See [Guilds](guilds.md) for grants, per-table read bounds and blocked runtime mutations.
 
 The `app` connection stores Laravel application data such as users, sessions, queues, cache metadata, settings,

@@ -49,6 +49,7 @@ return function(Bridge)
         demote_channel = '{actor} has changed {character}\'s rank in {guild} to {rank}.',
         transfer_channel = '{character} is now the leader of {guild}.',
         dissolve_channel = '{guild} has been dissolved.',
+        create_self = 'You founded {guild} and are now its leader.',
         join_self = 'You have joined {guild}.',
         join_actor = '{character} has joined {guild}.',
         join_guild = '{character} has joined your guild.',

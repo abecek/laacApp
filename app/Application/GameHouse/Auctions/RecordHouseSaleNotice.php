@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Application\GameHouse\Auctions;
 
+use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameGuild\InspectGuildLifecycle;
 use App\Application\GameGuild\RecordGuildActivity;
 use App\Domain\GameAccount\GameAccountLinkStatus;
+use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Domain\GameHouse\HouseAuctionException;
 use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\GameGuild\GameGuild;
@@ -14,10 +16,14 @@ use App\Models\GameHouse\GameHouse;
 use App\Models\GameHouse\HouseAuction;
 use App\Models\GameHouse\HouseSaleMail;
 use App\Models\User;
+use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\QueryException;
 use Throwable;
 
-/** @SuppressWarnings("PHPMD.StaticAccess") */
+/**
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects") Records scoped guild notices and mail outbox entries.
+ */
 final readonly class RecordHouseSaleNotice
 {
     public function __construct(
@@ -25,7 +31,16 @@ final readonly class RecordHouseSaleNotice
         private InspectGuildLifecycle $guildSource,
     ) {}
 
-    /** @throws QueryException|Throwable If the owning sale transaction cannot persist its notices. */
+    /**
+     * Record mail and game notices for a confirmed guild listing.
+     *
+     * @throws HouseAuctionException If the source guild or its leader no longer owns the house.
+     * @throws GuildActionRejectedException If the guild scope or lifecycle reader is unavailable.
+     * @throws GameDriverOperationException If the active game driver cannot initialize.
+     * @throws QueryException If the source guild, recipients or notices cannot be read or persisted.
+     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
+     * @throws Throwable If a notice model lifecycle listener fails.
+     */
     public function recordPublication(HouseAuction $auction, GameHouse $house, GameGuild $guild): void
     {
         $scope = $house->only(['server_key', 'driver_key', 'driver_profile']);
@@ -42,7 +57,13 @@ final readonly class RecordHouseSaleNotice
         $this->guildActivity->houseSale($guild, $auction->id, $house->name, 'house_sale_listed');
     }
 
-    /** @throws QueryException|Throwable If a cancellation or its unsettled refund cannot be recorded. */
+    /**
+     * Record cancellation and notify eligible recipients of their refund or listing status.
+     *
+     * @throws QueryException If the cancellation, refund or notice cannot be read or persisted.
+     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
+     * @throws Throwable If an auction, hold or notice model lifecycle listener fails.
+     */
     public function cancel(HouseAuction $auction): void
     {
         foreach ($auction->holds()->where('state', 'leading')->get() as $hold) {
@@ -79,7 +100,13 @@ final readonly class RecordHouseSaleNotice
         }
     }
 
-    /** @throws QueryException|Throwable If the published guild cancellation cannot be recorded. */
+    /**
+     * Send a game notice to the guild that originally published the listing.
+     *
+     * @throws QueryException If the original guild or its notice cannot be read or persisted.
+     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
+     * @throws Throwable If an outbox model lifecycle listener fails.
+     */
     private function recordGuildCancellation(HouseAuction $auction): void
     {
         if ($auction->seller_guild_id === null) {

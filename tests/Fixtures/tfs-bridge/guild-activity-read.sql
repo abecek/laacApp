@@ -19,7 +19,9 @@ AND COALESCE(JSON_TYPE(JSON_EXTRACT(payload,'$.occurred_at'))='STRING',0)) AS va
 (SELECT CAST(g.creationdata AS CHAR) FROM guilds g
 WHERE g.id=CAST(JSON_UNQUOTE(JSON_EXTRACT(payload,'$.guild_id')) AS UNSIGNED)) AS current_created,
 (SELECT g.name FROM guilds g
-WHERE g.id=CAST(JSON_UNQUOTE(JSON_EXTRACT(payload,'$.guild_id')) AS UNSIGNED)) AS guild_name
+WHERE g.id=CAST(JSON_UNQUOTE(JSON_EXTRACT(payload,'$.guild_id')) AS UNSIGNED)) AS guild_name,
+(SELECT CAST(g.ownerid AS CHAR) FROM guilds g
+WHERE g.id=CAST(JSON_UNQUOTE(JSON_EXTRACT(payload,'$.guild_id')) AS UNSIGNED)) AS current_leader
 FROM laac_bridge_commands
 WHERE id='AAAAAAAAAAAAAAAAAAAAAAAAAA' AND state='queued'
 AND operation='guild.activity.v1' AND protocol_version=1 AND server_key='primary' AND profile='nekiro-1.5-8.6'

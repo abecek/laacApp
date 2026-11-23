@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\HouseAuctions;
 
 use App\Application\Admin\AdminPermissionChecker;
+use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameHouse\Auctions\CancelHouseAuction;
 use App\Application\GameHouse\Auctions\HouseAuctionLabels;
 use App\Application\GameHouse\Auctions\ManageHouseSale;
@@ -36,8 +37,14 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
+use InvalidArgumentException;
+use Throwable;
 use UnitEnum;
 
 /** @SuppressWarnings("PHPMD.CouplingBetweenObjects") @SuppressWarnings("PHPMD.StaticAccess") */
@@ -149,16 +156,29 @@ final class HouseAuctionResource extends Resource
             ->visible(fn (HouseAuction $record): bool => $record->state === 'awaiting_approval'
                 && config('game-houses.enabled') && config('game-houses.mode') === 'read_write'
                 && app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::GameHouseSalesApprove))
-            ->action(function (HouseAuction $record, array $data): void {
-                try {
-                    app(ManageHouseSale::class)->approve(
-                        $record->id, (int) $data['revision'], (string) ($data['reason'] ?? ''),
-                    );
-                    Notification::make()->title('Guild house sale approved.')->success()->send();
-                } catch (HouseAuctionException|GameBridgeException $exception) {
-                    Notification::make()->title($exception->getMessage())->warning()->send();
-                }
-            });
+            ->action(
+                /**
+                 * Report market or bridge rejections without hiding unexpected failures.
+                 *
+                 * @throws AuthorizationException If approval permission was revoked.
+                 * @throws GameDriverOperationException If the active game driver cannot initialize.
+                 * @throws InvalidArgumentException If the source scope or sale mode is invalid.
+                 * @throws ModelNotFoundException If an auction or owner disappears.
+                 * @throws QueryException If approval or synchronization diagnostics cannot be persisted.
+                 * @throws JsonEncodingException If the guild activity payload cannot be encoded.
+                 * @throws Throwable If a transaction or notification lifecycle hook fails.
+                 */
+                function (HouseAuction $record, array $data): void {
+                    try {
+                        app(ManageHouseSale::class)->approve(
+                            $record->id, (int) $data['revision'], (string) ($data['reason'] ?? ''),
+                        );
+                        Notification::make()->title('Guild house sale approved.')->success()->send();
+                    } catch (HouseAuctionException|GameBridgeException $exception) {
+                        Notification::make()->title($exception->getMessage())->warning()->send();
+                    }
+                },
+            );
     }
 
     public static function canViewAny(): bool

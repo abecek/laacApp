@@ -71,9 +71,7 @@ final class GameGuildResource extends Resource
                     : route('admin.guild-images.show', ['image' => pathinfo($record->avatar_path, PATHINFO_FILENAME)])),
             TextColumn::make('name')->searchable()->sortable(),
             TextColumn::make('leader_name')->label('Leader')->placeholder('Character not synchronized')
-                ->url(fn (GameGuild $record): ?string => $record->leader_user_id !== null
-                    && PublicUserResource::canAccess()
-                    ? PublicUserResource::getUrl('view', ['record' => $record->leader_user_id]) : null),
+                ->url(self::getLeaderAccountUrl(...)),
             TextColumn::make('members_total')->label('Members')->sortable(),
             TextColumn::make('recruitment_mode')->label('Recruitment')->badge()->formatStateUsing(
                 fn (string $state): string => app(GuildSettingsLabels::class)->recruitmentMode($state),
@@ -121,7 +119,8 @@ final class GameGuildResource extends Resource
     {
         return $schema->components([Section::make('Guild')->schema([
             TextEntry::make('name'), TextEntry::make('external_id')->label('TFS guild ID'),
-            TextEntry::make('leader_name')->label('Leader'), TextEntry::make('members_total')->label('Members'),
+            TextEntry::make('leader_name')->label('Leader')->url(self::getLeaderAccountUrl(...)),
+            TextEntry::make('members_total')->label('Members'),
             TextEntry::make('short_description')->label(__('Short description'))->columnSpanFull(),
             TextEntry::make('description')->columnSpanFull(),
             TextEntry::make('recruitment_mode')->formatStateUsing(
@@ -185,5 +184,13 @@ final class GameGuildResource extends Resource
     {
         return [MembershipsRelationManager::class, RanksRelationManager::class,
             RecruitmentRequestsRelationManager::class, OperationsRelationManager::class];
+    }
+
+    /** Link the leader to their LAAC account when the administrator can open it. */
+    private static function getLeaderAccountUrl(GameGuild $record): ?string
+    {
+        return $record->leader_user_id !== null && PublicUserResource::canAccess()
+            ? PublicUserResource::getUrl('view', ['record' => $record->leader_user_id])
+            : null;
     }
 }

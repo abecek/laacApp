@@ -13,6 +13,7 @@ use App\Models\GameHouse\HouseAuction;
 use App\Models\GameHouse\HouseAuctionAction;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use PDOException;
@@ -35,6 +36,7 @@ final readonly class CancelHouseAuction
      * @throws HouseAuctionException If reason, auction state or an unresolved command prevents cancellation.
      * @throws ModelNotFoundException If the auction is missing or belongs to another driver scope.
      * @throws QueryException If locked auction state or its audit entry cannot be read or persisted.
+     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
      * @throws PDOException If the cancellation transaction cannot begin, commit or roll back.
      * @throws Throwable If model or transaction lifecycle extensions propagate another failure.
      */

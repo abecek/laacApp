@@ -37,6 +37,19 @@ final readonly class AuthorizeHouseAuctionBuyer
         $this->limiter->hit($key, 60);
     }
 
+    /**
+     * Recheck the primary market under the caller's house lock.
+     *
+     * @throws HouseAuctionException If the house is no longer available for a primary auction.
+     * @throws QueryException If a pending ownership disposition cannot be read.
+     */
+    public function assertPrimaryAvailable(GameHouse $house): void
+    {
+        if ($house->source_missing_at !== null || ! $this->sales->isPrimaryMarketAvailable($house)) {
+            throw new HouseAuctionException('This house is not available for a primary auction.');
+        }
+    }
+
     /** @throws HouseAuctionException|QueryException If the current seller or account cannot be verified. */
     public function assertResale(GameHouse $house, HouseAuction $auction, GameCharacter $character): void
     {
@@ -60,7 +73,7 @@ final readonly class AuthorizeHouseAuctionBuyer
     }
 
     /**
-     * @param  array{int, string, string}|null  $confirmation
+     * @param  array{int, string, string, int|null}|null  $confirmation
      *
      * @throws Throwable If the currently quoted fixed price or fresh credentials do not authorize purchase.
      */
@@ -72,6 +85,7 @@ final readonly class AuthorizeHouseAuctionBuyer
     ): int {
         $price = $auction->buy_now_price;
         if ($confirmation === null || $auction->listing_revision !== $confirmation[0]
+            || ($confirmation[3] !== null && $auction->id !== $confirmation[3])
             || $price === null || ! $this->sales->isBuyNowAvailable($auction, $leading)) {
             throw new HouseAuctionException('Buy Now is unavailable or the sale terms changed.');
         }

@@ -16,6 +16,7 @@ use App\Filament\Resources\PublicUsers\Pages\ViewPublicUser;
 use App\Filament\Resources\PublicUsers\RelationManagers\CurrentGameBanRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\EmailChangeHistoryRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\GameBanHistoryRelationManager;
+use App\Filament\Resources\PublicUsers\RelationManagers\GameCharacterHousesRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\GameCharacterOperationsRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\GameCharactersRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\LoginEventsRelationManager;
@@ -271,6 +272,7 @@ class PublicUserResource extends Resource
             ]),
             GameCharactersRelationManager::class,
             GameCharacterOperationsRelationManager::class,
+            GameCharacterHousesRelationManager::class,
         ];
     }
 

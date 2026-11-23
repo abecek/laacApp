@@ -61,6 +61,12 @@ function runtime.run()
         Bridge.startWork(config)
     end
     Bridge.run(config)
+    if Bridge.maintainHouseMarketHolds and (not Bridge.isWorkAvailable or Bridge.isWorkAvailable()) then
+        local ok = pcall(Bridge.maintainHouseMarketHolds)
+        if not ok then
+            Bridge.logError(nil, 'house.market.refresh.v1', 'market_hold_refresh_failed')
+        end
+    end
     if Bridge.maintainGuildWars and (not Bridge.isWorkAvailable or Bridge.isWorkAvailable()) then
         local ok = pcall(Bridge.maintainGuildWars)
         if not ok then

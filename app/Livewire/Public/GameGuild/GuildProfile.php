@@ -9,7 +9,11 @@ use App\Application\GameGuild\GuildConfiguration;
 use App\Application\GameGuild\GuildQueries;
 use App\Application\GameGuild\GuildReadRateLimiter;
 use App\Application\GameHouse\ReadHouseOwnership;
+use App\Application\GameHouse\Rent\AdvanceGuildHousePremium;
+use App\Application\GameHouse\Rent\HouseRentConfiguration;
+use App\Application\GameHouse\Rent\ReadGuildHousePremium;
 use App\Domain\Auth\PublicUserStatus;
+use App\Models\GameHouse\GameHouse;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
@@ -61,6 +65,8 @@ final class GuildProfile extends Component
         GuildActorAccess $access,
         GuildReadRateLimiter $limiter,
         ReadHouseOwnership $houses,
+        HouseRentConfiguration $rent,
+        ReadGuildHousePremium $premium,
     ): View {
         abort_unless($configuration->enabled(), 404);
         $limiter->check();
@@ -71,9 +77,26 @@ final class GuildProfile extends Component
             $role = $access->role($user, $guild);
         }
 
+        $guildHouses = $houses->getGuildHouses($guild);
+        $showGuildRent = $role !== 'outsider' && $rent->isEnabled();
+        if ($showGuildRent) {
+            $guildHouses->load('activeRentBill');
+        }
+
+        $premiumCases = collect();
+        if ($role !== 'outsider' && $rent->isOwnershipPremiumRequired()) {
+            $guildHouses->load(['possessionCases' => fn ($query) => $query
+                ->where('reason', AdvanceGuildHousePremium::REASON)
+                ->whereIn('state', AdvanceGuildHousePremium::OPEN_STATES)]);
+            $premiumCases = $guildHouses->keyBy('id')
+                ->map(fn (GameHouse $house) => $premium->getCurrent($house, $guild));
+        }
+
         return view('livewire.public.game-guild.guild-profile', ['guild' => $guild, 'role' => $role,
             'leader' => $queries->leader($guild),
-            'houses' => $houses->getGuildHouses($guild),
+            'houses' => $guildHouses,
+            'showGuildRent' => $showGuildRent,
+            'guildPremiumCases' => $premiumCases,
             'memberCount' => $queries->memberCount($guild),
             'averageLevel' => $queries->members($guild)->avg('game_characters.level'),
             'members' => $queries->memberPage($guild, $this->getPage(), $this->perPage),

@@ -52,7 +52,7 @@ final class GuildWarAgreementResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Users';
 
-    protected static ?string $navigationLabel = 'War Agreements';
+    protected static ?string $navigationLabel = 'Guild War Agreements';
 
     protected static ?int $navigationSort = 34;
 

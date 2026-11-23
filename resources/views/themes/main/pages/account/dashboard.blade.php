@@ -27,6 +27,11 @@
         'description' => null,
     ])
 
+    @if ($user->hasVerifiedEmail() && config('game-houses.mode') === 'read_write'
+        && config('game-houses.enabled'))
+        <livewire:public.game-house.account-house-warnings />
+    @endif
+
     <div class="grid gap-4 md:grid-cols-2">
         <div class="rounded border border-stone-700 bg-stone-900/80 p-4">
             <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">

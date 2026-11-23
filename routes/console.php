@@ -39,6 +39,10 @@ if (config('game-bridge.enabled') && config('game-bridge-metrics.enabled')) {
 }
 Schedule::command('game:bridge:prune-metrics')->daily()->withoutOverlapping(10);
 // Financial recovery must outlive page/mode switches; it never authorizes a new bid.
+if (config('game-houses.mode') === 'read_write') {
+    Schedule::command('game:houses:process-rent')->everyMinute()->withoutOverlapping(5);
+}
+Schedule::command('game:houses:deliver-rent-mail')->everyMinute()->withoutOverlapping(5);
 Schedule::command('game:houses:process-auctions')->everyMinute()->withoutOverlapping(5);
 Schedule::command('game:houses:dispatch-outbid-mail')->everyMinute()->withoutOverlapping(5);
 if (config('game-houses.sync_enabled')) {

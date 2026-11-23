@@ -1,0 +1,46 @@
+diff --git a/src/operationruntime.inc b/src/operationruntime.inc
+--- a/src/operationruntime.inc
++++ b/src/operationruntime.inc
+@@ -277,14 +277,16 @@
+     const auto& fields = request.payload;
+     uint64_t houseId = 0, ownerId = 0, accountId = 0, revision = 0, eventAt = 0, guildId = 0;
+     const bool guildRent = request.operation == "house.repossess.guild.v1";
++    const bool guildPremium = request.operation == "house.repossess.guild.premium.v1";
++    const bool guildDisposition = guildRent || guildPremium;
+     const auto reason = field(fields, "reason");
+-    if (!isIdentifier(request.id) || fields.size() != (guildRent ? 7 : 6) ||
++    if (!isIdentifier(request.id) || fields.size() != (guildDisposition ? 7 : 6) ||
+         !parseUnsigned(field(fields, "houseId"), UINT32_MAX, houseId) || houseId == 0 ||
+         !parseUnsigned(field(fields, "playerId"), UINT32_MAX, ownerId) || ownerId == 0 ||
+         !parseUnsigned(field(fields, "accountId"), UINT32_MAX, accountId) || accountId == 0 ||
+         !parseUnsigned(field(fields, "ownershipRevision"), UINT64_MAX, revision) ||
+         !parseUnsigned(field(fields, "eventAt"), UINT64_MAX, eventAt) ||
+-        (guildRent ? (reason != "guild_rent" || revision == 0 ||
++        (guildDisposition ? (reason != (guildPremium ? "guild_premium" : "guild_rent") || revision == 0 ||
+             !parseUnsigned(field(fields, "guildId"), UINT32_MAX, guildId) || guildId == 0)
+             : (reason != "rent" && reason != "premium" && reason != "ban"))) {
+         return {"error", "invalid_payload", {}};
+@@ -332,11 +334,11 @@
+     }
+     if (locked->getNumber<uint64_t>("owner") != ownerId || locked->getNumber<uint64_t>("account_id") != accountId ||
+         locked->getNumber<uint64_t>("revision") != revision || locked->getNumber<uint64_t>("guild_id") != guildId ||
+-        (guildRent && locked->getNumber<uint64_t>("leader") != ownerId) ||
++        (guildDisposition && locked->getNumber<uint64_t>("leader") != ownerId) ||
+         locked->getNumber<uint64_t>("bid_end") != 0 || locked->getNumber<uint16_t>("can_save") == 0) {
+         return reject("ownership_changed");
+     }
+-    if ((reason == "premium" && (locked->getNumber<uint64_t>("premium") != eventAt ||
++    if (((reason == "premium" || guildPremium) && (locked->getNumber<uint64_t>("premium") != eventAt ||
+         eventAt > static_cast<uint64_t>(time(nullptr)))) ||
+         (reason == "ban" && locked->getNumber<uint16_t>("permanent_ban") == 0) ||
+         ((reason == "rent" || guildRent) && boost::algorithm::to_lower_copy(getString(ConfigManager::HOUSE_RENT_PERIOD)) != "never")) {
+@@ -522,7 +524,8 @@
+         return refreshHouseMarketHolds() ? Result{"applied", "refreshed", {}} :
+             Result{"error", "market_hold_storage_unavailable", {}};
+     }
+-    if (request.operation == "house.repossess.v1" || request.operation == "house.repossess.guild.v1") {
++    if (request.operation == "house.repossess.v1" || request.operation == "house.repossess.guild.v1" ||
++        request.operation == "house.repossess.guild.premium.v1") {
+         return repossessHouse(request);
+     }
+     if (request.operation == "house.sale.settle.v1") {

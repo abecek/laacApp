@@ -10,6 +10,12 @@ use App\Models\GameBridge\GameBridgeOperation;
 use App\Models\GameGuild\GameGuild;
 use App\Models\GameGuild\GuildOperation;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\JsonEncodingException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
+use JsonException;
+use PDOException;
+use Throwable;
 
 final readonly class FinalizeGuildRename implements GameBridgeResultConsumerInterface
 {
@@ -18,7 +24,17 @@ final readonly class FinalizeGuildRename implements GameBridgeResultConsumerInte
         private RecordGuildActivity $activity,
     ) {}
 
-    /** Publish the confirmed name without changing the guild's identity or relationships. */
+    /**
+     * Publish the confirmed name without changing the guild's identity or relationships.
+     *
+     * @throws GameBridgeException If the receipt or source guild identity cannot be confirmed.
+     * @throws JsonException If the original rename command cannot be decoded.
+     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
+     * @throws ModelNotFoundException If the command, journal entry, or guild no longer exists.
+     * @throws QueryException If the guild rename or outbox entry cannot be read or persisted.
+     * @throws PDOException If the rename transaction cannot begin, commit, or roll back.
+     * @throws Throwable If a model or transaction lifecycle listener fails.
+     */
     public function consume(GameBridgeOperation $operation): void
     {
         $this->database->connection('app')->transaction(function () use ($operation): void {
@@ -44,7 +60,16 @@ final readonly class FinalizeGuildRename implements GameBridgeResultConsumerInte
         });
     }
 
-    /** Compare source identity and read the exact name from the immutable command. */
+    /**
+     * Compare source identity and read the exact name from the immutable command.
+     *
+     * @throws GameBridgeException If the source guild identity changed.
+     * @throws JsonException If the original rename command cannot be decoded.
+     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
+     * @throws ModelNotFoundException If the source-scoped guild no longer exists.
+     * @throws QueryException If the guild rename or outbox entry cannot be read or persisted.
+     * @throws Throwable If a guild, journal, or outbox model lifecycle listener fails.
+     */
     private function publish(GameBridgeOperation $command, GuildOperation $journal): void
     {
         $payload = json_decode($command->payload, true, flags: JSON_THROW_ON_ERROR);

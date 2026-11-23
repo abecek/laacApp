@@ -1,0 +1,180 @@
+diff --git a/src/operationruntime.inc b/src/operationruntime.inc
+--- a/src/operationruntime.inc
++++ b/src/operationruntime.inc
+@@ -4,6 +4,7 @@
+ #include "configmanager.h"
+ #include "game.h"
+ #include "house.h"
++#include "housetile.h"
+ #include "iomapserialize.h"
+ #include <array>
+ #include <ctime>
+@@ -397,6 +398,83 @@
+ } // namespace
+ 
+ 
++namespace {
++std::set<uint32_t> marketHeldHouses;
++
++const House* restrictedHouse(const Position& position, const Player* player)
++{
++    if (player->hasFlag(PlayerFlag_CanEditHouses)) {
++        return nullptr;
++    }
++    const auto tile = dynamic_cast<const HouseTile*>(g_game.map.getTile(position));
++    const auto house = tile ? tile->getHouse() : nullptr;
++    return house && marketHeldHouses.count(house->getId()) != 0 ? house : nullptr;
++}
++}
++
++bool isHouseMarketHeld(uint32_t houseId)
++{
++    return marketHeldHouses.count(houseId) != 0;
++}
++
++Position getMarketHoldLoginPosition(const Player* player)
++{
++    const auto position = player->getLoginPosition();
++    const auto house = restrictedHouse(position, player);
++    if (house == nullptr) {
++        return position;
++    }
++    const auto exit = house->getEntryPosition();
++    return g_game.map.getTile(exit) && !restrictedHouse(exit, player) ? exit : player->getTemplePosition();
++}
++
++bool refreshHouseMarketHolds()
++{
++    auto& database = Database::getInstance();
++    const auto schema = database.storeQuery("SELECT COUNT(*) AS installed FROM information_schema.TABLES "
++        "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('engine_house_market_holds',"
++        "'engine_house_owners','engine_house_ownership_events')");
++    if (!schema || schema->getNumber<uint16_t>("installed") != 3) {
++        return false;
++    }
++    const auto result = database.storeQuery("SELECT 0 AS house_id UNION SELECT b.house_id "
++        "FROM engine_house_market_holds b WHERE b.released_at IS NULL UNION SELECT h.id FROM houses h "
++        "JOIN engine_house_owners e ON e.house_id=h.id AND e.player_id=h.owner AND e.guild_id>0 "
++        "AND e.ownership_revision=(SELECT MAX(j.revision) FROM engine_house_ownership_events j WHERE j.house_id=h.id) "
++        "LEFT JOIN guilds g ON g.id=e.guild_id AND g.creationdata<=e.acquired_at WHERE h.owner>0 AND g.id IS NULL");
++    if (!result) {
++        return false;
++    }
++    std::set<uint32_t> held;
++    do {
++        const auto id = result->getNumber<uint32_t>("house_id");
++        if (id != 0) {
++            held.emplace(id);
++        }
++    } while (result->next());
++    marketHeldHouses.swap(held);
++    if (marketHeldHouses.empty()) {
++        return true;
++    }
++
++    for (const auto& entry : g_game.getPlayers()) {
++        auto player = entry.second;
++        const auto house = restrictedHouse(player->getPosition(), player);
++        if (house == nullptr) {
++            continue;
++        }
++        const auto exit = house->getEntryPosition();
++        if (!g_game.map.getTile(exit) || restrictedHouse(exit, player) ||
++            g_game.internalTeleport(player, exit) != RETURNVALUE_NOERROR) {
++            const auto temple = player->getTemplePosition();
++            if (!restrictedHouse(temple, player)) {
++                g_game.internalTeleport(player, temple);
++            }
++        }
++    }
++    return true;
++}
++
+ bool canCollectHouseSaleRent(uint32_t houseId)
+ {
+     return canMutateHouseSale(houseId)
+@@ -431,6 +509,10 @@
+ 
+ Result execute(const Request& request)
+ {
++    if (request.operation == "house.market.refresh.v1") {
++        return refreshHouseMarketHolds() ? Result{"applied", "refreshed", {}} :
++            Result{"error", "market_hold_storage_unavailable", {}};
++    }
+     if (request.operation == "house.repossess.v1") {
+         return repossessHouse(request);
+     }
+diff --git a/src/engineoperations.h b/src/engineoperations.h
+--- a/src/engineoperations.h
++++ b/src/engineoperations.h
+@@ -10,6 +10,7 @@
+ 
+ class Player;
+ class Database;
++struct Position;
+ 
+ namespace EngineOperations {
+ 
+@@ -70,6 +71,9 @@
+ bool canMutateHouseSale(uint32_t houseId);
+ bool canMutateHouseSalePlayer(uint32_t playerId);
+ bool canCollectHouseSaleRent(uint32_t houseId);
++bool refreshHouseMarketHolds();
++bool isHouseMarketHeld(uint32_t houseId);
++Position getMarketHoldLoginPosition(const Player* player);
+ 
+ 
+ } // namespace EngineOperations
+diff --git a/src/house.cpp b/src/house.cpp
+--- a/src/house.cpp
++++ b/src/house.cpp
+@@ -139,6 +139,10 @@
+ 
+ AccessHouseLevel_t House::getHouseAccessLevel(const Player* player)
+ {
++	if (player && EngineOperations::isHouseMarketHeld(getId()) &&
++	    !player->hasFlag(PlayerFlag_CanEditHouses)) {
++		return HOUSE_NOT_INVITED;
++	}
+ 	if (!player) {
+ 		return HOUSE_OWNER;
+ 	}
+diff --git a/src/protocolgame.cpp b/src/protocolgame.cpp
+--- a/src/protocolgame.cpp
++++ b/src/protocolgame.cpp
+@@ -27,6 +27,7 @@
+ 
+ #include "configmanager.h"
+ #include "actions.h"
++#include "engineoperations.h"
+ #include "game.h"
+ #include "iologindata.h"
+ #include "ban.h"
+@@ -240,7 +241,7 @@
+ 
+ 		player->setOperatingSystem(operatingSystem);
+ 
+-		if (!g_game.placeCreature(player, player->getLoginPosition())) {
++		if (!g_game.placeCreature(player, EngineOperations::getMarketHoldLoginPosition(player))) {
+ 			if (!g_game.placeCreature(player, player->getTemplePosition(), false, true)) {
+ 				disconnectClient("Temple position is wrong. Contact the administrator.");
+ 				return;
+diff --git a/src/otserv.cpp b/src/otserv.cpp
+--- a/src/otserv.cpp
++++ b/src/otserv.cpp
+@@ -21,6 +21,7 @@
+ 
+ #include "server.h"
+ 
++#include "engineoperations.h"
+ #include "game.h"
+ 
+ #include "configmanager.h"
+@@ -318,6 +319,7 @@
+ 		rentPeriod = RENTPERIOD_NEVER;
+ 	}
+ 
++	EngineOperations::refreshHouseMarketHolds();
+ 	g_game.map.houses.payHouses(rentPeriod);
+ 
+ 	std::cout << ">> Loaded all modules, server starting up..." << std::endl;

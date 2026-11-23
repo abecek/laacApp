@@ -19,6 +19,7 @@ use App\Models\GameHouse\HouseAuctionHold;
 use App\Models\User;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use JsonException;
@@ -90,6 +91,7 @@ final readonly class AdvanceHouseAuctions
      * Create settlement/refund intents under the auction lock; run() isolates each auction's failure.
      *
      * @throws QueryException|ModelNotFoundException If locked financial state cannot be read or persisted.
+     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
      * @throws PDOException If the intent transaction cannot begin, commit or roll back.
      * @throws GameBridgeException|GameDriverOperationException If a required source operation is unavailable.
      * @throws HouseAuctionException|JsonException If an immutable financial intent cannot be built.
@@ -116,6 +118,7 @@ final readonly class AdvanceHouseAuctions
 
     /**
      * @throws QueryException If the source change or its refund obligations cannot be recorded.
+     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
      * @throws Throwable If model lifecycle extensions fail while recording cancellation or refund notices.
      */
     private function invalidateUnavailable(HouseAuction $auction): void
@@ -189,6 +192,7 @@ final readonly class AdvanceHouseAuctions
      * Authorize due purchases against the current owner/limits before asking TFS to settle them.
      *
      * @throws QueryException|ModelNotFoundException If bidder state or the purchase intent cannot be read/persisted.
+     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
      * @throws GameBridgeException|GameDriverOperationException If source purchase support is unavailable.
      * @throws HouseAuctionException|JsonException If a financial command cannot be constructed.
      * @throws Throwable If model lifecycle extensions fail while creating a purchase/refund intent.

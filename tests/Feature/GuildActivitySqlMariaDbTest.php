@@ -33,9 +33,10 @@ class GuildActivitySqlMariaDbTest extends TestCase
             $source->getSchemaBuilder()->create('guilds', function (Blueprint $table): void {
                 $table->unsignedInteger('id')->primary();
                 $table->unsignedBigInteger('creationdata');
+                $table->unsignedInteger('ownerid');
                 $table->string('name');
             });
-            $source->table('guilds')->insert(['id' => 1, 'creationdata' => 1000, 'name' => 'Knights']);
+            $source->table('guilds')->insert(['id' => 1, 'creationdata' => 1000, 'name' => 'Knights', 'ownerid' => 42]);
             $payload = json_encode(['guild_id' => '1', 'guild_created' => '1000', 'event' => 'invitation',
                 'actor' => 'Leader', 'character' => 'Knight', 'details' => '', 'occurred_at' => (string) time()],
                 JSON_THROW_ON_ERROR);
@@ -57,6 +58,7 @@ class GuildActivitySqlMariaDbTest extends TestCase
             $this->assertSame('invitation', $row->event);
             $this->assertSame('Knights', $row->guild_name);
             $this->assertSame('1000', $row->current_created);
+            $this->assertSame('42', $row->current_leader);
             $this->assertSame(1, (int) $row->valid_types);
             $this->assertSame(0, (int) $row->expired);
             $source->table('laac_bridge_commands')->update(['payload_hash' => str_repeat('0', 64)]);

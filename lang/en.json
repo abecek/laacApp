@@ -692,7 +692,7 @@
     "Edit house sale": "Edit house sale",
     "Cancel house sale": "Cancel house sale",
     "Sale in progress": "Sale in progress",
-    "Manage house sale": "Manage house sale",
+    "Manage house": "Manage house",
     "A completed sale moves eligible items to the seller’s depot and clears house access lists.": "A completed sale moves eligible items to the seller’s depot and clears house access lists.",
     "I confirm this action.": "I confirm this action.",
     "Your purchase is awaiting game confirmation.": "Your purchase is awaiting game confirmation.",
@@ -733,5 +733,9 @@
     "New character name": "New character name",
     "Change name": "Change name",
     "Choose a valid replacement name.": "Choose a valid replacement name.",
-    "The game declined the rename. Log out and retry.": "The game declined the rename. Log out and retry."
+    "The game declined the rename. Log out and retry.": "The game declined the rename. Log out and retry.",
+    "Rent due": "Rent due",
+    "Overdue rent": "Overdue rent",
+    "Awaiting repossession": "Awaiting repossession",
+    "Unknown rent status": "Unknown rent status"
 }

@@ -59,6 +59,14 @@
                 @foreach ($houses as $house)
                     <a class="mt-2 block text-amber-200 hover:text-amber-100"
                         href="{{ public_route('houses.show', ['houseId' => $house->id]) }}">{{ $house->name }}</a>
+                    @if ($guildPremiumCases->get($house->id) !== null)
+                        <div class="mt-1 text-amber-200">
+                            <x-house.guild-premium-status :case="$guildPremiumCases->get($house->id)" />
+                        </div>
+                    @endif
+                    @if ($showGuildRent)
+                        <x-house.guild-rent-status :$house />
+                    @endif
                 @endforeach
             </div>
         @endif

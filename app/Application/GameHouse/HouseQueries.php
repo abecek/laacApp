@@ -23,6 +23,12 @@ final readonly class HouseQueries
         return $this->prices->getLabel($house);
     }
 
+    /** Calculate unit rent when the house has a known floor area. */
+    public function calculateRentPerSqm(GameHouse $house): ?float
+    {
+        return $house->size > 0 ? $house->getEffectiveRent() / $house->size : null;
+    }
+
     /** @return Builder<GameHouse> */
     public function getCurrentQuery(): Builder
     {
@@ -83,19 +89,15 @@ final readonly class HouseQueries
             }),
             default => null,
         };
-        [$column, $direction] = match ($sort) {
-            'size_asc' => ['size', 'asc'], 'size_desc' => ['size', 'desc'],
-            'rent_asc' => ['rent', 'asc'], 'rent_desc' => ['rent', 'desc'],
-            default => ['name', 'asc'],
+        match ($sort) {
+            'size_asc' => $query->orderBy('size'),
+            'size_desc' => $query->orderByDesc('size'),
+            'rent_asc' => $this->orderByRent($query, 'asc'),
+            'rent_desc' => $this->orderByRent($query, 'desc'),
+            'price_asc' => $this->orderByPrice($query, 'asc'),
+            'price_desc' => $this->orderByPrice($query, 'desc'),
+            default => $query->orderBy('name'),
         };
-
-        $priceSort = in_array($sort, ['price_asc', 'price_desc'], true);
-        if ($priceSort) {
-            $this->orderByPrice($query, $sort === 'price_desc' ? 'desc' : 'asc');
-        }
-        if (! $priceSort) {
-            $query->orderBy($column, $direction);
-        }
 
         return $query->orderBy('id')
             ->paginate(max(1, min(100, $perPage)), ['*'], 'page', max(1, min(100000, $page)));
@@ -151,6 +153,38 @@ final readonly class HouseQueries
     {
         return $house->town_name ?? $this->configuration->getTownName($house->town_id)
             ?? __('Town #:id', ['id' => $house->town_id]);
+    }
+
+    /**
+     * Sort the same native or fallback town label shown on the grid before pagination.
+     *
+     * @param  Builder<GameHouse>  $query
+     * @return Builder<GameHouse>
+     */
+    public function orderByTown(Builder $query, string $direction): Builder
+    {
+        $cases = [];
+        $bindings = [];
+        foreach ($this->configuration->getTownNames() as $townId => $label) {
+            $cases[] = 'WHEN ? THEN ?';
+            array_push($bindings, (string) $townId, $label);
+        }
+        $default = "REPLACE(?, ':id', game_houses.town_id)";
+        $label = $cases === [] ? $default : 'CASE game_houses.town_id '.implode(' ', $cases).' ELSE '.$default.' END';
+        $bindings[] = __('Town #:id');
+        $order = $direction === 'desc' ? 'desc' : 'asc';
+
+        return $query->orderByRaw('COALESCE(game_houses.town_name, '.$label.') '.$order, $bindings);
+    }
+
+    /**
+     * @param  Builder<GameHouse>  $query
+     * @return Builder<GameHouse>
+     */
+    public function orderByRent(Builder $query, string $direction): Builder
+    {
+        return $query->orderByRaw('COALESCE(game_houses.rent_override, game_houses.rent) '
+            .($direction === 'desc' ? 'desc' : 'asc'));
     }
 
     public function getType(GameHouse $house): string

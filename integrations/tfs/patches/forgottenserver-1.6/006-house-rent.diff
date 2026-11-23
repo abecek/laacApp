@@ -1,0 +1,284 @@
+diff --git a/src/operationruntime.inc b/src/operationruntime.inc
+--- a/src/operationruntime.inc
++++ b/src/operationruntime.inc
+@@ -7,6 +7,7 @@
+ #include "iomapserialize.h"
+ #include <array>
+ #include <ctime>
++#include <functional>
+ #include <vector>
+ 
+ extern Game g_game;
+@@ -183,15 +184,222 @@
+ struct Handler {
+     bool (*validate)(const Request&, uint32_t&, uint32_t&);
+     Result (*prepare)(Player*, Pending&, Database&);
+-    bool (*persist)(Player*, const Pending&, Database&);
++    std::function<bool(Player*, Pending&, Database&)> persist;
+ };
+ 
+ #include "houseoperations.inc"
+ #include "housesaleoperations.inc"
+ 
++// Charge the source-confirmed owner through the normal durable player-save transaction.
++bool validateHouseRent(const Request& request, uint32_t& player, uint32_t& account)
++{
++    uint64_t playerId = 0, accountId = 0, house = 0, amount = 0, guild = 0, revision = 0, interval = 0;
++    if (!isIdentifier(request.id) || request.payload.size() != 7 ||
++        !parseUnsigned(field(request.payload, "playerId"), UINT32_MAX, playerId) || playerId == 0 ||
++        !parseUnsigned(field(request.payload, "accountId"), UINT32_MAX, accountId) || accountId == 0 ||
++        !parseUnsigned(field(request.payload, "houseId"), UINT32_MAX, house) || house == 0 ||
++        !parseUnsigned(field(request.payload, "amount"), UINT32_MAX, amount) || amount == 0 ||
++        !parseUnsigned(field(request.payload, "guildId"), UINT32_MAX, guild) ||
++        !parseUnsigned(field(request.payload, "ownershipRevision"), UINT64_MAX, revision) ||
++        !parseUnsigned(field(request.payload, "intervalSeconds"), UINT32_MAX, interval) || interval < 60) {
++        return false;
++    }
++    player = static_cast<uint32_t>(playerId);
++    account = static_cast<uint32_t>(accountId);
++    return true;
++}
++
++Result checkRentOwner(const Pending& pending, Database& database, bool lock)
++{
++    const auto& fields = pending.request.payload;
++    const auto houseId = houseNumber(fields, "houseId");
++    const auto playerId = houseNumber(fields, "playerId");
++    const auto period = boost::algorithm::to_lower_copy(getString(ConfigManager::HOUSE_RENT_PERIOD));
++    if (period != "never") {
++        return {"rejected", "native_rent_enabled", {}};
++    }
++    if (!canMutateHouseSale(houseId) || pendingHousePurchases.count(houseId) != 0) {
++        return {"error", "house_operation_pending", {}};
++    }
++    const auto market = checkHouseMarketHold(houseId, database);
++    if (market.state != "applied") {
++        return market;
++    }
++    const auto row = database.storeQuery("SELECT COALESCE(h.owner,0) AS owner,"
++        "COALESCE((SELECT MAX(j.revision) FROM engine_house_ownership_events j WHERE j.house_id=h.id),0) AS revision,"
++        "COALESCE(e.guild_id,0) AS guild_id,COALESCE(g.ownerid,0) AS leader "
++        "FROM (SELECT 1) s LEFT JOIN houses h ON h.id=" + std::to_string(houseId) +
++        " LEFT JOIN engine_house_owners e ON e.house_id=h.id AND e.player_id=h.owner AND e.ownership_revision="
++        "(SELECT MAX(j.revision) FROM engine_house_ownership_events j WHERE j.house_id=h.id) "
++        "LEFT JOIN guilds g ON g.id=e.guild_id AND g.creationdata<=e.acquired_at" + (lock ? " FOR UPDATE" : ""));
++    if (!row) {
++        return {"error", "database_unavailable", {}};
++    }
++    const auto house = g_game.map.houses.getHouse(houseId);
++    const auto guild = houseNumber(fields, "guildId");
++    if (!house || house->getOwner() != playerId || row->getNumber<uint32_t>("owner") != playerId ||
++        row->getNumber<uint64_t>("revision") != std::stoull(field(fields, "ownershipRevision")) ||
++        row->getNumber<uint32_t>("guild_id") != guild ||
++        (guild != 0 && row->getNumber<uint32_t>("leader") != playerId)) {
++        return {"rejected", "ownership_changed", {}};
++    }
++    return {"applied", "eligible", {}};
++}
++
++Result prepareHouseRent(Player* player, Pending& pending, Database& database)
++{
++    pending.before = player->getBankBalance();
++    pending.after = pending.before;
++    const auto eligibility = checkRentOwner(pending, database, false);
++    if (eligibility.state != "applied") {
++        return eligibility;
++    }
++    const auto& fields = pending.request.payload;
++    pending.amount = houseNumber(fields, "amount");
++    if (pending.before < pending.amount) {
++        return {"rejected", "insufficient_funds", {}};
++    }
++    pending.after -= pending.amount;
++    const auto paidUntil = static_cast<uint64_t>(time(nullptr)) + houseNumber(fields, "intervalSeconds");
++    return {"applied", "rent_paid", {{"amount", field(fields, "amount")},
++        {"houseId", field(fields, "houseId")}, {"playerId", field(fields, "playerId")},
++        {"paidUntil", std::to_string(paidUntil)}}};
++}
++
++bool persistHouseRent(Player* player, Pending& pending, Database& database)
++{
++    if (pending.result.state != "applied") {
++        return true;
++    }
++    const auto eligibility = checkRentOwner(pending, database, true);
++    if (eligibility.state == "rejected") {
++        // persist() has already verified there is no committed receipt. Release the projected debit once.
++        const auto balance = player->getBankBalance();
++        pending.after = pending.before;
++        pending.result = eligibility;
++        player->setBankBalance(balance + pending.amount);
++        return true;
++    }
++    return eligibility.state == "applied";
++}
++
++// Return a private house to the primary market together with its serialized contents.
++Result repossessHouse(const Request& request)
++{
++    const auto& fields = request.payload;
++    uint64_t houseId = 0, ownerId = 0, accountId = 0, revision = 0, eventAt = 0;
++    const auto reason = field(fields, "reason");
++    if (!isIdentifier(request.id) || fields.size() != 6 ||
++        !parseUnsigned(field(fields, "houseId"), UINT32_MAX, houseId) || houseId == 0 ||
++        !parseUnsigned(field(fields, "playerId"), UINT32_MAX, ownerId) || ownerId == 0 ||
++        !parseUnsigned(field(fields, "accountId"), UINT32_MAX, accountId) || accountId == 0 ||
++        !parseUnsigned(field(fields, "ownershipRevision"), UINT64_MAX, revision) ||
++        !parseUnsigned(field(fields, "eventAt"), UINT64_MAX, eventAt) ||
++        (reason != "rent" && reason != "premium" && reason != "ban")) {
++        return {"error", "invalid_payload", {}};
++    }
++
++    auto& database = Database::getInstance();
++    const auto previous = readReceipt(database, request.id);
++    if (!previous.available) {
++        return {"pending", "sale_commit_unconfirmed", {}};
++    }
++    if (previous.found && previous.request != identity(request)) {
++        return {"error", "request_conflict", {}};
++    }
++    const auto resolved = getHouseSaleMemoryResult(request.id, previous);
++    if (resolved.state != "missing") {
++        return resolved;
++    }
++    if (isCloningEnabled() || !canMutateHouseSale(houseId) || !canMutateHouseSalePlayer(ownerId)) {
++        return {"pending", "house_runtime_unconfirmed", {}};
++    }
++    DBTransaction transaction;
++    if (!transaction.begin() || !isHouseSaleStorageAvailable(database)) {
++        return {"error", "sale_storage_unavailable", {}};
++    }
++    auto reject = [&](const std::string& code) -> Result {
++        const Result result{"rejected", code, {}};
++        if (!writeHouseSaleReceipt(request, result, database) || !transaction.commit()) {
++            return {"pending", "sale_commit_unconfirmed", {}};
++        }
++        return result;
++    };
++    const auto locked = database.storeQuery("SELECT h.owner,h.bid_end,COALESCE(p.account_id,0) AS account_id,"
++        "COALESCE(a.premium_ends_at,0) AS premium,COALESCE(p.`save`,0) AS can_save,"
++        "COALESCE((SELECT MAX(j.revision) FROM engine_house_ownership_events j WHERE j.house_id=h.id),0) AS revision,"
++        "COALESCE(e.guild_id,0) AS guild_id,"
++        "EXISTS(SELECT 1 FROM account_bans b WHERE b.account_id=a.id AND b.expires_at=0 "
++        "AND b.banned_at=" + std::to_string(eventAt) + ") AS permanent_ban "
++        "FROM (SELECT 1) s LEFT JOIN houses h ON h.id=" + std::to_string(houseId) +
++        " LEFT JOIN players p ON p.id=h.owner LEFT JOIN accounts a ON a.id=p.account_id "
++        "LEFT JOIN engine_house_owners e ON e.house_id=h.id AND e.player_id=h.owner AND e.ownership_revision="
++        "(SELECT MAX(j.revision) FROM engine_house_ownership_events j WHERE j.house_id=h.id) FOR UPDATE");
++    if (!locked) {
++        return {"error", "database_unavailable", {}};
++    }
++    if (locked->getNumber<uint64_t>("owner") != ownerId || locked->getNumber<uint64_t>("account_id") != accountId ||
++        locked->getNumber<uint64_t>("revision") != revision || locked->getNumber<uint64_t>("guild_id") != 0 ||
++        locked->getNumber<uint64_t>("bid_end") != 0 || locked->getNumber<uint16_t>("can_save") == 0) {
++        return reject("ownership_changed");
++    }
++    if ((reason == "premium" && (locked->getNumber<uint64_t>("premium") != eventAt ||
++        eventAt > static_cast<uint64_t>(time(nullptr)))) ||
++        (reason == "ban" && locked->getNumber<uint16_t>("permanent_ban") == 0) ||
++        (reason == "rent" && boost::algorithm::to_lower_copy(getString(ConfigManager::HOUSE_RENT_PERIOD)) != "never")) {
++        return reject("eligibility_restored");
++    }
++    const auto market = checkHouseMarketHold(houseId, database);
++    if (market.state == "rejected") {
++        return reject(market.code);
++    }
++    if (market.state != "applied") {
++        return market;
++    }
++    const auto house = g_game.map.houses.getHouse(houseId);
++    if (!house || house->getOwner() != ownerId || pendingHousePurchases.count(houseId) != 0) {
++        return {"pending", "house_runtime_unconfirmed", {}};
++    }
++    auto owner = g_game.getPlayerByGUID(ownerId);
++    std::unique_ptr<Player> offline;
++    if (!owner) {
++        offline = std::make_unique<Player>(nullptr);
++        if (!IOLoginData::loadPlayerById(offline.get(), ownerId)) {
++            return {"error", "player_unavailable", {}};
++        }
++        owner = offline.get();
++    }
++    if (owner->pendingEngineOperation || owner->getAccount() != accountId) {
++        return {"pending", "player_operation_pending", {}};
++    }
++    const auto items = house->getSaleItems();
++    if (!IOLoginData::saveHouseSaleRecipientInTransaction(owner, house->getTownId(), items) ||
++        !IOMapSerialize::saveHouseSaleTilesInTransaction(house, items) ||
++        !database.executeQuery("DELETE FROM house_lists WHERE house_id=" + std::to_string(houseId)) ||
++        !database.executeQuery("UPDATE houses SET owner=0,paid=0,warnings=0,bid=0,bid_end=0,last_bid=0,"
++            "highest_bidder=0 WHERE id=" + std::to_string(houseId))) {
++        return {"error", "sale_storage_unavailable", {}};
++    }
++
++    const Result result{"applied", "repossessed", {{"houseId", field(fields, "houseId")},
++        {"playerId", field(fields, "playerId")}, {"ownershipRevision", field(fields, "ownershipRevision")}}};
++    if (!writeHouseSaleReceipt(request, result, database)) {
++        return {"error", "sale_storage_unavailable", {}};
++    }
++    const auto disposition = HouseSaleMemory{request, static_cast<uint32_t>(houseId), 0,
++        static_cast<uint32_t>(ownerId), offline ? 0 : owner->getID(), 0, 0, owner->getBankBalance()};
++    pendingHouseSales.emplace(request.id, disposition);
++    if (!transaction.commit() || !applyHouseSaleMemory(disposition)) {
++        return {"pending", "sale_commit_unconfirmed", {}};
++    }
++    pendingHouseSales.erase(request.id);
++    return result;
++}
++
+ const std::map<std::string, Handler>& handlers()
+ {
+     static const std::map<std::string, Handler> registry{
++        {"house.rent.debit.v1", {validateHouseRent, prepareHouseRent, persistHouseRent}},
+         {"bank.reserve.v1", {validateBankRequest, prepareBank, persistBank}},
+         {"bank.release.v1", {validateBankRequest, prepareBank, persistBank}},
+         {"bank.capture.v1", {validateBankRequest, prepareBank, persistBank}},
+@@ -240,6 +448,9 @@
+ 
+ Result execute(const Request& request)
+ {
++    if (request.operation == "house.repossess.v1") {
++        return repossessHouse(request);
++    }
+     if (request.operation == "house.sale.settle.v1") {
+         return settleHouseSale(request);
+     }
+diff --git a/src/engineoperations.h b/src/engineoperations.h
+--- a/src/engineoperations.h
++++ b/src/engineoperations.h
+@@ -52,7 +52,9 @@
+ inline bool storeAvailableBankBalance(uint64_t available, const std::shared_ptr<Pending>& pending, uint64_t& stored)
+ {
+     const auto deferred = deferredBankCredit(pending);
+-    if (available > std::numeric_limits<uint64_t>::max() - deferred) {
++    const auto rentDebit = pending && pending->request.operation == "house.rent.debit.v1" &&
++        pending->result.state == "applied" ? pending->before - pending->after : 0;
++    if (available > std::numeric_limits<uint64_t>::max() - deferred - rentDebit) {
+         return false;
+     }
+     stored = available + deferred;
+diff --git a/src/iologindata.cpp b/src/iologindata.cpp
+--- a/src/iologindata.cpp
++++ b/src/iologindata.cpp
+@@ -690,6 +690,10 @@
+ 			condition->serialize(propWriteStream);
+ 			propWriteStream.write<uint8_t>(CONDITIONATTR_END);
+ 		}
++	}
++
++	if (!EngineOperations::persist(player, db)) {
++		return false;
+ 	}
+ 
+ 	// First, an UPDATE query to write the player itself
+@@ -785,10 +789,6 @@
+ 	query << " WHERE `id` = " << player->getGUID();
+ 
+ 
+-	if (!EngineOperations::persist(player, db)) {
+-        return false;
+-    }
+-
+ 	if (!db.executeQuery(query.str())) {
+ 		return false;
+ 	}

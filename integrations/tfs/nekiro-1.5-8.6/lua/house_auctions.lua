@@ -12,6 +12,15 @@ return function(Bridge, settings)
         return
     end
 
+    local nextMarketRefresh = 0
+    function Bridge.maintainHouseMarketHolds()
+        if not Engine.refreshHouseMarketHolds or os.time() < nextMarketRefresh then
+            return
+        end
+        nextMarketRefresh = os.time() + 10
+        Engine.refreshHouseMarketHolds()
+    end
+
     local schema = Engine.storeQuery('SELECT COUNT(*) AS compatible FROM information_schema.TABLES '
         .. 'WHERE TABLE_SCHEMA=DATABASE() AND ENGINE=\'InnoDB\' AND TABLE_NAME IN '
         .. '(\'players\',\'houses\',\'engine_operations\',\'engine_bank_reservations\','
@@ -34,6 +43,18 @@ return function(Bridge, settings)
     local keys = { 'accountId', 'playerId', 'reservationId', 'amount', 'houseId', 'houseSize', 'townId',
         'minimumLevel', 'premiumRequired', 'maximumPerCharacter', 'maximumPerAccount', 'guildSharedLimit',
         'maximumGuildChar', 'maximumGuildAccount', 'houseKind', 'guildId', 'auctionId' }
+    local rentOperation = 'house.rent.debit.v1'
+    local premiumNoticeOperation = 'house.premium.notice.v1'
+    local premiumNoticeKeys = { 'accountId', 'playerId', 'houseId', 'guildId', 'ownershipRevision', 'eventAt',
+        'protectedUntil' }
+    local repossessOperation = 'house.repossess.v1'
+    local guildRepossessOperation = 'house.repossess.guild.v1'
+    local guildPremiumRepossessOperation = 'house.repossess.guild.premium.v1'
+    local rentKeys = { 'accountId', 'playerId', 'houseId', 'amount', 'guildId', 'ownershipRevision', 'intervalSeconds',
+        'warn' }
+    local repossessKeys = { 'accountId', 'playerId', 'houseId', 'ownershipRevision', 'reason', 'eventAt' }
+    local guildRepossessKeys = { 'accountId', 'playerId', 'houseId', 'ownershipRevision', 'reason', 'eventAt',
+        'guildId' }
     local saleKeys = { 'sellerGuid', 'sellerAccountId', 'sellerGuildId', 'sellerGuildBirth',
         'sellerOwnershipRevision', 'sellerAcquisitionId', 'listingRevision', 'buyNow', 'expectedHeld' }
     local saleOperations = { ['house.sale.reserve.v1'] = true, ['house.sale.settle.v1'] = true }
@@ -51,6 +72,82 @@ return function(Bridge, settings)
             end
         end
         return 'house #' .. houseId
+    end
+
+    local function notifyOwner(payload, message)
+        for _, player in ipairs(Engine.getPlayers()) do
+            if Engine.getPlayerGuid(player) == tonumber(payload.playerId)
+                and Engine.getPlayerAccountId(player) == tonumber(payload.accountId) then
+                Engine.sendSystemMessage(player, message)
+                break
+            end
+        end
+    end
+
+    local function notifyPremium(payload)
+        local house = getHouseName(payload.houseId)
+        local guildId = tonumber(payload.guildId)
+        local message
+        if guildId > 0 then
+            if tonumber(payload.protectedUntil) == 0 then
+                message = '[HOUSE]: Administrator verification required for ' .. house
+                    .. ': the guild leader has no active premium. Rent remains due.'
+            else
+                local deadline = os.date('!%Y-%m-%d %H:%M UTC', tonumber(payload.protectedUntil))
+                message = '[HOUSE]: The guild leader has no active premium for ' .. house
+                    .. '. Renew it by ' .. deadline .. ' to avoid administrator review.'
+            end
+            Engine.sendGuildChannelMessage(guildId, message)
+        else
+            local deadline = os.date('!%Y-%m-%d %H:%M UTC', tonumber(payload.protectedUntil))
+            message = '[HOUSE]: Premium is inactive. Renew it before ' .. deadline .. ' to keep ' .. house .. '.'
+        end
+        notifyOwner(payload, message)
+    end
+
+    local function notifyRent(code, data, payload)
+        local isGuildRepossession = code == 'repossessed'
+            and (payload.reason == 'guild_rent' or payload.reason == 'guild_premium')
+        local isRentRepossession = code == 'repossessed' and payload.reason == 'rent'
+        if not isGuildRepossession and not isRentRepossession and code ~= 'rent_paid' and (code ~= 'insufficient_funds' or not payload.warn) then
+            return
+        end
+        local name = getHouseName(payload.houseId)
+        local message
+        local guildWarning
+        if isGuildRepossession then
+            local cause = payload.reason == 'guild_premium'
+                and 'the guild leader did not renew premium' or 'the rent remained unpaid'
+            guildWarning = '[HOUSE]: The guild lost ' .. name
+                .. ' because ' .. cause .. '. The house is now on the primary market.'
+            message = guildWarning .. ' Movable items were sent to your depot or inbox.'
+        elseif isRentRepossession then
+            message = '[HOUSE]: You lost ' .. name
+                .. ' because the rent remained unpaid. The house is now available to other players.'
+        elseif code == 'rent_paid' then
+            local due = os.date('!%Y-%m-%d %H:%M UTC', tonumber(data.paidUntil))
+            message = '[HOUSE]: Rent paid for ' .. name .. ': ' .. data.amount .. ' gold. Next rent: ' .. due .. '.'
+        else
+            local warning = '[HOUSE]: Insufficient funds for ' .. name .. ': ' .. payload.amount .. ' gold is overdue.'
+            if data.nextAttemptAt then
+                local due = os.date('!%Y-%m-%d %H:%M UTC', tonumber(data.nextAttemptAt))
+                warning = warning .. ' Next collection attempt: ' .. due .. '.'
+            elseif payload.retryDelay == 0 then
+                warning = warning .. ' No automatic collection attempts remain.'
+            end
+            guildWarning = warning
+            message = warning .. ' Check My Account for payment and deadlines.'
+        end
+
+        notifyOwner(payload, message)
+
+        local guildId = tonumber(payload.guildId) or 0
+        if guildWarning and guildId > 0 then
+            if not isGuildRepossession then
+                guildWarning = guildWarning .. ' Check the house page for details.'
+            end
+            Engine.sendGuildChannelMessage(guildId, guildWarning)
+        end
     end
 
     local function notify(operation, data, houseId)
@@ -84,10 +181,19 @@ return function(Bridge, settings)
         end
     end
 
-    local function acknowledge(id, operation, guard, state, code, data, houseId)
+    local function acknowledge(id, operation, guard, state, code, data, houseId, presentation)
+        data = data or {}
+        if code == 'insufficient_funds' and presentation and presentation.retryDelay and presentation.retryDelay > 0 then
+            data.nextAttemptAt = tostring(os.time() + presentation.retryDelay)
+        end
+
+        if code == 'insufficient_funds' and presentation and presentation.warn then
+            data.noticeClaim = presentation.claim
+        end
+
         local encoded = {}
-        -- Native receipts expose strings only; SQL JSON_OBJECT performs escaping without a second JSON library.
-        for key, value in pairs(data or {}) do
+        -- Receipt fields are strings; SQL JSON_OBJECT performs escaping without a second JSON library.
+        for key, value in pairs(data) do
             if type(key) ~= 'string' or type(value) ~= 'string' or #key > 64 or #value > 128 then
                 Bridge.logError(id, operation, 'invalid_native_receipt')
                 return
@@ -100,7 +206,28 @@ return function(Bridge, settings)
             .. table.concat(encoded, ',') .. '),completed_at=UNIX_TIMESTAMP() WHERE ' .. guard,
             id, operation, 'house_acknowledgement_unconfirmed') then
             print('[' .. id .. '][LAAC bridge][INFO] operation=' .. operation .. ' code=' .. code)
-            if state == 'applied' then
+            if data.noticeClaim then
+                -- A successful SQL call can update zero rows if another handler acknowledged first.
+                local row = Engine.storeQuery('SELECT id FROM laac_bridge_commands WHERE id=' .. Engine.escapeString(id)
+                    .. ' AND state=' .. Engine.escapeString(state)
+                    .. ' AND JSON_UNQUOTE(JSON_EXTRACT(result_json,\'$.noticeClaim\'))='
+                    .. Engine.escapeString(data.noticeClaim))
+                if not row then
+                    return
+                end
+                Engine.resultFree(row)
+            end
+            if presentation then
+                local ok
+                if operation == premiumNoticeOperation then
+                    ok = pcall(notifyPremium, presentation)
+                else
+                    ok = pcall(notifyRent, code, data, presentation)
+                end
+                if not ok then
+                    Bridge.logError(id, operation, 'house_notice_failed')
+                end
+            elseif state == 'applied' and operation ~= repossessOperation then
                 local ok = pcall(notify, operation, data, houseId)
                 if not ok then
                     Bridge.logError(id, operation, 'house_notice_failed')
@@ -109,9 +236,60 @@ return function(Bridge, settings)
         end
     end
 
+    -- Verify the current source account, ownership revision and guild leader before claiming a message.
+    local function acknowledgePremiumNotice(id, guard, expires, claim, payload)
+        local operation = premiumNoticeOperation
+        if expires <= os.time() then
+            acknowledge(id, operation, guard, 'rejected', 'expired', {})
+            return
+        end
+        for _, key in ipairs(premiumNoticeKeys) do
+            if not payload[key]:match('^%d+$') or #payload[key] > 20 then
+                acknowledge(id, operation, guard, 'rejected', 'invalid_payload', {})
+                return
+            end
+        end
+        local deadline = tonumber(payload.protectedUntil)
+        if deadline == 0 and tonumber(payload.guildId) == 0 then
+            acknowledge(id, operation, guard, 'rejected', 'invalid_payload', {})
+            return
+        elseif deadline ~= 0 and deadline <= os.time() then
+            acknowledge(id, operation, guard, 'rejected', 'expired', {})
+            return
+        end
+        local row = Engine.storeQuery('SELECT EXISTS(SELECT 1 FROM houses h JOIN players p ON p.id=h.owner'
+            .. ' JOIN accounts a ON a.id=p.account_id LEFT JOIN engine_house_owners e'
+            .. ' ON e.house_id=h.id AND e.player_id=h.owner AND e.ownership_revision=' .. payload.ownershipRevision
+            .. ' WHERE h.id=' .. payload.houseId .. ' AND p.id=' .. payload.playerId .. ' AND a.id=' .. payload.accountId
+            .. ' AND a.premium_ends_at=' .. payload.eventAt
+            .. ' AND a.premium_ends_at<=UNIX_TIMESTAMP() AND COALESCE(e.guild_id,0)=' .. payload.guildId
+            .. ' AND COALESCE((SELECT MAX(j.revision) FROM engine_house_ownership_events j WHERE j.house_id=h.id),0)='
+            .. payload.ownershipRevision .. ' AND (COALESCE(e.guild_id,0)=0 OR EXISTS('
+            .. 'SELECT 1 FROM guilds g WHERE g.id=e.guild_id AND g.ownerid=p.id))) AS eligible')
+        if not row then
+            Bridge.logError(id, operation, 'house_notice_eligibility_unconfirmed')
+            return
+        end
+        local eligible = Engine.getResultString(row, 'eligible') == '1'
+        Engine.resultFree(row)
+        if not eligible then
+            acknowledge(id, operation, guard, 'rejected', 'eligibility_changed', {})
+            return
+        end
+        acknowledge(id, operation, guard, 'applied', 'attempted', { noticeClaim = claim }, nil, payload)
+    end
+
     local function execute(id, config, operation)
         local fieldNames = keys
-        if saleOperations[operation] then
+        if operation == premiumNoticeOperation then
+            fieldNames = premiumNoticeKeys
+        elseif operation == rentOperation then
+            fieldNames = rentKeys
+        elseif operation == guildRepossessOperation or operation == guildPremiumRepossessOperation then
+            fieldNames = guildRepossessKeys
+        elseif operation == repossessOperation then
+            fieldNames = repossessKeys
+        elseif saleOperations[operation] then
             fieldNames = {}
             for _, key in ipairs(keys) do
                 fieldNames[#fieldNames + 1] = key
@@ -125,6 +303,10 @@ return function(Bridge, settings)
             .. Engine.escapeString(config.server) .. ' AND profile=' .. Engine.escapeString(config.profile)
             .. ' AND JSON_VALID(payload) AND BINARY SHA2(payload,256)=BINARY payload_hash'
         local columns = { 'expires_at', 'JSON_TYPE(payload) AS body_type', 'JSON_LENGTH(payload) AS field_count' }
+        local hasClaim = operation == rentOperation or operation == premiumNoticeOperation
+        if hasClaim then
+            columns[#columns + 1] = 'UUID() AS notice_claim'
+        end
         for index, key in ipairs(fieldNames) do
             columns[#columns + 1] = 'JSON_UNQUOTE(JSON_EXTRACT(payload,\'$.' .. key .. '\')) AS p_' .. index
             columns[#columns + 1] = 'JSON_TYPE(JSON_EXTRACT(payload,\'$.' .. key .. '\')) AS t_' .. index
@@ -140,6 +322,7 @@ return function(Bridge, settings)
         local valid = Engine.getResultString(row, 'body_type') == 'OBJECT'
             and Engine.getResultString(row, 'field_count') == tostring(#fieldNames)
         local expires = tonumber(Engine.getResultString(row, 'expires_at')) or 0
+        local claim = hasClaim and Engine.getResultString(row, 'notice_claim') or nil
         local payload = {}
         for index, key in ipairs(fieldNames) do
             valid = valid and Engine.getResultString(row, 't_' .. index) == 'STRING'
@@ -148,6 +331,11 @@ return function(Bridge, settings)
         Engine.resultFree(row)
         if not valid then
             acknowledge(id, operation, guard, 'rejected', 'invalid_payload', {})
+            return
+        end
+
+        if operation == premiumNoticeOperation then
+            acknowledgePremiumNotice(id, guard, expires, claim, payload)
             return
         end
 
@@ -169,17 +357,47 @@ return function(Bridge, settings)
         end
 
         -- Re-execution validates the immutable payload against the stored request identity before any reply.
+        local presentation
+        if operation == rentOperation then
+            -- Existing queued commands may carry a plain warning flag without a retry delay.
+            local retryDelay = tonumber(payload.warn:match('^1:(%d+)$'))
+            presentation = { playerId = payload.playerId, accountId = payload.accountId, houseId = payload.houseId,
+                amount = payload.amount, guildId = payload.guildId,
+                warn = payload.warn == '1' or retryDelay ~= nil, retryDelay = retryDelay, claim = claim }
+            payload.warn = nil
+        elseif operation == repossessOperation or operation == guildRepossessOperation
+            or operation == guildPremiumRepossessOperation then
+            presentation = { playerId = payload.playerId, accountId = payload.accountId, houseId = payload.houseId,
+                reason = payload.reason, guildId = payload.guildId }
+        end
         local receipt = Engine.executeOperation(id, operation, payload)
         if type(receipt) ~= 'table' then
             Bridge.logError(id, operation, 'invalid_native_receipt')
             return
         end
         if receipt.state == 'applied' or receipt.state == 'rejected' then
-            acknowledge(id, operation, guard, receipt.state, receipt.code, receipt.data, payload.houseId)
+            acknowledge(id, operation, guard, receipt.state, receipt.code, receipt.data, payload.houseId, presentation)
             return
         end
 
         Bridge.logError(id, operation, receipt.code or 'native_execution_unconfirmed')
+    end
+
+    Bridge.register(premiumNoticeOperation, function(id, config) execute(id, config, premiumNoticeOperation) end)
+    if Engine.isHouseRentAvailable and Engine.isHouseRentAvailable() then
+        Bridge.register(rentOperation, function(id, config) execute(id, config, rentOperation) end)
+    end
+    if Engine.isHouseRepossessionAvailable and Engine.isHouseRepossessionAvailable() then
+        Bridge.register(repossessOperation, function(id, config) execute(id, config, repossessOperation) end)
+    end
+
+    if Engine.isGuildHouseRepossessionAvailable and Engine.isGuildHouseRepossessionAvailable() then
+        Bridge.register(guildRepossessOperation, function(id, config) execute(id, config, guildRepossessOperation) end)
+    end
+
+    if Engine.isGuildHousePremiumRepossessionAvailable and Engine.isGuildHousePremiumRepossessionAvailable() then
+        Bridge.register(guildPremiumRepossessOperation,
+            function(id, config) execute(id, config, guildPremiumRepossessOperation) end)
     end
 
     for _, operation in ipairs({ 'house.reserve.v1', 'house.release.v1', 'house.purchase.v1' }) do

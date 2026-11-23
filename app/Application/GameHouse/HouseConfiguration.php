@@ -97,4 +97,18 @@ final readonly class HouseConfiguration
 
         return is_string($name) && trim($name) !== '' ? mb_substr(trim($name), 0, 255) : null;
     }
+
+    /** @return array<int|string, string> Configured fallback labels accepted by the town display. */
+    public function getTownNames(): array
+    {
+        $names = [];
+        foreach (array_keys((array) $this->config->get('game-houses.town_names', [])) as $townId) {
+            $name = $this->getTownName((string) $townId);
+            if ($name !== null) {
+                $names[$townId] = $name;
+            }
+        }
+
+        return $names;
+    }
 }

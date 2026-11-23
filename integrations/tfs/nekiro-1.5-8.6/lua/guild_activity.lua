@@ -11,6 +11,7 @@ return function(Bridge)
         dissolution_cancelled = true,
         house_sale_listed = true,
         house_sale_cancelled = true,
+        house_rent_review = 'leader',
         name_change_required = 'channel',
         guild_renamed = 'players',
     }
@@ -23,10 +24,12 @@ return function(Bridge)
             commandId, operation, 'activity_ack_unconfirmed')
     end
 
-    local function deliver(commandId, guildId, event, arguments)
-        if events[event] ~= 'channel' then
+    local function deliver(commandId, guildId, leader, event, arguments)
+        local audience = events[event]
+        if audience ~= 'channel' then
             for _, player in ipairs(Engine.getPlayers()) do
-                if Engine.getPlayerGuildId(player) == guildId then
+                if Engine.getPlayerGuildId(player) == guildId
+                    and (audience ~= 'leader' or Engine.getPlayerGuid(player) == leader) then
                     local ok, sent = pcall(Bridge.notifyPlayer, player, event .. '_guild', arguments)
                     if not ok or sent == false then
                         Bridge.logError(commandId, operation, 'notification_failed')
@@ -35,7 +38,7 @@ return function(Bridge)
             end
         end
 
-        if events[event] ~= 'players' then
+        if audience ~= 'players' then
             local ok = pcall(Bridge.notifyGuildChannel, guildId, event .. '_guild', arguments)
             if not ok then
                 Bridge.logError(commandId, operation, 'guild_channel_notification_failed')
@@ -62,6 +65,8 @@ return function(Bridge)
             .. 'CAST(JSON_UNQUOTE(JSON_EXTRACT(payload,\'$.guild_id\')) AS UNSIGNED)) AS current_created'
         columns[#columns + 1] = '(SELECT g.name FROM guilds g WHERE g.id='
             .. 'CAST(JSON_UNQUOTE(JSON_EXTRACT(payload,\'$.guild_id\')) AS UNSIGNED)) AS guild_name'
+        columns[#columns + 1] = '(SELECT CAST(g.ownerid AS CHAR) FROM guilds g WHERE g.id='
+            .. 'CAST(JSON_UNQUOTE(JSON_EXTRACT(payload,\'$.guild_id\')) AS UNSIGNED)) AS current_leader'
         local row = Engine.storeQuery('SELECT ' .. table.concat(columns, ',')
             .. ' FROM laac_bridge_commands WHERE ' .. guard)
         if not row then
@@ -74,7 +79,7 @@ return function(Bridge)
             data[field] = Engine.getResultString(row, field)
         end
         for _, field in ipairs({ 'body_type', 'field_count', 'expired', 'token', 'valid_types',
-            'current_created', 'guild_name' }) do
+            'current_created', 'guild_name', 'current_leader' }) do
             data[field] = Engine.getResultString(row, field)
         end
         Engine.resultFree(row)
@@ -107,7 +112,7 @@ return function(Bridge)
             return
         end
         Engine.resultFree(row)
-        deliver(commandId, guildId, data.event, { guild = data.guild_name, actor = data.actor,
+        deliver(commandId, guildId, tonumber(data.current_leader), data.event, { guild = data.guild_name, actor = data.actor,
             character = data.character, details = data.details })
         print('[' .. commandId .. '][LAAC bridge][INFO] operation=' .. operation .. ' code=attempted')
     end)

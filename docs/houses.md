@@ -8,7 +8,7 @@ manage local classification.
 
 - `read` provides the catalog and ownership information. TFS handles housing gameplay.
 - `read_write` also enables LAAC-managed primary auctions and player sales. TFS confirms bids and settles
-  purchases. Native rent remains authoritative in both modes.
+  purchases. Native rent remains authoritative until LAAC rent is enabled.
 
 ## Public and administrative pages
 
@@ -229,7 +229,7 @@ local classification alone does not infer ownership from a leader GUID.
 ## Player sales
 
 A player sale auctions a house that already has an owner. An eligible owner can list it from its detail page
-or follow **Manage house sale** from My Account.
+or follow **Manage house** from My Account.
 The seller sets a starting price and optionally a Buy Now price. Listing, editing, cancellation and Buy Now require
 fresh password confirmation and configured TOTP. The auction starts at publication. An owner may change or cancel
 the listing before a confirmed leading reservation or pending game command. Guild houses require the current leader
@@ -282,7 +282,60 @@ For a held house, **Market hold review** describes the operator's recovery steps
 
 ## Native rent and guild leadership
 
-Native rent remains authoritative; see the supported [handoff](../integrations/tfs/patches/house-auctions/README.md#rent-handoff-for-this-stage).
+See [LAAC rent](#laac-rent) for the conditions under which LAAC replaces native rent.
 The [guild lifecycle](guild-leadership-and-deletion.md#guild-houses-and-dissolution) preserves existing guild houses
-when leadership changes and blocks dissolution while a guild house is owned. Portal billing, arrears and ban
-repossession are planned. No LAAC automatic confiscation runs in read mode.
+when leadership changes and blocks dissolution while a guild house is owned. LAAC rent, arrears and ownership protection are configurable. No LAAC automatic confiscation runs in read mode.
+
+## LAAC rent
+
+In write mode the optional LAAC collector replaces TFS rent when the running engine reports
+houseRentPeriod = "never" and advertises the rent capability. The Houses section of **System Status**
+provides an explicit runtime check. Set the rent interval, retry interval and protection periods using
+durations such as 30d, 2h or 5m. The warning limit applies to regular in-game messages. Any positive limit
+also enables a warning when the last automatic attempt fails. When rent emails are enabled, each confirmed
+insufficient-funds rejection can send an email. A published bill
+retains its amount and protection deadline. A change to the rent interval leaves the current due date in place.
+Each payment attempt uses the interval configured when the bridge command is queued to set the next due date
+after a successful debit.
+
+The admin house form allows a rent override, including zero to waive rent. An empty override uses
+the last synchronized source rent. The audit reason is optional in the admin house form. LAAC records
+the change and the administrator in the audit log even when the reason is left blank.
+Run game:houses:set-rent with a gold-per-square-metre rate.
+Use --town with a source town ID to limit the assignment, --dry-run to preview and --force or -f to
+replace existing overrides. Both entry points audit changes in the application database.
+
+Apply the house rent and Market hold patches from the matching profile after the earlier house patches.
+When `GAME_HOUSES_OWNERSHIP_PREMIUM_REQUIRED` is enabled, ownership requires an active premium subscription
+recorded on the game account. TFS `freePremium` and character group privileges do not extend that subscription.
+Leave this requirement disabled on servers where free premium or group privileges should qualify for ownership.
+Premium notices run independently of rent collection. The first notice is queued on detection and repeats every
+`GAME_HOUSES_PREMIUM_REMINDER_INTERVAL` (default `1d`) during
+`GAME_HOUSES_PREMIUM_GRACE_PERIOD`. `GAME_HOUSES_RENT_MAIL_ENABLED` controls the email copy.
+For guild houses, notices go to the leader in game, the guild channel, and the leader and vice-leaders
+by email. If the leader remains without premium at the end of the grace period, a separate
+premium review opens while billing continues normally. The leader sees it on My Account and
+guild members see it on the house and guild pages. Administrators may extend protection, close
+the case, or approve repossession. The premium repossession capability is provided by
+`009-guild-house-premium-review.diff`, which rechecks source ownership and premium before moving
+the items. New sale listings are unavailable while rent is overdue or the house is under ownership review.
+A published auction can still conclude under its existing terms. Repossession waits for the auction to close.
+Re-enabling the premium requirement grants a fresh grace period to owners whose cases closed because the
+requirement was disabled and whose subscriptions are still inactive. A case explicitly closed by an
+administrator stays closed for the same ownership and expiry.
+
+Guild rent review and confirmed repossession emails are recorded with the case transition. The scheduler runs
+`game:houses:deliver-rent-mail` each minute to deliver pending messages and retry failed attempts.
+
+Install the full bridge Lua set. Its house module advertises supported debit and repossession separately.
+The source retains engine receipts in its existing durable operations table. Laravel's scheduler
+processes due bills and ownership protection once per minute. Keep bridge reconciliation enabled.
+
+When an overdue guild house enters review, an administrator with house management permission can
+extend protection, cancel the bill, or confirm **Repossess guild house**. Repossession requires an
+audit reason and the bridge capability provided by 008-guild-house-repossession.diff. TFS verifies
+the current guild, leader and house ownership revision before moving the items and freeing the
+house in one transaction. If ownership or leadership changes before execution, the command is
+rejected and the bill returns to administrator review.
+
+See the [player guide](house-rent-player-guide.md) for payment, warnings, and ownership protection.

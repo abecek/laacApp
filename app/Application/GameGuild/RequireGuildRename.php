@@ -13,7 +13,13 @@ use App\Models\GameHouse\GameHouse;
 use App\Models\GameHouse\HouseAuction;
 use App\Models\GameHouse\HouseAuctionHold;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\JsonEncodingException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
+use PDOException;
+use Throwable;
 
 /**
  * @SuppressWarnings("PHPMD.StaticAccess") Generate a unique audit operation key.
@@ -31,7 +37,17 @@ final readonly class RequireGuildRename
         private NotifyGuildLeaderOfNameHold $leaderMail,
     ) {}
 
-    /** Serialize a moderation hold with other guild operations and retain its audit record. */
+    /**
+     * Serialize a moderation hold with other guild operations and retain its audit record.
+     *
+     * @throws GuildActionRejectedException If moderation is unavailable or a guild operation is pending.
+     * @throws InvalidArgumentException If the source scope or application database configuration is invalid.
+     * @throws ModelNotFoundException If the source-scoped guild no longer exists.
+     * @throws QueryException If guild state, permissions, or notice records cannot be read or persisted.
+     * @throws JsonEncodingException If the audit or guild activity payload cannot be encoded.
+     * @throws PDOException If the moderation transaction cannot begin, commit, or roll back.
+     * @throws Throwable If a model lifecycle listener or a notification after-commit callback fails.
+     */
     public function apply(AdminUser $actor, GameGuild $guild, string $playerReason, string $auditReason = ''): void
     {
         $playerReason = trim($playerReason);
@@ -73,7 +89,13 @@ final readonly class RequireGuildRename
         });
     }
 
-    /** Existing source commands must reach a receipt before a hold changes their eligibility. */
+    /**
+     * Existing source commands must reach a receipt before a hold changes their eligibility.
+     *
+     * @throws GuildActionRejectedException If a guild house command awaits confirmation.
+     * @throws InvalidArgumentException If the source scope is invalid.
+     * @throws QueryException If pending guild house operations cannot be checked.
+     */
     private function assertHouseCommandsSettled(GameGuild $guild): void
     {
         $houses = GameHouse::query()->where($this->configuration->scope())

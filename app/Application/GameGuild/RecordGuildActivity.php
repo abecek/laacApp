@@ -16,19 +16,50 @@ use Throwable;
 /** @SuppressWarnings("PHPMD.StaticAccess") */
 final readonly class RecordGuildActivity
 {
-    /** @throws QueryException|JsonEncodingException|Throwable If the committed listing notice cannot be recorded. */
+    /**
+     * Record a guild house sale announcement or cancellation.
+     *
+     * @throws QueryException If the outbox entry cannot be read or persisted.
+     * @throws JsonEncodingException If the outbox payload cannot be encoded.
+     * @throws Throwable If a guild activity model lifecycle listener fails.
+     */
     public function houseSale(GameGuild $guild, int $auctionId, string $houseName, string $event): void
     {
         $this->record($guild, $event.':'.$auctionId, $event, 'Guild leader', mb_substr($houseName, 0, 255));
     }
 
-    /** Publish a channel notice for the administrative hold without disclosing its reason. */
+    /**
+     * Record each entry into administrative review, independently of payment-attempt warnings.
+     *
+     * @throws QueryException If the outbox entry cannot be read or persisted.
+     * @throws JsonEncodingException If the outbox payload cannot be encoded.
+     * @throws Throwable If a guild activity model lifecycle listener fails.
+     */
+    public function houseRentReview(GameGuild $guild, int $billId, int $protectedUntil, string $houseName): void
+    {
+        $this->record($guild, 'house-rent-review:'.$billId.':'.$protectedUntil, 'house_rent_review',
+            'System', mb_substr($houseName, 0, 255));
+    }
+
+    /**
+     * Publish a channel notice for the administrative hold without disclosing its reason.
+     *
+     * @throws QueryException If the outbox entry cannot be read or persisted.
+     * @throws JsonEncodingException If the outbox payload cannot be encoded.
+     * @throws Throwable If a guild activity model lifecycle listener fails.
+     */
     public function nameChangeRequired(GameGuild $guild, int $operationId): void
     {
         $this->record($guild, 'name-change-required:'.$operationId, 'name_change_required', 'Administration');
     }
 
-    /** Preserve the old and new names in the confirmed rename event. */
+    /**
+     * Preserve the old and new names in the confirmed rename event.
+     *
+     * @throws QueryException If the outbox entry cannot be read or persisted.
+     * @throws JsonEncodingException If the outbox payload cannot be encoded.
+     * @throws Throwable If a guild activity model lifecycle listener fails.
+     */
     public function renamed(GameGuild $guild, string $commandId, string $previousName, string $name): void
     {
         $this->record($guild, 'renamed:'.$commandId, 'guild_renamed', 'Guild leader', $previousName, $name);
@@ -78,7 +109,8 @@ final readonly class RecordGuildActivity
     /**
      * Member proposals become public invitations only after officer approval, once per original request.
      *
-     * @throws QueryException|JsonEncodingException If the invitation transaction cannot persist the notice.
+     * @throws QueryException If the character name or outbox entry cannot be read or persisted.
+     * @throws JsonEncodingException If the outbox payload cannot be encoded.
      * @throws Throwable If an outbox model lifecycle listener fails.
      */
     public function invitation(GameGuild $guild, GuildRecruitmentRequest $request): void
@@ -98,7 +130,8 @@ final readonly class RecordGuildActivity
     /**
      * Distinct identities separate waiting, attention, scheduling and cancellation; never include ban reasons.
      *
-     * @throws QueryException|JsonEncodingException If lifecycle state and its notice cannot commit together.
+     * @throws QueryException If the leader name or outbox entry cannot be read or persisted.
+     * @throws JsonEncodingException If the outbox payload cannot be encoded.
      * @throws Throwable If an outbox model lifecycle listener fails.
      */
     public function lifecycle(GameGuild $guild, GuildLifecycleOperation $operation, string $transition): void

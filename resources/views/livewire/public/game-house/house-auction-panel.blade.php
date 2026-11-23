@@ -24,7 +24,8 @@
                 <p role="status" class="text-sm text-amber-200">{{ __(\App\Application\GameHouse\Auctions\HouseAuctionLabels::state($auction->state)) }}</p>
             @endif
             @if ($canBid)
-                <form wire:submit="submit" novalidate class="space-y-3 border-t border-stone-700 pt-4">
+                <form wire:submit="submit({{ $auction?->id ?? 'null' }}, {{ $auction?->listing_revision ?? 0 }})"
+                    novalidate class="space-y-3 border-t border-stone-700 pt-4">
                     <div class="grid gap-3 sm:grid-cols-2">
                         <label class="space-y-1 text-sm text-stone-300"><span>{{ __('Character') }}</span>
                             <select wire:model="characterId" class="block min-h-11 w-full rounded border border-stone-600 bg-stone-950 px-3">
@@ -38,7 +39,7 @@
                         </label>
                     </div>
                     <p class="text-xs text-stone-400">{{ __('Your bid is reserved from this character’s bank until outbid or settlement.') }}</p>
-                    @foreach (['characterId', 'amount', 'bid'] as $field)
+                    @foreach (['characterId', 'amount'] as $field)
                         @error($field)<p role="alert" class="text-sm text-red-300">{{ $message }}</p>@enderror
                     @endforeach
                     <div class="flex items-center gap-3">
@@ -55,6 +56,11 @@
             @endif
         </section>
     @endif
+    @error('bid')
+        <x-forms.status-message type="error" :class="$terms !== null ? 'mt-6' : ''">
+            {{ $message }}
+        </x-forms.status-message>
+    @enderror
     @if ($feedback)
         <x-forms.status-message :type="$feedbackType" :class="($terms !== null || $configurationError) ? 'mt-6' : ''">
             {{ __($feedback) }}
@@ -66,7 +72,8 @@
         class="fixed inset-0 m-auto h-fit max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-[470px] overflow-y-auto rounded-lg
             border border-stone-700 bg-stone-900 p-5 text-stone-100 backdrop:bg-black/70 sm:p-6">
         @if ($saleDialog !== null)
-            <form wire:submit="confirmSaleAction" novalidate class="flex min-h-64 flex-col justify-between gap-4">
+            <form wire:submit="confirmSaleAction" autocomplete="off" novalidate
+                class="flex min-h-64 flex-col justify-between gap-4">
                 <h2 id="house-sale-heading" class="text-lg font-semibold text-amber-200">
                     {{ __($saleDialog['action'] === 'buy' ? 'Confirm Buy Now' : ($saleDialog['action'] === 'cancel' ? 'Cancel house sale' : 'List house for sale')) }}
                 </h2>
@@ -95,9 +102,8 @@
                         </select>
                     </label>
                 @endif
-                <input type="text" name="username" autocomplete="username" value="{{ auth()->user()?->email }}" hidden>
                 <label class="block space-y-1 text-sm">{{ __('Current password') }}
-                    <input type="password" name="password" wire:model="password" autocomplete="current-password"
+                    <input type="password" wire:model="password" autocomplete="new-password"
                         class="block min-h-11 w-full rounded border border-stone-600 bg-stone-950 px-3">
                 </label>
                 @if (auth()->user()?->hasPublicTwoFactorAuthentication())

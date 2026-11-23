@@ -11,6 +11,12 @@ return function(Bridge)
     local exhausted = false
     local lastDiagnostic = 0
     local order = { 'security', 'business', 'security', 'business', 'notification' }
+    local notificationOperations = { 'guild.activity.v1', 'house.premium.notice.v1' }
+    local notificationLookup, notificationSql = {}, {}
+    for _, operation in ipairs(notificationOperations) do
+        notificationLookup[operation] = true
+        notificationSql[#notificationSql + 1] = Engine.escapeString(operation)
+    end
 
     local function clock()
         local value = Engine.getMilliseconds()
@@ -23,7 +29,7 @@ return function(Bridge)
     end
 
     local function classify(operation)
-        if operation == 'guild.activity.v1' then
+        if notificationLookup[operation] then
             return 'notification'
         elseif operation:match('^account%.ban%.') or operation == 'character.kick.v1' then
             return 'security'
@@ -141,7 +147,7 @@ return function(Bridge)
         local rows = Engine.storeQuery('SELECT COUNT(*) AS pending,'
             .. 'COALESCE(MAX(UNIX_TIMESTAMP()-created_at),0) AS oldest_seconds,'
             .. 'COALESCE(SUM(expires_at<=UNIX_TIMESTAMP()),0) AS expired,'
-            .. 'COALESCE(SUM(operation=\'guild.activity.v1\'),0) AS notifications,'
+            .. 'COALESCE(SUM(operation IN (' .. table.concat(notificationSql, ',') .. ')),0) AS notifications,'
             .. 'COALESCE(SUM(operation LIKE \'account.ban.%\' OR operation=\'character.kick.v1\'),0) AS `security` '
             .. 'FROM laac_bridge_commands WHERE state=\'queued\' AND ' .. scope)
         if not rows then

@@ -42,6 +42,11 @@ No original engine checkout is modified or deployed automatically. Preserve patc
 
 All four bank variants also ship `003-house-auctions.diff` and `house-baseline.json`, applied after `002`.
 All four variants ship `004-house-sales.diff` and `sale-baseline.json`, applied after `003` for player sales.
+After the earlier house patches apply 006-house-rent.diff for durable rent and private-house repossession,
+then 007-house-market-access.diff for in-memory access restrictions, startup checks and evacuation.
+Apply 008-guild-house-repossession.diff after 007 for administrator-approved guild house rent repossession.
+Apply 009-guild-house-premium-review.diff after 008 for administrator-approved premium repossession.
+These patches extend the existing engine build and use the existing engine operation and ownership tables.
 These native handlers do not automatically add a LAAC house driver profile for 1.4.2/1.6.
 
 Local helpers, if present, live in `tools/guild-runtime-refresh/` and `tools/engine-operations/`. They are not part of

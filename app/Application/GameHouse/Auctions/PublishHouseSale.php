@@ -5,16 +5,24 @@ declare(strict_types=1);
 namespace App\Application\GameHouse\Auctions;
 
 use App\Application\GameBridge\GameBridgeConnection;
+use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameHouse\SynchronizeHouses;
+use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameDriver\GameSyncStatus;
+use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Domain\GameHouse\HouseAuctionException;
 use App\Models\GameGuild\GameGuild;
 use App\Models\GameHouse\GameHouse;
 use App\Models\GameHouse\HouseAuction;
+use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\QueryException;
+use InvalidArgumentException;
 use Throwable;
 
-/** @SuppressWarnings("PHPMD.StaticAccess") */
+/**
+ * @SuppressWarnings("PHPMD.StaticAccess")
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects") Coordinates publication across the portal and source.
+ */
 final readonly class PublishHouseSale
 {
     public function __construct(
@@ -24,7 +32,16 @@ final readonly class PublishHouseSale
         private RecordHouseSaleNotice $notices,
     ) {}
 
-    /** @throws Throwable If new portal/source work is blocked or availability cannot be checked. */
+    /**
+     * Verify that the portal and live source allow publication before the listing transaction.
+     *
+     * @throws HouseAuctionException If sale writes or current ownership verification are unavailable.
+     * @throws GameBridgeException If the bridge or a required operation is unavailable.
+     * @throws GameDriverOperationException If the active game driver cannot initialize.
+     * @throws InvalidArgumentException If the sale mode or source scope is invalid.
+     * @throws QueryException If synchronization diagnostics cannot be persisted.
+     * @throws Throwable If the cache backend fails while acquiring or releasing the synchronization lock.
+     */
     public function assertMarketAvailable(): void
     {
         $this->access->requireWrites();
@@ -35,7 +52,14 @@ final readonly class PublishHouseSale
         $this->refreshHouses();
     }
 
-    /** @throws HouseAuctionException If a complete current source publication is unavailable. */
+    /**
+     * Refresh the source projection before acting on a listing.
+     *
+     * @throws HouseAuctionException If a complete current source publication is unavailable.
+     * @throws InvalidArgumentException If the source scope or lock configuration is invalid.
+     * @throws QueryException If synchronization diagnostics cannot be persisted.
+     * @throws Throwable If the cache backend fails while acquiring or releasing the synchronization lock.
+     */
     public function refreshHouses(): void
     {
         if ($this->synchronize->synchronize()->status !== GameSyncStatus::Completed) {
@@ -43,7 +67,16 @@ final readonly class PublishHouseSale
         }
     }
 
-    /** @throws Throwable If publication or its durable notice fails. */
+    /**
+     * Publish the listing and record its notice in the caller's transaction.
+     *
+     * @throws HouseAuctionException If the current guild leader cannot publish the house.
+     * @throws GuildActionRejectedException If the guild scope or lifecycle reader is unavailable.
+     * @throws GameDriverOperationException If the active game driver cannot initialize.
+     * @throws QueryException If the listing or its notice cannot be read or persisted.
+     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
+     * @throws Throwable If an auction or notice model lifecycle listener fails.
+     */
     public function publish(HouseAuction $auction, GameHouse $house, ?GameGuild $guild): void
     {
         if ($auction->published_at !== null) {
@@ -61,7 +94,13 @@ final readonly class PublishHouseSale
         }
     }
 
-    /** @throws QueryException|Throwable If an owner's published withdrawal cannot be recorded. */
+    /**
+     * Record the owner's withdrawal and associated notices.
+     *
+     * @throws QueryException If the withdrawal or notice cannot be read or persisted.
+     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
+     * @throws Throwable If an auction or notice model lifecycle listener fails.
+     */
     public function recordWithdrawal(HouseAuction $auction): void
     {
         $this->notices->cancel($auction);

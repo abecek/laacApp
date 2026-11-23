@@ -11,11 +11,18 @@ use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;
 use App\Models\User;
+use Illuminate\Database\QueryException;
+use Throwable;
 
 /** @SuppressWarnings("PHPMD.StaticAccess") Resolve the recipient through the local source projection. */
 final class NotifyGuildLeaderOfNameHold
 {
-    /** Queue mail for the verified account linked to the guild leader at the time of the hold. */
+    /**
+     * Queue mail for the verified account linked to the guild leader at the time of the hold.
+     *
+     * @throws QueryException If the leader or verified account cannot be read.
+     * @throws Throwable If a model lifecycle listener or a notification dispatch hook fails.
+     */
     public function send(GameGuild $guild, string $reason): void
     {
         if (config('game-guilds.name_strike_mail_enabled') !== true) {

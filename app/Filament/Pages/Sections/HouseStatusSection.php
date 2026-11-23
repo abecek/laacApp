@@ -49,13 +49,33 @@ final readonly class HouseStatusSection
             Action::make('checkHouseRuntime')
                 ->label('Check house auction runtime')
                 ->action($this->checkRuntime(...)),
+            Action::make('checkHouseRentRuntime')->label('Check house rent runtime')->action($this->checkRent(...)),
         ])->schema([
+            Text::make('LAAC rent: '.(config('game-houses.rent.enabled') ? 'Enabled' : 'Disabled')),
             Text::make('Public module: '.($this->configuration->isEnabled() ? 'Enabled' : 'Disabled')),
             Text::make('Scheduled synchronization: '.(config('game-houses.sync_enabled') ? 'Enabled' : 'Disabled')),
             Text::make($description),
             Text::make('Unsettled auctions: '.HouseAuction::query()->whereNotNull('active_house_id')->count()
                 .'. Keep the bridge and scheduler running until all reservations and results are reconciled.'),
         ]);
+    }
+
+    private function checkRent(): void
+    {
+        abort_unless(app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::SystemStatusView), 403);
+        try {
+            if ($this->configuration->getMode() !== 'read_write') {
+                throw new GameBridgeException('House rent requires read_write mode.');
+            }
+            app(GameBridgeConnection::class)->requireOperation('house.rent.debit.v1',
+                'House rent is unavailable. Verify the rent patch, bridge, and houseRentPeriod="never".');
+            app(GameBridgeConnection::class)->requireOperation('house.repossess.v1');
+        } catch (GameBridgeException $exception) {
+            Notification::make()->title($exception->getMessage())->warning()->send();
+
+            return;
+        }
+        Notification::make()->title('House rent and repossession are available.')->success()->send();
     }
 
     private function checkRuntime(): void

@@ -199,3 +199,6 @@ Regression suites: `GuildSuccessionPolicyTest`, `GuildLifecycleTest`, `NekiroGui
 `GuildMigrationMariaDbTest`, `GuildLifecycleMariaDbTest` and `tests/Integration/TfsBridge/lifecycle.test.lua`.
 MariaDB tests opt in using the flags described in the [bridge guide](../integrations/tfs/README.md#tests) and
 [guild migration check](guilds.md#functional-checks); they create/drop only randomly named disposable schemas.
+
+House rent uses the currently confirmed leader's bank for a guild-owned house. A pending attempt is
+reconciled before a later attempt can charge a new representative. See [house rent](houses.md#laac-rent).

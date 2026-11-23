@@ -8,12 +8,17 @@ use App\Application\Admin\AdminPermissionChecker;
 use App\Application\GameHouse\HouseConfiguration;
 use App\Application\GameHouse\HouseQueries;
 use App\Application\GameHouse\ReadAdminHouseOwners;
+use App\Application\GameHouse\Rent\HouseRentConfiguration;
+use App\Application\GameHouse\Rent\SetHouseRent;
+use App\Application\GameHouse\ViewModels\HouseRentLabels;
 use App\Domain\Auth\AdminPermissionKey;
+use App\Filament\Resources\GameGuilds\GameGuildResource;
 use App\Filament\Resources\GameHouses\Pages\EditGameHouse;
 use App\Filament\Resources\GameHouses\Pages\ListGameHouses;
 use App\Filament\Resources\GameHouses\Pages\ViewGameHouse;
 use App\Filament\Resources\GameHouses\RelationManagers\AuctionActionsRelationManager;
 use App\Filament\Resources\GameHouses\RelationManagers\AuctionsRelationManager;
+use App\Filament\Resources\GameHouses\RelationManagers\RentAttemptsRelationManager;
 use App\Filament\Resources\PublicUsers\PublicUserResource;
 use App\Models\GameHouse\GameHouse;
 use Filament\Actions\EditAction;
@@ -69,7 +74,9 @@ final class GameHouseResource extends Resource
             TextColumn::make('name')->searchable()->sortable(),
             TextColumn::make('external_id')->label('TFS house ID'),
             TextColumn::make('town_name')->label('Town')->state(
-                fn (GameHouse $record): string => app(HouseQueries::class)->getTown($record)),
+                fn (GameHouse $record): string => app(HouseQueries::class)->getTown($record))
+                ->sortable(query: fn (Builder $query, string $direction): Builder => app(HouseQueries::class)
+                    ->orderByTown($query, $direction)),
             TextColumn::make('local_type')->label('Type')->state(
                 fn (GameHouse $record): string => app(HouseQueries::class)->getType($record)),
             TextColumn::make('owner_kind')->label('Owner type'),
@@ -80,7 +87,15 @@ final class GameHouseResource extends Resource
                     ->search($query, $search)),
             TextColumn::make('owning_guild_name')->label('Owning guild')->placeholder('—'),
             TextColumn::make('size')->numeric()->sortable(),
-            TextColumn::make('rent')->numeric()->sortable(),
+            TextColumn::make('effective_rent')->label('Rent')
+                ->state(fn (GameHouse $record): int => $record->getEffectiveRent())->numeric()
+                ->sortable(query: fn (Builder $query, string $direction): Builder => app(HouseQueries::class)
+                    ->orderByRent($query, $direction)),
+            TextColumn::make('activeRentBill.state')->label('Rent status')->badge()->placeholder('—')
+                ->formatStateUsing(HouseRentLabels::getStateLabel(...)),
+            TextColumn::make('next_rent_collection')->label('Next rent / retry (UTC)')->placeholder('—')
+                ->state(self::getNextRentCollectionAt(...))
+                ->formatStateUsing(fn (int $state): string => gmdate('Y-m-d H:i', $state)),
             TextColumn::make('observed_at')->dateTime('Y-m-d H:i')->timezone('UTC')->label('Last sync (UTC)'),
             TextColumn::make('source_missing_at')->dateTime('Y-m-d H:i')->timezone('UTC')
                 ->label('Source missing (UTC)'),
@@ -101,6 +116,9 @@ final class GameHouseResource extends Resource
                     is_scalar($data['maximum'] ?? null) && $data['maximum'] !== ''
                         ? 'Size to: '.$data['maximum'].' sqm' : null,
                 ])),
+            Filter::make('rent_overdue')->label('Overdue rent')->query(fn (Builder $query): Builder => $query
+                ->whereHas('activeRentBill', fn (Builder $bills): Builder => $bills
+                    ->whereIn('state', ['overdue', 'review', 'awaiting_repossession']))),
             TernaryFilter::make('owner_id')->label('Occupied')->nullable(),
             TernaryFilter::make('source_missing_at')->label('Missing from source')->nullable(),
         ])->recordActions([ViewAction::make(), EditAction::make()])->defaultSort('name')->paginated([25, 50, 100]);
@@ -110,8 +128,13 @@ final class GameHouseResource extends Resource
     {
         return $schema->components([
             Select::make('local_type')->label('House type')->options(['house' => 'House',
-                'guild_house' => 'Guild house'])->required(),
-            Textarea::make('reason')->label('Audit reason')->required()->maxLength(1000)->columnSpanFull(),
+                'guild_house' => 'Guild house'])->required()
+                ->disabled(fn (GameHouse $record): bool => $record->source_type !== null),
+            TextInput::make('rent_override')->label('Rent override')->integer()->minValue(0)
+                ->maxValue(SetHouseRent::MAXIMUM)
+                ->dehydrateStateUsing(fn (?float $state): ?int => $state === null ? null : (int) $state)
+                ->helperText('Leave blank to use TFS rent. Enter zero to waive rent.'),
+            Textarea::make('reason')->label('Audit reason (optional)')->maxLength(1000)->columnSpanFull(),
         ]);
     }
 
@@ -126,12 +149,49 @@ final class GameHouseResource extends Resource
             TextEntry::make('owner_kind'), TextEntry::make('owner_id')->placeholder('—'),
             TextEntry::make('owner_character_name')->label('Owner character')->placeholder('—')
                 ->url(self::getOwnerCharacterUrl(...)),
-            TextEntry::make('owning_guild_name')->label('Owning guild')->placeholder('—'),
+            TextEntry::make('owning_guild_name')->label('Owning guild')->placeholder('—')
+                ->url(self::getOwningGuildUrl(...)),
             IconEntry::make('market_held')->label('Market hold')->boolean(),
-            TextEntry::make('size'), TextEntry::make('beds'), TextEntry::make('rent'),
+            TextEntry::make('size'), TextEntry::make('beds'), TextEntry::make('rent')->label('TFS rent')->numeric(),
+            TextEntry::make('rent_override')->label('Rent override')->numeric()->placeholder('Inherited'),
+            TextEntry::make('effective_rent')->label('Effective rent')
+                ->state(fn (GameHouse $record): int => $record->getEffectiveRent())->numeric(),
+            TextEntry::make('activeRentBill.state')->label('Rent status')->badge()->placeholder('—')
+                ->formatStateUsing(HouseRentLabels::getStateLabel(...)),
+            TextEntry::make('activeRentBill.amount')->label('Open rent bill')->numeric()->placeholder('—'),
+            TextEntry::make('guild_repossession')->hiddenLabel()
+                ->state('Guild house repossession is awaiting TFS confirmation.')
+                ->visible(fn (GameHouse $record): bool => $record->activeRentBill?->state === 'review'
+                    && $record->possessionCases()->where('reason', 'guild_rent')->where('state', 'pending')->exists()),
+            TextEntry::make('activeRentBill.protected_until')->label('Rent protection ends (UTC)')->placeholder('—')
+                ->formatStateUsing(fn (int $state): string => gmdate('Y-m-d H:i', $state)),
+            TextEntry::make('premium_protection_ends_at')->label('Premium protection ends (UTC)')
+                ->visible(fn (GameHouse $record): bool => app(HouseRentConfiguration::class)
+                    ->isOwnershipPremiumRequired()
+                    && ($record->source_type ?? $record->local_type) === 'guild_house')
+                ->state(fn (ViewGameHouse $livewire): ?int => $livewire->guildPremiumView['case']?->protected_until)
+                ->formatStateUsing(fn (int $state): string => gmdate('Y-m-d H:i', $state))
+                ->placeholder('—'),
+            TextEntry::make('activeRentBill.due_at')->label('Current rent bill due date (UTC)')
+                ->visible(fn (GameHouse $record): bool => $record->activeRentBill !== null)
+                ->formatStateUsing(fn (int $state): string => gmdate('Y-m-d H:i', $state)),
+            TextEntry::make('next_rent_collection')
+                ->label(fn (GameHouse $record): string => $record->activeRentBill === null
+                    ? 'Next rent (UTC)' : 'Next collection attempt (UTC)')
+                ->state(self::getNextRentCollectionAt(...))
+                ->placeholder(fn (GameHouse $record): string => $record->activeRentBill === null
+                    ? '—' : 'No attempt scheduled')
+                ->formatStateUsing(fn (int $state): string => gmdate('Y-m-d H:i', $state)),
             TextEntry::make('observed_at')->dateTime('Y-m-d H:i')->timezone('UTC')->label('Last sync (UTC)'),
             TextEntry::make('source_missing_at')->dateTime('Y-m-d H:i')->timezone('UTC'),
         ])->columns(['sm' => 2])->columnSpanFull(),
+            Section::make('Guild house premium')
+                ->visible(fn (ViewGameHouse $livewire): bool => $livewire->guildPremiumView['case'] !== null)
+                ->schema([
+                    ViewEntry::make('guildPremium')->hiddenLabel()->view('filament.game-houses.guild-premium')
+                        ->viewData(fn (ViewGameHouse $livewire): array => $livewire->guildPremiumView),
+                ])
+                ->columnSpanFull(),
             Section::make('Market hold review')
                 ->visible(fn (GameHouse $record): bool => $record->market_held)
                 ->schema([ViewEntry::make('marketHoldReview')->hiddenLabel()
@@ -153,7 +213,6 @@ final class GameHouseResource extends Resource
     public static function canEdit(Model $record): bool
     {
         return self::canViewAny() && $record->getAttribute('source_missing_at') === null
-            && $record->getAttribute('source_type') === null
             && app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::GameHousesManage);
     }
 
@@ -169,13 +228,35 @@ final class GameHouseResource extends Resource
 
     public static function getRelations(): array
     {
-        return [AuctionsRelationManager::class, AuctionActionsRelationManager::class];
+        return [
+            AuctionsRelationManager::class,
+            AuctionActionsRelationManager::class,
+            RentAttemptsRelationManager::class,
+        ];
     }
 
     public static function getPages(): array
     {
         return ['index' => ListGameHouses::route('/'), 'view' => ViewGameHouse::route('/{record}'),
             'edit' => EditGameHouse::route('/{record}/edit')];
+    }
+
+    /** Link to the source-scoped guild when the current administrator can view guilds. */
+    public static function getOwningGuildUrl(GameHouse $house): ?string
+    {
+        $guildId = $house->getAttribute('owning_guild_id');
+
+        return $guildId !== null && GameGuildResource::canViewAny()
+            ? GameGuildResource::getUrl('view', ['record' => $guildId])
+            : null;
+    }
+
+    /** Once a bill exists, use its retry schedule for the next collection date. */
+    private static function getNextRentCollectionAt(GameHouse $record): ?int
+    {
+        $bill = $record->activeRentBill;
+
+        return $bill === null ? $record->next_rent_at : $bill->next_attempt_at;
     }
 
     /** Link to the account only when the character is linked and this admin can view public users. */

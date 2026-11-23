@@ -1,6 +1,6 @@
 local directory = 'integrations/tfs/nekiro-1.5-8.6/lua/'
 local state, code, data, sent, announcements, errors, failClaim, failSend, channelOpen
-local player = { guild = 1 }
+local player = { guild = 1, guid = 7 }
 local Engine = {}
 local Bridge = { engine = Engine }
 local handler
@@ -20,6 +20,7 @@ end
 function Engine.resultFree() end
 function Engine.getPlayers() return { player, { guild = 2 } } end
 function Engine.getPlayerGuildId(member) return member.guild end
+function Engine.getPlayerGuid(member) return member.guid end
 function Engine.sendSystemMessage(_, text)
     if failSend then
         error('Injected delivery failure')
@@ -71,7 +72,7 @@ local function reset(event)
     failClaim, failSend, channelOpen = false, false, true
     data = { body_type = 'OBJECT', field_count = '7', valid_types = '1', expired = '0',
         token = '11111111-1111-1111-1111-111111111111', guild_id = '1', guild_created = '1000',
-        current_created = '1000', guild_name = 'Knights', event = event or 'settings',
+        current_created = '1000', current_leader = '7', guild_name = 'Knights', event = event or 'settings',
         actor = 'Leader', character = 'Knight', details = 'Minimum joining level: 1 -> 20',
         occurred_at = tostring(os.time()) }
 end
@@ -152,6 +153,20 @@ reset('name_change_required')
 run()
 assert(state == 'applied' and #sent == 0 and #announcements == 1)
 assert(announcements[1]:find('requires a name change for Knights', 1, true))
+
+reset('house_rent_review')
+data.character = 'Golden Cross Hall'
+function Engine.getPlayers() return { player, { guild = 1, guid = 8 }, { guild = 2, guid = 9 } } end
+run()
+run()
+assert(#sent == 1 and #announcements == 1)
+assert(sent[1]:find('Administrator verification required for Golden Cross Hall', 1, true))
+assert(sent[1] == announcements[1])
+reset('house_rent_review')
+function Engine.getPlayers() return { { guild = 1, guid = 8 } } end
+run()
+assert(#sent == 0 and #announcements == 1, 'Guild chat must still be notified while the leader is offline')
+function Engine.getPlayers() return { player } end
 
 reset('guild_renamed')
 data.character, data.details = 'Old Knights', 'New Knights'

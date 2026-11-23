@@ -63,6 +63,33 @@ function Engine.isHouseSaleAvailable()
     return true
 end
 
+function Engine.isHouseRentAvailable()
+    local result = Engine.executeOperation('laac_house_rent_probe', 'house.rent.debit.v1', {})
+    return type(result) == 'table' and result.state == 'error' and result.code == 'invalid_payload'
+        and configManager and configKeys and configKeys.HOUSE_RENT_PERIOD
+        and string.lower(configManager.getString(configKeys.HOUSE_RENT_PERIOD)) == 'never'
+end
+
+function Engine.isHouseRepossessionAvailable()
+    local result = Engine.executeOperation('laac_house_repossess_probe', 'house.repossess.v1', {})
+    return type(result) == 'table' and result.state == 'error' and result.code == 'invalid_payload'
+end
+
+function Engine.isGuildHouseRepossessionAvailable()
+    local result = Engine.executeOperation('laac_guild_repossess_probe', 'house.repossess.guild.v1', {})
+    return type(result) == 'table' and result.state == 'error' and result.code == 'invalid_payload'
+end
+
+function Engine.isGuildHousePremiumRepossessionAvailable()
+    local result = Engine.executeOperation('laac_guild_premium_probe', 'house.repossess.guild.premium.v1', {})
+    return type(result) == 'table' and result.state == 'error' and result.code == 'invalid_payload'
+end
+
+function Engine.refreshHouseMarketHolds()
+    local result = Engine.executeOperation('laac_house_market_probe', 'house.market.refresh.v1', {})
+    return type(result) == 'table' and result.state == 'applied'
+end
+
 function Engine.query(sql)
     return db.query(sql)
 end

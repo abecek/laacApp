@@ -102,13 +102,15 @@ it has no competing startup auction settlement routine to remove. Custom forks m
 An existing native auction (`bid_end != 0`) is never eligible for a LAAC primary auction. Resolve it under its own
 system before handing the market over; LAAC does not clear native bids or refund unknown external money.
 
-### Rent handoff for this stage
+### Rent and ownership protection
 
-Keep native `houseRentPeriod` and `Houses::payHouses()` enabled so TFS continues handling rent, arrears and
-repossession. A primary purchase persists its initial paid-until value according to the native period;
-the native owner/rent behavior remains authoritative afterwards. Free houses under LAAC bidding have owner zero,
-so native rent must not be made into a second auction system. If native rent/custom code later ends ownership,
-the next sync reflects that source state; an old LAAC sale receipt is not authority to restore ownership.
+TFS runs native rent until LAAC collection is selected. To enable LAAC collection, apply the matching
+006-house-rent.diff, 007-house-market-access.diff, 008-guild-house-repossession.diff and
+009-guild-house-premium-review.diff in order,
+install the full Lua bridge and set the server's
+houseRentPeriod to "never" before enabling the LAAC collector in read_write mode. Use the explicit
+house rent check in System Status. See [LAAC rent](../../../../docs/houses.md#laac-rent) for rates,
+ownership protection and operator controls.
 
 Guild succession, dissolution and market holds follow the
 [guild lifecycle rules](../../../../docs/guild-leadership-and-deletion.md#guild-houses-and-dissolution).

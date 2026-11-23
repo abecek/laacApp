@@ -6,6 +6,7 @@ namespace App\Application\GameHouse\Auctions;
 
 use App\Models\GameHouse\HouseAuction;
 use App\Models\GameHouse\HouseAuctionHold;
+use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\QueryException;
 use Throwable;
 
@@ -33,7 +34,13 @@ final readonly class FinalizeHouseSaleEffects
         $this->notices->recordAccount($auction, $sellerAccount, 'sale');
     }
 
-    /** @throws QueryException|Throwable If a refused purchase cannot return its winning reservation. */
+    /**
+     * Prepare refunds and cancellation notices when the game refuses a purchase.
+     *
+     * @throws QueryException If a reservation or cancellation notice cannot be persisted.
+     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
+     * @throws Throwable If a hold or notice model lifecycle listener fails.
+     */
     public function recordFailedPurchase(HouseAuction $auction): void
     {
         $this->notices->cancel($auction);

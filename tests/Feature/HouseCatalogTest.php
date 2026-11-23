@@ -135,7 +135,7 @@ class HouseCatalogTest extends TestCase
             ->assertOk()->assertSee('data-public-back-link', false)->assertSee($listing)
             ->assertSee('data-public-back-link class="text-sm font-medium text-amber-300 transition '
                 .'hover:text-amber-200"', false)
-            ->assertSee('Harbour View')->assertSee('40 sqm');
+            ->assertSee('Harbour View')->assertSee('40 sqm')->assertSee('(12.5 gold/sqm)');
 
         $preview = $this->blade(
             '<x-house.profile :$house :$presentation :heading-level="2" />',
@@ -269,6 +269,37 @@ class HouseCatalogTest extends TestCase
         $this->get('/br/houses')->assertOk()->assertSee('Preço');
         $this->assertSame(0, $house->refresh()->rent);
         $this->assertDatabaseCount('game_sync_runs', 1);
+    }
+
+    public function test_guild_house_catalog_displays_and_sorts_by_effective_rent(): void
+    {
+        config()->set('game-houses.mode', 'read');
+        $this->driver->snapshot = new HouseSnapshotData([
+            $this->house(['external_id' => '1', 'name' => 'Overridden hall', 'source_type' => 'guild_house',
+                'rent' => 0]),
+            $this->house(['external_id' => '2', 'name' => 'Native rent hall', 'source_type' => 'guild_house',
+                'rent' => 450]),
+            $this->house(['external_id' => '3', 'name' => 'Free hall', 'source_type' => 'guild_house',
+                'rent' => 900]),
+        ]);
+        $this->artisan('game:sync:houses')->assertSuccessful();
+        $overriddenHall = GameHouse::query()->where('name', 'Overridden hall')->sole();
+        $overriddenHall->update(['rent_override' => 1200]);
+        $this->get('/houses/'.$overriddenHall->id)->assertOk()->assertSee('(30 gold/sqm)');
+        GameHouse::query()->where('name', 'Free hall')->update(['rent_override' => 0]);
+
+        $this->get('/houses?type=guild_house&sort=rent_desc')->assertOk()
+            ->assertSeeInOrder(
+                ['Overridden hall', '1,200 gold', 'Native rent hall', '450 gold', 'Free hall', '>0 gold</td>'],
+                false,
+            )
+            ->assertDontSee('900 gold');
+
+        $queries = app(HouseQueries::class);
+        $this->assertSame(['Free hall'],
+            $queries->getPage('', '', 'guild_house', '', 'rent_asc', 1, 1)->pluck('name')->all());
+        $this->assertSame(['Overridden hall'],
+            $queries->getPage('', '', 'guild_house', '', 'rent_desc', 1, 1)->pluck('name')->all());
     }
 
     public function test_price_sorting_applies_before_pagination_and_keeps_unknown_prices_last(): void

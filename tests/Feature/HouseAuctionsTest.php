@@ -20,6 +20,7 @@ use App\Application\GameHouse\Data\HouseSnapshotData;
 use App\Application\GameHouse\HouseQueries;
 use App\Application\GameHouse\Notifications\GuildHouseSaleApprovalNotification;
 use App\Application\GameHouse\Notifications\HouseOutbidNotification;
+use App\Application\GameHouse\Rent\QueueHouseDisposition;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameBridge\GameBridgeException;
@@ -51,6 +52,7 @@ use App\Models\GameHouse\HouseAuction;
 use App\Models\GameHouse\HouseAuctionAction;
 use App\Models\GameHouse\HouseAuctionHold;
 use App\Models\GameHouse\HouseOutbidMail;
+use App\Models\GameHouse\HousePossessionCase;
 use App\Models\User;
 use Database\Seeders\AdminPermissionSeeder;
 use Filament\Actions\ActionGroup;
@@ -160,6 +162,30 @@ class HouseAuctionsTest extends TestCase
         $this->assertDatabaseCount('house_sale_mail', 2);
     }
 
+    public function test_house_returned_to_primary_market_does_not_offer_the_old_resale_buy_now(): void
+    {
+        config()->set('game-houses.auctions.pricing_path', 'resources/game-houses/pricing.example.json');
+        [$seller, $owner, $source] = $this->sellingHouse();
+        [$buyer, $bidder] = $this->bidder('200');
+        $oldSale = app(ManageHouseSale::class)->list(
+            $seller, $this->house->id, $owner->id, '10000', '30000', 'password', '',
+        );
+        $oldSale->update(['state' => 'settled', 'active_house_id' => null]);
+        $this->driver->snapshot = new HouseSnapshotData([
+            [...$source, 'owner_id' => null, 'ownership_revision' => '12'],
+        ]);
+        $this->artisan('game:sync:houses')->assertSuccessful();
+
+        $this->actingAs($buyer)->get('/houses/'.$this->house->id)->assertOk()
+            ->assertSee('House auction')->assertSee('After the first accepted bid')->assertSee('Place bid')
+            ->assertDontSee('Player house sale')->assertDontSee('House purchased')->assertDontSee('Buy Now');
+
+        $this->bid($buyer, $bidder, '10000');
+        $this->assertSame('primary', HouseAuction::query()->where('active_house_id', $this->house->id)
+            ->sole()->market);
+        $this->assertSame(30000, $oldSale->refresh()->buy_now_price);
+    }
+
     public function test_owner_cannot_buy_their_sale_and_expiration_preserves_ownership(): void
     {
         [$seller, $owner] = $this->sellingHouse();
@@ -168,7 +194,7 @@ class HouseAuctionsTest extends TestCase
             '10000', '16000', 'password', '');
         $url = '/houses/'.$this->house->id;
         $this->actingAs($seller);
-        Livewire::test(AccountHouses::class)->assertSee('Sale in progress')->assertSee('Manage house sale');
+        Livewire::test(AccountHouses::class)->assertSee('Sale in progress')->assertSee('Manage house');
         $this->get($url)->assertOk()->assertSee('Edit house sale')
             ->assertDontSee('Place bid')->assertDontSee('Buy Now')->assertDontSee('Your bid (gold)');
         $this->actingAs($buyer)->get($url)->assertOk()->assertSeeInOrder(['Place bid', 'Buy Now']);
@@ -185,6 +211,89 @@ class HouseAuctionsTest extends TestCase
         $this->assertDatabaseCount('game_bridge_operations', 0);
         $this->actingAs($seller);
         Livewire::test(AccountHouses::class)->assertDontSee('Sale in progress');
+    }
+
+    public function test_premium_protection_blocks_new_listing_without_cancelling_an_active_sale(): void
+    {
+        [$seller, $owner] = $this->sellingHouse();
+        $auction = app(ManageHouseSale::class)->list(
+            $seller, $this->house->id, $owner->id, '10000', '16000', 'password', '',
+        );
+        $case = HousePossessionCase::query()->create([
+            'house_id' => $this->house->id,
+            'ownership_key' => 'character:100:'.$this->house->refresh()->ownership_revision,
+            'reason' => 'premium',
+            'event_at' => time() - 1,
+            'protected_until' => time() + 60,
+            'state' => 'protected',
+        ]);
+
+        app(AdvanceHouseAuctions::class)->run();
+        $this->assertSame('open', $auction->refresh()->state);
+        $this->assertSame($this->house->id, $auction->active_house_id);
+
+        $case->update(['protected_until' => time() - 1]);
+        $this->assertNull(app(QueueHouseDisposition::class)->queue($this->house, $case, $owner, $seller->id));
+        $this->assertSame('open', $auction->refresh()->state);
+        $this->assertDatabaseCount('game_bridge_operations', 0);
+
+        $auction->update(['state' => 'cancelled', 'active_house_id' => null]);
+        $this->actingAs($seller)->get('/houses/'.$this->house->id)
+            ->assertOk()->assertDontSee('List house for sale');
+    }
+
+    public function test_buyer_forms_cannot_reserve_funds_for_a_replacement_listing(): void
+    {
+        [$seller, $owner] = $this->sellingHouse();
+        [$buyer, $bidder] = $this->bidder('200');
+        $auction = app(ManageHouseSale::class)->list($seller, $this->house->id, $owner->id,
+            '10000', '16000', 'password', '');
+        $this->actingAs($buyer);
+        $args = ['houseId' => $this->house->id];
+        $bid = Livewire::test(HouseAuctionPanel::class, $args)
+            ->assertSeeHtml('wire:submit="submit('.$auction->id.', '.$auction->listing_revision.')"')
+            ->set('characterId', (string) $bidder->id)->set('amount', '14000');
+        $buy = Livewire::test(HouseAuctionPanel::class, $args)->call('openSaleAction', 'buy')
+            ->set('characterId', (string) $bidder->id)->set('confirmed', true)->set('password', 'password');
+
+        $replacement = $auction->replicate()->fill(['buy_now_price' => 20000]);
+        $auction->update(['active_house_id' => null, 'state' => 'cancelled']);
+        $replacement->save();
+
+        $bid->call('submit', $auction->id, $auction->listing_revision)->assertHasErrors('bid')
+            ->assertSee('The house auction changed. Check the current terms and try again.');
+        $buy->call('confirmSaleAction')->assertHasErrors('sale')
+            ->assertSee('Buy Now is unavailable or the sale terms changed.');
+        $this->assertNull($replacement->refresh()->pending_command_id);
+        $this->assertDatabaseCount('game_bridge_operations', 0);
+    }
+
+    public function test_seller_forms_cannot_change_a_replacement_listing_and_hide_actions_after_expiry(): void
+    {
+        [$seller, $owner] = $this->sellingHouse();
+        $auction = app(ManageHouseSale::class)->list($seller, $this->house->id, $owner->id,
+            '10000', '16000', 'password', '');
+        $this->actingAs($seller);
+        $args = ['houseId' => $this->house->id];
+        $edit = Livewire::test(HouseAuctionPanel::class, $args)->call('openSaleAction', 'list')
+            ->set('minimumPrice', '11000')->set('confirmed', true)->set('password', 'password');
+        $cancel = Livewire::test(HouseAuctionPanel::class, $args)->call('openSaleAction', 'cancel')
+            ->set('confirmed', true)->set('password', 'password');
+
+        $replacement = $auction->replicate()->fill(['buy_now_price' => 20000]);
+        $auction->update(['active_house_id' => null, 'state' => 'cancelled']);
+        $replacement->save();
+
+        $message = 'The house sale changed. Close this dialog and try again.';
+        $edit->call('confirmSaleAction')->assertHasErrors('sale')->assertSee($message);
+        $cancel->call('confirmSaleAction')->assertHasErrors('sale')->assertSee($message);
+        $this->assertSame('open', $replacement->refresh()->state);
+        $this->assertSame(20000, $replacement->buy_now_price);
+        $this->assertSame(10000, $replacement->terms['minimumPrice']);
+
+        $replacement->update(['ends_at' => now()->subSecond()]);
+        $this->get('/houses/'.$this->house->id)->assertOk()
+            ->assertDontSee('Edit house sale')->assertDontSee('Cancel house sale');
     }
 
     public function test_read_mode_blocks_withdrawal_from_an_already_open_sale_dialog(): void
@@ -218,8 +327,9 @@ class HouseAuctionsTest extends TestCase
         Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id])
             ->call('openSaleAction', 'list')
             ->assertSeeHtml('name="buy_now_price" wire:model="buyNowPrice" autocomplete="off"')
-            ->assertSeeHtml('name="username" autocomplete="username"')
-            ->assertSeeHtml('name="password" wire:model="password" autocomplete="current-password"')
+            ->assertDontSeeHtml('name="username" autocomplete="username"')
+            ->assertSeeHtml('wire:submit="confirmSaleAction" autocomplete="off"')
+            ->assertSeeHtml('type="password" wire:model="password" autocomplete="new-password"')
             ->set('minimumPrice', '10000')
             ->set('confirmed', true)
             ->set('password', 'password')

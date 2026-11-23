@@ -193,6 +193,85 @@ int main()
     invalid.payload["houseId"] = "999";
     assert(EngineOperations::execute(invalid).state == "rejected");
     assert(player.balance == 1000);
+    prepareHouseSaleFixture(player, seller);
+    EngineOperations::Request rent{"rent-native-on", "house.rent.debit.v1",
+        {{"houseId", "42"}, {"playerId", "20"}, {"accountId", "4"}, {"amount", "100"},
+         {"guildId", "0"}, {"ownershipRevision", "99"}, {"intervalSeconds", "120"}}};
+    assert(EngineOperations::execute(rent).code == "native_rent_enabled");
+    assert(db.state.players.at(20).balance == 400);
+    rent.id = "rent-collect";
+    testRentPeriod = "never";
+    assert(EngineOperations::execute(rent).code == "rent_paid");
+    assert(EngineOperations::execute(rent).code == "rent_paid");
+    assert(db.state.players.at(20).balance == 300);
+    rent.id = "rent-no-funds";
+    rent.payload["amount"] = "400";
+    assert(EngineOperations::execute(rent).code == "insufficient_funds");
+    assert(db.state.players.at(20).balance == 300);
+
+    rent.id = "rent-owner-changed";
+    rent.payload["amount"] = "100";
+    db.rentOwnerChangesOnSave = true;
+    db.saveFailure = 2;
+    assert(EngineOperations::execute(rent).state == "pending");
+    assert(seller.getBankBalance() == 300 && db.state.players.at(20).balance == 300);
+    assert(seller.pendingEngineOperation);
+    db.saveFailure = 0;
+    assert(EngineOperations::execute(rent).code == "ownership_changed");
+    assert(!seller.pendingEngineOperation);
+    assert(EngineOperations::execute(rent).code == "ownership_changed");
+    assert(seller.getBankBalance() == 300 && db.state.players.at(20).balance == 300);
+    db.rentOwnerChangesOnSave = false;
+
+    EngineOperations::Request repossession{"rent-repossess", "house.repossess.v1",
+        {{"houseId", "42"}, {"playerId", "20"}, {"accountId", "4"},
+         {"ownershipRevision", "99"}, {"reason", "premium"}, {"eventAt", "10"}}};
+    assert(EngineOperations::execute(repossession).code == "eligibility_restored");
+    assert(db.state.houseOwner == 20 && db.state.houseAssets == 1);
+    repossession.id = "rent-auction";
+    repossession.payload["reason"] = "rent";
+    assert(EngineOperations::execute(repossession).code == "repossessed");
+    assert(EngineOperations::execute(repossession).code == "repossessed");
+    assert(db.state.houseOwner == 0 && testHouse.owner == 0);
+    assert(db.state.houseAssets == 0 && db.state.sellerAssets == 1);
+
+    prepareHouseSaleFixture(player, seller, true, false);
+    db.state.sourceGuild = 7;
+    db.state.sourceGuildLeader = 21;
+    repossession.id = "private-operation-on-guild";
+    assert(EngineOperations::execute(repossession).code == "ownership_changed");
+    repossession.operation = "house.repossess.guild.v1";
+    repossession.payload["reason"] = "guild_rent";
+    repossession.payload["guildId"] = "7";
+    repossession.id = "guild-leader-changed";
+    assert(EngineOperations::execute(repossession).code == "ownership_changed");
+    assert(db.state.houseOwner == 20 && testHouse.owner == 20 && db.state.houseAssets == 1);
+    assert(db.state.sellerAssets == 0);
+    db.state.sourceGuildLeader = 20;
+    repossession.id = "guild-rent-repossess";
+    db.saleFault = 2;
+    assert(EngineOperations::execute(repossession).state == "pending");
+    assert(db.state.houseOwner == 0 && db.state.sellerAssets == 1);
+    assert(EngineOperations::execute(repossession).code == "repossessed");
+    assert(EngineOperations::execute(repossession).code == "repossessed");
+    assert(testHouse.owner == 0 && db.state.houseAssets == 0 && db.state.sellerAssets == 1);
+    assert(db.state.players.at(20).balance == 400);
+
+    prepareHouseSaleFixture(player, seller, true, false);
+    db.state.sourceGuild = 7;
+    db.state.sourceGuildLeader = 20;
+    repossession.operation = "house.repossess.guild.premium.v1";
+    repossession.payload["reason"] = "guild_premium";
+    repossession.id = "guild-premium-restored";
+    assert(EngineOperations::execute(repossession).code == "eligibility_restored");
+    assert(db.state.houseOwner == 20 && db.state.houseAssets == 1);
+    db.state.sourcePremiumEnd = 10;
+    testRentPeriod = "monthly";
+    repossession.id = "guild-premium-repossess";
+    assert(EngineOperations::execute(repossession).code == "repossessed");
+    assert(EngineOperations::execute(repossession).code == "repossessed");
+    assert(testHouse.owner == 0 && db.state.houseAssets == 0 && db.state.sellerAssets == 1);
+
     std::cout << "House native runtime: online/offline, reserve/increase/refund, "
         << "atomic purchase, rollback and replay OK\n";
 }

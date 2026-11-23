@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Application\GameBridge;
 
+use App\Application\GameBridge\Contracts\GameBridgeDiscardableConsumerInterface;
 use App\Application\GameBridge\Contracts\GameBridgeExpiryConsumerInterface;
 use App\Application\GameBridge\Contracts\GameBridgeResultConsumerInterface;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Models\GameBridge\GameBridgeOperation;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Database\QueryException;
 use LogicException;
 use Throwable;
 
@@ -59,5 +61,23 @@ final class GameBridgeConsumers
         $consumer = $this->resolve($operation->operation);
 
         return $consumer instanceof GameBridgeExpiryConsumerInterface && $consumer->canDeliverExpired($operation);
+    }
+
+    /**
+     * Discard an expired presentation independently of its source availability.
+     *
+     * @throws BindingResolutionException If the consumer cannot be constructed.
+     * @throws QueryException If the local expiration cannot be persisted.
+     * @throws Throwable If a registered consumer factory or extension fails.
+     */
+    public function discardExpired(GameBridgeOperation $operation): bool
+    {
+        $handler = $this->consumers[$operation->operation] ?? null;
+        if ($handler === null || ! is_a($handler, GameBridgeDiscardableConsumerInterface::class, true)) {
+            return false;
+        }
+        $this->container->make($handler)->discardExpired($operation);
+
+        return true;
     }
 }

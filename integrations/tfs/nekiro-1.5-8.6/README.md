@@ -317,3 +317,16 @@ Complete the [lifecycle functional checks](../../../docs/guild-leadership-and-de
 7. Inspect member counts and guild channels with other guild members online during offline admission.
 
 Unit/integration tests do not substitute for this live-engine/client smoke test on your exact custom server.
+
+### House rent and Market hold access
+
+After the preceding house patches, apply native patches 006, 007, 008 and 009 in order.
+Install the matching bridge adapters, including bootstrap.lua, engine.lua and house_auctions.lua.
+The bridge delivers `house.premium.notice.v1` to the online owner or guild leader and, for guild houses,
+to the guild channel. It checks current ownership and premium status before delivering each notice.
+Guild house premium repossession uses `house.repossess.guild.premium.v1` and the matching
+`009-guild-house-premium-review.diff`.
+Enable the house auction Lua module for rent and repossession capabilities. Use houseRentPeriod = "never"
+in the TFS configuration when LAAC collects rent. Rebuild and restart TFS before enabling LAAC's
+GAME_HOUSES_RENT_ENABLED in read_write mode. Check the runtime in System Status.
+The active Market hold set is loaded during startup and periodically refreshed by the bridge.

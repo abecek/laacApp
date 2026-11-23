@@ -36,6 +36,9 @@ final readonly class ReconcileGameBridgeOperation
         }
         try {
             if (! in_array($operation->state, ['applied', 'rejected'], true)) {
+                if ($operation->expires_at <= time() && $this->consumers->discardExpired($operation)) {
+                    return;
+                }
                 $this->receive($operation);
             }
             if ($operation->finalized_at !== null) {

@@ -6,7 +6,7 @@ local keys = { 'accountId', 'playerId', 'reservationId', 'amount', 'houseId', 'h
 local saleKeys = { 'sellerGuid', 'sellerAccountId', 'sellerGuildId', 'sellerGuildBirth', 'sellerOwnershipRevision',
     'sellerAcquisitionId', 'listingRevision', 'buyNow', 'expectedHeld' }
 local observed, receipt, fields, calls, writes, errors, handlers
-local notices, channels
+local notices, channels, ownsNoticeClaim
 
 local function setup()
     observed = { state = 'missing', code = 'not_recorded' }
@@ -18,13 +18,22 @@ local function setup()
         fields['t_' .. index] = 'STRING'
     end
     calls, writes, errors, handlers = {}, {}, {}, {}
-    notices, channels = {}, {}
+    notices, channels, ownsNoticeClaim = {}, {}, true
     local engine = {
         isHouseAuctionAvailable = function() return true end,
+        isHouseRentAvailable = function() return true end,
+        isHouseRepossessionAvailable = function() return true end,
+        isGuildHouseRepossessionAvailable = function() return true end,
         storeQuery = function(sql)
             assert(not sql:find(' AS character,'), 'Reserved SQL alias must never be generated')
             if sql:find('player_inboxitems', 1, true) then
                 return { compatible = '4' }
+            end
+            if sql:find('$.noticeClaim', 1, true) then
+                return ownsNoticeClaim and { id = 'command' } or false
+            end
+            if sql:find(' AS eligible', 1, true) then
+                return { eligible = fields.eligible or '1' }
             end
             if sql == 'SELECT name FROM houses WHERE id=1' then
                 return { name = 'Golden Cross Hall' }
@@ -37,12 +46,17 @@ local function setup()
         getOperationResult = function(id) assert(id == 'command'); return observed end,
         executeOperation = function(id, operation, payload)
             assert(id == 'command' and operation:match('^house%.'))
-            assert(payload.houseKind == 'house' or payload.houseKind == 'guild_house')
+            if operation == 'house.rent.debit.v1' then
+                assert(payload.warn == nil, 'Warning settings must not reach the native debit')
+            elseif not operation:match('^house%.repossess%.') then
+                assert(payload.houseKind == 'house' or payload.houseKind == 'guild_house')
+            end
             calls[#calls + 1] = payload
             return receipt
         end,
         getPlayers = function() return { 1, 2 } end,
         getPlayerGuid = function(player) return player end,
+        getPlayerAccountId = function(player) return player end,
         sendSystemMessage = function(player, message) notices[player] = message end,
         sendGuildChannelMessage = function(guild, message) channels[guild] = message end,
     }
@@ -128,4 +142,134 @@ fields['t_' .. (#keys + #saleKeys)] = 'INTEGER'
 handlers['house.sale.settle.v1']('command', { server = 'primary', profile = 'nekiro-1.5-8.6' })
 assert(#calls == 1 and #writes == 2 and writes[2]:find("'invalid_payload'", 1, true))
 
+local function rentFailure(warning, guildId, payerOffline, lostClaim)
+    local bridge = setup()
+    if payerOffline then
+        bridge.engine.getPlayers = function() return { 2 } end
+    end
+    register(bridge, { allow_house_auctions = true, house_market_exclusive = true })
+    fields.field_count = '8'
+    fields.notice_claim = '11111111-1111-1111-1111-111111111111'
+    ownsNoticeClaim = not lostClaim
+    for index, value in ipairs({ '1', '1', '1', '4760', guildId or '0', '1', '420', warning }) do
+        fields['p_' .. index] = value
+    end
+    receipt = { state = 'rejected', code = 'insufficient_funds', data = {} }
+    handlers['house.rent.debit.v1']('command', { server = 'primary', profile = 'nekiro-1.5-8.6' })
+    assert(#calls == 1 and #writes == 1 and #errors == 0)
+end
+
+rentFailure('1:120')
+local retryAt = assert(writes[1]:match("'nextAttemptAt','(%d+)'"))
+assert(notices[1]:find('Next collection attempt: ' .. os.date('!%Y-%m-%d %H:%M UTC', tonumber(retryAt)), 1, true))
+assert(notices[2] == nil)
+
+rentFailure('1:0')
+assert(notices[1]:find('No automatic collection attempts remain.', 1, true))
+assert(not writes[1]:find('nextAttemptAt', 1, true))
+
+rentFailure('1')
+assert(notices[1]:find('Check My Account', 1, true))
+assert(not notices[1]:find('Next collection attempt:', 1, true))
+
+assert(next(channels) == nil, 'A private house must never announce rent on a guild channel')
+
+rentFailure('1:120', '7', true)
+retryAt = assert(writes[1]:match("'nextAttemptAt','(%d+)'"))
+local nextAttempt = os.date('!%Y-%m-%d %H:%M UTC', tonumber(retryAt))
+assert(next(notices) == nil)
+assert(channels[7] == '[HOUSE]: Insufficient funds for Golden Cross Hall: 4760 gold is overdue.'
+    .. ' Next collection attempt: ' .. nextAttempt .. '. Check the house page for details.')
+
+rentFailure('1:0', '7')
+assert(notices[1]:find('No automatic collection attempts remain.', 1, true))
+assert(channels[7]:find('No automatic collection attempts remain.', 1, true))
+
+rentFailure('1:120', '7', false, true)
+assert(next(notices) == nil and next(channels) == nil, 'Losing the receipt update must not duplicate a notice')
+
+rentFailure('0', '7')
+assert(next(notices) == nil and next(channels) == nil)
+
+local function repossess(reason, state, code)
+    register(setup(), { allow_house_auctions = true, house_market_exclusive = true })
+    fields.field_count = '6'
+    for index, value in ipairs({ '1', '1', '1', '3', reason, '1' }) do
+        fields['p_' .. index] = value
+    end
+    receipt = { state = state, code = code, data = { houseId = '1', playerId = '1', ownershipRevision = '3' } }
+    handlers['house.repossess.v1']('command', { server = 'primary', profile = 'nekiro-1.5-8.6' })
+    assert(#calls == 1 and #writes == 1 and #errors == 0)
+end
+
+repossess('rent', 'applied', 'repossessed')
+assert(notices[1]:find('You lost Golden Cross Hall because the rent remained unpaid.', 1, true))
+assert(notices[2] == nil)
+
+repossess('rent', 'rejected', 'ownership_changed')
+assert(next(notices) == nil)
+
+repossess('premium', 'applied', 'repossessed')
+assert(next(notices) == nil)
+
+register(setup(), { allow_house_auctions = true, house_market_exclusive = true })
+fields.field_count = '7'
+for index, value in ipairs({ '1', '1', '1', '3', 'guild_rent', '1', '7' }) do
+    fields['p_' .. index] = value
+end
+receipt = { state = 'applied', code = 'repossessed', data = { houseId = '1', playerId = '1', ownershipRevision = '3' } }
+handlers['house.repossess.guild.v1']('command', { server = 'primary', profile = 'nekiro-1.5-8.6' })
+assert(#calls == 1 and calls[1].guildId == '7' and #writes == 1 and #errors == 0)
+assert(notices[1]:find('Movable items were sent to your depot or inbox.', 1, true))
+assert(channels[7]:find('The guild lost Golden Cross Hall', 1, true))
+
+bridge = setup()
+bridge.engine.isGuildHouseRepossessionAvailable = function() return false end
+register(bridge, { allow_house_auctions = true, house_market_exclusive = true })
+assert(handlers['house.repossess.v1'] and handlers['house.repossess.guild.v1'] == nil)
+
 print('House bridge guards, terminal replay, expiry, unknown outcomes and native gating OK')
+
+local function executePremium(guildId, deadline)
+    local values = { '1', '1', '1', guildId, '3', '0', deadline or tostring(os.time() + 600) }
+    fields.field_count, fields.notice_claim = tostring(#values), 'premium-claim'
+    for index, value in ipairs(values) do
+        fields['p_' .. index], fields['t_' .. index] = value, 'STRING'
+    end
+    handlers['house.premium.notice.v1']('command', { server = 'primary', profile = 'nekiro-1.5-8.6' })
+end
+
+register(setup(), { allow_house_auctions = true, house_market_exclusive = true })
+executePremium('0')
+assert(#calls == 0 and #writes == 1 and writes[1]:find("'attempted'", 1, true))
+assert(notices[1]:find('to keep Golden Cross Hall.', 1, true) and next(channels) == nil)
+
+register(setup(), { allow_house_auctions = true, house_market_exclusive = true })
+executePremium('7')
+assert(notices[1] == channels[7] and channels[7]:find('to avoid administrator review.', 1, true))
+
+register(setup(), { allow_house_auctions = true, house_market_exclusive = true })
+fields.eligible = '0'
+executePremium('7')
+assert(writes[1]:find("'eligibility_changed'", 1, true) and next(notices) == nil and next(channels) == nil)
+
+register(setup(), { allow_house_auctions = true, house_market_exclusive = true })
+ownsNoticeClaim = false
+executePremium('7')
+assert(next(notices) == nil and next(channels) == nil)
+
+register(setup(), { allow_house_auctions = true, house_market_exclusive = true })
+executePremium('7', '0')
+assert(notices[1] == channels[7] and channels[7]:find('Administrator verification required', 1, true))
+assert(channels[7]:find('Rent remains due.', 1, true))
+
+bridge = setup()
+bridge.engine.isGuildHousePremiumRepossessionAvailable = function() return true end
+register(bridge, { allow_house_auctions = true, house_market_exclusive = true })
+fields.field_count = '7'
+for index, value in ipairs({ '1', '1', '1', '3', 'guild_premium', '1', '7' }) do
+    fields['p_' .. index] = value
+end
+receipt = { state = 'applied', code = 'repossessed', data = { houseId = '1', playerId = '1', ownershipRevision = '3' } }
+handlers['house.repossess.guild.premium.v1']('command', { server = 'primary', profile = 'nekiro-1.5-8.6' })
+assert(#calls == 1 and #errors == 0 and channels[7]:find('the guild leader did not renew premium', 1, true))

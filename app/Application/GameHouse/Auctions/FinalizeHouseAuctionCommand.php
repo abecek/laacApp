@@ -16,6 +16,7 @@ use App\Models\GameHouse\HouseAuction;
 use App\Models\GameHouse\HouseAuctionAction;
 use App\Models\GameHouse\HouseAuctionHold;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -52,6 +53,7 @@ final readonly class FinalizeHouseAuctionCommand implements
      *
      * @throws HouseAuctionException If an apparent success lacks the expected exact financial evidence.
      * @throws JsonException If immutable purchase evidence is malformed.
+     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
      * @throws QueryException|ModelNotFoundException If a recorded financial intent cannot be read or updated.
      * @throws PDOException If confirmation cannot begin, commit or roll back its application transaction.
      * @throws Throwable If the application transaction, model listeners or persistence fail; retry unchanged.
@@ -187,7 +189,13 @@ final readonly class FinalizeHouseAuctionCommand implements
         }
     }
 
-    /** A confirmed refusal may release local locks; a timeout never reaches this branch. */
+    /**
+     * Release local locks after a confirmed refusal.
+     *
+     * @throws QueryException If rejection state or related notices cannot be persisted.
+     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
+     * @throws Throwable If an auction, hold or notice model lifecycle listener fails.
+     */
     private function handleRejection(
         HouseAuction $auction,
         HouseAuctionHold $hold,

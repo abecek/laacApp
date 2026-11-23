@@ -6,15 +6,18 @@ namespace App\Application\GameHouse;
 
 use App\Application\GameCharacter\PublicCharacterEligibility;
 use App\Application\GameCharacter\PublicCharacterNameNormalizer;
+use App\Application\GameHouse\Rent\AdvanceGuildHousePremium;
 use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;
 use App\Models\GameHouse\GameHouse;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 
+/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") Composes guild and character ownership reads. */
 final readonly class ReadHouseOwnership
 {
     public function __construct(
@@ -35,12 +38,7 @@ final readonly class ReadHouseOwnership
     {
         $guildId = $house->owner_kind === 'guild' ? $house->owner_id : $house->guild_external_id;
         if ($guildId !== null && $house->owner_id !== null) {
-            $guild = GameGuild::query()
-                ->where($house->only(['server_key', 'driver_key', 'driver_profile']))
-                ->where('external_id', $guildId)
-                ->whereNull('source_missing_at')
-                ->whereNull('deleted_at')
-                ->first();
+            $guild = $this->getOwningGuild($house);
 
             return $guild === null ? null : [
                 'name' => $guild->name,
@@ -53,6 +51,26 @@ final readonly class ReadHouseOwnership
         }
 
         return $this->getPublicCharacter($house, $house->owner_id);
+    }
+
+    /**
+     * Resolve the current guild from an explicit, source-scoped house ownership association.
+     *
+     * @throws QueryException If the guild projection cannot be read.
+     */
+    public function getOwningGuild(GameHouse $house): ?GameGuild
+    {
+        $guildId = $house->owner_kind === 'guild' ? $house->owner_id : $house->guild_external_id;
+        if ($guildId === null || $house->owner_id === null) {
+            return null;
+        }
+
+        return GameGuild::query()
+            ->where($house->only(['server_key', 'driver_key', 'driver_profile']))
+            ->where('external_id', $guildId)
+            ->whereNull('source_missing_at')
+            ->whereNull('deleted_at')
+            ->first();
     }
 
     /**
@@ -88,6 +106,9 @@ final readonly class ReadHouseOwnership
             ->joinSub($characters, 'account_characters', 'account_characters.external_character_id', '=',
                 'game_houses.owner_id')
             ->where('game_houses.owner_kind', 'character')
+            ->with(['activeRentBill', 'possessionCases' => fn ($query) => $query->whereIn(
+                'state', ['protected', ...AdvanceGuildHousePremium::OPEN_STATES],
+            )])
             ->select('game_houses.*', 'account_characters.name as owner_character_name',
                 'account_characters.name_normalized as owner_character_normalized',
                 'account_characters.id as owner_character_id')
@@ -153,7 +174,11 @@ final readonly class ReadHouseOwnership
             ->where($guild->only(['server_key', 'driver_key', 'driver_profile']))
             ->whereNull('source_missing_at')
             ->whereNotNull('owner_id')
-            ->where('guild_external_id', $guild->external_id)
+            ->where(fn (Builder $houses): Builder => $houses
+                ->where(fn (Builder $direct): Builder => $direct->where('owner_kind', 'guild')
+                    ->where('owner_id', $guild->external_id))
+                ->orWhere(fn (Builder $represented): Builder => $represented->where('owner_kind', 'character')
+                    ->where('guild_external_id', $guild->external_id)))
             ->orderBy('name')
             ->get();
     }

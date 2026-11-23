@@ -29,6 +29,10 @@ return function(Bridge)
         house_sale_listed_channel = 'The guild house {character} has been listed for sale on the website.',
         house_purchased_channel = 'The guild has purchased {house}.',
         house_sold_channel = 'The guild has sold {house}.',
+        house_rent_review_guild = 'Administrator verification required for {character}: guild house rent is overdue. '
+            .. 'Check the house page for details.',
+        house_rent_review_channel = 'Administrator verification required for {character}: guild house rent is overdue. '
+            .. 'Check the house page for details.',
         house_sale_cancelled_guild = 'The sale of your guild house {character} has been cancelled.',
         house_sale_cancelled_channel = 'The sale of the guild house {character} has been cancelled.',
         join_approved_self = '{actor} approved your application. You have joined {guild}.',

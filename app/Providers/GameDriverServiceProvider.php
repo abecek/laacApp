@@ -29,6 +29,13 @@ use App\Application\GameGuild\War\Contracts\GuildWarStakeHandlerInterface;
 use App\Application\GameGuild\War\FinalizeGuildWarCommand;
 use App\Application\GameGuild\War\NoGuildWarStakes;
 use App\Application\GameHouse\Auctions\FinalizeHouseAuctionCommand;
+use App\Application\GameHouse\Rent\AdvanceHouseRent;
+use App\Application\GameHouse\Rent\FinalizeHouseDisposition;
+use App\Application\GameHouse\Rent\FinalizeHousePremiumNotice;
+use App\Application\GameHouse\Rent\FinalizeHouseRent;
+use App\Application\GameHouse\Rent\HouseDisposition;
+use App\Application\GameHouse\Rent\NotifyHousePremiumExpiry;
+use App\Application\GameHouse\Rent\QueueHouseDisposition;
 use App\Infrastructure\GameDriver\DatabaseGameCharacterProjectionWriter;
 use App\Infrastructure\GameDriver\DatabaseGameOnlineProjectionWriter;
 use Illuminate\Support\ServiceProvider;
@@ -40,6 +47,7 @@ class GameDriverServiceProvider extends ServiceProvider
     /** Register the stable core extension points before discovered driver packages boot. */
     public function register(): void
     {
+        $this->app->bind(HouseDisposition::class, QueueHouseDisposition::class);
         $this->app->bind(GuildWarStakeHandlerInterface::class, NoGuildWarStakes::class);
         $this->app->singleton(GameDriverRegistry::class);
         $this->app->singleton(GameHighscoreRegistry::class);
@@ -66,6 +74,11 @@ class GameDriverServiceProvider extends ServiceProvider
         }
         $consumers->register('house.sale.reserve.v1', FinalizeHouseAuctionCommand::class);
         $consumers->register('house.sale.settle.v1', FinalizeHouseAuctionCommand::class);
+        $consumers->register(AdvanceHouseRent::OPERATION, FinalizeHouseRent::class);
+        $consumers->register(NotifyHousePremiumExpiry::OPERATION, FinalizeHousePremiumNotice::class);
+        $consumers->register(QueueHouseDisposition::OPERATION, FinalizeHouseDisposition::class);
+        $consumers->register(QueueHouseDisposition::GUILD_OPERATION, FinalizeHouseDisposition::class);
+        $consumers->register(QueueHouseDisposition::GUILD_PREMIUM_OPERATION, FinalizeHouseDisposition::class);
         $consumers->register('guild.war.start.v1', FinalizeGuildWarCommand::class);
         $consumers->register('guild.war.end.v1', FinalizeGuildWarCommand::class);
         $consumers->register('bridge.ping.v1', FinalizeGameBridgePing::class);

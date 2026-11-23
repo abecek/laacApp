@@ -162,6 +162,53 @@ public:
 ''' + anchor)
 
 
+def rent_boundary(text):
+    text = replace(text, '    int saleFault = 0;', '    int saleFault = 0;\n    bool rentOwnerChangesOnSave = false;')
+    text = replace(text, '    int sellerAssets = 0;',
+        '''    int sellerAssets = 0;
+    uint32_t sourceGuild = 0;
+    uint32_t sourceGuildLeader = 0;
+    uint64_t sourcePremiumEnd = 9999999999;''')
+    text = replace(text, 'class Player {', """struct Position { int x = 0; };
+constexpr int PlayerFlag_CanEditHouses = 1;
+constexpr int RETURNVALUE_NOERROR = 0;
+class Player {""")
+    text = replace(text, '    uint32_t getID() const { return id + 100; }',
+        """    const Position& getPosition() const { static Position position; return position; }
+    const Position& getLoginPosition() const { return getPosition(); }
+    const Position& getTemplePosition() const { return getPosition(); }
+    bool hasFlag(int) const { return false; }
+    uint32_t getID() const { return id + 100; }""")
+    text = replace(text, '    uint32_t getTownId() const { return 1; }',
+        """    Position getEntryPosition() const { return {}; }
+    uint32_t getId() const { return 42; }
+    uint32_t getTownId() const { return 1; }""")
+    text = replace(text, '    struct { TestHouses houses; } map;', """    struct Tile { virtual ~Tile() = default; };
+    struct { TestHouses houses; Tile* getTile(const Position&) { return nullptr; } } map;
+    int internalTeleport(Player*, const Position&) { return RETURNVALUE_NOERROR; }""")
+    text = replace(text, '} g_game;', """} g_game;
+struct HouseTile : Game::Tile { House* getHouse() const { return &testHouse; } };""")
+    text = replace(text, 'struct TestConfig { std::string getString(int) { return "monthly"; } } g_config;',
+        """std::string testRentPeriod = "monthly";
+struct TestConfig { std::string getString(int) { return testRentPeriod; } } g_config;""")
+    anchor = '        } else if (query.find("SELECT IF(b.house_id") == 0) {'
+    text = replace(text, anchor, """        } else if (query.find("SELECT COALESCE(h.owner,0) AS owner") == 0) {
+            const auto rentOwner = rentOwnerChangesOnSave && query.find(" FOR UPDATE") != std::string::npos
+                ? 21 : state.houseOwner;
+            row->values = {{"owner", std::to_string(rentOwner)}, {"revision", "99"}, {"guild_id", "0"}};
+        } else if (query.find("SELECT h.owner,h.bid_end,COALESCE") == 0) {
+            row->values = {{"owner", std::to_string(state.houseOwner)}, {"revision", "99"},
+                {"guild_id", std::to_string(state.sourceGuild)}, {"leader", std::to_string(state.sourceGuildLeader)},
+                {"account_id", "4"}, {"bid_end", "0"}, {"can_save", "1"},
+                {"premium", std::to_string(state.sourcePremiumEnd)},
+                {"permanent_ban", "0"}};
+""" + anchor)
+    update_owner = '        if (query.find("UPDATE houses SET owner=") == 0) { state.houseOwner = 1; return true; }'
+    return replace(text, update_owner,
+        """        if (query.find("UPDATE houses SET owner=0,paid=0") == 0) { state.houseOwner = 0; return true; }
+        if (query.find("UPDATE houses SET owner=") == 0) { state.houseOwner = 1; return true; }""")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--variant", default="nekiro-1.5-8.6-ek",
@@ -186,13 +233,19 @@ def main():
         subprocess.run(["git", "apply", "--include=src/engineoperations.h", "--include=src/operationruntime.inc",
             "--include=src/houseoperations.inc", "--include=src/housesaleoperations.inc", str(sale)], cwd=directory,
             env={**os.environ, 'GIT_CEILING_DIRECTORIES': str(directory.parent)}, check=True)
-        for name in ["configmanager.h", "game.h", "house.h", "iomapserialize.h"]:
+        for patch in ["006-house-rent.diff", "007-house-market-access.diff", "008-guild-house-repossession.diff",
+                      "009-guild-house-premium-review.diff"]:
+            subprocess.run(["git", "apply", "--include=src/engineoperations.h", "--include=src/operationruntime.inc",
+                str(patches / patch)], cwd=directory,
+                env={**os.environ, 'GIT_CEILING_DIRECTORIES': str(directory.parent)}, check=True)
+        for name in ["configmanager.h", "game.h", "house.h", "housetile.h", "iomapserialize.h"]:
             (source / name).touch()
-        test_source = sale_boundary(boundary())
+        test_source = rent_boundary(sale_boundary(boundary()))
         if args.variant == "forgottenserver-1.6":
             test_source = replace(test_source, "struct TestConfig {",
-                "std::string getString(int) { return \"monthly\"; }\n"
-                "struct TestConfig {")
+                """std::string getString(int) { return testRentPeriod; }
+namespace boost::algorithm { std::string to_lower_copy(const std::string& s) { return s; } }
+struct TestConfig {""")
         (source / "house-test.cpp").write_text(test_source)
         mapped = "/var/www/html/" + str(source.relative_to(APP))
         prefix = ["docker", "compose", "exec", "-T", "php-fpm"]

@@ -50,13 +50,15 @@ final readonly class ReadHouseAuctions
             ->findOrFail($id);
         $characters = $this->getCharacters($user);
         $seller = $characters->firstWhere('external_character_id', $house->owner_id);
-        $auction = $this->getVisibleAuction($house, $seller);
-        $active = $auction?->active_house_id === null ? null : $auction;
-        $leading = $this->getLeadingHold($active);
+        $active = $house->activeAuction;
+        $auction = $this->getPublishedAuction($active, $seller);
+        $leading = $this->getLeadingHold($auction);
         $write = $this->configuration->getMode() === 'read_write';
-        [$terms, $configurationError] = $this->getDisplayTerms($house, $auction, $write && $active === null);
+        $primaryAvailable = $write && $this->sales->isPrimaryMarketAvailable($house);
+        [$terms, $configurationError] = $this->getDisplayTerms($house, $auction, $primaryAvailable && $active === null);
         $minimum = $this->getMinimumBid($terms, $leading);
-        $canBid = $write && $minimum !== null && $this->isAcceptingBids($house, $active, $characters->first());
+        $canBid = $write && $minimum !== null
+            && $this->isAcceptingBids($house, $active, $characters->first(), $primaryAvailable);
         $canManageSale = $write && $this->canManageSale($house, $seller, $active);
 
         return [
@@ -67,15 +69,21 @@ final readonly class ReadHouseAuctions
             'minimum' => $minimum,
             'characters' => $characters,
             'configurationError' => $configurationError,
-            'historyAuctionId' => $active?->id,
+            'historyAuctionId' => $auction?->id,
             'bidHistory' => $this->history->getPage($user, $auction, $historyPage),
             'canBid' => $canBid,
-            'canBuyNow' => $canBid && $this->isBuyNowAvailable($auction, $leading),
+            'canBuyNow' => $canBid && $this->isBuyNowAvailable($active, $leading),
             'seller' => $seller,
             'canManageSale' => $canManageSale,
             'saleListingAvailableAt' => $this->getListingAvailability($canManageSale ? $seller : null, $house, $active),
             'writeEnabled' => $write,
         ];
+    }
+
+    /** An unpublished guild listing is visible only to its seller. */
+    private function getPublishedAuction(?HouseAuction $active, ?GameCharacter $seller): ?HouseAuction
+    {
+        return $active?->state === 'awaiting_approval' && $seller === null ? null : $active;
     }
 
     /** @throws QueryException|InvalidArgumentException If the available listing quota cannot be determined. */
@@ -95,20 +103,10 @@ final readonly class ReadHouseAuctions
         return $auction?->leading_hold_id === null ? null : HouseAuctionHold::query()->find($auction->leading_hold_id);
     }
 
-    /** @throws QueryException If the active or historical auction cannot be read. */
-    private function getVisibleAuction(GameHouse $house, ?GameCharacter $seller): ?HouseAuction
-    {
-        $auction = HouseAuction::query()->where('house_id', $house->id)->latest('id')->first();
-
-        return $auction?->state === 'awaiting_approval' && $seller === null ? null : $auction;
-    }
-
     private function canManageSale(GameHouse $house, ?GameCharacter $seller, ?HouseAuction $auction): bool
     {
-        return $seller !== null && $house->ownership_revision !== null && $this->sales->canSellHouse($house)
-            && ($auction === null || ($auction->market === 'resale' && $auction->leading_hold_id === null
-                && $auction->pending_command_id === null
-                && in_array($auction->state, ['open', 'awaiting_approval'], true)));
+        return $seller !== null && $house->ownership_revision !== null
+            && ($auction === null ? $this->sales->canSellHouse($house) : $this->sales->canEdit($house, $auction));
     }
 
     private function isBuyNowAvailable(?HouseAuction $auction, ?HouseAuctionHold $leading): bool
@@ -136,7 +134,7 @@ final readonly class ReadHouseAuctions
     /** @return array{array<string, int|bool|string>|null, bool} */
     private function getDisplayTerms(GameHouse $house, ?HouseAuction $auction, bool $newAuction): array
     {
-        if ($newAuction && $house->owner_id === null) {
+        if ($newAuction) {
             try {
                 return [get_object_vars($this->terms->freeze($house)), false];
             } catch (InvalidArgumentException) {
@@ -172,8 +170,12 @@ final readonly class ReadHouseAuctions
     }
 
     /** @throws QueryException If the current selling guild representative cannot be resolved. */
-    private function isAcceptingBids(GameHouse $house, ?HouseAuction $auction, ?GameCharacter $bidder): bool
-    {
+    private function isAcceptingBids(
+        GameHouse $house,
+        ?HouseAuction $auction,
+        ?GameCharacter $bidder,
+        bool $primaryAvailable,
+    ): bool {
         if ($bidder === null || ($auction !== null && ! $this->isOpen($auction))) {
             return false;
         }
@@ -182,7 +184,7 @@ final readonly class ReadHouseAuctions
                 && $this->buyers->isBuyerAccountDifferent($house, $auction, $bidder);
         }
 
-        return $house->owner_id === null && $house->native_bid_end === 0 && ! $house->market_held;
+        return $primaryAvailable;
     }
 
     private function isOpen(HouseAuction $auction): bool

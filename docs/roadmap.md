@@ -273,29 +273,40 @@ See the [10.2.9.1 implementation TODO](milestone-10-2-9-1-plan.md).
 - Keep the offline founder requirement in legacy mode. See the
   [10.2.9.2 implementation TODO](milestone-10-2-9-2-plan.md).
 
-### 10.2.10 — House Rent, Eligibility & Repossession (planned)
+### 10.2.10 — House Rent, Eligibility & Repossession (implemented, live acceptance pending)
 
-- Configurable rent amount/interval, source-confirmed bank collection and premium revalidation at billing time.
-  Replace native rent collection without double charges. Prepare a payer hook for a future guild-bank integration;
-  do not implement that custom in Nekiro.
-- Track arrears, warnings and a configurable grace period; block voluntary sale while distressed. After the grace
-  period, open a repossession auction at the configured base price. Rescue before the auction deadline requires
-  outstanding rent plus a one-time configurable percentage penalty; missing required premium must also be restored.
-  Successful rescue cancels the auction and refunds bids. No-bid repossession returns the house to the primary market.
-- Permanent account bans trigger ordinary-house repossession after a configurable protection period. Lifting or
-  shortening the permanent ban before that deadline cancels that cause of repossession; temporary bans alone do
-  not confiscate houses. Apply the same rules to confirmed external bans in write mode.
-- Guild houses remain with the guild through succession; absence of an eligible successor requires admin
-  intervention rather than automatic confiscation. Use standard TFS item handling when ownership actually ends.
-- [ ] Enforce temporary in-game access restrictions on houses under **Market hold**, including orphaned guild
+- Make rent collection opt-in in read_write mode. Verify that native rent is disabled before submitting bridge
+  debits. Set the billing interval, retry interval, retry and warning limits, and grace periods independently.
+  Accept explicit time units such as 30d, 2h and 5m. Keep amounts and deadlines frozen for existing bills.
+- Add audited LAAC rent overrides per house, with an empty override inheriting the source rate and zero waiving
+  rent. Add bulk assignment by gold per sqm, optionally scoped by town, with dry-run and an explicit force flag.
+- Track arrears and block voluntary sales while rent is overdue. Allow the owner to pay before protection ends and
+  reconcile timely payment attempts before ending ownership. After confirmed insufficient-funds attempts reach the
+  configured limit and protection ends, return private houses directly to the primary market after TFS confirms
+  the ownership change and item relocation. Keep the post-default disposition policy replaceable independently
+  of billing and use the native item handling for confirmed ownership changes.
+- Apply configurable ongoing premium eligibility to private houses independently of purchase eligibility and rent.
+  Confirm loss of premium at the source, show the protection deadline and recheck before ending ownership.
+  Permanent account bans have their own configurable protection period. Lifting or shortening a permanent ban
+  cancels that cause; temporary bans do not affect ownership. Apply both rules in write mode.
+- Use the current confirmed guild leader's bank for guild house rent. Keep a payer hook for a future guild bank.
+  Route unresolved guild house rent to administrator review. A leader losing premium does not trigger
+  repossession of the guild house. Preserve guild ownership during succession and require administrator review
+  when there is no eligible successor.
+- Enforce temporary in-game access restrictions on houses under **Market hold**, including orphaned guild
   houses. When TFS detects a new hold, move players already inside, including the owner, to the house exit,
   with their town temple as a fallback. Route players logging in inside the house to the same destinations.
-- [ ] Load active holds at TFS startup and refresh the in-memory state when holds change in the source,
+- Load active holds at TFS startup and refresh the in-memory state when holds change in the source,
   including changes made outside LAAC. Check the in-memory hold in the native house-entry path so movement
   requires no database query. Allow entry for authorized in-game inspectors. Preserve ownership, contents
   and access lists during the hold. Restore normal access rules after the operator releases it.
-- Add payment/recovery CTAs, notifications, billing history and admin diagnostics. Rescue eligibility ends at the
-  auction deadline even during downtime; source-confirmed settlement and retry-safe money handling remain required.
+- Show rent and owner-only due dates in My Houses and on house details. Show aggregated arrears and premium
+  warnings above Identity and Security. Notify online payers of payments and insufficient funds in game.
+  Send configurable, deduplicated emails for confirmed insufficient funds to the linked verified LAAC address.
+- Add admin rent status and a per-house billing journal with all attempts, their historical payer and copyable
+  bridge command ID. Link the command to its journal for admins with the corresponding permission.
+- Maintain the [player guide](house-rent-player-guide.md). Verify its rules, warnings and payment examples
+  against the implemented workflows before publishing the milestone.
 
 All Houses stages include authorization, concurrency/downtime/retry tests, mobile UX and maintained
 configuration/integration documentation. Read mode never runs LAAC rent collection or repossession.
@@ -333,6 +344,10 @@ within this milestone. Scheduling and API access must enforce publication time e
 - Apply validation, appropriate permissions and audited changes. Preserve frozen terms of existing auctions and
   other in-flight operations rather than retroactively changing their contracts. Migrate feature settings through
   shared accessors so existing code does not bypass the override layer.
+- [ ] Adopt a shared parser for existing LAAC duration settings, following the house billing convention in 10.2.10.
+  Accept explicit units such as 30d, 2h and 5m for production, development and testing. Preserve the original
+  implicit unit of each existing numeric setting, its bounds and any supported zero or disabled semantics.
+  Keep already calculated deadlines and in-flight terms stable. Document the supported units and test both formats.
 
 ### 10.5 — Public Image Gallery & Sidebar Preview (planned)
 

@@ -6,7 +6,9 @@ namespace App\Application\GameHouse\Auctions;
 
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Auth\ConfirmPublicUserCredentials;
+use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\Auth\AdminPermissionKey;
+use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameHouse\HouseAuctionException;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;
@@ -16,6 +18,7 @@ use App\Models\GameHouse\HouseAuctionAction;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
@@ -40,8 +43,14 @@ final readonly class ManageHouseSale
     /**
      * Create one sale or edit its unbid terms. A guild sale waits for approval of the submitted terms.
      *
+     * @param  array{int|null, int}|null  $expectedListing
+     *
      * @throws HouseAuctionException If the sale, buyer terms or live owner are unavailable.
+     * @throws GameBridgeException If the bridge or a required operation is unavailable.
+     * @throws GameDriverOperationException If the active game driver cannot initialize.
+     * @throws InvalidArgumentException If the source scope or sale mode is invalid.
      * @throws ModelNotFoundException|QueryException If scoped records cannot be read or saved.
+     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
      * @throws Throwable If credential validation, bridge, transaction, cache or model hooks fail.
      */
     public function list(
@@ -52,13 +61,14 @@ final readonly class ManageHouseSale
         string $buyNow,
         #[SensitiveParameter] string $password,
         #[SensitiveParameter] string $code,
+        ?array $expectedListing = null,
     ): HouseAuction {
         [$minimum, $buyNow] = $this->policy->getPrices($minimum, $buyNow);
         $this->publisher->assertMarketAvailable();
         $this->listing->assertAuthenticationRate($user);
 
         return $this->database->connection('app')->transaction(function () use (
-            $user, $houseId, $characterId, $minimum, $buyNow, $password, $code,
+            $user, $houseId, $characterId, $minimum, $buyNow, $password, $code, $expectedListing,
         ): HouseAuction {
             $current = User::query()->lockForUpdate()->findOrFail($user->id);
             $this->credentials->assertCurrent($current, $password, $code);
@@ -66,7 +76,10 @@ final readonly class ManageHouseSale
             GameCharacter::query()->lockForUpdate()->findOrFail($character->id);
             $house = $this->listing->getLockedHouse($houseId);
             $guild = $this->listing->getSellingGuild($house, $character);
-            $auction = $this->getEditableOrNewSale($house, $character, $guild);
+            $auction = $this->getEditableOrNewSale($house, $character, $guild, $expectedListing);
+            if (! $auction->exists) {
+                $this->policy->assertHousingChargesSettled($house);
+            }
             $wasPublished = $auction->published_at !== null;
             $terms = $auction->exists ? [...$auction->terms, 'minimumPrice' => $minimum] : [
                 ...get_object_vars($this->terms->freeze($house, $minimum)),
@@ -104,7 +117,11 @@ final readonly class ManageHouseSale
      *
      * @throws AuthorizationException If the administrator lacks the sale-approval permission.
      * @throws HouseAuctionException If ownership or approval evidence changed, or the optional reason is too long.
+     * @throws GameBridgeException If the bridge or a required operation is unavailable.
+     * @throws GameDriverOperationException If the active game driver cannot initialize.
+     * @throws InvalidArgumentException If the source scope or sale mode is invalid.
      * @throws QueryException|ModelNotFoundException If scoped records cannot be read or saved.
+     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
      * @throws Throwable If source resolution, audit, transaction or delivery-intent creation fail.
      */
     public function approve(int $auctionId, int $revision, string $reason = ''): void
@@ -126,6 +143,7 @@ final readonly class ManageHouseSale
                 throw new HouseAuctionException('The sale terms changed. Review the current terms before approval.');
             }
             $character = GameCharacter::query()->findOrFail($auction->seller_character_id);
+            $this->policy->assertHousingChargesSettled($house);
             $guild = $this->listing->getSellingGuild($house, $character);
             if ($guild === null || $guild->source_created_at !== $auction->seller_guild_birth) {
                 throw new HouseAuctionException('The guild or its current leader has changed.');
@@ -139,8 +157,12 @@ final readonly class ManageHouseSale
     /**
      * Cancel an unbid sale as the current owner after a fresh credential confirmation.
      *
+     * @param  array{int|null, int}|null  $expectedListing
+     *
      * @throws HouseAuctionException If ownership, bids or source health prevent withdrawal.
+     * @throws InvalidArgumentException If the source scope or sale mode is invalid.
      * @throws QueryException|ModelNotFoundException If scoped records cannot be read or saved.
+     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
      * @throws Throwable If authentication, cache or the transaction cannot complete.
      */
     public function cancel(
@@ -149,19 +171,24 @@ final readonly class ManageHouseSale
         int $characterId,
         #[SensitiveParameter] string $password,
         #[SensitiveParameter] string $code,
+        ?array $expectedListing = null,
     ): void {
         $this->access->requireWrites();
         $this->listing->assertAuthenticationRate($user);
         $this->publisher->refreshHouses();
         $this->database->connection('app')->transaction(function () use (
-            $user, $houseId, $characterId, $password, $code,
+            $user, $houseId, $characterId, $password, $code, $expectedListing,
         ): void {
             $current = User::query()->lockForUpdate()->findOrFail($user->id);
             $this->credentials->assertCurrent($current, $password, $code);
             $character = $this->access->getCharacter($current, $characterId);
             $house = $this->listing->getLockedHouse($houseId);
             $this->listing->getSellingGuild($house, $character);
-            $auction = HouseAuction::query()->where('active_house_id', $houseId)->lockForUpdate()->firstOrFail();
+            $auction = HouseAuction::query()->where('active_house_id', $houseId)->lockForUpdate()->first();
+            $this->assertExpectedListing($auction, $expectedListing);
+            if ($auction === null) {
+                throw new HouseAuctionException('This sale can no longer be changed by the owner.');
+            }
             $this->assertEditable($house, $auction);
             $auction->update(['state' => 'cancelled', 'active_house_id' => null,
                 'finished_at' => now(), 'result_code' => 'seller_cancelled']);
@@ -173,11 +200,18 @@ final readonly class ManageHouseSale
     /**
      * Reuse an active editable sale or charge the original seller's quota for a new listing.
      *
+     * @param  array{int|null, int}|null  $expectedListing
+     *
      * @throws HouseAuctionException|QueryException|InvalidArgumentException If the sale or quota is unavailable.
      */
-    private function getEditableOrNewSale(GameHouse $house, GameCharacter $character, ?GameGuild $guild): HouseAuction
-    {
+    private function getEditableOrNewSale(
+        GameHouse $house,
+        GameCharacter $character,
+        ?GameGuild $guild,
+        ?array $expectedListing,
+    ): HouseAuction {
         $auction = HouseAuction::query()->where('active_house_id', $house->id)->lockForUpdate()->first();
+        $this->assertExpectedListing($auction, $expectedListing);
         if ($auction !== null) {
             $this->assertEditable($house, $auction);
 
@@ -193,14 +227,24 @@ final readonly class ManageHouseSale
         ]);
     }
 
+    /**
+     * Compare the confirmed listing with the current row under the same lock as the sale mutation.
+     *
+     * @param  array{int|null, int}|null  $expectedListing
+     *
+     * @throws HouseAuctionException If the listing or its revision changed after opening the form.
+     */
+    private function assertExpectedListing(?HouseAuction $auction, ?array $expectedListing): void
+    {
+        if ($expectedListing !== null && [$auction?->id, $auction->listing_revision ?? 0] !== $expectedListing) {
+            throw new HouseAuctionException('The house sale changed. Close this dialog and try again.');
+        }
+    }
+
     /** @throws HouseAuctionException If a sale is locked by financial commitments or changed ownership. */
     private function assertEditable(GameHouse $house, HouseAuction $auction): void
     {
-        if ($auction->market !== 'resale' || $auction->active_house_id === null
-            || $auction->pending_command_id !== null || $auction->leading_hold_id !== null
-            || ! in_array($auction->state, ['open', 'awaiting_approval'], true)
-            || ($auction->ends_at !== null && ! $auction->ends_at->isFuture())
-            || ! $this->policy->isCurrentOwnership($house, $auction)) {
+        if (! $this->policy->canEdit($house, $auction)) {
             throw new HouseAuctionException('This sale can no longer be changed by the owner.');
         }
     }

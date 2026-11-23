@@ -87,7 +87,7 @@
                         <td class="px-4 py-3">{{ $presentation->getState($house) }}</td>
                         <td class="px-4 py-3 whitespace-nowrap tabular-nums">{{ number_format($house->size) }} sqm</td>
                         <td class="px-4 py-3 whitespace-nowrap tabular-nums">{{ $presentation->getPurchasePrice($house) }}</td>
-                        <td class="px-4 py-3 whitespace-nowrap tabular-nums">{{ number_format($house->rent) }} {{ __('gold') }}</td>
+                        <td class="px-4 py-3 whitespace-nowrap tabular-nums">{{ number_format($house->getEffectiveRent()) }} {{ __('gold') }}</td>
                     </tr>
                 @empty
                     <tr><td colspan="6" class="px-4 py-6 text-stone-400">{{ __('No houses found.') }}</td></tr>

@@ -349,6 +349,9 @@ class GuildCatalogTest extends TestCase
         $component->assertCanSeeTableRecords([$this->guild])->assertTableActionDoesNotExist('delete');
         $component->assertTableActionDoesNotExist('setAvatar')->assertTableActionDoesNotExist('removeAvatar');
         $view = Livewire::test(ViewGameGuild::class, ['record' => $this->guild->id]);
+        $leaderUrl = PublicUserResource::getUrl('view', ['record' => $this->user]);
+        $view->assertSeeHtml('href="'.$leaderUrl.'"');
+        $view->call('$refresh')->assertSeeHtml('href="'.$leaderUrl.'"');
         $view->assertSee('Knights')
             ->assertActionDoesNotExist('setAvatar')->assertActionDoesNotExist('removeAvatar');
         $page = $view->instance();
@@ -417,6 +420,7 @@ class GuildCatalogTest extends TestCase
         $this->user->gameAccountLinks()->update(['driver_profile' => 'other-profile']);
         $this->assertNull(app(ListAdminGuildMembers::class)->decorate(GameGuildMembership::query())
             ->sole()->public_user_id);
+        $view->call('$refresh')->assertSee('Test Knight')->assertDontSeeHtml('href="'.$leaderUrl.'"');
     }
 
     public function test_account_guild_tiles_group_only_owned_characters_and_bound_long_rosters(): void

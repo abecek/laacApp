@@ -15,9 +15,12 @@ class CreateAdminUserCommandTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_command_creates_super_admin_by_default(): void
+    public function test_command_bootstraps_super_admin_in_production_without_confirmation(): void
     {
+        $this->app->detectEnvironment(static fn (): string => 'production');
+
         $this->artisan('admin:user:create', [
+            '--no-interaction' => true,
             '--nickname' => 'CommandAdmin',
             '--email' => 'command-admin@example.com',
             '--password' => 'CommandPassword123!',

@@ -26,7 +26,11 @@ class CreateAdminUserCommand extends Command
      */
     public function handle(CreateAdminUser $createAdminUser): int
     {
-        $this->callSilent('db:seed', ['--class' => AdminRoleSeeder::class]);
+        if ($this->callSilent('db:seed', ['--class' => AdminRoleSeeder::class, '--force' => true]) !== self::SUCCESS) {
+            $this->components->error('Admin roles could not be initialized.');
+
+            return self::FAILURE;
+        }
 
         try {
             $adminUser = $createAdminUser->createWithRole($this->inputData(), $this->roleKey());

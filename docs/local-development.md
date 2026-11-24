@@ -115,7 +115,9 @@ bin/artisan seo:sitemap:generate
 ```
 
 The generated `public/sitemap.xml` is runtime output and is ignored by Git. Laravel Scheduler regenerates it nightly
-when `CONTENT_SITEMAP_ENABLED=true`; use `bin/artisan schedule:run` to exercise due tasks locally.
+when `CONTENT_SITEMAP_ENABLED=true`. Use [bin/background](../bin/README.md#background-services) to run the local
+scheduler and queue worker, or `bin/artisan schedule:run` for a manual pass. A manual pass runs all tasks due at that
+time with the configured game database permissions.
 
 The storage link exposes CMS media kept on the `public` filesystem disk under `/storage`. Running the command again is
 not required while the link exists. Media Library uploads are stored locally by default and can be managed under the

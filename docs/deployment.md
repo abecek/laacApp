@@ -83,10 +83,10 @@ php artisan route:cache
 php artisan view:cache
 ```
 
-The queue worker should run under a process supervisor:
+For an always-on installation using cron, configure the process supervisor to run the following worker command.
 
 ```bash
-php artisan queue:work
+php artisan queue:work --timeout=30
 ```
 
 The scheduler needs a single cron entry:
@@ -94,6 +94,32 @@ The scheduler needs a single cron entry:
 ```cron
 * * * * * cd /path/to/laacApp && php artisan schedule:run >> /dev/null 2>&1
 ```
+
+### Switchable background services
+
+On a native systemd installation, `bin/background --native` controls the Scheduler and the default queue worker
+together. Copy `deploy/systemd/laac-background@.service.example` to `/etc/systemd/system/laac-background@.service`
+and adjust `WorkingDirectory`, `ExecStart`, `User`, and `Group` for the installation. Use the same PHP CLI and
+application environment as the web deployment, with `pcntl` enabled. Run `sudo systemctl daemon-reload` after
+installing or editing the unit. If this installation already uses a cron entry or a supervised queue worker,
+retire those launchers and wait for their running work to finish before starting the systemd services.
+
+```bash
+bin/background --native status
+sudo bin/background --native start
+sudo bin/background --native stop
+```
+
+The units start on demand and require an explicit start after a server reboot. Stopping waits for active scheduler
+passes first and then for the queue worker's current job. Pending jobs remain in this installation's queue. View
+logs with `journalctl -u laac-background@scheduler -u laac-background@queue`.
+
+When handing off a live TFS, wait for the old installation's stop command to finish before starting the new one.
+HTTP and manual Artisan actions retain their configured database permissions. TFS can still execute commands it has
+already received, and unfinished bridge intents stay in the originating LAAC database. Review pending and unknown
+operations before switching.
+
+### Scheduled content and sitemap
 
 Due scheduled content is normalized to the explicit `published` state every ten minutes by default. Configure it with
 `CONTENT_PUBLISH_DUE_ENABLED`, `CONTENT_PUBLISH_DUE_SCHEDULE`, and `CONTENT_PUBLISH_DUE_BATCH_SIZE`. Public reads remain

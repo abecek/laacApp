@@ -11,4 +11,4 @@ fi
 
 cd "${PROJECT_ROOT}"
 
-"${PROJECT_ROOT}/bin/compose" stop
+"${PROJECT_ROOT}/bin/compose" --profile background stop

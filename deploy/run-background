@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case "${1:-}" in
+    queue)
+        if ! php -r 'exit(extension_loaded("pcntl") ? 0 : 1);'; then
+            echo 'The PHP CLI pcntl extension is required for graceful queue shutdown.' >&2
+            exit 1
+        fi
+        exec php artisan queue:work --timeout=30
+        ;;
+    scheduler)
+        stopping=false
+        trap 'stopping=true' TERM INT
+        lastMinute=$((EPOCHSECONDS / 60))
+
+        # A pass may outlast a minute. Let Laravel's event locks govern overlap, as with cron.
+        while [[ "${stopping}" == false ]]; do
+            currentMinute=$((EPOCHSECONDS / 60))
+            if (( currentMinute != lastMinute )); then
+                lastMinute="${currentMinute}"
+                php artisan schedule:run --whisper &
+            fi
+            sleep 1
+        done
+
+        # The supervisor signals this process only. Wait for every active pass to finish.
+        trap '' TERM INT
+        wait
+        ;;
+    *)
+        echo 'Usage: deploy/run-background {scheduler|queue}' >&2
+        exit 1
+        ;;
+esac

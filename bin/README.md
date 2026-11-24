@@ -1,6 +1,7 @@
 # Project Command Wrappers
 
-The scripts in this directory are convenience wrappers for the local Docker environment. They resolve the project root from the script location, so they can be run from any working directory.
+The scripts in this directory are convenience wrappers for the local Docker environment unless otherwise stated.
+They resolve the project root from the script location, so they can be run from any working directory.
 
 The WSL/project root is `laacApp`. The application root inside the PHP container is `/var/www/html`.
 
@@ -63,6 +64,27 @@ bin/admin-user-create --nickname=RootAdmin --email=root-admin@example.com
 Create an admin identity in the application database. Without `--role` the command creates a `super_admin`; without
 `--password` it uses a hidden prompt. See `docs/admin.md` for the validation rules and role requirements.
 
+## Background Services
+
+```bash
+bin/background status
+bin/background start
+bin/background stop
+```
+
+Start the local stack with `bin/up --build` before first use. The background services share its PHP image and network
+namespace, including access to the SSH database tunnel when configured. Standard `bin/up` starts the web stack.
+`bin/background start` starts both background services, with the first scheduler pass at the next minute boundary.
+`stop` waits for active scheduler passes and the queue worker's current job to finish. Pending queue jobs stay queued
+for the next start. Use `bin/background stop` before stopping or recreating `php-fpm` to let active work finish.
+
+On a native server with the [systemd units installed](../docs/deployment.md#switchable-background-services), use
+`bin/background --native status`, `sudo bin/background --native start`, and `sudo bin/background --native stop`.
+
+When two LAAC installations share a live TFS, finish `stop` on the current installation before running `start` on
+the other. Manually run Artisan commands, HTTP actions and commands already submitted to TFS can still affect the
+game. Review unresolved bridge operations as part of the handoff.
+
 ## Quality
 
 ```bash
@@ -113,7 +135,7 @@ enables the persistent tunnel sidecar without sourcing or executing `.env`.
 bin/up
 ```
 
-Prepare local HTTPS and start all services in detached mode. Missing `.env` and local certificates are created
+Prepare local HTTPS and start the standard services in detached mode. Missing `.env` and local certificates are created
 automatically. On the first interactive WSL start, choose whether to trust the project CA for the current Windows user
 or continue with browser warnings. A skipped choice is remembered locally. Non-interactive starts never modify the
 Windows trust store. The wrapper finishes by checking `https://laac.test` through Docker's internal DNS.
@@ -123,8 +145,8 @@ bin/start
 bin/start mailpit
 ```
 
-Start existing stopped project containers without recreating them. Without arguments every stopped container is
-started; a service name starts only that container.
+Start existing stopped project containers in the active profiles without recreating them. A service name starts only
+that container. Use `bin/background start` for the scheduler and queue worker.
 
 ```bash
 bin/stop mailpit
@@ -147,8 +169,7 @@ bin/restart
 bin/restart php-fpm
 ```
 
-Restart project containers. Without arguments every container is restarted; a service name restarts only that
-container.
+Restart project containers in the active profiles. A service name restarts only that container.
 
 ```bash
 bin/down

@@ -51,11 +51,9 @@ validate_ssh_secret_boundary() {
 
 cd "${PROJECT_ROOT}"
 
-# Teardown must include both mutually exclusive profiles. Otherwise changing the
-# configured transport before `bin/down` leaves the previously selected service
-# attached to the project network.
+# Teardown also includes inactive profiles so no project services are left on the network.
 if [[ "${1:-}" == "down" ]]; then
-    exec docker compose --profile local-game-db --profile game-db-ssh "$@"
+    exec docker compose --profile local-game-db --profile game-db-ssh --profile background "$@"
 fi
 
 if [[ "${TRANSPORT}" == "ssh_tunnel" ]]; then

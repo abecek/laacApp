@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+NATIVE=false
+
+if [[ "${1:-}" == "--native" ]]; then
+    NATIVE=true
+    shift
+fi
+
+if [[ "$#" -ne 1 || ! "${1:-}" =~ ^(start|stop|status)$ ]]; then
+    echo 'Usage: bin/background [--native] {start|stop|status}' >&2
+    exit 1
+fi
+
+if [[ "${NATIVE}" == true ]]; then
+    SCHEDULER=laac-background@scheduler.service
+    QUEUE=laac-background@queue.service
+
+    case "$1" in
+        start) systemctl start "${QUEUE}" "${SCHEDULER}" ;;
+        stop)
+            systemctl stop "${SCHEDULER}"
+            systemctl stop "${QUEUE}"
+            ;;
+        status) systemctl show -p Id -p LoadState -p ActiveState -p SubState "${SCHEDULER}" "${QUEUE}" ;;
+    esac
+    exit
+fi
+
+COMPOSE=("${PROJECT_ROOT}/bin/compose" --profile background)
+
+case "$1" in
+    start)
+        if ! "${COMPOSE[@]}" exec -T php-fpm php -r 'exit(extension_loaded("pcntl") ? 0 : 1);'; then
+            echo 'Start the local stack with bin/up --build before starting background services.' >&2
+            exit 1
+        fi
+        "${COMPOSE[@]}" up -d --no-deps --wait --wait-timeout 30 queue-worker scheduler
+        ;;
+    stop)
+        "${COMPOSE[@]}" stop --timeout -1 scheduler
+        "${COMPOSE[@]}" stop --timeout -1 queue-worker
+        ;;
+    status) "${COMPOSE[@]}" ps --all scheduler queue-worker ;;
+esac

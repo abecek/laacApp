@@ -1,0 +1,15 @@
+[Unit]
+Description=LAAC background service (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=laac
+Group=laac
+WorkingDirectory=/opt/laac
+ExecStart=/opt/laac/deploy/run-background %i
+Restart=always
+RestartSec=5
+KillMode=mixed
+TimeoutStopSec=infinity

@@ -21,6 +21,7 @@ RUN apt-get update \
         gd \
         intl \
         opcache \
+        pcntl \
         pdo_mysql \
         zip \
     && pecl install redis xdebug \

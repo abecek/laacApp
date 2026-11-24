@@ -65,9 +65,10 @@ GAME_DB_RUNTIME_USERNAME=laac_game_runtime
 GAME_DB_RUNTIME_PASSWORD=replace-me
 ```
 
-It exists so read-side drivers never inherit write access. The official TFS account driver currently requires only
-`SELECT`, `INSERT`, and `UPDATE` on `accounts`; it does not need DDL or database-admin privileges. See
-[Game account integration](game-account-integration.md).
+It keeps write access scoped to the runtime connection. The account integration uses `SELECT`, `INSERT`, and `UPDATE`
+on `accounts`. Enabled features such as character creation, character deletion, and the engine bridge use additional
+table-specific privileges. Grant runtime access for the enabled features and use installation credentials for schema
+changes. See [Game account integration](game-account-integration.md) and [the TFS bridge profile](../integrations/tfs/nekiro-1.5-8.6/README.md).
 
 ## Character Skill Connections
 

@@ -91,8 +91,11 @@ Grant SELECT/INSERT/UPDATE on `laac_bridge_wars`, `laac_bridge_war_commands`, `l
 LAAC needs SELECT on `laac_bridge_wars` to verify source terminal proof; it must not mutate this ledger or execute
 the routines. Normal engine gameplay privileges remain necessary.
 
-LAAC runtime credentials need SELECT/INSERT on commands and UPDATE of **only the id column** for no-op duplicate
-delivery; SELECT on status. They do not need EXECUTE on the procedure, UPDATE on command payload/results or bridge DDL.
+LAAC runtime credentials need SELECT on commands and status. Grant INSERT and UPDATE for the command envelope
+columns `id`, `protocol_version`, `server_key`, `profile`, `operation`, `payload`, `payload_hash`, `created_at`, and
+`expires_at` when using MariaDB 10.6. The duplicate branch only sets `id=id`, but MariaDB checks UPDATE access for
+the INSERT columns too. Verify these grants with both a new command and a replay. Keep command state and result
+updates, procedure execution, and schema changes under engine or installer credentials as appropriate.
 LAAC's other account/character features still require their separate existing source privileges. Prefer separate
 runtime and engine accounts; never publish their passwords in these files.
 

@@ -4,18 +4,25 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Admin;
 
+use App\Application\Admin\RunAdminSmtpDiagnostic;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
+use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Auth\AdminUserStatus;
 use App\Filament\Pages\SystemStatus;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
+use App\Models\Auth\AdminUserActivityEvent;
 use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\MailManager;
+use Illuminate\Mail\Transport\ArrayTransport;
 use Livewire\Livewire;
+use RuntimeException;
 use Tests\TestCase;
 
 class AdminPanelAccessTest extends TestCase
@@ -127,7 +134,8 @@ class AdminPanelAccessTest extends TestCase
 
         Livewire::test(SystemStatus::class)
             ->assertActionHidden('testGameDatabaseSshTunnel')
-            ->assertActionVisible('testGameDatabaseConnection');
+            ->assertActionVisible('testGameDatabaseConnection')
+            ->assertActionVisible('testPostfixEmailSending');
 
         config()->set('game-database.transport', 'ssh_tunnel');
 
@@ -144,9 +152,83 @@ class AdminPanelAccessTest extends TestCase
         Livewire::test(SystemStatus::class)
             ->assertActionHidden('testGameDatabaseSshTunnel')
             ->assertActionHidden('testGameDatabaseConnection')
+            ->assertActionHidden('testPostfixEmailSending')
             ->assertDontSee('Validate TFS configuration')
             ->call('validateCharacterCreation')
             ->assertForbidden();
+    }
+
+    public function test_system_status_shows_the_configured_cache_driver_and_redis_outages(): void
+    {
+        $this->actingAs($this->superAdmin(), 'admin');
+        config()->set([
+            'cache.default' => 'database',
+            'database.redis.cache.url' => null,
+            'database.redis.cache.host' => '/tmp/laac-test-no-redis.sock',
+            'database.redis.cache.port' => 0,
+        ]);
+
+        $this->get('/admin/system-status')->assertOk()->assertSee('Cache: Database');
+
+        config()->set('cache.default', 'redis');
+
+        $this->get('/admin/system-status')
+            ->assertOk()
+            ->assertSee('Cache: Redis (unavailable)')
+            ->assertDontSee('laac-test-no-redis.sock');
+    }
+
+    public function test_smtp_diagnostic_only_sends_to_the_initiating_admin_and_observes_the_cooldown(): void
+    {
+        $admin = $this->superAdmin();
+        $transport = new ArrayTransport;
+        app(MailManager::class)->extend('smtp', fn () => $transport);
+        config()->set(['mail.default' => 'smtp', 'mail.mailers.smtp.url' => null]);
+        $this->actingAs($admin, 'admin');
+
+        Livewire::test(SystemStatus::class)
+            ->callAction('testPostfixEmailSending')
+            ->assertNotified('Email test passed')
+            ->callAction('testPostfixEmailSending')
+            ->assertNotified('Email test did not pass');
+
+        $this->assertCount(1, $transport->messages());
+        $recipient = $transport->messages()->first()->getEnvelope()->getRecipients()[0];
+        $this->assertSame($admin->email, $recipient->getAddress());
+
+        $event = AdminUserActivityEvent::query()
+            ->where('activity_type', AdminUserActivityType::SmtpSendingTested)
+            ->sole();
+        $this->assertSame($admin->getKey(), $event->actor_admin_user_id);
+        $this->assertSame(['result' => 'accepted'], $event->context);
+    }
+
+    public function test_smtp_diagnostic_rejects_an_admin_without_the_super_admin_role(): void
+    {
+        $this->expectException(AuthorizationException::class);
+
+        app(RunAdminSmtpDiagnostic::class)->run($this->systemStatusAdmin());
+    }
+
+    public function test_smtp_diagnostic_rejects_non_smtp_mailers_and_redacts_transport_errors(): void
+    {
+        $runner = app(RunAdminSmtpDiagnostic::class);
+        config()->set('mail.default', 'log');
+
+        $this->assertSame([
+            'successful' => false,
+            'message' => 'The default mailer must use SMTP to run this test.',
+        ], $runner->run($this->superAdmin()));
+
+        config()->set(['mail.default' => 'smtp', 'mail.mailers.smtp.url' => null]);
+        app(MailManager::class)->extend('smtp', function (): never {
+            throw new RuntimeException('private SMTP connection details');
+        });
+
+        $this->assertSame([
+            'successful' => false,
+            'message' => 'SMTP delivery failed. Check the mail server settings and logs.',
+        ], $runner->run($this->superAdmin()));
     }
 
     public function test_admin_user_detail_displays_assigned_roles(): void

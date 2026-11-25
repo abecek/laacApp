@@ -494,6 +494,15 @@ credential input. Results expose a safe category and duration rather than hosts,
 or raw exceptions. Each attempt creates a `game_database.ssh_tunnel.tested` or
 `game_database.connection.tested` immutable audit event.
 
+Under **Runtime**, the cache badge shows the active Laravel cache driver. For Redis, a read-only ping checks the
+configured cache connection. Failed checks show as unavailable without exposing connection details. This check needs
+the admin page to load, which may be impossible if Redis also stores sessions and has gone offline.
+
+A super admin can select **Test Postfix Email Sending** and confirm sending one email to their admin account address.
+The action requires an SMTP default mailer. The test uses the configured sender and SMTP connection directly, with a
+one-minute cooldown per admin. A passing test confirms SMTP acceptance. Check the inbox or mail server logs for
+final delivery. The audit event records the result without recording the message, email address, or SMTP settings.
+
 The separate Game Driver section reports the selected registry key, profile, API version, server key, and declared read
 capabilities. It shows disabled or invalid configuration prominently, but does not query the remote database during page
 rendering. Super admins and operators can run `game:driver:schema-check` explicitly when a real driver is configured.

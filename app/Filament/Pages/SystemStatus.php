@@ -8,6 +8,7 @@ use App\Application\Account\RecoveryKeyLookupConfiguration;
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Auth\AdminTwoFactorConfiguration;
 use App\Application\Auth\PublicTwoFactorConfiguration;
+use App\Application\Configuration\ReadCacheRuntimeStatus;
 use App\Application\GameAccount\GameAccountConfiguration;
 use App\Application\GameCharacter\ReadCharacterCreationConfiguration;
 use App\Application\GameDatabase\Data\GameDatabaseTestResult;
@@ -27,6 +28,7 @@ use App\Domain\GameDriver\GameDriverFailureCategory;
 use App\Filament\Pages\Sections\CharacterCreationStatusSection;
 use App\Filament\Pages\Sections\GameBridgeStatusSection;
 use App\Filament\Pages\Sections\HouseStatusSection;
+use App\Filament\Support\TestPostfixEmailSendingAction;
 use App\Models\AdminUser;
 use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\User;
@@ -93,6 +95,7 @@ class SystemStatus extends Page
         $gameDatabaseStatus = $this->gameDatabaseConfigurationStatus();
         $gameDriverStatus = $this->gameDriverConfigurationStatus();
         $gameAccountStatus = $this->gameAccountIntegrationStatus();
+        $cacheStatus = app(ReadCacheRuntimeStatus::class)->read();
 
         $infrastructure = [
             Section::make('Application')
@@ -144,6 +147,7 @@ class SystemStatus extends Page
                 ->schema([
                     Text::make('PHP: '.PHP_VERSION),
                     Text::make('Laravel: '.app()->version()),
+                    Text::make($cacheStatus['label'])->badge()->color($cacheStatus['color']),
                 ]),
         ];
         $features = [
@@ -194,6 +198,7 @@ class SystemStatus extends Page
                 ->action(function (): void {
                     $this->runGameDatabaseDiagnostic('database');
                 }),
+            app(TestPostfixEmailSendingAction::class)->make(),
         ];
     }
 

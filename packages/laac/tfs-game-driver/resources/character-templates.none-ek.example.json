@@ -1,0 +1,38 @@
+{
+    "version": 1,
+    "templates": {
+        "rook": {
+            "label": "Rook",
+            "description": "Begin without a vocation and choose your path as your character grows.",
+            "img_src": "/images/starters/rook.png",
+            "img_src_by_sex": {
+                "female": "/images/starters/rook-female.png",
+                "male": "/images/starters/rook.png"
+            },
+            "player": {
+                "level": 1,
+                "vocation": 0,
+                "experience": "0",
+                "health": 150,
+                "healthmax": 150,
+                "mana": 0,
+                "manamax": 0,
+                "town_id": 3,
+                "posx": 1299,
+                "posy": 1553,
+                "posz": 5
+            },
+            "items": [
+                {
+                    "slot": 3,
+                    "itemtype": 1988,
+                    "count": 1,
+                    "contents": [
+                        {"itemtype": 2148, "count": 10}
+                    ]
+                }
+            ],
+            "storage": {}, "spells": []
+        }
+    }
+}

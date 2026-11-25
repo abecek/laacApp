@@ -131,7 +131,12 @@ and binary attributes. Storage defaults to none and is copied only for listed ke
 
 ### JSON
 
-Default private path: `storage/app/private/game-drivers/tfs/nekiro-1.5-8.6/character-templates.json`.
+The EK application configuration reads the versioned catalog at
+`packages/laac/tfs-game-driver/resources/character-templates.none-ek.example.json`.
+It defines one level-1 Rook starter with vocation 0. Deploy the file with the application and refresh the Laravel
+configuration cache to use it.
+
+The standalone TFS package defaults to `storage/app/private/game-drivers/tfs/nekiro-1.5-8.6/character-templates.json`.
 The publish command installs `packages/laac/tfs-game-driver/resources/character-templates.example.json` at that path.
 The example's town/coordinates are illustrative and must be checked against your map.
 

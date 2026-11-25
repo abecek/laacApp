@@ -9,12 +9,9 @@ return [
     // 'json': use json_path; 'database': use database_templates. The two sources are not combined.
     'mode' => 'json',
 
-    // This is the runtime JSON catalog. The package resources/character-templates.example.json is only
-    // the initial publishing source, not a runtime fallback. Keep your actual catalog outside public/.
-    // In JSON mode storage/spells come from the JSON definitions; the copy_* options below do not apply.
-    // The publish tag also supplies character-templates.four-vocations.json beside the default file.
-    // Select that alternative here only after adjusting town, spawn, starting equipment and optional images.
-    'json_path' => storage_path('app/private/game-drivers/tfs/nekiro-1.5-8.6/character-templates.four-vocations.json'),
+    // Use the versioned EK starter catalog outside the public directory.
+    // In JSON mode, storage and spells come from the catalog.
+    'json_path' => base_path('packages/laac/tfs-game-driver/resources/character-templates.none-ek.example.json'),
 
     // Database mode only: approved selector keys mapped to public labels and TFS players.id, not accounts.id.
     // Example: 'rook' => ['label' => 'Rook', 'player_id' => 123].

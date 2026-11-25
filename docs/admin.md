@@ -107,11 +107,15 @@ columns show a shortened identifier, copy the full value, and link to the bridge
 
 ## Character teleport
 
-The character action is available with `GAME_CHARACTER_TELEPORT_MODE=read_write`, a compatible running
+The character action is available with `GAME_CHARACTER_TELEPORT_ENABLED=true`, a compatible running
 bridge, and `game.characters.teleport.temple`. Use the dropdown on **Game Characters** or on the public user's
 **Game Characters** tab. For an online character the engine performs the teleport and keeps the session open.
 For an offline character the bridge persists the temple as the next login position. It uses the character's
 town in TFS and reports the confirmed outcome in the bridge journal.
+
+Existing installations can replace `GAME_CHARACTER_TELEPORT_MODE=read_write` with
+`GAME_CHARACTER_TELEPORT_ENABLED=true` and `read` with `false`, then rebuild the configuration cache.
+When the new flag is absent, the old setting is still honored.
 
 ## Name moderation and security holds
 

@@ -120,7 +120,7 @@ class CharacterKickTest extends TestCase
     public function test_character_journal_includes_global_teleport_and_scopes_history_to_the_account(): void
     {
         config()->set([
-            'game-bridge.character_teleport_mode' => 'read_write',
+            'game-bridge.character_teleport_enabled' => true,
             'game-bridge.character_name_strike_enabled' => true,
             'game-bridge.kick_on_name_strike' => false,
         ]);
@@ -226,12 +226,16 @@ class CharacterKickTest extends TestCase
 
     public function test_temple_action_queues_for_an_offline_character_and_finalizes_its_game_receipt(): void
     {
-        config()->set('game-bridge.character_teleport_mode', 'read_write');
+        config()->set('game-bridge.character_teleport_enabled', false);
         $this->bridge->additionalOperations = [RequestCharacterTeleport::OPERATION];
         $this->actingAs($this->admin([
             AdminPermissionKey::PublicUsersView,
             AdminPermissionKey::GameCharactersTeleport,
         ]), 'admin');
+        Livewire::test(ListGameCharacters::class)
+            ->assertTableActionHidden('teleportToTemple', $this->character);
+
+        config()->set('game-bridge.character_teleport_enabled', true);
         Livewire::test(ListGameCharacters::class)
             ->assertTableActionVisible('teleportToTemple', $this->character)
             ->callTableAction('teleportToTemple', $this->character);

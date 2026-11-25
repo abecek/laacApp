@@ -26,8 +26,7 @@ final class CharacterTeleportAction
             ->label('Teleport to temple')
             ->requiresConfirmation()
             ->modalDescription('Move the character to their town temple now, or on their next login.')
-            ->visible(fn (GameCharacter $record): bool => config('game-bridge.enabled')
-                && config('game-bridge.character_teleport_mode') === 'read_write'
+            ->visible(fn (GameCharacter $record): bool => app(RequestCharacterTeleport::class)->isEnabled()
                 && ! $record->privileged && ! $record->deletion_pending && $record->source_missing_at === null
                 && app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::GameCharactersTeleport))
             ->action(function (GameCharacter $record) use ($owner): void {

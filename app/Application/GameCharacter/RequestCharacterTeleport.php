@@ -28,6 +28,12 @@ final readonly class RequestCharacterTeleport
         private ReconcileGameBridgeOperation $reconcile,
     ) {}
 
+    public function isEnabled(): bool
+    {
+        return config('game-bridge.character_teleport_enabled') === true
+            && filter_var(config('game-bridge.enabled'), FILTER_VALIDATE_BOOL);
+    }
+
     /**
      * Authorize the scoped character action and send an immutable command to the game dispatcher.
      *
@@ -35,7 +41,7 @@ final readonly class RequestCharacterTeleport
      */
     public function request(AdminUser $actor, ?User $owner, GameCharacter $record): GameBridgeOperation
     {
-        if (config('game-bridge.character_teleport_mode') !== 'read_write'
+        if (! $this->isEnabled()
             || ! $this->permissions->can($actor, AdminPermissionKey::PublicUsersView)
             || ! $this->permissions->can($actor, AdminPermissionKey::GameCharactersTeleport)) {
             throw new GameBridgeException('Character teleport is disabled or not permitted.');

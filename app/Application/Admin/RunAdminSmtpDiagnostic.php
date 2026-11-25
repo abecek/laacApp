@@ -12,6 +12,7 @@ use Illuminate\Contracts\Config\Repository;
 use Illuminate\Mail\MailManager;
 use Illuminate\Mail\Message;
 use Illuminate\Support\ConfigurationUrlParser;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Throwable;
 
 class RunAdminSmtpDiagnostic
@@ -40,15 +41,21 @@ class RunAdminSmtpDiagnostic
             return ['successful' => false, 'message' => 'Wait one minute between SMTP tests.'];
         }
 
-        $outcome = $this->send($actor->email);
-        $this->activity->record($actor, AdminUserActivityType::SmtpSendingTested, context: ['result' => $outcome]);
+        [$outcome, $smtpCode] = $this->send($actor->email);
+        $context = ['result' => $outcome];
+        if ($smtpCode !== null) {
+            $context['failure_category'] = "smtp_{$smtpCode}";
+        }
+        $this->activity->record($actor, AdminUserActivityType::SmtpSendingTested, context: $context);
 
         return [
             'successful' => $outcome === 'accepted',
             'message' => match ($outcome) {
                 'accepted' => 'The SMTP server accepted the test email. Check your inbox.',
                 'not_configured' => 'The default mailer must use SMTP to run this test.',
-                default => 'SMTP delivery failed. Check the mail server settings and logs.',
+                'smtp_rejected' => "The SMTP server rejected the test email (SMTP {$smtpCode}). Check the mail logs.",
+                'transport_failed' => 'The SMTP session failed without a rejection code. Check the connection and TLS.',
+                default => 'LAAC could not send the test email. Check the application mail configuration and logs.',
             },
         ];
     }
@@ -56,9 +63,9 @@ class RunAdminSmtpDiagnostic
     /**
      * Use the default mailer's SMTP settings with a short socket timeout and a fixed recipient.
      *
-     * @return 'accepted'|'not_configured'|'failed'
+     * @return array{'accepted'|'not_configured'|'smtp_rejected'|'transport_failed'|'failed', int|null}
      */
-    private function send(string $email): string
+    private function send(string $email): array
     {
         try {
             $name = $this->config->get('mail.default');
@@ -67,7 +74,7 @@ class RunAdminSmtpDiagnostic
             $transport = $settings['driver'] ?? $settings['transport'] ?? null;
 
             if (! in_array($transport, ['smtp', 'smtps'], true)) {
-                return 'not_configured';
+                return ['not_configured', null];
             }
 
             $settings['transport'] = 'smtp';
@@ -82,9 +89,13 @@ class RunAdminSmtpDiagnostic
                 fn (Message $message) => $message->to($email)->subject('LAAC SMTP test'),
             );
 
-            return $message !== null ? 'accepted' : 'failed';
+            return [$message !== null ? 'accepted' : 'failed', null];
+        } catch (TransportExceptionInterface $error) {
+            $code = $error->getCode();
+
+            return $code >= 400 && $code <= 599 ? ['smtp_rejected', $code] : ['transport_failed', null];
         } catch (Throwable) {
-            return 'failed';
+            return ['failed', null];
         }
     }
 }

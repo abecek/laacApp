@@ -498,10 +498,11 @@ Under **Runtime**, the cache badge shows the active Laravel cache driver. For Re
 configured cache connection. Failed checks show as unavailable without exposing connection details. This check needs
 the admin page to load, which may be impossible if Redis also stores sessions and has gone offline.
 
-A super admin can select **Test Postfix Email Sending** and confirm sending one email to their admin account address.
-The action requires an SMTP default mailer. The test uses the configured sender and SMTP connection directly, with a
-one-minute cooldown per admin. A passing test confirms SMTP acceptance. Check the inbox or mail server logs for
-final delivery. The audit event records the result without recording the message, email address, or SMTP settings.
+A super admin can select **Test Postfix Email Sending**. The confirmation shows the admin account email address
+that will receive the message. The action requires an SMTP default mailer and uses the configured sender and SMTP
+connection directly, with a one-minute cooldown per admin. A passing test confirms SMTP acceptance. Check the inbox
+or mail server logs for final delivery. On rejection, the panel and audit can show the numeric SMTP error code.
+The audit omits the SMTP reply text, message, email address, and SMTP settings.
 
 The separate Game Driver section reports the selected registry key, profile, API version, server key, and declared read
 capabilities. It shows disabled or invalid configuration prominently, but does not query the remote database during page

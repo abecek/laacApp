@@ -17,12 +17,14 @@ use App\Models\Auth\AdminRole;
 use App\Models\Auth\AdminUserActivityEvent;
 use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
+use Filament\Actions\Action;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\MailManager;
 use Illuminate\Mail\Transport\ArrayTransport;
 use Livewire\Livewire;
 use RuntimeException;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class AdminPanelAccessTest extends TestCase
@@ -187,6 +189,11 @@ class AdminPanelAccessTest extends TestCase
         $this->actingAs($admin, 'admin');
 
         Livewire::test(SystemStatus::class)
+            ->assertActionExists(
+                'testPostfixEmailSending',
+                fn (Action $action): bool => $action->getModalDescription()
+                    === "Send one test email to {$admin->email} using the configured SMTP server.",
+            )
             ->callAction('testPostfixEmailSending')
             ->assertNotified('Email test passed')
             ->callAction('testPostfixEmailSending')
@@ -227,8 +234,28 @@ class AdminPanelAccessTest extends TestCase
 
         $this->assertSame([
             'successful' => false,
-            'message' => 'SMTP delivery failed. Check the mail server settings and logs.',
+            'message' => 'LAAC could not send the test email. Check the application mail configuration and logs.',
         ], $runner->run($this->superAdmin()));
+    }
+
+    public function test_smtp_diagnostic_reports_a_safe_rejection_code_without_the_server_reply(): void
+    {
+        config()->set(['mail.default' => 'smtp', 'mail.mailers.smtp.url' => null]);
+        app(MailManager::class)->extend('smtp', function (): never {
+            throw new TransportException('private SMTP server reply', 535);
+        });
+
+        $result = app(RunAdminSmtpDiagnostic::class)->run($this->superAdmin());
+
+        $this->assertSame([
+            'successful' => false,
+            'message' => 'The SMTP server rejected the test email (SMTP 535). Check the mail logs.',
+        ], $result);
+        $this->assertSame(
+            ['result' => 'smtp_rejected', 'failure_category' => 'smtp_535'],
+            AdminUserActivityEvent::query()->where('activity_type', AdminUserActivityType::SmtpSendingTested)
+                ->sole()->context,
+        );
     }
 
     public function test_admin_user_detail_displays_assigned_roles(): void

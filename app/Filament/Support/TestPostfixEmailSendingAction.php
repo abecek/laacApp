@@ -24,7 +24,10 @@ class TestPostfixEmailSendingAction
             ->label('Test Postfix Email Sending')
             ->visible(fn (): bool => $this->permissions->currentAdminUser()?->isSuperAdmin() === true)
             ->requiresConfirmation()
-            ->modalDescription('Send one test email to your admin account using the configured SMTP server.')
+            ->modalDescription(fn (): string => sprintf(
+                'Send one test email to %s using the configured SMTP server.',
+                $this->permissions->currentAdminUser()->email ?? 'your admin account',
+            ))
             ->action(fn () => $this->run());
     }
 

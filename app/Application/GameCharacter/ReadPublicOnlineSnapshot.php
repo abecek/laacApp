@@ -122,7 +122,8 @@ final readonly class ReadPublicOnlineSnapshot
                 return null;
             }
             $statuses = array_fill_keys($externalIds, false);
-            $online = $this->query((int) $checkpoint->last_run_id)->whereIn('external_character_id', $externalIds)
+            $online = $this->query((int) $checkpoint->last_run_id)
+                ->whereIn('game_characters.external_character_id', $externalIds)
                 ->pluck('game_characters.external_character_id');
             foreach ($online as $id) {
                 $statuses[$id] = true;

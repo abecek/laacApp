@@ -72,6 +72,10 @@ class PublicOnlineCharactersTest extends TestCase
         $this->assertSame(['Alpha'], $page->characters->pluck('name')->all());
         $this->assertSame(1, app(ReadPublicOnlineSnapshot::class)->latestCount());
         $this->assertTrue(app(ReadPublicOnlineSnapshot::class)->status('1'));
+        $this->assertSame(
+            [1 => true, 2 => false, 7 => false, 99 => false],
+            app(ReadPublicOnlineSnapshot::class)->statuses(['1', '2', '7', '99']),
+        );
     }
 
     public function test_header_links_to_online_list_and_keeps_the_latest_localized_count(): void

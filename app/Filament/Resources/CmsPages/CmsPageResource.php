@@ -33,6 +33,7 @@ use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
@@ -64,7 +65,7 @@ class CmsPageResource extends Resource
         return $schema->components([
             Section::make('Publishing')->columns(2)->schema([
                 Select::make('base_locale')->options(self::localeOptions())
-                    ->default(app(PublicLocaleRegistry::class)->default())->required(),
+                    ->default(app(PublicLocaleRegistry::class)->default())->required()->live(),
                 Select::make('status')->options(self::statusOptions())->default(ContentStatus::Draft->value)
                     ->required()->live()
                     ->afterStateUpdated(function (Get $get, Set $set, ?string $state): void {
@@ -182,11 +183,20 @@ class CmsPageResource extends Resource
                         ?ContentEntry $record,
                     ) use ($locale): void {
                         if ($record?->system_key !== DownloadsPage::KEY
+                            && $locale === $get('base_locale')
                             && ! filled($get("translations.{$locale}.slug"))) {
                             $set("translations.{$locale}.slug", Str::slug((string) $state));
                         }
                     }),
                 TextInput::make("translations.{$locale}.slug")
+                    ->hintIcon(
+                        fn (?ContentEntry $record): ?Heroicon => $record?->system_key === DownloadsPage::KEY
+                            ? null
+                            : Heroicon::OutlinedInformationCircle,
+                        tooltip: fn (Get $get): string => $locale === $get('base_locale')
+                            ? 'Translations with an empty slug use this slug.'
+                            : 'Leave blank to use the base language slug. You can also enter a custom slug.',
+                    )
                     ->placeholder(fn (?ContentEntry $record): ?string => $record?->system_key === DownloadsPage::KEY
                         ? DownloadsPage::KEY
                         : null)

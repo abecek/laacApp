@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\CmsPages\Pages;
 
-use App\Application\Content\CmsPageEditor;
 use App\Application\Localization\PublicLocaleRegistry;
 use App\Filament\Forms\Components\RichEditor\Actions\EditContentImageAction;
 use App\Filament\Forms\Components\RichEditor\Actions\EditHtmlSourceAction;
 use App\Filament\Resources\CmsPages\CmsPageResource;
-use App\Models\AdminUser;
 use Filament\Actions\Action;
-use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Throwable;
@@ -19,9 +16,9 @@ use Throwable;
 /** @SuppressWarnings("PHPMD.StaticAccess") */
 class CreateCmsPage extends CreateRecord
 {
-    protected static string $resource = CmsPageResource::class;
+    use SavesCmsPages;
 
-    public string $contentLocale = 'en';
+    protected static string $resource = CmsPageResource::class;
 
     public function mount(): void
     {
@@ -46,9 +43,6 @@ class CreateCmsPage extends CreateRecord
      */
     protected function handleRecordCreation(array $data): Model
     {
-        $actor = Filament::auth()->user();
-        abort_unless($actor instanceof AdminUser, 403);
-
-        return app(CmsPageEditor::class)->save($actor, null, $data);
+        return $this->saveCmsPage(null, $data);
     }
 }

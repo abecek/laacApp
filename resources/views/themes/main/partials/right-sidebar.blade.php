@@ -109,3 +109,12 @@
         </a>
     </div>
 </section>
+
+@foreach ($publicNavigation['right_sidebar']['sections'] ?? [] as $panel)
+    <section class="rounded border border-stone-700 bg-stone-900/90 p-4">
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">{{ $panel['label'] }}</h2>
+        <div class="mt-4 text-sm text-stone-300">
+            @include('themes.main.partials.navigation-links', ['links' => $panel['links']])
+        </div>
+    </section>
+@endforeach

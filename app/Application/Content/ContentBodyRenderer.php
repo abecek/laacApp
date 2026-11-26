@@ -33,7 +33,11 @@ final readonly class ContentBodyRenderer
         return new HtmlString(nl2br(e($body)));
     }
 
-    /** Add keyboard-accessible scroll containers without storing them in the editor document. */
+    /**
+     * Add keyboard-accessible scroll containers without storing them in the editor document.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess") The PHP DOM parser exposes this operation as a static factory.
+     */
     private function wrapTables(string $html): string
     {
         if (! str_contains($html, '<table')) {

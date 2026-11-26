@@ -6,6 +6,7 @@ namespace Tests\Feature\Admin;
 
 use App\Application\Content\AnnouncementEditor;
 use App\Application\Content\CmsPageEditor;
+use App\Application\Content\GenerateSitemap;
 use App\Application\Content\NavigationItemEditor;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
@@ -22,22 +23,28 @@ use App\Filament\Resources\CmsPages\Pages\CreateCmsPage;
 use App\Filament\Resources\CmsPages\Pages\EditCmsPage;
 use App\Filament\Resources\CmsPages\Pages\ListCmsPages;
 use App\Filament\Resources\NavigationItems\Pages\ListNavigationItems;
+use App\Filament\Resources\NavigationItems\Pages\PreviewNavigation;
+use App\Filament\Resources\NavigationSections\Pages\ListNavigationSections;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
 use App\Models\Auth\AdminUserActivityEvent;
 use App\Models\Content\ContentEntry;
+use App\Models\Content\ContentEntryTranslation;
 use App\Models\Content\NavigationItem;
 use App\Models\Content\NavigationMenu;
+use App\Models\Content\NavigationSection;
 use Database\Seeders\AdminRoleSeeder;
 use Database\Seeders\NavigationMenuSeeder;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\RichEditor;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
@@ -78,7 +85,7 @@ class AdminContentManagementTest extends TestCase
         }
 
         $this->seed(NavigationMenuSeeder::class);
-        $this->assertSame(3, NavigationMenu::query()->count());
+        $this->assertSame(4, NavigationMenu::query()->count());
 
         $this->actingAs($this->admin, 'admin');
         Livewire::test(ListCmsPages::class)->assertOk();
@@ -105,6 +112,118 @@ class AdminContentManagementTest extends TestCase
         $audit = AdminUserActivityEvent::query()->latest('id')->firstOrFail();
         $this->assertSame(AdminUserActivityType::ContentEntryCreated, $audit->activity_type);
         $this->assertStringNotContainsString('Visible page body', (string) json_encode($audit->context));
+    }
+
+    public function test_cms_page_translations_can_share_a_slug_and_conflicts_focus_the_affected_tab(): void
+    {
+        $this->withoutVite();
+        $this->actingAs($this->admin, 'admin');
+        $data = $this->pageData();
+        $data['translations']['pl'] = ['title' => 'Biblioteka', 'slug' => ''];
+        $data['translations']['br'] = ['title' => 'Biblioteca', 'slug' => 'about-laac'];
+
+        Livewire::test(CreateCmsPage::class)->fillForm($data)
+            ->set('contentLocale', 'pl')->assertSee('Leave blank to use the base language slug.')
+            ->call('create')->assertHasNoFormErrors();
+        $page = ContentEntry::query()->whereNull('system_key')->sole();
+        $this->assertSame(3, $page->translations()->where('slug', 'about-laac')->count());
+
+        Livewire::test(EditCmsPage::class, ['record' => $page->getKey()])
+            ->fillForm(['translations.pl.slug' => '', 'status' => ContentStatus::Published->value])
+            ->call('save')->assertHasNoFormErrors();
+        $this->get('/pages/about-laac')->assertOk()->assertSee('>About LAAC</h1>', false);
+        $this->get('/pl/pages/about-laac')->assertOk()->assertSee('>Biblioteka</h1>', false);
+        $this->get('/br/pages/about-laac')->assertOk()->assertSee('>Biblioteca</h1>', false);
+
+        $data['translations']['en']['slug'] = 'another-page';
+        $data['translations']['pl']['slug'] = 'about-laac';
+        Livewire::test(CreateCmsPage::class)->fillForm($data)->call('create')
+            ->assertHasFormErrors(['translations.pl.slug'])
+            ->assertSet('contentLocale', 'pl')
+            ->assertSee('This localized slug is already in use.')
+            ->assertNotified('Could not save the page');
+        $this->assertSame(1, ContentEntry::query()->whereNull('system_key')->count());
+
+        Livewire::test(EditCmsPage::class, ['record' => $page->getKey()])
+            ->fillForm(['translations.en.slug' => ''])->call('save')
+            ->assertHasFormErrors(['translations.en.slug'])
+            ->assertSet('contentLocale', 'en');
+        $this->assertSame(3, $page->translations()->where('slug', 'about-laac')->count());
+    }
+
+    public function test_cms_page_save_feedback_opens_the_tab_with_form_validation_errors(): void
+    {
+        $this->actingAs($this->admin, 'admin');
+        $data = $this->pageData();
+        $data['translations']['pl'] = ['title' => 'Biblioteka', 'slug' => 'Invalid slug!'];
+
+        Livewire::test(CreateCmsPage::class)->fillForm($data)->call('create')
+            ->assertHasFormErrors(['translations.pl.slug'])
+            ->assertSet('contentLocale', 'pl')
+            ->assertSet('data.translations.pl.title', 'Biblioteka')
+            ->assertNotified('Could not save the page');
+        $this->assertSame(0, ContentEntry::query()->whereNull('system_key')->count());
+    }
+
+    public function test_cms_page_create_and_edit_keep_form_data_and_report_failed_database_writes(): void
+    {
+        $this->actingAs($this->admin, 'admin');
+        $data = $this->pageData();
+        $page = app(CmsPageEditor::class)->save($this->admin, null, $data);
+        ContentEntryTranslation::saving(static function (): never {
+            throw new QueryException('app', 'update content_entry_translations', [], new RuntimeException('Test failure'));
+        });
+
+        Livewire::test(EditCmsPage::class, ['record' => $page->getKey()])
+            ->fillForm(['translations.en.title' => 'Edited title'])->call('save')
+            ->assertSet('data.translations.en.title', 'Edited title')->assertNotified('Could not confirm the save');
+        $this->assertSame('About LAAC', $page->translations()->sole()->title);
+
+        $data['translations']['en']['slug'] = 'second-page';
+        Livewire::test(CreateCmsPage::class)->fillForm($data)->call('create')
+            ->assertSet('data.translations.en.slug', 'second-page')->assertNotified('Could not confirm the save');
+        $this->assertSame(1, ContentEntry::query()->whereNull('system_key')->count());
+    }
+
+    public function test_clearing_a_published_cms_translation_slug_updates_the_navigation_and_sitemap(): void
+    {
+        $this->withoutVite();
+        $this->actingAs($this->admin, 'admin');
+        $data = $this->pageData();
+        $data['status'] = ContentStatus::Published->value;
+        $data['translations']['en']['slug'] = 'faq';
+        $data['translations']['pl'] = ['title' => 'Częste pytania', 'slug' => 'czeste-pytania', 'is_indexable' => true];
+        $page = app(CmsPageEditor::class)->save($this->admin, null, $data);
+        $menu = NavigationMenu::query()->where('key', 'topbar')->sole();
+        $link = app(NavigationItemEditor::class)->save($this->admin, null, $this->navigationData($menu, [
+            'link_type' => NavigationLinkType::CmsPage->value,
+            'content_entry_id' => $page->getKey(),
+        ]));
+
+        $sitemap = tempnam(sys_get_temp_dir(), 'laac-cms-slug-');
+        $this->assertIsString($sitemap);
+        config()->set(['content.sitemap.enabled' => true, 'content.sitemap.output_path' => $sitemap]);
+        try {
+            app(GenerateSitemap::class)->generate();
+            $previousUrl = 'https://laac.test/pl/pages/czeste-pytania';
+            $currentUrl = 'https://laac.test/pl/pages/faq';
+            $this->assertStringContainsString($previousUrl, (string) file_get_contents($sitemap));
+            $this->get('/pl')->assertOk()->assertSee('href="'.$previousUrl.'"', false);
+
+            Livewire::test(EditCmsPage::class, ['record' => $page->getKey()])
+                ->fillForm(['translations.pl.slug' => ''])->call('save')->assertHasNoFormErrors();
+
+            $this->get('/pl/pages/czeste-pytania')->assertNotFound();
+            $this->get('/pl/pages/faq')->assertOk()->assertSee('>Częste pytania</h1>', false);
+            $this->get('/pl')->assertOk()->assertSee('href="'.$currentUrl.'"', false)
+                ->assertDontSee('href="'.$previousUrl.'"', false);
+            $this->assertSame($page->getKey(), $link->refresh()->content_entry_id);
+            $xml = (string) file_get_contents($sitemap);
+            $this->assertStringContainsString($currentUrl, $xml);
+            $this->assertStringNotContainsString($previousUrl, $xml);
+        } finally {
+            unlink($sitemap);
+        }
     }
 
     public function test_cms_page_permissions_are_separate_from_news_and_changelog_permissions(): void
@@ -331,6 +450,8 @@ class AdminContentManagementTest extends TestCase
         $this->actingAs($this->admin, 'admin');
 
         Livewire::test(ListNavigationItems::class)
+            ->set('activeTab', 'footer')
+            ->filterTable('ordering_scope', "{$menu->id}:0:0")
             ->call('reorderTable', [$second->getKey(), $first->getKey()]);
 
         $this->assertSame(1, $second->fresh()->sort_order);
@@ -339,6 +460,85 @@ class AdminContentManagementTest extends TestCase
             'activity_type' => AdminUserActivityType::NavigationItemsReordered->value,
             'target_type' => 'navigation_menu',
         ], 'app');
+    }
+
+    public function test_navigation_sections_and_panels_keep_the_default_menu_and_render_in_both_layouts(): void
+    {
+        $this->withoutVite();
+        $this->actingAs($this->admin, 'admin');
+        $sidebar = NavigationMenu::query()->where('key', 'sidebar')->sole();
+        $right = NavigationMenu::query()->where('key', 'right_sidebar')->sole();
+        $world = $sidebar->sections()->where('labels->en', 'World')->sole();
+        $links = app(NavigationItemEditor::class);
+
+        $this->get('/')->assertOk()->assertSee('Players online');
+        $guide = $links->save($this->admin, null, $this->navigationData($sidebar, [
+            'key' => 'world.guide', 'navigation_section_id' => $world->id, 'route_name' => 'server.rules',
+            'sort_order' => 80, 'translations' => ['en' => ['label' => 'World guide']],
+        ]));
+        $child = $links->save($this->admin, null, $this->navigationData($sidebar, [
+            'key' => 'world.guide.child', 'navigation_section_id' => $world->id, 'parent_id' => $guide->id,
+            'route_name' => 'news.index', 'translations' => ['en' => ['label' => 'World guide updates']],
+        ]));
+        $html = $this->get('/')->assertOk()->assertSeeInOrder(['World', 'Players online', 'World guide'])->getContent();
+        $this->assertIsString($html);
+        $this->assertSame(2, substr_count($html, '>World guide</a>'));
+
+        Livewire::test(ListNavigationSections::class)
+            ->mountAction('create')->setActionData([
+                'navigation_menu_id' => $right->id, 'sort_order' => 10, 'is_active' => true,
+                'labels' => ['en' => 'Getting started', 'pl' => 'Pierwsze kroki'],
+            ])->callMountedAction()->assertHasNoActionErrors();
+        $panel = $right->sections()->sole();
+        $links->save($this->admin, $guide, $this->navigationData($right, [
+            'key' => $guide->key, 'navigation_section_id' => $panel->id, 'route_name' => 'server.rules',
+            'translations' => ['en' => ['label' => 'World guide']],
+        ]));
+        $this->assertSame($panel->id, $child->refresh()->navigation_section_id);
+        $this->assertSame($right->id, $child->navigation_menu_id);
+        $html = $this->get('/')->assertOk()
+            ->assertSeeInOrder(['Server Rules', 'Getting started', 'World guide', 'World guide updates'])
+            ->getContent();
+        $this->assertIsString($html);
+        $this->assertSame(2, substr_count($html, '>Getting started</h2>'));
+        $this->get('/pl')->assertOk()->assertSee('Pierwsze kroki');
+
+        $links->save($this->admin, null, $this->navigationData($right, [
+            'key' => 'getting-started.account', 'navigation_section_id' => $panel->id,
+            'route_name' => 'account.dashboard', 'translations' => ['en' => ['label' => 'Player dashboard']],
+        ]));
+        $this->get('/')->assertOk()->assertDontSee('Player dashboard');
+
+        Livewire::test(PreviewNavigation::class)->assertSee('Getting started')
+            ->set('locale', 'pl')->assertSee('Pierwsze kroki')->assertDontSee('Player dashboard')
+            ->set('audience', 'authenticated')->assertSee('Player dashboard');
+
+        Livewire::test(ListNavigationSections::class)->mountTableAction('edit', $panel)
+            ->setActionData(['is_active' => false])->callMountedAction()->assertHasNoActionErrors();
+        $this->get('/')->assertOk()->assertDontSee('Getting started')->assertDontSee('World guide');
+    }
+
+    public function test_migration_preserves_custom_entries_and_respects_hidden_equivalent_defaults(): void
+    {
+        $migration = require database_path('migrations/2026_11_28_000001_add_navigation_sections.php');
+        $migration->down();
+        $sidebar = NavigationMenu::query()->where('key', 'sidebar')->sole();
+        $legacy = $sidebar->items()->create([
+            'key' => 'legacy.hidden-news', 'route_name' => 'news.index', 'link_type' => NavigationLinkType::SystemRoute,
+            'audience' => NavigationAudience::Everyone, 'sort_order' => 25, 'is_active' => false,
+        ]);
+        $legacy->translations()->create(['locale' => 'pl', 'label' => 'Moje wiadomości']);
+        $migration->up();
+
+        $legacy->refresh();
+        $this->assertSame(25, $legacy->sort_order);
+        $this->assertFalse($legacy->is_active);
+        $this->assertSame('Links', $legacy->section?->labels['en']);
+        $this->assertSame('Moje wiadomości', $legacy->translations()->sole()->label);
+        $this->assertSame($legacy->id, $sidebar->items()->where('route_name', 'news.index')->sole()->id);
+        $this->assertNotNull($sidebar->items()->where('route_name', 'changelog.index')->sole()->navigation_section_id);
+        $this->assertSame(['Content', 'World', 'Links'], NavigationSection::query()->orderBy('sort_order')->get()
+            ->map(fn (NavigationSection $section): string => $section->labels['en'])->all());
     }
 
     public function test_announcement_editor_enforces_publish_permission_and_time_window(): void

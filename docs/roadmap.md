@@ -335,18 +335,12 @@ See [Downloads and versioned releases](downloads.md) for the CMS workflow, API a
 CMS Pages, News and Changelog support inserting and editing tables in the Body editor, with sanitized HTML and
 themed horizontal scrolling in previews and on the public portal. See [content editing](content.md#html-source-policy).
 
-### 10.4 — Public Navigation Builder & Sidebar Panels (planned)
+### 10.4 — Public Navigation Builder & Sidebar Panels (implemented)
 
-- Make the existing public menu sections and default links available in the admin editor. Adding a link preserves
-  the rest of its region. Admins can move or hide individual default links without rebuilding the menu.
-- Let admins create links inside named sections such as **Content**, **World** and **Library**, and manage the
-  order of sections and links.
-- Make placement explicit: **Topbar**, **Left sidebar**, **Right sidebar** and **Footer**. The current editor only
-  exposes topbar, left-sidebar and footer regions.
-- Introduce sidebar panels as titled containers with ordered links. Allow custom right-sidebar panels below the
-  built-in **Account** and **Server** panels. Preserve both panels' behavior and authorization rules.
-- Reuse localized labels, audience rules, safe link targets, cache invalidation and audit. Provide placement
-  previews and responsive, collapsible mobile navigation from the same menu configuration as desktop.
+The navigation editor manages **Topbar**, **Left sidebar**, **Right sidebar** and **Footer**, including default links,
+localized sections and custom panels beneath **Account** and **Server**. Adding a link preserves the rest of the region.
+The saved configuration drives the placement preview and both desktop and mobile navigation. See
+[public navigation](content.md#public-navigation).
 
 ### 10.5 — Public Image Gallery & Sidebar Preview (planned)
 

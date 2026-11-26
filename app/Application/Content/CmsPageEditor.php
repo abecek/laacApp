@@ -44,13 +44,18 @@ final readonly class CmsPageEditor
      */
     public function save(AdminUser $actor, ?ContentEntry $page, array $data): ContentEntry
     {
+        $previousSlugs = $page?->translations()->pluck('slug', 'locale')->sortKeys()->all();
         $savedPage = $this->entries->savePage(
             $actor,
             $page,
             [...$data, 'type' => 'page', 'category_id' => null],
         );
         $this->navigationCache->clear();
-        $this->refreshDownloadsSitemap($savedPage);
+        if ($savedPage->system_key === 'downloads'
+            || ($previousSlugs !== null
+                && $previousSlugs !== $savedPage->translations->pluck('slug', 'locale')->sortKeys()->all())) {
+            $this->refreshSitemap();
+        }
 
         return $savedPage;
     }
@@ -67,13 +72,9 @@ final readonly class CmsPageEditor
         $this->navigationCache->clear();
     }
 
-    /** Refresh an existing sitemap when an editor changes the permanent downloads page. */
-    private function refreshDownloadsSitemap(ContentEntry $page): void
+    /** Refresh an existing sitemap after changes to CMS page URLs. */
+    private function refreshSitemap(): void
     {
-        if ($page->system_key !== 'downloads') {
-            return;
-        }
-
         $configuration = app(SitemapConfiguration::class);
         if ($configuration->enabled() && is_file($configuration->outputPath())) {
             try {

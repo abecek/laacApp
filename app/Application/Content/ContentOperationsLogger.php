@@ -7,6 +7,7 @@ namespace App\Application\Content;
 use App\Application\Content\Data\SitemapGenerationResultData;
 use App\Application\Content\Events\ContentEntryPublished;
 use App\Application\Logging\Abstracts\DomainActivityLogger;
+use Illuminate\Database\QueryException;
 use Throwable;
 
 /** @SuppressWarnings("PHPMD.TooManyPublicMethods") */
@@ -18,6 +19,17 @@ class ContentOperationsLogger extends DomainActivityLogger
         $this->error('content_editor.payload_nesting_rejected', [
             'requestRoute' => $requestRoute,
             'maxDepth' => $maxDepth,
+        ]);
+    }
+
+    /** Log a failed CMS write without recording the query or editor content. */
+    public function cmsPageSaveFailed(?int $contentEntryId, QueryException $exception): void
+    {
+        $this->error('content_editor.cms_page_save_failed', [
+            'contentEntryId' => $contentEntryId,
+            'connection' => $exception->getConnectionName(),
+            'exceptionClass' => $exception::class,
+            'sqlState' => $exception->getCode(),
         ]);
     }
 

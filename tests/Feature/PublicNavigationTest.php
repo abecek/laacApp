@@ -36,12 +36,16 @@ class PublicNavigationTest extends TestCase
         $this->withoutVite();
     }
 
-    public function test_default_topbar_has_no_community_placeholder_on_desktop_or_mobile(): void
+    public function test_default_navigation_has_no_placeholder_links_or_empty_library_section(): void
     {
         $response = $this->get(route('home'))->assertOk();
         $xpath = $this->mobileMenuXPath($response->getContent() ?: '');
 
         $this->assertSame(0.0, $xpath->evaluate('count(//nav//a[@href="#" and normalize-space(.)="Community"])'));
+        $this->assertSame(0.0, $xpath->evaluate('count(//h3[normalize-space(.)="Library"])'));
+        foreach (['Server Info', 'Spells', 'Creatures', 'FAQ'] as $label) {
+            $this->assertSame(0.0, $xpath->evaluate('count(//a[@href="#" and normalize-space(.)="'.$label.'"])'));
+        }
     }
 
     public function test_downloads_sidebar_and_default_menu_follow_page_visibility(): void

@@ -95,10 +95,12 @@ final readonly class ContentEntryEditor
         $this->assertTypeStaysStable($entry, $type);
         $this->assertPublicationState($status, $publishedAt);
         $this->assertCategoryMatches($validated['category_id'] ?? null, $type);
-        $this->assertCompleteTranslations($validated['translations']);
         $this->assertBaseTranslation($validated['base_locale'], $validated['translations']);
+        $this->assertCompleteTranslations($validated['translations']);
         $this->assertUniqueSlugs($validated['translations'], $routeScope, $entry);
-        $this->assertPublishedSlugsStayStable($entry, $validated['translations']);
+        if ($scope !== ContentEditorScope::Pages) {
+            $this->assertPublishedSlugsStayStable($entry, $validated['translations']);
+        }
 
         /** @var ContentEntry $saved */
         $saved = $this->database->connection('app')->transaction(function () use (
@@ -278,14 +280,36 @@ final readonly class ContentEntryEditor
          * } $validated */
         $validated = $this->validator->make($data, $rules)->validate();
 
-        if ($isDownloadsPage) {
-            foreach ($validated['translations'] as $locale => $translation) {
-                $title = $this->nullableString($translation['title'] ?? null);
-                $validated['translations'][$locale]['slug'] = $title === null ? null : DownloadsPage::KEY;
-            }
+        if ($scope === ContentEditorScope::Pages) {
+            $validated['translations'] = $this->resolvePageSlugs(
+                $validated['translations'],
+                $validated['base_locale'],
+                $isDownloadsPage,
+            );
         }
 
         return $validated;
+    }
+
+    /**
+     * Use the base slug for a titled CMS translation whose editor left the slug blank.
+     *
+     * @param  array<string, array<string, mixed>>  $translations
+     * @return array<string, array<string, mixed>>
+     */
+    private function resolvePageSlugs(array $translations, string $baseLocale, bool $isDownloadsPage): array
+    {
+        $baseSlug = $this->nullableString($translations[$baseLocale]['slug'] ?? null);
+        foreach ($translations as $locale => $translation) {
+            $hasTitle = $this->nullableString($translation['title'] ?? null) !== null;
+            if ($isDownloadsPage) {
+                $translations[$locale]['slug'] = $hasTitle ? DownloadsPage::KEY : null;
+            } elseif ($locale !== $baseLocale && $hasTitle && $this->nullableString($translation['slug'] ?? null) === null) {
+                $translations[$locale]['slug'] = $baseSlug;
+            }
+        }
+
+        return $translations;
     }
 
     /** Keep the fixed Downloads route separate from ordinary CMS page routes. */
@@ -346,8 +370,9 @@ final readonly class ContentEntryEditor
             $hasSlug = $this->nullableString($translation['slug'] ?? null) !== null;
 
             if ($hasTitle !== $hasSlug) {
+                $field = $hasTitle ? 'slug' : 'title';
                 throw ValidationException::withMessages([
-                    "translations.{$locale}.title" => 'A translation requires both a title and slug.',
+                    "translations.{$locale}.{$field}" => 'A translation requires both a title and slug.',
                 ]);
             }
         }
@@ -359,8 +384,9 @@ final readonly class ContentEntryEditor
         $translation = $translations[$baseLocale] ?? [];
 
         if (! $this->translationHasIdentity($translation)) {
+            $field = $this->nullableString($translation['title'] ?? null) === null ? 'title' : 'slug';
             throw ValidationException::withMessages([
-                "translations.{$baseLocale}.title" => 'The base locale requires a title and slug.',
+                "translations.{$baseLocale}.{$field}" => 'The base locale requires a title and slug.',
             ]);
         }
     }

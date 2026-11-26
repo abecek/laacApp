@@ -84,8 +84,8 @@ must use `scheduled`; a scheduled entry still requires an explicit publication t
 Admin write actions validate transitions through `ContentPublicationPolicy`. Public queries use the shared
 `effectivelyPublished` persistence scope. Creating a non-draft entry, changing publication status, or changing
 `published_at` requires the separate `content.publish` permission. Ordinary copy edits may still be saved through
-`content.update` without changing publication timing. Once an entry is effectively public, its localized slugs stay
-locked until a future slug history and redirect mechanism is implemented.
+`content.update` without changing publication timing. Once News or Changelog entries are effectively public, their
+localized slugs stay locked until a slug history and redirect mechanism exists.
 
 ### Scheduled Publication Normalization
 
@@ -282,7 +282,7 @@ Filament exposes these permission-protected areas under the stable configured ad
 - **Content Categories** manages localized categories scoped permanently to News or Changelog;
 - **CMS Pages** manages category-free pages with their own list and form while reusing publication, rich text,
   managed-media, preview, localization, SEO, and audit infrastructure;
-- **Navigation** manages localized topbar, sidebar, and footer items;
+- **Navigation** manages localized links, sections and panels for the public portal;
 - **Announcements** manages localized global plain-text banners and their visibility windows;
 - **Media Library** uploads, previews, organizes into reusable albums, renames, retires, and restores editorial images;
 - **Media Albums** creates, renames, counts, and removes internal asset groupings without deleting their images;
@@ -306,20 +306,20 @@ CMS Pages use `/pages/{slug}` for the default locale and `/{locale}/pages/{slug}
 keeps system routes unambiguous. Pages have no category or excerpt. If their SEO description is empty, a bounded
 plain-text description is derived from sanitized Body content. Draft and future pages fail closed with `404`; locale
 fallback, canonical URLs, real `hreflang` alternatives, SEO Catalog entries, and sitemap inclusion follow the same
-rules as other localized content. Effectively published slugs remain locked until redirect history is implemented.
-
-Navigation has stable seeded regions (`topbar`, `sidebar`, and `footer`) and stable technical keys for items. It
-supports one child level, ordering,
-everyone/guest/authenticated audiences, system routes from `config/navigation.php`, CMS Page references by ID, and
-HTTP(S) external URLs. Public read models are cached per locale and audience. Editing/reordering navigation or changing
-a CMS Page invalidates that cache; due scheduled Page publication does so through the publication event listener.
-External new-tab links always render with `noopener noreferrer`. Empty regions retain the theme's fallback navigation.
+rules as other localized content. Editors can change published CMS Page slugs. The base slug is required. Clearing a
+translation's slug uses the base slug on save. CMS Page navigation links follow the saved slug and the existing
+sitemap is regenerated after a slug change when sitemap generation is enabled. Previous slugs have no redirect history.
+The CMS Page editor shows a notification when validation blocks a save and opens the affected language tab for a
+localized field error. Database write errors keep the form open and log `content_editor.cms_page_save_failed`
+without recording the query or form content.
 
 Announcements contain localized plain-text title/message/link labels, an `info`, `success`, `warning`, or `danger`
 tone, an optional HTTP(S) URL, and optional start/end timestamps. Visibility is evaluated on every request rather than
 by the scheduler. A dismissible banner can be closed for the current page view.
 
 An empty optional locale tab does not create a translation. A started translation must contain both title and slug.
+In CMS Pages, an optional translation with a title and an empty slug uses the base language slug at save time.
+The same slug can appear in multiple locales. Each locale reserves a slug for a single page.
 Entry/category type cannot be changed after creation. Preview links are temporary signed admin URLs, require
 `content.view` for News/Changelog or `content.pages.view` for CMS Pages, follow the translation tab currently selected
 in the editor, render the real public theme, and always send both HTML and HTTP `noindex, nofollow` directives. The rich
@@ -328,6 +328,28 @@ Its source action is available independently in every locale tab and always edit
 
 CMS Pages have their own `content.pages.view/create/update/publish/delete` permission family. General
 `content.*` permissions continue to protect News, Changelog, and categories and do not grant CMS Page access.
+
+## Public Navigation
+
+Open **Content → Navigation** and choose **Topbar**, **Left sidebar**, **Right sidebar**, or **Footer**. **Add link**
+opens the editor for the selected region. Sidebar links belong to a section or a panel. Open **Content → Navigation
+sections** to add a translated title, set its order, hide it, or remove an empty section or panel. The built-in **Account** and
+**Server** panels appear above custom right-sidebar panels. The default left sections are **Content** and **World**.
+Create other sections when there are pages to link to.
+
+Edit an existing link to change its label, placement, order, or visibility. To drag links into a new order, select a
+placement in the **Reorder within** filter and use the reorder control. Links can have one level of children.
+Moving a parent moves its children. Move or remove children before deleting their parent. Empty or hidden sections
+and panels are omitted from the portal. Hiding the last link in a region leaves the region empty.
+
+Links can target allowlisted system routes, CMS Pages, or external HTTP(S) URLs. The selected audience, CMS
+publication state and module flags control visibility. Account routes remain available to signed-in players only.
+External new-tab links use `noopener noreferrer`. **Preview navigation** shows the saved placements and labels for
+the chosen language and audience. Desktop and mobile use the same configuration.
+
+The editor uses `navigation.view` for reading and `navigation.update` for changes. Link changes, reordering and
+section create/update/delete events go to the admin audit. Public navigation is cached by language and audience.
+Edits invalidate that cache, as do CMS Page changes and scheduled Page publication through the publication event.
 
 ## SEO Registry
 

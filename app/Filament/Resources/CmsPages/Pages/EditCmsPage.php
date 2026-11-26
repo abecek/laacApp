@@ -9,10 +9,8 @@ use App\Application\Localization\PublicLocaleRegistry;
 use App\Filament\Forms\Components\RichEditor\Actions\EditContentImageAction;
 use App\Filament\Forms\Components\RichEditor\Actions\EditHtmlSourceAction;
 use App\Filament\Resources\CmsPages\CmsPageResource;
-use App\Models\AdminUser;
 use App\Models\Content\ContentEntry;
 use Filament\Actions\Action;
-use Filament\Facades\Filament;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\URL;
@@ -21,9 +19,9 @@ use Throwable;
 /** @SuppressWarnings("PHPMD.StaticAccess") */
 class EditCmsPage extends EditRecord
 {
-    protected static string $resource = CmsPageResource::class;
+    use SavesCmsPages;
 
-    public string $contentLocale = 'en';
+    protected static string $resource = CmsPageResource::class;
 
     public function mount(int|string $record): void
     {
@@ -71,9 +69,7 @@ class EditCmsPage extends EditRecord
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         assert($record instanceof ContentEntry);
-        $actor = Filament::auth()->user();
-        abort_unless($actor instanceof AdminUser, 403);
 
-        return app(CmsPageEditor::class)->save($actor, $record, $data);
+        return $this->saveCmsPage($record, $data);
     }
 }

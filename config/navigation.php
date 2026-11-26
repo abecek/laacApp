@@ -22,5 +22,10 @@ return [
         'account.dashboard',
         'account.support.index',
     ],
-    'menus' => ['topbar' => 'Top bar', 'sidebar' => 'Sidebar', 'footer' => 'Footer'],
+    'menus' => [
+        'topbar' => 'Topbar',
+        'sidebar' => 'Left sidebar',
+        'right_sidebar' => 'Right sidebar',
+        'footer' => 'Footer',
+    ],
 ];

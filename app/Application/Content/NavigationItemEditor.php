@@ -15,7 +15,9 @@ use App\Domain\Content\NavigationLinkType;
 use App\Models\AdminUser;
 use App\Models\Content\ContentEntry;
 use App\Models\Content\NavigationItem;
+use App\Models\Content\NavigationMenu;
 use Illuminate\Contracts\Validation\Factory;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -37,18 +39,34 @@ final readonly class NavigationItemEditor
     public function save(AdminUser $actor, ?NavigationItem $item, array $data): NavigationItem
     {
         abort_unless($this->permissions->can($actor, AdminPermissionKey::NavigationUpdate), 403);
-        $validated = $this->validate($data, $item);
-        $this->assertLabelExists($validated['translations']);
-        $type = NavigationLinkType::from($validated['link_type']);
-        $this->assertTarget($type, $validated);
-        $this->assertParent($validated, $item);
-        $item = $this->persistItem($item, $validated, $type);
-        $locales = $this->syncTranslations($item, $validated['translations']);
-        $item->touch();
-        $this->recordSave($actor, $item, $validated, $type, $locales);
-        $this->cache->clear();
 
-        return $item->fresh(['translations', 'menu', 'page.translations']) ?? $item;
+        return DB::connection('app')->transaction(function () use ($actor, $item, $data): NavigationItem {
+            NavigationMenu::lockForEditing();
+            $item = $item === null ? null : NavigationItem::query()->findOrFail($item->id);
+            $validated = $this->validate($data, $item);
+            $validated['navigation_section_id'] ??= null;
+            $validated['parent_id'] ??= null;
+            $this->assertLabelExists($validated['translations']);
+            $type = NavigationLinkType::from($validated['link_type']);
+            $this->assertTarget($type, $validated);
+            $this->assertSection($validated);
+            $this->assertParent($validated, $item);
+            $before = $item?->only([
+                'navigation_menu_id', 'navigation_section_id', 'parent_id', 'sort_order', 'is_active',
+            ]);
+            $item = $this->persistItem($item, $validated, $type);
+            if ($item->wasChanged(['navigation_menu_id', 'navigation_section_id'])) {
+                NavigationItem::query()->where('parent_id', $item->id)->update($item->only([
+                    'navigation_menu_id', 'navigation_section_id',
+                ]));
+            }
+            $locales = $this->syncTranslations($item, $validated['translations']);
+            $item->touch();
+            $this->recordSave($actor, $item, $validated, $type, $locales, $before);
+            DB::connection('app')->afterCommit($this->cache->clear(...));
+
+            return $item->load(['translations', 'menu', 'section', 'page.translations']);
+        });
     }
 
     /**
@@ -66,6 +84,7 @@ final readonly class NavigationItemEditor
                 Rule::unique('app.navigation_items', 'key')->ignore($item?->getKey()),
             ],
             'navigation_menu_id' => ['required', 'integer', 'exists:app.navigation_menus,id'],
+            'navigation_section_id' => ['nullable', 'integer', 'exists:app.navigation_sections,id'],
             'parent_id' => ['nullable', 'integer', 'exists:app.navigation_items,id'],
             'link_type' => ['required', Rule::enum(NavigationLinkType::class)],
             'content_entry_id' => ['nullable', 'integer'],
@@ -74,10 +93,11 @@ final readonly class NavigationItemEditor
             'audience' => ['required', Rule::enum(NavigationAudience::class)],
             'open_in_new_tab' => ['boolean'],
             'is_active' => ['boolean'],
-            'sort_order' => ['required', 'integer', 'min:0'],
-            'translations' => ['required', 'array'],
+            'sort_order' => ['required', 'integer', 'between:0,2147483647'],
+            'translations' => ['required', 'array:'.implode(',', $this->locales->codes())],
         ];
         foreach ($this->locales->codes() as $locale) {
+            $rules["translations.$locale"] = ['nullable', 'array:label'];
             $rules["translations.$locale.label"] = ['nullable', 'string', 'max:255'];
         }
 
@@ -88,7 +108,7 @@ final readonly class NavigationItemEditor
     private function assertLabelExists(array $translations): void
     {
         if (! collect($translations)->contains(
-            fn (array $translation): bool => filled($translation['label'] ?? null),
+            fn (?array $translation): bool => filled($translation['label'] ?? null),
         )) {
             throw ValidationException::withMessages([
                 'translations' => 'At least one localized label is required.',
@@ -132,7 +152,7 @@ final readonly class NavigationItemEditor
             $item->translations()->updateOrCreate(['locale' => $locale], ['label' => $label]);
         }
 
-        $item->translations()->whereNotIn('locale', $locales)->delete();
+        $item->translations()->whereIn('locale', $this->locales->codes())->whereNotIn('locale', $locales)->delete();
 
         return $locales;
     }
@@ -147,6 +167,7 @@ final readonly class NavigationItemEditor
         array $validated,
         NavigationLinkType $type,
         array $locales,
+        ?array $before,
     ): void {
         $this->activity->record(
             $actor,
@@ -159,6 +180,10 @@ final readonly class NavigationItemEditor
                 'link_type' => $type->value,
                 'audience' => $validated['audience'],
                 'locales' => $locales,
+                'previous_placement' => $before,
+                'placement' => $item->only([
+                    'navigation_menu_id', 'navigation_section_id', 'parent_id', 'sort_order', 'is_active',
+                ]),
             ],
         );
     }
@@ -166,23 +191,51 @@ final readonly class NavigationItemEditor
     public function delete(AdminUser $actor, NavigationItem $item): void
     {
         abort_unless($this->permissions->can($actor, AdminPermissionKey::NavigationUpdate), 403);
-        $id = $item->getKey();
-        $item->delete();
-        $this->cache->clear();
-        $this->activity->record($actor, AdminUserActivityType::NavigationItemDeleted, 'navigation_item', $id);
+        DB::connection('app')->transaction(function () use ($actor, $item): void {
+            NavigationMenu::lockForEditing();
+            if (NavigationItem::query()->where('parent_id', $item->id)->exists()) {
+                throw ValidationException::withMessages(['item' => 'Move or remove its child links first.']);
+            }
+            NavigationItem::query()->findOrFail($item->id)->delete();
+            $this->activity->record($actor, AdminUserActivityType::NavigationItemDeleted, 'navigation_item', $item->id);
+            DB::connection('app')->afterCommit($this->cache->clear(...));
+        });
     }
 
-    /** Record and invalidate the ordering written by Filament's bulk reorder operation. */
-    public function recordReorder(AdminUser $actor): void
+    /** Reorder exactly one set of sibling links in the selected placement. */
+    public function reorder(AdminUser $actor, string $scope, array $order): void
     {
         abort_unless($this->permissions->can($actor, AdminPermissionKey::NavigationUpdate), 403);
-        $this->cache->clear();
-        $this->activity->record(
-            $actor,
-            AdminUserActivityType::NavigationItemsReordered,
-            'navigation_menu',
-            context: ['changed_fields' => ['sort_order']],
-        );
+        $this->validator->make(['order' => $order], [
+            'order' => ['required', 'array', 'list'], 'order.*' => ['required', 'integer', 'min:1', 'distinct'],
+        ])->validate();
+        if (preg_match('/^(\d+):(\d+):(\d+)$/D', $scope, $matches) !== 1) {
+            throw ValidationException::withMessages(['order' => 'Select a placement before reordering.']);
+        }
+        [$menuId, $sectionId, $parentId] = array_map(intval(...), array_slice($matches, 1));
+        $ids = array_map(intval(...), $order);
+        DB::connection('app')->transaction(function () use ($actor, $ids, $menuId, $sectionId, $parentId): void {
+            NavigationMenu::lockForEditing();
+            $siblings = NavigationItem::query()
+                ->where('navigation_menu_id', $menuId)
+                ->where('navigation_section_id', $sectionId ?: null)
+                ->where('parent_id', $parentId ?: null)
+                ->pluck('id')->all();
+            if (count($siblings) !== count($ids) || array_diff($siblings, $ids) !== []) {
+                throw ValidationException::withMessages(['order' => 'Reorder all links in one placement.']);
+            }
+            foreach ($ids as $index => $id) {
+                NavigationItem::query()->whereKey($id)->update(['sort_order' => $index + 1]);
+            }
+            $this->activity->record(
+                $actor,
+                AdminUserActivityType::NavigationItemsReordered,
+                'navigation_menu',
+                $menuId,
+                ['section_id' => $sectionId ?: null, 'parent_id' => $parentId ?: null, 'link_ids' => $ids],
+            );
+            DB::connection('app')->afterCommit($this->cache->clear(...));
+        });
     }
 
     /** @param array<string,mixed> $data */
@@ -206,6 +259,22 @@ final readonly class NavigationItemEditor
     }
 
     /** @param array<string, mixed> $data */
+    private function assertSection(array $data): void
+    {
+        $menu = NavigationMenu::query()->findOrFail($data['navigation_menu_id']);
+        $sectionId = $data['navigation_section_id'];
+        if ($menu->supportsSections()) {
+            if ($sectionId === null || ! $menu->sections()->whereKey($sectionId)->exists()) {
+                throw ValidationException::withMessages([
+                    'navigation_section_id' => 'Choose a section in this region.',
+                ]);
+            }
+        } elseif ($sectionId !== null) {
+            throw ValidationException::withMessages(['navigation_section_id' => 'This region has no sections.']);
+        }
+    }
+
+    /** @param array<string, mixed> $data */
     private function assertParent(array $data, ?NavigationItem $item): void
     {
         $parentId = $data['parent_id'] ?? null;
@@ -213,19 +282,23 @@ final readonly class NavigationItemEditor
             return;
         }
 
-        if ($item instanceof NavigationItem && $parentId === $item->getKey()) {
-            throw ValidationException::withMessages(['parent_id' => 'An item cannot be its own parent.']);
+        if ($item !== null && ((int) $parentId === $item->id
+            || NavigationItem::query()->where('parent_id', $item->id)->exists())) {
+            throw ValidationException::withMessages([
+                'parent_id' => 'An item with child links must stay at the top level.',
+            ]);
         }
 
         $validParent = NavigationItem::query()
             ->whereKey($parentId)
             ->where('navigation_menu_id', $data['navigation_menu_id'])
+            ->where('navigation_section_id', $data['navigation_section_id'])
             ->whereNull('parent_id')
             ->exists();
 
         if (! $validParent) {
             throw ValidationException::withMessages([
-                'parent_id' => 'The parent must be a top-level item in the same menu.',
+                'parent_id' => 'The parent must be a top-level item in the same placement.',
             ]);
         }
     }

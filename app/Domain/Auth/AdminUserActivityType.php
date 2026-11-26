@@ -74,6 +74,9 @@ enum AdminUserActivityType: string
     case NavigationItemUpdated = 'navigation_item.updated';
     case NavigationItemDeleted = 'navigation_item.deleted';
     case NavigationItemsReordered = 'navigation_items.reordered';
+    case NavigationSectionCreated = 'navigation_section.created';
+    case NavigationSectionUpdated = 'navigation_section.updated';
+    case NavigationSectionDeleted = 'navigation_section.deleted';
     case AnnouncementCreated = 'announcement.created';
     case AnnouncementUpdated = 'announcement.updated';
     case AnnouncementActivated = 'announcement.activated';

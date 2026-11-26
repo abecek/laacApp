@@ -7,6 +7,7 @@
 @source '../../../../resources/views/filament/pages/**/*';
 @source '../../../../resources/views/filament/resources/**/*';
 @source '../../../../resources/views/filament/forms/**/*';
+@source '../../../../resources/views/filament/navigation/**/*';
 @source '../../../../resources/views/livewire/admin/**/*';
 
 @theme {

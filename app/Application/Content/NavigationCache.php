@@ -38,6 +38,6 @@ final readonly class NavigationCache
     /** Module variants must all be invalidated when an administrator edits a shared menu. */
     private function baseKey(string $locale, bool $authenticated): string
     {
-        return "public-navigation:$locale:".($authenticated ? 'authenticated' : 'guest');
+        return "public-navigation-v2:$locale:".($authenticated ? 'authenticated' : 'guest');
     }
 }

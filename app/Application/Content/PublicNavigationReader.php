@@ -9,11 +9,11 @@ use App\Application\Localization\PublicLocaleRegistry;
 use App\Application\Localization\PublicLocalizedUrlGenerator;
 use App\Domain\Content\NavigationAudience;
 use App\Domain\Content\NavigationLinkType;
-use App\Models\Content\ContentEntry;
 use App\Models\Content\ContentEntryTranslation;
 use App\Models\Content\NavigationItem;
 use App\Models\Content\NavigationItemTranslation;
 use App\Models\Content\NavigationMenu;
+use App\Models\Content\NavigationSection;
 use Illuminate\Contracts\Cache\Repository;
 
 final readonly class PublicNavigationReader
@@ -25,10 +25,10 @@ final readonly class PublicNavigationReader
         private PublicLocalizedUrlGenerator $urls,
     ) {}
 
-    /** @return array<string,list<array<string,mixed>>> */
-    public function menus(bool $authenticated): array
+    /** @return array<string, array{links: list<array<string,mixed>>, sections: list<array<string,mixed>>}> */
+    public function menus(bool $authenticated, ?string $locale = null): array
     {
-        $locale = $this->activeLocale();
+        $locale ??= $this->activeLocale();
         $downloadsVisible = app(DownloadsPage::class)->isVisible();
 
         return $this->cache->remember(
@@ -38,12 +38,18 @@ final readonly class PublicNavigationReader
         );
     }
 
-    /** @return array<string,list<array<string,mixed>>> */
+    /** @return array<string, array{links: list<array<string,mixed>>, sections: list<array<string,mixed>>}> */
     private function read(string $locale, bool $authenticated, bool $downloadsVisible): array
     {
         $menus = [];
         $navigationMenus = NavigationMenu::query()
-            ->with(['items.translations', 'items.page.translations'])
+            ->with([
+                'sections' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order')->orderBy('id'),
+                'items' => fn ($query) => $query->orderBy('sort_order')->orderBy('id'),
+                'items.translations',
+                'items.page' => fn ($query) => $query->effectivelyPublished(),
+                'items.page.translations',
+            ])
             ->orderBy('id')
             ->get();
 
@@ -52,23 +58,29 @@ final readonly class PublicNavigationReader
                 fn (NavigationItem $item): bool => $this->visible($item, $authenticated, $downloadsVisible)
             );
             $roots = [];
-            foreach ($visible->whereNull('parent_id')->sortBy('sort_order') as $item) {
+            $children = $visible->whereNotNull('parent_id')->groupBy('parent_id');
+            foreach ($visible->whereNull('parent_id') as $item) {
                 $mapped = $this->map($item, $locale);
                 if ($mapped === null) {
                     continue;
                 }
 
-                $mapped['children'] = $visible
-                    ->where('parent_id', $item->getKey())
-                    ->sortBy('sort_order')
+                $mapped['children'] = ($children->get($item->id) ?? collect())
+                    ->where('navigation_section_id', $item->navigation_section_id)
                     ->map(fn (NavigationItem $child): ?array => $this->map($child, $locale))
                     ->filter()
                     ->values()
                     ->all();
-                $roots[] = $mapped;
+                $roots[$item->navigation_section_id ?? 0][] = $mapped;
             }
 
-            $menus[$menu->key] = $roots;
+            $sections = $menu->sections->filter(fn (NavigationSection $section): bool => isset($roots[$section->id]))
+                ->map(fn (NavigationSection $section): array => [
+                    'label' => $section->labels[$locale] ?? $section->labels[$this->locales->fallback()]
+                        ?? array_values($section->labels)[0] ?? '',
+                    'links' => $roots[$section->id],
+                ])->values()->all();
+            $menus[$menu->key] = ['links' => $roots[0] ?? [], 'sections' => $sections];
         }
 
         return $menus;
@@ -88,31 +100,29 @@ final readonly class PublicNavigationReader
             return false;
         }
 
-        if (! $this->routeEnabled($item, $downloadsVisible)) {
+        if (! $this->routeEnabled($item, $authenticated, $downloadsVisible)) {
             return false;
         }
 
-        return $item->link_type !== NavigationLinkType::CmsPage
-            || ContentEntry::query()->effectivelyPublished()->whereKey($item->content_entry_id)->exists();
+        return $item->link_type !== NavigationLinkType::CmsPage || $item->page !== null;
     }
 
     /** Keep administrator-managed system links consistent with module visibility flags. */
-    private function routeEnabled(NavigationItem $item, bool $downloadsVisible): bool
+    private function routeEnabled(NavigationItem $item, bool $authenticated, bool $downloadsVisible): bool
     {
-        if ($item->link_type === NavigationLinkType::SystemRoute && $item->route_name === 'downloads.index') {
-            return $downloadsVisible;
-        }
-
-        if ($item->link_type === NavigationLinkType::SystemRoute && $item->route_name === 'houses.index') {
-            return (bool) config('game-houses.enabled');
-        }
-        if ($item->link_type !== NavigationLinkType::SystemRoute
-            || ! str_starts_with($item->route_name ?? '', 'guilds.')) {
+        if ($item->link_type !== NavigationLinkType::SystemRoute) {
             return true;
         }
 
-        return (bool) config('game-guilds.enabled')
-            && ($item->route_name !== 'guilds.wars' || (bool) config('game-guilds.wars_enabled'));
+        return match ($item->route_name) {
+            'downloads.index' => $downloadsVisible,
+            'houses.index' => (bool) config('game-houses.enabled'),
+            'guilds.index' => (bool) config('game-guilds.enabled'),
+            'guilds.wars' => (bool) config('game-guilds.enabled') && (bool) config('game-guilds.wars_enabled'),
+            'account.dashboard', 'account.support.index' => $authenticated,
+            'login.show', 'register.show' => ! $authenticated,
+            default => true,
+        };
     }
 
     /** @return array<string,mixed>|null */
@@ -126,7 +136,9 @@ final readonly class PublicNavigationReader
         }
 
         $url = match ($item->link_type) {
-            NavigationLinkType::SystemRoute => $this->urls->route((string) $item->route_name),
+            NavigationLinkType::SystemRoute => in_array($item->route_name, config('navigation.system_routes', []), true)
+                ? $this->urls->route((string) $item->route_name, locale: $locale)
+                : null,
             NavigationLinkType::ExternalUrl => $item->external_url,
             NavigationLinkType::CmsPage => $this->pageUrl($item, $locale),
         };

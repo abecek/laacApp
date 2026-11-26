@@ -17,15 +17,19 @@
     <div class="theme-scrollbar absolute inset-x-0 top-full max-h-[calc(100dvh-7rem)] overflow-y-auto
         overscroll-contain border-b border-stone-700 bg-stone-950 p-3 pb-16 shadow-xl shadow-black/50">
         <div class="mx-auto max-w-2xl space-y-2">
-            <div data-mobile-topbar-links class="rounded border border-stone-800 p-1 font-medium text-stone-100">
-                @include('themes.main.partials.topbar-links', ['mobileMenuLinks' => true])
-            </div>
-            <details class="rounded border border-stone-800">
-                <summary class="min-h-11 px-3 py-2.5 font-semibold text-stone-200">{{ __('Navigation') }}</summary>
-                <div class="px-2 pb-2">
-                    @include($partialViews['leftSidebar'], ['inMobileMenu' => true])
+            @if ($publicNavigation['topbar']['links'] ?? [])
+                <div data-mobile-topbar-links class="rounded border border-stone-800 p-1 font-medium text-stone-100">
+                    @include('themes.main.partials.topbar-links', ['mobileMenuLinks' => true])
                 </div>
-            </details>
+            @endif
+            @if (($publicNavigation['sidebar']['links'] ?? []) || ($publicNavigation['sidebar']['sections'] ?? []))
+                <details class="rounded border border-stone-800">
+                    <summary class="min-h-11 px-3 py-2.5 font-semibold text-stone-200">{{ __('Navigation') }}</summary>
+                    <div class="px-2 pb-2">
+                        @include($partialViews['leftSidebar'], ['inMobileMenu' => true])
+                    </div>
+                </details>
+            @endif
             <details class="rounded border border-stone-800">
                 <summary class="min-h-11 px-3 py-2.5 font-semibold text-stone-200">
                     {{ __('Account and server') }}

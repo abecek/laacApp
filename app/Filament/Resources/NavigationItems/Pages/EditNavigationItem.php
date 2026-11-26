@@ -28,13 +28,7 @@ class EditNavigationItem extends EditRecord
         return [
             DeleteAction::make()
                 ->visible(fn (): bool => NavigationItemResource::canDelete($this->getRecord()))
-                ->using(function (NavigationItem $record): bool {
-                    $actor = Filament::auth()->user();
-                    abort_unless($actor instanceof AdminUser, 403);
-                    app(NavigationItemEditor::class)->delete($actor, $record);
-
-                    return true;
-                }),
+                ->using(NavigationItemResource::deleteFromPanel(...)),
         ];
     }
 

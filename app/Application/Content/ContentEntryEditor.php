@@ -6,6 +6,7 @@ namespace App\Application\Content;
 
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Admin\RecordAdminUserActivity;
+use App\Application\Downloads\DownloadsPage;
 use App\Application\Localization\PublicLocaleRegistry;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminUserActivityType;
@@ -79,8 +80,10 @@ final readonly class ContentEntryEditor
         ContentEditorScope $scope,
     ): ContentEntry {
         $this->authorizeSave($actor, $entry, $scope);
-        $validated = $this->validate($data, $scope);
+        $isDownloadsPage = $entry?->system_key === DownloadsPage::KEY;
+        $validated = $this->validate($data, $scope, $isDownloadsPage);
         $type = ContentType::from($validated['type']);
+        $routeScope = $this->getRouteScope($type, $isDownloadsPage);
         $status = ContentStatus::from($validated['status']);
         $publishedAt = $this->publishedAt($validated['published_at'] ?? null);
 
@@ -94,13 +97,14 @@ final readonly class ContentEntryEditor
         $this->assertCategoryMatches($validated['category_id'] ?? null, $type);
         $this->assertCompleteTranslations($validated['translations']);
         $this->assertBaseTranslation($validated['base_locale'], $validated['translations']);
-        $this->assertUniqueSlugs($validated['translations'], $type, $entry);
+        $this->assertUniqueSlugs($validated['translations'], $routeScope, $entry);
         $this->assertPublishedSlugsStayStable($entry, $validated['translations']);
 
         /** @var ContentEntry $saved */
         $saved = $this->database->connection('app')->transaction(function () use (
             $entry,
             $type,
+            $routeScope,
             $status,
             $publishedAt,
             $validated,
@@ -113,6 +117,9 @@ final readonly class ContentEntryEditor
                 'category_id' => $validated['category_id'] ?? null,
                 'published_at' => $publishedAt,
             ])->save();
+            if ($entry->system_key === 'downloads' && array_key_exists('download_library_enabled', $validated)) {
+                $entry->forceFill(['download_library_enabled' => $validated['download_library_enabled']])->save();
+            }
 
             $keptLocales = [];
 
@@ -124,7 +131,7 @@ final readonly class ContentEntryEditor
                 $keptLocales[] = $locale;
                 $translation = $entry->translations()->firstOrNew(['locale' => $locale]);
                 $translation->fill([
-                    'route_scope' => $type->value,
+                    'route_scope' => $routeScope,
                     'title' => trim($translationData['title']),
                     'slug' => trim($translationData['slug']),
                     'excerpt' => $this->nullableString($translationData['excerpt'] ?? null),
@@ -133,7 +140,8 @@ final readonly class ContentEntryEditor
                     'seo_title' => $this->nullableString($translationData['seo_title'] ?? null),
                     'meta_description' => $this->nullableString($translationData['meta_description'] ?? null),
                     'is_indexable' => (bool) ($translationData['is_indexable'] ?? false),
-                ])->save();
+                ]);
+                $translation->save();
             }
 
             $entry->translations()->whereNotIn('locale', $keptLocales)->delete();
@@ -149,6 +157,7 @@ final readonly class ContentEntryEditor
 
     public function delete(AdminUser $actor, ContentEntry $entry): void
     {
+        abort_if($entry->system_key !== null, 403);
         $this->assertPermission($actor, $entry->type === ContentType::Page
             ? AdminPermissionKey::ContentPagesDelete
             : AdminPermissionKey::ContentDelete);
@@ -233,9 +242,12 @@ final readonly class ContentEntryEditor
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array{type: string, status: string, base_locale: string, category_id?: int|null, published_at?: mixed, translations: array<string, array<string, mixed>>}
+     * @return array{
+     *     type: string, status: string, base_locale: string, category_id?: int|null, published_at?: mixed,
+     *     download_library_enabled?: bool, translations: array<string, array<string, mixed>>
+     * }
      */
-    private function validate(array $data, ContentEditorScope $scope): array
+    private function validate(array $data, ContentEditorScope $scope, bool $isDownloadsPage): array
     {
         $rules = [
             'type' => $scope === ContentEditorScope::Pages
@@ -246,6 +258,7 @@ final readonly class ContentEntryEditor
             'category_id' => ['nullable', 'integer'],
             'published_at' => ['nullable', 'date'],
             'translations' => ['required', 'array'],
+            'download_library_enabled' => ['sometimes', 'boolean'],
         ];
 
         foreach ($this->locales->codes() as $locale) {
@@ -259,10 +272,26 @@ final readonly class ContentEntryEditor
             $rules["{$prefix}.is_indexable"] = ['boolean'];
         }
 
-        /** @var array{type: string, status: string, base_locale: string, category_id?: int|null, published_at?: mixed, translations: array<string, array<string, mixed>>} $validated */
+        /** @var array{
+         *     type: string, status: string, base_locale: string, category_id?: int|null, published_at?: mixed,
+         *     download_library_enabled?: bool, translations: array<string, array<string, mixed>>
+         * } $validated */
         $validated = $this->validator->make($data, $rules)->validate();
 
+        if ($isDownloadsPage) {
+            foreach ($validated['translations'] as $locale => $translation) {
+                $title = $this->nullableString($translation['title'] ?? null);
+                $validated['translations'][$locale]['slug'] = $title === null ? null : DownloadsPage::KEY;
+            }
+        }
+
         return $validated;
+    }
+
+    /** Keep the fixed Downloads route separate from ordinary CMS page routes. */
+    private function getRouteScope(ContentType $type, bool $isDownloadsPage): string
+    {
+        return $isDownloadsPage ? DownloadsPage::KEY : $type->value;
     }
 
     private function publishedAt(mixed $value): ?CarbonImmutable
@@ -339,7 +368,7 @@ final readonly class ContentEntryEditor
     /**
      * @param  array<string, array<string, mixed>>  $translations
      */
-    private function assertUniqueSlugs(array $translations, ContentType $type, ?ContentEntry $entry): void
+    private function assertUniqueSlugs(array $translations, string $routeScope, ?ContentEntry $entry): void
     {
         foreach ($translations as $locale => $translationData) {
             if (! $this->translationHasIdentity($translationData)) {
@@ -348,7 +377,7 @@ final readonly class ContentEntryEditor
 
             $query = ContentEntryTranslation::query()
                 ->where('locale', $locale)
-                ->where('route_scope', $type->value)
+                ->where('route_scope', $routeScope)
                 ->where('slug', trim($translationData['slug']));
 
             if ($entry instanceof ContentEntry) {

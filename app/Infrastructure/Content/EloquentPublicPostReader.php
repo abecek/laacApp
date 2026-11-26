@@ -116,7 +116,8 @@ final readonly class EloquentPublicPostReader implements PublicPostReaderInterfa
         );
     }
 
-    private function mapPostDetail(ContentEntry $entry): PublicPostDetailData
+    /** Map a resolved CMS entry using the existing locale fallback. */
+    public function mapPostDetail(ContentEntry $entry): PublicPostDetailData
     {
         $post = $this->mapPost($entry);
 

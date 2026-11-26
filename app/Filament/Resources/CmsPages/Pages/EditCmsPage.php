@@ -11,7 +11,6 @@ use App\Filament\Forms\Components\RichEditor\Actions\EditHtmlSourceAction;
 use App\Filament\Resources\CmsPages\CmsPageResource;
 use App\Models\AdminUser;
 use App\Models\Content\ContentEntry;
-use App\Models\Content\ContentEntryTranslation;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\EditRecord;
@@ -59,19 +58,7 @@ class EditCmsPage extends EditRecord
     {
         $record = $this->getRecord();
         assert($record instanceof ContentEntry);
-        $record->loadMissing('translations');
-        $data['translations'] = $record->translations->mapWithKeys(
-            fn (ContentEntryTranslation $translation): array => [
-                $translation->locale => [
-                    'title' => $translation->title,
-                    'slug' => $translation->slug,
-                    'body' => $translation->body,
-                    'seo_title' => $translation->seo_title,
-                    'meta_description' => $translation->meta_description,
-                    'is_indexable' => $translation->is_indexable,
-                ],
-            ]
-        )->all();
+        $data['translations'] = app(CmsPageEditor::class)->getFormTranslations($record);
 
         return $data;
     }

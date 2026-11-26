@@ -294,6 +294,8 @@ Album browsing follows `content.media.view`; album CRUD, asset membership editin
 `content.media.update`. An administrator with upload permission may assign existing albums while creating an asset.
 The Media Library has no `/gallery` route, public browsing catalog or public-user upload flow.
 
+The permanent [Downloads page](downloads.md) uses a fixed public path and a movable library block in the CMS editor.
+
 CMS Pages use `/pages/{slug}` for the default locale and `/{locale}/pages/{slug}` otherwise. This explicit prefix
 keeps system routes unambiguous. Pages have no category or excerpt. If their SEO description is empty, a bounded
 plain-text description is derived from sanitized Body content. Draft and future pages fail closed with `404`; locale
@@ -337,7 +339,7 @@ public.server-rules
 The seeder is idempotent. It may repair a technical route name but does not overwrite editorial indexability or SEO
 copy. `DatabaseSeeder` runs this safe system seeder; `ContentDemoSeeder` remains local/testing-only and manual.
 
-Admins with `content.seo.update` can use **Add new** to register an existing default-locale path such as `/downloads`.
+Admins with `content.seo.update` can use **Add new** to register an existing default-locale path.
 The operation stores `source=manual`, a unique technical key and a unique normalized path; it never creates the public
 page or route. Locale-prefixed catalog URLs are derived from that path, so keep the record non-indexable until the base
 and intended localized routes are real. Manual key/path identity is immutable after creation. Unlike seeded records,

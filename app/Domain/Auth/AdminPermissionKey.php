@@ -53,6 +53,10 @@ enum AdminPermissionKey: string
     case SupportTicketsAssign = 'support.tickets.assign';
     case SupportTicketsStatusUpdate = 'support.tickets.status.update';
     case SupportTicketsNotesCreate = 'support.tickets.notes.create';
+    case DownloadsView = 'downloads.view';
+    case DownloadsEdit = 'downloads.edit';
+    case DownloadsUpload = 'downloads.upload';
+    case DownloadsPublish = 'downloads.publish';
     case ContentView = 'content.view';
     case ContentCreate = 'content.create';
     case ContentUpdate = 'content.update';

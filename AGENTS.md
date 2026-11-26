@@ -79,6 +79,26 @@ between engines. Do not modify or deploy these reference engines without a scope
 - Use Laravel Mail/Notifications, not PHPMailer directly.
 - Use Laravel Scheduler for scheduled tasks.
 
+### Private staging and shared live TFS
+
+- Since 2026-11-25, LAAC has a private staging deployment at `https://laac.eternalkingdoms.pl/`, protected by HTTP
+  Basic Auth. It is used by the operator for testing and rehearsing deployment. LAAC has yet to be released publicly.
+- Staging runs on the same dedicated host as the live Eternal Kingdoms TFS. It connects to the game database through
+  an SSH tunnel and communicates with the engine through the LAAC bridge. Local LAAC development also connects to
+  that same live TFS. A local LAAC process can therefore affect live game state.
+- The staging runbook and operational scripts are maintained in the operator's `eternalKingdomsDemo` checkout at
+  `C:\otsDev\www\eternalKingdomsDemo`. In WSL, read `/mnt/c/otsDev/www/eternalKingdomsDemo/README.laac-operations.md`
+  before operating the deployment. Use `control_laac.sh` with `stop`, `status`, or `start` to manage staging.
+  Use `refresh_laac.sh` to refresh the running application and `deploy_laac.sh` to deploy a revision, as documented
+  in the runbook.
+- Keep automated tests isolated from the live TFS. Explicitly configure test databases or fakes for game reads,
+  game writes, and bridge operations. Before running a manual test against EK, check the effective connections and
+  identify what it reads, writes, or queues. Small, understood discrepancies are acceptable during testing. Changes
+  that could damage live data or leave it materially inconsistent require a safe test setup.
+- If staging activity could interfere with a live test or make its writes unsafe, tell the operator before running
+  it. State when to stop staging, whether pausing its scheduler and queue is sufficient, and when to resume it.
+  Account for HTTP writes and bridge commands already delivered to TFS when deciding what must be stopped.
+
 ## Code quality
 
 - Follow PSR standards.

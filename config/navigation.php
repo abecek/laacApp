@@ -9,6 +9,7 @@ return [
         'guilds.wars',
         'home',
         'news.index',
+        'downloads.index',
         'changelog.index',
         'characters.index',
         'characters.highscores',

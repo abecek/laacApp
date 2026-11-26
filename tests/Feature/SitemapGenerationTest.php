@@ -68,10 +68,10 @@ class SitemapGenerationTest extends TestCase
         ]);
         ContentEntry::factory()->draft()->create(['title' => 'Hidden draft', 'slug' => 'hidden-draft']);
         $manual = SeoPage::query()->create([
-            'key' => 'public.downloads',
+            'key' => 'public.client-files',
             'source' => SeoPageSource::Manual,
             'route_name' => null,
-            'path' => '/downloads',
+            'path' => '/client-files',
             'is_active' => true,
             'is_indexable' => true,
         ]);
@@ -113,7 +113,7 @@ class SitemapGenerationTest extends TestCase
         ));
         $this->assertSame(3, $this->queryLength(
             $xpath,
-            "/sm:urlset/sm:url/sm:loc[contains(text(), '/downloads')]",
+            "/sm:urlset/sm:url/sm:loc[contains(text(), '/client-files')]",
         ));
         $this->assertGreaterThan(0, $this->queryLength(
             $xpath,

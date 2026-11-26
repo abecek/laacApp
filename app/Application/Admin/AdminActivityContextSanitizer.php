@@ -11,6 +11,11 @@ class AdminActivityContextSanitizer
      */
     private const array ALLOWED_KEYS = [
         'changed_fields',
+        'download_previous_values',
+        'download_new_values',
+        'download_release_id',
+        'download_resource_key',
+        'download_release_count',
         'from_category',
         'from_priority',
         'from_status',

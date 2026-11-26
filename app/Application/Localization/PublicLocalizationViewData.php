@@ -54,9 +54,15 @@ final readonly class PublicLocalizationViewData
      * Replace generic route parameters with real per-locale content slugs and suppress fallback indexing.
      *
      * @return array<string, mixed>
+     *
+     * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
      */
-    public function forContent(Request $request, PublicPostDetailData $content): array
-    {
+    public function forContent(
+        Request $request,
+        PublicPostDetailData $content,
+        bool $fixedPath = false,
+        ?string $descriptionBody = null,
+    ): array {
         $activeLocale = $content->localization->requestedLocale;
         $viewData = $this->forRequest($request, $activeLocale);
 
@@ -66,21 +72,21 @@ final readonly class PublicLocalizationViewData
             $viewData['switch_options'][$index]['url'] = $this->urls->pathForRequest(
                 $request,
                 $locale,
-                ['slug' => $slug],
+                $fixedPath ? [] : ['slug' => $slug],
             );
         }
 
         $resolvedLocale = $content->localization->resolvedLocale;
         $resolvedSlug = $this->contentSlug($content, $resolvedLocale);
         $viewData['canonical'] = $content->localization->seo->isIndexable
-            ? $this->urls->forRequest($request, $resolvedLocale, ['slug' => $resolvedSlug])
+            ? $this->urls->forRequest($request, $resolvedLocale, $fixedPath ? [] : ['slug' => $resolvedSlug])
             : null;
         $viewData['alternates'] = $content->localization->seo->isIndexable
-            ? $this->contentAlternates($request, $content)
+            ? $this->contentAlternates($request, $content, $fixedPath)
             : [];
         $viewData['robots'] = $this->contentRobots($content);
         $viewData['seo_title'] = $content->localization->seo->title ?: $content->title;
-        $viewData['meta_description'] = $this->contentDescription($content);
+        $viewData['meta_description'] = $this->contentDescription($content, $descriptionBody);
 
         return $viewData;
     }
@@ -92,11 +98,11 @@ final readonly class PublicLocalizationViewData
             : null;
     }
 
-    private function contentDescription(PublicPostDetailData $content): ?string
+    private function contentDescription(PublicPostDetailData $content, ?string $descriptionBody): ?string
     {
         return $content->localization->seo->description
             ?: $content->excerpt
-            ?: $this->descriptions->fromBody($content->body);
+            ?: $this->descriptions->fromBody($descriptionBody ?? $content->body);
     }
 
     /**
@@ -124,7 +130,7 @@ final readonly class PublicLocalizationViewData
     }
 
     /** @return list<array{hreflang: string, url: string}> */
-    private function contentAlternates(Request $request, PublicPostDetailData $content): array
+    private function contentAlternates(Request $request, PublicPostDetailData $content, bool $fixedPath): array
     {
         $alternates = [];
 
@@ -135,7 +141,7 @@ final readonly class PublicLocalizationViewData
 
             $alternates[] = [
                 'hreflang' => $this->locales->get($locale)['html_language'],
-                'url' => $this->urls->forRequest($request, $locale, ['slug' => $slug]),
+                'url' => $this->urls->forRequest($request, $locale, $fixedPath ? [] : ['slug' => $slug]),
             ];
         }
 
@@ -147,7 +153,7 @@ final readonly class PublicLocalizationViewData
                 'url' => $this->urls->forRequest(
                     $request,
                     $this->locales->default(),
-                    ['slug' => $defaultSlug],
+                    $fixedPath ? [] : ['slug' => $defaultSlug],
                 ),
             ];
         }

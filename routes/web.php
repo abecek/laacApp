@@ -10,6 +10,8 @@ use App\Http\Controllers\Admin\AdminCharacterImageController;
 use App\Http\Controllers\Admin\AdminGuildAvatarController;
 use App\Http\Controllers\Admin\Consent\AdminAgreementPreviewController;
 use App\Http\Controllers\Admin\Content\AdminContentPreviewController;
+use App\Http\Controllers\Admin\DownloadApiTokenController;
+use App\Http\Controllers\Admin\DownloadsController;
 use App\Http\Controllers\Admin\Support\AdminSupportTicketAttachmentPreviewController;
 use App\Http\Controllers\Public\Account\PublicAccountAgreementAcceptController;
 use App\Http\Controllers\Public\Account\PublicAccountAgreementController;
@@ -57,6 +59,7 @@ use App\Http\Controllers\Public\Content\PublicHomeController;
 use App\Http\Controllers\Public\Content\PublicNewsIndexController;
 use App\Http\Controllers\Public\Content\PublicNewsShowController;
 use App\Http\Controllers\Public\Content\PublicRobotsController;
+use App\Http\Controllers\Public\DownloadReleaseController;
 use App\Http\Controllers\Public\GameCharacter\PublicCharacterDeathsController;
 use App\Http\Controllers\Public\GameCharacter\PublicCharacterHighscoresController;
 use App\Http\Controllers\Public\GameCharacter\PublicCharacterImageController;
@@ -67,6 +70,7 @@ use App\Http\Controllers\Public\GameGuild\PublicGuildAvatarController;
 use App\Http\Controllers\Public\GameGuild\PublicGuildController;
 use App\Http\Controllers\Public\GameHouse\PublicHouseController;
 use App\Http\Controllers\Public\Localization\PublicLocaleSwitchController;
+use App\Http\Controllers\Public\PublicDownloadsController;
 use App\Http\Controllers\Public\Server\PublicServerRulesController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportAttachmentPreviewController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportShowController;
@@ -106,7 +110,11 @@ if ($cspConfiguration->reportingEnabled()) {
 Route::get('/character-images/{image}', PublicCharacterImageController::class)
     ->where('image', '[0-9A-HJKMNP-TV-Z]{26}')->name('character-images.show');
 
+Route::get('/downloads/files/{resourceKey}/{version}', [DownloadReleaseController::class, 'file'])
+    ->middleware('throttle:240,1')->name('downloads.file');
+
 $registerPublicRoutes = static function (): void {
+    Route::get('/downloads', PublicDownloadsController::class)->name('downloads.index');
     Route::get('/houses', [PublicHouseController::class, 'index'])
         ->middleware('throttle:60,1')->name('houses.index');
     Route::get('/houses/{houseId}', [PublicHouseController::class, 'show'])
@@ -380,6 +388,29 @@ Route::middleware([
     'auth:admin',
     EnsureAdminSessionIsCurrent::class,
 ])->group(function () use ($adminPanelPath): void {
+    Route::prefix($adminPanelPath.'/download-operations')->name('admin.downloads.')->group(function (): void {
+        Route::post('/resources/{id?}', [DownloadsController::class, 'resource'])
+            ->whereNumber('id')->name('resource');
+        Route::post('/resources/{id}/api-tokens', [DownloadApiTokenController::class, 'store'])
+            ->whereNumber('id')->name('api-tokens.store');
+        Route::delete('/resources/{id}/api-tokens/{tokenId}', [DownloadApiTokenController::class, 'destroy'])
+            ->whereNumber(['id', 'tokenId'])->name('api-tokens.destroy');
+        Route::post('/resources/{id}/releases/{releaseId?}', [DownloadsController::class, 'release'])
+            ->whereNumber('id')->whereUlid('releaseId')->name('release');
+        Route::post('/releases/{releaseId}/publication', [DownloadsController::class, 'publication'])
+            ->whereUlid('releaseId')->name('publication');
+        Route::post('/releases/{releaseId}/upload', [DownloadsController::class, 'start'])
+            ->whereUlid('releaseId')->name('start');
+        Route::post('/upload/{id?}', [DownloadsController::class, 'startForNewVersion'])
+            ->whereNumber('id')->name('start-version');
+        Route::post('/uploads/{uploadId}/chunk', [DownloadsController::class, 'append'])
+            ->whereUuid('uploadId')->name('append');
+        Route::post('/uploads/{uploadId}/finish', [DownloadsController::class, 'finish'])
+            ->whereUuid('uploadId')->name('finish');
+        Route::get('/releases/{releaseId}/preview', [DownloadsController::class, 'preview'])
+            ->whereUlid('releaseId')->name('preview');
+    });
+
     Route::get('/'.$adminPanelPath.'/guild-images/{image}', AdminGuildAvatarController::class)
         ->where('image', '[0-9A-HJKMNP-TV-Z]{26}')->name('admin.guild-images.show');
     Route::get('/'.$adminPanelPath.'/character-images/{image}', AdminCharacterImageController::class)

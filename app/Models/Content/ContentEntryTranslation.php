@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property int $content_entry_id
+ * @property int|null $download_library_position
  * @property string $locale
  * @property string $route_scope
  * @property string $title
@@ -51,6 +52,7 @@ class ContentEntryTranslation extends Model
         return [
             'body_format' => ContentBodyFormat::class,
             'is_indexable' => 'boolean',
+            'download_library_position' => 'integer',
         ];
     }
 

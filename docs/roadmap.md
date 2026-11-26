@@ -312,10 +312,11 @@ All Houses stages include authorization, concurrency/downtime/retry tests, mobil
 configuration/integration documentation. Read mode never runs LAAC rent collection or repossession.
 Custom guild rank-definition management is deferred with low priority; it is not a prerequisite for these milestones.
 
-### 10.3 — Downloads & Versioned Releases (planned, after Houses)
+### 10.3 — Downloads & Versioned Releases
 
-1. An admin-toggleable Download page using the existing CMS editor, with an embedded resource library, stable
-   resource keys, versioned files, release notes, sizes and SHA-256 checksums.
+1. A permanent `/downloads` CMS Page that an admin can hide, with a single resource library block that the editor
+   can enable, disable, and move within the page body. The library shows versioned files, release notes, sizes,
+   and SHA-256 checksums for resources with stable keys.
 2. Private draft/scheduled releases, editable before publication, with scheduled UTC publication and admin preview.
    Unpublished files and metadata must remain inaccessible through direct download URLs and public APIs.
 3. Stable JSON endpoints for a resource's latest published release and a specific published version, plus an optional
@@ -325,8 +326,9 @@ Custom guild rank-definition management is deferred with low priority; it is not
 Published descriptions/metadata remain editable; replacing file contents requires a new version. Support withdrawal
 and selecting an earlier published release as current, with audit. Separate CMS-page visibility from resource/API
 availability so hiding the page does not unintentionally break updaters. The updater itself is outside this scope.
-Deliver the CMS/library/manual publication foundations first, followed by scheduled releases and the version API
-within this milestone. Scheduling and API access must enforce publication time even when the scheduler is delayed.
+Upload executable packages and ZIP, RAR, and TAR archives through the admin panel. Use a configurable per-file
+limit, initially planned at 1 GiB, and a dedicated permission checked for upload and file replacement.
+See [Downloads and versioned releases](downloads.md) for the CMS workflow, API and deployment contract.
 
 ### 10.4 — Database-backed Configuration & Admin Settings (planned)
 

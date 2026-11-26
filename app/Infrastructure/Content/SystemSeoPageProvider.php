@@ -32,6 +32,7 @@ final readonly class SystemSeoPageProvider implements SeoPageProviderInterface
             ->where('is_active', true)
             ->where('is_indexable', true)
             ->where('key', '!=', 'public.server-rules')
+            ->where(fn (Builder $query) => $query->whereNull('path')->orWhere('path', '!=', '/downloads'))
             ->where(function (Builder $query): void {
                 $query->whereNotNull('route_name')->orWhereNotNull('path');
             })

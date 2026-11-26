@@ -42,7 +42,7 @@ final readonly class ContentSeoPageProvider implements SeoPageProviderInterface
             foreach ($translations as $translation) {
                 $alternates[$translation->locale] = $this->urls->forRoute(
                     $this->routeName($entry),
-                    ['slug' => $translation->slug],
+                    $entry->system_key === 'downloads' ? [] : ['slug' => $translation->slug],
                     $translation->locale,
                 );
             }
@@ -69,6 +69,10 @@ final readonly class ContentSeoPageProvider implements SeoPageProviderInterface
 
     private function routeName(ContentEntry $entry): string
     {
+        if ($entry->system_key === 'downloads') {
+            return 'downloads.index';
+        }
+
         return match (ContentType::from((string) $entry->getRawOriginal('type'))) {
             ContentType::News => 'news.show',
             ContentType::Changelog => 'changelog.show',

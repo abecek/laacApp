@@ -6,9 +6,13 @@
     <header>
         <h1 class="text-3xl font-bold text-stone-100">{{ $page->title }}</h1>
     </header>
-    @include('themes.main.partials.content.body', [
+    @if ($downloadsLayout ?? null)
+        @include('themes.main.partials.content.downloads-layout')
+    @else
+        @include('themes.main.partials.content.body', [
         'body' => $page->body,
         'bodyFormat' => $page->localization->bodyFormat,
         'emptyMessage' => 'No content has been prepared for this page yet.',
-    ])
+        ])
+    @endif
 </article>

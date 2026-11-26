@@ -38,9 +38,13 @@
         <p class="mt-5 rounded border border-stone-700 p-4 text-sm leading-6 text-stone-300">{{ $post->excerpt }}</p>
     @endif
 
-    @include('themes.main.partials.content.body', [
+    @if ($downloadsLayout ?? null)
+        @include('themes.main.partials.content.downloads-layout')
+    @else
+        @include('themes.main.partials.content.body', [
         'body' => $post->body,
         'bodyFormat' => $post->localization->bodyFormat,
         'emptyMessage' => 'No body content has been prepared yet.',
-    ])
+        ])
+    @endif
 </article>

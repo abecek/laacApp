@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Application\Content;
 
+use App\Application\Downloads\DownloadsContentPlacement;
 use App\Models\AdminUser;
 use App\Models\Content\ContentEntry;
+use App\Models\Content\ContentEntryTranslation;
 use Throwable;
 
 final readonly class CmsPageEditor
@@ -13,7 +15,27 @@ final readonly class CmsPageEditor
     public function __construct(
         private ContentEntryEditor $entries,
         private NavigationCache $navigationCache,
+        private DownloadsContentPlacement $downloadsPlacement,
     ) {}
+
+    /** Load the localized values used to edit a saved CMS page. */
+    public function getFormTranslations(ContentEntry $page): array
+    {
+        $page->loadMissing('translations');
+
+        return $page->translations->mapWithKeys(
+            fn (ContentEntryTranslation $translation): array => [
+                $translation->locale => [
+                    'title' => $translation->title,
+                    'slug' => $translation->slug,
+                    'body' => $this->downloadsPlacement->getEditorBody($page, $translation),
+                    'seo_title' => $translation->seo_title,
+                    'meta_description' => $translation->meta_description,
+                    'is_indexable' => $translation->is_indexable,
+                ],
+            ],
+        )->all();
+    }
 
     /**
      * @param  array<string, mixed>  $data
@@ -28,6 +50,7 @@ final readonly class CmsPageEditor
             [...$data, 'type' => 'page', 'category_id' => null],
         );
         $this->navigationCache->clear();
+        $this->refreshDownloadsSitemap($savedPage);
 
         return $savedPage;
     }
@@ -42,5 +65,22 @@ final readonly class CmsPageEditor
     {
         $this->entries->restore($actor, $page);
         $this->navigationCache->clear();
+    }
+
+    /** Refresh an existing sitemap when an editor changes the permanent downloads page. */
+    private function refreshDownloadsSitemap(ContentEntry $page): void
+    {
+        if ($page->system_key !== 'downloads') {
+            return;
+        }
+
+        $configuration = app(SitemapConfiguration::class);
+        if ($configuration->enabled() && is_file($configuration->outputPath())) {
+            try {
+                app(GenerateSitemap::class)->generate();
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
     }
 }

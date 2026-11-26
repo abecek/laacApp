@@ -21,9 +21,10 @@ class ContentDemoSeederTest extends TestCase
         $this->seed(ContentDemoSeeder::class);
 
         $this->assertSame(2, ContentCategory::query()->count());
-        $this->assertSame(34, ContentEntry::query()->count());
+        $this->assertSame(34, ContentEntry::query()->whereNull('system_key')->count());
         $this->assertSame(6, ContentCategoryTranslation::query()->count());
-        $this->assertSame(38, ContentEntryTranslation::query()->count());
+        $this->assertSame(38, ContentEntryTranslation::query()
+            ->whereHas('entry', fn ($query) => $query->whereNull('system_key'))->count());
     }
 
     public function test_content_demo_seeder_is_idempotent(): void
@@ -32,9 +33,10 @@ class ContentDemoSeederTest extends TestCase
         $this->seed(ContentDemoSeeder::class);
 
         $this->assertSame(2, ContentCategory::query()->count());
-        $this->assertSame(34, ContentEntry::query()->count());
+        $this->assertSame(34, ContentEntry::query()->whereNull('system_key')->count());
         $this->assertSame(6, ContentCategoryTranslation::query()->count());
-        $this->assertSame(38, ContentEntryTranslation::query()->count());
+        $this->assertSame(38, ContentEntryTranslation::query()
+            ->whereHas('entry', fn ($query) => $query->whereNull('system_key'))->count());
     }
 
     public function test_seeded_news_listing_shows_published_demo_news_only(): void

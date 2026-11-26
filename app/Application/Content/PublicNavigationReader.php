@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Content;
 
+use App\Application\Downloads\DownloadsPage;
 use App\Application\Localization\PublicLocaleRegistry;
 use App\Application\Localization\PublicLocalizedUrlGenerator;
 use App\Domain\Content\NavigationAudience;
@@ -28,16 +29,17 @@ final readonly class PublicNavigationReader
     public function menus(bool $authenticated): array
     {
         $locale = $this->activeLocale();
+        $downloadsVisible = app(DownloadsPage::class)->isVisible();
 
         return $this->cache->remember(
-            $this->keys->key($locale, $authenticated),
+            $this->keys->key($locale, $authenticated, $downloadsVisible),
             300,
-            fn (): array => $this->read($locale, $authenticated),
+            fn (): array => $this->read($locale, $authenticated, $downloadsVisible),
         );
     }
 
     /** @return array<string,list<array<string,mixed>>> */
-    private function read(string $locale, bool $authenticated): array
+    private function read(string $locale, bool $authenticated, bool $downloadsVisible): array
     {
         $menus = [];
         $navigationMenus = NavigationMenu::query()
@@ -47,7 +49,7 @@ final readonly class PublicNavigationReader
 
         foreach ($navigationMenus as $menu) {
             $visible = $menu->items->filter(
-                fn (NavigationItem $item): bool => $this->visible($item, $authenticated)
+                fn (NavigationItem $item): bool => $this->visible($item, $authenticated, $downloadsVisible)
             );
             $roots = [];
             foreach ($visible->whereNull('parent_id')->sortBy('sort_order') as $item) {
@@ -72,7 +74,7 @@ final readonly class PublicNavigationReader
         return $menus;
     }
 
-    private function visible(NavigationItem $item, bool $authenticated): bool
+    private function visible(NavigationItem $item, bool $authenticated, bool $downloadsVisible): bool
     {
         if (! $item->is_active) {
             return false;
@@ -86,7 +88,7 @@ final readonly class PublicNavigationReader
             return false;
         }
 
-        if (! $this->routeEnabled($item)) {
+        if (! $this->routeEnabled($item, $downloadsVisible)) {
             return false;
         }
 
@@ -95,8 +97,12 @@ final readonly class PublicNavigationReader
     }
 
     /** Keep administrator-managed system links consistent with module visibility flags. */
-    private function routeEnabled(NavigationItem $item): bool
+    private function routeEnabled(NavigationItem $item, bool $downloadsVisible): bool
     {
+        if ($item->link_type === NavigationLinkType::SystemRoute && $item->route_name === 'downloads.index') {
+            return $downloadsVisible;
+        }
+
         if ($item->link_type === NavigationLinkType::SystemRoute && $item->route_name === 'houses.index') {
             return (bool) config('game-houses.enabled');
         }
@@ -138,6 +144,10 @@ final readonly class PublicNavigationReader
 
     private function pageUrl(NavigationItem $item, string $locale): ?string
     {
+        if ($item->page?->system_key === 'downloads') {
+            return $this->urls->forRoute('downloads.index', [], $locale);
+        }
+
         $translation = $item->page?->translations->firstWhere('locale', $locale)
             ?? $item->page?->translations->firstWhere('locale', $this->locales->fallback())
             ?? $item->page?->translations->first();

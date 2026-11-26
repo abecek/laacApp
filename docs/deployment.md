@@ -83,6 +83,9 @@ php artisan route:cache
 php artisan view:cache
 ```
 
+See [Downloads storage and operations](downloads.md#storage-and-operations) to provision package storage and optional
+Nginx transfer offload.
+
 For an always-on installation using cron, configure the process supervisor to run the following worker command.
 
 ```bash

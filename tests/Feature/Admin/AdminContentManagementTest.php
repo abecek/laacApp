@@ -92,7 +92,7 @@ class AdminContentManagementTest extends TestCase
             ->call('create')
             ->assertHasNoFormErrors();
 
-        $page = ContentEntry::query()->with('translations')->sole();
+        $page = ContentEntry::query()->whereNull('system_key')->with('translations')->sole();
         $translation = $page->translations->sole();
         $this->assertSame(ContentType::Page, $page->type);
         $this->assertNull($page->category_id);

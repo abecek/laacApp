@@ -44,6 +44,44 @@ class PublicNavigationTest extends TestCase
         $this->assertSame(0.0, $xpath->evaluate('count(//nav//a[@href="#" and normalize-space(.)="Community"])'));
     }
 
+    public function test_downloads_sidebar_and_default_menu_follow_page_visibility(): void
+    {
+        $page = ContentEntry::query()->where('system_key', 'downloads')->sole();
+        $link = 'href="'.route('downloads.index').'"';
+        $this->get(route('home'))->assertOk()
+            ->assertDontSee('Download box placeholder')
+            ->assertDontSee($link, false);
+        $this->get('/downloads')->assertNotFound();
+
+        $page->update(['status' => ContentStatus::Published, 'published_at' => now()->subMinute()]);
+        $html = $this->get(route('home'))->assertOk()->assertDontSee('Download box placeholder')->getContent();
+        $xpath = $this->mobileMenuXPath($html ?: '');
+        $target = '@href="'.route('downloads.index').'"';
+        $this->assertSame(1.0, $xpath->evaluate('count(//aside//a['.$target.'])'));
+        $this->assertSame(1.0, $xpath->evaluate('count(//*[@data-mobile-topbar-links]//a['.$target.'])'));
+    }
+
+    public function test_cached_downloads_menu_tracks_the_publication_boundary(): void
+    {
+        $menu = NavigationMenu::query()->where('key', 'topbar')->firstOrFail();
+        $this->item($menu, 'downloads.index', NavigationAudience::Everyone, 10, 'Get the client', 'Pobierz klienta');
+        $page = ContentEntry::query()->where('system_key', 'downloads')->sole();
+        $due = now()->addMinute()->startOfSecond();
+        $page->update(['status' => ContentStatus::Scheduled, 'published_at' => $due]);
+
+        $this->travelTo($due->copy()->subSecond());
+        $this->get(route('home'))->assertOk()->assertDontSee('Get the client');
+        $this->get('/downloads')->assertNotFound();
+
+        $this->travelTo($due);
+        $this->get(route('home'))->assertOk()->assertSee('Get the client');
+        $this->get('/downloads')->assertOk();
+
+        $page->update(['status' => ContentStatus::Draft]);
+        $this->get(route('home'))->assertOk()->assertDontSee('Get the client');
+        $this->get('/downloads')->assertNotFound();
+    }
+
     public function test_public_layout_gives_content_the_space_saved_by_narrower_desktop_sidebars(): void
     {
         foreach ([route('home'), route('houses.index')] as $url) {

@@ -6,6 +6,7 @@ namespace App\Filament\Resources\CmsPages;
 
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Content\CmsPageEditor;
+use App\Application\Downloads\DownloadsPage;
 use App\Application\Localization\PublicLocaleRegistry;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Content\ContentStatus;
@@ -75,6 +76,8 @@ class CmsPageResource extends Resource
                     ->required(fn (Get $get): bool => $get('status') === ContentStatus::Scheduled->value)
                     ->disabled(fn (): bool => ! self::canPublish())->dehydrated(),
             ]),
+            Toggle::make('download_library_enabled')->label('Show downloads library')
+                ->visible(fn (?ContentEntry $record): bool => $record?->system_key === 'downloads'),
             Tabs::make('Translations')->tabs(self::translationTabs())
                 ->livewireProperty('contentLocale')->columnSpanFull(),
         ]);
@@ -133,6 +136,10 @@ class CmsPageResource extends Resource
 
     public static function canDelete(Model $record): bool
     {
+        if ($record instanceof ContentEntry && $record->system_key !== null) {
+            return false;
+        }
+
         return self::checker()->currentCan(AdminPermissionKey::ContentPagesDelete);
     }
 
@@ -168,15 +175,26 @@ class CmsPageResource extends Resource
         foreach (self::localeOptions() as $locale => $label) {
             $tabs[$locale] = Tab::make($label)->key($locale, isInheritable: false)->schema([
                 TextInput::make("translations.{$locale}.title")->maxLength(255)->live(onBlur: true)
-                    ->afterStateUpdated(function (Get $get, Set $set, ?string $state) use ($locale): void {
-                        if (! filled($get("translations.{$locale}.slug"))) {
+                    ->afterStateUpdated(function (
+                        Get $get,
+                        Set $set,
+                        ?string $state,
+                        ?ContentEntry $record,
+                    ) use ($locale): void {
+                        if ($record?->system_key !== DownloadsPage::KEY
+                            && ! filled($get("translations.{$locale}.slug"))) {
                             $set("translations.{$locale}.slug", Str::slug((string) $state));
                         }
                     }),
                 TextInput::make("translations.{$locale}.slug")
+                    ->placeholder(fn (?ContentEntry $record): ?string => $record?->system_key === DownloadsPage::KEY
+                        ? DownloadsPage::KEY
+                        : null)
+                    ->readOnly(fn (?ContentEntry $record): bool => $record?->system_key === DownloadsPage::KEY)
+                    ->dehydrated(fn (?ContentEntry $record): bool => $record?->system_key !== DownloadsPage::KEY)
                     ->maxLength(255)
                     ->regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/'),
-                RichTextEditorFactory::make("translations.{$locale}.body", $locale, true),
+                RichTextEditorFactory::forCmsPage("translations.{$locale}.body", $locale),
                 Section::make('SEO')->columns(2)->schema([
                     TextInput::make("translations.{$locale}.seo_title")->maxLength(255),
                     Textarea::make("translations.{$locale}.meta_description")

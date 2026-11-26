@@ -19,6 +19,21 @@ class PublicLocalizationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_html_not_found_page_links_to_the_homepage(): void
+    {
+        $this->get('/missing-public-page')
+            ->assertNotFound()
+            ->assertSee('404 · Page not found')
+            ->assertSee('href="https://laac.test"', false)
+            ->assertSee('Go to the homepage');
+
+        $this->get('/pl/pages/missing-public-page')
+            ->assertNotFound()
+            ->assertSee('404 · Nie znaleziono strony')
+            ->assertSee('href="https://laac.test/pl"', false)
+            ->assertSee('Przejdź na stronę główną');
+    }
+
     public function test_default_locale_uses_unprefixed_public_urls(): void
     {
         $this->withoutVite();

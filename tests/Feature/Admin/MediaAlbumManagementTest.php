@@ -271,9 +271,9 @@ class MediaAlbumManagementTest extends TestCase
         );
         $album->assets()->attach($attached);
 
-        $editPage = Livewire::test(EditMediaAlbum::class, ['record' => $album->getRouteKey()]);
-        /** @phpstan-ignore-next-line Livewire adds this testing assertion through a macro. */
-        $editPage->assertSeeLivewire(MediaAlbumAssetManager::class);
+        Livewire::test(EditMediaAlbum::class, ['record' => $album->getRouteKey()])
+            ->assertSee('Attached images (1)')
+            ->assertSee('Add images');
 
         $component = Livewire::test(MediaAlbumAssetManager::class, ['albumId' => $album->getKey()])
             ->assertSee('Attached images (1)')

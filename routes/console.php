@@ -8,6 +8,7 @@ use App\Application\Auth\PublicTwoFactorConfiguration;
 use App\Application\Content\ContentMediaConfiguration;
 use App\Application\Content\ContentPublicationConfiguration;
 use App\Application\Content\SitemapConfiguration;
+use App\Application\Downloads\UploadRelease;
 use App\Application\GameAccount\GameAccountConfiguration;
 use App\Application\GameAccount\GameAccountReconstructionConfiguration;
 use App\Application\GameBan\GameBanConfiguration;
@@ -102,6 +103,11 @@ if ($contentPublicationConfig->enabled()) {
         ->cron($contentPublicationConfig->schedule())
         ->withoutOverlapping();
 }
+
+Artisan::command('downloads:purge-expired', function (): void {
+    app(UploadRelease::class)->purgeExpired();
+});
+Schedule::command('downloads:purge-expired')->daily()->withoutOverlapping();
 
 if ($sitemapConfig->enabled()) {
     Schedule::command('seo:sitemap:generate')

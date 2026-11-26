@@ -34,6 +34,14 @@ class AdminPermissionSeeder extends Seeder
     private function permissions(): array
     {
         return [
+            ['key' => AdminPermissionKey::DownloadsView->value, 'name' => 'View downloads',
+                'description' => 'View resources and preview private release files.'],
+            ['key' => AdminPermissionKey::DownloadsEdit->value, 'name' => 'Edit downloads',
+                'description' => 'Create and edit download resources and release metadata.'],
+            ['key' => AdminPermissionKey::DownloadsUpload->value, 'name' => 'Upload download packages',
+                'description' => 'Upload and replace files on draft releases.'],
+            ['key' => AdminPermissionKey::DownloadsPublish->value, 'name' => 'Publish downloads',
+                'description' => 'Publish, schedule, withdraw, pin and manage release availability.'],
             ['key' => AdminPermissionKey::GameHouseAuctionsManage->value, 'name' => 'Manage house auctions',
                 'description' => 'Cancel eligible house auctions with an audited reason and source-confirmed refunds.'],
             ['key' => AdminPermissionKey::GameHouseSalesApprove->value, 'name' => 'Approve guild house sales',

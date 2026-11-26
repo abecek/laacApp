@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Public\Content;
 
+use App\Application\Content\Exceptions\PublicPostNotFoundException;
 use App\Application\Content\ShowPublicPost;
+use App\Application\Downloads\DownloadsPage;
 use App\Application\Localization\PublicLocalizationViewData;
 use App\Application\Localization\PublicLocalizedUrlGenerator;
 use App\Application\Theme\ResolveThemeView;
@@ -22,9 +24,18 @@ final class PublicCmsPageController extends PublicThemeController
         ResolveThemeView $themeViews,
         ShowPublicPost $pages,
         PublicLocalizedUrlGenerator $urls,
-        PublicLocalizationViewData $localization
+        PublicLocalizationViewData $localization,
+        DownloadsPage $downloads,
     ): View|RedirectResponse {
-        $page = $pages->page($slug);
+        try {
+            $page = $pages->page($slug);
+        } catch (PublicPostNotFoundException $exception) {
+            if ($downloads->isPublishedCmsAlias($slug)) {
+                return new RedirectResponse($urls->route('downloads.index'), 301);
+            }
+
+            throw $exception;
+        }
         if ($page->slug !== $slug) {
             return new RedirectResponse(
                 $urls->forRoute(

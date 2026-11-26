@@ -135,6 +135,7 @@ final readonly class ManualSeoPageEditor
                 'max:255',
                 'regex:/^\/[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*$/',
                 Rule::unique(SeoPage::class, 'path'),
+                Rule::notIn(['/downloads']),
             ],
             'is_active' => ['required', 'boolean'],
             'is_indexable' => ['required', 'boolean'],

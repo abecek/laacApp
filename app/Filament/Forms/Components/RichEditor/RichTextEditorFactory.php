@@ -68,4 +68,10 @@ final class RichTextEditorFactory
             ? [EditContentImageAction::NAME, EditHtmlSourceAction::NAME]
             : [EditHtmlSourceAction::NAME];
     }
+
+    /** Add placement tools for the system Downloads page in the CMS editor. */
+    public static function forCmsPage(string $statePath, string $locale): RichEditor
+    {
+        return DownloadsPlacementTools::configure(self::make($statePath, $locale, true));
+    }
 }

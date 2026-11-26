@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin\Content;
 
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Content\ContentEntryPreviewFactory;
+use App\Application\Downloads\DownloadsPage;
 use App\Application\Localization\PublicLocaleRegistry;
 use App\Application\Theme\ResolveThemeView;
 use App\Domain\Auth\AdminPermissionKey;
@@ -26,6 +27,7 @@ final class AdminContentPreviewController extends PublicThemeController
         PublicLocaleRegistry $locales,
         ContentEntryPreviewFactory $previews,
         ResolveThemeView $themeViews,
+        DownloadsPage $downloads,
     ): Response {
         $permission = $entry->type === ContentType::Page
             ? AdminPermissionKey::ContentPagesView
@@ -54,6 +56,7 @@ final class AdminContentPreviewController extends PublicThemeController
 
         $view = $this->renderThemePage($themeViews, 'content.preview', [
             'post' => $post,
+            'downloadsLayout' => $downloads->getLayout($entry, $post),
             'previewLocales' => $previewLocales,
             'activePreviewLocale' => $locale,
             'publicLocalization' => [
@@ -69,6 +72,7 @@ final class AdminContentPreviewController extends PublicThemeController
         ]);
 
         return response($view->render())
+            ->header('Cache-Control', 'private, no-store')
             ->header('X-Robots-Tag', 'noindex, nofollow');
     }
 }

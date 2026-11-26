@@ -24,6 +24,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $category_id
  * @property ContentType $type
  * @property ContentStatus $status
+ * @property string|null $system_key
+ * @property bool $download_library_enabled
  * @property string $base_locale
  * @property CarbonImmutable|null $published_at
  * @property string|null $title
@@ -71,6 +73,7 @@ class ContentEntry extends Model
         return [
             'type' => ContentType::class,
             'status' => ContentStatus::class,
+            'download_library_enabled' => 'boolean',
             'published_at' => 'immutable_datetime',
         ];
     }
@@ -92,6 +95,9 @@ class ContentEntry extends Model
      */
     protected static function booted(): void
     {
+        static::deleting(function (ContentEntry $entry): void {
+            abort_if($entry->system_key !== null, 403);
+        });
         static::saved(function (ContentEntry $entry): void {
             $entry->syncPendingTranslation();
         });

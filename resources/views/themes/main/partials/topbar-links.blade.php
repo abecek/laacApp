@@ -40,7 +40,9 @@
     @endforeach
 @else
     <a class="{{ $linkClass }}" href="{{ public_route('home') }}">{{ __('Home') }}</a>
-    <a class="{{ $linkClass }}" href="#">{{ __('Downloads') }}</a>
+    @if (app(\App\Application\Downloads\DownloadsPage::class)->isVisible())
+        <a class="{{ $linkClass }}" href="{{ public_route('downloads.index') }}">{{ __('Downloads') }}</a>
+    @endif
     <a
         class="{{ $linkClass }}"
         href="{{ auth()->check() ? public_route('account.support.index') : public_route('support.index') }}"

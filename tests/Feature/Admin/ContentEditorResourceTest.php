@@ -94,7 +94,7 @@ class ContentEditorResourceTest extends TestCase
             ->call('create')
             ->assertHasNoFormErrors();
 
-        $entry = ContentEntry::query()->with('translations')->sole();
+        $entry = ContentEntry::query()->whereNull('system_key')->with('translations')->sole();
         $english = $entry->translations->firstWhere('locale', 'en');
         $polish = $entry->translations->firstWhere('locale', 'pl');
 
@@ -205,6 +205,7 @@ class ContentEditorResourceTest extends TestCase
             ->assertHasNoFormErrors();
 
         $entry = ContentEntry::query()
+            ->whereNull('system_key')
             ->with('translations')
             ->sole();
         $body = $entry->translations
@@ -354,7 +355,7 @@ class ContentEditorResourceTest extends TestCase
         $files = Storage::disk('public')->allFiles('content/media');
         $this->assertCount(2, $files);
 
-        $entry = ContentEntry::query()->with('translations')->sole();
+        $entry = ContentEntry::query()->whereNull('system_key')->with('translations')->sole();
         $body = (string) $entry->translations->firstWhere('locale', 'en')?->body;
 
         $this->assertStringContainsString('<img', $body);
@@ -429,7 +430,7 @@ class ContentEditorResourceTest extends TestCase
             ->call('create')
             ->assertHasNoFormErrors();
 
-        $entry = ContentEntry::query()->sole();
+        $entry = ContentEntry::query()->whereNull('system_key')->sole();
         $this->assertNotNull($entry->published_at);
         $this->assertTrue($entry->published_at->between(now()->subMinute(), now()->addMinute()));
 
@@ -667,8 +668,8 @@ class ContentEditorResourceTest extends TestCase
 
         Livewire::test(CreateSeoPage::class)
             ->fillForm([
-                'key' => 'public.downloads',
-                'path' => '/downloads/',
+                'key' => 'public.client-files',
+                'path' => '/client-files/',
                 'is_active' => true,
                 'is_indexable' => true,
                 'translations' => [
@@ -680,11 +681,11 @@ class ContentEditorResourceTest extends TestCase
             ->call('create')
             ->assertHasNoFormErrors();
 
-        $manual = SeoPage::query()->where('key', 'public.downloads')->firstOrFail();
+        $manual = SeoPage::query()->where('key', 'public.client-files')->firstOrFail();
         $system = SeoPage::query()->where('key', 'public.home')->firstOrFail();
 
         $this->assertSame(SeoPageSource::Manual, $manual->source);
-        $this->assertSame('/downloads', $manual->path);
+        $this->assertSame('/client-files', $manual->path);
         $this->assertNull($manual->route_name);
         $this->assertDatabaseHas('admin_user_activity_events', [
             'actor_admin_user_id' => $admin->getKey(),
@@ -694,14 +695,14 @@ class ContentEditorResourceTest extends TestCase
         ], 'app');
 
         $manualUrls = collect(app(SeoPageCatalogReader::class)->indexablePages())
-            ->where('sourceId', 'public.downloads')
+            ->where('sourceId', 'public.client-files')
             ->map(fn ($page): string => (string) parse_url($page->canonicalUrl, PHP_URL_PATH))
             ->values()
             ->all();
         $this->assertEqualsCanonicalizing([
-            '/downloads',
-            '/pl/downloads',
-            '/br/downloads',
+            '/client-files',
+            '/pl/client-files',
+            '/br/client-files',
         ], $manualUrls);
 
         Livewire::test(ListSeoPages::class)
@@ -730,8 +731,8 @@ class ContentEditorResourceTest extends TestCase
     {
         $this->actingAs($this->superAdmin(), 'admin');
         $data = [
-            'key' => 'public.downloads',
-            'path' => 'https://example.com/downloads',
+            'key' => 'public.client-files',
+            'path' => 'https://example.com/client-files',
             'is_active' => true,
             'is_indexable' => false,
             'translations' => [
@@ -746,7 +747,7 @@ class ContentEditorResourceTest extends TestCase
             ->call('create')
             ->assertHasFormErrors(['path']);
 
-        $data['path'] = '/downloads';
+        $data['path'] = '/client-files';
         Livewire::test(CreateSeoPage::class)
             ->fillForm($data)
             ->call('create')

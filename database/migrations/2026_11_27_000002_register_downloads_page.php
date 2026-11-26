@@ -39,17 +39,23 @@ return new class extends Migration
             $metadata = $seo
                 ? $database->table('seo_page_translations')->where('seo_page_id', $seo->id)->get()->keyBy('locale')
                 : collect();
-            foreach ($locales->codes() as $locale) {
+            $titles = [
+                'pl' => 'Pobieranie',
+                'br' => 'Arquivos para baixar',
+            ];
+            foreach (array_unique([...$locales->codes(), ...array_keys($titles)]) as $locale) {
                 $translation = $metadata->get($locale);
-                if ($locale !== $locales->default() && $translation === null) {
+                $title = $titles[$locale] ?? null;
+                if ($locale !== $locales->default() && $translation === null && $title === null) {
                     continue;
                 }
                 $database->table('content_entry_translations')->insert([
                     'content_entry_id' => $id,
                     'locale' => $locale,
                     'route_scope' => 'downloads',
-                    'title' => __('Downloads', [], $locale),
+                    'title' => $title ?? __('Downloads', [], $locale),
                     'slug' => 'downloads',
+                    'body' => $title === null ? null : '<p>{{ downloads_component }}</p>',
                     'body_format' => 'html',
                     'seo_title' => $translation->seo_title ?? null,
                     'meta_description' => $translation->meta_description ?? null,

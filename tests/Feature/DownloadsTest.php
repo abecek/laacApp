@@ -254,13 +254,14 @@ final class DownloadsTest extends TestCase
 
         $page = ContentEntry::query()->where('system_key', 'downloads')->sole();
         $page->forceFill(['status' => 'published', 'published_at' => now()->subMinute()])->save();
-        $translation = $page->translations()->firstOrFail();
+        $translation = $page->translations()->where('locale', 'en')->sole();
         $translation->forceFill([
             'body' => '<p>Before library</p><p>After library</p>',
             'download_library_position' => 1,
         ])->save();
         $this->get('/downloads')->assertSee('No downloads are available yet.');
-        $this->get('/pl/downloads')->assertOk()->assertSee('noindex, follow');
+        $this->get('/pl/downloads')->assertOk()->assertSee('Pobieranie')->assertDontSee('{{ downloads_component }}');
+        $this->get('/br/downloads')->assertOk()->assertSee('Arquivos para baixar')->assertDontSee('{{ downloads_component }}');
 
         $due = CarbonImmutable::now('UTC')->addMinutes(10)->startOfMinute();
         $publication = route('admin.downloads.publication', $release->id);
@@ -395,6 +396,16 @@ final class DownloadsTest extends TestCase
         $page = ContentEntry::query()->where('system_key', 'downloads')->sole();
         $legacyPath = '/pl/pages/laac-downloads-'.$page->id;
         $this->assertSame('downloads', $page->slug);
+        foreach (['pl' => 'Pobieranie', 'br' => 'Arquivos para baixar'] as $locale => $title) {
+            $this->assertDatabaseHas('content_entry_translations', [
+                'content_entry_id' => $page->id,
+                'locale' => $locale,
+                'title' => $title,
+                'slug' => 'downloads',
+                'body' => '<p>{{ downloads_component }}</p>',
+                'body_format' => 'html',
+            ], 'app');
+        }
         $this->get($legacyPath)->assertNotFound();
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         $this->actingAs($admin, 'admin');

@@ -330,7 +330,37 @@ Upload executable packages and ZIP, RAR, and TAR archives through the admin pane
 limit, initially planned at 1 GiB, and a dedicated permission checked for upload and file replacement.
 See [Downloads and versioned releases](downloads.md) for the CMS workflow, API and deployment contract.
 
-### 10.4 — Database-backed Configuration & Admin Settings (planned)
+### 10.4-pre — Tables in Content Editors
+
+CMS Pages, News and Changelog support inserting and editing tables in the Body editor, with sanitized HTML and
+themed horizontal scrolling in previews and on the public portal. See [content editing](content.md#html-source-policy).
+
+### 10.4 — Public Navigation Builder & Sidebar Panels (planned)
+
+- Make the existing public menu sections and default links available in the admin editor. Adding a link preserves
+  the rest of its region. Admins can move or hide individual default links without rebuilding the menu.
+- Let admins create links inside named sections such as **Content**, **World** and **Library**, and manage the
+  order of sections and links.
+- Make placement explicit: **Topbar**, **Left sidebar**, **Right sidebar** and **Footer**. The current editor only
+  exposes topbar, left-sidebar and footer regions.
+- Introduce sidebar panels as titled containers with ordered links. Allow custom right-sidebar panels below the
+  built-in **Account** and **Server** panels. Preserve both panels' behavior and authorization rules.
+- Reuse localized labels, audience rules, safe link targets, cache invalidation and audit. Provide placement
+  previews and responsive, collapsible mobile navigation from the same menu configuration as desktop.
+
+### 10.5 — Public Image Gallery & Sidebar Preview (planned)
+
+- Reuse the existing Media Library and albums, with explicit public publication controls. Private/internal assets
+  must not become public just because an album or sidebar preview references them.
+- Provide a public paginated album index and album views with optimized thumbnails, full-image viewing and
+  accessible keyboard/touch navigation. Preserve a responsive layout and avoid loading all full-size images.
+- Add a configurable system **Gallery** sidebar panel below **Server** on the right, with rotating thumbnails,
+  previous/next controls and links to the public gallery/album. Final panel layout, rotation/autoplay behavior and
+  image selection rules require UX decisions before implementation; account for reduced motion and empty albums.
+- Allow admin selection/order of published albums/images and independently control the gallery page and preview
+  panel. Reuse the sidebar-panel structure from 10.4 and the same configuration on desktop and mobile.
+
+### 10.6 — Database-backed Configuration & Admin Settings (planned)
 
 - Keep deployment configuration (`.env` through Laravel config files) as the fallback. A validated database override
   takes precedence for explicitly supported non-secret settings. Absence of an override means inheritance, not a
@@ -351,20 +381,7 @@ See [Downloads and versioned releases](downloads.md) for the CMS workflow, API a
   implicit unit of each existing numeric setting, its bounds and any supported zero or disabled semantics.
   Keep already calculated deadlines and in-flight terms stable. Document the supported units and test both formats.
 
-### 10.5 — Public Image Gallery & Sidebar Preview (planned)
-
-- Reuse the existing Media Library and albums, with explicit public publication controls. Private/internal assets
-  must not become public just because an album or sidebar preview references them.
-- Provide a public paginated album index and album views with optimized thumbnails, full-image viewing and
-  accessible keyboard/touch navigation. Preserve a responsive layout and avoid loading all full-size images.
-- Add a configurable system **Gallery** sidebar panel below **Server** on the right, with rotating thumbnails,
-  previous/next controls and links to the public gallery/album. Final panel layout, rotation/autoplay behavior and
-  image selection rules require UX decisions before implementation; account for reduced motion and empty albums.
-- Allow admin selection/order of published albums/images and independently control the gallery page and preview
-  panel. Integrate with the sidebar-panel direction without making the complete future navigation builder a hidden
-  prerequisite or creating a separate mobile configuration.
-
-### 10.6 — Theme Design Tokens & Reusable UI (planned)
+### 10.7 — Theme Design Tokens & Reusable UI (planned)
 
 - Consolidate public styling currently repeated as concrete Tailwind utility combinations in Blade templates.
   Keep Tailwind/Vite; prefer CSS custom properties and shared component styles rather than adding Less/Sass
@@ -381,23 +398,7 @@ See [Downloads and versioned releases](downloads.md) for the CMS workflow, API a
   so they all respect the active theme. Keep Filament admin styling a separate concern.
 - Supply an example alternate theme and a documented copy/rename/customize workflow, with build instructions and
   representative component previews. Verify mobile, keyboard, loading/disabled/error states and absence of
-  unintended hardcoded color dependencies. Deliver before the first public release; precise sequencing can change.
-
-## Future UX TODO — Public Navigation Builder & Sidebar Panels
-
-Improve the admin editor for **public-site navigation**, not the Filament admin navigation itself. This work has no
-milestone number or agreed delivery position yet and does not change the Houses/Downloads sequence.
-
-- Let admins create links inside named public menu sections such as **Content**, **World** and **Library**,
-  rather than only select a broad placement and a parent link. Support section management and ordering.
-- Make placement explicit: **Topbar**, **Left sidebar**, **Right sidebar** and **Footer**. The current editor only
-  exposes topbar, left-sidebar and footer regions.
-- Introduce **sidebar panels** for titled containers such as **Account** and **Server**; distinguish these from
-  menu sections and individual links. Allow custom right-sidebar panels below the built-in panels, with ordered links.
-- Preserve the built-in Account/Server behavior and authorization. Custom panels must not replace security-sensitive
-  controls or reveal authenticated-only links to guests.
-- Reuse localized labels, audience rules, safe link targets, cache invalidation and audit; provide clear placement
-  previews and responsive/collapsible mobile behavior rather than creating a separate mobile menu configuration.
+  unintended hardcoded color dependencies. Deliver before the first public release.
 
 ## Future UX TODO — Optional Changelog & Homepage Presentation
 

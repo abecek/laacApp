@@ -49,6 +49,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Livewire\Exceptions\MaxNestingDepthExceededException;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
@@ -163,6 +164,7 @@ class ContentEditorResourceTest extends TestCase
             ?->getComponent('en.content-body-editor-en', withHidden: true);
 
         $this->assertInstanceOf(RichEditor::class, $editor);
+        $this->assertContains('table', array_merge(...$editor->getToolbarButtons()));
         $tool = $editor->getTools()[EditHtmlSourceAction::NAME] ?? null;
         $this->assertInstanceOf(RichEditorTool::class, $tool);
         $handler = (string) $tool->getJsHandler();
@@ -391,29 +393,35 @@ class ContentEditorResourceTest extends TestCase
         Storage::disk('public')->assertDirectoryEmpty('content/media');
     }
 
-    public function test_filament_publishes_content_and_public_renderer_keeps_html_safe(): void
+    #[TestWith([ContentType::News])]
+    #[TestWith([ContentType::Changelog])]
+    public function test_filament_publishes_content_and_public_renderer_keeps_html_safe(ContentType $type): void
     {
         $this->withoutVite();
         $admin = $this->superAdmin();
         $this->actingAs($admin, 'admin');
-        $entry = app(ContentEntryEditor::class)->save($admin, null, $this->entryData());
         $data = $this->entryData();
+        $data['type'] = $type->value;
+        $entry = app(ContentEntryEditor::class)->save($admin, null, $data);
         $data['status'] = ContentStatus::Published->value;
         $data['published_at'] = now()->subMinute()->format('Y-m-d H:i:s');
+        $data['translations']['en']['body'] .= '<table><tbody><tr><th>Change</th><td>Added</td></tr></tbody></table>';
 
         Livewire::test(EditContentEntry::class, ['record' => $entry->getKey()])
             ->fillForm($data)
             ->call('save')
             ->assertHasNoFormErrors();
 
-        $this->get('/news/editor-created-news')
+        $this->get("/{$type->value}/editor-created-news")
             ->assertOk()
             ->assertSee('<title>Editor news SEO</title>', false)
             ->assertSee('<meta name="description" content="English meta description">', false)
             ->assertSee('>Safe body</p>', false)
+            ->assertSee('theme-scrollbar laac-rich-table', false)
+            ->assertSeeInOrder(['<table', '<th', 'Change', '<td', 'Added'], false)
             ->assertDontSee('alert(2)', false)
             ->assertDontSee('onclick', false);
-        $this->get('/pl/news/wiadomosc-z-edytora')
+        $this->get("/pl/{$type->value}/wiadomosc-z-edytora")
             ->assertOk()
             ->assertSee('Wiadomość z edytora');
     }

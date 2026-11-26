@@ -302,7 +302,7 @@ class ContentEntryResource extends Resource
                 statePath: "translations.{$locale}.body",
                 locale: $locale,
                 allowImageUploads: true,
-            ),
+            )->enableToolbarButtons(['table']),
             Section::make('SEO')
                 ->columns(2)
                 ->schema([

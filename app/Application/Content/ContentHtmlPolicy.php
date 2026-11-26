@@ -31,6 +31,15 @@ final readonly class ContentHtmlPolicy
         'li' => [],
         'hr' => [],
         'br' => [],
+        'table' => [],
+        'colgroup' => [],
+        'col' => [],
+        'thead' => [],
+        'tbody' => [],
+        'tfoot' => [],
+        'tr' => [],
+        'th' => ['colspan', 'rowspan', 'colwidth', 'data-colwidth'],
+        'td' => ['colspan', 'rowspan', 'colwidth', 'data-colwidth'],
     ];
 
     /** @return array<string, list<string>> */

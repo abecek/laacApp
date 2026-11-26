@@ -303,10 +303,11 @@ final class DownloadsTest extends TestCase
         )
             ->assertDontSee('downloads_component');
         $translation->forceFill([
-            'body' => '<p>Intro</p><p>{{ downloads_component_left }}</p><p>Alongside</p><p>Outro</p>',
+            'body' => '<p>Intro</p><p>{{ downloads_component_left }}</p>'
+                .'<table><tbody><tr><th>Alongside</th></tr></tbody></table><p>Outro</p>',
         ])->save();
         $this->get('/downloads')->assertSeeInOrder(
-            ['<p>Intro</p>', 'Windows client', '<p>Alongside</p>', '<p>Outro</p>'],
+            ['<p>Intro</p>', 'Windows client', 'theme-scrollbar laac-rich-table', '<th>Alongside</th>', '<p>Outro</p>'],
             false,
         );
         $response = $this->getJson($metadata)->assertOk()

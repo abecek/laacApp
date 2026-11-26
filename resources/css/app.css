@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './theme-scrollbar.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -9,16 +10,6 @@
 }
 
 @layer base {
-    :root {
-        --laac-scrollbar-size: 0.625rem;
-        --laac-scrollbar-radius: 9999px;
-        --laac-scrollbar-border-size: 2px;
-        --laac-scrollbar-track-color: rgb(28 25 23 / 0.95);
-        --laac-scrollbar-thumb-color: rgb(217 119 6 / 0.75);
-        --laac-scrollbar-thumb-hover-color: rgb(252 211 77 / 0.9);
-        --laac-scrollbar-firefox-thumb-color: rgb(217 119 6 / 0.7);
-    }
-
     :where(a[href], button:not(:disabled), [role='button'], summary, label[for]) {
         cursor: pointer;
     }
@@ -33,35 +24,6 @@
 }
 
 @layer components {
-    .theme-scrollbar {
-        scrollbar-color: var(--laac-scrollbar-firefox-thumb-color) var(--laac-scrollbar-track-color);
-        scrollbar-width: thin;
-    }
-
-    .theme-scrollbar::-webkit-scrollbar {
-        width: var(--laac-scrollbar-size);
-        height: var(--laac-scrollbar-size);
-    }
-
-    .theme-scrollbar::-webkit-scrollbar-track {
-        border-radius: var(--laac-scrollbar-radius);
-        background: var(--laac-scrollbar-track-color);
-    }
-
-    .theme-scrollbar::-webkit-scrollbar-thumb {
-        border: var(--laac-scrollbar-border-size) solid var(--laac-scrollbar-track-color);
-        border-radius: var(--laac-scrollbar-radius);
-        background: var(--laac-scrollbar-thumb-color);
-    }
-
-    .theme-scrollbar::-webkit-scrollbar-thumb:hover {
-        background: var(--laac-scrollbar-thumb-hover-color);
-    }
-
-    .theme-scrollbar::-webkit-scrollbar-corner {
-        background: transparent;
-    }
-
     .laac-rich-content {
         color: rgb(214 211 209);
     }
@@ -144,6 +106,45 @@
         height: auto;
         margin-block: 1.25rem;
         border-radius: 0.375rem;
+    }
+
+    .laac-rich-content .laac-rich-table {
+        max-inline-size: 100%;
+        overflow-x: auto;
+        margin-block: 1em;
+    }
+
+    .laac-rich-content .laac-rich-table:focus-visible {
+        outline: 2px solid rgb(252 211 77);
+        outline-offset: 2px;
+    }
+
+    .laac-rich-content table {
+        inline-size: 100%;
+        border-collapse: collapse;
+    }
+
+    .laac-rich-content :where(th, td) {
+        min-inline-size: 6rem;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid rgb(68 64 60);
+        text-align: start;
+        vertical-align: top;
+        overflow-wrap: anywhere;
+    }
+
+    .laac-rich-content th {
+        background: rgb(41 37 36);
+        color: rgb(245 245 244);
+        font-weight: 600;
+    }
+
+    .laac-rich-content :where(th, td) > :first-child {
+        margin-block-start: 0;
+    }
+
+    .laac-rich-content :where(th, td) > :last-child {
+        margin-block-end: 0;
     }
 
     .laac-rich-content > :first-child {

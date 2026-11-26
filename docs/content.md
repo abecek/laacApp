@@ -129,6 +129,11 @@ complete top-level HTML blocks or plain-text paragraphs, so it never truncates i
 included in the homepage response until **Show More** is used, avoiding downloads for images hidden below the preview.
 Short bodies render in full without an unnecessary expand control.
 
+In **CMS Pages**, **News** and **Changelog**, use **Table** in the Body toolbar. Select a cell to add or remove rows
+or columns, change the header, merge or split cells, or delete the table. Tables are saved with the selected translation.
+Wide tables scroll horizontally within the table region in the public portal and the CMS preview. The editor and
+the portal use the same scrollbar styling.
+
 Livewire represents RichEditor HTML as a nested Tiptap document while editing. `LIVEWIRE_MAX_NESTING_DEPTH` defaults to
 `20`, retaining a finite payload guard while allowing legitimate nested lists and inline node attributes. If a document
 still exceeds that limit, the central exception handler keeps persisted content unchanged, returns a safe operator
@@ -150,7 +155,7 @@ save/render sanitization. The currently allowed elements are:
 
 ```text
 p, h1, h2, h3, h4, h5, h6, strong, em, u, s, a, blockquote,
-code, pre, ul, ol, li, img, hr, br
+code, pre, ul, ol, li, img, hr, br, table, colgroup, col, thead, tbody, tfoot, tr, th, td
 ```
 
 `Apply source` rejects every other element with a field-level error that names the unsupported tags and leaves the
@@ -159,6 +164,7 @@ and is therefore not rejected as a tag.
 
 Allowed attributes are deliberately narrower than the element list: links may use `href`, `target`, and `title`, ordered
 lists may use `start`, and images may use `src`, `alt`, `title`, `data-id`, `width`, `height`, and `loading`. The controlled
+table cell attributes are `colspan`, `rowspan`, and numeric editor column widths (`colwidth` or `data-colwidth`). The
 `style` attribute is supported only on paragraphs and headings and keeps only `text-align` values accepted by
 `ContentTextAlignStyleSanitizer`. Relative links and `http`, `https`, and `mailto` link schemes are allowed; media URLs
 use only `http` or `https`. Event attributes, unrelated CSS, unsupported attributes, and unsupported URL schemes are

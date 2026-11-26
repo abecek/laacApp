@@ -25,6 +25,7 @@ final readonly class ContentHtmlSanitizer
         $config = $config
             ->allowAttribute('style', ContentTextAlignStyleSanitizer::ELEMENTS)
             ->withAttributeSanitizer(new ContentTextAlignStyleSanitizer)
+            ->withAttributeSanitizer(new ContentTableAttributeSanitizer)
             ->allowRelativeLinks()
             ->allowLinkSchemes($policy->linkSchemes())
             ->allowMediaSchemes($policy->imageSchemes())

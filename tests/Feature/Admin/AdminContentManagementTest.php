@@ -15,9 +15,11 @@ use App\Domain\Content\ContentStatus;
 use App\Domain\Content\ContentType;
 use App\Domain\Content\NavigationAudience;
 use App\Domain\Content\NavigationLinkType;
+use App\Filament\Forms\Components\RichEditor\Actions\EditHtmlSourceAction;
 use App\Filament\Resources\Announcements\Pages\ListAnnouncements;
 use App\Filament\Resources\CmsPages\CmsPageResource;
 use App\Filament\Resources\CmsPages\Pages\CreateCmsPage;
+use App\Filament\Resources\CmsPages\Pages\EditCmsPage;
 use App\Filament\Resources\CmsPages\Pages\ListCmsPages;
 use App\Filament\Resources\NavigationItems\Pages\ListNavigationItems;
 use App\Models\AdminUser;
@@ -30,6 +32,7 @@ use App\Models\Content\NavigationMenu;
 use Database\Seeders\AdminRoleSeeder;
 use Database\Seeders\NavigationMenuSeeder;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\RichEditor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
@@ -157,6 +160,53 @@ class AdminContentManagementTest extends TestCase
         $deleter = $this->adminWithPermissions([AdminPermissionKey::ContentPagesDelete]);
         $editor->delete($deleter, $page);
         $this->assertSoftDeleted($page);
+    }
+
+    public function test_cms_page_tables_survive_source_editing_preview_and_publication(): void
+    {
+        $this->withoutVite();
+        $this->actingAs($this->admin, 'admin');
+        $html = '<table><tbody><tr><th colspan="2"><p>Server rates</p></th></tr>'
+            .'<tr><td><p>Experience</p></td><td><p>3x</p></td></tr></tbody></table>';
+
+        $component = Livewire::test(CreateCmsPage::class)->fillForm($this->pageData());
+        assert($component->instance() instanceof CreateCmsPage);
+        $editor = $component->instance()->getSchema('form')
+            ?->getComponent('en.content-body-editor-en', withHidden: true);
+        $this->assertInstanceOf(RichEditor::class, $editor);
+        $this->assertContains('table', array_merge(...$editor->getToolbarButtons()));
+
+        $component->mountAction(EditHtmlSourceAction::NAME, [
+            'html' => '<p>Initial text</p>',
+            'locale' => 'en',
+            'statePath' => 'translations.en.body',
+        ])->setActionData(['html' => $html])->callMountedAction()->assertHasNoActionErrors();
+        $component->call('create')->assertHasNoFormErrors();
+
+        $page = ContentEntry::query()->whereNull('system_key')->sole();
+        $stored = (string) $page->translations()->sole()->body;
+        $this->assertStringContainsString('<table', $stored);
+        $this->assertStringContainsString('colspan="2"', $stored);
+        $this->assertStringNotContainsString('laac-rich-table', $stored);
+
+        $preview = URL::temporarySignedRoute('admin.content.preview', now()->addMinutes(10), [
+            'entry' => $page->getKey(),
+            'locale' => 'en',
+        ]);
+        $this->get($preview)->assertOk()->assertSee('theme-scrollbar laac-rich-table', false)
+            ->assertSee('tabindex="0" role="region" aria-label="Scrollable table"', false)
+            ->assertSeeInOrder(['<table', 'Server rates', 'Experience', '3x'], false);
+
+        Livewire::test(EditCmsPage::class, ['record' => $page->getKey()])
+            ->assertFormSet(['translations.en.body' => fn (mixed $body): bool => str_contains(
+                (string) json_encode($body),
+                'Server rates',
+            )])
+            ->fillForm(['status' => ContentStatus::Published->value])
+            ->call('save')->assertHasNoFormErrors();
+
+        $this->get('/pages/about-laac')->assertOk()->assertSee('theme-scrollbar laac-rich-table', false)
+            ->assertSeeInOrder(['<table', 'Server rates', 'Experience', '3x'], false);
     }
 
     public function test_cms_page_resource_and_preview_require_dedicated_view_permission(): void

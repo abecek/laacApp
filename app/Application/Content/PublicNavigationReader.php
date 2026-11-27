@@ -38,6 +38,21 @@ final readonly class PublicNavigationReader
         );
     }
 
+    /** Return an empty label for a sidebar link without a section, or null when the page is absent. */
+    public function sidebarSectionLabel(array $sidebar, string $url): ?string
+    {
+        $sections = [...($sidebar['sections'] ?? []), ['label' => '', 'links' => $sidebar['links'] ?? []]];
+        foreach ($sections as $section) {
+            foreach ($section['links'] as $link) {
+                if ($link['url'] === $url || in_array($url, array_column($link['children'], 'url'), true)) {
+                    return $section['label'];
+                }
+            }
+        }
+
+        return null;
+    }
+
     /** @return array<string, array{links: list<array<string,mixed>>, sections: list<array<string,mixed>>}> */
     private function read(string $locale, bool $authenticated, bool $downloadsVisible): array
     {
@@ -116,6 +131,7 @@ final readonly class PublicNavigationReader
 
         return match ($item->route_name) {
             'downloads.index' => $downloadsVisible,
+            'gallery.index' => (bool) config('gallery.enabled'),
             'houses.index' => (bool) config('game-houses.enabled'),
             'guilds.index' => (bool) config('game-guilds.enabled'),
             'guilds.wars' => (bool) config('game-guilds.enabled') && (bool) config('game-guilds.wars_enabled'),

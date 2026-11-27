@@ -298,7 +298,42 @@ Media Library access uses `content.media.view/upload/update/delete`. These permi
 of the consuming content type: for example, editing News does not by itself authorize creating a new library asset.
 Album browsing follows `content.media.view`; album CRUD, asset membership editing, and bulk organization use
 `content.media.update`. An administrator with upload permission may assign existing albums while creating an asset.
-The Media Library has no `/gallery` route, public browsing catalog or public-user upload flow.
+
+### Public Gallery
+
+Set `PUBLIC_GALLERY_ENABLED=true` to expose `/gallery` and its localized album pages. The **Gallery** panel appears
+below **Server** on desktop and below the main page content on mobile. Set `PUBLIC_GALLERY_SIDEBAR_ENABLED=false`
+to hide the panel.
+The gallery defaults to disabled and its sidebar setting defaults to enabled. Each page load picks one of the
+selected published albums at random. Desktop and mobile share that choice. If no selected album is public,
+the sidebar uses the first published album in gallery order. The panel shows up to six thumbnails
+with arrows to switch photos. Clicking a thumbnail opens the photo viewer on the current page. The viewer can
+browse the photos shown in the panel.
+
+Set `PUBLIC_GALLERY_SIDEBAR_AUTOPLAY_SECONDS` to the interval between automatic photo changes. It defaults to 5.
+Set it to `0` for manual navigation with the arrows. Autoplay pauses while the carousel is hovered or focused,
+or while a photo viewer is open, and respects the browser's reduced-motion preference.
+
+In **Content → Media Albums**, open an album and select **Gallery publication**. Set its public slug, order and
+localized title and description. Add existing album images to **Gallery photos**, enable the photos you want to
+publish and drag them into order. Each photo has one alt text in the default language, shared by all gallery
+languages. The editor suggests the image name, which you can override. Choose a cover or use the first published
+photo. The default locale requires an album title. **Publish album** makes the selected photos eligible
+for the public portal. Enable **Use this album in the Gallery sidebar** on each album you want in the rotation.
+**Preview gallery album** opens the saved selection privately, including for draft albums and while the module is off.
+
+In **Media Library**, choose **Private gallery image** during upload for files that need controlled public delivery.
+These originals and thumbnails live on the private local disk under `gallery/media`. Keep that directory in the
+deployment's persistent storage and backups. Public gallery image URLs authorize the requested album, photo and
+variant on every request. The editor's image picker excludes private gallery images. Existing editorial images retain
+their Media Library URLs and access rules, including when they are added to a gallery and later hidden there.
+
+Editing gallery publication and removing published photos require `content.gallery.publish`. Changes to publication
+and sidebar selection are audited. The public listing paginates albums and photos and loads an original when the
+viewer opens it. The sitemap includes public gallery pages and the album translations with real titles. Regenerate the
+sitemap after changing gallery visibility to refresh the deployed XML immediately.
+
+### CMS Pages
 
 The permanent [Downloads page](downloads.md) uses a fixed public path and a movable library block in the CMS editor.
 

@@ -107,8 +107,18 @@
         >
             {{ __('Server Rules') }}
         </a>
+        @if (config('gallery.enabled') && ! config('gallery.sidebar_enabled'))
+            <a href="{{ public_route('gallery.index') }}"
+                class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300">
+                {{ __('Gallery') }}
+            </a>
+        @endif
     </div>
 </section>
+
+@if (! ($inMobileMenu ?? false) && config('gallery.enabled') && config('gallery.sidebar_enabled'))
+    @include('themes.main.partials.gallery-sidebar')
+@endif
 
 @foreach ($publicNavigation['right_sidebar']['sections'] ?? [] as $panel)
     <section class="rounded border border-stone-700 bg-stone-900/90 p-4">

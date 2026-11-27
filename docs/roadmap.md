@@ -342,17 +342,12 @@ localized sections and custom panels beneath **Account** and **Server**. Adding 
 The saved configuration drives the placement preview and both desktop and mobile navigation. See
 [public navigation](content.md#public-navigation).
 
-### 10.5 — Public Image Gallery & Sidebar Preview (planned)
+### 10.5 — Public Image Gallery & Sidebar Preview (implemented)
 
-- Reuse the existing Media Library and albums, with explicit public publication controls. Private/internal assets
-  must not become public just because an album or sidebar preview references them.
-- Provide a public paginated album index and album views with optimized thumbnails, full-image viewing and
-  accessible keyboard/touch navigation. Preserve a responsive layout and avoid loading all full-size images.
-- Add a configurable system **Gallery** sidebar panel below **Server** on the right, with rotating thumbnails,
-  previous/next controls and links to the public gallery/album. Final panel layout, rotation/autoplay behavior and
-  image selection rules require UX decisions before implementation; account for reduced motion and empty albums.
-- Allow admin selection/order of published albums/images and independently control the gallery page and preview
-  panel. Reuse the sidebar-panel structure from 10.4 and the same configuration on desktop and mobile.
+The public gallery shows published Media Albums and explicitly selected photos. Private gallery uploads use access
+checks on their image URLs. The localized catalog and optional **Gallery** panel are controlled by separate deployment
+flags. The panel shows one selected album below **Server** on desktop and below the main content on mobile. See the
+[gallery workflow and configuration](content.md#public-gallery).
 
 ### 10.6 — Database-backed Configuration & Admin Settings (planned)
 

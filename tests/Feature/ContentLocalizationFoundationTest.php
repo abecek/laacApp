@@ -109,6 +109,7 @@ class ContentLocalizationFoundationTest extends TestCase
 
     public function test_seo_catalog_exposes_real_indexable_translations_without_fallback_urls(): void
     {
+        config()->set('gallery.enabled', false);
         $this->seed(SeoPageSeeder::class);
         $this->seed(AgreementSeeder::class);
         $entry = $this->publishedEntry('English SEO title', 'english-seo');

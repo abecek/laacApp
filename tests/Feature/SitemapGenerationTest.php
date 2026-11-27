@@ -18,6 +18,7 @@ use DOMDocument;
 use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class SitemapGenerationTest extends TestCase
@@ -53,8 +54,13 @@ class SitemapGenerationTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_command_atomically_generates_localized_sitemap_from_indexable_catalog(): void
-    {
+    #[TestWith([false, 26])]
+    #[TestWith([true, 29])]
+    public function test_command_atomically_generates_localized_sitemap_from_indexable_catalog(
+        bool $galleryEnabled,
+        int $expectedUrlCount,
+    ): void {
+        config()->set('gallery.enabled', $galleryEnabled);
         $this->seed(SeoPageSeeder::class);
         $this->seed(AgreementSeeder::class);
         SeoPage::query()->where('key', 'public.news.index')->update(['is_indexable' => false]);
@@ -83,7 +89,7 @@ class SitemapGenerationTest extends TestCase
         file_put_contents($this->sitemapPath, 'stale sitemap');
 
         $this->assertSame(0, Artisan::call('seo:sitemap:generate'));
-        $this->assertStringContainsString('26 URLs', Artisan::output());
+        $this->assertStringContainsString("$expectedUrlCount URLs", Artisan::output());
         $this->assertFileExists($this->sitemapPath);
         $this->assertSame([], glob($this->temporaryDirectory.'/.sitemap-*') ?: []);
 
@@ -93,8 +99,8 @@ class SitemapGenerationTest extends TestCase
         $xpath->registerNamespace('sm', 'http://www.sitemaps.org/schemas/sitemap/0.9');
         $xpath->registerNamespace('xhtml', 'http://www.w3.org/1999/xhtml');
 
-        $this->assertSame(26, $this->queryLength($xpath, '/sm:urlset/sm:url'));
-        $this->assertSame(26, $this->queryLength($xpath, '/sm:urlset/sm:url/sm:lastmod'));
+        $this->assertSame($expectedUrlCount, $this->queryLength($xpath, '/sm:urlset/sm:url'));
+        $this->assertSame($expectedUrlCount, $this->queryLength($xpath, '/sm:urlset/sm:url/sm:lastmod'));
         $locations = [];
 
         foreach ($xpath->query('/sm:urlset/sm:url/sm:loc') ?: [] as $location) {
@@ -107,6 +113,9 @@ class SitemapGenerationTest extends TestCase
         $this->assertContains(url('/highscores'), $locations);
         $this->assertContains(url('/characters/online'), $locations);
         $this->assertContains(url('/characters/deaths'), $locations);
+        foreach (['/gallery', '/pl/gallery', '/br/gallery'] as $path) {
+            $this->assertSame($galleryEnabled, in_array(url($path), $locations, true), $path);
+        }
         $this->assertNotContains(url('/news'), $locations);
         $this->assertFalse(collect($locations)->contains(
             fn (string $location): bool => str_contains($location, '/hidden-draft'),

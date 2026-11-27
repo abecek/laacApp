@@ -20,6 +20,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -59,6 +60,7 @@ class MediaAlbumResource extends Resource
             ->columns([
                 TextColumn::make('name')->searchable()->sortable(),
                 TextColumn::make('assets_count')->label('Assets')->counts('assets')->sortable(),
+                IconColumn::make('gallery_published')->label('Gallery published')->boolean(),
                 TextColumn::make('updated_at')->dateTime()->sortable(),
             ])
             ->recordActions([

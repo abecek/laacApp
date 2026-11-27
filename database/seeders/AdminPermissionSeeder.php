@@ -312,6 +312,11 @@ class AdminPermissionSeeder extends Seeder
                 'description' => 'Allows an admin to retire and restore unused media library images.',
             ],
             [
+                'key' => AdminPermissionKey::GalleryPublish->value,
+                'name' => 'Publish gallery albums',
+                'description' => 'Allows an admin to preview gallery albums and manage album and photo publication.',
+            ],
+            [
                 'key' => AdminPermissionKey::ContentSeoView->value,
                 'name' => 'View CMS SEO pages',
                 'description' => 'Allows an admin to inspect the system and content SEO registry.',

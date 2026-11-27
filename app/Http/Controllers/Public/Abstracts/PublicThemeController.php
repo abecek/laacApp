@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Public\Abstracts;
 
+use App\Application\Content\GalleryCatalog;
 use App\Application\Content\PublicAnnouncementReader;
 use App\Application\Content\PublicNavigationReader;
 use App\Application\Theme\ResolvePublicBackUrl;
@@ -23,8 +24,11 @@ abstract class PublicThemeController extends Controller
      *
      * @param  array<string, mixed>  $viewData
      */
-    protected function renderThemePage(ResolveThemeView $themeViews, string $pageName, array $viewData = []): View
-    {
+    protected function renderThemePage(
+        ResolveThemeView $themeViews,
+        string $pageName,
+        array $viewData = []
+    ): View {
         return view($themeViews->layout(), $this->themePageData($themeViews, $pageName, $viewData));
     }
 
@@ -56,10 +60,15 @@ abstract class PublicThemeController extends Controller
      */
     private function themePageData(ResolveThemeView $themeViews, string $pageName, array $viewData): array
     {
+        $navigation = app(PublicNavigationReader::class);
+        $menus = $navigation->menus(auth()->check());
+
         return [
             ...$viewData,
-            'publicNavigation' => app(PublicNavigationReader::class)->menus(auth()->check()),
+            'publicNavigation' => $menus,
+            'sidebarSectionLabel' => $navigation->sidebarSectionLabel($menus['sidebar'] ?? [], request()->url()),
             'publicAnnouncement' => app(PublicAnnouncementReader::class)->current(),
+            'gallerySidebar' => app(GalleryCatalog::class)->sidebar(),
             'pageView' => $themeViews->page($pageName),
             'partialViews' => [
                 'header' => $themeViews->partial('header'),

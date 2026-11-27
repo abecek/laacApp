@@ -30,7 +30,7 @@ final readonly class MediaAssetUrlGenerator
         }
 
         if ($asset instanceof MediaAsset) {
-            return $this->forAsset($asset, $variant);
+            return $asset->gallery_only ? null : $this->forAsset($asset, $variant);
         }
 
         if (! $this->configuration->managesPath($identifier)) {
@@ -46,6 +46,10 @@ final readonly class MediaAssetUrlGenerator
     {
         if ($asset->purged_at !== null) {
             return null;
+        }
+
+        if ($asset->gallery_only) {
+            return route('admin.gallery.asset', ['asset' => $asset->uuid, 'variant' => $variant ?? 'original']);
         }
 
         if ($variant !== null) {

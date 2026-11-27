@@ -54,6 +54,12 @@
                     @include('themes.main.layouts.main-content')
                 @endunless
 
+                @if (config('gallery.enabled') && config('gallery.sidebar_enabled'))
+                    <aside class="order-last min-w-0 lg:hidden">
+                        @include('themes.main.partials.gallery-sidebar')
+                    </aside>
+                @endif
+
                 <aside class="hidden min-w-0 space-y-4 lg:order-3 lg:block lg:sticky lg:top-20 lg:self-start">
                     @include($partialViews['rightSidebar'])
                 </aside>

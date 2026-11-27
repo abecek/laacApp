@@ -42,31 +42,35 @@ final readonly class StoreMediaAsset
      * @param  array<int, mixed>  $albumIds
      *
      * @throws Throwable
+     *
+     * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
      */
     public function store(
         AdminUser $actor,
         UploadedFile $upload,
         ?string $displayName = null,
         array $albumIds = [],
+        bool $galleryOnly = false,
     ): MediaAsset {
         abort_unless($this->permissions->can($actor, AdminPermissionKey::ContentMediaUpload), 403);
         $validated = $this->validateInput($upload, $displayName, $albumIds);
         $processed = $this->processor->process($upload);
         $uuid = (string) Str::orderedUuid();
-        $diskName = $this->configuration->disk();
-        $directory = $this->configuration->directory();
+        $diskName = $galleryOnly ? 'local' : $this->configuration->disk();
+        $directory = $galleryOnly ? 'gallery/media' : $this->configuration->directory();
+        $visibility = $galleryOnly ? 'private' : 'public';
         $originalPath = "{$directory}/originals/{$uuid}.{$processed->extension}";
         $thumbnailPath = "{$directory}/variants/{$uuid}/thumbnail.{$processed->extension}";
         $disk = $this->filesystems->disk($diskName);
         $storedPaths = [];
 
         try {
-            if (! $disk->put($originalPath, $processed->originalContents, ['visibility' => 'public'])) {
+            if (! $disk->put($originalPath, $processed->originalContents, ['visibility' => $visibility])) {
                 throw new RuntimeException('The media original could not be stored.');
             }
             $storedPaths[] = $originalPath;
 
-            if (! $disk->put($thumbnailPath, $processed->thumbnailContents, ['visibility' => 'public'])) {
+            if (! $disk->put($thumbnailPath, $processed->thumbnailContents, ['visibility' => $visibility])) {
                 throw new RuntimeException('The media thumbnail could not be stored.');
             }
             $storedPaths[] = $thumbnailPath;
@@ -80,12 +84,14 @@ final readonly class StoreMediaAsset
                 $diskName,
                 $originalPath,
                 $thumbnailPath,
+                $galleryOnly,
             ): MediaAsset {
                 $asset = new MediaAsset;
                 $asset->forceFill([
                     'uuid' => $uuid,
                     'display_name' => $this->nullableString($validated['display_name'] ?? null),
                     'disk' => $diskName,
+                    'gallery_only' => $galleryOnly,
                     'path' => $originalPath,
                     'mime_type' => $processed->mimeType,
                     'extension' => $processed->extension,

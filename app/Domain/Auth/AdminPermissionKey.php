@@ -71,6 +71,7 @@ enum AdminPermissionKey: string
     case ContentMediaUpload = 'content.media.upload';
     case ContentMediaUpdate = 'content.media.update';
     case ContentMediaDelete = 'content.media.delete';
+    case GalleryPublish = 'content.gallery.publish';
     case ContentSeoView = 'content.seo.view';
     case ContentSeoUpdate = 'content.seo.update';
     case AgreementsView = 'agreements.view';

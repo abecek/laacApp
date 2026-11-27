@@ -29,6 +29,7 @@ final readonly class MediaAssetPickerCatalog
 
         $query = MediaAsset::query()
             ->with('variants')
+            ->where('gallery_only', false)
             ->whereNull('purged_at')
             ->when($album === 'unfiled', fn (Builder $query): Builder => $query->whereDoesntHave('albums'))
             ->when(ctype_digit($album), fn (Builder $query): Builder => $query->whereHas(
@@ -67,6 +68,7 @@ final readonly class MediaAssetPickerCatalog
     {
         $asset = MediaAsset::query()
             ->with('variants')
+            ->where('gallery_only', false)
             ->whereNull('purged_at')
             ->where('uuid', $uuid)
             ->first();

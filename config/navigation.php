@@ -10,6 +10,7 @@ return [
         'home',
         'news.index',
         'downloads.index',
+        'gallery.index',
         'changelog.index',
         'characters.index',
         'characters.highscores',

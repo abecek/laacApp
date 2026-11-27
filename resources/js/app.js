@@ -2,6 +2,7 @@ import { highscoreLocaleTarget } from './highscore-locale-target.js';
 import { characterImageDialog } from './character-image-dialog.js';
 import { boundedItemList } from './bounded-item-list.js';
 import './public-navigation.js';
+import './gallery.js';
 import { initializeBackScroll } from './public-back-scroll.js';
 
 initializeBackScroll(window, document);

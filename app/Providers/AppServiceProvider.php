@@ -47,6 +47,8 @@ use App\Infrastructure\Content\ContentEntryMediaUsageSource;
 use App\Infrastructure\Content\ContentSeoPageProvider;
 use App\Infrastructure\Content\EloquentPublicPostReader;
 use App\Infrastructure\Content\EloquentSystemSeoMetadataReader;
+use App\Infrastructure\Content\GalleryMediaUsageSource;
+use App\Infrastructure\Content\GallerySeoPageProvider;
 use App\Infrastructure\Content\MediaLibraryReferenceSource;
 use App\Infrastructure\Content\SystemSeoPageProvider;
 use App\Infrastructure\Database\MariaDbSnapshotProcessRunner;
@@ -102,12 +104,14 @@ class AppServiceProvider extends ServiceProvider
             new MediaAssetUsageCatalog([
                 $this->app->make(ContentEntryMediaUsageSource::class),
                 $this->app->make(AgreementMediaUsageSource::class),
+                $this->app->make(GalleryMediaUsageSource::class),
             ])
         ));
         $this->app->bind(SeoPageCatalog::class, fn (): SeoPageCatalog => new SeoPageCatalog([
             $this->app->make(SystemSeoPageProvider::class),
             $this->app->make(AgreementSeoPageProvider::class),
             $this->app->make(ContentSeoPageProvider::class),
+            $this->app->make(GallerySeoPageProvider::class),
         ]));
         $this->app->bind(
             GameDatabaseConnectionProbeInterface::class,

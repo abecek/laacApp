@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\AdminCharacterImageController;
 use App\Http\Controllers\Admin\AdminGuildAvatarController;
 use App\Http\Controllers\Admin\Consent\AdminAgreementPreviewController;
 use App\Http\Controllers\Admin\Content\AdminContentPreviewController;
+use App\Http\Controllers\Admin\Content\GalleryPreviewController;
 use App\Http\Controllers\Admin\DownloadApiTokenController;
 use App\Http\Controllers\Admin\DownloadsController;
 use App\Http\Controllers\Admin\Support\AdminSupportTicketAttachmentPreviewController;
@@ -71,6 +72,7 @@ use App\Http\Controllers\Public\GameGuild\PublicGuildController;
 use App\Http\Controllers\Public\GameHouse\PublicHouseController;
 use App\Http\Controllers\Public\Localization\PublicLocaleSwitchController;
 use App\Http\Controllers\Public\PublicDownloadsController;
+use App\Http\Controllers\Public\PublicGalleryController;
 use App\Http\Controllers\Public\Server\PublicServerRulesController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportAttachmentPreviewController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportShowController;
@@ -113,8 +115,14 @@ Route::get('/character-images/{image}', PublicCharacterImageController::class)
 Route::get('/downloads/files/{resourceKey}/{version}', [DownloadReleaseController::class, 'file'])
     ->middleware('throttle:240,1')->name('downloads.file');
 
+Route::get('/gallery/{album}/images/{asset}/{variant}', [PublicGalleryController::class, 'image'])
+    ->whereUuid('asset')->whereIn('variant', ['thumbnail', 'original'])->name('gallery.image');
+
 $registerPublicRoutes = static function (): void {
     Route::get('/downloads', PublicDownloadsController::class)->name('downloads.index');
+    Route::get('/gallery', [PublicGalleryController::class, 'index'])->name('gallery.index');
+    Route::get('/gallery/{album}', [PublicGalleryController::class, 'album'])
+        ->where('album', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('gallery.album');
     Route::get('/houses', [PublicHouseController::class, 'index'])
         ->middleware('throttle:60,1')->name('houses.index');
     Route::get('/houses/{houseId}', [PublicHouseController::class, 'show'])
@@ -388,6 +396,10 @@ Route::middleware([
     'auth:admin',
     EnsureAdminSessionIsCurrent::class,
 ])->group(function () use ($adminPanelPath): void {
+    Route::get('/'.$adminPanelPath.'/gallery-preview/{album}', [GalleryPreviewController::class, 'album'])
+        ->whereNumber('album')->name('admin.gallery.album');
+    Route::get('/'.$adminPanelPath.'/gallery-images/{asset}/{variant}', [GalleryPreviewController::class, 'image'])
+        ->whereUuid('asset')->whereIn('variant', ['thumbnail', 'original'])->name('admin.gallery.asset');
     Route::prefix($adminPanelPath.'/download-operations')->name('admin.downloads.')->group(function (): void {
         Route::post('/resources/{id?}', [DownloadsController::class, 'resource'])
             ->whereNumber('id')->name('resource');

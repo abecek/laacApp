@@ -11,8 +11,10 @@ use App\Domain\Content\ContentType;
 use App\Filament\Resources\Agreements\AgreementResource;
 use App\Filament\Resources\CmsPages\CmsPageResource;
 use App\Filament\Resources\ContentEntries\ContentEntryResource;
+use App\Filament\Resources\MediaAlbums\MediaAlbumResource;
 use App\Models\Consent\AgreementVersion;
 use App\Models\Content\ContentEntry;
+use App\Models\Content\MediaAlbum;
 use App\Models\Content\MediaAsset;
 use App\Models\Content\MediaAssetVariant;
 
@@ -90,6 +92,7 @@ final readonly class MediaAssetDetailsViewData
         return match ($usage->source) {
             'content_entry' => $this->contentEntryUsage($usage),
             'agreement_version' => $this->agreementUsage($usage),
+            'gallery' => $this->galleryUsage($usage),
             default => [
                 'label' => $usage->label,
                 'source' => str($usage->source)->headline()->toString(),
@@ -135,6 +138,19 @@ final readonly class MediaAssetDetailsViewData
             'url' => $version instanceof AgreementVersion && AgreementResource::canEdit($version)
                 ? AgreementResource::getUrl('edit', ['record' => $version])
                 : null,
+        ];
+    }
+
+    /** @return array{label:string,source:string,url:?string} */
+    private function galleryUsage(MediaAssetUsageData $usage): array
+    {
+        $album = MediaAlbum::query()->find($usage->sourceId);
+
+        return [
+            'label' => $usage->label,
+            'source' => 'Gallery',
+            'url' => $album instanceof MediaAlbum && MediaAlbumResource::canView($album)
+                && MediaAlbumResource::canEdit($album) ? MediaAlbumResource::getUrl('edit', ['record' => $album]) : null,
         ];
     }
 }

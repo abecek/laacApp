@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\MediaAlbums\Pages;
 
 use App\Application\Content\MediaAlbumEditor;
+use App\Filament\Resources\MediaAlbums\GalleryAlbumActions;
 use App\Filament\Resources\MediaAlbums\MediaAlbumResource;
 use App\Models\AdminUser;
 use App\Models\Content\MediaAlbum;
@@ -16,6 +17,15 @@ use Throwable;
 class EditMediaAlbum extends EditRecord
 {
     protected static string $resource = MediaAlbumResource::class;
+
+    /** @SuppressWarnings("PHPMD.StaticAccess") */
+    protected function getHeaderActions(): array
+    {
+        $album = $this->getRecord();
+        assert($album instanceof MediaAlbum);
+
+        return [GalleryAlbumActions::preview($album), GalleryAlbumActions::publication($album)];
+    }
 
     /**
      * @param  array<string, mixed>  $data

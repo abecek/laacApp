@@ -65,7 +65,13 @@ final readonly class MediaAlbumEditor
     {
         $this->assertCanUpdate($actor);
         $albumId = $album->getKey();
-        $album->delete();
+        $this->database->connection('app')->transaction(function () use ($actor, $album): void {
+            $record = MediaAlbum::query()->lockForUpdate()->findOrFail($album->id);
+            if ($record->gallery_published || $record->galleryPhotos()->where('is_published', true)->exists()) {
+                abort_unless($this->permissions->can($actor, AdminPermissionKey::GalleryPublish), 403);
+            }
+            $record->delete();
+        });
         $this->activity->record(
             $actor,
             AdminUserActivityType::MediaAlbumDeleted,
@@ -91,8 +97,24 @@ final readonly class MediaAlbumEditor
             return count($validatedIds);
         }
 
-        $asset->albums()->sync($validatedIds);
-        $asset->touch();
+        $this->database->connection('app')->transaction(function () use ($actor, $asset, $validatedIds): void {
+            $database = $this->database->connection('app');
+            $removed = $database->table('media_album_asset')
+                ->where('media_asset_id', $asset->id)
+                ->whereNotIn('media_album_id', $validatedIds)
+                ->lockForUpdate()
+                ->pluck('media_album_id');
+            $published = $database->table('gallery_photos')
+                ->where('media_asset_id', $asset->id)
+                ->whereIn('media_album_id', $removed)
+                ->where('is_published', true)
+                ->exists();
+            if ($published) {
+                abort_unless($this->permissions->can($actor, AdminPermissionKey::GalleryPublish), 403);
+            }
+            $asset->albums()->sync($validatedIds);
+            $asset->touch();
+        });
         $this->activity->record(
             $actor,
             AdminUserActivityType::MediaAssetAlbumsSynced,
@@ -162,12 +184,20 @@ final readonly class MediaAlbumEditor
         ])->validate();
         $ids = array_map(static fn (mixed $id): int => (int) $id, $validated['asset_ids']);
         $connection = $this->database->connection('app');
-        $changed = $connection->transaction(function () use ($connection, $album, $ids, $add): int {
+        $changed = $connection->transaction(function () use ($connection, $actor, $album, $ids, $add): int {
             $query = $connection->table('media_album_asset')
                 ->where('media_album_id', $album->getKey())
                 ->whereIn('media_asset_id', $ids);
 
             if (! $add) {
+                $removed = (clone $query)->lockForUpdate()->pluck('media_asset_id');
+                $published = $album->galleryPhotos()
+                    ->whereIn('media_asset_id', $removed)
+                    ->where('is_published', true)->exists();
+                if ($published) {
+                    abort_unless($this->permissions->can($actor, AdminPermissionKey::GalleryPublish), 403);
+                }
+
                 return $query->delete();
             }
 

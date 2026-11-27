@@ -2,6 +2,7 @@
     /** @var string|null $eyebrow */
     /** @var string $title */
     /** @var string|null $description */
+    $eyebrow = isset($sidebarSectionLabel) ? null : ($eyebrow ?? null);
 @endphp
 
 <header>

@@ -81,6 +81,7 @@ final class EditContentImageAction
                 : 'Insert image')
             ->fillForm(function (array $arguments) use ($canBrowse): array {
                 $uuid = MediaAsset::query()
+                    ->where('gallery_only', false)
                     ->where('uuid', $arguments['id'] ?? null)
                     ->value('uuid');
 
@@ -257,6 +258,7 @@ final class EditContentImageAction
 
         return MediaAsset::query()
             ->with('variants')
+            ->where('gallery_only', false)
             ->where('uuid', $data['media_asset_uuid'])
             ->whereNull('purged_at')
             ->first();

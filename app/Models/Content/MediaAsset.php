@@ -30,6 +30,7 @@ use Illuminate\Support\Carbon;
  * @property int $height
  * @property string $checksum_sha256
  * @property int|null $uploaded_by_admin_user_id
+ * @property bool $gallery_only
  * @property Carbon|null $purged_at
  * @property Carbon|null $deleted_at
  * @property-read AdminUser|null $uploader
@@ -51,7 +52,15 @@ class MediaAsset extends Model
             'width' => 'integer',
             'height' => 'integer',
             'purged_at' => 'immutable_datetime',
+            'gallery_only' => 'boolean',
         ];
+    }
+
+    public function getDisplayLabel(): string
+    {
+        $name = trim($this->display_name ?? '');
+
+        return $name !== '' ? $name : 'Image #'.$this->id;
     }
 
     /** @return BelongsTo<AdminUser, $this> */

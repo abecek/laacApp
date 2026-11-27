@@ -113,6 +113,33 @@ class PublicNavigationTest extends TestCase
         $this->assertSame(0.0, $xpath->evaluate('count(//a[normalize-space(.)="Houses"])'));
     }
 
+    public function test_page_section_label_follows_the_visible_sidebar_section(): void
+    {
+        config()->set('game-guilds.enabled', true);
+        foreach (['/characters/deaths', '/guilds'] as $url) {
+            $response = $this->get($url)->assertOk();
+            $xpath = $this->mobileMenuXPath($response->getContent() ?: '');
+            $this->assertSame('World', $xpath->evaluate('normalize-space(//main//p[@data-sidebar-section-label])'));
+            $response->assertDontSee('>Community</p>', false);
+        }
+
+        $sidebar = NavigationMenu::query()->where('key', 'sidebar')->sole();
+        $guilds = $sidebar->items()->where('route_name', 'guilds.index')->sole();
+        $section = $sidebar->sections()->create([
+            'labels' => ['en' => 'Groups', 'pl' => 'Grupy'], 'sort_order' => 40, 'is_active' => true,
+        ]);
+        $guilds->update(['navigation_section_id' => $section->id]);
+        Cache::clear();
+        $response = $this->get('/pl/guilds?page=2')->assertOk();
+        $xpath = $this->mobileMenuXPath($response->getContent() ?: '');
+        $this->assertSame('Grupy', $xpath->evaluate('normalize-space(//main//p[@data-sidebar-section-label])'));
+
+        $guilds->update(['navigation_section_id' => null]);
+        Cache::clear();
+        $this->get('/guilds')->assertOk()->assertDontSee('data-sidebar-section-label', false)
+            ->assertDontSee('>Community</p>', false);
+    }
+
     public function test_navigation_respects_order_grouping_locales_audience_and_safe_new_tabs(): void
     {
         $menu = NavigationMenu::query()->where('key', 'topbar')->firstOrFail();
@@ -156,6 +183,7 @@ class PublicNavigationTest extends TestCase
     public function test_navigation_hides_draft_cms_pages_and_uses_the_real_localized_slug(): void
     {
         $menu = NavigationMenu::query()->where('key', 'sidebar')->firstOrFail();
+        $parent = $menu->items()->where('route_name', 'news.index')->sole();
         $page = ContentEntry::query()->create([
             'type' => ContentType::Page,
             'status' => ContentStatus::Draft,
@@ -176,6 +204,8 @@ class PublicNavigationTest extends TestCase
         $item = NavigationItem::query()->create([
             'key' => 'sidebar.about',
             'navigation_menu_id' => $menu->getKey(),
+            'navigation_section_id' => $parent->navigation_section_id,
+            'parent_id' => $parent->id,
             'link_type' => NavigationLinkType::CmsPage,
             'content_entry_id' => $page->getKey(),
             'audience' => NavigationAudience::Everyone,
@@ -196,6 +226,9 @@ class PublicNavigationTest extends TestCase
             ->assertOk()
             ->assertSee('O nas')
             ->assertSee('/pl/pages/o-nas', false);
+        $response = $this->get('/pl/pages/o-nas')->assertOk();
+        $xpath = $this->mobileMenuXPath($response->getContent() ?: '');
+        $this->assertSame('Treści', $xpath->evaluate('normalize-space(//main//p[@data-sidebar-section-label])'));
     }
 
     public function test_editor_invalidates_cached_navigation_after_a_change(): void

@@ -27,6 +27,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\PageRegistration;
 use Filament\Resources\Resource;
@@ -77,6 +78,9 @@ class MediaAssetResource extends Resource
                     ->required()
                     ->visibleOn('create'),
                 TextInput::make('display_name')->label('Display name')->maxLength(255),
+                Toggle::make('gallery_only')->label('Private gallery image')
+                    ->helperText('Serve this image only through the gallery after an album publishes it.')
+                    ->visibleOn('create'),
                 Select::make('album_ids')
                     ->label('Albums')
                     ->options(fn (): array => self::albumOptions())
@@ -102,6 +106,9 @@ class MediaAssetResource extends Resource
                 TextColumn::make('display_name')->label('Name')
                     ->searchable()
                     ->placeholder('Untitled image'),
+                TextColumn::make('gallery_only')->label('Storage')->badge()->formatStateUsing(
+                    fn (bool $state): string => $state ? 'Private gallery' : 'Editorial',
+                ),
                 TextColumn::make('albums.name')->label('Albums')->badge()->placeholder('Unfiled'),
                 TextColumn::make('mime_type')->label('Type')->badge(),
                 TextColumn::make('dimensions')->getStateUsing(

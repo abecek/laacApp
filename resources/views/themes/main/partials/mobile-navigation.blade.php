@@ -35,7 +35,7 @@
                     {{ __('Account and server') }}
                 </summary>
                 <div class="space-y-2 px-2 pb-2">
-                    @include($partialViews['rightSidebar'])
+                    @include($partialViews['rightSidebar'], ['inMobileMenu' => true])
                 </div>
             </details>
         </div>

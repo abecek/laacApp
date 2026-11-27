@@ -33,6 +33,7 @@ final class PublicDownloadsController extends PublicThemeController
 
         return $this->renderThemePage($theme, 'pages.show', [
             'page' => $page,
+            'pageSectionLabel' => __('Server'),
             'downloadsLayout' => $layout,
             'publicLocalization' => $localization->forContent(
                 $request,

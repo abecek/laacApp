@@ -4,9 +4,10 @@
     'order-3 p-5' => !($prioritizeMainContent ?? false),
 ])>
     @isset($pageView)
-        @if (filled($sidebarSectionLabel ?? null))
+        @php($sectionLabel = $sidebarSectionLabel ?? $pageSectionLabel ?? null)
+        @if (filled($sectionLabel))
             <p data-sidebar-section-label class="mb-3 wrap-anywhere text-sm font-semibold uppercase tracking-wide text-amber-300">
-                {{ $sidebarSectionLabel }}
+                {{ $sectionLabel }}
             </p>
         @endif
         @include($pageView)

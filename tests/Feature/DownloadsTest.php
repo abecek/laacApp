@@ -259,9 +259,12 @@ final class DownloadsTest extends TestCase
             'body' => '<p>Before library</p><p>After library</p>',
             'download_library_position' => 1,
         ])->save();
-        $this->get('/downloads')->assertSee('No downloads are available yet.');
-        $this->get('/pl/downloads')->assertOk()->assertSee('Pobieranie')->assertDontSee('{{ downloads_component }}');
-        $this->get('/br/downloads')->assertOk()->assertSee('Arquivos para baixar')->assertDontSee('{{ downloads_component }}');
+        $this->get('/downloads')->assertOk()->assertSee('No downloads are available yet.')
+            ->assertSeeInOrder(['data-sidebar-section-label', 'Server', '>Downloads</h1>'], false);
+        $this->get('/pl/downloads')->assertOk()->assertDontSee('{{ downloads_component }}')
+            ->assertSeeInOrder(['data-sidebar-section-label', 'Serwer', '>Pobieranie</h1>'], false);
+        $this->get('/br/downloads')->assertOk()->assertDontSee('{{ downloads_component }}')
+            ->assertSeeInOrder(['data-sidebar-section-label', 'Servidor', '>Arquivos para baixar</h1>'], false);
 
         $due = CarbonImmutable::now('UTC')->addMinutes(10)->startOfMinute();
         $publication = route('admin.downloads.publication', $release->id);

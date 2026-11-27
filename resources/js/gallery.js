@@ -2,6 +2,8 @@ for (const carousel of document.querySelectorAll('[data-gallery-carousel]')) {
     const slides = Array.from(carousel.querySelectorAll('[data-gallery-slide]'));
     if (slides.length < 2) continue;
 
+    const thumbnails = slides.map((slide) => slide.querySelector('img'));
+    const thumbnailStates = thumbnails.map(() => 'pending');
     const liveRegion = carousel.querySelector('[aria-live]');
     const delay = Math.min(Number(carousel.dataset.galleryAutoplaySeconds) * 1000, 2_147_483_647);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -9,9 +11,39 @@ for (const carousel of document.querySelectorAll('[data-gallery-carousel]')) {
     let current = 0;
     let timer;
 
-    const advance = (step) => {
+    const loadThumbnail = async (index) => {
+        const image = thumbnails[index];
+        image.loading = 'eager';
+        try {
+            await image.decode();
+            thumbnailStates[index] = 'ready';
+        } catch {
+            thumbnailStates[index] = 'failed';
+        }
+    };
+
+    // Only preload the sidebar that is displayed at the current breakpoint.
+    const preload = new ResizeObserver(async () => {
+        if (carousel.getClientRects().length === 0) return;
+
+        preload.disconnect();
+        await loadThumbnail(0);
+        for (let index = 1; index < thumbnails.length; index++) {
+            void loadThumbnail(index);
+        }
+    });
+    preload.observe(carousel);
+
+    const advance = (step, autoplay = false) => {
+        let next = (current + step + slides.length) % slides.length;
+        while (next !== current && thumbnailStates[next] === 'failed') {
+            next = (next + step + slides.length) % slides.length;
+        }
+        if (next === current || (autoplay && thumbnailStates[next] !== 'ready')) return;
+
+        liveRegion.setAttribute('aria-live', autoplay ? 'off' : 'polite');
         slides[current].hidden = true;
-        current = (current + step + slides.length) % slides.length;
+        current = next;
         slides[current].hidden = false;
     };
 
@@ -24,15 +56,13 @@ for (const carousel of document.querySelectorAll('[data-gallery-carousel]')) {
                 || carousel.matches(':focus-within') || (canHover.matches && carousel.matches(':hover'))
                 || document.querySelector('[data-gallery-viewer][open]')) return;
 
-            liveRegion.setAttribute('aria-live', 'off');
-            advance(1);
+            advance(1, true);
         }, delay);
     };
 
     for (const button of carousel.querySelectorAll('[data-gallery-step]')) {
         button.hidden = false;
         button.addEventListener('click', () => {
-            liveRegion.setAttribute('aria-live', 'polite');
             advance(Number(button.dataset.galleryStep));
             restartAutoplay();
         });
@@ -78,9 +108,13 @@ for (const gallery of document.querySelectorAll('[data-gallery]')) {
         button.addEventListener('click', () => show(current + Number(button.dataset.galleryStep)));
     }
     dialog.addEventListener('keydown', (event) => {
-        if (links.length < 2 || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+
         event.preventDefault();
-        show(current + (event.key === 'ArrowRight' ? 1 : -1));
+        event.stopPropagation();
+        if (links.length > 1) {
+            show(current + (event.key === 'ArrowRight' ? 1 : -1));
+        }
     });
     dialog.addEventListener('pointerdown', (event) => {
         pointerStartedOnBackdrop = event.button === 0 && isBackdrop(event);

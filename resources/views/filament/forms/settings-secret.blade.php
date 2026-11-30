@@ -5,6 +5,7 @@
             :disabled="$isDisabled()"
             :data-settings-secret="$settingKey"
             :placeholder="$secretMask"
+            x-init="$el.value = $el.disabled ? '' : (secretDrafts[$el.dataset.settingsSecret] ?? '')"
             type="password"
             autocomplete="new-password"
             maxlength="2048"

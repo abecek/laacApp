@@ -1,5 +1,16 @@
 <x-filament-panels::page>
     <form x-data="{
+        secretDrafts: {},
+        rememberSecrets(form) {
+            for (const field of form.querySelectorAll('[data-settings-secret]')) {
+                const key = field.dataset.settingsSecret
+                if (!field.disabled && field.value !== '') {
+                    this.secretDrafts[key] = field.value
+                } else {
+                    delete this.secretDrafts[key]
+                }
+            }
+        },
         settingsKeyTooltip(trigger, theme) {
             return {
                 content: trigger.dataset.settingsKeyTooltip,
@@ -36,13 +47,18 @@
                 window.getSelection()?.selectAllChildren(key)
             }
         },
-    }" x-on:submit.prevent="
-        const secrets = {};
+    }"
+    x-on:click.capture="
+        if ($event.target.closest('.laac-settings-tabs > .fi-tabs [role=tab]')) rememberSecrets($el)
+    "
+    x-on:submit.prevent="
+        rememberSecrets($el)
+        const secrets = secretDrafts
+        secretDrafts = {}
         for (const field of $el.querySelectorAll('[data-settings-secret]')) {
-            if (!field.disabled && field.value !== '') secrets[field.dataset.settingsSecret] = field.value;
-            field.value = '';
+            field.value = ''
         }
-        $wire.save(secrets);
+        $wire.save(secrets)
     " class="space-y-6">
         {{ $this->form }}
 

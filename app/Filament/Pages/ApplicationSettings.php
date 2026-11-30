@@ -58,6 +58,8 @@ final class ApplicationSettings extends Page
     /** @var array<string, mixed> */
     public array $data = [];
 
+    public string $activeSettingsTab = 'Portal & Content';
+
     #[Locked]
     public int $revision;
 
@@ -370,7 +372,13 @@ final class ApplicationSettings extends Page
 
     private function reportFormErrors(ValidationException $exception): void
     {
-        foreach ($exception->errors() as $key => $messages) {
+        $errors = $exception->errors();
+        $definitions = SettingsDefinitions::all();
+        $fieldsWithErrors = array_intersect_key($definitions, $errors);
+        $tabsWithErrors = array_column($fieldsWithErrors, 'section');
+        $this->activeSettingsTab = $tabsWithErrors[0] ?? $this->activeSettingsTab;
+
+        foreach ($errors as $key => $messages) {
             foreach ($messages as $message) {
                 $this->addError('data.values.'.$key, __($message));
             }

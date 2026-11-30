@@ -254,13 +254,20 @@ final class ApplicationSettingsTest extends TestCase
         $this->actingAs($this->admin, 'admin');
         Filament::setCurrentPanel(Filament::getPanel('admin'));
 
+        $this->get(ApplicationSettings::getUrl(panel: 'admin'))->assertOk();
+
         Livewire::test(ApplicationSettings::class)
             ->assertSee('Critical setting')
             ->assertSee('Changing a critical setting can affect access, security, or service availability.')
+            ->assertDontSee('Changing this moves the LAAC database connection to another host.')
+            ->set('activeSettingsTab', 'Databases')
             ->assertSee('Changing this moves the LAAC database connection to another host.')
             ->assertSee('A port mismatch can make the LAAC database unreachable.')
+            ->set('activeSettingsTab', 'Game Accounts & Characters')
             ->assertSee('Read and write allows authorized moderators to issue and lift bans on linked game accounts.')
+            ->set('activeSettingsTab', 'Game World')
             ->assertSee('A wrong host can report an unrelated server or make public status unavailable.')
+            ->set('activeSettingsTab', 'Admin Security')
             ->set('data.values.DEPLOYMENT_ROUTING_ADMIN_PANEL_PATH', 'admin-next')
             ->call('save')->assertDispatched('open-modal')
             ->assertSee('Save deployment draft')
@@ -402,6 +409,7 @@ final class ApplicationSettingsTest extends TestCase
         $this->actingAs($this->admin, 'admin');
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         Livewire::test(ApplicationSettings::class)
+            ->set('activeSettingsTab', 'Game Accounts & Characters')
             ->assertSee('Kick on name strike')
             ->assertSee('Enable Name strike to use this setting.');
 
@@ -516,16 +524,21 @@ final class ApplicationSettingsTest extends TestCase
     public function test_filament_explains_fields_and_confirms_a_batch_before_saving(): void
     {
         config()->set('settings.deployment.PORTAL_CONTENT_HOMEPAGE_LISTS_NEWS_COUNT', true);
+        config()->set('settings.deployment.SUPPORT_TICKETS_ADMIN_EDIT_WINDOW_TIME', false);
         $this->actingAs($this->admin, 'admin');
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         $page = Livewire::test(ApplicationSettings::class)
             ->assertSee('Number of recent news items displayed on the homepage.')
             ->assertSee('Export CSV')->assertSee('Import CSV')->assertSee('Refresh settings cache')
             ->set('data.values.PORTAL_CONTENT_HOMEPAGE_LISTS_NEWS_COUNT', '3')
+            ->set('activeSettingsTab', 'Support')
+            ->assertDontSee('Number of recent news items displayed on the homepage.')
+            ->set('data.values.SUPPORT_TICKETS_ADMIN_EDIT_WINDOW_TIME', '3m')
             ->call('save')->assertDispatched('open-modal')
             ->assertSee('Sensitive setting or deployment override')
             ->call('confirmSettings')->assertNotified('Settings saved');
         $this->assertSame(3, config('content.public.homepage_news_limit'));
+        $this->assertSame(180, app(SupportConfiguration::class)->adminMessageEditWindowSeconds());
 
         $form = $page->instance()->form;
         $themeField = $form->getComponentByStatePath('values.PORTAL_CONTENT_APPEARANCE_PUBLIC_THEME');
@@ -671,6 +684,7 @@ final class ApplicationSettingsTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         $page = Livewire::test(ApplicationSettings::class)
+            ->set('activeSettingsTab', 'Media, Gallery & Downloads')
             ->assertDontSee('Value source')
             ->assertSee('Source options for Photo rotation interval')
             ->assertSee('Save .env value to database')
@@ -711,6 +725,7 @@ final class ApplicationSettingsTest extends TestCase
         $path = 'data.values.'.$key;
         $support = app(SupportConfiguration::class);
         $page = Livewire::test(ApplicationSettings::class)
+            ->set('activeSettingsTab', 'Support')
             ->assertSeeHtml('aria-description="Use a duration such as 60s or 1m. '
                 .'A number without a suffix means seconds."')
             ->assertSet($path, '5m')
@@ -727,6 +742,13 @@ final class ApplicationSettingsTest extends TestCase
         $page->set($path, '5m')->call('save')->assertNotified('Settings saved')->assertSet($path, '5m');
         $this->assertSame(300, $support->adminMessageEditWindowSeconds());
         $this->assertDatabaseHas(SettingsStore::OVERRIDES, ['key' => $key, 'value' => '"5m"'], 'app');
+
+        $page->set($path, 'invalid-duration')
+            ->set('activeSettingsTab', 'Portal & Content')
+            ->call('save')
+            ->assertHasErrors([$path])
+            ->assertSet('activeSettingsTab', 'Support');
+        $this->assertSame(300, $support->adminMessageEditWindowSeconds());
     }
 
     public function test_defaults_use_the_current_catalog_and_sync_preserves_overrides(): void
@@ -806,6 +828,7 @@ final class ApplicationSettingsTest extends TestCase
         $turnstileInput = 'data-settings-secret="INTEGRATIONS_TURNSTILE_SECRET_KEY"';
 
         Livewire::test(ApplicationSettings::class)
+            ->set('activeSettingsTab', 'Integrations')
             ->assertSeeHtml($smtpInput.' placeholder="*********"')
             ->call('stageSourceAction', 'INTEGRATIONS_SMTP_PASSWORD', 'inherit')
             ->assertSet('data.values.INTEGRATIONS_SMTP_PASSWORD', null)

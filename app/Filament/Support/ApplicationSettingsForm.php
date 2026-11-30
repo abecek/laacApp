@@ -56,12 +56,13 @@ final class ApplicationSettingsForm
                     ->schema(array_map($this->settingField(...), $definitions));
             }
 
-            $tabs[] = Tab::make(__($label))->schema($components);
+            $tabs[$label] = Tab::make(__($label))->schema($components);
         }
 
         return $schema->statePath('data')->components([
             Tabs::make('Settings')
                 ->extraAttributes(['class' => 'laac-settings-tabs'])
+                ->livewireProperty('activeSettingsTab')
                 ->tabs($tabs),
         ]);
     }

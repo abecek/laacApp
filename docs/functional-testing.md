@@ -5,10 +5,10 @@
 1. Run `game:sync:houses --dry-run`, then a normal sync. Verify the dry run writes neither houses nor run history.
 2. On `/houses`, test name/town/type/state filters, sorting, page size and pagination in EN/PL/BR and a narrow viewport.
 3. Open a house and use Back after entering from the catalog and a character profile. Check the stale-data warning
-   against `GAME_HOUSES_STALE_AFTER_SECONDS`. Private/hidden character owners must not be named publicly.
+   against `HOUSES_ADVANCED_HOUSE_SNAPSHOT_MAX_AGE_TIME`. Private/hidden character owners must not be named publicly.
 4. In admin, classify a Nekiro house with a reason. Sync again: local classification remains unchanged; owner and
    other source fields refresh. An admin without house-management permission cannot edit it.
-5. Disable `GAME_HOUSES_ENABLED`: routes and navigation disappear, while explicitly scheduled source reads continue.
+5. Disable `HOUSES_CATALOG_PUBLIC_ENABLED`: routes and navigation disappear, while explicitly scheduled source reads continue.
 6. Simulate a source failure or excessive snapshot in tests: previous rows remain published. A complete successful
    snapshot may mark missing rows; an incomplete or failed read must not.
 7. In read mode leave native TFS housing commands/rent enabled. No bid form or portal money movement is available.
@@ -27,7 +27,7 @@ before selecting read_write. Use test accounts and houses, not live customer fun
    My Account must mark the old bid as outbid, separately from pending/confirmed refund. With outbid mail enabled,
    Scheduler and the queue worker send one notification after confirmation of the higher bid, not on submission.
    Replay reconciliation/dispatch; no second normal delivery occurs. Failed higher bids and self-increases send none.
-   Disable `GAME_HOUSES_OUTBID_MAIL_ENABLED`; UI history still shows outbid status, but new emails are not recorded.
+   Disable `HOUSES_AUCTIONS_SALES_OUTBID_MAIL_ENABLED`; UI history still shows outbid status, but new emails are not recorded.
 4. Exercise minimum level/premium, insufficient balance, a foreign character, ban/deletion and both character/account
    ownership limits. An unconfirmed/leading bid occupies capacity; neither forged form fields nor changed JSON can
    alter an auction's frozen conditions.
@@ -47,7 +47,7 @@ before selecting read_write. Use test accounts and houses, not live customer fun
     Guild-house acquisition requires a current leader and displays its explicit association on the guild profile.
     Guild succession/sale/billing is not part of this primary-auction acceptance.
     My house bids is a bounded summary, not a paginated archive: at most 20 latest entries, subtle UTC submission/status
-    dates and `GAME_HOUSES_ACCOUNT_BIDS_VISIBLE_ROWS` complete cards before themed scrolling (default 5). Verify mobile
+    dates and `HOUSES_AUCTIONS_SALES_VISIBLE_ACCOUNT_BID_ROWS` complete cards before themed scrolling (default 5). Verify mobile
     wrapping, scroll preservation and that a self-increase moves its entry to the top without deleting older records.
     The house detail's private history lists actual own submissions/increases in the current auction (five per page),
     with UTC dates, amounts and refusal reasons. Check Leading bid versus outbid and earlier self-increases;
@@ -63,7 +63,7 @@ before selecting read_write. Use test accounts and houses, not live customer fun
    neither may duplicate consent or reservation. Expiry releases a never-started proposal.
 3. Enable unilateral declarations and set notice to 15 minutes, then zero for a new declaration. Check the due
    timestamp and absence of defender rejection. A due proposal is not active without TFS confirmation.
-4. With `GAME_GUILD_WARS_WRITES_ENABLED=false`, run `game:guilds:process-wars`: no game command should be created.
+4. Set **Guild war access** to **Read only**, then run `game:guilds:process-wars`. A scheduled war stays on hold. Active wars can still issue an end command.
    With writes enabled but missing SQL/native/death-hook prerequisites, capabilities must prevent dispatch.
 5. Check public agreement cards, search/selection, pagination and narrow-screen layout in EN/PL/BR. K/D is `—` at
    zero deaths. Existing source-war details retain frag pagination and show kills/deaths/ratio for both sides.
@@ -173,7 +173,7 @@ See [acceptance details](game-bridge-hardening.md#acceptance) and
    becomes stale; collecting does not append duplicates or zeroes. After reports resume, expect a visible gap.
 5. Set TFS `metrics_interval_seconds=300`, reload GlobalEvents and collect every minute. One report should be retained
    per source publication; a four-minute-old report remains current. Console cadence is independent. Restore settings.
-6. Disable `GAME_BRIDGE_METRICS_HISTORY_ENABLED`, refresh configuration, and confirm manual collection returns disabled.
+6. Disable `INTEGRATIONS_GAME_BRIDGE_METRICS_ENABLED`, refresh configuration, and confirm manual collection returns disabled.
    History remains readable. To test cleanup, age a disposable local sample beyond retention and run
    `bin/artisan game:bridge:prune-metrics`; current samples must remain. No TFS data is removed.
 
@@ -223,7 +223,7 @@ purges against valuable characters. Enabling the queue worker alone does not rep
 ## Character creation configuration diagnostics
 
 1. Open **System Status → Game accounts → Character creation** as a super admin. Confirm enablement matches
-   `GAME_CHARACTER_CREATION_ENABLED`, and source mode/starter count match the active configuration.
+   `GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_CREATION_ENABLED`, and source mode/starter count match the active configuration.
 2. Keep creation disabled with a valid JSON catalog. Local checks should pass independently of enablement and show
    **TFS not tested**. Opening the page must not connect to TFS, even when it is unavailable.
 3. Use a missing JSON path, malformed JSON, empty catalog, missing position or invalid equipment. Confirm
@@ -560,7 +560,7 @@ permissions actually assigned by an operator.
 
 ### GA-12. Optional pre-verification game-login block
 
-Set `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true`, clear configuration, and register a disposable account through the
+Set `GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_BLOCK_UNVERIFIED_LOGIN=true`, clear configuration, and register a disposable account through the
 browser. Before opening the email link, inspect only that disposable TFS row:
 
 - `password` has exactly 40 characters, starts with `!`, and does not match `^[0-9a-f]{40}$`;
@@ -580,7 +580,7 @@ current password there and verify the retry changes the link and TFS credential 
 `activate_credentials`, safe categories, IDs, and durations but must not contain either submitted password or the
 resulting TFS hash.
 
-Finally set `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=false`, clear configuration, and register another disposable account.
+Finally set `GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_BLOCK_UNVERIFIED_LOGIN=false`, clear configuration, and register another disposable account.
 Its link and native engine hash should be active immediately, while normal LAAC email verification remains required for
 portal login and character creation.
 
@@ -614,7 +614,7 @@ by the automated suite cannot reproduce.
 
 ### GA-14. Delivery, recovery, and the operator actions
 
-With reviewed records and `GAME_ACCOUNT_RECONSTRUCTION_ENABLED=true`:
+With reviewed records and `GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_RECOVERY_LINK_DELIVERY_ENABLED=true`:
 
 ```bash
 bin/artisan game:accounts:send-reconstruction-links --dry-run
@@ -784,14 +784,14 @@ custom profile registration, source mapping, category filtering, and capped pagi
 
 ### Public character profile throttling
 
-With `GAME_CHARACTER_PROFILE_RATE_LIMIT_ENABLED=true` (default), the first 60 profile GET requests from one IP within
+With `GAME_WORLD_PUBLIC_CHARACTER_INFO_PROFILE_RATE_LIMIT_ENABLED=true` (default), the first 60 profile GET requests from one IP within
 the minute reach normal profile handling. Request 61 returns 429 and a positive `Retry-After` header. Count successful
 profiles and missing names together, and vary `/characters/{name}`, `/pl/characters/{name}`, and
 `/br/characters/{name}` to confirm a shared allowance. Another source IP has an independent allowance; logging in
 does not grant a separate bucket. After 60 seconds, requests are accepted again. The numeric allowance is configurable
-with `GAME_CHARACTER_PROFILE_RATE_LIMIT_PER_MINUTE` (1–10000).
+with `GAME_WORLD_ADVANCED_PROFILE_REQUESTS_PER_MINUTE` (1–10000).
 
-Set `GAME_CHARACTER_PROFILE_RATE_LIMIT_ENABLED=false`, refresh configuration, and repeat above the configured
+Set `GAME_WORLD_PUBLIC_CHARACTER_INFO_PROFILE_RATE_LIMIT_ENABLED=false`, refresh configuration, and repeat above the configured
 allowance: profile handling must not return a throttle response. Character search still has its independent limits.
 Restore the enabled default afterwards. Check source-IP handling through the deployment's trusted proxy boundary.
 Automated coverage lives in `PublicCharacterProfileRateLimitTest`.
@@ -834,7 +834,7 @@ bin/artisan game:sync:status
 3. Log a character out and rerun. Its membership disappears; a fresh profile displays Offline. Log it back in and
    rerun; the profile displays Online. Names/levels/vocations still come from bulk synchronization.
 4. In a disposable environment interrupt the source between runs. The last published list and checkpoint remain;
-   after `GAME_ONLINE_STALE_AFTER_SECONDS` it shows an outdated-data warning alongside the usual count label. Profiles
+   after `GAME_WORLD_ADVANCED_ONLINE_SNAPSHOT_MAX_AGE_TIME` it shows an outdated-data warning alongside the usual count label. Profiles
    show neither Online nor Offline while stale. Restore the source and rerun to clear the warning.
 5. Generate at least 51 eligible online rows (see the local fixture command below). Check 25/50/100 pagination,
    deterministic name ordering, page navigation,

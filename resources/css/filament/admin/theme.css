@@ -146,6 +146,33 @@ html {
     resize: vertical;
 }
 
+.laac-settings-tabs > .fi-tabs {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+    overflow: visible;
+}
+
+.laac-settings-tabs > .fi-tabs > .fi-tabs-item {
+    max-width: 100%;
+    white-space: normal;
+}
+
+.laac-settings-field .fi-fo-field-label-ctn {
+    align-items: center;
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+}
+
+.laac-settings-field .fi-fo-field-label-ctn > .fi-fo-field-label {
+    max-inline-size: calc(100% - 2.75rem);
+}
+
+.laac-settings-field .fi-fo-field-label-ctn > .fi-sc,
+.laac-settings-field .fi-fo-field-label-ctn > .fi-sc > div,
+.laac-settings-field .fi-fo-field-label-ctn > .fi-sc > div > .fi-sc-component {
+    display: contents;
+}
+
 .laac-content-source-input {
     min-height: 32rem;
     resize: vertical;

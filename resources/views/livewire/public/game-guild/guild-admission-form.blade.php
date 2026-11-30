@@ -10,7 +10,7 @@
                     {{ __('Accept application') }}
                 </h2>
                 <p class="text-sm text-amber-200">
-                    {{ (config('game-guilds.runtime_enabled')
+                    {{ (config('game-guilds.write_backend') === 'bridge'
                     ? __('Admission completes after game confirmation. Online characters do not need to log out.')
                     : __('The joining character must be logged out. Admission completes after game confirmation.')) }}
                 </p>

@@ -10,7 +10,10 @@ use InvalidArgumentException;
 
 final readonly class GameBanConfiguration
 {
-    public function __construct(private Repository $config, private GameDriverConfiguration $driver) {}
+    public function __construct(
+        private Repository $config,
+        private GameDriverConfiguration $driver
+    ) {}
 
     /** @return array{server_key: string, driver_key: string, driver_profile: string} */
     public function scope(): array
@@ -40,7 +43,7 @@ final readonly class GameBanConfiguration
 
     public function writesEnabled(): bool
     {
-        return $this->syncEnabled() && $this->config->get('game-account-bans.writes_enabled') === true
+        return $this->syncEnabled() && $this->config->get('game-account-bans.access_mode') === 'read_write'
             && $this->moderatorId() !== null;
     }
 

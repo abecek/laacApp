@@ -76,7 +76,8 @@ final readonly class ReadCharacterCreationConfiguration
                 .'Check name_minimum_letters, name_maximum_length and name_forbidden_fragments.';
         }
         if (! is_bool($enabled)) {
-            $result['issues'][] = 'GAME_CHARACTER_CREATION_ENABLED must be true or false.';
+            $result['issues'][] = 'GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_CREATION_ENABLED '
+                .'must be true or false.';
         }
         foreach (['maximum_per_account', 'requests_per_minute'] as $setting) {
             if (filter_var(config('game-character-creation.'.$setting), FILTER_VALIDATE_INT,

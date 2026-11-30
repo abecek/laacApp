@@ -8,7 +8,7 @@
                 wire:loading.attr="disabled">
                 {{ __('Declare war') }}
             </x-forms.primary-button>
-        @elseif ($leaders->isNotEmpty())
+        @elseif ($allowsDeclarations && $leaders->isNotEmpty())
             <p class="text-sm text-stone-400">{{ __('You have no eligible leader in another guild.') }}</p>
         @endif
     </div>
@@ -103,7 +103,7 @@
                         </p>
                         <div class="flex flex-wrap gap-2">
                             @php($actions = $agreement->state === 'proposed'
-                                ? ($side === 1 ? ['withdraw' => 'Withdraw'] : ['accept' => 'Accept', 'reject' => 'Reject'])
+                                ? ($side === 1 ? ['withdraw' => 'Withdraw'] : array_filter(['accept' => $allowsDeclarations ? 'Accept' : null, 'reject' => 'Reject']))
                                 : ['peace' => 'Propose peace', 'accept_peace' => 'Accept peace',
                                     'reject_peace' => 'Reject peace', 'withdraw_peace' => 'Withdraw peace',
                                     'surrender' => 'Surrender'])

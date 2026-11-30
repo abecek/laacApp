@@ -24,7 +24,10 @@ final class DownloadConfigurationTest extends TestCase
     {
         yield 'integer bytes' => [1024, 1024];
         yield 'numeric string' => ['1073741824', 1_073_741_824];
+        yield 'kilobytes' => ['100KB', 100_000];
+        yield 'kibibytes' => ['100KiB', 102_400];
         yield 'megabytes' => ['100MB', 100_000_000];
+        yield 'mebibytes' => ['100MiB', 104_857_600];
         yield 'gigabytes' => ['1GB', 1_000_000_000];
         yield 'binary unit with space and lowercase' => ['1 gib', 1_073_741_824];
     }

@@ -124,7 +124,9 @@ class CharacterKickTest extends TestCase
             'game-bridge.character_name_strike_enabled' => true,
             'game-bridge.kick_on_name_strike' => false,
         ]);
-        $this->bridge->additionalOperations = [RequestCharacterTeleport::OPERATION, CharacterAccessHolds::RESTRICT];
+        $this->bridge->additionalOperations = [
+            RequestCharacterTeleport::OPERATION, CharacterAccessHolds::RESTRICT, CharacterAccessHolds::RENAME,
+        ];
         $admin = $this->admin([
             AdminPermissionKey::PublicUsersView,
             AdminPermissionKey::GameCharactersTeleport,
@@ -178,7 +180,7 @@ class CharacterKickTest extends TestCase
             'game-bridge.character_name_strike_enabled' => true,
             'game-bridge.kick_on_name_strike' => true,
         ]);
-        $this->bridge->additionalOperations = [CharacterAccessHolds::RESTRICT];
+        $this->bridge->additionalOperations = [CharacterAccessHolds::RESTRICT, CharacterAccessHolds::RENAME];
         $admin = $this->admin([AdminPermissionKey::PublicUsersView, AdminPermissionKey::GameCharactersRequireRename]);
         app(CharacterAccessHolds::class)->strike($admin, $this->user, $this->character, 'Name moderation');
         $restrict = GameBridgeOperation::query()->sole();
@@ -189,6 +191,16 @@ class CharacterKickTest extends TestCase
         app(ReconcileGameBridgeOperation::class)->run($restrict);
 
         $this->assertDatabaseHas('game_character_kick_operations', ['reason' => 'Character name strike']);
+    }
+
+    public function test_linked_security_hold_requires_a_release_capability(): void
+    {
+        config()->set('game-bridge.security_report_hold_enabled', true);
+        $this->bridge->additionalOperations = [CharacterAccessHolds::RESTRICT];
+        app(ApplySecurityReportHold::class)->apply($this->user, 'report:1', 'Verified report');
+
+        $this->assertNull(app(CharacterAccessHolds::class)->getWebRestriction($this->user));
+        $this->assertDatabaseCount('game_bridge_operations', 0);
     }
 
     public function test_security_report_uses_one_account_hold_and_release_retains_independent_status(): void

@@ -8,7 +8,7 @@ configuration and external dependencies.
 
 Keep the configured private `local` disk durable across releases. Do not publish or symlink `character-images`
 into the web root.
-`CHARACTER_IMAGES_ENABLED` defaults to true; avatar size, background maxima, byte limits, formats and mutation rate
+`GAME_ACCOUNTS_CHARACTERS_PROFILE_IMAGES_ENABLED` defaults to true; avatar size, background maxima, byte limits, formats and mutation rate
 are adjustable in `.env`. No source grants, TFS writes or queue worker are required for image changes.
 Scheduler runs `game:characters:cleanup-images` hourly, removing bounded batches of retired/staged files after at
 least an hour while preserving current references. Monitor command failures for storage/metadata problems.
@@ -16,7 +16,7 @@ Back up image metadata and private files together. See [Character images](charac
 
 ## Delayed character deletion
 
-Review `GAME_CHARACTER_DELETION_DELAY_HOURS` (168-hour / 7-day default) and `GAME_CHARACTER_DELETION_ENABLED` (true by default).
+Review `GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_DELETION_DELAY_TIME` (168-hour / 7-day default) and `GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_DELETION_ENABLED` (true by default).
 They feed `config/game-character-deletion.php`. Scheduler runs
 `game:characters:process-deletions` every minute; it performs real due deletions and dispatches durable mail jobs.
 Keep a supervised default queue worker running. Verify source InnoDB/FKs/triggers and runtime SELECT/UPDATE/DELETE
@@ -27,17 +27,18 @@ source rollback procedure, retention and SMTP edge cases.
 ## Character creation and visibility
 
 Publish the `tfs-character-creation` config, configure offline database samples or the private JSON file, and verify
-spawns and starter equipment before enabling `GAME_CHARACTER_CREATION_ENABLED=true`.
+spawns and starter equipment before enabling `GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_CREATION_ENABLED=true`.
 Review staff-account initial visibility before sync.
-Review the `GAME_CHARACTER_CREATION_MAXIMUM_PER_ACCOUNT`, `GAME_CHARACTER_CREATION_NAME_MINIMUM_LETTERS`,
-`GAME_CHARACTER_CREATION_NAME_MAXIMUM_LENGTH` and comma-separated `GAME_CHARACTER_CREATION_NAME_FORBIDDEN_FRAGMENTS`
+Review the `GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_MAX_CHARACTERS_PER_ACCOUNT`, `GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_NAME_MIN_LETTERS`,
+`GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_NAME_MAX_LENGTH` and comma-separated `GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_NAME_RESERVED_FRAGMENTS`
 environment settings. Refresh config cache and restart long-running workers after configuration changes.
 See [Character creation](character-creation.md) for runtime grants, safe recovery, JSON format and read-only repair.
 
 ## Account-ban deployment
 
 Ban sync reads `account_ban_history` with `SELECT` privileges;
-set `GAME_ACCOUNT_BANS_HISTORY_MAXIMUM_ROWS` for the deployment's complete historical row count (default 10,000).
+set `GAME_ACCOUNTS_CHARACTERS_ADVANCED_BAN_HISTORY_MAXIMUM_ROWS` for the deployment's complete historical row count
+(default 10,000).
 History import is append-only, deduplicates LAAC/TFS overlap, and never sends retrospective emails. Missing historical
 read permissions or exceeded limits fail publication safely; monitor the sync before enabling it in production.
 
@@ -75,6 +76,7 @@ composer install --no-dev --optimize-autoloader
 npm ci
 npm run build
 php artisan migrate --force
+php artisan settings:sync-defaults
 php artisan db:seed --class=AdminPermissionSeeder --force
 php artisan db:seed --class=SeoPageSeeder --force
 php artisan storage:link
@@ -82,6 +84,10 @@ php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 ```
+
+Provision `SETTINGS_ENCRYPTION_KEY` before rebuilding Laravel configuration. For a new environment,
+generate it with `php artisan settings:key:generate` and store it in `.env`. Restore the original key
+alongside the database if it contains encrypted settings. See [Application settings](settings.md).
 
 See [Downloads storage and operations](downloads.md#storage-and-operations) to provision package storage and optional
 Nginx transfer offload.
@@ -125,11 +131,12 @@ operations before switching.
 ### Scheduled content and sitemap
 
 Due scheduled content is normalized to the explicit `published` state every ten minutes by default. Configure it with
-`CONTENT_PUBLISH_DUE_ENABLED`, `CONTENT_PUBLISH_DUE_SCHEDULE`, and `CONTENT_PUBLISH_DUE_BATCH_SIZE`. Public reads remain
-time-aware, so a delayed scheduler does not delay visibility. The non-overlapping task writes transition, failure, and
+`PORTAL_CONTENT_PUBLISHING_SEO_SCHEDULED_PUBLICATION_ENABLED`, `PORTAL_CONTENT_ADVANCED_PUBLICATION_SCHEDULE`, and
+`PORTAL_CONTENT_ADVANCED_PUBLICATION_BATCH_SIZE`. Public reads remain time-aware, so a delayed scheduler does not
+delay visibility. The non-overlapping task writes transition, failure, and
 batch-summary events to `storage/logs/content-operations.log`.
 
-The sitemap task is enabled by default and runs nightly according to `CONTENT_SITEMAP_SCHEDULE` (`0 2 * * *` by
+The sitemap task is enabled by default and runs nightly according to `PORTAL_CONTENT_ADVANCED_SITEMAP_SCHEDULE` (`0 2 * * *` by
 default). The scheduler user must be able to create temporary files in `public/` and atomically replace
 `public/sitemap.xml`. Run an initial generation during deployment after migrations and required seeders:
 
@@ -137,7 +144,7 @@ default). The scheduler user must be able to create temporary files in `public/`
 php artisan seo:sitemap:generate
 ```
 
-Set `CONTENT_SITEMAP_ENABLED=false` only when another deployment process owns sitemap publication. This removes the
+Set `PORTAL_CONTENT_PUBLISHING_SEO_SITEMAP_ENABLED=false` only when another deployment process owns sitemap publication. This removes the
 scheduled task and the sitemap declaration from dynamic `robots.txt`, while preserving manual command access.
 
 Media Library assets use explicitly recorded Laravel Filesystem disks. Deployments must make those disks durable across
@@ -191,14 +198,14 @@ underlying engine data is corrected. The run is bounded and exclusive, so a seco
 Reconstruction settings are separate from reconciliation:
 
 ```dotenv
-GAME_ACCOUNT_RECONSTRUCTION_ENABLED=false
-GAME_ACCOUNT_RECONSTRUCTION_SCHEDULE="*/15 * * * *"
-GAME_ACCOUNT_RECONSTRUCTION_LOCK_SECONDS=900
-GAME_ACCOUNT_RECONSTRUCTION_IMPORT_BATCH_SIZE=500
-GAME_ACCOUNT_RECONSTRUCTION_SEND_BATCH_SIZE=50
-GAME_ACCOUNT_RECONSTRUCTION_MAX_SEND_ATTEMPTS=3
-GAME_ACCOUNT_RECONSTRUCTION_TOKEN_TTL_HOURS=72
-GAME_ACCOUNT_RECONSTRUCTION_COMPLETION_PREPARED_TIMEOUT_SECONDS=300
+GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_RECOVERY_LINK_DELIVERY_ENABLED=false
+GAME_ACCOUNTS_CHARACTERS_ADVANCED_RECOVERY_LINK_DELIVERY_SCHEDULE="*/15 * * * *"
+GAME_ACCOUNT_RECONSTRUCTION_LOCK_TIME=15m
+GAME_ACCOUNTS_CHARACTERS_ADVANCED_RECONSTRUCTION_IMPORT_BATCH_SIZE=500
+GAME_ACCOUNTS_CHARACTERS_ADVANCED_RECOVERY_LINK_DELIVERY_BATCH_SIZE=50
+GAME_ACCOUNTS_CHARACTERS_ADVANCED_RECOVERY_LINK_MAX_SEND_ATTEMPTS=3
+GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_RECOVERY_LINK_TTL_TIME=3d
+GAME_ACCOUNT_RECONSTRUCTION_COMPLETION_PREPARED_TIMEOUT_TIME=5m
 ```
 
 Once the parked records have been reviewed, delivery runs on its own schedule, or manually:
@@ -208,14 +215,14 @@ php artisan game:accounts:send-reconstruction-links --dry-run
 php artisan game:accounts:send-reconstruction-links
 ```
 
-`GAME_ACCOUNT_RECONSTRUCTION_ENABLED` governs scheduled link delivery, not the import command, so an operator imports,
+`GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_RECOVERY_LINK_DELIVERY_ENABLED` governs scheduled link delivery, not the import command, so an operator imports,
 reviews the parked records, and only then enables delivery. The command sweeps lapsed links back into the queue, issues a
 fresh single-use link per selected record, and mails it; it exits non-zero when any delivery failed. The link TTL bounds how long a reconstruction link stays
 usable; lower it when the imported addresses are old enough that some may have been recycled.
 The completion timeout controls when a journaled `prepared` or `game_committed` claim is considered abandoned and may
 be recovered. Keep it above the longest expected password write; a fresh claim blocks duplicate driver calls.
 
-Set `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true` only after `game:driver:status` shows the
+Set `GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_BLOCK_UNVERIFIED_LOGIN=true` only after `game:driver:status` shows the
 `accounts.login.block_pending_email_verification` capability. The flag affects new registrations. Before disabling
 account integration or replacing the driver/profile, use `game:accounts:status` to find links awaiting email
 verification; those links cannot be activated while their original runtime driver is unavailable.
@@ -259,20 +266,20 @@ The public character catalog maps its internal default world to the current logi
 generous search limits. Single-world public URLs deliberately contain no redundant world key:
 
 ```dotenv
-GAME_WORLD_NAME=Primary
+GAME_WORLD_PUBLIC_CHARACTER_INFO_WORLD_NAME=Primary
 GAME_WORLD_PUBLIC=true
-GAME_CHARACTER_SEARCH_MINIMUM_LENGTH=2
-GAME_CHARACTER_SEARCH_MAXIMUM_LENGTH=64
-GAME_CHARACTER_SEARCH_RESULTS_PER_PAGE=20
-GAME_CHARACTER_SEARCH_GUEST_RATE_LIMIT_PER_MINUTE=60
-GAME_CHARACTER_SEARCH_AUTH_RATE_LIMIT_PER_MINUTE=120
-GAME_CHARACTER_SEARCH_RATE_LIMIT_DECAY_SECONDS=60
-GAME_CHARACTER_PROFILE_RATE_LIMIT_ENABLED=true
-GAME_CHARACTER_PROFILE_RATE_LIMIT_PER_MINUTE=60
-GAME_CHARACTER_SHOW_OUTFIT=false
-GAME_CHARACTER_SHOW_EQUIPMENT=false
-GAME_CHARACTER_HIGHSCORES_RESULTS_PER_PAGE=50
-GAME_CHARACTER_HIGHSCORES_MAX_RESULTS=200
+GAME_WORLD_PUBLIC_CHARACTER_INFO_SEARCH_MIN_LENGTH=2
+GAME_WORLD_PUBLIC_CHARACTER_INFO_SEARCH_MAX_LENGTH=64
+GAME_WORLD_PUBLIC_CHARACTER_INFO_SEARCH_RESULTS_PER_PAGE=20
+GAME_WORLD_ADVANCED_GUEST_SEARCHES_PER_WINDOW=60
+GAME_WORLD_ADVANCED_PLAYER_SEARCHES_PER_WINDOW=120
+GAME_WORLD_ADVANCED_SEARCH_RATE_LIMIT_WINDOW_TIME=1m
+GAME_WORLD_PUBLIC_CHARACTER_INFO_PROFILE_RATE_LIMIT_ENABLED=true
+GAME_WORLD_ADVANCED_PROFILE_REQUESTS_PER_MINUTE=60
+GAME_WORLD_PUBLIC_CHARACTER_INFO_SHOW_OUTFITS=false
+GAME_WORLD_PUBLIC_CHARACTER_INFO_SHOW_EQUIPMENT=false
+GAME_WORLD_ONLINE_PLAYERS_HIGHSCORES_DEATHS_HIGHSCORES_PER_PAGE=50
+GAME_WORLD_ONLINE_PLAYERS_HIGHSCORES_DEATHS_HIGHSCORES_MAX_RESULTS=200
 TFS_PUBLIC_VOCATION_ALIASES=
 ```
 
@@ -281,7 +288,7 @@ only configured default world is rejected during application bootstrap.
 
 Profile reads have a separate default limit of 60 requests per minute per IP, shared across names and languages,
 including 404 responses and authenticated visitors. Exceeding it returns 429 with `Retry-After`. The profile limiter
-can be disabled with `GAME_CHARACTER_PROFILE_RATE_LIMIT_ENABLED=false`; search limits remain active. Configure
+can be disabled with `GAME_WORLD_PUBLIC_CHARACTER_INFO_PROFILE_RATE_LIMIT_ENABLED=false`; search limits remain active. Configure
 trusted proxies correctly so visitors are neither grouped under the proxy IP nor allowed to spoof their source IP.
 After changing environment settings, clear or rebuild the Laravel configuration cache.
 
@@ -326,22 +333,22 @@ The existing `game` SELECT credentials cover `players_online` and the approved `
 connection is used. The private vocation XML is required because both readers share the character mapper.
 
 ```dotenv
-GAME_ONLINE_SYNC_ENABLED=false
-GAME_ONLINE_SYNC_SCHEDULE="* * * * *"
-GAME_ONLINE_MAXIMUM_CHARACTERS=5000
-GAME_ONLINE_STALE_AFTER_SECONDS=180
-GAME_ONLINE_RESULTS_PER_PAGE=50
-GAME_ONLINE_CHART_ENABLED=false
+GAME_WORLD_ADVANCED_ONLINE_SYNC_ENABLED=false
+GAME_WORLD_ADVANCED_ONLINE_SYNC_SCHEDULE="* * * * *"
+GAME_WORLD_ADVANCED_MAXIMUM_ONLINE_CHARACTERS=5000
+GAME_WORLD_ADVANCED_ONLINE_SNAPSHOT_MAX_AGE_TIME=3m
+GAME_WORLD_ONLINE_PLAYERS_HIGHSCORES_DEATHS_ONLINE_PER_PAGE=50
+GAME_WORLD_ONLINE_PLAYERS_HIGHSCORES_DEATHS_ONLINE_CHART_ENABLED=false
 ```
 
-After successful manual verification, set `GAME_ONLINE_SYNC_ENABLED=true`, rebuild cached configuration, and restart
+After successful manual verification, set `GAME_WORLD_ADVANCED_ONLINE_SYNC_ENABLED=true`, rebuild cached configuration, and restart
 scheduler/workers. Keep the scheduler running each minute. Source capture is one bounded read held in PHP memory;
 choose a realistic ceiling for the installation. Overflow fails the run rather than publishing a truncated list.
 Public page-size options live in `game-online.page_size_options` (25/50/100 by default); the default must be one of
 those options. Staleness accepts 1–86400 seconds; the source ceiling accepts 1–100000.
 
 Online-count sample collection starts with the first successful sync, regardless of the chart flag.
-Set `GAME_ONLINE_CHART_ENABLED=true` and refresh
+Set `GAME_WORLD_ONLINE_PLAYERS_HIGHSCORES_DEATHS_ONLINE_CHART_ENABLED=true` and refresh
 cached configuration to show the 24-hour chart. Historic counts are not reconstructed from the run journal.
 
 The public page at `/characters/online` shows the last list with a warning after the freshness threshold. A successful
@@ -369,7 +376,7 @@ or database health. Only the scheduler or the explicit command connects to the s
 The Nekiro source needs SELECT access to `player_deaths`. Validate with `game:driver:schema-check`,
 `game:sync:deaths --dry-run`, and a real `game:sync:deaths` before relying on the public list.
 The death schedule defaults to enabled every five minutes for a supporting profile; it does not require
-online scheduling. Set `GAME_DEATHS_SYNC_ENABLED=false` if the deployment is not ready for scheduled reads.
+online scheduling. Set `GAME_WORLD_ADVANCED_DEATHS_SYNC_ENABLED=false` if the deployment is not ready for scheduled reads.
 Measure source and publication cost on the actual installation. See [Character Death History](deaths.md).
 
 ## Request Origin Trust
@@ -478,7 +485,7 @@ location = /__laac/csp-report {
 ```
 
 The supplied local Nginx configuration contains the complete FastCGI form of this location. Keep the edge value aligned
-with `CSP_REPORT_MAX_REQUEST_BYTES`; the default for both is 16 KiB. Do not lower the server-wide upload limit to the CSP
+with `CSP_REPORT_MAX_REQUEST_SIZE`; the default for both is 16 KiB. Do not lower the server-wide upload limit to the CSP
 limit. Configure an equivalent exact-path body limit at another load balancer/CDN where supported. Application
 rate-limiting remains necessary, while distributed flood protection belongs at the public edge.
 
@@ -611,22 +618,22 @@ explicitly revoke or regenerate the remaining recovery keys instead of enabling 
 Public portal TOTP is configured independently from admin MFA:
 
 ```dotenv
-PUBLIC_TWO_FACTOR_ENABLED=true
-PUBLIC_TWO_FACTOR_REQUIRED=false
-PUBLIC_TWO_FACTOR_ISSUER="${APP_NAME}"
-PUBLIC_TWO_FACTOR_RECOVERY_CODE_COUNT=10
-PUBLIC_TWO_FACTOR_CODE_WINDOW=1
-PUBLIC_TWO_FACTOR_CHALLENGE_TTL_MINUTES=5
-PUBLIC_TWO_FACTOR_CHALLENGE_ATTEMPTS=5
-PUBLIC_TWO_FACTOR_RESET_ATTEMPTS=5
-PUBLIC_TWO_FACTOR_RESET_DECAY_SECONDS=3600
-PUBLIC_TWO_FACTOR_RESET_DELAY_MINUTES=15
-PUBLIC_TWO_FACTOR_RESET_SCHEDULE="* * * * *"
-PUBLIC_TWO_FACTOR_RESET_BATCH_SIZE=100
+PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_ENABLED=true
+PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_REQUIRED=false
+PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_ISSUER="${APP_NAME}"
+PLAYER_ACCOUNTS_ADVANCED_TWO_FACTOR_RECOVERY_CODE_COUNT=10
+PLAYER_ACCOUNTS_ADVANCED_TWO_FACTOR_TOTP_STEP_TOLERANCE=1
+PLAYER_ACCOUNTS_ADVANCED_TWO_FACTOR_CHALLENGE_TTL_TIME=5m
+PLAYER_ACCOUNTS_ADVANCED_TWO_FACTOR_CHALLENGE_ATTEMPTS=5
+PLAYER_ACCOUNTS_ADVANCED_TWO_FACTOR_RESET_REQUEST_LIMIT=5
+PLAYER_ACCOUNTS_ADVANCED_TWO_FACTOR_RESET_REQUEST_WINDOW_TIME=1h
+PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_RESET_DELAY_TIME=15m
+PLAYER_ACCOUNTS_ADVANCED_TWO_FACTOR_RESET_SCHEDULE="* * * * *"
+PLAYER_ACCOUNTS_ADVANCED_TWO_FACTOR_RESET_BATCH_SIZE=100
 ```
 
-`PUBLIC_TWO_FACTOR_ENABLED` is the global portal switch. Turning it off bypasses challenges but deliberately preserves
-stored enrollments so they return when it is enabled again. `PUBLIC_TWO_FACTOR_REQUIRED` has effect only while the
+`PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_ENABLED` is the global portal switch. Turning it off bypasses challenges but deliberately preserves
+stored enrollments so they return when it is enabled again. `PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_REQUIRED` has effect only while the
 feature is enabled; optional mode leaves enrollment available under Account Security, while required mode gates
 protected account and support pages until enrollment is complete.
 
@@ -634,10 +641,10 @@ Use a stable issuer containing no secret data, keep production clocks synchroniz
 public TOTP secrets use its encrypted cast. Recovery codes are shown only at issuance and stored as bcrypt hashes.
 These settings apply only to LAAC portal identities and never read or write a game-engine `accounts.secret`.
 
-The Recovery Key (`RK1-...`) reset flow remains pending for `PUBLIC_TWO_FACTOR_RESET_DELAY_MINUTES` and sends a
+The Recovery Key (`RK1-...`) reset flow remains pending for `PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_RESET_DELAY_TIME` and sends a
 cancellation link to the account mailbox. It depends on both correctly configured mail delivery and the normal
 recovery-key lookup HMAC key ring. Run Laravel Scheduler continuously; it invokes
-`accounts:activate-pending-two-factor-resets` according to `PUBLIC_TWO_FACTOR_RESET_SCHEDULE`. The command processes a
+`accounts:activate-pending-two-factor-resets` according to `PLAYER_ACCOUNTS_ADVANCED_TWO_FACTOR_RESET_SCHEDULE`. The command processes a
 bounded batch and returns failure when any row fails so monitoring can alert an operator. Reset activation clears the
 factor and revokes every public session.
 
@@ -686,29 +693,30 @@ Read credentials need SELECT on guild/rank/member/invitation/war/kill tables. Cr
 runtime game connection and transactional guild/rank/membership tables with INSERT grants. Keep private local storage
 writable for sanitized guild avatars. Hourly orphan cleanup and five-minute recruitment expiry run through Scheduler.
 Configuration keys and activation/recovery limitations are documented in [Guilds](guilds.md).
-`GAME_GUILDS_SHORT_DESCRIPTION_MAXIMUM_LENGTH=38` and `GAME_GUILDS_DESCRIPTION_MAXIMUM_LENGTH=5000`
+`GUILDS_WARS_GUILDS_SUMMARY_MAX_LENGTH=38` and `GUILDS_WARS_GUILDS_DESCRIPTION_MAX_LENGTH=5000`
 configure the shared creation/leader/admin text limits; rebuild config caches after changing them.
 
 Guild admission/member changes use the optional [Lua/SQL bridge](../integrations/tfs/README.md),
 installed manually in TFS.
 Set `GAME_BRIDGE_ENABLED=true` only after installing its source tables, procedures and GlobalEvent according to
 the bridge installation instructions. Verify the ping, admission and member-change capabilities in System Status.
-`GAME_BRIDGE_COMMAND_TTL_SECONDS=120` and `GAME_BRIDGE_STALE_AFTER_SECONDS=15` bound command/heartbeat validity.
+`GAME_BRIDGE_COMMAND_TTL_TIME=2m` and `GAME_BRIDGE_STALE_AFTER_TIME=15s` bound command/heartbeat validity.
 Keep Scheduler running for ten-second reconciliation; no queue worker is required. System Status has an explicit
 bridge probe, and System / Game Bridge Operations shows its read-only journal. Online guild changes also require
 the engine runtime-refresh extension. War writes use their own runtime handlers and death hook.
-Local [war agreements](guild-wars.md) use preset settings from `GAME_GUILD_WARS_*`. Keep
-`GAME_GUILD_WARS_WRITES_ENABLED=false` until the war-specific Lua handlers are available. The minute
+Local [war agreements](guild-wars.md) use preset settings from `GUILDS_WARS_WARS_*`. Keep
+**Guild war access** set to **Read only** until the war-specific Lua handlers are available. The minute
 `game:guilds:process-wars` scheduler handles local expiry and capability-gated publication; it needs no queue worker.
 Seed current admin permissions for the separate war-management permission.
 Leadership transfer, succession and dissolution require the matching bridge SQL/Lua handlers; installation
 commands and source grants are in the [bridge guide](../integrations/tfs/README.md).
-The scheduler also collects optional metric history (`GAME_BRIDGE_METRICS_HISTORY_ENABLED=true`,
-`GAME_BRIDGE_METRICS_HISTORY_SCHEDULE="* * * * *"`), with seven-day default retention controlled by
-`GAME_BRIDGE_METRICS_HISTORY_RETENTION_DAYS`. Daily pruning is local-only. No extra Lua handler or write grant is
+The scheduler also collects optional metric history (`INTEGRATIONS_GAME_BRIDGE_METRICS_ENABLED=true`,
+`INTEGRATIONS_ADVANCED_BRIDGE_METRICS_SCHEDULE="* * * * *"`), with seven-day default retention controlled by
+`INTEGRATIONS_GAME_BRIDGE_METRICS_RETENTION_TIME`. Daily pruning is local-only. No extra Lua handler or write grant is
 needed for collection. See [monitoring configuration](game-bridge-monitoring.md#history-and-charts).
-`GAME_GUILDS_LIFECYCLE_ENABLED=true` enables the minute lifecycle scan; `GAME_GUILDS_DELETION_DELAY_HOURS=24` sets
-the default dissolution delay. Seed current admin permissions and review source `allow_admin_guild_ops` explicitly.
+`GUILDS_WARS_LIFECYCLE_NOTICES_AUTOMATION_ENABLED=true` enables the minute lifecycle scan.
+`GUILDS_WARS_LIFECYCLE_NOTICES_DISSOLUTION_DELAY_TIME` sets the delay before dissolution. Its default is `3d`.
+Seed current admin permissions and review source `allow_admin_guild_ops` explicitly.
 See [lifecycle operations](guild-leadership-and-deletion.md) for maintenance/restore limitations.
 Rebuild configuration/route caches and restart long-running scheduler/workers after
 deployment as usual; no guild mail queue is required by this workflow.
@@ -741,7 +749,7 @@ PUBLIC_LOCALES=en,pl,br
 PUBLIC_DEFAULT_LOCALE=en
 PUBLIC_FALLBACK_LOCALE=en
 PUBLIC_LOCALE_COOKIE=laac_locale
-PUBLIC_LOCALE_COOKIE_DAYS=365
+PUBLIC_LOCALE_COOKIE_TIME=365d
 ```
 
 The default and fallback locale must both appear in `PUBLIC_LOCALES`; invalid configuration fails during application

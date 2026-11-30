@@ -35,7 +35,7 @@ final readonly class MediaImageProcessor
     public function process(UploadedFile $file): ProcessedMediaImageData
     {
         [$image, $mimeType, $width, $height] = $this->codec->decode($file, new ImageUploadPolicy(
-            $this->configuration->maxFileSizeKilobytes() * 1024,
+            $this->configuration->maxFileSizeBytes(),
             $this->configuration->maxWidth(), $this->configuration->maxHeight(),
             $this->configuration->maxPixels(), $this->configuration->acceptedMimeTypes(), rejectAnimation: false,
         ));

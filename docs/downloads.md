@@ -67,7 +67,7 @@ library affects the portal presentation and leaves each release governed by its 
 Open a resource's **Launcher API** section to copy the URL for its current release. Expand a release in
 **Versions** to open its **Version JSON** link.
 
-The JSON API is public by default. Set `DOWNLOADS_API_AUTH=true` to require resource-scoped Bearer tokens on
+The JSON API is public by default. Set `MEDIA_GALLERY_DOWNLOADS_DOWNLOADS_API_TOKEN_REQUIRED=true` to require resource-scoped Bearer tokens on
 all metadata endpoints. An admin with `downloads.view` and `downloads.publish` can generate named tokens
 in **Launcher API**, copy the token at creation, and revoke it independently. Generate a replacement before
 revoking the old token to rotate an integration without interruption. The database stores token hashes.
@@ -96,9 +96,9 @@ Retry after throttling with HTTP 429. HEAD includes the attachment headers, and 
 The private storage root defaults to storage/app/private/downloads. Set DOWNLOADS_STORAGE_ROOT to a persistent
 absolute path outside the web root if required. Keep incoming and objects on the same filesystem because upload
 finalization commits the verified object with a hard link. Include the objects and app database in backups.
-DOWNLOADS_MAX_FILE_BYTES defaults to 1GiB (1073741824 bytes). Set a positive whole number of bytes or use a suffix
+MEDIA_GALLERY_DOWNLOADS_DOWNLOADS_MAX_PACKAGE_SIZE defaults to 1GiB (1073741824 bytes). Set a positive whole number of bytes or use a suffix
 such as 100MB or 1GB for decimal units, and 100MiB or 1GiB for binary units. Suffixes are case-insensitive.
-DOWNLOADS_KEEP_OLDER_RELEASES defaults to true. PHP and Nginx need to accept 4 MiB requests plus multipart
+MEDIA_GALLERY_DOWNLOADS_DOWNLOADS_KEEP_OLDER_RELEASES defaults to true. PHP and Nginx need to accept 4 MiB requests plus multipart
 overhead. Keep the storage root writable by PHP-FPM and ensure it can hold active and incomplete packages.
 
 With DOWNLOADS_NGINX_ACCELERATION=false, Laravel handles transfer and byte ranges. To offload public files, install

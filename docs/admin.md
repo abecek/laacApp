@@ -37,7 +37,7 @@ enforcement** and links its copyable command identifier to the filtered bridge j
 
 **Kick from game** is available in the Actions dropdown on both **Users → Game Characters** and
 **Public Users → View → Game Characters**. It is enabled by default at the feature level
-(`GAME_CHARACTER_KICK_ENABLED=true`) and requires an installed/enabled bridge, plus
+(**Character kick** enabled in Settings) and requires an installed/enabled bridge, plus
 `public.users.view` plus `game.characters.kick`. It requires confirmation and a reason, never teleports or bans,
 and has no bulk counterpart. It remains available for offline characters; the source returns a harmless no-op and
 the admin receives a clear offline notification. While the listing stays open, a temporary feedback component polls
@@ -107,34 +107,30 @@ columns show a shortened identifier, copy the full value, and link to the bridge
 
 ## Character teleport
 
-The character action is available with `GAME_CHARACTER_TELEPORT_ENABLED=true`, a compatible running
+The character action is available when **Temple teleport** is enabled in **System → Settings → Game Accounts & Characters → Moderation**, with a compatible running
 bridge, and `game.characters.teleport.temple`. Use the dropdown on **Game Characters** or on the public user's
 **Game Characters** tab. For an online character the engine performs the teleport and keeps the session open.
 For an offline character the bridge persists the temple as the next login position. It uses the character's
 town in TFS and reports the confirmed outcome in the bridge journal.
 
-Existing installations can replace `GAME_CHARACTER_TELEPORT_MODE=read_write` with
-`GAME_CHARACTER_TELEPORT_ENABLED=true` and `read` with `false`, then rebuild the configuration cache.
-When the new flag is absent, the old setting is still honored.
-
 ## Name moderation and security holds
 
 The **Require name change** action on character grids requires `game.characters.rename.require` and
-`GAME_CHARACTER_NAME_STRIKE_ENABLED=true`. The portal owner retains access to the rename page while the
+**Name strike** enabled. The portal owner retains access to the rename page while the
 strike is active. Enter the explanation for the player in **Reason shown to the player**. The **Internal
 note** is visible in the admin journal. Older strikes have no player-facing explanation.
 TFS rejects new sessions for the affected character and displays the Account Maker message.
-`GAME_CHARACTER_NAME_STRIKE_KICK=true` also queues the existing audited character kick after the engine
+**Kick on name strike** also queues the existing audited character kick after the engine
 confirms the block. The kick setting is captured when the administrator submits the strike.
 An online character with kick disabled receives a private game message after the block is confirmed.
 The replacement name is applied while the character is offline.
 
-With `GAME_SECURITY_REPORT_HOLD_ENABLED=true`, a verified email-change, recovery-key or two-factor-reset
+With **Player Accounts → Security → Hold account after a security report** enabled, a verified email-change, recovery-key or two-factor-reset
 security report suspends portal access and queues a restriction for the linked game account. The **Account
 access** entry shows the restriction independently of the user's ordinary moderation status. An authorized
 support reviewer requests **Release security report hold** on the public-user detail page. Release is
 published after the game confirms it. The security email or guest support thread remains accessible.
-The option defaults to off. Both moderation flows require the native restriction reader and the profile's
+The option defaults to off. A new linked hold requires the bridge to advertise both restriction and release. Both game-side moderation flows require the native restriction reader and the profile's
 login restriction bridge module. Enable the bridge setting after the corresponding TFS build is active.
 
 ### Character operation journal
@@ -196,10 +192,10 @@ accepts only a single path segment containing letters, numbers, underscores, or 
 convenience and obscurity layer. Real access control comes from the admin guard, admin status, and ACL checks.
 
 The shared human-challenge boundary also supports the `admin-login` purpose, enabled in the default protected-purpose
-allowlist. With `HUMAN_CHALLENGE_PROVIDER=turnstile`, the Filament credential form requires server-verified Turnstile
+allowlist. With `INTEGRATIONS_TURNSTILE_PROVIDER=turnstile`, the Filament credential form requires server-verified Turnstile
 before checking the admin password. Filament's existing five-attempt login limiter remains active independently. The
 challenge is not requested a second time when a valid credential flow advances to a configured MFA step. Removing
-`admin-login` from `HUMAN_CHALLENGE_PROTECTED_PURPOSES` disables only this challenge and does not weaken the remaining
+`admin-login` from `INTEGRATIONS_TURNSTILE_PROTECTED_FORMS` disables only this challenge and does not weaken the remaining
 admin authentication checks.
 
 Filament also registers the panel root, such as `/admin` or `/secretAdmin`. LAAC treats the dashboard URL as
@@ -333,7 +329,7 @@ planned role is assigned, the admin status becomes `active`, and the token is ma
 The activation link TTL is configurable:
 
 ```dotenv
-ADMIN_ACTIVATION_TOKEN_TTL_HOURS=24
+ADMIN_ACTIVATION_TOKEN_TTL_TIME=24h
 ```
 
 The configured value is clamped between 1 and 168 hours. Expired, used, or revoked activation links cannot activate the
@@ -697,7 +693,7 @@ admin login success and admin access denials. It does not log passwords, tokens,
 email values are hashed before being written to the admin log.
 
 Filament's login page includes built-in backend rate limiting. `config/admin.php` retains `ADMIN_LOGIN_MAX_ATTEMPTS`
-and `ADMIN_LOGIN_DECAY_SECONDS` as configuration values; these do not replace Filament's built-in login limiter.
+and `ADMIN_LOGIN_DECAY_TIME` as configuration values; these do not replace Filament's built-in login limiter.
 
 ## Public Users
 
@@ -820,7 +816,7 @@ it is also the source of the scheduled XML sitemap generator. Empty localized sy
 rather than copied overrides, and the form identifies the current configured fallback value.
 
 `seo:sitemap:generate` runs through a non-overlapping Laravel Scheduler task, enabled by default at 02:00
-each night. `CONTENT_SITEMAP_SCHEDULE` accepts the operational cron expression and `CONTENT_SITEMAP_ENABLED` controls
+each night. `PORTAL_CONTENT_ADVANCED_SITEMAP_SCHEDULE` accepts the operational cron expression and `PORTAL_CONTENT_PUBLISHING_SEO_SITEMAP_ENABLED` controls
 both scheduled generation and sitemap discovery in `robots.txt`; disabling scheduling does not prevent an operator from
 running the command manually. The command writes `public/sitemap.xml` atomically from the catalog, skips duplicate
 canonical URLs, and records summaries/failures in `storage/logs/content-operations.log`. A failed run preserves the

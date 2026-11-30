@@ -169,12 +169,12 @@ created before this field existed are treated as version zero.
 Public web session lifetime is configurable through the account-level session settings:
 
 ```dotenv
-ACCOUNTS_PUBLIC_SESSION_LIFETIME_MINUTES=120
-ACCOUNTS_PUBLIC_SESSION_EXPIRE_ON_CLOSE=false
+PLAYER_ACCOUNTS_REGISTRATION_LOGIN_SESSION_LIFETIME_TIME=2h
+PLAYER_ACCOUNTS_REGISTRATION_LOGIN_SESSION_EXPIRE_ON_CLOSE=false
 ```
 
 These values feed Laravel's standard session middleware. The lifetime is an idle timeout in minutes. The expire-on-close
-flag controls whether browser-close sessions should be requested from the client side. The legacy `SESSION_LIFETIME` and
+flag controls whether browser-close sessions should be requested from the client side. The legacy `SESSION_LIFETIME_TIME` and
 `SESSION_EXPIRE_ON_CLOSE` variables remain supported as fallbacks for Laravel compatibility.
 
 The public sidebar is auth-aware. Guests see a red `Guest` account badge plus `Login` and `Register account`.
@@ -411,7 +411,7 @@ pending table, offered a one-time recovery link, and only then create `users`, t
 password. Registration refuses any nickname or address that a non-terminal reconstruction record still owns. See
 [Game account integration](game-account-integration.md).
 
-`GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true` makes registration reserve the external identity with an impossible
+`GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_BLOCK_UNVERIFIED_LOGIN=true` makes registration reserve the external identity with an impossible
 driver-owned credential. Its neutral link stays `pending_email_verification`; ordinary reconciliation cannot promote
 that state. Email verification checks the current Laravel password before synchronously installing the native engine
 hash. If the external write fails, LAAC remains verified while game login stays blocked, and Account Security accepts a
@@ -438,7 +438,7 @@ Public recovery codes are bounded, bcrypt-verified under a row lock, and consume
 
 The global `ADMIN_TWO_FACTOR_ENABLED` setting controls whether the admin provider participates in authentication.
 `ADMIN_TWO_FACTOR_REQUIRED` forces every admin, including superadmins, to enroll before accessing panel pages. The
-separate `PUBLIC_TWO_FACTOR_ENABLED` and `PUBLIC_TWO_FACTOR_REQUIRED` settings provide an independent public rollout.
+separate `PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_ENABLED` and `PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_REQUIRED` settings provide an independent public rollout.
 Required mode redirects an authenticated but unenrolled public user to `/account/two-factor` before protected account
 and support pages are available. Disabling either global switch bypasses its challenges without deleting stored
 enrollments and must be treated as an explicit reduction in authentication strength.
@@ -484,17 +484,17 @@ links to password, email, and public TOTP management.
 `/account/security/email` lets active authenticated users change their email. The feature is controlled by:
 
 ```dotenv
-ACCOUNTS_EMAIL_CHANGE_ENABLED=true
-ACCOUNTS_EMAIL_CHANGE_COOLDOWN_DAYS=30
-ACCOUNTS_EMAIL_CHANGE_TOKEN_TTL_MINUTES=60
-ACCOUNTS_EMAIL_CHANGE_REQUEST_LIMIT_PER_PERIOD=3
-ACCOUNTS_EMAIL_CHANGE_REQUEST_DECAY_SECONDS=3600
-ACCOUNTS_EMAIL_CHANGE_CONFIRM_LIMIT_PER_PERIOD=5
-ACCOUNTS_EMAIL_CHANGE_CONFIRM_DECAY_SECONDS=900
+PLAYER_ACCOUNTS_PHONE_EMAIL_EMAIL_CHANGE_ENABLED=true
+PLAYER_ACCOUNTS_PHONE_EMAIL_EMAIL_CHANGE_COOLDOWN_TIME=30d
+PLAYER_ACCOUNTS_PHONE_EMAIL_EMAIL_CHANGE_LINK_TTL_TIME=1h
+PLAYER_ACCOUNTS_ADVANCED_EMAIL_CHANGE_REQUESTS_PER_WINDOW=3
+PLAYER_ACCOUNTS_ADVANCED_EMAIL_CHANGE_REQUEST_WINDOW_TIME=1h
+PLAYER_ACCOUNTS_ADVANCED_EMAIL_CHANGE_CONFIRMATIONS_PER_WINDOW=5
+PLAYER_ACCOUNTS_ADVANCED_EMAIL_CHANGE_CONFIRMATION_WINDOW_TIME=15m
 ```
 
-Setting `ACCOUNTS_EMAIL_CHANGE_ENABLED=false` removes the self-service link and rejects direct backend requests.
-`ACCOUNTS_EMAIL_CHANGE_COOLDOWN_DAYS` accepts `0` to disable the post-confirmation waiting period. Request and
+Setting `PLAYER_ACCOUNTS_PHONE_EMAIL_EMAIL_CHANGE_ENABLED=false` removes the self-service link and rejects direct backend requests.
+`PLAYER_ACCOUNTS_PHONE_EMAIL_EMAIL_CHANGE_COOLDOWN_TIME` accepts `0` to disable the post-confirmation waiting period. Request and
 confirmation throttles remain separate so repeated token guesses cannot consume the normal form limit.
 
 The authenticated form requires the current password, a unique new address and, by default, the configured human
@@ -554,18 +554,18 @@ First recovery-key generation is immediate when an authenticated active public u
 Active recovery keys cannot be revoked by the public user. Recovery-key changes are delayed rotations controlled by:
 
 ```dotenv
-ACCOUNTS_RECOVERY_KEY_CHANGE_MODE=enabled
-ACCOUNTS_RECOVERY_KEY_CHANGE_AFTER_GENERATION_COOLDOWN_SECONDS=2592000
-ACCOUNTS_RECOVERY_KEY_CHANGE_ACTIVATION_DELAY_SECONDS=604800
-ACCOUNTS_RECOVERY_KEY_CHANGE_SCHEDULE="*/15 * * * *"
-ACCOUNTS_RECOVERY_KEY_CHANGE_BATCH_SIZE=100
-ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_RATE_LIMIT_PER_PERIOD=5
-ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_RATE_LIMIT_DECAY_SECONDS=900
-ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_SOURCE_RATE_LIMIT_PER_PERIOD=10
-ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_SOURCE_RATE_LIMIT_DECAY_SECONDS=3600
+PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_RECOVERY_KEY_CHANGE_MODE=enabled
+PLAYER_ACCOUNTS_ADVANCED_RECOVERY_KEY_REPLACEMENT_COOLDOWN_TIME=30d
+PLAYER_ACCOUNTS_ADVANCED_RECOVERY_KEY_ACTIVATION_DELAY_TIME=7d
+PLAYER_ACCOUNTS_ADVANCED_RECOVERY_KEY_ACTIVATION_SCHEDULE="*/15 * * * *"
+PLAYER_ACCOUNTS_ADVANCED_RECOVERY_KEY_CHANGE_BATCH_SIZE=100
+PLAYER_ACCOUNTS_ADVANCED_RECOVERY_KEY_EMAIL_CHANGE_REQUEST_LIMIT=5
+PLAYER_ACCOUNTS_ADVANCED_RECOVERY_KEY_EMAIL_CHANGE_WINDOW_TIME=15m
+PLAYER_ACCOUNTS_ADVANCED_RECOVERY_KEY_EMAIL_CHANGE_SOURCE_REQUEST_LIMIT=10
+PLAYER_ACCOUNTS_ADVANCED_RECOVERY_KEY_EMAIL_CHANGE_SOURCE_WINDOW_TIME=1h
 ```
 
-`ACCOUNTS_RECOVERY_KEY_CHANGE_MODE` supports:
+`PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_RECOVERY_KEY_CHANGE_MODE` supports:
 
 - `enabled` - authenticated users may request a delayed recovery-key change,
 - `disabled` - self-service recovery-key changes are disabled,
@@ -575,7 +575,7 @@ Pending recovery-key changes are stored in `user_recovery_key_change_requests` w
 `activated`, and `cancelled`. A pending change does not replace the active key immediately. The dashboard and security
 page show `New recovery key will be generated at <datetime>` while the request is pending.
 
-`ACCOUNTS_RECOVERY_KEY_CHANGE_AFTER_GENERATION_COOLDOWN_SECONDS` controls how long a user must wait after first
+`PLAYER_ACCOUNTS_ADVANCED_RECOVERY_KEY_REPLACEMENT_COOLDOWN_TIME` controls how long a user must wait after first
 generation or delayed-change activation before requesting another recovery-key change. Until that time passes, the
 security page shows when a change can be requested instead of rendering the request button.
 
@@ -646,7 +646,7 @@ timestamps. Admin login history is represented as `login.succeeded` rows in `adm
 
 Public login history recording is configurable and currently runs during successful public login. The authenticated
 `/account/security` page paginates recent login activity at five rows per page and caps the browsable history to
-`ACCOUNTS_PUBLIC_LOGIN_HISTORY_DISPLAY_LIMIT` newest entries for that user.
+`PLAYER_ACCOUNTS_LOGIN_HISTORY_VISIBLE_ENTRIES` newest entries for that user.
 
 Old public login activity is cleaned up by:
 
@@ -655,10 +655,10 @@ php artisan accounts:prune-public-login-events
 ```
 
 The command deletes one bounded batch of `users_login_events` rows older than
-`ACCOUNTS_PUBLIC_LOGIN_HISTORY_RETENTION_DAYS`. It is scheduled when
-`ACCOUNTS_PUBLIC_LOGIN_HISTORY_CLEANUP_ENABLED=true` and runs on
-`ACCOUNTS_PUBLIC_LOGIN_HISTORY_CLEANUP_SCHEDULE`. `ACCOUNTS_PUBLIC_LOGIN_HISTORY_CLEANUP_BATCH_SIZE` controls the
-maximum number of rows deleted in one run.
+`PLAYER_ACCOUNTS_ADVANCED_LOGIN_HISTORY_RETENTION_TIME`. It is scheduled when
+`PLAYER_ACCOUNTS_ADVANCED_LOGIN_HISTORY_CLEANUP_ENABLED=true` and runs on
+`PLAYER_ACCOUNTS_ADVANCED_LOGIN_HISTORY_CLEANUP_SCHEDULE`.
+`PLAYER_ACCOUNTS_ADVANCED_LOGIN_HISTORY_CLEANUP_BATCH_SIZE` caps the number of rows deleted per run.
 
 Admin login history is cleaned up by:
 
@@ -667,9 +667,9 @@ php artisan accounts:prune-admin-login-events
 ```
 
 The command deletes one bounded batch of old `login.succeeded` rows from `admin_user_activity_events`. It intentionally
-leaves non-login admin audit events intact. It is scheduled when `ACCOUNTS_ADMIN_LOGIN_HISTORY_CLEANUP_ENABLED=true`,
-runs on `ACCOUNTS_ADMIN_LOGIN_HISTORY_CLEANUP_SCHEDULE`, uses `ACCOUNTS_ADMIN_LOGIN_HISTORY_RETENTION_DAYS` for the
-cutoff, and caps one run with `ACCOUNTS_ADMIN_LOGIN_HISTORY_CLEANUP_BATCH_SIZE`.
+leaves non-login admin audit events intact. It is scheduled when `ADMIN_SECURITY_LOGIN_HISTORY_CLEANUP_ENABLED=true`,
+runs on `ADMIN_SECURITY_ADVANCED_LOGIN_HISTORY_CLEANUP_SCHEDULE`, uses `ADMIN_SECURITY_LOGIN_HISTORY_RETENTION_TIME`
+for the cutoff, and caps each run with `ADMIN_SECURITY_ADVANCED_LOGIN_HISTORY_CLEANUP_BATCH_SIZE`.
 
 ## Account Activity File Log
 

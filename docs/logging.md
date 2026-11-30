@@ -35,16 +35,16 @@ SUPPORT_OPERATIONS_LOG_LEVEL=info
 CONTENT_OPERATIONS_LOG_LEVEL=info
 GAME_SYNC_OPERATIONS_LOG_LEVEL=info
 GAME_ACCOUNT_OPERATIONS_LOG_LEVEL=info
-GAME_ACCOUNT_OPERATIONS_LOG_RETENTION_DAYS=30
+GAME_ACCOUNT_OPERATIONS_LOG_RETENTION_TIME=30d
 SECURITY_OPERATIONS_LOG_ENABLED=true
 SECURITY_OPERATIONS_LOG_LEVEL=warning
-SECURITY_OPERATIONS_LOG_RETENTION_DAYS=14
+SECURITY_OPERATIONS_LOG_RETENTION_TIME=14d
 ```
 
 `SECURITY_OPERATIONS_LOG_ENABLED=false` swaps the channel for a null Monolog handler rather than removing the calls, so
 disabling the file never changes application control flow.
 
-`SECURITY_OPERATIONS_LOG_RETENTION_DAYS` accepts an integer from 1 to 3650 and defaults to 14. Invalid retention fails
+`SECURITY_OPERATIONS_LOG_RETENTION_TIME` accepts an integer from 1 to 3650 and defaults to 14. Invalid retention fails
 application bootstrap instead of silently leaving anonymous-input logs unbounded.
 
 Laravel's own `LOG_CHANNEL`/`LOG_STACK` remain separate and handle framework and exception logging.
@@ -142,7 +142,7 @@ supplementary and a logger outage cannot reverse committed domain state. Entries
 server/driver/profile identifiers, operation type,
 safe failure category, and duration. They never include plaintext passwords, engine password hashes, account emails,
 external account IDs, SQL, hosts, credentials, or raw exception messages. The channel rotates daily and retains 30 days
-by default through `GAME_ACCOUNT_OPERATIONS_LOG_RETENTION_DAYS`.
+by default through `GAME_ACCOUNT_OPERATIONS_LOG_RETENTION_TIME`.
 
 ## Game integration journals
 
@@ -255,8 +255,8 @@ Treat `accounts.log`, `admin.log`, `game-sync-operations.log`, `game-account-ope
 Application-level retention exists for database records rather than files:
 
 ```dotenv
-ACCOUNTS_PUBLIC_LOGIN_HISTORY_RETENTION_DAYS=30
-ACCOUNTS_ADMIN_LOGIN_HISTORY_RETENTION_DAYS=30
+PLAYER_ACCOUNTS_ADVANCED_LOGIN_HISTORY_RETENTION_TIME=30d
+ADMIN_SECURITY_LOGIN_HISTORY_RETENTION_TIME=30d
 ```
 
 Scheduled tasks that write operational summaries are documented in [Deployment](deployment.md).

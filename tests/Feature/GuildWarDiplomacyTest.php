@@ -77,7 +77,7 @@ class GuildWarDiplomacyTest extends TestCase
         Cache::flush();
         config()->set(['game-driver.driver' => 'guild-test', 'game-driver.profile' => 'test',
             'game-bridge.enabled' => true, 'game-guilds.wars_enabled' => true,
-            'game-guilds.wars_writes_enabled' => false, 'game-guilds.account_burst' => 100,
+            'game-guilds.wars_mode' => 'read_write', 'game-guilds.account_burst' => 100,
             'game-guilds.requests_per_hour' => 1000]);
         $this->driver = new FakeGuildDriver;
         $this->driver->bridge = $this->bridge = new FakeGameBridgeTransport;
@@ -132,13 +132,30 @@ class GuildWarDiplomacyTest extends TestCase
         app(ManageGuildWar::class)->act($this->users[2], $war->id, $this->guilds[2]->id, 'accept');
         $this->assertSame('scheduled', $war->refresh()->state);
         $this->assertNull($war->started_at);
-        config()->set('game-guilds.wars_writes_enabled', true);
+        config()->set('game-guilds.wars_mode', 'read_write');
         try {
             app(PublishGuildWarCommand::class)->run($war->id);
             $this->fail('Missing handler capability was bypassed.');
         } catch (GameBridgeException) {
             $this->assertDatabaseCount('game_bridge_operations', 0);
         }
+    }
+
+    public function test_read_only_wars_reject_new_declarations_but_still_close_active_wars(): void
+    {
+        $war = $this->active();
+        config()->set(['game-guilds.mode' => 'read', 'game-guilds.wars_mode' => 'read']);
+        $this->bridge->additionalOperations = ['guild.war.end.v1'];
+        $this->source(2);
+        app(ManageGuildWar::class)->act($this->users[2], $war->id, $this->guilds[2]->id, 'peace');
+        $this->source(1);
+        app(ManageGuildWar::class)->act($this->users[1], $war->id, $this->guilds[1]->id, 'accept_peace');
+        app(PublishGuildWarCommand::class)->run($war->id);
+        $this->assertDatabaseHas('game_bridge_operations', ['operation' => 'guild.war.end.v1']);
+
+        $this->expectException(GuildActionRejectedException::class);
+        $this->expectExceptionMessage('Guild wars are set to read only.');
+        $this->declare();
     }
 
     public function test_unilateral_notice_uses_minutes_and_defender_cannot_reject_it(): void
@@ -223,7 +240,7 @@ class GuildWarDiplomacyTest extends TestCase
         $war = $this->declare();
         $this->source(2);
         app(ManageGuildWar::class)->act($this->users[2], $war->id, $this->guilds[2]->id, 'accept');
-        config()->set('game-guilds.wars_writes_enabled', true);
+        config()->set('game-guilds.wars_mode', 'read_write');
         $this->bridge->additionalOperations = ['guild.war.start.v1', 'guild.war.end.v1'];
         app(PublishGuildWarCommand::class)->run($war->id);
         $start = GameBridgeOperation::query()->sole();
@@ -286,7 +303,7 @@ class GuildWarDiplomacyTest extends TestCase
         $war = $this->declare();
         $this->source(2);
         app(ManageGuildWar::class)->act($this->users[2], $war->id, $this->guilds[2]->id, 'accept');
-        config()->set('game-guilds.wars_writes_enabled', true);
+        config()->set('game-guilds.wars_mode', 'read_write');
         $this->bridge->additionalOperations = ['guild.war.start.v1', 'guild.war.end.v1'];
         app(PublishGuildWarCommand::class)->run($war->id);
         $command = GameBridgeOperation::query()->sole();
@@ -353,7 +370,7 @@ class GuildWarDiplomacyTest extends TestCase
         $this->artisan('game:guilds:process-wars')->assertSuccessful();
         $this->assertSame(1, $war->events()->where('action', 'source_end_check_requested')->count());
 
-        config()->set('game-guilds.wars_writes_enabled', true);
+        config()->set('game-guilds.wars_mode', 'read_write');
         $this->bridge->additionalOperations = ['guild.war.end.v1'];
         app(PublishGuildWarCommand::class)->run($war->id);
         $command = GameBridgeOperation::query()->sole();
@@ -385,7 +402,7 @@ class GuildWarDiplomacyTest extends TestCase
         $war = $this->declare();
         $this->source(2);
         app(ManageGuildWar::class)->act($this->users[2], $war->id, $this->guilds[2]->id, 'accept');
-        config()->set('game-guilds.wars_writes_enabled', true);
+        config()->set('game-guilds.wars_mode', 'read_write');
         $this->bridge->additionalOperations = ['guild.war.start.v1', 'guild.war.end.v1'];
         app(PublishGuildWarCommand::class)->run($war->id);
         $start = GameBridgeOperation::query()->sole();
@@ -422,7 +439,7 @@ class GuildWarDiplomacyTest extends TestCase
         $war = $this->declare();
         $this->source(2);
         app(ManageGuildWar::class)->act($this->users[2], $war->id, $this->guilds[2]->id, 'accept');
-        config()->set('game-guilds.wars_writes_enabled', true);
+        config()->set('game-guilds.wars_mode', 'read_write');
         $this->bridge->additionalOperations = ['guild.war.start.v1'];
         app(PublishGuildWarCommand::class)->run($war->id);
         $command = GameBridgeOperation::query()->sole();
@@ -654,7 +671,7 @@ class GuildWarDiplomacyTest extends TestCase
         $this->assertNull($war->deleted_at);
         $this->assertNull($war->outcome);
         $this->assertSame('unresolved', $war->pending_result['outcome']);
-        config()->set('game-guilds.wars_writes_enabled', true);
+        config()->set('game-guilds.wars_mode', 'read_write');
         $this->bridge->additionalOperations = ['guild.war.end.v1'];
         app(PublishGuildWarCommand::class)->run($war->id);
         $end = GameBridgeOperation::query()->sole();

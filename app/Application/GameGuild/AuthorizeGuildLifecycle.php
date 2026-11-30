@@ -163,7 +163,7 @@ final readonly class AuthorizeGuildLifecycle
     /** @throws GuildActionRejectedException If the offline-only legacy protocol cannot end active wars. */
     private function assertDissolutionWarState(GuildLifecycleSnapshotData $source): void
     {
-        if ($source->activeWar && ! $this->configuration->enabled('runtime_enabled')) {
+        if ($source->activeWar && ! $this->configuration->usesRuntime()) {
             throw new GuildActionRejectedException('An active guild war prevents dissolution.');
         }
     }

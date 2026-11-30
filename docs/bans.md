@@ -20,21 +20,14 @@ bin/artisan migrate
 bin/artisan db:seed --class=AdminPermissionSeeder
 ```
 
-Configuration lives in `config/game-account-bans.php`:
+Manage synchronization and access under **System → Settings → Game Accounts & Characters**. The deployment supplies:
 
 ```dotenv
-GAME_ACCOUNT_BANS_SYNC_ENABLED=true
-GAME_ACCOUNT_BANS_SYNC_SCHEDULE="*/5 * * * *"
-GAME_ACCOUNT_BANS_MAXIMUM_ROWS=10000
-GAME_ACCOUNT_BANS_HISTORY_MAXIMUM_ROWS=10000
-GAME_ACCOUNT_BANS_STALE_AFTER_SECONDS=900
-GAME_ACCOUNT_BANS_PUBLIC_BADGE=true
-GAME_ACCOUNT_BANS_WRITES_ENABLED=true
 GAME_ACCOUNT_BANS_WRITE_MODE=bridge
 GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_ID=
 ```
 
-Synchronization, public ban badges, and the write flag are enabled by default. Runtime writes remain unavailable
+Synchronization, public ban badges, and **Read and write** access are enabled by default. Runtime writes remain unavailable
 until `GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_ID` is filled in with a valid technical moderator character ID.
 An empty value does not disable synchronization. A working scheduler is required to verify uncertain outcomes
 and release expired managed portal blocks. The configured row limit is clamped to
@@ -70,7 +63,7 @@ bin/artisan game:sync:account-bans
 
 The command can be run manually with scheduling disabled. With scheduling enabled it runs every five minutes by
 default through Laravel Scheduler. It shares a per-server `account_bans` cache lock with admin writes. Deployments
-must use a shared cache and keep `GAME_SYNC_LOCK_SECONDS` longer than the maximum operation duration, with bounded
+must use a shared cache and keep `GAME_SYNC_LOCK_TIME` longer than the maximum operation duration, with bounded
 database/network timeouts. Scheduler overlap protection is supplementary, not the correctness boundary.
 
 A successful read atomically replaces the active snapshot and advances the ordinary sync run/checkpoint. It then
@@ -161,9 +154,10 @@ remain in the operation journal. Historical observations are imported into `game
 as LAAC operations, and do not send mail, change status, or invalidate sessions.
 
 The existing `game:sync:account-bans` command (including its scheduler and `--dry-run`) reads active bans and bounded
-history before publication. `GAME_ACCOUNT_BANS_HISTORY_MAXIMUM_ROWS` independently limits history to 10,000 rows by
-default (1–100,000). Missing grants/tables, malformed history, or overflow fail the sync without partial publication;
-monitor failures and raise the bound deliberately before the historical table outgrows it. Dry runs write nothing.
+history before publication. `GAME_ACCOUNTS_CHARACTERS_ADVANCED_BAN_HISTORY_MAXIMUM_ROWS` independently limits history
+to 10,000 rows by default (1–100,000). Missing grants or tables, malformed history, or overflow stop the sync before
+publication. Monitor failures and raise the bound deliberately before the historical table outgrows it.
+Dry runs write nothing.
 History import makes no TFS schema changes or writes.
 
 Imported observations are append-only and deduplicated by scope, account, start, reason, and engine issuer ID, not by
@@ -351,7 +345,7 @@ explicit, audited operator repair; the normal UI cannot override them.
 
 ## Public presentation and limitations
 
-With `GAME_ACCOUNT_BANS_PUBLIC_BADGE=true`, eligible public character profiles display the existing ban badge only
+With `GAME_WORLD_PUBLIC_CHARACTER_INFO_SHOW_SUSPENSION_BADGE=true`, eligible public character profiles display the existing ban badge only
 for fresh, compatible, active local observations. Reasons and moderator details are never passed to the public DTO.
 The flag defaults on. Public visibility and eligibility for search/rankings do not change because of a ban.
 Online membership reflects actual sessions after the independent online sync; the ban handler never fabricates it.
@@ -424,7 +418,7 @@ external bans, expiry, local projections and emails. Set the Lua option to false
 
 ### Manual administrative kick
 
-`GAME_CHARACTER_KICK_ENABLED=true` (default) exposes **Kick from game** under Actions on both the global
+**Character kick** in Settings is enabled by default and exposes **Kick from game** under Actions on both the global
 **Users → Game Characters** grid and **Public Users → View → Game Characters**. It requires both `public.users.view`
 and `game.characters.kick`,
 a confirmation and a 1–255-character reason.
@@ -439,8 +433,9 @@ The master LAAC transport switch `GAME_BRIDGE_ENABLED` still defaults to false a
 installation. Feature defaults do not bypass compatibility, heartbeat or permission checks. Updating templates does
 not overwrite an installation's existing `.env` or deployed Lua settings.
 
-`GAME_CHARACTER_KICK_TTL_SECONDS=30` is clamped 10–60; `GAME_CHARACTER_KICK_REQUESTS_PER_MINUTE=10` is clamped 1–60
-per admin. Duplicate pending kicks for the same local character are rejected. Neither grid displays technical
+`GAME_ACCOUNTS_CHARACTERS_ADVANCED_CHARACTER_KICK_TTL_TIME` defaults to 30 seconds (range 10–60 seconds).
+`GAME_ACCOUNTS_CHARACTERS_ADVANCED_CHARACTER_KICK_REQUESTS_PER_MINUTE` defaults to 10 per admin (range 1–60).
+Duplicate pending kicks for the same local character are rejected. Neither grid displays technical
 kick-status/result/command columns. After an explicit request, a shared feedback component polls its source
 acknowledgement every two seconds while the listing stays open and shows a notification when it completes.
 TFS `already_offline` produces a clear **character is offline; no kick was needed** notification. A stale LAAC online

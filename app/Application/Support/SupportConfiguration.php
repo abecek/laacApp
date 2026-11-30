@@ -24,9 +24,9 @@ final readonly class SupportConfiguration
 
     private const int MAX_ATTACHMENT_FILES = 10;
 
-    private const int MIN_ATTACHMENT_SIZE_KB = 128;
+    private const int MIN_ATTACHMENT_SIZE_BYTES = 131_072;
 
-    private const int MAX_ATTACHMENT_SIZE_KB = 20_480;
+    private const int MAX_ATTACHMENT_SIZE_BYTES = 20_971_520;
 
     private const int MIN_CONSECUTIVE_PUBLIC_REPLIES = 0;
 
@@ -128,28 +128,28 @@ final readonly class SupportConfiguration
     }
 
     /**
-     * Return the normalized per-file upload limit in kilobytes.
+     * Return the normalized per-file upload limit in bytes.
      */
-    public function attachmentMaxFileSizeKilobytes(): int
+    public function attachmentMaxFileSizeBytes(): int
     {
         return $this->normalizedInteger(
-            'support.attachments.max_file_size_kb',
-            4096,
-            self::MIN_ATTACHMENT_SIZE_KB,
-            self::MAX_ATTACHMENT_SIZE_KB,
+            'support.attachments.max_file_bytes',
+            4_194_304,
+            self::MIN_ATTACHMENT_SIZE_BYTES,
+            self::MAX_ATTACHMENT_SIZE_BYTES,
         );
     }
 
     /**
-     * Return the normalized per-file preview limit in kilobytes.
+     * Return the normalized per-file preview limit in bytes.
      */
-    public function attachmentPreviewMaxFileSizeKilobytes(): int
+    public function attachmentPreviewMaxFileSizeBytes(): int
     {
         return $this->normalizedInteger(
-            'support.attachments.preview_max_file_size_kb',
-            $this->attachmentMaxFileSizeKilobytes(),
-            self::MIN_ATTACHMENT_SIZE_KB,
-            self::MAX_ATTACHMENT_SIZE_KB,
+            'support.attachments.preview_max_file_bytes',
+            $this->attachmentMaxFileSizeBytes(),
+            self::MIN_ATTACHMENT_SIZE_BYTES,
+            self::MAX_ATTACHMENT_SIZE_BYTES,
         );
     }
 

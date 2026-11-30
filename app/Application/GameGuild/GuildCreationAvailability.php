@@ -66,8 +66,10 @@ final readonly class GuildCreationAvailability
      */
     public function withoutGuild(Collection $characters): Collection
     {
-        $members = GameGuildMembership::query()->where($this->configuration->scope())
-            ->whereNull('source_missing_at')->whereIn('character_id', $characters->pluck('external_character_id'))
+        $members = GameGuildMembership::query()
+            ->where($this->configuration->scope())
+            ->whereNull('source_missing_at')
+            ->whereIn('character_id', $characters->pluck('external_character_id'))
             ->pluck('character_id')->all();
 
         return $characters->reject(
@@ -107,7 +109,7 @@ final readonly class GuildCreationAvailability
             if (! $driver instanceof GameGuildCreatorInterface) {
                 return __('The active game profile cannot create guilds.');
             }
-            $runtime = $this->configuration->enabled('runtime_enabled');
+            $runtime = $this->configuration->usesRuntime();
             $reason = $runtime ? $this->runtime->getUnavailableReason() : null;
             if ($reason !== null) {
                 return __($reason);

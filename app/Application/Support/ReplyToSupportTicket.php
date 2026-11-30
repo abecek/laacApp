@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Support;
 
 use App\Application\Admin\RecordAdminUserActivity;
+use App\Application\Media\Rules\MaxUploadSize;
 use App\Application\Security\VerifyHumanChallenge;
 use App\Application\Support\Data\ReplyToSupportTicketData;
 use App\Application\Support\Data\StoredSupportAttachmentData;
@@ -100,7 +101,7 @@ class ReplyToSupportTicket
                 'image',
                 'mimes:jpg,jpeg,png,webp,gif',
                 'mimetypes:image/jpeg,image/png,image/webp,image/gif',
-                'max:'.$this->supportConfig->attachmentMaxFileSizeKilobytes(),
+                new MaxUploadSize($this->supportConfig->attachmentMaxFileSizeBytes()),
             ],
         ], SupportValidationMessages::getMessages(), [
             'body' => __('Message'),

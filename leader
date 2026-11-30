@@ -1,0 +1,11 @@
+31:    public function __construct(
+57:    public function declare(
+65:        $leader = $this->authority->leader($user, $guildId);
+93:    public function act(User $user, int $agreementId, int $guildId, string $action): void
+95:        $guild = $this->authority->leader($user, $guildId);
+112:    private function create(User $user, GameGuild $leader, int $enemyId, array $terms, string $mode): GuildWarAgreement
+129:            'identities' => ['one' => $this->authority->identity($one), 'two' => $this->authority->identity($two)],
+150:    private function execute(User $user, int $agreementId, GameGuild $guild, string $action): void
+179:    private function assertIdentity(GuildWarAgreement $war, GameGuild $guild): void
+182:        $identity = $this->authority->identity($guild);
+195:    private function sourceWar(GameGuild $one, GameGuild $two): bool

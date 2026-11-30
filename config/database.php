@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Application\Settings\DurationEnvironment;
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
@@ -73,7 +74,7 @@ return [
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('GAME_MYSQL_ATTR_SSL_CA'),
-                Mysql::ATTR_TIMEOUT => env('GAME_DB_CONNECT_TIMEOUT', 5),
+                Mysql::ATTR_TIMEOUT => DurationEnvironment::read('GAME_DB_CONNECT_TIMEOUT_TIME', 5),
             ]) : [],
         ],
 
@@ -98,7 +99,7 @@ return [
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('GAME_MYSQL_ATTR_SSL_CA'),
-                Mysql::ATTR_TIMEOUT => env('GAME_DB_CONNECT_TIMEOUT', 5),
+                Mysql::ATTR_TIMEOUT => DurationEnvironment::read('GAME_DB_CONNECT_TIMEOUT_TIME', 5),
             ]) : [],
         ],
 

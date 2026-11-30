@@ -33,8 +33,29 @@ This repository contains a Laravel + Livewire + Filament Account Maker / Web Por
   ViewModels may shape existing data for display, but must not own persistence queries, authorization, monetary
   calculations, transactions or business side effects. Split mixed classes before moving their presentation part.
   Existing presentation helpers are tracked for a coordinated refactor; do not relocate isolated classes ad hoc.
-- Store non-secret application configuration in the app database in future milestones; credentials and secrets must remain in `.env`.
 - Every HTTP request should have a `correlationId` available through the correlation context. Do not confuse it with the OS process ID.
+
+## Application settings
+
+- Name settings exposed in the admin panel `TAB_SECTION_FIELD` in uppercase snake case. Use stable English
+  identifiers that correspond to the visible tab and section, such as `SUPPORT_TICKETS_ADMIN_EDIT_WINDOW_TIME`.
+  Follow the prefix of neighboring fields in the same section.
+  Keep identifiers stable across translations, section moves and reordering.
+- Use the catalog key for database defaults, database overrides and CSV. Use the same environment key for new settings.
+  Keep existing deployment environment names stable with an explicit catalog mapping.
+  Mark pre-boot and external-service settings as deployment drafts. Apply them through the deployment process.
+  Store secret drafts using the settings encryption key and keep that key in the environment outside Settings.
+- End duration keys with `_TIME`. Write an explicit unit (`s`, `m`, `h` or `d`) in `.env` and `.env.example`.
+  Use the largest supported unit that represents the duration exactly, such as `30d` for `2592000s`.
+  Apply the unit to each item in a list of durations. Use `_SCHEDULE` for cron expressions and keep count-based
+  rate limits and counters named for what they count.
+- End byte-size setting keys with `_SIZE`. Write an explicit unit in deployment examples, such as `16KiB`
+  or `100MB`. Use decimal units for powers of 1000 and binary units for powers of 1024. Pixel dimensions and
+  item counts retain their own suffixes.
+- Reuse the settings catalog and shared duration and file size parsers. Validate format and bounds when saving
+  and reading these settings. Preserve the consumer's base unit without rounding. See [Application settings](docs/settings.md).
+- Use a setting-specific impact note for changes that can affect access, security, availability of a core workflow,
+  authority to change live game state, or permanently delete data. The impact also triggers save confirmation.
 
 ## Project navigation with Graphify
 

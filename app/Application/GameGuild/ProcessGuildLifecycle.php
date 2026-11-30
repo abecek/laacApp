@@ -43,20 +43,9 @@ final readonly class ProcessGuildLifecycle
      */
     public function run(): void
     {
-        if (! $this->configuration->enabled('lifecycle_enabled')) {
-            return;
-        }
         $scope = $this->configuration->scope();
-        $ids = GameGuild::query()->where($scope)->whereNull('deleted_at')->whereNull('source_missing_at')
-            ->orderBy('lifecycle_checked_at')->orderBy('id')->limit(100)->pluck('id');
-        foreach ($ids as $id) {
-            try {
-                $this->discover((int) $id);
-            } catch (Throwable $exception) {
-                report($exception);
-            } finally {
-                GameGuild::query()->whereKey($id)->update(['lifecycle_checked_at' => now()]);
-            }
+        if ($this->configuration->enabled('lifecycle_enabled')) {
+            $this->discoverBatch($scope);
         }
         $pending = GuildLifecycleOperation::query()->where('state', 'waiting')->where('due_at', '<=', now())
             ->whereIn('guild_id', GameGuild::query()->where($scope)->select('id'))
@@ -129,9 +118,6 @@ final readonly class ProcessGuildLifecycle
      */
     public function process(int $id): void
     {
-        if (! $this->configuration->enabled('lifecycle_enabled')) {
-            return;
-        }
         $intent = GuildLifecycleOperation::query()->findOrFail($id);
         if (! $this->pending($intent)) {
             return;
@@ -149,6 +135,26 @@ final readonly class ProcessGuildLifecycle
             $this->publisher->run($intent, $source);
         } catch (AuthorizationException) {
             $this->invalidate($guild, $intent, 'authority_changed');
+        }
+    }
+
+    /**
+     * Visit a bounded batch to discover new succession intents.
+     *
+     * @param  array{server_key: string, driver_key: string, driver_profile: string}  $scope
+     */
+    private function discoverBatch(array $scope): void
+    {
+        $ids = GameGuild::query()->where($scope)->whereNull('deleted_at')->whereNull('source_missing_at')
+            ->orderBy('lifecycle_checked_at')->orderBy('id')->limit(100)->pluck('id');
+        foreach ($ids as $id) {
+            try {
+                $this->discover((int) $id);
+            } catch (Throwable $exception) {
+                report($exception);
+            } finally {
+                GameGuild::query()->whereKey($id)->update(['lifecycle_checked_at' => now()]);
+            }
         }
     }
 

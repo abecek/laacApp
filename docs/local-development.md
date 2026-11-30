@@ -115,14 +115,14 @@ bin/artisan seo:sitemap:generate
 ```
 
 The generated `public/sitemap.xml` is runtime output and is ignored by Git. Laravel Scheduler regenerates it nightly
-when `CONTENT_SITEMAP_ENABLED=true`. Use [bin/background](../bin/README.md#background-services) to run the local
+when `PORTAL_CONTENT_PUBLISHING_SEO_SITEMAP_ENABLED=true`. Use [bin/background](../bin/README.md#background-services) to run the local
 scheduler and queue worker, or `bin/artisan schedule:run` for a manual pass. A manual pass runs all tasks due at that
 time with the configured game database permissions.
 
 The storage link exposes CMS media kept on the `public` filesystem disk under `/storage`. Running the command again is
 not required while the link exists. Media Library uploads are stored locally by default and can be managed under the
 Filament Content group. To exercise retirement and legacy-orphan cleanup manually, enable
-`CONTENT_MEDIA_ORPHAN_CLEANUP_ENABLED` and run `bin/artisan content:media:cleanup`.
+`MEDIA_GALLERY_DOWNLOADS_ADVANCED_MEDIA_CLEANUP_ENABLED` and run `bin/artisan content:media:cleanup`.
 
 ## Database Seeding Policy
 
@@ -227,9 +227,9 @@ bin/xdebug off
 Laravel sends local mail through Mailpit:
 
 ```dotenv
-MAIL_MAILER=smtp
-MAIL_HOST=mailpit
-MAIL_PORT=1025
+INTEGRATIONS_EMAIL_DELIVERY_TRANSPORT=smtp
+INTEGRATIONS_SMTP_HOST=mailpit
+INTEGRATIONS_SMTP_PORT=1025
 ```
 
 View captured mail at http://localhost:8025.

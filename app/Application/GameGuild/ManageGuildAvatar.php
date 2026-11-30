@@ -46,7 +46,7 @@ final readonly class ManageGuildAvatar
     {
         $size = $this->configuration->number('avatar_size', 1, 512);
 
-        return new ImageUploadPolicy($this->configuration->number('avatar_max_kb', 1, 2048) * 1024,
+        return new ImageUploadPolicy($this->configuration->number('avatar_max_bytes', 1_024, 2_097_152),
             $size, $size, $size * $size, minWidth: $size, minHeight: $size);
     }
 

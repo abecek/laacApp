@@ -19,7 +19,7 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
-        <env name="HUMAN_CHALLENGE_PROVIDER" value="disabled"/>
+        <env name="INTEGRATIONS_TURNSTILE_PROVIDER" value="disabled"/>
         <env name="APP_URL" value="https://laac.test"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
@@ -38,28 +38,28 @@
         <env name="GAME_DB_USERNAME" value="test"/>
         <env name="GAME_ACCOUNT_INTEGRATION_ENABLED" value="false"/>
         <env name="GAME_ACCOUNT_BANS_WRITE_MODE" value="direct"/>
-        <env name="GAME_CHARACTER_KICK_ENABLED" value="false"/>
-        <env name="GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN" value="false"/>
-        <env name="GAME_ACCOUNT_RECONSTRUCTION_ENABLED" value="false"/>
-        <env name="GAME_ACCOUNT_RECONSTRUCTION_SCHEDULE" value="*/15 * * * *"/>
-        <env name="GAME_ACCOUNT_RECONSTRUCTION_LOCK_SECONDS" value="900"/>
-        <env name="GAME_ACCOUNT_RECONSTRUCTION_IMPORT_BATCH_SIZE" value="500"/>
-        <env name="GAME_ACCOUNT_RECONSTRUCTION_SEND_BATCH_SIZE" value="50"/>
-        <env name="GAME_ACCOUNT_RECONSTRUCTION_MAX_SEND_ATTEMPTS" value="3"/>
-        <env name="GAME_ACCOUNT_RECONSTRUCTION_TOKEN_TTL_HOURS" value="72"/>
+        <env name="GAME_ACCOUNTS_CHARACTERS_MODERATION_CHARACTER_KICK_ENABLED" value="false"/>
+        <env name="GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_BLOCK_UNVERIFIED_LOGIN" value="false"/>
+        <env name="GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_RECOVERY_LINK_DELIVERY_ENABLED" value="false"/>
+        <env name="GAME_ACCOUNTS_CHARACTERS_ADVANCED_RECOVERY_LINK_DELIVERY_SCHEDULE" value="*/15 * * * *"/>
+        <env name="GAME_ACCOUNT_RECONSTRUCTION_LOCK_TIME" value="15m"/>
+        <env name="GAME_ACCOUNTS_CHARACTERS_ADVANCED_RECONSTRUCTION_IMPORT_BATCH_SIZE" value="500"/>
+        <env name="GAME_ACCOUNTS_CHARACTERS_ADVANCED_RECOVERY_LINK_DELIVERY_BATCH_SIZE" value="50"/>
+        <env name="GAME_ACCOUNTS_CHARACTERS_ADVANCED_RECOVERY_LINK_MAX_SEND_ATTEMPTS" value="3"/>
+        <env name="GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_RECOVERY_LINK_TTL_TIME" value="3d"/>
         <env name="GAME_DRIVER" value="null"/>
         <env name="GAME_DRIVER_PROFILE" value="auto"/>
         <env name="GAME_SERVER_KEY" value="primary"/>
         <env name="MAIL_MAILER" value="array"/>
         <!-- Legacy fixtures explicitly cover v1; runtime integration tests enable v2 themselves. -->
-        <env name="GAME_GUILDS_RUNTIME_ENABLED" value="false"/>
+        <env name="GUILDS_WARS_ADVANCED_GUILD_WRITE_BACKEND" value="legacy"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="SESSION_SECURE_COOKIE" value="true"/>
         <env name="ADMIN_TWO_FACTOR_ENABLED" value="false"/>
         <env name="ADMIN_TWO_FACTOR_REQUIRED" value="false"/>
-        <env name="PUBLIC_TWO_FACTOR_ENABLED" value="false"/>
-        <env name="PUBLIC_TWO_FACTOR_REQUIRED" value="false"/>
+        <env name="PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_ENABLED" value="false"/>
+        <env name="PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_REQUIRED" value="false"/>
         <env name="ACCOUNTS_RECOVERY_KEY_LOOKUP_CURRENT_KEY_ID" value="test-v1"/>
         <env name="ACCOUNTS_RECOVERY_KEY_LOOKUP_KEYS"
              value="test-v1:base64:VFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFQ="/>

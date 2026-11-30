@@ -99,7 +99,7 @@ neutral link, operation journal, and reconciliation. Do not add writes under a r
 plaintext after the method returns. See
 [Game account integration](game-account-integration.md).
 
-Drivers that support `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true` must declare
+Drivers that support `GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_BLOCK_UNVERIFIED_LOGIN=true` must declare
 `accounts.login.block_pending_email_verification` and implement
 `PendingGameLoginBlockInterface`. When
 `GameAccountProvisioningRequest::credentialState` is `pending_email_verification`, the provisioner must ignore the

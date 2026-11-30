@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Application\Settings\DurationEnvironment;
+
 $enabledLocales = array_values(array_filter(array_map(
     static fn (string $locale): string => strtolower(trim($locale)),
     explode(',', (string) env('PUBLIC_LOCALES', 'en,pl,br')),
@@ -35,7 +37,7 @@ return [
 
     'cookie' => [
         'name' => env('PUBLIC_LOCALE_COOKIE', 'laac_locale'),
-        'minutes' => ((int) env('PUBLIC_LOCALE_COOKIE_DAYS', 365)) * 1440,
+        'minutes' => ((int) DurationEnvironment::read('PUBLIC_LOCALE_COOKIE_TIME', 365)) * 1440,
         'same_site' => 'lax',
     ],
 

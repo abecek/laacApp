@@ -93,7 +93,7 @@ class GuildMemberManagementTest extends TestCase
 
     public function test_forced_guild_rename_blocks_mutations_until_confirmed_and_bypasses_cooldown(): void
     {
-        config()->set(['game-guilds.rename_enabled' => true, 'game-guilds.runtime_enabled' => true]);
+        config()->set(['game-guilds.rename_enabled' => true, 'game-guilds.write_backend' => 'bridge']);
         Notification::fake();
         $this->bridge->additionalOperations = [RequestGuildRename::OPERATION];
         $this->seed(AdminRoleSeeder::class);
@@ -165,7 +165,7 @@ class GuildMemberManagementTest extends TestCase
 
     public function test_guild_rename_publishes_only_after_confirmation_and_counts_towards_cooldown(): void
     {
-        config()->set(['game-guilds.rename_enabled' => true, 'game-guilds.runtime_enabled' => true]);
+        config()->set(['game-guilds.rename_enabled' => true, 'game-guilds.write_backend' => 'bridge']);
         $this->bridge->additionalOperations = [RequestGuildRename::OPERATION];
         $rename = app(RequestGuildRename::class);
         $command = $rename->request($this->owner, $this->guild, 'Golden Knights');
@@ -188,7 +188,7 @@ class GuildMemberManagementTest extends TestCase
 
     public function test_runtime_member_action_uses_v2_and_waits_for_engine_acknowledgement(): void
     {
-        config()->set('game-guilds.runtime_enabled', true);
+        config()->set('game-guilds.write_backend', 'bridge');
         $this->request();
         $operation = GameBridgeOperation::query()->sole();
         $this->assertSame('guild.kick.v2', $operation->operation);

@@ -210,7 +210,7 @@ final class AccountSupportTicketThread extends Component
             'ticket' => $ticket,
             'allowsAttachments' => $supportConfig->attachmentsEnabled(),
             'attachmentMaxFiles' => $supportConfig->attachmentMaxFiles(),
-            'attachmentMaxFileSizeKilobytes' => $supportConfig->attachmentMaxFileSizeKilobytes(),
+            'attachmentMaxFileSizeBytes' => $supportConfig->attachmentMaxFileSizeBytes(),
             'canReply' => ! $ticket->status->blocksReplies(),
             'showAdminNickname' => $supportConfig->publicThreadShowsAdminNickname(),
             'editableMessageId' => $this->editableMessageId($ticket, $supportConfig),

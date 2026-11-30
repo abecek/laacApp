@@ -45,9 +45,9 @@ On mobile the guild header shows its name, avatar and management actions in that
 beside Recruitment shows a short localized explanation on hover, focus or touch: open applications, invitation
 required, or recruitment closed.
 
-`GAME_GUILDS_ENABLED` controls the public guild module, including account participation. `GAME_GUILD_WARS_ENABLED`
+`GUILDS_WARS_GUILDS_PUBLIC_ENABLED` controls the public guild module, including account participation. `GUILDS_WARS_WARS_ENABLED`
 independently hides public war pages/links inside that module. Neither flag stops synchronization or authorized
-admin inspection. `GAME_GUILDS_CREATION_ENABLED` and `GAME_GUILDS_MANAGEMENT_ENABLED` control account forms.
+admin inspection. `GUILDS_WARS_GUILDS_CREATION_ENABLED` and `GUILDS_WARS_GUILDS_MANAGEMENT_ENABLED` control account forms.
 Administrator-managed system navigation links respect the module flags too; arbitrary external links are not rewritten.
 
 ## Source synchronization
@@ -62,11 +62,11 @@ bin/artisan game:sync:guild-wars
 Both schedules are enabled by default every five minutes, independently of each other and public visibility:
 
 ```dotenv
-GAME_GUILDS_SYNC_ENABLED=true
-GAME_GUILDS_SYNC_SCHEDULE="*/5 * * * *"
-GAME_GUILD_WARS_SYNC_ENABLED=true
-GAME_GUILD_WARS_SYNC_SCHEDULE="*/5 * * * *"
-GAME_GUILDS_MAXIMUM_ROWS=100000
+GUILDS_WARS_ADVANCED_GUILD_SYNC_ENABLED=true
+GUILDS_WARS_ADVANCED_GUILD_SYNC_SCHEDULE="*/5 * * * *"
+GUILDS_WARS_ADVANCED_WAR_SYNC_ENABLED=true
+GUILDS_WARS_ADVANCED_WAR_SYNC_SCHEDULE="*/5 * * * *"
+GUILDS_WARS_ADVANCED_GUILD_MAXIMUM_ROWS=100000
 ```
 
 The row bound applies to each source table, not the combined dataset. Exceeding it fails the complete snapshot;
@@ -112,19 +112,19 @@ the source writer repeats its checks inside the creation transaction. An enabled
 rejected if source state changes before submission.
 
 ```dotenv
-GAME_GUILDS_CREATION_ENABLED=true
-GAME_GUILDS_RUNTIME_ENABLED=true
-GAME_GUILDS_MINIMUM_LEVEL=20
-GAME_GUILDS_PREMIUM_REQUIRED=false
-GAME_GUILDS_MINIMUM_CHARACTER_AGE_DAYS=0
-GAME_GUILDS_MAXIMUM_LED_PER_ACCOUNT=1
-GAME_GUILDS_CREATION_COOLDOWN_HOURS=24
-GAME_GUILDS_NAME_MINIMUM_LENGTH=4
-GAME_GUILDS_NAME_MAXIMUM_LENGTH=29
-GAME_GUILDS_NAME_FORBIDDEN_FRAGMENTS=
-GAME_GUILDS_SHORT_DESCRIPTION_MAXIMUM_LENGTH=38
-GAME_GUILDS_DESCRIPTION_MAXIMUM_LENGTH=5000
-GAME_GUILDS_CREATION_REQUESTS_PER_HOUR=3
+GUILDS_WARS_GUILDS_CREATION_ENABLED=true
+GUILDS_WARS_ADVANCED_GUILD_WRITE_BACKEND=bridge
+GUILDS_WARS_GUILDS_CREATION_MIN_LEVEL=20
+GUILDS_WARS_GUILDS_CREATION_PREMIUM_REQUIRED=false
+GUILDS_WARS_GUILDS_CREATION_MIN_CHARACTER_AGE_TIME=0d
+GUILDS_WARS_GUILDS_MAX_LED_PER_ACCOUNT=1
+GUILDS_WARS_GUILDS_CREATION_COOLDOWN_TIME=1d
+GUILDS_WARS_GUILDS_NAME_MIN_LENGTH=4
+GUILDS_WARS_GUILDS_NAME_MAX_LENGTH=29
+GUILDS_WARS_GUILDS_NAME_RESERVED_FRAGMENTS=
+GUILDS_WARS_GUILDS_SUMMARY_MAX_LENGTH=38
+GUILDS_WARS_GUILDS_DESCRIPTION_MAX_LENGTH=5000
+GUILDS_WARS_ADVANCED_GUILD_CREATION_REQUESTS_PER_HOUR=3
 ```
 
 Names accept ASCII letters/digits separated by single spaces, apostrophes or hyphens, with at least one letter.
@@ -241,22 +241,22 @@ invitation controls without failing the public profile. No bridge operation or s
 by sending an invitation.
 
 There is at most one live portal request per guild/character. Requests/invitations expire after
-`GAME_GUILDS_INVITATION_DAYS` (default 7); the five-minute `game:guilds:expire-requests` task releases their keys.
+`GUILDS_WARS_GUILDS_INVITATION_TTL_TIME` (default 7); the five-minute `game:guilds:expire-requests` task releases their keys.
 Confirmed admission retires other unprocessed invitations/applications as `superseded` (**No longer applicable**),
 with a reason and closure date, preserving message and sender history. Complete membership snapshots also handle
 external joins. Processing/unknown outcomes are not inferred from a snapshot; terminal consent never revives after
 departure. See the [functional case matrix and recovery rules](guild-recruitment-lifecycle.md).
-Management allows `GAME_GUILDS_REQUESTS_PER_HOUR` (default 20) mutations per owner per service allowance.
+Management allows `GUILDS_WARS_ADVANCED_GUILD_REQUESTS_PER_HOUR` (default 20) mutations per owner per service allowance.
 Native TFS invites are synchronized separately and appear read-only in My Account; no unsafe native-invite
 acceptance or removal endpoint is exposed for native invites. Portal admission uses the optional
 [Lua/SQL bridge](../integrations/tfs/README.md) for recipient invitation acceptance and officer application approval.
 Runtime admission permits online characters; legacy v1 mode requires an offline target. Source checks enforce
-premium, level and `GAME_GUILDS_MAXIMUM_MEMBERS` (250).
+premium, level and `GUILDS_WARS_GUILDS_MAX_MEMBERS` (250).
 Processing requests retain their active key after TTL; cancellation/rejection/expiry cannot replace them. Source
 rejection restores pending/expired with a safe reason; success refreshes local membership before finalizing acceptance.
 
 Avatars use the shared raster codec: JPEG/PNG/WebP input, actual decoded-pixel validation, exact configurable square
-size (`GAME_GUILDS_AVATAR_SIZE=128`), byte ceiling (`GAME_GUILDS_AVATAR_MAX_KB=256`), PNG re-encoding and private
+size (`GUILDS_WARS_GUILDS_AVATAR_EDGE_PX=128`), byte ceiling (`GUILDS_WARS_GUILDS_AVATAR_MAX_SIZE=256KiB`), PNG re-encoding and private
 storage. SVG/animated or disguised files are rejected. Owners can replace/remove avatars; authorized admins can
 preview/upload/remove them too. Response URLs check current guild attachment/scope and use no-store/nosniff.
 Public catalog/profile and My Account cards use a shared 128px avatar frame with a shield placeholder when empty.
@@ -264,7 +264,7 @@ Guild creation is linked from My Account only. The owned-character table include
 from local projections. Public guild member status means online/offline from a fresh compatible online snapshot;
 **Status unavailable** with an accessible tooltip means a missing/stale online observation, not confirmed offline.
 A **Banned** badge beside the character name uses fresh local game-account ban observations and respects
-`GAME_ACCOUNT_BANS_PUBLIC_BADGE`. Ban lookups are batched per page; no per-member source queries or private ban
+`GAME_WORLD_PUBLIC_CHARACTER_INFO_SHOW_SUSPENSION_BADGE`. Ban lookups are batched per page; no per-member source queries or private ban
 reasons are exposed. Online state and bans are independent: a ban does not kick an already-online character.
 The Members counter includes every current source membership, including unimported/hidden characters; the public
 member list still applies character visibility rules. Recruitment belongs to the guild facts, not its description.
@@ -304,13 +304,13 @@ Only actionable invitation mail intents are delivered; historical invitations ar
 
 ### Changing a guild name
 
-With `GAME_GUILDS_RENAME_ENABLED` and writable guild runtime enabled, the current leader can request a name
+With `GUILDS_WARS_LIFECYCLE_NOTICES_RENAME_ENABLED` and writable guild runtime enabled, the current leader can request a name
 change in guild management. The name uses the same rules as guild creation. TFS rechecks the current leader,
 guild identity and availability of the requested name during execution. The guild ID and existing relationships
 remain the same. The game refreshes its guild state after the write, and LAAC publishes the confirmed result.
 An open guild channel with the old name closes and can be reopened with the updated name.
 
-`GAME_GUILDS_RENAME_COOLDOWN_DAYS` is 30 by default. One request per guild can await confirmation, and only a
+`GUILDS_WARS_LIFECYCLE_NOTICES_RENAME_COOLDOWN_TIME` is 30 by default. One request per guild can await confirmation, and only a
 confirmed rename counts toward the cooldown.
 
 ### Required name change
@@ -318,7 +318,7 @@ confirmed rename counts toward the cooldown.
 An administrator with `game.guilds.rename.require` can require a guild to change its name. Public and member
 views remain available during the restriction. The reason entered for the leader is displayed in guild management.
 The internal note is available to administrators. An open guild channel receives a notice when the hold is
-placed. If `GAME_GUILDS_NAME_STRIKE_MAIL_ENABLED` is on, LAAC also emails the verified linked leader.
+placed. If `GUILDS_WARS_LIFECYCLE_NOTICES_NAME_STRIKE_MAIL_ENABLED` is on, LAAC also emails the verified linked leader.
 After TFS confirms the new name, online guild members receive individual messages with both names. The leader can submit a replacement name even during the
 ordinary rename cooldown. LAAC removes the restriction after TFS confirms the replacement name.
 
@@ -352,7 +352,7 @@ removes status-0 rows.
 Local [war agreements](guild-wars.md) support declaration, consent and pending end requests. Their confirmed final
 score/outcome takes precedence over a later incomplete source projection; peace remains a draw even at unequal frags.
 **Runtime war execution requires the war-specific SQL/Lua handlers and death hook; rank-definition edits remain deferred.**
-Setting `GAME_GUILD_WARS_WRITES_ENABLED=true` cannot bypass missing exact bridge capabilities or manufacture a
+Selecting **Read and write** for wars still requires the advertised bridge capabilities and a source-confirmed result. LAAC never manufactures a
 source acknowledgement. No endpoint writes war SQL directly.
 
 The game server caches guild/rank/war information. SQL alone does not reliably refresh logged-in players.

@@ -1,7 +1,7 @@
 <section wire:poll.10s.visible class="min-w-0 space-y-5">
     <h2 class="text-xl font-semibold wrap-anywhere text-amber-100">{{ $guild->name }}</h2>
     <p class="rounded-lg border border-amber-700/50 bg-amber-950/20 p-4 text-sm text-amber-200">
-        {{ (config('game-guilds.runtime_enabled')
+        {{ (config('game-guilds.write_backend') === 'bridge'
                     ? __('Changes complete after game confirmation. Online characters do not need to log out.')
                     : __('The target character must be logged out. Changes complete after game confirmation.')) }}
     </p>

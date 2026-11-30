@@ -10,11 +10,11 @@ bin/artisan db:seed --class=AdminPermissionSeeder
 bin/npm run build
 ```
 
-`config/game-character-deletion.php` controls new requests (`GAME_CHARACTER_DELETION_ENABLED`, default true),
-`delay_hours` (`GAME_CHARACTER_DELETION_DELAY_HOURS`, default 168 hours / 7 days, range 1–8760), `requests_per_minute` (3),
+`config/game-character-deletion.php` controls new requests (`GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_DELETION_ENABLED`, default true),
+`delay_hours` (`GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_DELETION_DELAY_TIME`, default 168 hours / 7 days, range 1–8760), `requests_per_minute` (3),
 `batch_size` (100) and `schedule` (every minute). Change the environment value and refresh configuration cache;
 existing requests retain their recorded deadline.
-Set `GAME_CHARACTER_DELETION_DELAY_HOURS=1` for a one-hour delay. Restart long-running scheduler processes after refreshing
+Set `GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_DELETION_DELAY_TIME=1h` for a one-hour delay. Restart long-running scheduler processes after refreshing
 cached configuration. The deadline is copied into each request; changing the delay never moves
 existing deadlines. Disabling new requests does not abandon already-authorized requests: the worker still processes
 them. Pause the scheduler/command explicitly during source rollback or maintenance.

@@ -94,7 +94,7 @@ final class SupportTicketForm extends Component
         return view('livewire.public.support.support-ticket-form', [
             'allowsAttachments' => $this->isAccountMode() && auth()->check() && $supportConfig->attachmentsEnabled(),
             'attachmentMaxFiles' => $supportConfig->attachmentMaxFiles(),
-            'attachmentMaxFileSizeKilobytes' => $supportConfig->attachmentMaxFileSizeKilobytes(),
+            'attachmentMaxFileSizeBytes' => $supportConfig->attachmentMaxFileSizeBytes(),
             'categoryOptions' => $this->categoryOptions(),
             'isAuthenticatedUser' => $this->isAccountMode() && auth()->check(),
         ]);

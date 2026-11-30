@@ -137,7 +137,7 @@ final class GameGuildResource extends Resource
                 ->formatStateUsing(fn (bool $state): string => $state ? 'Yes' : 'No'),
             TextEntry::make('deleted_at')->label('Deleted (UTC)')->dateTime('Y-m-d H:i')->timezone('UTC'),
             TextEntry::make('source_missing_at')->dateTime('Y-m-d H:i')->timezone('UTC'),
-            TextEntry::make('integration_notice')->state(fn (): string => config('game-guilds.runtime_enabled')
+            TextEntry::make('integration_notice')->state(fn (): string => config('game-guilds.write_backend') === 'bridge'
                 ? 'Guild changes support online players through the v2 bridge and the engine refresh extension. '
                     .'Rank-definition edits remain unavailable. War management requires its runtime integration.'
                 : 'Legacy v1 guild changes require offline targets; dissolution requires all members offline. '

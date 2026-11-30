@@ -38,7 +38,7 @@ final readonly class RequestGuildRename
     {
         return $this->configuration->enabled('enabled')
             && $this->configuration->enabled('management_enabled')
-            && $this->configuration->enabled('runtime_enabled')
+            && $this->configuration->usesRuntime()
             && ($this->configuration->enabled('rename_enabled') || $guild?->name_hold_operation_id !== null);
     }
 

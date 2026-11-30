@@ -21,7 +21,7 @@ Custom rank names remain untouched. Definition edits and war writes are not impl
 delayed dissolution use [separate lifecycle actions](guild-leadership-and-deletion.md). Protected staff characters
 and characters pending deletion cannot be mutated through this workflow.
 
-With `GAME_GUILDS_RUNTIME_ENABLED=true` (default), targets and officers may be online; the engine refresh extension
+With the **TFS Bridge** guild write backend (the default), targets and officers may be online; the engine refresh extension
 and v2 bridge handlers are required. Legacy v1 mode requires the target to stay offline until confirmation.
 See [runtime integration](guild-runtime.md) for installation, notices and recovery. Leave acts as the
 owned target itself; other actions require an explicit owned authorizing character in the confirmation modal.
@@ -64,9 +64,9 @@ The member page displays unresolved operations for as long as they remain pendin
 messages appear for five minutes after the latest operation update, including across polling/page reloads; the
 durable operation history is retained. When a previously authorized viewer
 loses their last guild character, polling returns them to My Account rather than exposing the remaining roster.
-An initially unauthorized visitor is forbidden. Management remains gated by `GAME_GUILDS_ENABLED`,
-`GAME_GUILDS_MANAGEMENT_ENABLED`, `GAME_BRIDGE_ENABLED` and the advertised operation capability.
-The existing `GAME_GUILDS_REQUESTS_PER_HOUR` allowance applies; no new queue worker or scheduler is introduced.
+An initially unauthorized visitor is forbidden. Management remains gated by `GUILDS_WARS_GUILDS_PUBLIC_ENABLED`,
+`GUILDS_WARS_GUILDS_MANAGEMENT_ENABLED`, `GAME_BRIDGE_ENABLED` and the advertised operation capability.
+The existing `GUILDS_WARS_ADVANCED_GUILD_REQUESTS_PER_HOUR` allowance applies; no new queue worker or scheduler is introduced.
 
 ## Failure and recovery
 

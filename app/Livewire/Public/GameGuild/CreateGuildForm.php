@@ -131,7 +131,7 @@ final class CreateGuildForm extends Component
         $user = auth()->user();
         abort_unless($user instanceof User, 403);
 
-        $runtimeEnabled = $configuration->enabled('runtime_enabled');
+        $runtimeEnabled = $configuration->usesRuntime();
 
         return view('livewire.public.game-guild.create-guild-form', [
             'runtimeEnabled' => $runtimeEnabled,

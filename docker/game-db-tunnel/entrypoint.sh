@@ -1,6 +1,13 @@
 #!/bin/sh
 set -eu
 
+. /usr/local/libexec/laac-duration.sh
+
+connect_timeout=$(tunnel_duration_seconds GAME_DB_SSH_CONNECT_TIMEOUT_TIME 10s 60)
+keepalive_interval=$(
+    tunnel_duration_seconds GAME_DB_SSH_SERVER_ALIVE_INTERVAL_TIME 30s 300
+)
+
 require_value() {
     variable_name="$1"
     variable_value="$(printenv "${variable_name}" 2>/dev/null || true)"
@@ -120,13 +127,13 @@ exec autossh -M 0 \
     -i "${runtime_private_key}" \
     -L "127.0.0.1:${GAME_DB_SSH_LOCAL_PORT}:${GAME_DB_HOST}:${GAME_DB_PORT}" \
     -o BatchMode=yes \
-    -o ConnectTimeout="${GAME_DB_SSH_CONNECT_TIMEOUT:-10}" \
+    -o ConnectTimeout="$connect_timeout" \
     -o ExitOnForwardFailure=yes \
     -o IdentitiesOnly=yes \
     -o PasswordAuthentication=no \
     -o KbdInteractiveAuthentication=no \
     -o PreferredAuthentications=publickey \
-    -o ServerAliveInterval="${GAME_DB_SSH_SERVER_ALIVE_INTERVAL:-30}" \
+    -o ServerAliveInterval="$keepalive_interval" \
     -o ServerAliveCountMax="${GAME_DB_SSH_SERVER_ALIVE_COUNT_MAX:-3}" \
     -o StrictHostKeyChecking=yes \
     -o UserKnownHostsFile="${runtime_known_hosts}" \

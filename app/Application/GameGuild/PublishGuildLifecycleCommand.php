@@ -66,7 +66,7 @@ final readonly class PublishGuildLifecycleCommand
         }
         $operation = $intent->mode === 'admin' ? 'guild.lifecycle.admin.v1'
             : ($intent->action === 'dissolve' ? 'guild.dissolve.v1' : 'guild.leadership.v1');
-        $operation = $this->configuration->bridgeOperation($operation);
+        $operation = $intent->evidence['protocol'] ?? $this->configuration->bridgeOperation($operation);
         $this->bridge->requireOperation($operation);
         $command = $this->database->connection('app')->transaction(function () use ($intent, $source, $operation) {
             $guild = GameGuild::query()->where($this->configuration->scope())->lockForUpdate()

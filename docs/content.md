@@ -103,9 +103,9 @@ requests must never perform this status mutation.
 The operational defaults are:
 
 ```dotenv
-CONTENT_PUBLISH_DUE_ENABLED=true
-CONTENT_PUBLISH_DUE_SCHEDULE="*/10 * * * *"
-CONTENT_PUBLISH_DUE_BATCH_SIZE=100
+PORTAL_CONTENT_PUBLISHING_SEO_SCHEDULED_PUBLICATION_ENABLED=true
+PORTAL_CONTENT_ADVANCED_PUBLICATION_SCHEDULE="*/10 * * * *"
+PORTAL_CONTENT_ADVANCED_PUBLICATION_BATCH_SIZE=100
 ```
 
 Operators may run `bin/artisan content:publish-due` manually. Per-entry transitions and failures, batch summaries, and
@@ -203,14 +203,14 @@ development uploads is required.
 The default storage configuration is:
 
 ```dotenv
-CONTENT_MEDIA_ENABLED=true
+MEDIA_GALLERY_DOWNLOADS_MEDIA_LIBRARY_ENABLED=true
 CONTENT_MEDIA_DISK=public
 CONTENT_MEDIA_DIRECTORY=content/media
-CONTENT_MEDIA_MAX_FILE_SIZE_KB=5120
-CONTENT_MEDIA_MAX_WIDTH=12000
-CONTENT_MEDIA_MAX_HEIGHT=12000
-CONTENT_MEDIA_MAX_PIXELS=40000000
-CONTENT_MEDIA_THUMBNAIL_MAX_SIZE=480
+MEDIA_GALLERY_DOWNLOADS_MEDIA_LIBRARY_MAX_IMAGE_SIZE=5MiB
+MEDIA_GALLERY_DOWNLOADS_ADVANCED_MAX_IMAGE_WIDTH_PX=12000
+MEDIA_GALLERY_DOWNLOADS_ADVANCED_MAX_IMAGE_HEIGHT_PX=12000
+MEDIA_GALLERY_DOWNLOADS_ADVANCED_MAX_IMAGE_PIXELS=40000000
+MEDIA_GALLERY_DOWNLOADS_ADVANCED_MAX_THUMBNAIL_EDGE_PX=480
 ```
 
 The `public` disk requires `bin/artisan storage:link` for the default local filesystem driver. Production must keep the
@@ -261,10 +261,10 @@ or database schema was added.
 Cleanup is intentionally opt-in:
 
 ```dotenv
-CONTENT_MEDIA_ORPHAN_CLEANUP_ENABLED=false
-CONTENT_MEDIA_ORPHAN_CLEANUP_SCHEDULE="30 3 * * *"
-CONTENT_MEDIA_ORPHAN_GRACE_SECONDS=86400
-CONTENT_MEDIA_ORPHAN_CLEANUP_BATCH_SIZE=100
+MEDIA_GALLERY_DOWNLOADS_ADVANCED_MEDIA_CLEANUP_ENABLED=false
+MEDIA_GALLERY_DOWNLOADS_ADVANCED_MEDIA_CLEANUP_SCHEDULE="30 3 * * *"
+MEDIA_GALLERY_DOWNLOADS_ADVANCED_MEDIA_CLEANUP_GRACE_TIME=1d
+MEDIA_GALLERY_DOWNLOADS_ADVANCED_MEDIA_CLEANUP_BATCH_SIZE=100
 ```
 
 When enabled, Laravel Scheduler runs `content:media:cleanup` without overlapping. The command can also be run through
@@ -301,8 +301,8 @@ Album browsing follows `content.media.view`; album CRUD, asset membership editin
 
 ### Public Gallery
 
-Set `PUBLIC_GALLERY_ENABLED=true` to expose `/gallery` and its localized album pages. The **Gallery** panel appears
-below **Server** on desktop and below the main page content on mobile. Set `PUBLIC_GALLERY_SIDEBAR_ENABLED=false`
+Set `MEDIA_GALLERY_DOWNLOADS_PUBLIC_GALLERY_ENABLED=true` to expose `/gallery` and its localized album pages. The **Gallery** panel appears
+below **Server** on desktop and below the main page content on mobile. Set `MEDIA_GALLERY_DOWNLOADS_PUBLIC_GALLERY_SIDEBAR_ENABLED=false`
 to hide the panel.
 The gallery defaults to disabled and its sidebar setting defaults to enabled. Each page load picks one of the
 selected published albums at random. Desktop and mobile share that choice. If no selected album is public,
@@ -310,7 +310,7 @@ the sidebar uses the first published album in gallery order. The panel shows up 
 with arrows to switch photos. Clicking a thumbnail opens the photo viewer on the current page. The viewer can
 browse the photos shown in the panel.
 
-Set `PUBLIC_GALLERY_SIDEBAR_AUTOPLAY_SECONDS` to the interval between automatic photo changes. It defaults to 5.
+Set `MEDIA_GALLERY_DOWNLOADS_PUBLIC_GALLERY_SIDEBAR_AUTOPLAY_TIME` to the interval between automatic photo changes. It defaults to 5.
 Set it to `0` for manual navigation with the arrows. Autoplay pauses while the carousel is hovered or focused,
 or while a photo viewer is open, and respects the browser's reduced-motion preference.
 
@@ -432,8 +432,8 @@ the absolute sitemap URL while generation is enabled.
 Laravel Scheduler runs the command without overlapping. Generation is enabled by default and scheduled nightly:
 
 ```dotenv
-CONTENT_SITEMAP_ENABLED=true
-CONTENT_SITEMAP_SCHEDULE="0 2 * * *"
+PORTAL_CONTENT_PUBLISHING_SEO_SITEMAP_ENABLED=true
+PORTAL_CONTENT_ADVANCED_SITEMAP_SCHEDULE="0 2 * * *"
 ```
 
 The cron expression uses the Laravel scheduler/application timezone. Operators may run the command manually even when
@@ -460,10 +460,10 @@ translation slugs keep repeated seeding idempotent. The seeder refuses productio
 Pagination remains controlled by:
 
 ```dotenv
-CONTENT_HOMEPAGE_NEWS_LIMIT=5
-CONTENT_HOMEPAGE_FEATURED_PREVIEW_BLOCKS=3
-CONTENT_NEWS_PER_PAGE=10
-CONTENT_CHANGELOG_PER_PAGE=10
+PORTAL_CONTENT_HOMEPAGE_LISTS_NEWS_COUNT=5
+PORTAL_CONTENT_HOMEPAGE_LISTS_FEATURED_PREVIEW_BLOCKS=3
+PORTAL_CONTENT_HOMEPAGE_LISTS_NEWS_PER_PAGE=10
+PORTAL_CONTENT_HOMEPAGE_LISTS_CHANGELOG_PER_PAGE=10
 ```
 
 The featured preview block count is clamped between 1 and 10. Excerpt remains a plain-text persistence and editor field

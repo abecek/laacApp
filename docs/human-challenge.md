@@ -7,7 +7,7 @@ creation, and public or guest support replies.
 
 ## Provider Selection
 
-Choose one global mode with `HUMAN_CHALLENGE_PROVIDER`:
+Choose one global mode with `INTEGRATIONS_TURNSTILE_PROVIDER`:
 
 - `disabled` renders no challenge section and intentionally skips challenge verification;
 - `turnstile` renders Cloudflare Turnstile and requires successful server-side verification;
@@ -20,20 +20,20 @@ rate limits remain active independently of the selected mode.
 ## Turnstile Configuration
 
 ```dotenv
-HUMAN_CHALLENGE_PROVIDER=turnstile
-HUMAN_CHALLENGE_PROTECTED_PURPOSES=admin-login,login,registration,password-reset-request,email-verification-resend,email-change-request,recovery-key-email-change,two-factor-recovery,support-ticket-create-guest,support-ticket-reply-guest
+INTEGRATIONS_TURNSTILE_PROVIDER=turnstile
+INTEGRATIONS_TURNSTILE_PROTECTED_FORMS=admin-login,login,registration,password-reset-request,email-verification-resend,email-change-request,recovery-key-email-change,two-factor-recovery,support-ticket-create-guest,support-ticket-reply-guest
 TURNSTILE_TESTING_ENABLED=false
 TURNSTILE_SITEVERIFY_URL=https://challenges.cloudflare.com/turnstile/v0/siteverify
-TURNSTILE_SITE_KEY=
-TURNSTILE_SECRET_KEY=
-TURNSTILE_ALLOWED_HOSTNAMES=laac.test
-TURNSTILE_CONNECT_TIMEOUT_SECONDS=2
-TURNSTILE_TIMEOUT_SECONDS=5
+INTEGRATIONS_TURNSTILE_SITE_KEY=
+INTEGRATIONS_TURNSTILE_SECRET_KEY=
+INTEGRATIONS_TURNSTILE_ALLOWED_HOSTNAMES=laac.test
+INTEGRATIONS_TURNSTILE_CONNECT_TIMEOUT_TIME=2s
+INTEGRATIONS_TURNSTILE_TIMEOUT_TIME=5s
 SECURITY_OPERATIONS_LOG_ENABLED=true
 SECURITY_OPERATIONS_LOG_LEVEL=warning
 ```
 
-`HUMAN_CHALLENGE_PROTECTED_PURPOSES` is the comma-separated allowlist used by both widget rendering and server-side
+`INTEGRATIONS_TURNSTILE_PROTECTED_FORMS` is the comma-separated allowlist used by both widget rendering and server-side
 enforcement. Supported values are:
 
 - `admin-login`
@@ -62,10 +62,10 @@ enforcement for every purpose without changing the selected provider.
 2. Enter a descriptive name and choose **Managed** mode.
 3. Add the hostname that serves LAAC, for example `laac.test` locally and the real domain in production. Enter only the
    hostname, without `https://`, a port, or a path.
-4. Create the widget and copy its **Site Key** to `TURNSTILE_SITE_KEY` and **Secret Key** to
-   `TURNSTILE_SECRET_KEY`.
-5. Put the same permitted hostnames in the comma-separated `TURNSTILE_ALLOWED_HOSTNAMES` value, enable
-   `HUMAN_CHALLENGE_PROVIDER=turnstile`, and clear a deployed Laravel configuration cache if one is used.
+4. Create the widget and copy its **Site Key** to `INTEGRATIONS_TURNSTILE_SITE_KEY` and **Secret Key** to
+   `INTEGRATIONS_TURNSTILE_SECRET_KEY`.
+5. Put the same permitted hostnames in the comma-separated `INTEGRATIONS_TURNSTILE_ALLOWED_HOSTNAMES` value, enable
+   `INTEGRATIONS_TURNSTILE_PROVIDER=turnstile`, and clear a deployed Laravel configuration cache if one is used.
 
 Use separate widgets and keys for development, staging, and production. The Siteverify URL normally stays at its
 default; `TURNSTILE_SITEVERIFY_URL` exists for controlled infrastructure overrides and must remain a valid HTTPS URL.
@@ -75,18 +75,18 @@ default; `TURNSTILE_SITEVERIFY_URL` exists for controlled infrastructure overrid
 Cloudflare does not need to accept `laac.test` in Hostname Management when its official test keys are used. Configure:
 
 ```dotenv
-HUMAN_CHALLENGE_PROVIDER=turnstile
+INTEGRATIONS_TURNSTILE_PROVIDER=turnstile
 TURNSTILE_TESTING_ENABLED=true
-TURNSTILE_SITE_KEY=1x00000000000000000000AA
-TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
-TURNSTILE_ALLOWED_HOSTNAMES=laac.test
+INTEGRATIONS_TURNSTILE_SITE_KEY=1x00000000000000000000AA
+INTEGRATIONS_TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+INTEGRATIONS_TURNSTILE_ALLOWED_HOSTNAMES=laac.test
 ```
 
 Testing mode accepts only a successful Siteverify response explicitly marked by Cloudflare as produced with a testing
 key. It is rejected outside Laravel's `local` and `testing` environments. Never enable it or use test keys in staging or
 production; they provide predictable test behavior, not bot protection.
 
-`TURNSTILE_ALLOWED_HOSTNAMES` is a server-side allowlist and must match the hostname returned by Cloudflare. Do not
+`INTEGRATIONS_TURNSTILE_ALLOWED_HOSTNAMES` is a server-side allowlist and must match the hostname returned by Cloudflare. Do not
 commit production keys. Cloudflare's documented test keys may be used locally and in automated environments.
 
 Turnstile tokens are verified against Cloudflare Siteverify for every protected submission. LAAC checks `success`, the
@@ -114,7 +114,7 @@ the dated `storage/logs/security-operations-YYYY-MM-DD.log`. Supported levels, f
 and availability failures. Setting the level to `error` suppresses ordinary rejected challenges while retaining
 provider failures.
 
-`SECURITY_OPERATIONS_LOG_RETENTION_DAYS=14` controls daily retention and accepts values from 1 to 3650 days.
+`SECURITY_OPERATIONS_LOG_RETENTION_TIME=14d` controls daily retention and accepts values from 1 to 3650 days.
 
 Set the explicit switch to disable the entire channel:
 

@@ -13,7 +13,6 @@ use Database\Seeders\SeoPageSeeder;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schedule as ScheduleFacade;
 use Livewire\Livewire;
 use Tests\Support\GameDriver\NekiroDeathSchemaFixture;
 use Tests\TestCase;
@@ -202,7 +201,11 @@ class GameCharacterDeathsTest extends TestCase
 
     public function test_scheduler_registers_deaths_by_default_only_for_a_supporting_profile(): void
     {
-        config()->set('database.connections.game', ['driver' => 'invalid']);
+        config()->set([
+            'database.connections.game' => ['driver' => 'invalid'],
+            'settings.deployment.GAME_WORLD_ADVANCED_DEATHS_SYNC_ENABLED' => false,
+            'settings.deployment.GAME_WORLD_ADVANCED_DEATHS_SYNC_SCHEDULE' => false,
+        ]);
         DB::purge('game');
         $events = $this->deathSchedule();
         $this->assertCount(1, $events);
@@ -218,9 +221,8 @@ class GameCharacterDeathsTest extends TestCase
     /** Evaluate registration without executing any scheduled commands. */
     private function deathSchedule(): array
     {
-        $schedule = new Schedule;
-        ScheduleFacade::swap($schedule);
-        require base_path('routes/console.php');
+        $this->app->forgetInstance(Schedule::class);
+        $schedule = app(Schedule::class);
 
         return array_values(array_filter($schedule->events(), static function ($event): bool {
             return str_contains($event->command ?? '', 'game:sync:deaths');

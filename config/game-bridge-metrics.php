@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Application\Settings\DurationEnvironment;
+
 return [
-    'enabled' => env('GAME_BRIDGE_METRICS_HISTORY_ENABLED', true),
-    'schedule' => env('GAME_BRIDGE_METRICS_HISTORY_SCHEDULE', '* * * * *'),
-    'retention_days' => env('GAME_BRIDGE_METRICS_HISTORY_RETENTION_DAYS', 7),
+    'enabled' => env('INTEGRATIONS_GAME_BRIDGE_METRICS_ENABLED', true),
+    'schedule' => env('INTEGRATIONS_ADVANCED_BRIDGE_METRICS_SCHEDULE', '* * * * *'),
+    'retention_days' => DurationEnvironment::read('INTEGRATIONS_GAME_BRIDGE_METRICS_RETENTION_TIME', 7),
 ];

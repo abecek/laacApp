@@ -55,14 +55,14 @@ that choice; a future profile's native type takes precedence and cannot be edite
 ## Configuration and synchronization
 
 ```ini
-GAME_HOUSES_ENABLED=true
-GAME_HOUSES_MODE=read
-GAME_HOUSES_SYNC_ENABLED=true
-GAME_HOUSES_SYNC_SCHEDULE="*/5 * * * *"
-GAME_HOUSES_MAXIMUM_ROWS=10000
-GAME_HOUSES_PER_PAGE=25
-GAME_HOUSES_STALE_AFTER_SECONDS=900
-GAME_HOUSES_NATIVE_PRICE_PER_SQM=1000
+HOUSES_CATALOG_PUBLIC_ENABLED=true
+HOUSES_CATALOG_MODE=read
+HOUSES_ADVANCED_HOUSE_SYNC_ENABLED=true
+HOUSES_ADVANCED_HOUSE_SYNC_SCHEDULE="*/5 * * * *"
+HOUSES_ADVANCED_MAXIMUM_ROWS=10000
+HOUSES_CATALOG_PER_PAGE=25
+HOUSES_ADVANCED_HOUSE_SNAPSHOT_MAX_AGE_TIME=900s
+HOUSES_CATALOG_NATIVE_PRICE_PER_SQM=1000
 ```
 
 `ENABLED` controls public pages and navigation, not source synchronization. The sync schedule is independently
@@ -93,7 +93,7 @@ profile and native house ID; switching profiles cannot expose the previous profi
 
 ## Enable house auctions in read_write mode
 
-Set `GAME_HOUSES_MODE=read_write` after installing the native house extension and completing the
+Select **Read and write** under **System → Settings → Houses → Catalog** after installing the native house extension and completing the
 market handoff. In this mode players can bid, use Buy Now and manage their own listings from the house detail
 page. In `read`, those controls are hidden and the server rejects new bids, purchases and listing changes.
 Existing settlement and refund work continues. See the
@@ -117,14 +117,14 @@ native town IDs to overriding integer rates. The shipped `resources/game-houses/
 1000 gold/sqm globally and demonstrates town 1 at 1500 gold/sqm; adapt it to the server before write activation.
 Unknown fields, malformed IDs, non-integer rates and overflow fail validation rather than silently becoming zero.
 
-Term configuration uses `GAME_HOUSES_AUCTION_DURATION_HOURS` (24), `GAME_HOUSES_AUCTION_MINIMUM_LEVEL` (8),
-`GAME_HOUSES_AUCTION_PREMIUM_REQUIRED` (true), `GAME_HOUSES_AUCTION_BID_INCREMENT` (100),
-`GAME_HOUSES_AUCTION_ANTI_SNIPING_SECONDS` (0, disabled), and
-`GAME_HOUSES_AUCTION_MAXIMUM_EXTENSION_SECONDS` (3600). A DTO captures these values without rereading configuration.
+Term configuration uses `HOUSES_AUCTIONS_SALES_PRIMARY_AUCTION_DURATION_TIME` (24), `HOUSES_AUCTIONS_SALES_BIDDER_MIN_LEVEL` (8),
+`HOUSES_AUCTIONS_SALES_PRIMARY_BID_PREMIUM_REQUIRED` (true), `HOUSES_AUCTIONS_SALES_MIN_BID_INCREMENT` (100),
+`HOUSES_AUCTIONS_SALES_LATE_BID_EXTENSION_WINDOW_TIME` (0, disabled), and
+`HOUSES_AUCTIONS_SALES_LATE_BID_EXTENSION_CAP_TIME` (3600). A DTO captures these values without rereading configuration.
 
-Limits use `GAME_HOUSES_MAXIMUM_PER_CHARACTER` (1), `GAME_HOUSES_MAXIMUM_PER_ACCOUNT` (2),
-`GAME_HOUSES_GUILD_HOUSES_SHARED_LIMIT` (true), `GAME_HOUSES_MAXIMUM_GUILD_PER_CHARACTER` (1), and
-`GAME_HOUSES_MAXIMUM_GUILD_PER_ACCOUNT` (1). The separate guild-house limits apply only when sharing is false.
+Limits use `HOUSES_AUCTIONS_SALES_MAX_HOUSES_PER_CHARACTER` (1), `HOUSES_AUCTIONS_SALES_MAX_HOUSES_PER_ACCOUNT` (2),
+`HOUSES_AUCTIONS_SALES_SHARE_GUILD_PERSONAL_LIMITS` (true), `HOUSES_AUCTIONS_SALES_MAX_GUILD_HOUSES_PER_CHARACTER` (1), and
+`HOUSES_AUCTIONS_SALES_MAX_GUILD_HOUSES_PER_ACCOUNT` (1). The separate guild-house limits apply only when sharing is false.
 The values above are configuration fallbacks. The sample environment explicitly selects a 48-hour primary
 auction, a 1,000 gold bid increment and separate guild-house limits.
 Highest and unconfirmed reservations occupy capacity; unknown money never silently frees a slot. Both portal and
@@ -143,7 +143,7 @@ deadline, up to its frozen total-extension cap.
 
 House details show requirements, minimum/current bid, deadline and local confirmation status. My Account includes
 up to 20 latest own bid/refund entries ordered by the latest submitted bid, including self-increases. Older records
-remain in the financial journal but are omitted from this summary. `GAME_HOUSES_ACCOUNT_BIDS_VISIBLE_ROWS` (default
+remain in the financial journal but are omitted from this summary. `HOUSES_AUCTIONS_SALES_VISIBLE_ACCOUNT_BID_ROWS` (default
 5, range 1..20) controls the number of complete entries visible before the themed vertical scroll area; there is no
 pagination. Card heights are measured to accommodate wrapped mobile text. Each entry shows submitted and last status
 update dates in UTC. Pending or refused first bids show the submitted amount, not zero confirmed escrow;
@@ -175,7 +175,7 @@ administrative cancellation as a competing bid. Existing bid history can display
 historical emails. A confirmed higher bid records one private email intent per displaced reservation; a pending or
 refused higher bid and an increase by the same leading character record none.
 
-`GAME_HOUSES_OUTBID_MAIL_ENABLED=true` controls these emails independently of public house pages. Disabled recording
+`HOUSES_AUCTIONS_SALES_OUTBID_MAIL_ENABLED=true` controls these emails independently of public house pages. Disabled recording
 does not accumulate mail for later backfill. Disabling delivery discards queued unsent intents. Recipient email and
 the original active game-account link/character ownership are rechecked before sending; changed recipients are
 discarded rather than redirected. The email includes the house, character, old bid and the higher accepted amount,
@@ -235,7 +235,7 @@ fresh password confirmation and configured TOTP. The auction starts at publicati
 the listing before a confirmed leading reservation or pending game command. Guild houses require the current leader
 and administrator approval of the exact listing revision. A subsequent edit requires fresh
 approval and keeps the original deadline. With
-`GAME_HOUSES_GUILD_SALE_APPROVAL_MAIL_ENABLED=true` (the default), each submission queues an email with a review
+`HOUSES_AUCTIONS_SALES_GUILD_SALE_APPROVAL_MAIL_ENABLED=true` (the default), each submission queues an email with a review
 link for active administrators with `admin.access`, `game.houses.view` and `game.houses.sales.approve`.
 The worker rechecks permissions before sending. With the setting disabled,
 new submissions skip these emails, and the worker discards any pending approval emails it processes.
@@ -249,8 +249,8 @@ Cancelling a published guild sale also sends a guild notice. A confirmed guild h
 house name in the buyer's guild channel. A resale also announces the sale in the seller's guild channel.
 Personal in-game bid, purchase, sale and refund messages include the house name.
 
-`GAME_HOUSES_SALE_DURATION_HOURS` defaults to 24. `GAME_HOUSES_SALE_PUBLICATIONS_PER_HOUR` and
-`GAME_HOUSES_GUILD_SALE_PUBLICATIONS_PER_HOUR` limit new listings and default to one. Existing auction level,
+`HOUSES_AUCTIONS_SALES_RESALE_DURATION_TIME` defaults to 24. `HOUSES_ADVANCED_PERSONAL_SALES_PER_HOUR` and
+`HOUSES_ADVANCED_GUILD_SALES_PER_HOUR` limit new listings and default to one. Existing auction level,
 premium, capacity, bid increments and anti-sniping rules apply. A sale and primary auction share the same active
 house slot.
 
@@ -306,12 +306,12 @@ Use --town with a source town ID to limit the assignment, --dry-run to preview a
 replace existing overrides. Both entry points audit changes in the application database.
 
 Apply the house rent and Market hold patches from the matching profile after the earlier house patches.
-When `GAME_HOUSES_OWNERSHIP_PREMIUM_REQUIRED` is enabled, ownership requires an active premium subscription
+When `HOUSES_RENT_OWNERSHIP_PREMIUM_REQUIRED` is enabled, ownership requires an active premium subscription
 recorded on the game account. TFS `freePremium` and character group privileges do not extend that subscription.
 Leave this requirement disabled on servers where free premium or group privileges should qualify for ownership.
 Premium notices run independently of rent collection. The first notice is queued on detection and repeats every
-`GAME_HOUSES_PREMIUM_REMINDER_INTERVAL` (default `1d`) during
-`GAME_HOUSES_PREMIUM_GRACE_PERIOD`. `GAME_HOUSES_RENT_MAIL_ENABLED` controls the email copy.
+`HOUSES_RENT_PREMIUM_REMINDER_INTERVAL_TIME` (default `1d`) during
+`HOUSES_RENT_PREMIUM_GRACE_PERIOD_TIME`. `HOUSES_RENT_NOTICE_MAIL_ENABLED` controls the email copy.
 For guild houses, notices go to the leader in game, the guild channel, and the leader and vice-leaders
 by email. If the leader remains without premium at the end of the grace period, a separate
 premium review opens while billing continues normally. The leader sees it on My Account and

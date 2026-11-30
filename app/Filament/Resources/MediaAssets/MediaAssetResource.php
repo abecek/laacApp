@@ -73,7 +73,7 @@ class MediaAssetResource extends Resource
                 FileUpload::make('upload')
                     ->image()
                     ->acceptedFileTypes(app(ContentMediaConfiguration::class)->acceptedMimeTypes())
-                    ->maxSize(app(ContentMediaConfiguration::class)->maxFileSizeKilobytes())
+                    ->maxSize(app(ContentMediaConfiguration::class)->maxUploadSizeKilobytes())
                     ->storeFiles(false)
                     ->required()
                     ->visibleOn('create'),

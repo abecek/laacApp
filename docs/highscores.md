@@ -13,8 +13,8 @@ profile currently registers the full standard catalog; other TFS versions do not
 Configure the global public ceiling independently from synchronization:
 
 ```dotenv
-GAME_CHARACTER_HIGHSCORES_MAX_RESULTS=200
-GAME_CHARACTER_HIGHSCORES_RESULTS_PER_PAGE=50
+GAME_WORLD_ONLINE_PLAYERS_HIGHSCORES_DEATHS_HIGHSCORES_MAX_RESULTS=200
+GAME_WORLD_ONLINE_PLAYERS_HIGHSCORES_DEATHS_HIGHSCORES_PER_PAGE=50
 ```
 
 The ceiling accepts 1–100000 and applies to each category **after** character eligibility and vocation filtering.

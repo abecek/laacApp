@@ -45,15 +45,45 @@ final readonly class GameBridgeConnection
      */
     public function requireOperation(string $operation, ?string $missingMessage = null): void
     {
+        if (! in_array($operation, $this->capabilities(), true)) {
+            throw new GameBridgeException($missingMessage
+                ?? 'A compatible game bridge is unavailable or its heartbeat is stale.');
+        }
+    }
+
+    /**
+     * Check a fresh set of capabilities when a feature may safely wait for the source to become ready.
+     *
+     * @param  list<string>  $operations
+     */
+    public function supports(array $operations): bool
+    {
+        try {
+            return array_diff($operations, $this->capabilities()) === [];
+        } catch (GameBridgeException|GameDriverOperationException $exception) {
+            report($exception);
+
+            return false;
+        }
+    }
+
+    /**
+     * Read a fresh capability list for the active server and profile.
+     *
+     * @return list<string>
+     *
+     * @throws GameBridgeException If no compatible consumer heartbeat is available.
+     * @throws GameDriverOperationException If the active driver cannot initialize.
+     */
+    public function capabilities(): array
+    {
         $status = $this->transport()->status($this->configuration->serverKey());
         $stale = max(5, min(300, (int) config('game-bridge.stale_after_seconds', 15)));
         if ($status === null || $status['protocol'] !== 1 || $status['profile'] !== $this->configuration->profile()
             || $status['checkedAt'] < time() - $stale || $status['checkedAt'] > time() + 5) {
             throw new GameBridgeException('A compatible game bridge is unavailable or its heartbeat is stale.');
         }
-        if (! in_array($operation, $status['capabilities'], true)) {
-            throw new GameBridgeException($missingMessage
-                ?? 'A compatible game bridge is unavailable or its heartbeat is stale.');
-        }
+
+        return $status['capabilities'];
     }
 }

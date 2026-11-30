@@ -15,7 +15,7 @@ Guild profiles reuse the same cards and status filters above War Agreements, sco
 Their `guildWarsPage` paginator is independent of the member list and agreement pagination.
 
 **Runtime wars require the complete SQL/Lua installation, native refresh extension and death-script hook.**
-`GAME_GUILD_WARS_WRITES_ENABLED=false` is the safe default. Enabling it cannot bypass the exact
+**System → Settings → Guilds & Wars → Wars → Guild war access** defaults to **Read only**. Starting new wars requires **Read and write** and the exact
 `guild.war.start.v1` / `guild.war.end.v1` heartbeat capabilities. Membership/refresh handlers do not advertise them.
 Application migrations do not install source SQL/Lua. `scheduled`, `start_pending` and `end_pending` are not success.
 
@@ -23,20 +23,20 @@ Application migrations do not install source SQL/Lua. `scheduled`, `start_pendin
 
 | Environment key | Default | Meaning |
 | --- | --- | --- |
-| `GAME_GUILD_WARS_DURATION_DAYS` | `1,3,7,14` | Positive duration presets, comma-separated. |
-| `GAME_GUILD_WARS_FRAG_LIMITS` | `25,50,100,200` | Positive frag presets, comma-separated. |
-| `GAME_GUILD_WARS_DEFAULT_DURATION_DAYS` | `7` | Must belong to duration presets. |
-| `GAME_GUILD_WARS_DEFAULT_FRAG_LIMIT` | `100` | Must belong to frag presets. |
-| `GAME_GUILD_WARS_PROPOSAL_TTL_HOURS` | `72` | Unaccepted proposal lifetime. |
-| `GAME_GUILD_WARS_PEACE_TTL_HOURS` | `24` | Peace proposal lifetime. |
-| `GAME_GUILD_WARS_UNILATERAL_ENABLED` | `false` | Permit declarations without opponent consent. |
-| `GAME_GUILD_WARS_UNILATERAL_NOTICE_MINUTES` | `1440` | Notice in minutes; zero is immediately due. |
-| `GAME_GUILD_WARS_SURRENDER_AFTER_DAYS` | `1` | Days after actual start; zero is immediate. |
-| `GAME_GUILD_WARS_SURRENDER_SIDES` | `both` | `both`, `aggressor` or `defender`. |
+| `GUILDS_WARS_WARS_ALLOWED_DURATIONS_TIME` | `1d,3d,7d,14d` | Positive duration presets, comma-separated. |
+| `GUILDS_WARS_WARS_ALLOWED_FRAG_LIMITS` | `25,50,100,200` | Positive frag presets, comma-separated. |
+| `GUILDS_WARS_WARS_DEFAULT_DURATION_TIME` | `7d` | Must belong to duration presets. |
+| `GUILDS_WARS_WARS_DEFAULT_FRAG_LIMIT` | `100` | Must belong to frag presets. |
+| `GUILDS_WARS_WARS_PROPOSAL_TTL_TIME` | `72h` | Unaccepted proposal lifetime. |
+| `GUILDS_WARS_WARS_PEACE_PROPOSAL_TTL_TIME` | `24h` | Peace proposal lifetime. |
+| `GUILDS_WARS_WARS_UNILATERAL_DECLARATION_ENABLED` | `false` | Permit declarations without opponent consent. |
+| `GUILDS_WARS_WARS_UNILATERAL_NOTICE_TIME` | `1440m` | Notice in minutes; zero is immediately due. |
+| `GUILDS_WARS_WARS_SURRENDER_WAITING_TIME` | `1d` | Days after actual start; zero is immediate. |
+| `GUILDS_WARS_WARS_SURRENDER_ALLOWED_SIDES` | `both` | `both`, `aggressor` or `defender`. |
 
 Both duration and frag limit apply; the first source-confirmed terminal condition wins. Rules are frozen at
 declaration; configuration changes affect new proposals only. Backend validation independently enforces presets.
-Visibility follows `GAME_GUILDS_ENABLED` / `GAME_GUILD_WARS_ENABLED`; disabling UI does not stop sync, cleanup or
+Visibility follows `GUILDS_WARS_GUILDS_PUBLIC_ENABLED` / `GUILDS_WARS_WARS_ENABLED`; disabling UI does not stop sync, cleanup or
 reconciliation. Submission also requires guild management to be enabled. Unknown timeouts never consume active
 duration: it starts at the source-confirmed `started_at`, not declaration or dispatch.
 

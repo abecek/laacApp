@@ -27,7 +27,7 @@ Unmanaged native wars use the same synchronous SQL path without LAAC limit enfor
 
 The hook object is shared between CreatureScript and GlobalEvent interfaces. The bridge binds it when SQL/native
 prerequisites are available, regardless of load order. Restart TFS after installation. Set `allow_guild_wars=true`,
-verify war capabilities in the heartbeat, then enable `GAME_GUILD_WARS_WRITES_ENABLED` in LAAC.
+verify war capabilities in the heartbeat, then select **Read and write** for **Guild war access** in LAAC Settings.
 A ping does not validate scoring. The loaded-hook marker cannot prove the operator placed the call correctly;
 the live frag test below is mandatory.
 

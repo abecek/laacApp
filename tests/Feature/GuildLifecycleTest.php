@@ -85,7 +85,7 @@ class GuildLifecycleTest extends TestCase
 
     public function test_runtime_transfer_finalizes_only_after_native_engine_confirmation(): void
     {
-        config()->set('game-guilds.runtime_enabled', true);
+        config()->set('game-guilds.write_backend', 'bridge');
         $intent = $this->transfer();
         $operation = GameBridgeOperation::query()->sole();
         $this->assertSame('guild.leadership.v2', $operation->operation);
@@ -116,7 +116,7 @@ class GuildLifecycleTest extends TestCase
 
     public function test_transfer_finalization_retries_and_refreshes_only_affected_houses(): void
     {
-        config()->set(['game-guilds.runtime_enabled' => true, 'game-houses.enabled' => true,
+        config()->set(['game-guilds.write_backend' => 'bridge', 'game-houses.enabled' => true,
             'game-houses.mode' => 'read_write']);
         $scope = $this->guild->only(['server_key', 'driver_key', 'driver_profile']);
         $first = $this->guildHouseRow('51', '42', '510');

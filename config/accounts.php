@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Application\Settings\DurationEnvironment;
+
 return [
     /*
     |--------------------------------------------------------------------------
@@ -15,7 +17,7 @@ return [
     */
 
     'registration' => [
-        'rate_limit_per_minute' => env('ACCOUNTS_REGISTRATION_RATE_LIMIT_PER_MINUTE', 5),
+        'rate_limit_per_minute' => env('PLAYER_ACCOUNTS_ADVANCED_REGISTRATION_ATTEMPTS_PER_MINUTE', 5),
     ],
 
     /*
@@ -30,10 +32,13 @@ return [
 
     'phone' => [
         'global_rules' => [
-            'minimum_national_digits' => env('ACCOUNTS_PHONE_MINIMUM_NATIONAL_DIGITS', 4),
-            'maximum_national_digits' => env('ACCOUNTS_PHONE_MAXIMUM_NATIONAL_DIGITS', 14),
-            'maximum_total_digits' => env('ACCOUNTS_PHONE_MAXIMUM_TOTAL_DIGITS', 15),
-            'use_numbering_plan_metadata' => env('ACCOUNTS_PHONE_USE_NUMBERING_PLAN_METADATA', true),
+            'minimum_national_digits' => env('PLAYER_ACCOUNTS_ADVANCED_PHONE_MIN_NATIONAL_DIGITS', 4),
+            'maximum_national_digits' => env('PLAYER_ACCOUNTS_ADVANCED_PHONE_MAX_NATIONAL_DIGITS', 14),
+            'maximum_total_digits' => env('PLAYER_ACCOUNTS_ADVANCED_PHONE_MAX_TOTAL_DIGITS', 15),
+            'use_numbering_plan_metadata' => env(
+                'PLAYER_ACCOUNTS_PHONE_EMAIL_PHONE_NUMBERING_PLAN_METADATA_ENABLED',
+                true,
+            ),
         ],
         'prefix_rules' => [
             // Example:
@@ -53,10 +58,16 @@ return [
     */
 
     'email_verification' => [
-        'token_ttl_minutes' => env('ACCOUNTS_EMAIL_VERIFICATION_TOKEN_TTL_MINUTES', 1440),
-        'resend_cooldown_seconds' => env('ACCOUNTS_EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS', 60),
+        'token_ttl_minutes' => DurationEnvironment::read(
+            'PLAYER_ACCOUNTS_PHONE_EMAIL_EMAIL_VERIFICATION_LINK_TTL_TIME',
+            1440,
+        ),
+        'resend_cooldown_seconds' => DurationEnvironment::read(
+            'PLAYER_ACCOUNTS_ADVANCED_EMAIL_VERIFICATION_RESEND_COOLDOWN_TIME',
+            60,
+        ),
         'resend_rate_limit_per_minute' => env(
-            'ACCOUNTS_EMAIL_VERIFICATION_RESEND_RATE_LIMIT_PER_MINUTE',
+            'PLAYER_ACCOUNTS_ADVANCED_EMAIL_VERIFICATION_RESENDS_PER_MINUTE',
             3,
         ),
     ],
@@ -72,13 +83,19 @@ return [
     */
 
     'email_change' => [
-        'enabled' => env('ACCOUNTS_EMAIL_CHANGE_ENABLED', true),
-        'cooldown_days' => env('ACCOUNTS_EMAIL_CHANGE_COOLDOWN_DAYS', 30),
-        'token_ttl_minutes' => env('ACCOUNTS_EMAIL_CHANGE_TOKEN_TTL_MINUTES', 60),
-        'request_limit_per_period' => env('ACCOUNTS_EMAIL_CHANGE_REQUEST_LIMIT_PER_PERIOD', 3),
-        'request_decay_seconds' => env('ACCOUNTS_EMAIL_CHANGE_REQUEST_DECAY_SECONDS', 3600),
-        'confirm_limit_per_period' => env('ACCOUNTS_EMAIL_CHANGE_CONFIRM_LIMIT_PER_PERIOD', 5),
-        'confirm_decay_seconds' => env('ACCOUNTS_EMAIL_CHANGE_CONFIRM_DECAY_SECONDS', 900),
+        'enabled' => env('PLAYER_ACCOUNTS_PHONE_EMAIL_EMAIL_CHANGE_ENABLED', true),
+        'cooldown_days' => DurationEnvironment::read('PLAYER_ACCOUNTS_PHONE_EMAIL_EMAIL_CHANGE_COOLDOWN_TIME', 30),
+        'token_ttl_minutes' => DurationEnvironment::read('PLAYER_ACCOUNTS_PHONE_EMAIL_EMAIL_CHANGE_LINK_TTL_TIME', 60),
+        'request_limit_per_period' => env('PLAYER_ACCOUNTS_ADVANCED_EMAIL_CHANGE_REQUESTS_PER_WINDOW', 3),
+        'request_decay_seconds' => DurationEnvironment::read(
+            'PLAYER_ACCOUNTS_ADVANCED_EMAIL_CHANGE_REQUEST_WINDOW_TIME',
+            3600,
+        ),
+        'confirm_limit_per_period' => env('PLAYER_ACCOUNTS_ADVANCED_EMAIL_CHANGE_CONFIRMATIONS_PER_WINDOW', 5),
+        'confirm_decay_seconds' => DurationEnvironment::read(
+            'PLAYER_ACCOUNTS_ADVANCED_EMAIL_CHANGE_CONFIRMATION_WINDOW_TIME',
+            900,
+        ),
     ],
 
     /*
@@ -92,9 +109,12 @@ return [
     */
 
     'login' => [
-        'identifier' => env('ACCOUNTS_LOGIN_IDENTIFIER', 'email'),
-        'failed_attempts_limit' => env('ACCOUNTS_LOGIN_FAILED_ATTEMPTS_LIMIT', 5),
-        'failed_attempts_decay_seconds' => env('ACCOUNTS_LOGIN_FAILED_ATTEMPTS_DECAY_SECONDS', 900),
+        'identifier' => env('PLAYER_ACCOUNTS_REGISTRATION_LOGIN_LOGIN_IDENTIFIER', 'email'),
+        'failed_attempts_limit' => env('PLAYER_ACCOUNTS_ADVANCED_LOGIN_FAILED_ATTEMPTS_LIMIT', 5),
+        'failed_attempts_decay_seconds' => DurationEnvironment::read(
+            'PLAYER_ACCOUNTS_ADVANCED_LOGIN_FAILURE_WINDOW_TIME',
+            900,
+        ),
     ],
 
     /*
@@ -109,12 +129,13 @@ return [
     */
 
     'session' => [
-        'lifetime_minutes' => env(
-            'ACCOUNTS_PUBLIC_SESSION_LIFETIME_MINUTES',
-            env('SESSION_LIFETIME', 120),
+        'lifetime_minutes' => DurationEnvironment::read(
+            'PLAYER_ACCOUNTS_REGISTRATION_LOGIN_SESSION_LIFETIME_TIME',
+            120,
+            'SESSION_LIFETIME_TIME',
         ),
         'expire_on_close' => env(
-            'ACCOUNTS_PUBLIC_SESSION_EXPIRE_ON_CLOSE',
+            'PLAYER_ACCOUNTS_REGISTRATION_LOGIN_SESSION_EXPIRE_ON_CLOSE',
             env('SESSION_EXPIRE_ON_CLOSE', false),
         ),
     ],
@@ -131,19 +152,37 @@ return [
     */
 
     'password_change' => [
-        'token_ttl_minutes' => env('ACCOUNTS_PASSWORD_CHANGE_TOKEN_TTL_MINUTES', 60),
-        'request_rate_limit_per_minute' => env('ACCOUNTS_PASSWORD_CHANGE_RATE_LIMIT_PER_MINUTE', 3),
-        'request_rate_limit_decay_seconds' => env('ACCOUNTS_PASSWORD_CHANGE_RATE_LIMIT_DECAY_SECONDS', 60),
-        'confirm_rate_limit_per_period' => env('ACCOUNTS_PASSWORD_CHANGE_CONFIRM_RATE_LIMIT_PER_PERIOD', 5),
-        'confirm_rate_limit_decay_seconds' => env('ACCOUNTS_PASSWORD_CHANGE_CONFIRM_RATE_LIMIT_DECAY_SECONDS', 300),
+        'token_ttl_minutes' => DurationEnvironment::read(
+            'PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_PASSWORD_CHANGE_LINK_TTL_TIME',
+            60,
+        ),
+        'request_rate_limit_per_minute' => env('PLAYER_ACCOUNTS_ADVANCED_PASSWORD_CHANGE_REQUESTS_PER_WINDOW', 3),
+        'request_rate_limit_decay_seconds' => DurationEnvironment::read(
+            'PLAYER_ACCOUNTS_ADVANCED_PASSWORD_CHANGE_REQUEST_WINDOW_TIME',
+            60,
+        ),
+        'confirm_rate_limit_per_period' => env('PLAYER_ACCOUNTS_ADVANCED_PASSWORD_CHANGE_CONFIRMATIONS_PER_WINDOW', 5),
+        'confirm_rate_limit_decay_seconds' => DurationEnvironment::read(
+            'PLAYER_ACCOUNTS_ADVANCED_PASSWORD_CHANGE_CONFIRMATION_WINDOW_TIME',
+            300,
+        ),
     ],
 
     'password_reset' => [
-        'token_ttl_minutes' => env('ACCOUNTS_PASSWORD_RESET_TOKEN_TTL_MINUTES', 60),
-        'request_rate_limit_per_minute' => env('ACCOUNTS_PASSWORD_RESET_RATE_LIMIT_PER_MINUTE', 3),
-        'request_rate_limit_decay_seconds' => env('ACCOUNTS_PASSWORD_RESET_RATE_LIMIT_DECAY_SECONDS', 60),
-        'submit_rate_limit_per_minute' => env('ACCOUNTS_PASSWORD_RESET_SUBMIT_RATE_LIMIT_PER_MINUTE', 5),
-        'submit_rate_limit_decay_seconds' => env('ACCOUNTS_PASSWORD_RESET_SUBMIT_RATE_LIMIT_DECAY_SECONDS', 300),
+        'token_ttl_minutes' => DurationEnvironment::read(
+            'PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_PASSWORD_RESET_LINK_TTL_TIME',
+            60,
+        ),
+        'request_rate_limit_per_minute' => env('PLAYER_ACCOUNTS_ADVANCED_PASSWORD_RESET_REQUESTS_PER_WINDOW', 3),
+        'request_rate_limit_decay_seconds' => DurationEnvironment::read(
+            'PLAYER_ACCOUNTS_ADVANCED_PASSWORD_RESET_REQUEST_WINDOW_TIME',
+            60,
+        ),
+        'submit_rate_limit_per_minute' => env('PLAYER_ACCOUNTS_ADVANCED_PASSWORD_RESET_SUBMISSIONS_PER_WINDOW', 5),
+        'submit_rate_limit_decay_seconds' => DurationEnvironment::read(
+            'PLAYER_ACCOUNTS_ADVANCED_PASSWORD_RESET_SUBMISSION_WINDOW_TIME',
+            300,
+        ),
     ],
 
     /*
@@ -158,12 +197,12 @@ return [
     */
 
     'public_login_history' => [
-        'enabled' => env('ACCOUNTS_PUBLIC_LOGIN_HISTORY_ENABLED', true),
-        'display_limit' => env('ACCOUNTS_PUBLIC_LOGIN_HISTORY_DISPLAY_LIMIT', 50),
-        'cleanup_enabled' => env('ACCOUNTS_PUBLIC_LOGIN_HISTORY_CLEANUP_ENABLED', true),
-        'retention_days' => env('ACCOUNTS_PUBLIC_LOGIN_HISTORY_RETENTION_DAYS', 90),
-        'cleanup_schedule' => env('ACCOUNTS_PUBLIC_LOGIN_HISTORY_CLEANUP_SCHEDULE', '0 3 * * *'),
-        'cleanup_batch_size' => env('ACCOUNTS_PUBLIC_LOGIN_HISTORY_CLEANUP_BATCH_SIZE', 1000),
+        'enabled' => env('PLAYER_ACCOUNTS_LOGIN_HISTORY_PUBLIC_ENABLED', true),
+        'display_limit' => env('PLAYER_ACCOUNTS_LOGIN_HISTORY_VISIBLE_ENTRIES', 50),
+        'cleanup_enabled' => env('PLAYER_ACCOUNTS_ADVANCED_LOGIN_HISTORY_CLEANUP_ENABLED', true),
+        'retention_days' => DurationEnvironment::read('PLAYER_ACCOUNTS_ADVANCED_LOGIN_HISTORY_RETENTION_TIME', 90),
+        'cleanup_schedule' => env('PLAYER_ACCOUNTS_ADVANCED_LOGIN_HISTORY_CLEANUP_SCHEDULE', '0 3 * * *'),
+        'cleanup_batch_size' => env('PLAYER_ACCOUNTS_ADVANCED_LOGIN_HISTORY_CLEANUP_BATCH_SIZE', 1000),
     ],
 
     /*
@@ -178,10 +217,10 @@ return [
     */
 
     'admin_login_history' => [
-        'cleanup_enabled' => env('ACCOUNTS_ADMIN_LOGIN_HISTORY_CLEANUP_ENABLED', true),
-        'retention_days' => env('ACCOUNTS_ADMIN_LOGIN_HISTORY_RETENTION_DAYS', 30),
-        'cleanup_schedule' => env('ACCOUNTS_ADMIN_LOGIN_HISTORY_CLEANUP_SCHEDULE', '30 3 * * *'),
-        'cleanup_batch_size' => env('ACCOUNTS_ADMIN_LOGIN_HISTORY_CLEANUP_BATCH_SIZE', 1000),
+        'cleanup_enabled' => env('ADMIN_SECURITY_LOGIN_HISTORY_CLEANUP_ENABLED', true),
+        'retention_days' => DurationEnvironment::read('ADMIN_SECURITY_LOGIN_HISTORY_RETENTION_TIME', 30),
+        'cleanup_schedule' => env('ADMIN_SECURITY_ADVANCED_LOGIN_HISTORY_CLEANUP_SCHEDULE', '30 3 * * *'),
+        'cleanup_batch_size' => env('ADMIN_SECURITY_ADVANCED_LOGIN_HISTORY_CLEANUP_BATCH_SIZE', 1000),
     ],
 
     /*
@@ -200,32 +239,35 @@ return [
             'current_key_id' => env('ACCOUNTS_RECOVERY_KEY_LOOKUP_CURRENT_KEY_ID', ''),
             'keys' => env('ACCOUNTS_RECOVERY_KEY_LOOKUP_KEYS', ''),
         ],
-        'usage_cooldown_days' => env('ACCOUNTS_RECOVERY_KEY_USAGE_COOLDOWN_DAYS', 30),
-        'change_mode' => env('ACCOUNTS_RECOVERY_KEY_CHANGE_MODE', 'enabled'),
-        'change_after_generation_cooldown_seconds' => env(
-            'ACCOUNTS_RECOVERY_KEY_CHANGE_AFTER_GENERATION_COOLDOWN_SECONDS',
+        'usage_cooldown_days' => DurationEnvironment::read(
+            'PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_RECOVERY_KEY_REUSE_COOLDOWN_TIME',
+            30,
+        ),
+        'change_mode' => env('PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_RECOVERY_KEY_CHANGE_MODE', 'enabled'),
+        'change_after_generation_cooldown_seconds' => DurationEnvironment::read(
+            'PLAYER_ACCOUNTS_ADVANCED_RECOVERY_KEY_REPLACEMENT_COOLDOWN_TIME',
             2592000,
         ),
-        'change_activation_delay_seconds' => env(
-            'ACCOUNTS_RECOVERY_KEY_CHANGE_ACTIVATION_DELAY_SECONDS',
+        'change_activation_delay_seconds' => DurationEnvironment::read(
+            'PLAYER_ACCOUNTS_ADVANCED_RECOVERY_KEY_ACTIVATION_DELAY_TIME',
             604800,
         ),
-        'change_schedule' => env('ACCOUNTS_RECOVERY_KEY_CHANGE_SCHEDULE', '*/15 * * * *'),
-        'change_batch_size' => env('ACCOUNTS_RECOVERY_KEY_CHANGE_BATCH_SIZE', 100),
+        'change_schedule' => env('PLAYER_ACCOUNTS_ADVANCED_RECOVERY_KEY_ACTIVATION_SCHEDULE', '*/15 * * * *'),
+        'change_batch_size' => env('PLAYER_ACCOUNTS_ADVANCED_RECOVERY_KEY_CHANGE_BATCH_SIZE', 100),
         'email_change_rate_limit_per_period' => env(
-            'ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_RATE_LIMIT_PER_PERIOD',
+            'PLAYER_ACCOUNTS_ADVANCED_RECOVERY_KEY_EMAIL_CHANGE_REQUEST_LIMIT',
             5,
         ),
-        'email_change_rate_limit_decay_seconds' => env(
-            'ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_RATE_LIMIT_DECAY_SECONDS',
+        'email_change_rate_limit_decay_seconds' => DurationEnvironment::read(
+            'PLAYER_ACCOUNTS_ADVANCED_RECOVERY_KEY_EMAIL_CHANGE_WINDOW_TIME',
             900,
         ),
         'email_change_source_rate_limit_per_period' => env(
-            'ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_SOURCE_RATE_LIMIT_PER_PERIOD',
+            'PLAYER_ACCOUNTS_ADVANCED_RECOVERY_KEY_EMAIL_CHANGE_SOURCE_REQUEST_LIMIT',
             10,
         ),
-        'email_change_source_rate_limit_decay_seconds' => env(
-            'ACCOUNTS_RECOVERY_KEY_EMAIL_CHANGE_SOURCE_RATE_LIMIT_DECAY_SECONDS',
+        'email_change_source_rate_limit_decay_seconds' => DurationEnvironment::read(
+            'PLAYER_ACCOUNTS_ADVANCED_RECOVERY_KEY_EMAIL_CHANGE_SOURCE_WINDOW_TIME',
             3600,
         ),
     ],

@@ -111,7 +111,7 @@ final class GuildMemberChangeForm extends Component
         } catch (GuildActionRejectedException|GameBridgeException $exception) {
             throw ValidationException::withMessages(['confirmed' => __($exception->getMessage())]);
         }
-        $this->statusMessage = __(config('game-guilds.runtime_enabled')
+        $this->statusMessage = __(config('game-guilds.write_backend') === 'bridge'
             ? 'Guild operation requested. Waiting for game confirmation.'
             : 'Guild operation requested. Keep the target character logged out until confirmation.'
         );

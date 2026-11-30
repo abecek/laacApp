@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Application\Settings\DurationEnvironment;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -12,7 +13,7 @@ $securityOperationsLoggingEnabled = filter_var(
     FILTER_VALIDATE_BOOL,
     FILTER_NULL_ON_FAILURE,
 ) ?? true;
-$securityOperationsLogRetentionDays = env('SECURITY_OPERATIONS_LOG_RETENTION_DAYS', 14);
+$securityOperationsLogRetentionDays = DurationEnvironment::read('SECURITY_OPERATIONS_LOG_RETENTION_TIME', 14);
 
 return [
 
@@ -81,7 +82,7 @@ return [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
-            'days' => env('LOG_DAILY_DAYS', 14),
+            'days' => DurationEnvironment::read('LOG_DAILY_TIME', 14),
             'replace_placeholders' => true,
         ],
 
@@ -124,7 +125,7 @@ return [
             'driver' => 'daily',
             'path' => storage_path('logs/game-account-operations.log'),
             'level' => env('GAME_ACCOUNT_OPERATIONS_LOG_LEVEL', 'info'),
-            'days' => env('GAME_ACCOUNT_OPERATIONS_LOG_RETENTION_DAYS', 30),
+            'days' => DurationEnvironment::read('GAME_ACCOUNT_OPERATIONS_LOG_RETENTION_TIME', 30),
             'replace_placeholders' => true,
         ],
 

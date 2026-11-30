@@ -34,6 +34,20 @@ class AdminPermissionSeeder extends Seeder
     private function permissions(): array
     {
         return [
+            ['key' => AdminPermissionKey::SettingsView->value, 'name' => 'View application settings',
+                'description' => 'View effective settings and export ordinary database overrides.'],
+            ['key' => AdminPermissionKey::SettingsUpdate->value, 'name' => 'Update application settings',
+                'description' => 'Save, reset and import editable application settings.'],
+            ['key' => AdminPermissionKey::SettingsSecrets->value, 'name' => 'Manage integration settings and secrets',
+                'description' => 'Edit integration configuration and transfer encrypted secret overrides.'],
+            ['key' => AdminPermissionKey::SettingsDeployment->value, 'name' => 'Manage deployment settings',
+                'description' => 'Prepare changes to settings that require deployment activation.'],
+            ['key' => AdminPermissionKey::SettingsModeration->value, 'name' => 'Manage moderation settings',
+                'description' => 'Change moderation policy and game ban settings.'],
+            ['key' => AdminPermissionKey::SettingsAdminHistory->value, 'name' => 'Manage admin login history settings',
+                'description' => 'Change administrator login history cleanup and retention.'],
+            ['key' => AdminPermissionKey::SettingsRefresh->value, 'name' => 'Refresh application settings cache',
+                'description' => 'Refresh the effective settings cache and dependent navigation data.'],
             ['key' => AdminPermissionKey::DownloadsView->value, 'name' => 'View downloads',
                 'description' => 'View resources and preview private release files.'],
             ['key' => AdminPermissionKey::DownloadsEdit->value, 'name' => 'Edit downloads',

@@ -131,7 +131,7 @@ When false, the bridge advertises only refunds. Primary auction operations requi
 and transactional storage. Resale operations also require the matching resale handlers and storage. Keep the
 bridge and refund handler running while reservations are outstanding.
 
-In LAAC, select `GAME_HOUSES_MODE=read_write`, adapt the JSON price list and requirement/limit settings, refresh the
+In LAAC, select `HOUSES_CATALOG_MODE=read_write`, adapt the JSON price list and requirement/limit settings, refresh the
 configuration cache and run application migrations and permission seeding. Keep Scheduler and the queue worker
 running for reconciliation and email delivery.
 In System Status → Features → Houses, **Check house auction runtime** reports whether the bridge advertises

@@ -5,6 +5,7 @@ declare(strict_types=1);
 $defaultWorldKey = strtolower(trim((string) env('GAME_SERVER_KEY', 'primary')));
 
 return [
+    'name' => env('GAME_WORLD_PUBLIC_CHARACTER_INFO_WORLD_NAME', 'Primary'),
     /*
     |--------------------------------------------------------------------------
     | Public Game Worlds
@@ -18,7 +19,7 @@ return [
     'default' => $defaultWorldKey,
     'worlds' => [
         $defaultWorldKey => [
-            'name' => env('GAME_WORLD_NAME', 'Primary'),
+            'name' => env('GAME_WORLD_PUBLIC_CHARACTER_INFO_WORLD_NAME', 'Primary'),
             'server_key' => $defaultWorldKey,
             'public' => env('GAME_WORLD_PUBLIC', true),
         ],

@@ -14,7 +14,7 @@ bin/artisan vendor:publish --tag=tfs-character-creation
 The publish tag installs `config/tfs-character-creation.php`, the private Rook starter JSON at its default path,
 and a separate four-vocation example beside it. Only the file selected by `json_path` is read at runtime.
 Existing files are preserved unless `--force` is explicitly supplied; do not force-publish over server-specific data.
-Configure the published starting town/spawn/equipment and then enable `GAME_CHARACTER_CREATION_ENABLED=true` in `.env`.
+Configure the published starting town/spawn/equipment and then enable `GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_CREATION_ENABLED=true` in `.env`.
 Refresh the configuration cache and restart long-running processes after configuration/code changes. Creation stays
 disabled by default because town/spawn/equipment must be selected for the actual server. My Account shows a
 **Create character** link for a verified user with an active compatible game link. The private form is localized and
@@ -32,8 +32,8 @@ minute per user. The source enforces capacity under the account lock; reaching i
 the configured maximum, even if LAAC's character projection is incomplete. Characters awaiting deletion occupy slots
 until physically removed. Other source rejections retain a sanitized generic error.
 Names require at least four ASCII letters (A–Z/a–z), excluding spaces from that minimum, and at most
-29 total characters by default. Set `GAME_CHARACTER_CREATION_MAXIMUM_PER_ACCOUNT` (default 10),
-`GAME_CHARACTER_CREATION_NAME_MINIMUM_LETTERS` (4) and `GAME_CHARACTER_CREATION_NAME_MAXIMUM_LENGTH` (29) in `.env`.
+29 total characters by default. Set `GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_MAX_CHARACTERS_PER_ACCOUNT` (default 10),
+`GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_NAME_MIN_LETTERS` (4) and `GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_NAME_MAX_LENGTH` (29) in `.env`.
 These feed `maximum_per_account`, `name_minimum_letters` and `name_maximum_length` in the configuration file.
 Both name limits must be integers from 1 to 255, with minimum no greater than maximum. Match the maximum
 to the deployed engine/client. Each word independently requires at least three letters, and at most four single ASCII
@@ -47,13 +47,13 @@ Server validation remains authoritative; malformed name configuration fails clos
 `name_forbidden_fragments` in the same file defines literal ASCII substrings, matched anywhere in the normalized
 name without case sensitivity. Defaults are `god`, `gamemaster`, `tutor` and `admin`. Thus `God Piotrek`, `GOD Piotrek`,
 `Tutor Piotr` and `Verygodlike` are rejected; `god` also blocks `Godric`. Choose terms carefully to avoid false positives.
-Set `GAME_CHARACTER_CREATION_NAME_FORBIDDEN_FRAGMENTS="god,gamemaster,tutor,admin"` in `.env`; separate terms with
+Set `GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_NAME_RESERVED_FRAGMENTS="god,gamemaster,tutor,admin"` in `.env`; separate terms with
 commas (edge spaces around terms are trimmed). An empty value disables the list; fixed reserved route names remain
 blocked. Entries contain ASCII letters
 and optional single internal spaces, at most 64 characters each and 100 entries total. Regex syntax/empty entries are
 rejected. Backend errors say the name is reserved; the browser pattern includes the same case-insensitive exclusions.
-These are non-secret settings. Editing `.env` and refreshing configuration cache requires no application-code change;
-database/admin-managed configuration is a future extension behind `CharacterNameConfiguration`, not implemented yet.
+Edit these options in **System Settings → Game Accounts & Characters → Character creation and deletion**.
+The values in `.env` supply the deployment fallback. See [Application settings](settings.md).
 
 My Account places **Create character** below the character list on the right, including an empty list when eligible.
 At or above the configured capacity, the dashboard renders a disabled grey button instead of a link. Pending deletions

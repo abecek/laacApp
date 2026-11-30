@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Support;
 
+use App\Application\Media\Rules\MaxUploadSize;
 use App\Application\Support\Data\CreateSupportTicketData;
 use App\Domain\Support\SupportTicketCategoryKey;
 use Illuminate\Contracts\Validation\Factory as ValidationFactory;
@@ -43,7 +44,7 @@ class SupportTicketCreationValidator
                 'image',
                 'mimes:jpg,jpeg,png,webp,gif',
                 'mimetypes:image/jpeg,image/png,image/webp,image/gif',
-                'max:'.$this->supportConfig->attachmentMaxFileSizeKilobytes(),
+                new MaxUploadSize($this->supportConfig->attachmentMaxFileSizeBytes()),
             ],
         ], SupportValidationMessages::getMessages(), [
             'category' => __('Category'), 'subject' => __('Subject'), 'messageBody' => __('Message'),

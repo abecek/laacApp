@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 return [
     'public' => [
-        'active' => env('PUBLIC_THEME', 'main'),
+        'active' => env('PORTAL_CONTENT_APPEARANCE_PUBLIC_THEME', 'main'),
         'fallback' => 'main',
     ],
 ];

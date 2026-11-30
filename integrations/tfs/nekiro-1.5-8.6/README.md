@@ -9,7 +9,7 @@ nontransactional required tables disable the advertised handler; SQL also rechec
 
 The default guild path is v2 runtime integration: install the native `Game.refreshGuild` extension and the full
 SQL/Lua set below. See [the runtime prerequisites](../README.md#guild-runtime-installation).
-Explicit legacy mode (`GAME_GUILDS_RUNTIME_ENABLED=false`) retains offline-only v1 behavior.
+Explicit legacy mode (`GUILDS_WARS_ADVANCED_GUILD_WRITE_BACKEND=legacy`) retains offline-only v1 behavior.
 
 See [communication, heartbeat and outage behavior](../../../docs/game-bridge-communication.md) for the meaning of
 the timing settings below, including why a request can be accepted immediately after a crash but rejected later.
@@ -227,8 +227,8 @@ Run local migrations, then configure:
 
 ```dotenv
 GAME_BRIDGE_ENABLED=true
-GAME_BRIDGE_COMMAND_TTL_SECONDS=120
-GAME_BRIDGE_STALE_AFTER_SECONDS=15
+GAME_BRIDGE_COMMAND_TTL_TIME=2m
+GAME_BRIDGE_STALE_AFTER_TIME=15s
 ```
 
 Rebuild/clear configuration caches as appropriate and restart the scheduler.
@@ -252,7 +252,7 @@ bin/artisan game:bridge:reconcile
 
 ## Runtime behavior
 
-`GAME_GUILDS_RUNTIME_ENABLED=true` selects v2 without automatic fallback. Online admission, departure/removal,
+`GUILDS_WARS_ADVANCED_GUILD_WRITE_BACKEND=bridge` selects v2 without automatic fallback. Online admission, departure/removal,
 rank assignments, leadership/succession/admin intervention and dissolution commit source SQL/evidence before native
 refresh and final acknowledgement while players remain connected. The house extension can move a former leader
 out of a transferred guild house if they lose access. See [runtime recovery and messages](../../../docs/guild-runtime.md).
@@ -331,5 +331,5 @@ Guild house premium repossession uses `house.repossess.guild.premium.v1` and the
 `009-guild-house-premium-review.diff`.
 Enable the house auction Lua module for rent and repossession capabilities. Use houseRentPeriod = "never"
 in the TFS configuration when LAAC collects rent. Rebuild and restart TFS before enabling LAAC's
-GAME_HOUSES_RENT_ENABLED in read_write mode. Check the runtime in System Status.
+HOUSES_RENT_ENABLED in read_write mode. Check the runtime in System Status.
 The active Market hold set is loaded during startup and periodically refreshed by the bridge.

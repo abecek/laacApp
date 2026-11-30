@@ -110,11 +110,11 @@ GAME_DB_RUNTIME_PASSWORD=replace-runtime-password
 
 GAME_ACCOUNT_INTEGRATION_ENABLED=true
 # Optional defense in depth: reserve the engine account but keep its login credential unusable until email verification.
-GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true
-GAME_ACCOUNT_PROVISIONING_PREPARED_TIMEOUT_SECONDS=300
-GAME_ACCOUNT_RECONCILIATION_ENABLED=true
-GAME_ACCOUNT_RECONCILIATION_SCHEDULE="*/10 * * * *"
-GAME_ACCOUNT_RECONCILIATION_BATCH_SIZE=100
+GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_BLOCK_UNVERIFIED_LOGIN=true
+GAME_ACCOUNT_PROVISIONING_PREPARED_TIMEOUT_TIME=5m
+GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_RECONCILIATION_ENABLED=true
+GAME_ACCOUNTS_CHARACTERS_ADVANCED_RECONCILIATION_SCHEDULE="*/10 * * * *"
+GAME_ACCOUNTS_CHARACTERS_ADVANCED_RECONCILIATION_BATCH_SIZE=100
 ```
 
 Run these checks before exposing registration:
@@ -138,7 +138,7 @@ future read mapper or reporting query from silently inheriting account-write aut
 When `GAME_ACCOUNT_INTEGRATION_ENABLED=false`, registration and credential changes remain LAAC-only and do not resolve
 a driver or open either game database connection.
 
-`GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN` is independent from the global integration switch. It is disabled by default for
+`GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_BLOCK_UNVERIFIED_LOGIN` is independent from the global integration switch. It is disabled by default for
 backward compatibility. Enabling it requires a driver that declares both
 `accounts.login.block_pending_email_verification` and its matching marker interface. Registration fails closed when a
 selected driver cannot guarantee an unusable provisional credential. Turning the flag off affects new registrations;
@@ -170,7 +170,7 @@ With integration enabled, public registration performs the following work during
 2. commit a prepared, user-less operation journal row in the `app` database;
 3. pass the plaintext password and requested credential state directly to the active driver;
 4. let the driver insert the account inside a local `game_runtime` transaction; normally it hashes the password, but
-   with `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true` it stores a driver-owned unusable provisional credential instead;
+   with `GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_BLOCK_UNVERIFIED_LOGIN=true` it stores a driver-owned unusable provisional credential instead;
 5. mark the journal `game_committed`, storing only the external account ID;
 6. create the pending LAAC user, neutral link, agreement acceptance, and completed operation state in one local `app`
    transaction;
@@ -194,7 +194,7 @@ post-login target. This applies after both password-only and 2FA-completed login
 password there again. This retry creates a separate sanitized `activate_credentials` operation. It never reuses or
 stores password material from the earlier request.
 
-With `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=false`, the driver writes the normal engine password during registration and
+With `GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_BLOCK_UNVERIFIED_LOGIN=false`, the driver writes the normal engine password during registration and
 the existing one-click email verification behavior remains unchanged. Such a fresh TFS account normally has no
 characters, but the engine login server can authenticate it before LAAC email verification; operators who require a
 strict login boundary should enable the flag.
@@ -305,7 +305,7 @@ sweep is left untouched rather than deleted, so a driver fault cannot erase oper
 
 Delivery is deliberately separate and disabled by default, so an operator reviews the parked records before any player is
 contacted. The queue selects a bounded batch oldest-first, prefers records never contacted, caps repeated delivery with
-`GAME_ACCOUNT_RECONSTRUCTION_MAX_SEND_ATTEMPTS`, and records the attempt before mailing so one undeliverable address
+`GAME_ACCOUNTS_CHARACTERS_ADVANCED_RECOVERY_LINK_MAX_SEND_ATTEMPTS`, and records the attempt before mailing so one undeliverable address
 cannot starve the batch. Exactly one link per record is usable: issuing revokes the previous one. Mail leaves after the
 issuing transaction commits, to an on-demand recipient, because no LAAC user exists yet.
 
@@ -331,7 +331,7 @@ transaction commits: the record is parked, the link revoked, and `game_account.r
 error level, which is the operator's only signal.
 
 A fresh `prepared` or `game_committed` operation blocks a concurrent submission before it can call the driver. After
-`GAME_ACCOUNT_RECONSTRUCTION_COMPLETION_PREPARED_TIMEOUT_SECONDS`, an abandoned claim can be recovered; the engine
+`GAME_ACCOUNT_RECONSTRUCTION_COMPLETION_PREPARED_TIMEOUT_TIME`, an abandoned claim can be recovered; the engine
 password overwrite is deliberately repeated because it is idempotent. File-logger failures after a successful local
 commit are reported separately and never rewrite completed database state or turn success into a player-visible error.
 
@@ -378,7 +378,7 @@ are no bulk operations, because mass delivery and mass revocation are the larges
 
 ```dotenv
 GAME_ACCOUNT_OPERATIONS_LOG_LEVEL=info
-GAME_ACCOUNT_OPERATIONS_LOG_RETENTION_DAYS=30
+GAME_ACCOUNT_OPERATIONS_LOG_RETENTION_TIME=30d
 ```
 
 Use the operation journal, correlation ID, safe failure category, and driver diagnostics together. Do not add raw SQL,

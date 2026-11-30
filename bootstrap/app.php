@@ -28,6 +28,9 @@ use App\Console\Commands\GameDriver\SynchronizeGameAccountBansCommand;
 use App\Console\Commands\GameDriver\SynchronizeGameCharactersCommand;
 use App\Console\Commands\GameDriver\SynchronizeGameDeathsCommand;
 use App\Console\Commands\GameDriver\SynchronizeGameOnlineCommand;
+use App\Console\Commands\Settings\GenerateSettingsKeyCommand;
+use App\Console\Commands\Settings\ResetSettingCommand;
+use App\Console\Commands\Settings\SyncSettingsDefaultsCommand;
 use App\Console\Commands\Support\ApplySupportAttachmentRetentionCommand;
 use App\Console\Commands\Support\AutoCloseResolvedSupportTicketsCommand;
 use App\Http\Middleware\AddContentSecurityPolicy;
@@ -56,6 +59,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ActivatePendingRecoveryKeyChangesCommand::class,
         ActivatePendingPublicTwoFactorResetsCommand::class,
         GenerateRecoveryKeyLookupSecretCommand::class,
+        GenerateSettingsKeyCommand::class,
+        ResetSettingCommand::class,
+        SyncSettingsDefaultsCommand::class,
         CreateAdminUserCommand::class,
         DisableAdminTwoFactorCommand::class,
         CleanupContentMediaCommand::class,

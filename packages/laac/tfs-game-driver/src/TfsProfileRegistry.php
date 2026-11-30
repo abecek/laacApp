@@ -31,6 +31,19 @@ final class TfsProfileRegistry
         $this->factories[$profile] = $factory;
     }
 
+    /**
+     * @return list<string>
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    public function availableKeys(): array
+    {
+        return array_values(array_unique([
+            ...array_column(TfsAccountSchemaProfile::cases(), 'value'),
+            ...array_keys($this->factories),
+        ]));
+    }
+
     public function resolve(string $profile): ?TfsGameDriver
     {
         $factory = $this->factories[$profile] ?? null;

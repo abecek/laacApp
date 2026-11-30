@@ -25,11 +25,11 @@ use Illuminate\Support\Str;
  */
 final readonly class CharacterAccessHolds
 {
-    public const RESTRICT = 'character.login.restrict.v1';
+    public const string RESTRICT = 'character.login.restrict.v1';
 
-    public const RELEASE = 'character.login.release.v1';
+    public const string RELEASE = 'character.login.release.v1';
 
-    public const RENAME = 'character.rename.v1';
+    public const string RENAME = 'character.rename.v1';
 
     public function __construct(
         private AdminPermissionChecker $permissions,
@@ -43,8 +43,11 @@ final readonly class CharacterAccessHolds
     /** A security report supersedes self-service while support investigates. */
     public function getWebRestriction(User $user): ?string
     {
-        return CharacterAccessHold::query()->where('user_id', $user->id)->where('active', true)
-            ->orderByDesc('reason')->value('reason');
+        return CharacterAccessHold::query()
+            ->where('user_id', $user->id)
+            ->where('active', true)
+            ->orderByDesc('reason')
+            ->value('reason');
     }
 
     /** Restrict a verified player character and make the owner use the rename route. */
@@ -66,6 +69,7 @@ final readonly class CharacterAccessHolds
             throw new GameBridgeException('Character name moderation is unavailable.');
         }
         $this->bridge->requireOperation(self::RESTRICT);
+        $this->bridge->requireOperation(self::RENAME, 'Name strike requires the game bridge rename operation.');
         $character = GameCharacter::query()->where($this->game->scope())->findOrFail($target->id);
         $verified = $this->getOwner($character);
         if ($verified === null || ! $this->isStrikeTargetEligible($character, $owner, $verified)) {
@@ -129,6 +133,12 @@ final readonly class CharacterAccessHolds
         $connection = $this->database->connection('app');
         $command = $connection->transaction(function () use ($owner, $reportKey, $audit, $connection) {
             $user = User::query()->lockForUpdate()->findOrFail($owner->id);
+            $scope = $this->game->scope();
+            $account = $user->gameAccountLinks()->where($scope)->where('status', GameAccountLinkStatus::Active->value)
+                ->value('external_account_id');
+            if ($account !== null && ! $this->bridge->supports([self::RESTRICT, self::RELEASE])) {
+                return null;
+            }
             if ($connection->table('login_security_reports')->insertOrIgnore([
                 'report_key' => $reportKey,
                 'user_id' => $user->id,
@@ -136,9 +146,6 @@ final readonly class CharacterAccessHolds
             ]) === 0) {
                 return null;
             }
-            $scope = $this->game->scope();
-            $account = $user->gameAccountLinks()->where($scope)->where('status', GameAccountLinkStatus::Active->value)
-                ->value('external_account_id');
             $hold = CharacterAccessHold::query()->firstOrCreate([
                 'user_id' => $user->id,
                 'character_id' => null,

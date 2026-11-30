@@ -41,7 +41,7 @@ class GuildCreationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config()->set('game-guilds.runtime_enabled', false);
+        config()->set('game-guilds.write_backend', 'legacy');
         config()->set(['game-driver.driver' => 'guild-test', 'game-driver.profile' => 'test']);
         $this->driver = new FakeGuildDriver;
         app(GameDriverRegistry::class)->register('guild-test', fn () => $this->driver);
@@ -336,7 +336,7 @@ class GuildCreationTest extends TestCase
 
     private function enableRuntimeCreation(): FakeGameBridgeTransport
     {
-        config()->set(['game-guilds.runtime_enabled' => true, 'game-bridge.enabled' => true]);
+        config()->set(['game-guilds.write_backend' => 'bridge', 'game-bridge.enabled' => true]);
         $bridge = new FakeGameBridgeTransport;
         $bridge->additionalOperations = [RequestRuntimeGuildCreation::OPERATION];
         $this->driver->bridge = $bridge;

@@ -6,6 +6,7 @@ namespace App\Application\Account;
 
 use Illuminate\Contracts\Config\Repository;
 use InvalidArgumentException;
+use SensitiveParameter;
 
 /**
  * Validate and expose the deployment-owned HMAC keys used for deterministic recovery-key lookup.
@@ -49,7 +50,13 @@ final readonly class RecoveryKeyLookupConfiguration
      */
     public function keys(): array
     {
-        $configured = trim((string) $this->config->get('accounts.recovery_key.lookup.keys', ''));
+        return $this->parseKeys((string) $this->config->get('accounts.recovery_key.lookup.keys', ''));
+    }
+
+    /** @return array<string, string> */
+    public function parseKeys(#[SensitiveParameter] string $configured): array
+    {
+        $configured = trim($configured);
 
         if ($configured === '') {
             throw new InvalidArgumentException(

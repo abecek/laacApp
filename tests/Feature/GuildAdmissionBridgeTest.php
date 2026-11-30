@@ -304,7 +304,7 @@ class GuildAdmissionBridgeTest extends TestCase
 
     public function test_runtime_admission_keeps_consent_and_reservation_until_engine_confirmation(): void
     {
-        config()->set('game-guilds.runtime_enabled', true);
+        config()->set('game-guilds.write_backend', 'bridge');
         $this->start();
         $operation = GameBridgeOperation::query()->sole();
         $this->assertSame('guild.join.v2', $operation->operation);
@@ -325,7 +325,7 @@ class GuildAdmissionBridgeTest extends TestCase
 
     public function test_runtime_does_not_silently_fall_back_to_offline_protocol(): void
     {
-        config()->set('game-guilds.runtime_enabled', true);
+        config()->set('game-guilds.write_backend', 'bridge');
         $this->bridge->unsupportedOperations = ['guild.join.v2'];
         $this->expectException(GameBridgeException::class);
         try {

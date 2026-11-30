@@ -50,13 +50,13 @@ final readonly class PublishGuildWarCommand
      */
     public function run(int $agreementId): void
     {
-        if (! $this->configuration->enabled('wars_writes_enabled')) {
-            return;
-        }
         $selection = GuildWarAgreement::query()->where($this->configuration->scope())->findOrFail($agreementId);
         if ($selection->bridge_operation_id !== null) {
             $this->reconcile->run(GameBridgeOperation::query()->findOrFail($selection->bridge_operation_id));
 
+            return;
+        }
+        if ($selection->state === 'scheduled' && ! $this->configuration->allowsNewWars()) {
             return;
         }
         $operation = $selection->state === 'scheduled' ? 'guild.war.start.v1' : 'guild.war.end.v1';

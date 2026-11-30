@@ -35,7 +35,7 @@ final readonly class GuildWarDeclarationOptions
     public function leaders(?User $user): Collection
     {
         if ($user === null || ! $user->hasVerifiedEmail() || $user->status !== PublicUserStatus::Active
-            || ! $this->configuration->enabled('management_enabled')) {
+            || ! $this->configuration->isWarDiplomacyEnabled()) {
             return new Collection;
         }
         $characters = $this->access->characters($user)->keyBy('external_character_id');
@@ -45,6 +45,11 @@ final readonly class GuildWarDeclarationOptions
         }
 
         return $guilds;
+    }
+
+    public function allowsDeclarations(): bool
+    {
+        return $this->configuration->allowsNewWars() && $this->configuration->isWarDiplomacyEnabled();
     }
 
     /**

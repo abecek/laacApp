@@ -1,7 +1,7 @@
 # 10.2.7.10 — Guild Wars Runtime & Bridge Integration
 
 Status: runtime artifacts are implemented; operator installation and live functional validation are required.
-Keep `GAME_GUILD_WARS_WRITES_ENABLED=false` until SQL, Lua, the native extension and death hook are installed.
+Keep `GUILDS_WARS_WARS_MODE=read` until SQL, Lua, the native extension and death hook are installed.
 
 ## Runtime scope
 

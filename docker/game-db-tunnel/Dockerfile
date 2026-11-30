@@ -10,6 +10,7 @@ RUN apk add --no-cache autossh openssh-client util-linux \
 COPY entrypoint.sh /usr/local/bin/laac-game-db-tunnel
 COPY healthcheck.sh /usr/local/bin/laac-game-db-tunnel-healthcheck
 COPY ssh-askpass.sh /usr/local/libexec/laac-ssh-askpass
+COPY duration.sh /usr/local/libexec/laac-duration.sh
 
 RUN chmod 0755 \
     /usr/local/bin/laac-game-db-tunnel \

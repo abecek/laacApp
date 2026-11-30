@@ -48,7 +48,7 @@ final readonly class GuildWarAuthority
     public function leader(User $user, int $guildId): GameGuild
     {
         $this->access->user($user);
-        if (! $this->configuration->enabled('wars_enabled') || ! $this->configuration->enabled('management_enabled')) {
+        if (! $this->configuration->isWarDiplomacyEnabled()) {
             throw new AuthorizationException;
         }
         $guild = GameGuild::query()->where($this->configuration->scope())->findOrFail($guildId);

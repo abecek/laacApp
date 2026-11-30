@@ -64,6 +64,9 @@ enum AdminUserActivityType: string
     case MediaAlbumAssetsRemoved = 'media_album.assets_removed';
     case GalleryAlbumUpdated = 'gallery.album_updated';
     case GallerySidebarUpdated = 'gallery.sidebar_updated';
+    case SettingsChanged = 'settings.changed';
+    case SettingsExported = 'settings.exported';
+    case SettingsCacheRefreshed = 'settings.cache_refreshed';
     case DownloadChanged = 'download.changed';
     case DownloadResourceDeleted = 'download_resource.deleted';
     case SeoPageCreated = 'seo_page.created';

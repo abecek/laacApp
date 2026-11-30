@@ -345,30 +345,23 @@ The saved configuration drives the placement preview and both desktop and mobile
 ### 10.5 — Public Image Gallery & Sidebar Preview (implemented)
 
 The public gallery shows published Media Albums and explicitly selected photos. Private gallery uploads use access
-checks on their image URLs. The localized catalog and optional **Gallery** panel are controlled by separate deployment
-flags. The panel shows one selected album below **Server** on desktop and below the main content on mobile. See the
+checks on their image URLs. Separate settings control the localized catalog and optional **Gallery** panel.
+The panel shows one selected album below **Server** on desktop and below the main content on mobile. See the
 [gallery workflow and configuration](content.md#public-gallery).
 
-### 10.6 — Database-backed Configuration & Admin Settings (planned)
+### 10.6 — Database-backed Configuration & Admin Settings (implemented)
 
-- Keep deployment configuration (`.env` through Laravel config files) as the fallback. A validated database override
-  takes precedence for explicitly supported non-secret settings. Absence of an override means inheritance, not a
-  false/empty value; offer a clear "use deployment default" action and display each setting's effective value/source.
-- Build an authorized admin settings page organized into functional tabs/sections, with descriptive labels, help
-  explaining purpose, units, defaults and consequences, appropriate field types and dependent-field visibility.
-- Register allowed settings and validation rules centrally; do not expose arbitrary Laravel configuration keys.
-  Secrets and bootstrap/infrastructure settings such as database credentials, encryption keys and connection setup
-  remain deployment-managed, not editable database overrides.
-- Cache effective settings, invalidate the relevant configuration cache on save, and provide an explicit admin
-  clear/refresh action with visible feedback. Never flush unrelated caches, sessions or queues. Define propagation
-  to long-running workers/schedulers and the difference from Laravel's deployment `config:cache`.
-- Apply validation, appropriate permissions and audited changes. Preserve frozen terms of existing auctions and
-  other in-flight operations rather than retroactively changing their contracts. Migrate feature settings through
-  shared accessors so existing code does not bypass the override layer.
-- [ ] Adopt a shared parser for existing LAAC duration settings, following the house billing convention in 10.2.10.
-  Accept explicit units such as 30d, 2h and 5m for production, development and testing. Preserve the original
-  implicit unit of each existing numeric setting, its bounds and any supported zero or disabled semantics.
-  Keep already calculated deadlines and in-flight terms stable. Document the supported units and test both formats.
+- Resolve runtime settings from database overrides, explicit deployment values and versioned LAAC defaults, in that order.
+  The admin page shows each setting's source and provides separate actions for deployment inheritance and LAAC defaults.
+- Group fields in collapsible feature sections with descriptions, dependencies and notices for critical changes.
+  Protect secret overrides and deployment drafts with an environment-specific encryption key. Apply deployment-only
+  drafts through a candidate environment file.
+- Validate and audit changes, confirm batches that include sensitive settings or deployment overrides, and support previewed CSV
+  imports and exports of raw database overrides. The same application services support both Filament and future console commands.
+- Refresh application settings and affected navigation on save or on demand. Requests, queue jobs and scheduler runs use the
+  current settings. Laravel's `config:cache` remains the deployment configuration cache. Existing frozen terms retain their values.
+- Use shared duration and size parsers for settings. Accept explicit units such as `30d`, `5m`, `5MiB` and `100MB`.
+  See [Application settings](settings.md) for deployment and recovery.
 
 ### 10.7 — Theme Design Tokens & Reusable UI (planned)
 

@@ -14,6 +14,7 @@ use App\Filament\Forms\Components\RichEditor\RichEditorResolver;
 use App\Models\AdminUser;
 use App\Models\Content\MediaAlbum;
 use App\Models\Content\MediaAsset;
+use App\Support\FileSize;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
@@ -123,7 +124,7 @@ final class EditContentImageAction
                 FileUpload::make('file')
                     ->label('Image file')
                     ->acceptedFileTypes($mediaConfig->acceptedMimeTypes())
-                    ->maxSize($mediaConfig->maxFileSizeKilobytes())
+                    ->maxSize($mediaConfig->maxUploadSizeKilobytes())
                     ->storeFiles(false)
                     ->required(! $canBrowse && blank($arguments['src'] ?? null))
                     ->live()
@@ -137,8 +138,8 @@ final class EditContentImageAction
                     })
                     ->helperText(sprintf(
                         'The upload becomes a reusable Media Library asset when you insert the image. '
-                        .'Allowed: JPEG, PNG, WebP. Maximum size: %s MB.',
-                        rtrim(rtrim(number_format($mediaConfig->maxFileSizeKilobytes() / 1_024, 1), '0'), '.'),
+                        .'Allowed: JPEG, PNG, WebP. Maximum size: %s.',
+                        FileSize::compact($mediaConfig->maxFileSizeBytes()),
                     )),
                 TextInput::make('display_name')
                     ->label('Library display name')

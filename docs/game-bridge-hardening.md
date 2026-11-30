@@ -24,13 +24,13 @@ No required native refresh is omitted or combined across acknowledged business o
 `enforce_external_bans` remains opt-in/false.
 
 LAAC uses shared-cache locks around short-window account/guild/admin checks. Redis must be shared between app
-workers. The configurable allowances per ten seconds are `GAME_GUILDS_ACCOUNT_BURST=3`,
-`GAME_GUILDS_GUILD_BURST=3` and independent `GAME_GUILDS_ADMIN_BURST=10`. Existing hourly limits still apply.
+workers. The configurable allowances per ten seconds are `GUILDS_WARS_ADVANCED_ACCOUNT_BURST=3`,
+`GUILDS_WARS_ADVANCED_GUILD_BURST=3` and independent `GUILDS_WARS_ADVANCED_ADMIN_BURST=10`. Existing hourly limits still apply.
 Cache failure is not a silent bypass. Invalid/unauthorized attempts can consume the account allowance.
 
 Unissued settings notices coalesce only for the latest pending settings author in that guild. They retain the
 first old values and latest new values; returning to the original state retires the notice. Different authors and
-issued envelopes are never rewritten. The complete business audit remains. `GAME_GUILDS_NOTIFICATION_BACKLOG=100`
+issued envelopes are never rewritten. The complete business audit remains. `GUILDS_WARS_ADVANCED_NOTIFICATION_BACKLOG=100`
 caps unissued notices per guild by retiring oldest excess notices with `backlog_limit`; it never removes business
 mutations, mail intents or already published commands. It is not a global queue capacity guarantee.
 

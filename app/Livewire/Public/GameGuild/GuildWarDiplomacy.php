@@ -80,6 +80,11 @@ final class GuildWarDiplomacy extends Component
      */
     public function openDeclaration(GuildWarDeclarationOptions $options): void
     {
+        if (! $options->allowsDeclarations()) {
+            $this->addError('war', __('Guild wars are set to read only.'));
+
+            return;
+        }
         $this->pendingWarAction = null;
         $this->resetValidation();
         $this->reset('enemySearch', 'enemyGuildId', 'actingGuildId', 'unilateral', 'notice');
@@ -266,7 +271,8 @@ final class GuildWarDiplomacy extends Component
 
         return view('livewire.public.game-guild.guild-war-diplomacy', [
             'agreements' => $agreements->query($this->guildId)->latest('id')->paginate(10, pageName: 'agreements'),
-            'leaders' => $leaders, 'statistics' => $agreements,
+            'leaders' => $leaders,
+            'allowsDeclarations' => $options->allowsDeclarations(), 'statistics' => $agreements,
             // Only a guild profile fixes the opponent. A picked target must not remove leader choices globally.
             'declarers' => $this->guildId === null ? $leaders : $leaders->where('id', '!=', $this->guildId),
             'opponent' => $opponent,

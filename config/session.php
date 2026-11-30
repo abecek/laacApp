@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Application\Settings\DurationEnvironment;
 use Illuminate\Support\Str;
 
 return [
@@ -34,13 +35,14 @@ return [
     |
     */
 
-    'lifetime' => (int) env(
-        'ACCOUNTS_PUBLIC_SESSION_LIFETIME_MINUTES',
-        env('SESSION_LIFETIME', 120),
+    'lifetime' => (int) DurationEnvironment::read(
+        'PLAYER_ACCOUNTS_REGISTRATION_LOGIN_SESSION_LIFETIME_TIME',
+        120,
+        'SESSION_LIFETIME_TIME',
     ),
 
     'expire_on_close' => env(
-        'ACCOUNTS_PUBLIC_SESSION_EXPIRE_ON_CLOSE',
+        'PLAYER_ACCOUNTS_REGISTRATION_LOGIN_SESSION_EXPIRE_ON_CLOSE',
         env('SESSION_EXPIRE_ON_CLOSE', false),
     ),
 

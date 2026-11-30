@@ -141,7 +141,7 @@ bin/composer check-platform-reqs
 
 Redis is the default local session, cache, and queue backend. Mail delivery is captured by Mailpit.
 
-Human challenges default to `disabled`. Set `HUMAN_CHALLENGE_PROVIDER=turnstile` and configure the Turnstile keys and
+Human challenges default to `disabled`. Set `INTEGRATIONS_TURNSTILE_PROVIDER=turnstile` and configure the Turnstile keys and
 hostname allowlist to enable active protection. The `captcha` option only renders development placeholders because a
 CAPTCHA adapter is not implemented yet. See [Human Challenge Providers](docs/human-challenge.md).
 
@@ -170,6 +170,11 @@ interactive WSL start, choose whether Windows should trust that CA. Skipping tru
 browser certificate warning in place; `bin/https trust` can change that decision later. Open https://laac.test after
 the containers are ready. The Windows hosts entry is intentionally left as the only manual host configuration.
 
+To enable encrypted settings overrides and deployment drafts, generate a separate key with
+`bin/artisan settings:key:generate` and set `SETTINGS_ENCRYPTION_KEY` in `.env`.
+Keep the same key for this environment and back it up securely. See [Application settings](docs/settings.md) and
+[CSV import and backup restore](docs/settings.md#save-import-and-export).
+
 Before generating or using a recovery key, let LAAC create and configure a deployment-specific 32-byte HMAC key:
 
 ```bash
@@ -186,7 +191,7 @@ or Microsoft Authenticator before the first admin login, then scan the enrollmen
 codes outside LAAC. The policy can be changed with `ADMIN_TWO_FACTOR_ENABLED` and `ADMIN_TWO_FACTOR_REQUIRED`; see
 [Admin Two-Factor Authentication](docs/admin.md#admin-two-factor-authentication).
 
-Public-user TOTP is controlled independently by `PUBLIC_TWO_FACTOR_ENABLED` and `PUBLIC_TWO_FACTOR_REQUIRED`. It uses
+Public-user TOTP is controlled independently by `PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_ENABLED` and `PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_REQUIRED`. It uses
 the same class of free authenticator applications but has separate portal enrollment, recovery codes, and Recovery
 Key-assisted delayed reset. It never reads or writes a game-engine `accounts.secret`; see
 [Public-user two-factor authentication](docs/auth-model.md#two-factor-authentication).

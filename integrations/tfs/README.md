@@ -129,9 +129,10 @@ After installation, check the advertised `guild.join.v2`, `guild.leave.v2`, `gui
 `guild.rank.change.v2`, `guild.leadership.v2`, `guild.dissolve.v2`, and optionally `guild.lifecycle.admin.v2`.
 The last requires `allow_admin_guild_ops=true` in bridge settings.
 
-In LAAC use `GAME_GUILDS_RUNTIME_ENABLED=true` (default) and clear cached configuration with `bin/clear`.
-Missing v2 capability rejects new intents; there is no silent SQL-only fallback.
-`false` explicitly selects legacy offline v1 for new requests. Old intents keep their original protocol.
+In **System Settings → Guilds & Wars → Guilds**, set **Guild write backend** to **TFS Bridge** (the default).
+For an environment value, use `GUILDS_WARS_ADVANCED_GUILD_WRITE_BACKEND=bridge` and refresh the configuration cache.
+New runtime intents require the v2 capability. **Legacy / offline** (`legacy`) selects v1 for new requests.
+Previously accepted intents keep their original protocol.
 See [runtime rules and recovery](../../docs/guild-runtime.md) and complete its live-client checks.
 
 All engine APIs, including DB/results, are wrapped in `engine.lua`. Customize that adapter for API differences.
@@ -306,11 +307,11 @@ Reload GlobalEvents/restart TFS. In LAAC, run app migrations and refresh `AdminP
 ```dotenv
 GAME_BRIDGE_ENABLED=true
 GAME_ACCOUNT_BANS_WRITE_MODE=bridge
-GAME_ACCOUNT_BANS_WRITES_ENABLED=true
+GAME_ACCOUNTS_CHARACTERS_BANS_MODE=read_write
 GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_ID=YOUR_EXISTING_TFS_STAFF_CHARACTER_ID
-GAME_CHARACTER_KICK_ENABLED=true
-GAME_CHARACTER_KICK_TTL_SECONDS=30
-GAME_CHARACTER_KICK_REQUESTS_PER_MINUTE=10
+GAME_ACCOUNTS_CHARACTERS_MODERATION_CHARACTER_KICK_ENABLED=true
+GAME_ACCOUNTS_CHARACTERS_ADVANCED_CHARACTER_KICK_TTL_TIME=30s
+GAME_ACCOUNTS_CHARACTERS_ADVANCED_CHARACTER_KICK_REQUESTS_PER_MINUTE=10
 ```
 
 The moderator value is a numeric **TFS player ID**, not the text placeholder above. Clear/rebuild configuration caches
@@ -319,7 +320,8 @@ operations and `character.kick.v1`; ping success alone is insufficient. Keep Lar
 publication. Queue workers are needed only for existing notification delivery, not for the source command bus.
 See [ban/runtime behavior and recovery](../../docs/bans.md#runtime-enforcement-and-administrative-kick).
 
-`GAME_ACCOUNT_BANS_WRITE_MODE=bridge` and `GAME_CHARACTER_KICK_ENABLED=true` are the LAAC runtime feature defaults.
+`GAME_ACCOUNT_BANS_WRITE_MODE=bridge` and `GAME_ACCOUNTS_CHARACTERS_MODERATION_CHARACTER_KICK_ENABLED=true`
+are the LAAC runtime feature defaults.
 The separate master transport switch, `GAME_BRIDGE_ENABLED`, still defaults to false until the operator installs
 the bridge and enables it. Existing `.env` and deployed Lua settings are not rewritten when templates are updated.
 

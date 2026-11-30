@@ -1,7 +1,7 @@
 @php
     /** @var bool $allowsAttachments */
     /** @var int $attachmentMaxFiles */
-    /** @var int $attachmentMaxFileSizeKilobytes */
+    /** @var int $attachmentMaxFileSizeBytes */
     /** @var array<string, string> $categoryOptions */
     /** @var bool $isAuthenticatedUser */
 @endphp
@@ -185,8 +185,9 @@
                     multiple
                 >
                 <p class="mt-2 text-xs text-stone-500">
-                    {{ __('Up to :count image files, :size KB each.', [
-                        'count' => $attachmentMaxFiles, 'size' => $attachmentMaxFileSizeKilobytes,
+                    {{ __('Up to :count image files, :size each.', [
+                        'count' => $attachmentMaxFiles,
+                        'size' => \App\Support\FileSize::compact($attachmentMaxFileSizeBytes),
                     ]) }}
                 </p>
                 <p class="mt-2 text-xs text-stone-400" wire:loading wire:target="attachmentFiles">

@@ -63,9 +63,9 @@ It does not enqueue a bridge command, execute a Lua handler or scan the command 
 only. A unique source timestamp/instance identity prevents repeated reads from creating duplicate samples.
 
 ```ini
-GAME_BRIDGE_METRICS_HISTORY_ENABLED=true
-GAME_BRIDGE_METRICS_HISTORY_SCHEDULE="* * * * *"
-GAME_BRIDGE_METRICS_HISTORY_RETENTION_DAYS=7
+INTEGRATIONS_GAME_BRIDGE_METRICS_ENABLED=true
+INTEGRATIONS_ADVANCED_BRIDGE_METRICS_SCHEDULE="* * * * *"
+INTEGRATIONS_GAME_BRIDGE_METRICS_RETENTION_TIME=7d
 ```
 
 Use `*/5 * * * *` to collect every five minutes. `GAME_BRIDGE_ENABLED` must also be enabled. Scheduler passes do not
@@ -85,7 +85,7 @@ Disabling collection stops new reads but leaves history and cleanup available.
 - `metrics_interval_seconds=60` in TFS `bridge-settings.lua` controls source report publication (1–3600 seconds).
 - `diagnostics.interval_seconds=300` in the supplied settings controls optional console summaries. Summaries are
   emitted only on publication passes, so a shorter logging interval cannot produce more logs than reports.
-- `GAME_BRIDGE_METRICS_HISTORY_SCHEDULE` controls when LAAC fetches the latest report.
+- `INTEGRATIONS_ADVANCED_BRIDGE_METRICS_SCHEDULE` controls when LAAC fetches the latest report.
 
 The report advertises its interval. Both the explicit status probe and history freshness checks allow three reporting
 intervals, with a minimum allowance of 180 seconds and a five-second future-clock tolerance. Heartbeat freshness is

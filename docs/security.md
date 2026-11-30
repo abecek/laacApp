@@ -69,7 +69,7 @@ overwritten in the same request.
 That model rests entirely on the freshness of addresses LAAC did not collect. On a long-running server they can be years
 old, and recycled addresses are routine, so a stranger who now controls one obtains the account with no second factor.
 The controls that bound the exposure are the link lifetime
-(`GAME_ACCOUNT_RECONSTRUCTION_TOKEN_TTL_HOURS`, 72 by default and worth lowering to 24 when the imported addresses are
+(`GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_RECOVERY_LINK_TTL_TIME`, 72 by default and worth lowering to 24 when the imported addresses are
 old), exactly one usable link per record, rate limiting per source address and per link digest, and a completion notice
 to the mailbox that is the only signal a real owner would receive. The residual risk is structural: an operator accepts
 it before enabling delivery, which is why delivery is disabled by default and import never contacts anybody.
@@ -117,7 +117,7 @@ not challenged. It must be treated as a temporary emergency/maintenance reductio
 `ADMIN_TWO_FACTOR_REQUIRED=true` forces every administrator, including superadmins, to enroll before reaching panel
 pages while the global provider is enabled.
 
-Public-user TOTP has separate `PUBLIC_TWO_FACTOR_ENABLED` and `PUBLIC_TWO_FACTOR_REQUIRED` controls and never maps to
+Public-user TOTP has separate `PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_ENABLED` and `PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_REQUIRED` controls and never maps to
 the game database. Password verification creates only a short-lived pending challenge; authentication is completed
 after a current, non-replayed TOTP or a single-use bcrypt-hashed recovery code. Session identity is rotated both when
 entering the second-factor boundary and after completing it. Enrollment and management secrets remain scoped to the
@@ -147,12 +147,12 @@ Every emailed or tokenized link follows the same rules:
 Current TTLs:
 
 ```dotenv
-ACCOUNTS_EMAIL_VERIFICATION_TOKEN_TTL_MINUTES=1440
-ACCOUNTS_EMAIL_CHANGE_TOKEN_TTL_MINUTES=60
-ACCOUNTS_PASSWORD_CHANGE_TOKEN_TTL_MINUTES=60
-ACCOUNTS_PASSWORD_RESET_TOKEN_TTL_MINUTES=60
-SUPPORT_TICKET_GUEST_THREAD_TOKEN_TTL_MINUTES=4320
-GAME_ACCOUNT_RECONSTRUCTION_TOKEN_TTL_HOURS=72
+PLAYER_ACCOUNTS_PHONE_EMAIL_EMAIL_VERIFICATION_LINK_TTL_TIME=1d
+PLAYER_ACCOUNTS_PHONE_EMAIL_EMAIL_CHANGE_LINK_TTL_TIME=1h
+PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_PASSWORD_CHANGE_LINK_TTL_TIME=1h
+PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_PASSWORD_RESET_LINK_TTL_TIME=1h
+SUPPORT_TICKETS_GUEST_LINK_TTL_TIME=3d
+GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_RECOVERY_LINK_TTL_TIME=3d
 ```
 
 A successful email change locks the request and user rows, rechecks address availability, rotates the remember token,
@@ -191,8 +191,8 @@ administrative account remains public while a GM/God character remains hidden.
 Profile GET requests use the named `public-character-profile` middleware limiter before the controller reads data.
 One source-IP fingerprint shares an allowance across character names, locale variants, and guest/authenticated
 requests. Missing or hidden characters returning 404 consume the same allowance. Exhaustion returns HTTP 429 with
-`Retry-After`; the allowance renews after 60 seconds. `GAME_CHARACTER_PROFILE_RATE_LIMIT_PER_MINUTE` defaults to 60
-and accepts 1–10000. Set `GAME_CHARACTER_PROFILE_RATE_LIMIT_ENABLED=false` to explicitly disable this limiter only.
+`Retry-After`; the allowance renews after 60 seconds. `GAME_WORLD_ADVANCED_PROFILE_REQUESTS_PER_MINUTE` defaults to 60
+and accepts 1–10000. Set `GAME_WORLD_PUBLIC_CHARACTER_INFO_PROFILE_RATE_LIMIT_ENABLED=false` to explicitly disable this limiter only.
 Profile throttling is independent from search throttling and does not replace upstream DDoS protection.
 
 Highscore category input selects only profile-declared, operator-enabled keys. Skill keys are bound values, not SQL
@@ -213,8 +213,8 @@ Anti-bot verification uses a provider-neutral boundary: form code supplies a tok
 UI), `captcha` (reserved, renders inactive placeholders only), and `turnstile`.
 
 The Turnstile adapter validates Cloudflare's result, action, and hostname **server-side** against
-`TURNSTILE_ALLOWED_HOSTNAMES`, with explicit connect/read timeouts. Protected purposes are configured through
-`HUMAN_CHALLENGE_PROTECTED_PURPOSES` and currently cover admin login, public login, registration, password reset,
+`INTEGRATIONS_TURNSTILE_ALLOWED_HOSTNAMES`, with explicit connect/read timeouts. Protected purposes are configured through
+`INTEGRATIONS_TURNSTILE_PROTECTED_FORMS` and currently cover admin login, public login, registration, password reset,
 verification resend, email change, recovery-key email change, and guest support create/reply.
 
 Provider secrets are environment-only. Challenge tokens and secrets must never appear in logs.
@@ -289,8 +289,10 @@ prevent header injection.
 `.env` is git-ignored; only `.env.example` is tracked. `.docker/local-tls/`, `storage/*.key`, and `auth.json` are
 ignored. The local development CA and leaf certificate are local-only and must never be copied to a server.
 
-Credentials, SMTP and database passwords, and API keys stay in environment variables. They must not move into the app
-database or the admin UI when the Configuration context lands.
+System Settings encrypts database overrides and deployment drafts for fields marked as secrets. Deployment credentials,
+such as database passwords, take effect from deployment configuration after the operator applies the candidate file.
+Keep `SETTINGS_ENCRYPTION_KEY` in `.env` and back it up separately from the database.
+See [Application settings](settings.md#encrypted-settings-key) for permissions and recovery.
 
 ## Logging and Audit
 
@@ -300,7 +302,8 @@ by an explicit allowlist plus a forbidden-substring check. See [Logging](logging
 
 Note the asymmetry: `admin_user_activity_events` hashes IP and user agent, while public `user_login_events` stores
 `ip_address` and `user_agent` in plaintext because the account holder is shown their own login history. Public login
-history is retention-limited to `ACCOUNTS_PUBLIC_LOGIN_HISTORY_RETENTION_DAYS=30`.
+history is pruned after 30 days by default. Change `PLAYER_ACCOUNTS_ADVANCED_LOGIN_HISTORY_RETENTION_TIME`
+to select a different retention period.
 
 ## Production Hardening Status and Backlog
 
@@ -383,7 +386,7 @@ TRUSTED_PROXIES=
 TRUSTED_PROXY_HEADERS=x-forwarded
 CSP_MODE=report-only
 CSP_REPORTING_ENABLED=true
-SECURITY_OPERATIONS_LOG_RETENTION_DAYS=14
+SECURITY_OPERATIONS_LOG_RETENTION_TIME=14d
 ACCOUNTS_RECOVERY_KEY_LOOKUP_CURRENT_KEY_ID=production-v1
 ACCOUNTS_RECOVERY_KEY_LOOKUP_KEYS="production-v1:base64:<deployment-generated secret>"
 ```
@@ -396,7 +399,7 @@ ACCOUNTS_RECOVERY_KEY_LOOKUP_KEYS="production-v1:base64:<deployment-generated se
 - baseline response security headers verified on the final HTTPS response;
 - CSP owned by the application only, deployment origins minimized, reports monitored, and enforcement deferred until
   the complete browser checklist is clean;
-- `HUMAN_CHALLENGE_PROVIDER=turnstile` with real keys and a correct hostname allowlist;
+- `INTEGRATIONS_TURNSTILE_PROVIDER=turnstile` with real keys and a correct hostname allowlist;
 - `TURNSTILE_TESTING_ENABLED=false`;
 - external rotation configured for remaining `single` logs, application daily retention verified for
   `security-operations-*.log`, and all security records protected from unauthorized access;

@@ -19,7 +19,7 @@ game-account provisioning.
   engine-neutral `user_game_account_links` association.
 - Registration refuses a nickname or address owned by a pre-existing engine account still awaiting reconstruction, so
   an unrelated visitor cannot permanently block a legacy player from recovering their account.
-- With `GAME_ACCOUNT_BLOCK_UNVERIFIED_LOGIN=true`, a capable driver reserves the external account with an unusable
+- With `GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_BLOCK_UNVERIFIED_LOGIN=true`, a capable driver reserves the external account with an unusable
   provisional credential and the link remains `pending_email_verification`.
 - Nickname and email uniqueness are validated before account creation.
 - Registration submits are rate limited by backend code.
@@ -81,10 +81,10 @@ parsed safely and leaves unparseable legacy values as `NULL`.
 Global fallback rules apply without any per-country setup:
 
 ```dotenv
-ACCOUNTS_PHONE_MINIMUM_NATIONAL_DIGITS=4
-ACCOUNTS_PHONE_MAXIMUM_NATIONAL_DIGITS=14
-ACCOUNTS_PHONE_MAXIMUM_TOTAL_DIGITS=15
-ACCOUNTS_PHONE_USE_NUMBERING_PLAN_METADATA=true
+PLAYER_ACCOUNTS_ADVANCED_PHONE_MIN_NATIONAL_DIGITS=4
+PLAYER_ACCOUNTS_ADVANCED_PHONE_MAX_NATIONAL_DIGITS=14
+PLAYER_ACCOUNTS_ADVANCED_PHONE_MAX_TOTAL_DIGITS=15
+PLAYER_ACCOUNTS_PHONE_EMAIL_PHONE_NUMBERING_PLAN_METADATA_ENABLED=true
 ```
 
 The total digit limit includes the international calling code and defaults to the E.164 maximum of 15 digits. When
@@ -108,7 +108,7 @@ Prefix overrides are deployment configuration and are not currently editable thr
 separate from country selection so future database-managed settings can expose the same policy without changing the
 validation contract.
 
-Human-challenge rendering follows `HUMAN_CHALLENGE_PROVIDER`. `disabled` shows nothing, `turnstile` provides an active
+Human-challenge rendering follows `INTEGRATIONS_TURNSTILE_PROVIDER`. `disabled` shows nothing, `turnstile` provides an active
 widget with mandatory server verification, and `captcha` shows an explicitly inactive placeholder because CAPTCHA is
 not implemented yet. See `docs/human-challenge.md`.
 

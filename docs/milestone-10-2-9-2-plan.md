@@ -1,7 +1,7 @@
 # 10.2.9.2 — Runtime Guild Creation
 
 Make guild creation available to online and offline founders when the configured TFS profile supports the
-guild creation capability and `GAME_GUILDS_RUNTIME_ENABLED=true`. Keep the existing offline creation flow in
+guild creation capability and `GUILDS_WARS_ADVANCED_GUILD_WRITE_BACKEND=bridge`. Keep the existing offline creation flow in
 legacy mode. See the [current creation flow](guilds.md) and [guild runtime integration](guild-runtime.md).
 
 ## Implementation

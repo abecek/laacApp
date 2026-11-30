@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Application\Settings\SizeEnvironment;
+
 $applicationEnvironment = (string) env('APP_ENV', 'production');
 
 return [
@@ -27,7 +29,7 @@ return [
     'reporting' => [
         'enabled' => env('CSP_REPORTING_ENABLED', true),
         'endpoint_path' => '/__laac/csp-report',
-        'max_request_bytes' => (int) env('CSP_REPORT_MAX_REQUEST_BYTES', 16_384),
+        'max_request_bytes' => SizeEnvironment::read('DEPLOYMENT_REQUEST_SECURITY_CSP_REPORT_MAX_SIZE'),
         'rate_limit_per_minute' => (int) env('CSP_REPORT_RATE_LIMIT_PER_MINUTE', 60),
     ],
 

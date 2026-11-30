@@ -30,7 +30,7 @@ final readonly class CharacterImageConfiguration
         $width = $kind === 'avatar' ? $avatarSize : $this->number('background_width', 4096);
         $height = $kind === 'avatar' ? $avatarSize : $this->number('background_height', 4096);
 
-        return new ImageUploadPolicy($this->number($kind.'_max_kb', 10_240) * 1024, $width, $height,
+        return new ImageUploadPolicy($this->number($kind.'_max_bytes', 10_485_760), $width, $height,
             $width * $height, array_values(array_intersect_key($supported, array_flip($formats))),
             $kind === 'avatar' ? $avatarSize : 1, $kind === 'avatar' ? $avatarSize : 1);
     }

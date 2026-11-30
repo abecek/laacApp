@@ -8,7 +8,7 @@ infrastructure adapter. Public controllers use the application resolver instead 
 The active theme defaults to `main` and is configured through:
 
 ```dotenv
-PUBLIC_THEME=main
+PORTAL_CONTENT_APPEARANCE_PUBLIC_THEME=main
 ```
 
 The main theme currently contains the shared public layout and pages for:
@@ -65,7 +65,7 @@ Future themes may live beside `main`, for example:
 resources/views/themes/dark/
 ```
 
-If `PUBLIC_THEME=dark` and `themes.dark.pages.home` does not exist, the resolver uses
+If `PORTAL_CONTENT_APPEARANCE_PUBLIC_THEME=dark` and `themes.dark.pages.home` does not exist, the resolver uses
 `themes.main.pages.home`. Child themes can therefore override only selected views.
 
 ## Deferred Work

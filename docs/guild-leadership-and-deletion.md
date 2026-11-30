@@ -51,7 +51,7 @@ An authorized administrator may select any eligible current member and must prov
 ## Delayed dissolution
 
 The current leader can request dissolution even with members. Confirmation shows the member count and consequences,
-requires current password/TOTP and schedules execution after `GAME_GUILDS_DELETION_DELAY_HOURS` (default **24**, 1–8760).
+requires current password/TOTP and schedules execution after `GUILDS_WARS_LIFECYCLE_NOTICES_DISSOLUTION_DELAY_TIME` (default **24**, 1–8760).
 The separately permission-controlled admin action also requires a reason and uses the same delay and war safeguards.
 
 An active source war blocks scheduling and execution, including normal admin intervention. If a war starts during the
@@ -109,11 +109,11 @@ the identical birth timestamp cannot be distinguished by this legacy schema; coo
 ## Scheduling, evidence and recovery
 
 ```dotenv
-GAME_GUILDS_LIFECYCLE_ENABLED=true
-GAME_GUILDS_DELETION_DELAY_HOURS=24
+GUILDS_WARS_LIFECYCLE_NOTICES_AUTOMATION_ENABLED=true
+GUILDS_WARS_LIFECYCLE_NOTICES_DISSOLUTION_DELAY_TIME=1d
 ```
 
-`GAME_GUILDS_LIFECYCLE_ENABLED` controls new lifecycle requests and processing. The minute scheduler runs a fair bounded
+`GUILDS_WARS_LIFECYCLE_NOTICES_AUTOMATION_ENABLED` controls new lifecycle requests and processing. The minute scheduler runs a fair bounded
 scan (up to 100 current guilds and 100 due intents per pass); large catalogs may take several passes. Public guild/war
 visibility flags do not stop automatic source checks. Keep the bridge and Laravel scheduler running; no queue worker
 is needed. Run a manual pass with:

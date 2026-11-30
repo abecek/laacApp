@@ -5,7 +5,7 @@ Activity notices and post-ban read-side recovery are described in
 
 ## Requirements and scope
 
-`GAME_GUILDS_RUNTIME_ENABLED=true` (default) enables runtime guild creation and selects v2 commands for admission,
+**TFS Bridge** under **System → System Settings → Guilds & Wars → Guilds → Guild write backend** (the default) enables runtime guild creation and selects v2 commands for admission,
 Leave/Kick, promotion/demotion, leadership transfer, automatic permanent-ban succession, administrator intervention
 and final dissolution.
 Install the matching native `Game.refreshGuild(id)` extension and the complete SQL/Lua set from the

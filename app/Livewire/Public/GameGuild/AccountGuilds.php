@@ -77,7 +77,7 @@ final class AccountGuilds extends Component
         } catch (GameBridgeException|GuildActionRejectedException $exception) {
             throw ValidationException::withMessages(['request' => __($exception->getMessage())]);
         }
-        $this->statusMessage = __(config('game-guilds.runtime_enabled')
+        $this->statusMessage = __(config('game-guilds.write_backend') === 'bridge'
             ? 'Guild admission requested. Waiting for game confirmation.'
             : 'Guild admission requested. Keep the character logged out until confirmation.');
     }

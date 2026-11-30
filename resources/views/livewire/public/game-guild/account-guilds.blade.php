@@ -81,7 +81,7 @@
         <h3 class="text-sm font-semibold text-stone-200">{{ __('Recruitment requests') }}</h3>
         <p class="text-sm text-amber-200">
             {{ config('game-bridge.enabled')
-                ? (config('game-guilds.runtime_enabled')
+                ? (config('game-guilds.write_backend') === 'bridge'
                     ? __('Admission completes after game confirmation. Online characters do not need to log out.')
                     : __('The joining character must be logged out. Admission completes after game confirmation.'))
                 : __('Game bridge is disabled.') }}

@@ -24,13 +24,40 @@ final readonly class GuildConfiguration
 
     public function enabled(string $feature = 'enabled'): bool
     {
+        if (in_array($feature, ['creation_enabled', 'management_enabled', 'lifecycle_enabled'], true)
+            && ! $this->allowsNewWrites()) {
+            return false;
+        }
+
         return filter_var($this->configuration->get('game-guilds.'.$feature, false), FILTER_VALIDATE_BOOL);
+    }
+
+    public function allowsNewWrites(): bool
+    {
+        return $this->configuration->get('game-guilds.mode') === 'read_write';
+    }
+
+    /** War diplomacy keeps its own access mode and the established management policy. */
+    public function isWarDiplomacyEnabled(): bool
+    {
+        return $this->enabled('wars_enabled')
+            && filter_var($this->configuration->get('game-guilds.management_enabled', false), FILTER_VALIDATE_BOOL);
+    }
+
+    public function allowsNewWars(): bool
+    {
+        return $this->configuration->get('game-guilds.wars_mode') === 'read_write';
+    }
+
+    public function usesRuntime(): bool
+    {
+        return $this->configuration->get('game-guilds.write_backend') === 'bridge';
     }
 
     /** Select one explicit protocol; missing v2 capabilities never silently downgrade an online operation. */
     public function bridgeOperation(string $legacyOperation): string
     {
-        return $this->enabled('runtime_enabled') && str_ends_with($legacyOperation, '.v1')
+        return $this->usesRuntime() && str_ends_with($legacyOperation, '.v1')
             ? substr($legacyOperation, 0, -3).'.v2' : $legacyOperation;
     }
 

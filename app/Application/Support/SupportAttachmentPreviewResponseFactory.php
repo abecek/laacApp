@@ -102,7 +102,7 @@ class SupportAttachmentPreviewResponseFactory
 
     private function isTooLargeForPreview(mixed $disk, string $path, SupportTicketAttachment $attachment): bool
     {
-        $maxPreviewBytes = $this->supportConfig->attachmentPreviewMaxFileSizeKilobytes() * 1024;
+        $maxPreviewBytes = $this->supportConfig->attachmentPreviewMaxFileSizeBytes();
         $storedSize = (int) $attachment->size_bytes;
 
         if ($storedSize > $maxPreviewBytes) {

@@ -93,9 +93,9 @@ Configuration:
 
 ```dotenv
 CSP_REPORTING_ENABLED=true
-CSP_REPORT_MAX_REQUEST_BYTES=16384
+CSP_REPORT_MAX_REQUEST_SIZE=16KiB
 CSP_REPORT_RATE_LIMIT_PER_MINUTE=60
-SECURITY_OPERATIONS_LOG_RETENTION_DAYS=14
+SECURITY_OPERATIONS_LOG_RETENTION_TIME=14d
 ```
 
 Verify the endpoint manually with:
@@ -120,7 +120,7 @@ LAAC rotates the security operations channel daily and retains 14 files by defau
 values from 1 to 3650 days. Files left by an earlier `single`-driver deployment are not removed automatically.
 Production still owns log access control, backup policy, capacity monitoring, and any stricter platform-level rotation.
 
-The application rejects bodies above `CSP_REPORT_MAX_REQUEST_BYTES`, but a public edge should reject them before PHP.
+The application rejects bodies above `CSP_REPORT_MAX_REQUEST_SIZE`, but a public edge should reject them before PHP.
 The supplied Nginx configuration applies `client_max_body_size 16k` only to `/__laac/csp-report`; the rest of LAAC keeps
 its upload limit. If the application limit changes, update the edge limit deliberately and verify both boundaries.
 

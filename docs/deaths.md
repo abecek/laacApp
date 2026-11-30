@@ -53,10 +53,10 @@ Settings in config/game-deaths.php:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `GAME_DEATHS_SYNC_ENABLED` | `true` | Schedule only when the selected driver supports death snapshots |
-| `GAME_DEATHS_SYNC_SCHEDULE` | `*/5 * * * *` | Cron expression for the Laravel scheduler |
-| `GAME_DEATHS_SNAPSHOT_LIMIT` | `1000` | Source global window, 1–10000; apply on the next sync |
-| `GAME_DEATHS_PROFILE_LIMIT` | `8` | Public profile display limit, 1–20 |
+| `GAME_WORLD_ADVANCED_DEATHS_SYNC_ENABLED` | `true` | Schedule only when the selected driver supports death snapshots |
+| `GAME_WORLD_ADVANCED_DEATHS_SYNC_SCHEDULE` | `*/5 * * * *` | Cron expression for the Laravel scheduler |
+| `GAME_WORLD_ADVANCED_DEATHS_SNAPSHOT_LIMIT` | `1000` | Source global window, 1–10000; apply on the next sync |
+| `GAME_WORLD_PUBLIC_CHARACTER_INFO_PROFILE_DEATHS_LIMIT` | `8` | Public profile display limit, 1–20 |
 
 The reader derives global and per-victim ranks in one source statement. It does not assume a reliable
 timestamp cursor. The union has a safety ceiling of 250000 rows; exceeding it fails closed instead of

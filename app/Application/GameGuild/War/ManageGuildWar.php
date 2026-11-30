@@ -62,6 +62,9 @@ final readonly class ManageGuildWar
         int $frags,
         string $mode = 'consensual',
     ): GuildWarAgreement {
+        if (! $this->configuration->allowsNewWars()) {
+            throw new GuildActionRejectedException('Guild wars are set to read only.');
+        }
         $leader = $this->authority->leader($user, $guildId);
         $this->limiter->management($user);
         $terms = $this->rules->terms($days, $frags);
@@ -92,6 +95,9 @@ final readonly class ManageGuildWar
      */
     public function act(User $user, int $agreementId, int $guildId, string $action): void
     {
+        if ($action === 'accept' && ! $this->configuration->allowsNewWars()) {
+            throw new GuildActionRejectedException('Guild wars are set to read only.');
+        }
         $guild = $this->authority->leader($user, $guildId);
         $this->limiter->management($user);
         $this->database->connection('app')->transaction(

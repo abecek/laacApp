@@ -130,9 +130,9 @@ The query uses the existing character column allowlist and `TfsCharacterRowMappe
 No game writes, explicit table locks, or additional database privileges are required. Schema inspection checks
 `players_online.player_id` as well as the existing account/player requirements.
 
-`GAME_ONLINE_MAXIMUM_CHARACTERS` defaults to 5000 (validated range 1–100000). The source read requests at most that
-limit plus one and fails closed on overflow. Memory use is proportional to this cap, so operators should choose a
-realistic online-player ceiling for their PHP memory budget. Snapshot rows are buffered only for the current reader
+`GAME_WORLD_ADVANCED_MAXIMUM_ONLINE_CHARACTERS` defaults to 50,000 (valid range 1–100,000). The source reads up to
+that limit plus one and rejects a snapshot that exceeds it. Memory use grows with the cap, so choose an online-player
+limit that fits the PHP memory budget. Snapshot rows are buffered only for the current reader
 instance and released after its terminal batch; a new run captures again.
 
 Nekiro declares `deaths.read.snapshot` for `player_deaths`. Its reader ranks the global and per-victim windows

@@ -348,7 +348,7 @@ class SupportTicketResourceTest extends TestCase
     public function test_support_attachment_preview_rejects_spoofed_and_too_large_files(): void
     {
         Storage::fake('local');
-        config()->set('support.attachments.preview_max_file_size_kb', 128);
+        config()->set('support.attachments.preview_max_file_bytes', 131_072);
         $this->seed(AdminRoleSeeder::class);
 
         $adminUser = $this->superAdmin();

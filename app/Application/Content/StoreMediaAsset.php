@@ -6,6 +6,7 @@ namespace App\Application\Content;
 
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Admin\RecordAdminUserActivity;
+use App\Application\Media\Rules\MaxUploadSize;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Models\AdminUser;
@@ -156,7 +157,7 @@ final readonly class StoreMediaAsset
             'upload' => [
                 'required',
                 'file',
-                'max:'.$this->configuration->maxFileSizeKilobytes(),
+                new MaxUploadSize($this->configuration->maxFileSizeBytes()),
                 'mimetypes:'.implode(',', $this->configuration->acceptedMimeTypes()),
             ],
             'display_name' => ['nullable', 'string', 'max:255'],

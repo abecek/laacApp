@@ -123,7 +123,7 @@ Even a successful round-trip test confirms one diagnostic exchange, not permanen
   it through [`GameBridgeStatusSection::probe()`](../app/Filament/Pages/Sections/GameBridgeStatusSection.php).
   Ordinary page rendering does not refresh the source heartbeat or run this probe automatically.
 - **LAAC timing configuration:** [`config/game-bridge.php`](../config/game-bridge.php) maps
-  `GAME_BRIDGE_STALE_AFTER_SECONDS` to `stale_after_seconds`; the consumers above enforce its effective bounds.
+  `GAME_BRIDGE_STALE_AFTER_TIME` to `stale_after_seconds`; the consumers above enforce its effective bounds.
   The TFS GlobalEvent interval controls publication frequency, as explained in the configuration table below.
 
 ## Command lifetime: how long an unexecuted instruction remains valid
@@ -174,9 +174,9 @@ LAAC settings belong in `.env` and are read through `config/game-bridge.php`:
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `GAME_BRIDGE_ENABLED` | `false` | Enables LAAC bridge publishing/reconciliation after the source integration is installed. |
-| `GAME_BRIDGE_STALE_AFTER_SECONDS` | `15` | Maximum accepted heartbeat age; effective range 5–300 seconds. It does not control how often Lua sends a heartbeat. |
-| `GAME_BRIDGE_COMMAND_TTL_SECONDS` | `120` | Lifetime for new ban and guild mutation commands; effective range 30–600 seconds. Admission can have a shorter consent deadline. |
-| `GAME_CHARACTER_KICK_TTL_SECONDS` | `30` | Separate lifetime for an administrative kick; effective range 10–60 seconds. |
+| `GAME_BRIDGE_STALE_AFTER_TIME` | `15s` | Maximum accepted heartbeat age; effective range 5–300 seconds. It does not control how often Lua sends a heartbeat. |
+| `GAME_BRIDGE_COMMAND_TTL_TIME` | `120s` | Lifetime for new ban and guild mutation commands; effective range 30–600 seconds. Admission can have a shorter consent deadline. |
+| `GAME_ACCOUNTS_CHARACTERS_ADVANCED_CHARACTER_KICK_TTL_TIME` | `30s` | Separate lifetime for an administrative kick; effective range 10–60 seconds. |
 
 Some commands have their own lifetime: the diagnostic ping uses 30 seconds, and an issued guild activity notice
 uses 300 seconds. Unissued guild activity notices older than one hour are retired instead of flooding returning
@@ -189,7 +189,7 @@ Other intervals belong to different processes:
 | TFS `data/globalevents/globalevents.xml`, bridge `interval` | `2000` milliseconds | Starts a bridge pass, normally updating the heartbeat and processing bounded queued work. |
 | TFS `data/laac-bridge/bridge-settings.lua`, `metrics_interval_seconds` | `60` seconds | Publishes workload measurements; independent of heartbeat and command execution. |
 | TFS `data/laac-bridge/bridge-settings.lua`, `diagnostics.interval_seconds` | `300` seconds in supplied settings | Optional console-summary cadence, evaluated on publication passes. |
-| LAAC scheduler, `GAME_BRIDGE_METRICS_HISTORY_SCHEDULE` | Every minute | Copies the latest source report into deduplicated local history, without enqueuing a Lua command. |
+| LAAC scheduler, `INTEGRATIONS_ADVANCED_BRIDGE_METRICS_SCHEDULE` | Every minute | Copies the latest source report into deduplicated local history, without enqueuing a Lua command. |
 | LAAC scheduler, `game:bridge:reconcile` | Every 10 seconds | Retries delivery/collects results and finalizes unfinished local operations, at most 100 per pass. |
 
 These are scheduling intervals, not guaranteed response times. Database locks, other TFS work, queue backlog and

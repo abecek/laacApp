@@ -50,13 +50,14 @@ final readonly class GuildLifecycleIntents
         if (! $this->configuration->enabled('lifecycle_enabled')) {
             throw new GuildActionRejectedException('Guild lifecycle operations are disabled.');
         }
+        $operation = $intent->mode === 'admin' ? 'guild.lifecycle.admin.v1'
+            : ($intent->action === 'dissolve' ? 'guild.dissolve.v1' : 'guild.leadership.v1');
+        $protocol = $this->configuration->bridgeOperation($operation);
         if ($intent->mode !== 'system') {
-            $operation = $intent->mode === 'admin' ? 'guild.lifecycle.admin.v1'
-                : ($intent->action === 'dissolve' ? 'guild.dissolve.v1' : 'guild.leadership.v1');
-            $this->bridge->requireOperation($this->configuration->bridgeOperation($operation));
+            $this->bridge->requireOperation($protocol);
         }
 
-        return $this->database->connection('app')->transaction(function () use ($guild, $intent) {
+        return $this->database->connection('app')->transaction(function () use ($guild, $intent, $protocol) {
             $current = GameGuild::query()->where($this->configuration->scope())
                 ->lockForUpdate()->findOrFail($guild->id);
             if ($intent->eventKey !== null) {
@@ -72,7 +73,7 @@ final readonly class GuildLifecycleIntents
                 'active_guild_id' => $current->id, 'action' => $intent->action, 'mode' => $intent->mode,
                 'expected_owner' => $current->leader_id, 'target_id' => $intent->targetId,
                 'user_id' => $intent->userId, 'admin_id' => $intent->adminId, 'reason' => $intent->reason,
-                'event_key' => $intent->eventKey, 'evidence' => $intent->evidence,
+                'event_key' => $intent->eventKey, 'evidence' => [...$intent->evidence, 'protocol' => $protocol],
                 'due_at' => $intent->action === 'dissolve'
                     ? now()->addHours($this->configuration->number('deletion_delay_hours', 1, 8760)) : now()]);
             $this->audit($current, $operation, 'requested');

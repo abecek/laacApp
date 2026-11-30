@@ -139,7 +139,7 @@ query variants are noindex. There is no world URL segment, world selector, or pu
 
 Successful online syncs record the public count in `game_online_samples` in the same app transaction as publication.
 Samples contain only the count, observation time, and sync scope; they are pruned after 30 days on successful sync.
-Failed runs, dry runs, and demo data do not add samples. Set `GAME_ONLINE_CHART_ENABLED=true` to show the last
+Failed runs, dry runs, and demo data do not add samples. Set `GAME_WORLD_ONLINE_PLAYERS_HIGHSCORES_DEATHS_ONLINE_CHART_ENABLED=true` to show the last
 24 hours above the online list. The chart reads only local history and averages successful counts in UTC
 15-minute buckets. Missing buckets remain blank and an observed zero is marked at the baseline. The display flag
 defaults to false and does not stop collection. Older snapshots are not backfilled.
@@ -171,8 +171,8 @@ group IDs still control public character eligibility. An account ban is not the 
 a LAAC portal ban. Account roles are not synchronized. Account bans use the independent `account_bans` snapshot
 and optional profile indicator; LAAC-origin and verified linked external bans own a guarded portal block. Private
 owner-facing details remain separate from public profile data. See [Game Account Bans](bans.md).
-Outfit and equipment slots are independently gated by `GAME_CHARACTER_SHOW_OUTFIT` and
-`GAME_CHARACTER_SHOW_EQUIPMENT`. Both default to false. Enabled sections without data show an unavailable message.
+Outfit and equipment slots are independently gated by `GAME_WORLD_PUBLIC_CHARACTER_INFO_SHOW_OUTFITS` and
+`GAME_WORLD_PUBLIC_CHARACTER_INFO_SHOW_EQUIPMENT`. Both default to false. Enabled sections without data show an unavailable message.
 Enabling them does not start synchronization; there is no outfit, equipment or house data provider yet.
 For this profile, the package resolves numeric `players.vocation` values through the deployment-owned private
 `vocations.xml`. The read model retains the source key, a public name, and the transitive `fromvoc` root used as the
@@ -218,14 +218,14 @@ checks the source schema and completes a manual snapshot.
 Death scheduling is enabled by default for profiles declaring the death reader. See [Death History](deaths.md).
 
 ```dotenv
-GAME_CHARACTER_BULK_SYNC_ENABLED=false
-GAME_CHARACTER_BULK_SYNC_SCHEDULE="0 * * * *"
-GAME_CHARACTER_DELTA_SYNC_ENABLED=false
-GAME_CHARACTER_DELTA_SYNC_SCHEDULE="*/5 * * * *"
-GAME_ONLINE_SYNC_ENABLED=false
-GAME_ONLINE_SYNC_SCHEDULE="* * * * *"
-GAME_DEATHS_SYNC_ENABLED=true
-GAME_DEATHS_SYNC_SCHEDULE="*/5 * * * *"
+GAME_WORLD_ADVANCED_CHARACTER_FULL_SYNC_ENABLED=false
+GAME_WORLD_ADVANCED_CHARACTER_FULL_SYNC_SCHEDULE="0 * * * *"
+GAME_WORLD_ADVANCED_CHARACTER_DELTA_SYNC_ENABLED=false
+GAME_WORLD_ADVANCED_CHARACTER_DELTA_SYNC_SCHEDULE="*/5 * * * *"
+GAME_WORLD_ADVANCED_ONLINE_SYNC_ENABLED=false
+GAME_WORLD_ADVANCED_ONLINE_SYNC_SCHEDULE="* * * * *"
+GAME_WORLD_ADVANCED_DEATHS_SYNC_ENABLED=true
+GAME_WORLD_ADVANCED_DEATHS_SYNC_SCHEDULE="*/5 * * * *"
 ```
 
 Manual diagnostics and synchronization entry points are:

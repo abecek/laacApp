@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Application\Settings\DurationEnvironment;
+
 return [
-    'provider' => env('HUMAN_CHALLENGE_PROVIDER', 'disabled'),
+    'provider' => env('INTEGRATIONS_TURNSTILE_PROVIDER', 'disabled'),
 
     'protected_purposes' => array_values(array_filter(array_map(
         'trim',
         explode(',', (string) env(
-            'HUMAN_CHALLENGE_PROTECTED_PURPOSES',
+            'INTEGRATIONS_TURNSTILE_PROTECTED_FORMS',
             implode(',', [
                 'admin-login',
                 'login',
@@ -30,14 +32,14 @@ return [
             'TURNSTILE_SITEVERIFY_URL',
             'https://challenges.cloudflare.com/turnstile/v0/siteverify',
         ),
-        'site_key' => env('TURNSTILE_SITE_KEY', ''),
-        'secret_key' => env('TURNSTILE_SECRET_KEY', ''),
+        'site_key' => env('INTEGRATIONS_TURNSTILE_SITE_KEY', ''),
+        'secret_key' => env('INTEGRATIONS_TURNSTILE_SECRET_KEY', ''),
         'allowed_hostnames' => array_values(array_filter(array_map(
             'trim',
-            explode(',', (string) env('TURNSTILE_ALLOWED_HOSTNAMES', 'laac.test')),
+            explode(',', (string) env('INTEGRATIONS_TURNSTILE_ALLOWED_HOSTNAMES', 'laac.test')),
         ))),
-        'connect_timeout_seconds' => env('TURNSTILE_CONNECT_TIMEOUT_SECONDS', 2),
-        'timeout_seconds' => env('TURNSTILE_TIMEOUT_SECONDS', 5),
+        'connect_timeout_seconds' => DurationEnvironment::read('INTEGRATIONS_TURNSTILE_CONNECT_TIMEOUT_TIME', 2),
+        'timeout_seconds' => DurationEnvironment::read('INTEGRATIONS_TURNSTILE_TIMEOUT_TIME', 5),
         'language_fallback' => 'en',
         'language_map' => [
             'en' => 'en',

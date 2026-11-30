@@ -34,8 +34,8 @@ TRUSTED_HOSTS_INCLUDE_SUBDOMAINS=false
 TRUSTED_PROXY_HEADERS=x-forwarded
 CSP_MODE=report-only
 CSP_REPORTING_ENABLED=true
-CSP_REPORT_MAX_REQUEST_BYTES=16384
-SECURITY_OPERATIONS_LOG_RETENTION_DAYS=14
+CSP_REPORT_MAX_REQUEST_SIZE=16KiB
+SECURITY_OPERATIONS_LOG_RETENTION_TIME=14d
 TURNSTILE_TESTING_ENABLED=false
 ```
 
@@ -239,10 +239,10 @@ Use a production-equivalent staging profile with HTTPS, persistent sessions, sha
 correct recovery-key lookup secrets, continuously running Laravel Scheduler, and synchronized system time. Set:
 
 ```dotenv
-PUBLIC_TWO_FACTOR_ENABLED=true
-PUBLIC_TWO_FACTOR_REQUIRED=false
-PUBLIC_TWO_FACTOR_RESET_DELAY_MINUTES=15
-PUBLIC_TWO_FACTOR_RESET_SCHEDULE="* * * * *"
+PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_ENABLED=true
+PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_REQUIRED=false
+PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_RESET_DELAY_TIME=15m
+PLAYER_ACCOUNTS_ADVANCED_TWO_FACTOR_RESET_SCHEDULE="* * * * *"
 ```
 
 1. Enroll a public user with Google Authenticator, then repeat with Microsoft Authenticator or another free compatible
@@ -251,7 +251,7 @@ PUBLIC_TWO_FACTOR_RESET_SCHEDULE="* * * * *"
 3. Confirm a TOTP cannot be replayed and each displayed recovery code works once.
 4. Regenerate TOTP recovery codes and confirm every previous code is invalid; disable optional TOTP after password plus
    current-factor proof and confirm other public sessions are revoked without ending a concurrent admin session.
-5. Set `PUBLIC_TWO_FACTOR_REQUIRED=true`; confirm an unenrolled user can reach setup but no protected account or support
+5. Set `PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_REQUIRED=true`; confirm an unenrolled user can reach setup but no protected account or support
    page, and confirm enrollment removes that gate.
 6. Lose the authenticator intentionally, submit the account Recovery Key (`RK1-...`), and confirm the current TOTP
    remains active throughout the 15-minute delay.

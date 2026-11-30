@@ -80,15 +80,21 @@ final class PublicTwoFactorConfiguration
         }
 
         if ($this->issuer() === '' || mb_strlen($this->issuer()) > 80) {
-            throw new InvalidArgumentException('PUBLIC_TWO_FACTOR_ISSUER must contain between 1 and 80 characters.');
+            throw new InvalidArgumentException(
+                'PLAYER_ACCOUNTS_PASSWORDS_RECOVERY_2FA_TWO_FACTOR_ISSUER must contain between 1 and 80 characters.',
+            );
         }
 
         if (! in_array($this->recoveryCodeCount(), range(6, 20), true)) {
-            throw new InvalidArgumentException('PUBLIC_TWO_FACTOR_RECOVERY_CODE_COUNT must be between 6 and 20.');
+            throw new InvalidArgumentException(
+                'PLAYER_ACCOUNTS_ADVANCED_TWO_FACTOR_RECOVERY_CODE_COUNT must be between 6 and 20.',
+            );
         }
 
         if (! in_array($this->codeWindow(), range(0, 2), true)) {
-            throw new InvalidArgumentException('PUBLIC_TWO_FACTOR_CODE_WINDOW must be between 0 and 2.');
+            throw new InvalidArgumentException(
+                'PLAYER_ACCOUNTS_ADVANCED_TWO_FACTOR_TOTP_STEP_TOLERANCE must be between 0 and 2.',
+            );
         }
 
         if (! in_array($this->challengeTtlMinutes(), range(1, 30), true)) {
@@ -96,11 +102,15 @@ final class PublicTwoFactorConfiguration
         }
 
         if (! in_array($this->challengeAttempts(), range(1, 20), true)) {
-            throw new InvalidArgumentException('PUBLIC_TWO_FACTOR_CHALLENGE_ATTEMPTS must be between 1 and 20.');
+            throw new InvalidArgumentException(
+                'PLAYER_ACCOUNTS_ADVANCED_TWO_FACTOR_CHALLENGE_ATTEMPTS must be between 1 and 20.',
+            );
         }
 
         if (! in_array($this->resetAttempts(), range(1, 20), true)) {
-            throw new InvalidArgumentException('PUBLIC_TWO_FACTOR_RESET_ATTEMPTS must be between 1 and 20.');
+            throw new InvalidArgumentException(
+                'PLAYER_ACCOUNTS_ADVANCED_TWO_FACTOR_RESET_REQUEST_LIMIT must be between 1 and 20.',
+            );
         }
 
         if (! in_array($this->resetDecaySeconds(), range(60, 86400), true)) {
@@ -112,7 +122,9 @@ final class PublicTwoFactorConfiguration
         }
 
         if ($this->resetSchedule() === '' || mb_strlen($this->resetSchedule()) > 100) {
-            throw new InvalidArgumentException('PUBLIC_TWO_FACTOR_RESET_SCHEDULE must contain a cron expression.');
+            throw new InvalidArgumentException(
+                'PLAYER_ACCOUNTS_ADVANCED_TWO_FACTOR_RESET_SCHEDULE must contain a cron expression.',
+            );
         }
 
         if (! in_array($this->resetBatchSize(), range(1, 1000), true)) {

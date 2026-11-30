@@ -35,10 +35,10 @@ class TfsBridgeAdapterBoundaryTest extends TestCase
     #[DataProvider('guildOperations')]
     public function test_runtime_version_selection_is_explicit_and_keeps_legacy_support(string $operation): void
     {
-        config()->set('game-guilds.runtime_enabled', true);
+        config()->set('game-guilds.write_backend', 'bridge');
         $configuration = app(GuildConfiguration::class);
         $this->assertSame($operation.'.v2', $configuration->bridgeOperation($operation.'.v1'));
-        config()->set('game-guilds.runtime_enabled', false);
+        config()->set('game-guilds.write_backend', 'legacy');
         $this->assertSame($operation.'.v1', $configuration->bridgeOperation($operation.'.v1'));
     }
 

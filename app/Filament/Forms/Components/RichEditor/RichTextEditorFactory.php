@@ -31,7 +31,7 @@ final class RichTextEditorFactory
             $imageTools[] = EditContentImageAction::NAME;
         }
 
-        return RichEditor::make($statePath)
+        return MediaRichEditor::make($statePath)
             ->key("content-body-editor-{$locale}")
             ->label('Body')
             ->extraInputAttributes(['class' => 'laac-content-rich-editor-input'])
@@ -41,7 +41,7 @@ final class RichTextEditorFactory
             ->fileAttachmentsDirectory($mediaConfig->directory())
             ->fileAttachmentsVisibility('public')
             ->fileAttachmentsAcceptedFileTypes($mediaConfig->acceptedMimeTypes())
-            ->fileAttachmentsMaxSize($mediaConfig->maxFileSizeKilobytes())
+            ->fileAttachmentsMaxSize($mediaConfig->maxUploadSizeKilobytes())
             ->getFileAttachmentUrlUsing(
                 fn (mixed $file): ?string => is_string($file)
                     ? app(MediaAssetUrlGenerator::class)->forIdentifier($file)

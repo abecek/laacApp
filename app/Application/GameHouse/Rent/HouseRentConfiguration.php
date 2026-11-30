@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Application\GameHouse\Rent;
 
 use App\Application\GameHouse\HouseConfiguration;
+use App\Support\Duration;
 use Illuminate\Contracts\Config\Repository;
 use InvalidArgumentException;
 
+/** @SuppressWarnings("PHPMD.StaticAccess") */
 final readonly class HouseRentConfiguration
 {
     public function __construct(
@@ -38,21 +40,21 @@ final readonly class HouseRentConfiguration
     /** Resolve positive durations with a minimum of one scheduler tick. */
     public function getSeconds(string $key): int
     {
-        $value = $this->config->get('game-houses.rent.'.$key);
-        if (! is_string($value) || ! preg_match('/^([1-9][0-9]{0,5})([mhd])$/D', $value, $matches)) {
-            throw new InvalidArgumentException('Invalid house duration: '.$key);
-        }
+        return self::durationSeconds($this->config->get('game-houses.rent.'.$key));
+    }
 
-        $seconds = (int) $matches[1] * match ($matches[2]) {
-            'm' => 60,
-            'h' => 3600,
-            'd' => 86400,
-        };
-        if ($seconds > 315360000) {
-            throw new InvalidArgumentException('House duration exceeds ten years: '.$key);
-        }
+    /** @throws InvalidArgumentException If the duration is outside the house billing range. */
+    public static function durationSeconds(mixed $value): int
+    {
+        return Duration::inUnit($value, 's', 60, 315_360_000, requireUnit: true);
+    }
 
-        return $seconds;
+    /** @throws InvalidArgumentException If the duration is outside the house billing range. */
+    public static function normalizeDuration(mixed $value): string
+    {
+        self::durationSeconds($value);
+
+        return str_replace([' ', "\t"], '', strtolower(trim((string) $value)));
     }
 
     /** @return array<string, int> */

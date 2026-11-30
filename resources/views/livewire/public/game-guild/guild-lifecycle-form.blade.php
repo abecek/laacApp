@@ -42,7 +42,7 @@
             </h3>
             @if ($action === 'transfer')
                 <p class="text-sm text-amber-200">
-                    {{ (config('game-guilds.runtime_enabled')
+                    {{ (config('game-guilds.write_backend') === 'bridge'
                     ? __('The selected vice-leader becomes leader. You become a vice-leader. Neither character needs to log out.')
                     : __('The selected vice-leader becomes leader. You become a vice-leader. Both characters must be offline.')) }}
                 </p>

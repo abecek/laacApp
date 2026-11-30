@@ -89,7 +89,7 @@ class GameAccountBansTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         config()->set([
             'game-driver.driver' => 'fake-bans', 'game-driver.profile' => 'fake-v1',
-            'game-account-bans.sync_enabled' => true, 'game-account-bans.writes_enabled' => true,
+            'game-account-bans.sync_enabled' => true, 'game-account-bans.access_mode' => 'read_write',
             'game-account-bans.moderator_character_id' => 99,
             'game-account-bans.public_badge' => false,
         ]);
@@ -203,7 +203,7 @@ class GameAccountBansTest extends TestCase
 
     public function test_external_bans_are_respected_and_removal_restores_the_previous_status(): void
     {
-        config()->set('game-account-bans.writes_enabled', false);
+        config()->set('game-account-bans.access_mode', 'read');
         $this->driver->bans['42'] = new GameBanRecord('42', 'External', now()->timestamp, 0, '99', 'Game Moderator');
         $this->sync();
         $this->assertSame(PublicUserStatus::Banned, $this->user->refresh()->status);
@@ -911,14 +911,14 @@ class GameAccountBansTest extends TestCase
 
     public function test_disabled_writes_and_missing_link_are_rejected_before_source_changes(): void
     {
-        config()->set('game-account-bans.writes_enabled', false);
+        config()->set('game-account-bans.access_mode', 'read');
         try {
             $this->impose();
             $this->fail('Writes must respect the disabled configuration flag.');
         } catch (GameBanConflictException) {
             $this->assertSame(0, $this->driver->writes);
         }
-        config()->set('game-account-bans.writes_enabled', true);
+        config()->set('game-account-bans.access_mode', 'read_write');
         $this->user->gameAccountLinks()->delete();
         $this->expectException(GameBanConflictException::class);
         $this->impose();

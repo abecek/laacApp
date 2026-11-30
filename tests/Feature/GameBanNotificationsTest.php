@@ -52,7 +52,7 @@ class GameBanNotificationsTest extends TestCase
         $this->seed(AdminRoleSeeder::class);
         config()->set([
             'game-driver.driver' => 'fake-bans', 'game-driver.profile' => 'fake-v1',
-            'game-account-bans.sync_enabled' => true, 'game-account-bans.writes_enabled' => true,
+            'game-account-bans.sync_enabled' => true, 'game-account-bans.access_mode' => 'read_write',
             'game-account-bans.moderator_character_id' => 99,
         ]);
         $this->driver = new FakeGameBanDriver;
@@ -223,14 +223,14 @@ class GameBanNotificationsTest extends TestCase
 
     public function test_rejected_and_uncertain_writes_do_not_notify_before_confirmation(): void
     {
-        config()->set('game-account-bans.writes_enabled', false);
+        config()->set('game-account-bans.access_mode', 'read');
         try {
             $this->manage(GameBanAction::Impose, 0);
             $this->fail('Expected write rejection.');
         } catch (GameBanConflictException) {
             $this->assertDatabaseCount('game_ban_notification_outbox', 0);
         }
-        config()->set('game-account-bans.writes_enabled', true);
+        config()->set('game-account-bans.access_mode', 'read_write');
         $this->driver->loseConfirmation = true;
         try {
             $this->manage(GameBanAction::Impose, 0);

@@ -12,9 +12,9 @@ final readonly class ContentMediaConfiguration
     /** @var list<string> */
     private const array SAFE_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-    private const int MIN_MAX_FILE_SIZE_KB = 1;
+    private const int MIN_MAX_FILE_SIZE_BYTES = 1_024;
 
-    private const int MAX_MAX_FILE_SIZE_KB = 10_240;
+    private const int MAX_MAX_FILE_SIZE_BYTES = 10_485_760;
 
     private const int MIN_IMAGE_DIMENSION = 1;
 
@@ -71,14 +71,20 @@ final readonly class ContentMediaConfiguration
         return $types !== [] ? $types : self::SAFE_IMAGE_MIME_TYPES;
     }
 
-    public function maxFileSizeKilobytes(): int
+    public function maxFileSizeBytes(): int
     {
         return $this->normalizedInteger(
-            'content.media.max_file_size_kb',
-            5_120,
-            self::MIN_MAX_FILE_SIZE_KB,
-            self::MAX_MAX_FILE_SIZE_KB,
+            'content.media.max_file_bytes',
+            5_242_880,
+            self::MIN_MAX_FILE_SIZE_BYTES,
+            self::MAX_MAX_FILE_SIZE_BYTES,
         );
+    }
+
+    /** Filament's upload hints accept whole KiB. The server validates against the exact byte limit. */
+    public function maxUploadSizeKilobytes(): int
+    {
+        return intdiv($this->maxFileSizeBytes() + 1_023, 1_024);
     }
 
     public function maxWidth(): int

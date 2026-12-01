@@ -40,7 +40,7 @@ class PublicLocalizationTest extends TestCase
 
         $this->get('/news')
             ->assertOk()
-            ->assertSee('<html lang="en">', false)
+            ->assertSee('<html lang="en"', false)
             ->assertSee('href="https://laac.test/news"', false)
             ->assertSee('rel="canonical" href="https://laac.test/news"', false)
             ->assertSee('hreflang="pl" href="https://laac.test/pl/news"', false)
@@ -55,7 +55,7 @@ class PublicLocalizationTest extends TestCase
         $this->get('/pl/news')
             ->assertOk()
             ->assertCookie('laac_locale', 'pl')
-            ->assertSee('<html lang="pl">', false)
+            ->assertSee('<html lang="pl"', false)
             ->assertSee('Aktualności')
             ->assertSee('href="https://laac.test/pl/changelog"', false)
             ->assertSee('action="https://laac.test/language/en"', false)
@@ -69,7 +69,7 @@ class PublicLocalizationTest extends TestCase
         $this->get('/br/server-rules')
             ->assertOk()
             ->assertCookie('laac_locale', 'br')
-            ->assertSee('<html lang="pt-BR">', false)
+            ->assertSee('<html lang="pt-BR"', false)
             ->assertSee('Regras do servidor')
             ->assertSee('href="https://laac.test/br/news"', false);
     }
@@ -117,12 +117,12 @@ class PublicLocalizationTest extends TestCase
         $this->withCookie('laac_locale', 'br')
             ->get('/login')
             ->assertOk()
-            ->assertSee('<html lang="en">', false);
+            ->assertSee('<html lang="en"', false);
 
         $this->withCookie('laac_locale', 'br')
             ->get('/br/login')
             ->assertOk()
-            ->assertSee('<html lang="pt-BR">', false);
+            ->assertSee('<html lang="pt-BR"', false);
     }
 
     public function test_locale_switch_persists_choice_and_rejects_unsafe_or_mismatched_targets(): void
@@ -264,7 +264,7 @@ class PublicLocalizationTest extends TestCase
 
         $this->get('/news')
             ->assertOk()
-            ->assertSee('<html lang="pl">', false);
+            ->assertSee('<html lang="pl"', false);
 
         $this->get('/pl/news')
             ->assertMovedPermanently()
@@ -272,7 +272,7 @@ class PublicLocalizationTest extends TestCase
 
         $this->get('/en/news')
             ->assertOk()
-            ->assertSee('<html lang="en">', false);
+            ->assertSee('<html lang="en"', false);
     }
 
     public function test_default_and_fallback_locales_must_be_enabled(): void

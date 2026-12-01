@@ -20,11 +20,11 @@
 
 @if ($isProtected && $provider === \App\Domain\Security\HumanChallengeProvider::Captcha)
     <div @class([
-        'rounded border border-dashed border-stone-700 bg-stone-950/60 p-4 text-sm text-stone-400' => ! $admin,
+        'rounded border border-dashed border-laac-border bg-laac-canvas/60 p-4 text-sm text-laac-muted' => ! $admin,
         'laac-admin-human-challenge-placeholder' => $admin,
     ])>
         <h2 @class([
-            'font-semibold text-stone-200' => ! $admin,
+            'font-semibold text-laac-strong' => ! $admin,
             'laac-admin-human-challenge-placeholder-heading' => $admin,
         ])>
             CAPTCHA Placeholder
@@ -60,7 +60,7 @@
         ></div>
         <p
             @class([
-                'text-xs text-red-300' => ! $admin,
+                'text-xs text-laac-danger-marker' => ! $admin,
                 'laac-admin-human-challenge-error' => $admin,
             ])
             x-cloak
@@ -78,7 +78,7 @@
         @if (isset($errors))
             @error('humanChallengeToken')
                 <span @class([
-                    'block text-xs text-red-300' => ! $admin,
+                    'block text-xs text-laac-danger-marker' => ! $admin,
                     'laac-admin-human-challenge-error' => $admin,
                 ])>
                     {{ $message }}

@@ -1023,7 +1023,7 @@ class GuildWarDiplomacyTest extends TestCase
             Livewire::test(GuildWarDiplomacy::class, ['guildId' => $guildId])
                 ->assertSeeInOrder(['data-war-actions="aggressor"', 'Withdraw',
                     'data-war-actions="defender"', 'Accept', 'Reject'], false)
-                ->assertSee('bg-red-950/40', false)->assertSee('Aggressor')->assertSee('Defender');
+                ->assertSee('laac-war-side--aggressor', false)->assertSee('Aggressor')->assertSee('Defender');
         }
     }
 

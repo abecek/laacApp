@@ -10,17 +10,17 @@
     <nav
         role="navigation"
         aria-label="{{ __('Pagination navigation') }}"
-        class="flex flex-col gap-3 border-t border-stone-800 pt-4 sm:flex-row sm:items-center sm:justify-between"
+        class="flex flex-col gap-3 border-t border-laac-border-soft pt-4 sm:flex-row sm:items-center sm:justify-between"
     >
-        @include('themes.main.pagination.summary')
+        @include(public_theme_view('pagination.summary'))
 
         <div class="flex flex-wrap items-center gap-2">
             @if ($paginator->onFirstPage())
-                <span aria-disabled="true" aria-label="{{ $previousLabel }}" class="inline-flex h-9 items-center rounded border border-stone-800 px-3 text-sm font-medium text-stone-600">
+                <span aria-disabled="true" aria-label="{{ $previousLabel }}" class="laac-pagination-control">
                     {{ $previousLabel }}
                 </span>
             @else
-                <a href="{{ $paginator->previousPageUrl() }}" rel="prev" class="inline-flex h-9 items-center rounded border border-stone-700 px-3 text-sm font-medium text-stone-200 transition hover:border-amber-400 hover:text-amber-300">
+                <a href="{{ $paginator->previousPageUrl() }}" rel="prev" class="laac-pagination-control">
                     {{ $previousLabel }}
                 </a>
             @endif
@@ -28,7 +28,7 @@
             <div class="hidden items-center gap-1 sm:flex">
                 @foreach ($elements as $element)
                     @if (is_string($element))
-                        <span aria-disabled="true" class="inline-flex h-9 min-w-9 items-center justify-center rounded border border-stone-800 px-2 text-sm text-stone-500">
+                        <span aria-disabled="true" class="laac-pagination-control">
                             {{ $element }}
                         </span>
                     @endif
@@ -36,11 +36,11 @@
                     @if (is_array($element))
                         @foreach ($element as $page => $url)
                             @if ($page === $paginator->currentPage())
-                                <span aria-current="page" class="inline-flex h-9 min-w-9 items-center justify-center rounded border border-amber-400 bg-amber-400 px-2 text-sm font-semibold text-stone-950">
+                                <span aria-current="page" class="laac-pagination-control">
                                     {{ $page }}
                                 </span>
                             @else
-                                <a href="{{ $url }}" class="inline-flex h-9 min-w-9 items-center justify-center rounded border border-stone-700 px-2 text-sm font-medium text-stone-300 transition hover:border-amber-400 hover:text-amber-300" aria-label="{{ __('Go to page :page', ['page' => $page]) }}">
+                                <a href="{{ $url }}" class="laac-pagination-control" aria-label="{{ __('Go to page :page', ['page' => $page]) }}">
                                     {{ $page }}
                                 </a>
                             @endif
@@ -50,11 +50,11 @@
             </div>
 
             @if ($paginator->hasMorePages())
-                <a href="{{ $paginator->nextPageUrl() }}" rel="next" class="inline-flex h-9 items-center rounded border border-stone-700 px-3 text-sm font-medium text-stone-200 transition hover:border-amber-400 hover:text-amber-300">
+                <a href="{{ $paginator->nextPageUrl() }}" rel="next" class="laac-pagination-control">
                     {{ $nextLabel }}
                 </a>
             @else
-                <span aria-disabled="true" aria-label="{{ $nextLabel }}" class="inline-flex h-9 items-center rounded border border-stone-800 px-3 text-sm font-medium text-stone-600">
+                <span aria-disabled="true" aria-label="{{ $nextLabel }}" class="laac-pagination-control">
                     {{ $nextLabel }}
                 </span>
             @endif

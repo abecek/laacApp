@@ -7,18 +7,18 @@
 @endphp
 
 <section class="space-y-6">
-    @include('themes.main.partials.content.section-header', [
+    @include(public_theme_view('partials.content.section-header'), [
         'eyebrow' => 'Account Access',
         'title' => 'Reset Password',
         'description' => 'Choose a new password after opening the reset link from your email.',
     ])
 
     @if (($isReset ?? false) === true)
-        <div class="rounded border border-emerald-700 bg-emerald-950/40 p-4 text-sm text-emerald-100">
+        <div class="laac-feedback laac-state-success p-4 text-sm">
             Your password has been reset. You can now log in with the new password.
         </div>
     @elseif ($errorMessage !== null)
-        <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+        <div class="laac-feedback laac-state-danger p-4 text-sm">
             {{ $errorMessage }}
         </div>
     @else
@@ -27,24 +27,22 @@
 
             <div class="grid gap-4 md:grid-cols-2">
                 <label class="block text-sm">
-                    <span class="font-semibold text-stone-200">New Password</span>
+                    <span class="laac-field-label">New Password</span>
                     <input
-                        class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                            outline-none transition focus:border-amber-300"
+                        class="laac-field mt-2 w-full"
                         type="password"
                         name="password"
                         autocomplete="new-password"
                     >
                     @error('password')
-                        <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                        <span class="laac-field-error mt-2">{{ $message }}</span>
                     @enderror
                 </label>
 
                 <label class="block text-sm">
-                    <span class="font-semibold text-stone-200">Repeat New Password</span>
+                    <span class="laac-field-label">Repeat New Password</span>
                     <input
-                        class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                            outline-none transition focus:border-amber-300"
+                        class="laac-field mt-2 w-full"
                         type="password"
                         name="password_confirmation"
                         autocomplete="new-password"
@@ -53,8 +51,7 @@
             </div>
 
             <button
-                class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
-                    transition hover:bg-amber-300"
+                class="laac-button"
                 type="submit"
             >
                 Reset Password

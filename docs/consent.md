@@ -104,6 +104,7 @@ contains identifiers and locales, never agreement HTML.
 
 Agreement translations participate in the central Media Library usage catalog. The library can add future content
 domains through the same usage-source contract, and refuses deletion while any registered source references an asset.
-It is an administrative asset inventory, not a public gallery. Long-term auditing of modal views without acceptance,
+The Media Library manages assets and usage. [Public Gallery](content.md#public-gallery) applies a separate
+publication workflow to selected album photos. Long-term auditing of modal views without acceptance,
 admin acceptance-history browsing, account restriction policy after refusal, and game-database synchronization remain
 deferred.

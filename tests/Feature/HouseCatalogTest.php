@@ -133,8 +133,7 @@ class HouseCatalogTest extends TestCase
         $listing = url('/houses?sort=size_desc&page=2');
         $this->withHeader('referer', $listing)->get('/houses/'.$house->id)
             ->assertOk()->assertSee('data-public-back-link', false)->assertSee($listing)
-            ->assertSee('data-public-back-link class="text-sm font-medium text-amber-300 transition '
-                .'hover:text-amber-200"', false)
+            ->assertSee('data-public-back-link class="laac-link', false)
             ->assertSee('Harbour View')->assertSee('40 sqm')->assertSee('(12.5 gold/sqm)');
 
         $preview = $this->blade(
@@ -247,7 +246,7 @@ class HouseCatalogTest extends TestCase
         $this->assertSame(2.0, $xpath->evaluate('count(//*[@data-house-listing-toolbar]//'.$liveSelects.')'));
         $this->assertSame(0.0, $xpath->evaluate('count(//form//'.$liveSelects.')'));
         $this->assertSame(6.0, $xpath->evaluate('count(//table/thead/tr/th)'));
-        $this->assertSame(1.0, $xpath->evaluate('count(//table/tbody/tr[contains(@class,"even:bg-stone-800/40")])'));
+        $this->assertSame(1.0, $xpath->evaluate('count(//table/tbody/tr[contains(@class,"even:bg-laac-raised/40")])'));
         $this->assertSame(0.0, $xpath->evaluate('count(//table/thead/tr/th[normalize-space(.)="Type"])'));
         $this->assertSame(1.0, $xpath->evaluate('count(//form//select[@*[name()="wire:model"]="typeDraft"])'));
         $this->assertSame(1.0, $xpath->evaluate(
@@ -374,7 +373,7 @@ class HouseCatalogTest extends TestCase
         $this->artisan('game:sync:houses')->assertSuccessful();
 
         Livewire::test(HouseCatalog::class)->set('perPage', 1)
-            ->assertSee('border-amber-400 bg-amber-400', false)
+            ->assertSee('aria-current="page" class="laac-pagination-control"', false)
             ->assertSee('#house-results', false)
             ->assertDontSee('bg-white', false)
             ->assertSee('First house')->assertDontSee('Second house')

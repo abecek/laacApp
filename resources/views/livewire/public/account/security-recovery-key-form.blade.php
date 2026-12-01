@@ -1,8 +1,8 @@
 <div class="space-y-4">
     <dl class="space-y-3 text-sm">
         <div class="flex justify-between gap-4">
-            <dt class="text-stone-400">Status</dt>
-            <dd class="text-right text-stone-100">
+            <dt class="text-laac-muted">Status</dt>
+            <dd class="text-right text-laac-text">
                 @if ($pendingRecoveryKeyChange !== null)
                     Change pending
                 @elseif ($hasActiveRecoveryKey)
@@ -13,21 +13,21 @@
             </dd>
         </div>
         <div class="flex justify-between gap-4">
-            <dt class="text-stone-400">Generated at</dt>
-            <dd class="text-right text-stone-100">
+            <dt class="text-laac-muted">Generated at</dt>
+            <dd class="text-right text-laac-text">
                 {{ $recoveryKeyGeneratedAt?->format('Y-m-d H:i:s T') ?? 'Not available' }}
             </dd>
         </div>
         @if ($pendingRecoveryKeyChange !== null)
             <div class="flex justify-between gap-4">
-                <dt class="text-stone-400">Requested at</dt>
-                <dd class="text-right text-stone-100">
+                <dt class="text-laac-muted">Requested at</dt>
+                <dd class="text-right text-laac-text">
                     {{ $pendingRecoveryKeyChange->requested_at->format('Y-m-d H:i:s T') }}
                 </dd>
             </div>
             <div class="flex justify-between gap-4">
-                <dt class="text-stone-400">New recovery key</dt>
-                <dd class="text-right text-stone-100">
+                <dt class="text-laac-muted">New recovery key</dt>
+                <dd class="text-right text-laac-text">
                     Will be generated at {{ $pendingRecoveryKeyChange->activates_at->format('Y-m-d H:i:s T') }}
                 </dd>
             </div>
@@ -35,26 +35,26 @@
     </dl>
 
     @if ($statusMessage !== null)
-        <div class="rounded border border-emerald-700 bg-emerald-950/40 p-3 text-sm text-emerald-200">
+        <div class="laac-feedback laac-state-success p-3 text-sm">
             {{ $statusMessage }}
         </div>
     @endif
 
     @if ($errorMessage !== null)
-        <div class="rounded border border-red-700 bg-red-950/40 p-3 text-sm text-red-200">
+        <div class="laac-feedback laac-state-danger p-3 text-sm">
             {{ $errorMessage }}
         </div>
     @endif
 
     @error('recoveryKey')
-        <div class="rounded border border-red-700 bg-red-950/40 p-3 text-sm text-red-200">
+        <div class="laac-feedback laac-state-danger p-3 text-sm">
             {{ $message }}
         </div>
     @enderror
 
     @if ($generatedRecoveryKey !== null)
         <div
-            class="rounded border border-amber-400 bg-amber-950/40 p-4"
+            class="rounded border border-laac-accent-strong bg-laac-accent-surface/40 p-4"
             x-data="{
                 copied: false,
                 hideCountdown: 10,
@@ -76,17 +76,17 @@
             }"
             x-init="startHideCountdown()"
         >
-            <h3 class="text-sm font-semibold uppercase tracking-wide text-amber-200">Store This Recovery Key Now</h3>
-            <p class="mt-2 text-sm text-stone-200">
+            <h3 class="laac-section-label text-laac-accent-text">Store This Recovery Key Now</h3>
+            <p class="mt-2 text-sm text-laac-strong">
                 This is the only time this recovery key will be shown. Store it offline before leaving this page.
             </p>
-            <div class="mt-4 rounded border border-stone-700 bg-stone-950 p-4 font-mono text-lg text-amber-100">
+            <div class="laac-panel laac-panel--inset mt-4 font-mono text-lg text-laac-accent-heading">
                 {{ $generatedRecoveryKey }}
             </div>
             <div class="mt-4 flex flex-wrap gap-3">
                 <button
-                    class="rounded border border-amber-300 px-3 py-2 text-sm font-semibold text-amber-200
-                        hover:bg-amber-300 hover:text-stone-950"
+                    class="rounded border border-laac-accent px-3 py-2 text-sm font-semibold text-laac-accent-text
+                        hover:bg-laac-accent hover:text-laac-on-accent"
                     type="button"
                     x-on:click="
                         navigator.clipboard.writeText(@js($generatedRecoveryKey));
@@ -96,9 +96,9 @@
                     x-text="copied ? 'Copied' : 'Copy'"
                 ></button>
                 <button
-                    class="rounded border border-stone-600 px-3 py-2 text-sm text-stone-200 hover:border-amber-300
-                        hover:text-amber-300 disabled:cursor-not-allowed disabled:opacity-60
-                        disabled:hover:border-stone-600 disabled:hover:text-stone-200"
+                    class="rounded border border-laac-border-strong px-3 py-2 text-sm text-laac-strong hover:border-laac-accent
+                        hover:text-laac-accent disabled:cursor-not-allowed disabled:opacity-60
+                        disabled:hover:border-laac-border-strong disabled:hover:text-laac-strong"
                     type="button"
                     x-bind:disabled="! hideAvailable"
                     wire:click="hideGeneratedKey"
@@ -112,8 +112,8 @@
 
     @if (! $hasActiveRecoveryKey)
         <button
-            class="rounded border border-amber-300 px-4 py-2 text-sm font-semibold text-amber-200 hover:bg-amber-300
-                hover:text-stone-950"
+            class="rounded border border-laac-accent px-4 py-2 text-sm font-semibold text-laac-accent-text hover:bg-laac-accent
+                hover:text-laac-on-accent"
             type="button"
             wire:click="confirmInitialGeneration"
             wire:loading.attr="disabled"
@@ -121,19 +121,19 @@
             Generate recovery key
         </button>
     @elseif ($pendingRecoveryKeyChange !== null)
-        <div class="rounded border border-amber-700 bg-stone-950/60 p-4 text-sm text-stone-200">
-            <p class="font-semibold text-amber-200">Recovery key change pending</p>
+        <div class="rounded border border-laac-accent-border-muted bg-laac-canvas/60 p-4 text-sm text-laac-strong">
+            <p class="font-semibold text-laac-accent-text">Recovery key change pending</p>
             <p class="mt-2">
                 New recovery key will be generated at
                 {{ $pendingRecoveryKeyChange->activates_at->format('Y-m-d H:i:s T') }}.
             </p>
-            <p class="mt-2 text-stone-400">
+            <p class="mt-2 text-laac-muted">
                 Your current recovery key remains active until then. You cannot cancel this process yourself.
             </p>
             @if ($openCancellationSupportTicket !== null)
                 <a
-                    class="mt-4 inline-block rounded border border-amber-300 px-3 py-2 text-sm text-amber-200
-                        hover:bg-amber-300 hover:text-stone-950"
+                    class="mt-4 inline-block rounded border border-laac-accent px-3 py-2 text-sm text-laac-accent-text
+                        hover:bg-laac-accent hover:text-laac-on-accent"
                     href="{{ public_route('account.support.show', $openCancellationSupportTicket) }}"
                 >
                     View existing security ticket
@@ -148,8 +148,8 @@
                 >
                     @csrf
                     <button
-                        class="rounded border border-red-400 px-3 py-2 text-sm text-red-200 hover:bg-red-400
-                            hover:text-stone-950"
+                        class="rounded border border-laac-destructive-fill px-3 py-2 text-sm text-laac-destructive-text hover:bg-laac-destructive-fill
+                            hover:text-laac-on-destructive"
                         type="button"
                         x-on:click="showReportConfirm = true"
                     >
@@ -157,7 +157,7 @@
                     </button>
 
                     <div
-                        class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/80 px-4"
+                        class="fixed inset-0 z-50 flex items-center justify-center bg-laac-canvas/80 px-4"
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="report-recovery-key-change-title"
@@ -165,26 +165,26 @@
                         x-show="showReportConfirm"
                         x-on:keydown.escape.window="showReportConfirm = false"
                     >
-                        <div class="w-full max-w-lg rounded border border-stone-700 bg-stone-900 p-5 shadow-xl">
-                            <h3 id="report-recovery-key-change-title" class="text-base font-semibold text-red-200">
+                        <div class="laac-panel w-full max-w-lg p-5 shadow-xl">
+                            <h3 id="report-recovery-key-change-title" class="text-base font-semibold text-laac-danger-text">
                                 Report recovery key change?
                             </h3>
-                            <p class="mt-3 text-sm text-stone-300">
+                            <p class="mt-3 text-sm text-laac-body">
                                 A security ticket will be created for the administration team. Admins can review this
                                 report and stop the pending recovery key change if it was not requested by you.
                             </p>
                             <div class="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                                 <button
-                                    class="rounded border border-stone-600 px-4 py-2 text-sm font-semibold
-                                        text-stone-200 hover:border-stone-400"
+                                    class="rounded border border-laac-border-strong px-4 py-2 text-sm font-semibold
+                                        text-laac-strong hover:border-laac-border-emphasis"
                                     type="button"
                                     x-on:click="showReportConfirm = false"
                                 >
                                     Cancel
                                 </button>
                                 <button
-                                    class="rounded border border-red-400 bg-red-400 px-4 py-2 text-sm font-semibold
-                                        text-stone-950 hover:bg-red-300"
+                                    class="rounded border border-laac-destructive-fill bg-laac-destructive-fill px-4 py-2 text-sm font-semibold
+                                        text-laac-on-destructive hover:bg-laac-destructive-hover"
                                     type="button"
                                     x-on:click="$refs.reportRecoveryKeyChangeForm.submit()"
                                 >
@@ -197,13 +197,13 @@
             @endif
         </div>
     @elseif ($recoveryKeyChangeMode === 'enabled' && $changeAvailableAt !== null)
-        <div class="rounded border border-stone-700 bg-stone-950/60 p-4 text-sm text-stone-300">
+        <div class="laac-panel laac-panel--inset text-sm text-laac-body">
             You can request a recovery key change after {{ $changeAvailableAt->format('Y-m-d H:i:s T') }}.
         </div>
     @elseif ($recoveryKeyChangeMode === 'enabled')
         <button
-            class="rounded border border-stone-600 px-4 py-2 text-sm font-semibold text-stone-200 hover:border-amber-300
-                hover:text-amber-300"
+            class="rounded border border-laac-border-strong px-4 py-2 text-sm font-semibold text-laac-strong hover:border-laac-accent
+                hover:text-laac-accent"
             type="button"
             wire:click="requestChange"
             wire:loading.attr="disabled"
@@ -211,42 +211,41 @@
             Request recovery key change
         </button>
     @elseif ($recoveryKeyChangeMode === 'shop')
-        <div class="rounded border border-stone-700 bg-stone-950/60 p-4 text-sm text-stone-300">
+        <div class="laac-panel laac-panel--inset text-sm text-laac-body">
             Recovery key changes will be available through the item shop in a future milestone.
         </div>
     @else
-        <div class="rounded border border-stone-700 bg-stone-950/60 p-4 text-sm text-stone-300">
+        <div class="laac-panel laac-panel--inset text-sm text-laac-body">
             Recovery key changes are currently disabled.
         </div>
     @endif
 
     @if ($showConfirm)
         <div
-            class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/80 px-4"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-laac-canvas/80 px-4"
             role="dialog"
             aria-modal="true"
             aria-labelledby="generate-recovery-key-title"
         >
-            <div class="w-full max-w-lg rounded border border-stone-700 bg-stone-900 p-5 shadow-xl">
-                <h3 id="generate-recovery-key-title" class="text-base font-semibold text-amber-200">
+            <div class="laac-panel w-full max-w-lg p-5 shadow-xl">
+                <h3 id="generate-recovery-key-title" class="text-base font-semibold text-laac-accent-text">
                     Generate recovery key?
                 </h3>
-                <p class="mt-3 text-sm text-stone-300">
+                <p class="mt-3 text-sm text-laac-body">
                     The recovery key will be shown only once. Store it offline before leaving this page.
                     A security notification email will be sent to your account email address.
                 </p>
                 <div class="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                     <button
-                        class="rounded border border-stone-600 px-4 py-2 text-sm font-semibold text-stone-200
-                            hover:border-stone-400"
+                        class="rounded border border-laac-border-strong px-4 py-2 text-sm font-semibold text-laac-strong
+                            hover:border-laac-border-emphasis"
                         type="button"
                         wire:click="cancelInitialGeneration"
                     >
                         Cancel
                     </button>
                     <button
-                        class="rounded border border-amber-300 bg-amber-300 px-4 py-2 text-sm font-semibold
-                            text-stone-950 hover:bg-amber-200"
+                        class="laac-button"
                         type="button"
                         wire:click="generateInitial"
                         wire:loading.attr="disabled"

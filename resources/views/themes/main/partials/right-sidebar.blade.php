@@ -1,18 +1,17 @@
-<section class="rounded border border-stone-700 bg-stone-900/90 p-4">
+<section class="laac-panel">
     <div class="flex items-center justify-between gap-3">
-        <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">
+        <h2 class="laac-section-label">
             {{ __('Account') }}
         </h2>
         @auth
             <span
-                class="inline-flex items-center gap-2 rounded border border-emerald-400/60 bg-emerald-950 px-2.5 py-1
-                    text-xs font-semibold uppercase text-emerald-200 shadow-inner shadow-emerald-500/20"
+                class="laac-badge laac-session-badge--signed-in uppercase"
                 title="{{ __('Logged in') }}"
                 aria-label="{{ __('Account is logged in') }}"
             >
                 <span>{{ __('Logged In') }}</span>
                 <svg
-                    class="size-5 text-amber-200"
+                    class="size-5"
                     aria-hidden="true"
                     viewBox="0 0 24 24"
                     fill="none"
@@ -28,14 +27,13 @@
         @endauth
         @guest
             <span
-                class="inline-flex items-center gap-2 rounded border border-red-400/60 bg-red-950 px-2.5 py-1
-                    text-xs font-semibold uppercase text-red-200 shadow-inner shadow-red-500/20"
+                class="laac-badge uppercase"
                 title="{{ __('Not logged in') }}"
                 aria-label="{{ __('Account is not logged in') }}"
             >
                 <span>{{ __('Guest') }}</span>
                 <svg
-                    class="size-5 text-amber-200"
+                    class="size-5"
                     aria-hidden="true"
                     viewBox="0 0 24 24"
                     fill="none"
@@ -51,17 +49,19 @@
             </span>
         @endguest
     </div>
-    <div class="mt-4 space-y-3 text-sm text-stone-300">
+    <div class="mt-4 space-y-3 text-sm text-laac-body">
         @guest
             <a
-                class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
+                class="laac-nav-card"
                 href="{{ public_route('login.show') }}"
+                @if (public_current_link(public_route('login.show'))) aria-current="page" @endif
             >
                 {{ __('Login') }}
             </a>
             <a
-                class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
+                class="laac-nav-card"
                 href="{{ public_route('register.show') }}"
+                @if (public_current_link(public_route('register.show'))) aria-current="page" @endif
             >
                 {{ __('Register account') }}
             </a>
@@ -69,7 +69,7 @@
 
         @auth
             <a
-                class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
+                class="laac-nav-card"
                 href="{{ public_route('account.dashboard') }}"
             >
                 {{ __('My Account') }}
@@ -77,8 +77,7 @@
             <form method="POST" action="{{ public_route('logout') }}">
                 @csrf
                 <button
-                    class="block w-full rounded border border-stone-700 p-3 text-left hover:border-amber-300
-                        hover:text-amber-300"
+                    class="laac-account-logout"
                     type="submit"
                 >
                     {{ __('Logout') }}
@@ -88,28 +87,30 @@
     </div>
 </section>
 
-<section class="rounded border border-stone-700 bg-stone-900/90 p-4">
-    <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">
+<section class="laac-panel">
+    <h2 class="laac-section-label">
         {{ __('Server') }}
     </h2>
-    <div class="mt-4 space-y-3 text-sm text-stone-300">
+    <div class="mt-4 space-y-3 text-sm text-laac-body">
         @if (app(\App\Application\Downloads\DownloadsPage::class)->isVisible())
             <a
-                class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
+                class="laac-nav-card"
                 href="{{ public_route('downloads.index') }}"
+                @if (public_current_link(public_route('downloads.index'))) aria-current="page" @endif
             >
                 {{ __('Downloads') }}
             </a>
         @endif
         <a
-            class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
+            class="laac-nav-card"
             href="{{ public_route('server.rules') }}"
+            @if (public_current_link(public_route('server.rules'))) aria-current="page" @endif
         >
             {{ __('Server Rules') }}
         </a>
         @if (config('gallery.enabled') && ! config('gallery.sidebar_enabled'))
             <a href="{{ public_route('gallery.index') }}"
-                class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300">
+                class="laac-nav-card">
                 {{ __('Gallery') }}
             </a>
         @endif
@@ -117,14 +118,14 @@
 </section>
 
 @if (! ($inMobileMenu ?? false) && config('gallery.enabled') && config('gallery.sidebar_enabled'))
-    @include('themes.main.partials.gallery-sidebar')
+    @include(public_theme_view('partials.gallery-sidebar'))
 @endif
 
 @foreach ($publicNavigation['right_sidebar']['sections'] ?? [] as $panel)
-    <section class="rounded border border-stone-700 bg-stone-900/90 p-4">
-        <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">{{ $panel['label'] }}</h2>
-        <div class="mt-4 text-sm text-stone-300">
-            @include('themes.main.partials.navigation-links', ['links' => $panel['links']])
+    <section class="laac-panel">
+        <h2 class="laac-section-label">{{ $panel['label'] }}</h2>
+        <div class="mt-4 text-sm text-laac-body">
+            @include(public_theme_view('partials.navigation-links'), ['links' => $panel['links']])
         </div>
     </section>
 @endforeach

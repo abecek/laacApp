@@ -1,15 +1,15 @@
 @if ($publicAnnouncement)
     @php
         $toneClasses = match ($publicAnnouncement['tone']) {
-            'success' => 'border-emerald-600/70 bg-emerald-950/90 text-emerald-100',
-            'warning' => 'border-amber-500/70 bg-amber-950/90 text-amber-100',
-            'danger' => 'border-red-600/70 bg-red-950/90 text-red-100',
-            default => 'border-sky-600/70 bg-sky-950/90 text-sky-100',
+            'success' => 'laac-state-success',
+            'warning' => 'laac-state-warning',
+            'danger' => 'laac-state-danger',
+            default => 'laac-state-info',
         };
     @endphp
 
     <div
-        class="border-b {{ $toneClasses }}"
+        class="laac-feedback rounded-none border-x-0 border-t-0 p-0 {{ $toneClasses }}"
         @if ($publicAnnouncement['dismissible'])
             x-data="{ visible: true }"
             x-show="visible"
@@ -32,7 +32,7 @@
             </div>
             @if ($publicAnnouncement['dismissible'])
                 <button
-                    class="rounded px-2 py-1 font-semibold hover:bg-white/10"
+                    class="rounded px-2 py-1 font-semibold hover:bg-current/10"
                     type="button"
                     x-on:click="visible = false"
                     aria-label="{{ __('Dismiss announcement') }}"

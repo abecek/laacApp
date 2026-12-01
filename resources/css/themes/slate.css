@@ -1,0 +1,33 @@
+/* Slate inherits the public components and all semantic status colors. */
+[data-public-theme="slate"] {
+    --laac-canvas: #0a1422;
+    --laac-field-surface: #0a1422;
+    --laac-surface: #122238;
+    --laac-raised: #1c324c;
+    --laac-text: #edf5ff;
+    --laac-heading: #f8fbff;
+    --laac-strong: #ddeafa;
+    --laac-body: #c3d6e9;
+    --laac-muted: #a9bdd3;
+    --laac-dim: #91a7be;
+    --laac-disabled: #8498ad;
+    --laac-border-soft: #29405a;
+    --laac-border: #3d5874;
+    --laac-border-strong: #59748e;
+    --laac-border-emphasis: #7290ac;
+    --laac-page-glow: color-mix(in oklab, #7290ac 25%, transparent);
+    --laac-accent: #90e9f4;
+    --laac-accent-strong: #67dbe9;
+    --laac-accent-text: #b0eff8;
+    --laac-accent-heading: #d7f8ff;
+    --laac-accent-border: #439caf;
+    --laac-accent-border-muted: #367487;
+    --laac-accent-surface: #113747;
+    --laac-on-accent: #08232e;
+    --laac-on-destructive: #08232e;
+    --laac-font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --laac-radius-control: 0.5rem;
+    --laac-radius-panel: 0.75rem;
+    --laac-radius-menu: 0.75rem;
+    --laac-radius-dialog: 1rem;
+}

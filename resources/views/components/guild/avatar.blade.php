@@ -1,7 +1,7 @@
 @props(['guild'])
 
 <div {{ $attributes->class(['grid size-32 shrink-0 place-items-center overflow-hidden rounded-lg
-    border border-amber-500/25 bg-stone-950/60 text-amber-300']) }}>
+    border border-laac-accent-border/25 bg-laac-canvas/60 text-laac-accent']) }}>
     @if ($guild->avatar_path)
         <img width="128" height="128" alt="{{ __('Guild avatar') }}"
             src="{{ public_route('guilds.avatar', ['image' => pathinfo($guild->avatar_path, PATHINFO_FILENAME)]) }}"

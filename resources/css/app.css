@@ -1,12 +1,21 @@
 @import 'tailwindcss';
 @import './theme-scrollbar.css';
+@import './themes/main.css';
+@import './themes/slate.css';
+@import './public-tokens.css';
+@import './public-controls.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
+@source not '../../docs';
 
-@theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+/* Match the cascade priority of Livewire's inline stylesheet on public pages. */
+html[data-public-theme] {
+    --livewire-progress-bar-color: var(--laac-accent-strong);
+}
+
+[data-public-theme] dialog#livewire-error::backdrop {
+    background-color: var(--laac-dialog-backdrop);
 }
 
 @layer base {
@@ -25,12 +34,12 @@
 
 @layer components {
     .laac-rich-content {
-        color: rgb(214 211 209);
+        color: var(--laac-body);
     }
 
     .laac-rich-content :where(h1, h2, h3, h4, h5, h6) {
         margin-block: 1.5em 0.65em;
-        color: rgb(245 245 244);
+        color: var(--laac-heading);
         font-weight: 700;
         line-height: 1.25;
     }
@@ -64,37 +73,37 @@
     }
 
     .laac-rich-content li::marker {
-        color: rgb(252 211 77);
+        color: var(--laac-accent);
     }
 
     .laac-rich-content blockquote {
-        border-inline-start: 0.25rem solid rgb(217 119 6);
+        border-inline-start: 0.25rem solid var(--laac-accent-border);
         padding-inline-start: 1rem;
-        color: rgb(168 162 158);
+        color: var(--laac-muted);
         font-style: italic;
     }
 
     .laac-rich-content pre {
         overflow-x: auto;
-        border: 1px solid rgb(68 64 60);
-        border-radius: 0.375rem;
-        background: rgb(12 10 9);
+        border: 1px solid var(--laac-border);
+        border-radius: var(--laac-radius-panel);
+        background: var(--laac-canvas);
         padding: 1rem;
     }
 
     .laac-rich-content :not(pre) > code {
-        border-radius: 0.25rem;
-        background: rgb(41 37 36);
+        border-radius: var(--laac-radius-control);
+        background: var(--laac-raised);
         padding: 0.125rem 0.3rem;
-        color: rgb(253 230 138);
+        color: var(--laac-accent-text);
     }
 
     .laac-rich-content hr {
-        border-color: rgb(68 64 60);
+        border-color: var(--laac-border);
     }
 
     .laac-rich-content a {
-        color: rgb(252 211 77);
+        color: var(--laac-accent);
         text-decoration: underline;
         text-underline-offset: 0.18em;
     }
@@ -105,7 +114,7 @@
         max-width: 100%;
         height: auto;
         margin-block: 1.25rem;
-        border-radius: 0.375rem;
+        border-radius: var(--laac-radius-panel);
     }
 
     .laac-rich-content .laac-rich-table {
@@ -115,7 +124,7 @@
     }
 
     .laac-rich-content .laac-rich-table:focus-visible {
-        outline: 2px solid rgb(252 211 77);
+        outline: 2px solid var(--laac-focus-ring);
         outline-offset: 2px;
     }
 
@@ -126,17 +135,11 @@
 
     .laac-rich-content :where(th, td) {
         min-inline-size: 6rem;
-        padding: 0.5rem 0.75rem;
-        border: 1px solid rgb(68 64 60);
+        padding: var(--laac-table-cell-padding);
+        border: 1px solid var(--laac-border);
         text-align: start;
         vertical-align: top;
         overflow-wrap: anywhere;
-    }
-
-    .laac-rich-content th {
-        background: rgb(41 37 36);
-        color: rgb(245 245 244);
-        font-weight: 600;
     }
 
     .laac-rich-content :where(th, td) > :first-child {

@@ -64,6 +64,17 @@ final class GameAccountDashboardTest extends TestCase
         );
     }
 
+    public function test_dashboard_panel_headings_use_the_shared_section_label(): void
+    {
+        config(['game-houses.enabled' => true, 'game-houses.mode' => 'read', 'game-guilds.enabled' => true]);
+
+        $this->actingAs($this->user())->get('/account')->assertOk()
+            ->assertSeeHtml('<h2 id="game-account-title" class="laac-section-label">')
+            ->assertSeeHtml('<h2 class="laac-section-label">My houses</h2>')
+            ->assertSeeHtml('<h2 class="laac-section-label">My house bids</h2>')
+            ->assertSeeHtml('<h2 class="laac-section-label">Guilds</h2>');
+    }
+
     public function test_dashboard_shows_each_nonactive_link_state_without_disclosing_characters(): void
     {
         $user = $this->user();

@@ -4,37 +4,37 @@
 @endphp
 
 <section class="mx-auto max-w-xl">
-    @include('themes.main.partials.content.section-header', [
+    @include(public_theme_view('partials.content.section-header'), [
         'eyebrow' => 'Account Security',
         'title' => 'Report Recovery Key Change',
         'description' => 'Confirm that this recovery-key change was not requested by you.',
     ])
 
-    <div class="space-y-5 rounded border border-red-900/70 bg-red-950/20 p-5">
-        <div class="space-y-2 text-sm text-stone-200">
+    <div class="space-y-5 rounded border border-laac-danger-border-muted/70 bg-laac-danger-surface/20 p-5">
+        <div class="space-y-2 text-sm text-laac-strong">
             <p>
                 A LAAC recovery key change was requested for your account.
             </p>
             <p>
                 Status:
-                <span class="font-semibold text-stone-100">{{ $changeRequest->getRawOriginal('status') }}</span>
+                <span class="font-semibold text-laac-text">{{ $changeRequest->getRawOriginal('status') }}</span>
             </p>
             <p>
                 Requested at:
-                <span class="font-semibold text-stone-100">
+                <span class="font-semibold text-laac-text">
                     {{ $changeRequest->requested_at?->format('Y-m-d H:i:s T') ?? 'unknown time' }}
                 </span>
             </p>
             <p>
                 Scheduled activation at:
-                <span class="font-semibold text-stone-100">
+                <span class="font-semibold text-laac-text">
                     {{ $changeRequest->activates_at?->format('Y-m-d H:i:s T') ?? 'unknown time' }}
                 </span>
             </p>
             @if ($changeRequest->activated_at !== null)
                 <p>
                     Activated at:
-                    <span class="font-semibold text-stone-100">
+                    <span class="font-semibold text-laac-text">
                         {{ $changeRequest->activated_at->format('Y-m-d H:i:s T') }}
                     </span>
                 </p>
@@ -48,8 +48,8 @@
             @csrf
 
             <button
-                class="rounded border border-red-400 bg-red-400 px-4 py-2 text-sm font-semibold text-stone-950
-                    transition hover:bg-red-300"
+                class="rounded border border-laac-destructive-fill bg-laac-destructive-fill px-4 py-2 text-sm font-semibold text-laac-on-destructive
+                    transition hover:bg-laac-destructive-hover"
                 type="submit"
             >
                 This was not me

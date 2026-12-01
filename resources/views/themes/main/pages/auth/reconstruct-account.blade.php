@@ -7,23 +7,23 @@
 @endphp
 
 <section class="space-y-6">
-    @include('themes.main.partials.content.section-header', [
+    @include(public_theme_view('partials.content.section-header'), [
         'eyebrow' => 'Account Access',
         'title' => 'Recover Game Account',
         'description' => 'Set a new password to take over your existing game account.',
     ])
 
     @if (($isReconstructed ?? false) === true)
-        <div class="rounded border border-emerald-700 bg-emerald-950/40 p-4 text-sm text-emerald-100">
+        <div class="laac-feedback laac-state-success p-4 text-sm">
             Your account is ready. Use your account name and the new password to log in here and in the game.
         </div>
     @elseif ($errorMessage !== null)
-        <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+        <div class="laac-feedback laac-state-danger p-4 text-sm">
             {{ $errorMessage }}
         </div>
     @else
-        <div class="rounded border border-stone-700 bg-stone-950/40 p-4 text-sm text-stone-200">
-            Recovering game account <span class="font-semibold text-amber-200">{{ $accountName }}</span>.
+        <div class="laac-panel laac-panel--inset text-sm text-laac-strong">
+            Recovering game account <span class="font-semibold text-laac-accent-text">{{ $accountName }}</span>.
             The new password applies to this website and to the game.
         </div>
 
@@ -36,24 +36,22 @@
 
             <div class="grid gap-4 md:grid-cols-2">
                 <label class="block text-sm">
-                    <span class="font-semibold text-stone-200">New Password</span>
+                    <span class="laac-field-label">New Password</span>
                     <input
-                        class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                            outline-none transition focus:border-amber-300"
+                        class="laac-field mt-2 w-full"
                         type="password"
                         name="password"
                         autocomplete="new-password"
                     >
                     @error('password')
-                        <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                        <span class="laac-field-error mt-2">{{ $message }}</span>
                     @enderror
                 </label>
 
                 <label class="block text-sm">
-                    <span class="font-semibold text-stone-200">Repeat New Password</span>
+                    <span class="laac-field-label">Repeat New Password</span>
                     <input
-                        class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                            outline-none transition focus:border-amber-300"
+                        class="laac-field mt-2 w-full"
                         type="password"
                         name="password_confirmation"
                         autocomplete="new-password"
@@ -62,8 +60,7 @@
             </div>
 
             <button
-                class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
-                    transition hover:bg-amber-300"
+                class="laac-button"
                 type="submit"
             >
                 Recover Account

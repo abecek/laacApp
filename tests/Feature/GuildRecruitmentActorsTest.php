@@ -244,7 +244,7 @@ class GuildRecruitmentActorsTest extends TestCase
             return $page->total() === 23 && $page->count() === 5 && $page->perPage() === 5;
         })->assertSee('Recipient request 23')->assertDontSee('Recipient request 13')
             ->assertDontSee('Another account private request')
-            ->assertSee('border-amber-400 bg-amber-400', false)->assertDontSee('bg-white', false)
+            ->assertSee('aria-current="page" class="laac-pagination-control"', false)->assertDontSee('bg-white', false)
             ->assertSee("nextPage('guildRequestsPage')", false);
         $form->call('nextPage', 'guildRequestsPage')->assertViewHas('requests', function ($page): bool {
             return $page->currentPage() === 2 && $page->count() === 5;

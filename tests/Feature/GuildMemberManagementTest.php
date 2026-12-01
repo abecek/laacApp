@@ -292,8 +292,8 @@ class GuildMemberManagementTest extends TestCase
         $form = Livewire::test(GuildMemberChangeForm::class)
             ->call('open', $this->guild->id, $this->characters['99']->id, 'kick')
             ->assertSee('Knight 99')->assertSee('Knight 42')
-            ->assertSee('Confirm')->assertSee('Close')->assertDontSee('border-red-500/50', false);
-        $form->call('submit')->assertHasErrors(['confirmed', 'actorId']);
+            ->assertSee('Confirm')->assertSee('Close')->assertDontSee('laac-state-danger', false);
+        $form->call('submit')->assertHasErrors(['confirmed', 'actorId'])->assertSee('laac-state-danger', false);
         $form->set('confirmed', true)->set('actorId', $this->characters['43']->id)->call('submit')->assertForbidden();
         $this->assertDatabaseCount('game_bridge_operations', 0);
         $form = Livewire::test(GuildMemberChangeForm::class)

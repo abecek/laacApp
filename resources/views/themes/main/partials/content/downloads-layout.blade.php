@@ -13,7 +13,7 @@
             @if ($downloadsLayout['side'] === 'right' && $downloadsLayout['beside']->isNotEmpty())
                 <div class="laac-rich-content min-w-0 text-sm leading-7">{{ $downloadsLayout['beside'] }}</div>
             @endif
-            @include('themes.main.partials.content.downloads', ['items' => $downloadsLayout['items']])
+            @include(public_theme_view('partials.content.downloads'), ['items' => $downloadsLayout['items']])
             @if ($downloadsLayout['side'] === 'left' && $downloadsLayout['beside']->isNotEmpty())
                 <div class="laac-rich-content min-w-0 text-sm leading-7">{{ $downloadsLayout['beside'] }}</div>
             @endif

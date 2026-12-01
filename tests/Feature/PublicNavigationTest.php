@@ -36,6 +36,19 @@ class PublicNavigationTest extends TestCase
         $this->withoutVite();
     }
 
+    public function test_slate_inherits_the_public_layout_and_navigation_from_main(): void
+    {
+        config(['themes.public.active' => 'slate']);
+
+        $response = $this->get(route('login.show'))
+            ->assertOk()
+            ->assertSee('data-public-theme="slate"', false)
+            ->assertSee('laac-panel');
+
+        $xpath = $this->mobileMenuXPath($response->getContent() ?: '');
+        $this->assertGreaterThan(0, $xpath->evaluate('count(//a[@aria-current="page" and normalize-space(.)="Login"])'));
+    }
+
     public function test_default_navigation_has_no_placeholder_links_or_empty_library_section(): void
     {
         $response = $this->get(route('home'))->assertOk();

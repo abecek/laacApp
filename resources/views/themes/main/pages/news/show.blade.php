@@ -4,23 +4,23 @@
 @endphp
 
 <article>
-    @include('themes.main.partials.content.section-header', [
+    @include(public_theme_view('partials.content.section-header'), [
         'eyebrow' => 'News',
         'title' => $post->title,
         'description' => null,
     ])
 
-    @include('themes.main.partials.content.meta', ['post' => $post, 'attributes' => new Illuminate\View\ComponentAttributeBag(['class' => 'mt-3'])])
+    @include(public_theme_view('partials.content.meta'), ['post' => $post, 'attributes' => new Illuminate\View\ComponentAttributeBag(['class' => 'mt-3'])])
 
     @if ($post->excerpt !== null)
-        <p class="mt-5 rounded border border-stone-700 p-4 text-sm leading-6 text-stone-300">{{ $post->excerpt }}</p>
+        <p class="mt-5 rounded border border-laac-border p-4 text-sm leading-6 text-laac-body">{{ $post->excerpt }}</p>
     @endif
 
-    @include('themes.main.partials.content.body', [
+    @include(public_theme_view('partials.content.body'), [
         'body' => $post->body,
         'bodyFormat' => $post->localization->bodyFormat,
         'emptyMessage' => 'No body content has been prepared for this news post yet.',
     ])
 
-    @include('themes.main.partials.content.back-link', ['url' => $backUrl])
+    @include(public_theme_view('partials.content.back-link'), ['url' => $backUrl])
 </article>

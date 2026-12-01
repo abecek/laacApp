@@ -21,17 +21,17 @@
     <nav
         role="navigation"
         aria-label="{{ __('Pagination navigation') }}"
-        class="flex flex-col gap-3 border-t border-stone-800 pt-4 sm:flex-row sm:items-center sm:justify-between"
+        class="flex flex-col gap-3 border-t border-laac-border-soft pt-4 sm:flex-row sm:items-center sm:justify-between"
     >
-        @include('themes.main.pagination.summary')
+        @include(public_theme_view('pagination.summary'))
 
         <div class="flex flex-wrap items-center gap-2">
             @if ($paginator->onFirstPage())
-                <span aria-disabled="true" aria-label="{{ $previousLabel }}" class="inline-flex h-9 items-center rounded border border-stone-800 px-3 text-sm font-medium text-stone-600">
+                <span aria-disabled="true" aria-label="{{ $previousLabel }}" class="laac-pagination-control">
                     {{ $previousLabel }}
                 </span>
             @else
-                <button type="button" wire:click="previousPage('{{ $paginator->getPageName() }}')" x-on:click="{{ $scrollIntoViewJsSnippet }}" wire:loading.attr="disabled" wire:target="previousPage,nextPage,gotoPage" class="inline-flex h-9 items-center rounded border border-stone-700 px-3 text-sm font-medium text-stone-200 transition hover:border-amber-400 hover:text-amber-300 disabled:cursor-wait disabled:opacity-60">
+                <button type="button" wire:click="previousPage('{{ $paginator->getPageName() }}')" x-on:click="{{ $scrollIntoViewJsSnippet }}" wire:loading.attr="disabled" wire:target="previousPage,nextPage,gotoPage" class="laac-pagination-control disabled:cursor-wait">
                     {{ $previousLabel }}
                 </button>
             @endif
@@ -39,7 +39,7 @@
             <div class="hidden items-center gap-1 sm:flex">
                 @foreach ($elements as $element)
                     @if (is_string($element))
-                        <span aria-disabled="true" class="inline-flex h-9 min-w-9 items-center justify-center rounded border border-stone-800 px-2 text-sm text-stone-500">
+                        <span aria-disabled="true" class="laac-pagination-control">
                             {{ $element }}
                         </span>
                     @endif
@@ -47,11 +47,11 @@
                     @if (is_array($element))
                         @foreach ($element as $page => $url)
                             @if ($page === $paginator->currentPage())
-                                <span aria-current="page" class="inline-flex h-9 min-w-9 items-center justify-center rounded border border-amber-400 bg-amber-400 px-2 text-sm font-semibold text-stone-950">
+                                <span aria-current="page" class="laac-pagination-control">
                                     {{ $page }}
                                 </span>
                             @else
-                                <button type="button" wire:click="gotoPage({{ $page }}, '{{ $paginator->getPageName() }}')" x-on:click="{{ $scrollIntoViewJsSnippet }}" wire:loading.attr="disabled" wire:target="previousPage,nextPage,gotoPage" class="inline-flex h-9 min-w-9 items-center justify-center rounded border border-stone-700 px-2 text-sm font-medium text-stone-300 transition hover:border-amber-400 hover:text-amber-300 disabled:cursor-wait disabled:opacity-60" aria-label="{{ __('Go to page :page', ['page' => $page]) }}">
+                                <button type="button" wire:click="gotoPage({{ $page }}, '{{ $paginator->getPageName() }}')" x-on:click="{{ $scrollIntoViewJsSnippet }}" wire:loading.attr="disabled" wire:target="previousPage,nextPage,gotoPage" class="laac-pagination-control disabled:cursor-wait" aria-label="{{ __('Go to page :page', ['page' => $page]) }}">
                                     {{ $page }}
                                 </button>
                             @endif
@@ -61,11 +61,11 @@
             </div>
 
             @if ($paginator->hasMorePages())
-                <button type="button" wire:click="nextPage('{{ $paginator->getPageName() }}')" x-on:click="{{ $scrollIntoViewJsSnippet }}" wire:loading.attr="disabled" wire:target="previousPage,nextPage,gotoPage" class="inline-flex h-9 items-center rounded border border-stone-700 px-3 text-sm font-medium text-stone-200 transition hover:border-amber-400 hover:text-amber-300 disabled:cursor-wait disabled:opacity-60">
+                <button type="button" wire:click="nextPage('{{ $paginator->getPageName() }}')" x-on:click="{{ $scrollIntoViewJsSnippet }}" wire:loading.attr="disabled" wire:target="previousPage,nextPage,gotoPage" class="laac-pagination-control disabled:cursor-wait">
                     {{ $nextLabel }}
                 </button>
             @else
-                <span aria-disabled="true" aria-label="{{ $nextLabel }}" class="inline-flex h-9 items-center rounded border border-stone-800 px-3 text-sm font-medium text-stone-600">
+                <span aria-disabled="true" aria-label="{{ $nextLabel }}" class="laac-pagination-control">
                     {{ $nextLabel }}
                 </span>
             @endif

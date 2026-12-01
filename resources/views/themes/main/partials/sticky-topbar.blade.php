@@ -1,11 +1,11 @@
 <nav aria-label="{{ __('Navigation') }}"
-    class="relative border-b border-stone-700 bg-stone-900/95 shadow-lg shadow-black/20 backdrop-blur">
+    class="relative border-b border-laac-border bg-laac-surface/95 shadow-lg shadow-laac-shadow/20 backdrop-blur">
     <div class="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2
         text-sm lg:gap-3 lg:px-4 lg:py-3">
-        @include('themes.main.partials.mobile-navigation')
+        @include(public_theme_view('partials.mobile-navigation'))
 
-        <div class="hidden flex-wrap items-center gap-3 font-medium text-stone-200 lg:flex">
-            @include('themes.main.partials.topbar-links', ['mobileMenuLinks' => false])
+        <div class="hidden flex-wrap items-center gap-3 font-medium text-laac-strong lg:flex">
+            @include(public_theme_view('partials.topbar-links'), ['mobileMenuLinks' => false])
         </div>
 
         <div class="flex min-w-0 flex-wrap items-center gap-2 lg:gap-3">
@@ -18,19 +18,16 @@
             @endphp
             <a
                 @class([
-                    'inline-flex min-h-11 items-center gap-2 rounded border px-2.5 py-1
-                        text-xs font-semibold uppercase shadow-inner hover:underline lg:min-h-0',
-                    'border-emerald-400/60 bg-emerald-950 text-emerald-200 shadow-emerald-500/20'
-                        => $gameServerResponds === true,
-                    'border-red-400/60 bg-red-950 text-red-200 shadow-red-500/20' => $gameServerResponds === false,
-                    'border-stone-500/60 bg-stone-950 text-stone-300 shadow-stone-500/20' => $gameServerResponds === null,
+                    'laac-badge min-h-11 px-2.5 py-1 uppercase hover:underline lg:min-h-0',
+                    'laac-server-badge--online' => $gameServerResponds === true,
+                    'laac-server-badge--offline' => $gameServerResponds === false,
                 ])
                 href="{{ public_route('characters.online') }}"
                 title="{{ $gameServerStatusLabel }}"
             >
                 <span>{{ __('Players online: :count', ['count' => $onlinePlayerCount ?? '—']) }}</span>
                 <svg
-                    class="size-5 shrink-0 text-amber-200"
+                    class="size-5 shrink-0"
                     aria-hidden="true"
                     viewBox="0 0 24 24"
                     fill="none"
@@ -54,8 +51,8 @@
             @unless ($publicLocalization['is_preview'] ?? false)
             <details class="group relative">
                 <summary
-                    class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded border border-stone-700
-                        px-3 py-1 text-stone-300 hover:border-amber-300 hover:text-amber-300 lg:min-h-0"
+                    class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded border border-laac-border
+                        px-3 py-1 text-laac-body hover:border-laac-accent hover:text-laac-accent lg:min-h-0"
                 >
                     <span aria-hidden="true">{{ $publicLocalization['active']['flag'] }}</span>
                     <span class="sr-only">{{ __('Selected language:') }}</span>
@@ -63,8 +60,7 @@
                 </summary>
 
                 <div
-                    class="absolute right-0 z-10 mt-2 min-w-36 rounded border border-stone-700 bg-stone-950 p-2 shadow-xl
-                        shadow-black/30"
+                    class="laac-menu absolute right-0 z-10 mt-2 min-w-36 shadow-xl shadow-laac-shadow/30"
                 >
                     @foreach ($publicLocalization['switch_options'] as $localeOption)
                         <form
@@ -77,9 +73,9 @@
                             @csrf
                             <input name="redirect_to" type="hidden" value="{{ $localeOption['url'] }}">
                             <button
-                                class="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-stone-200
-                                    hover:bg-stone-800 hover:text-amber-300
-                                    disabled:cursor-default disabled:bg-stone-800"
+                                class="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-laac-strong
+                                    hover:bg-laac-raised hover:text-laac-accent
+                                    disabled:cursor-default disabled:bg-laac-raised"
                                 type="submit"
                                 @disabled($localeOption['active'])
                                 @if ($localeOption['active']) aria-current="page" @endif

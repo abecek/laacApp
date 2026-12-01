@@ -1,5 +1,5 @@
 <article>
-    @include('themes.main.partials.content.section-header', [
+    @include(public_theme_view('partials.content.section-header'), [
         'eyebrow' => null,
         'title' => __('Recent deaths'),
         'description' => null,

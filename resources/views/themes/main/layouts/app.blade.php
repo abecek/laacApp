@@ -4,7 +4,8 @@
 @endphp
 
 <!DOCTYPE html>
-<html lang="{{ $publicLocalization['active']['html_language'] ?? str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ $publicLocalization['active']['html_language'] ?? str_replace('_', '-', app()->getLocale()) }}"
+    data-public-theme="{{ app(\App\Application\Theme\ResolveThemeView::class)->activeTheme() }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -29,9 +30,9 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         @livewireStyles
     </head>
-    <body class="min-h-screen bg-stone-950 text-stone-100 antialiased">
-        <div id="public-page-top" tabindex="-1" class="flex min-h-screen flex-col pb-16 outline-none lg:pb-0
-            bg-[radial-gradient(circle_at_top,_rgba(120,113,108,0.25),_transparent_34rem)]">
+    <body class="laac-page min-h-screen antialiased">
+        <div id="public-page-top" tabindex="-1"
+            class="laac-page-glow flex min-h-screen flex-col pb-16 outline-none lg:pb-0">
             <div class="-order-2 sticky top-0 z-30 lg:-order-1">
                 @include($partialViews['stickyTopbar'])
             </div>
@@ -43,7 +44,7 @@
             <main class="mx-auto grid w-full max-w-7xl grid-cols-1 gap-5 px-4 py-6
                 lg:grid-cols-[15.3425rem_minmax(0,1fr)_16.245rem]">
                 @if ($prioritizeMainContent ?? false)
-                    @include('themes.main.layouts.main-content')
+                    @include(public_theme_view('layouts.main-content'))
                 @endif
 
                 <aside class="hidden min-w-0 space-y-4 lg:order-1 lg:block lg:sticky lg:top-20 lg:self-start">
@@ -51,12 +52,12 @@
                 </aside>
 
                 @unless ($prioritizeMainContent ?? false)
-                    @include('themes.main.layouts.main-content')
+                    @include(public_theme_view('layouts.main-content'))
                 @endunless
 
                 @if (config('gallery.enabled') && config('gallery.sidebar_enabled'))
                     <aside class="order-last min-w-0 lg:hidden">
-                        @include('themes.main.partials.gallery-sidebar')
+                        @include(public_theme_view('partials.gallery-sidebar'))
                     </aside>
                 @endif
 
@@ -68,7 +69,7 @@
             @include($partialViews['footer'])
         </div>
 
-        @include('themes.main.partials.back-to-top')
+        @include(public_theme_view('partials.back-to-top'))
         @livewireScripts
     </body>
 </html>

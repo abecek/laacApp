@@ -19,6 +19,13 @@ rate limits remain active independently of the selected mode.
 
 ## Turnstile Configuration
 
+Configure the provider, protected forms, hostnames and keys under **System Settings → Integrations → Turnstile**.
+The panel offers **Disabled** and **Turnstile**. The `captcha` placeholder remains an environment option.
+The Turnstile secret is encrypted when saved to the database. Saved runtime settings take precedence over `.env`.
+See [Application settings](settings.md) for permissions, encryption and deployment-only settings.
+
+The equivalent environment configuration is:
+
 ```dotenv
 INTEGRATIONS_TURNSTILE_PROVIDER=turnstile
 INTEGRATIONS_TURNSTILE_PROTECTED_FORMS=admin-login,login,registration,password-reset-request,email-verification-resend,email-change-request,recovery-key-email-change,two-factor-recovery,support-ticket-create-guest,support-ticket-reply-guest
@@ -52,9 +59,9 @@ enforcement. Supported values are:
 The default protects both login boundaries plus anonymous and sensitive account-recovery operations. The admin login
 keeps Filament's existing rate limit and requires the challenge only for the initial credential step, not again during
 a subsequent multi-factor challenge. Authenticated support creation and replies remain protected by authentication,
-authorization, and support rate limits, so their two purposes are available but disabled by default. Add either value
-to the allowlist when a deployment wants Turnstile there as well. An empty value disables challenge rendering and
-enforcement for every purpose without changing the selected provider.
+authorization, and support rate limits. To opt in to Turnstile for either authenticated support purpose, put its
+value in the environment allowlist and let **Protected forms** inherit from `.env`. An empty allowlist disables
+challenge rendering and enforcement for every purpose.
 
 ### Cloudflare dashboard setup
 

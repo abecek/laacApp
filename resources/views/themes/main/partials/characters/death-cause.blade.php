@@ -11,16 +11,15 @@
 
 <div class="flex min-w-0 flex-wrap items-center justify-start gap-2 text-left wrap-anywhere">
     <span @class([
-        'rounded border px-2 py-0.5 text-xs font-semibold',
-        'border-red-700 bg-red-950 text-amber-200' => $death->cause === PublicDeathCause::Player,
-        'border-amber-700 bg-amber-950 text-red-200' => $death->cause === PublicDeathCause::Monster,
-        'border-sky-700 bg-sky-950 text-sky-200' => $death->cause === PublicDeathCause::Environment,
-        'border-stone-700 bg-stone-950 text-stone-300' => $death->cause === PublicDeathCause::Unknown,
+        'laac-badge',
+        'laac-death-cause--player' => $death->cause === PublicDeathCause::Player,
+        'laac-death-cause--monster' => $death->cause === PublicDeathCause::Monster,
+        'laac-death-cause--environment' => $death->cause === PublicDeathCause::Environment,
     ])>{{ $causeLabel }}</span>
 
     @if ($death->cause === PublicDeathCause::Player && $death->killerName !== null)
         <a
-            class="underline decoration-stone-500 underline-offset-2 hover:text-amber-300"
+            class="underline decoration-laac-dim underline-offset-2 hover:text-laac-accent"
             href="{{ public_route('characters.show', ['characterName' => $death->killerName]) }}"
         >{{ $death->killerName }}</a>
     @elseif ($death->cause === PublicDeathCause::Monster)

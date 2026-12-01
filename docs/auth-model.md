@@ -9,7 +9,8 @@ Key workflows cover key rotation, emergency email change, delayed public MFA res
 threads, external-reporter isolation, manual suspension, and optional Cloudflare Turnstile are implemented.
 
 Optional game integration synchronously provisions accounts and updates credentials through driver packages.
-Existing engine accounts use the import/reconstruction workflow. CAPTCHA and automatic security holds remain deferred.
+Existing engine accounts use the import/reconstruction workflow. Verified account security reports can optionally
+place an account on hold.
 
 ## Identity Boundaries
 
@@ -361,6 +362,12 @@ enforcement for `/account` routes or normal authenticated support access.
 The `PublicUserGameAccessSynchronizer` contains a no-op `suspend()` placeholder: portal suspension alone still does
 not restrict game login. Game-account bans are a separate capability and block subsequent engine login; credential
 synchronization and game kicks remain distinct workflows.
+
+Enable **Hold account after a security report** under **System Settings → Player Accounts → Security** to apply
+a hold after a verified recovery-key change report, an email-change security action from the old mailbox or
+cancellation of a pending two-factor reset. The setting defaults to off. A linked account needs a game bridge
+that supports both `character.login.restrict.v1` and `character.login.release.v1`. Authorized admins can review and release the hold
+from the Public Users resource.
 
 ## Admin Users
 

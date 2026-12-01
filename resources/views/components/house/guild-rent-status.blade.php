@@ -8,5 +8,5 @@
     && in_array($bill->state, ['overdue', 'review', 'awaiting_repossession'], true))
     <x-house.rent-status :$house show-protection-tooltip />
 @else
-    <p class="text-stone-300">{{ __('No overdue rent.') }}</p>
+    <p class="text-laac-body">{{ __('No overdue rent.') }}</p>
 @endif

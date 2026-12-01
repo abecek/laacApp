@@ -213,7 +213,8 @@ class PublicGuildWarListTest extends TestCase
         }
         $response = $this->get('/guilds/wars/'.$war->id)->assertOk();
         $response->assertSeeInOrder(['Time (UTC)', 'Killer', 'Victim', 'Frag for'])
-            ->assertSee('overflow-x-auto', false)->assertDontSee('Level at death');
+            ->assertSee('laac-table-frame')
+            ->assertDontSee('Level at death');
         foreach (['Killer', 'Victim'] as $name) {
             $response->assertSee('href="'.public_route('characters.show', ['characterName' => $name]).'"', false);
         }

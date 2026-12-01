@@ -28,14 +28,14 @@
     "
 >
     @if ($isRegistered)
-        <div class="mb-4 rounded border border-emerald-700 bg-emerald-950/40 p-4 text-sm text-emerald-100">
-            <p class="font-semibold text-emerald-200">Account created.</p>
+        <div class="mb-4 laac-feedback laac-state-success p-4 text-sm">
+            <p class="font-semibold text-laac-success-text">Account created.</p>
             <p class="mt-2">
                 Your account is waiting for email activation. Check your mailbox for the activation link.
             </p>
             <p class="mt-2">
                 <a
-                    class="text-emerald-200 underline hover:text-emerald-100"
+                    class="text-laac-success-text underline hover:text-laac-success-heading"
                     href="{{ public_route('verification.resend.show') }}"
                 >
                     Request a new activation link
@@ -45,13 +45,13 @@
     @endif
 
     @if ($rateLimitMessage !== null)
-        <div class="mb-4 rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+        <div class="mb-4 laac-feedback laac-state-danger p-4 text-sm">
             {{ $rateLimitMessage }}
         </div>
     @endif
 
     @error('registration')
-        <div class="mb-4 rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+        <div class="mb-4 laac-feedback laac-state-danger p-4 text-sm">
             {{ $message }}
         </div>
     @enderror
@@ -59,10 +59,9 @@
     <form class="mt-6 space-y-5" wire:submit="register">
         <div class="grid gap-4 md:grid-cols-2">
             <label class="block text-sm">
-                <span class="font-semibold text-stone-200">Nickname</span>
+                <span class="laac-field-label">Nickname</span>
                 <input
-                    class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                        outline-none transition focus:border-amber-300"
+                    class="laac-field mt-2 w-full"
                     type="text"
                     wire:model="nickname"
                     x-on:input.capture="normalizeNicknameInput($el)"
@@ -70,45 +69,42 @@
                     autocomplete="username"
                 >
                 @error('nickname')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                    <span class="laac-field-error mt-2">{{ $message }}</span>
                 @enderror
             </label>
 
             <label class="block text-sm">
-                <span class="font-semibold text-stone-200">Email</span>
+                <span class="laac-field-label">Email</span>
                 <input
-                    class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                        outline-none transition focus:border-amber-300"
+                    class="laac-field mt-2 w-full"
                     type="email"
                     wire:model="email"
                     autocomplete="email"
                 >
                 @error('email')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                    <span class="laac-field-error mt-2">{{ $message }}</span>
                 @enderror
             </label>
         </div>
 
         <div class="grid gap-4 md:grid-cols-2">
             <label class="block text-sm">
-                <span class="font-semibold text-stone-200">Password</span>
+                <span class="laac-field-label">Password</span>
                 <input
-                    class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                        outline-none transition focus:border-amber-300"
+                    class="laac-field mt-2 w-full"
                     type="password"
                     wire:model="password"
                     autocomplete="new-password"
                 >
                 @error('password')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                    <span class="laac-field-error mt-2">{{ $message }}</span>
                 @enderror
             </label>
 
             <label class="block text-sm">
-                <span class="font-semibold text-stone-200">Repeat Password</span>
+                <span class="laac-field-label">Repeat Password</span>
                 <input
-                    class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                        outline-none transition focus:border-amber-300"
+                    class="laac-field mt-2 w-full"
                     type="password"
                     wire:model="passwordConfirmation"
                     autocomplete="new-password"
@@ -131,10 +127,9 @@
             />
 
             <label class="block text-sm">
-                <span class="font-semibold text-stone-200">Gender</span>
+                <span class="laac-field-label">Gender</span>
                 <select
-                    class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                        outline-none transition focus:border-amber-300"
+                    class="laac-field mt-2 w-full"
                     wire:model="gender"
                 >
                     <option value="">Choose...</option>
@@ -143,17 +138,16 @@
                     @endforeach
                 </select>
                 @error('gender')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                    <span class="laac-field-error mt-2">{{ $message }}</span>
                 @enderror
             </label>
         </div>
 
         <div class="grid gap-4 md:grid-cols-2">
             <label class="block min-w-0 text-sm">
-                <span class="font-semibold text-stone-200">Phone Prefix</span>
+                <span class="laac-field-label">Phone Prefix</span>
                 <select
-                    class="mt-2 w-full max-w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                        outline-none transition focus:border-amber-300"
+                    class="laac-field mt-2 w-full max-w-full"
                     wire:model="phoneCountryCode"
                 >
                     <option value="">Optional</option>
@@ -162,36 +156,35 @@
                     @endforeach
                 </select>
                 @error('phone_country_code')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                    <span class="laac-field-error mt-2">{{ $message }}</span>
                 @enderror
-                <span class="mt-2 block text-xs text-stone-500">
+                <span class="mt-2 block text-xs text-laac-dim">
                     Suggested from Country. You can select a different prefix.
                 </span>
             </label>
 
             <label class="block min-w-0 text-sm">
-                <span class="font-semibold text-stone-200">Phone Number</span>
+                <span class="laac-field-label">Phone Number</span>
                 <input
-                    class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                        outline-none transition focus:border-amber-300"
+                    class="laac-field mt-2 w-full"
                     type="text"
                     wire:model="phoneNumber"
                     autocomplete="tel-national"
                 >
                 @error('phone_number')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                    <span class="laac-field-error mt-2">{{ $message }}</span>
                 @enderror
             </label>
         </div>
 
         @if ($requiredAgreements !== [])
             <section class="space-y-3">
-                <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">
+                <h2 class="laac-section-label">
                     Required agreements
                 </h2>
 
                 @error('accepted_agreement_versions')
-                    <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+                    <div class="laac-feedback laac-state-danger p-4 text-sm">
                         {{ $message }}
                     </div>
                 @enderror
@@ -205,18 +198,18 @@
                         );
                     @endphp
 
-                    <article class="rounded border border-stone-700 bg-stone-950/70 p-4">
+                    <article class="laac-panel laac-panel--inset">
                         <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                             <div>
-                                <h3 class="font-semibold text-stone-100">{{ $agreement->title }}</h3>
-                                <p class="mt-1 text-xs uppercase tracking-wide text-stone-500">
+                                <h3 class="font-semibold text-laac-text">{{ $agreement->title }}</h3>
+                                <p class="mt-1 text-xs uppercase tracking-wide text-laac-dim">
                                     Required · Version {{ $agreement->version }}
                                 </p>
                             </div>
 
                             <button
-                                class="rounded border border-amber-500/70 px-3 py-1 text-sm font-semibold text-amber-200
-                                    transition hover:border-amber-300 hover:text-amber-100"
+                                class="rounded border border-laac-accent-border/70 px-3 py-1 text-sm font-semibold text-laac-accent-text
+                                    transition hover:border-laac-accent hover:text-laac-accent-heading"
                                 type="button"
                                 wire:click="openAgreementModal({{ $agreement->agreementVersionId }})"
                             >
@@ -224,10 +217,10 @@
                             </button>
                         </div>
 
-                        <label class="mt-4 flex gap-3 text-sm text-stone-300">
+                        <label class="mt-4 flex gap-3 text-sm text-laac-body">
                             <input
-                                class="mt-1 rounded border-stone-600 bg-stone-950 text-amber-400
-                                    focus:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
+                                class="mt-1 rounded border-laac-border-strong bg-laac-canvas text-laac-accent-strong
+                                    focus:ring-laac-accent disabled:cursor-not-allowed disabled:opacity-50"
                                 type="checkbox"
                                 value="{{ $agreement->agreementVersionId }}"
                                 wire:model="acceptedAgreementIds"
@@ -235,7 +228,7 @@
                             >
                             <span>
                                 I accept {{ $agreement->title }} version {{ $agreement->version }}.
-                                <span class="mt-1 block text-xs text-stone-500">
+                                <span class="mt-1 block text-xs text-laac-dim">
                                     You must open and review this agreement before accepting it.
                                 </span>
                             </span>
@@ -247,23 +240,23 @@
 
         @if ($optionalAgreements !== [])
             <section class="space-y-3">
-                <h2 class="text-sm font-semibold uppercase tracking-wide text-stone-400">
+                <h2 class="text-sm font-semibold uppercase tracking-wide text-laac-muted">
                     Optional agreements
                 </h2>
 
                 @foreach ($optionalAgreements as $agreement)
-                    <article class="rounded border border-stone-700 bg-stone-950/50 p-4">
+                    <article class="laac-panel laac-panel--inset">
                         <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                             <div>
-                                <h3 class="font-semibold text-stone-100">{{ $agreement->title }}</h3>
-                                <p class="mt-1 text-xs uppercase tracking-wide text-stone-500">
+                                <h3 class="font-semibold text-laac-text">{{ $agreement->title }}</h3>
+                                <p class="mt-1 text-xs uppercase tracking-wide text-laac-dim">
                                     Optional · Version {{ $agreement->version }}
                                 </p>
                             </div>
 
                             <button
-                                class="rounded border border-stone-600 px-3 py-1 text-sm font-semibold text-stone-200
-                                    transition hover:border-amber-300 hover:text-amber-100"
+                                class="rounded border border-laac-border-strong px-3 py-1 text-sm font-semibold text-laac-strong
+                                    transition hover:border-laac-accent hover:text-laac-accent-heading"
                                 type="button"
                                 wire:click="openAgreementModal({{ $agreement->agreementVersionId }})"
                             >
@@ -271,10 +264,10 @@
                             </button>
                         </div>
 
-                        <label class="mt-4 flex gap-3 text-sm text-stone-300">
+                        <label class="mt-4 flex gap-3 text-sm text-laac-body">
                             <input
-                                class="mt-1 rounded border-stone-600 bg-stone-950 text-amber-400
-                                    focus:ring-amber-300"
+                                class="mt-1 rounded border-laac-border-strong bg-laac-canvas text-laac-accent-strong
+                                    focus:ring-laac-accent"
                                 type="checkbox"
                                 value="{{ $agreement->agreementVersionId }}"
                                 wire:model="acceptedAgreementIds"
@@ -290,8 +283,7 @@
 
         <div class="flex items-center gap-3">
             <button
-                class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
-                    transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+                class="laac-button"
                 type="submit"
                 wire:loading.attr="disabled"
                 wire:target="register"
@@ -299,50 +291,15 @@
                 Create Account
             </button>
 
-            <span class="text-sm text-stone-400" wire:loading wire:target="register">
+            <span class="text-sm text-laac-muted" wire:loading wire:target="register">
                 Creating account...
             </span>
         </div>
     </form>
 
     @if ($openAgreement !== null)
-        <div
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="registration-agreement-title"
-        >
-            <div
-                class="max-h-[85vh] w-full max-w-2xl overflow-hidden rounded border border-stone-700 bg-stone-950
-                    shadow-xl"
-            >
-                <div class="flex items-start justify-between gap-4 border-b border-stone-800 p-4">
-                    <div>
-                        <h2 id="registration-agreement-title" class="text-lg font-semibold text-amber-200">
-                            {{ $openAgreement->title }}
-                        </h2>
-                        <p class="mt-1 text-xs uppercase tracking-wide text-stone-500">
-                            Version {{ $openAgreement->version }}
-                        </p>
-                    </div>
-
-                    <button
-                        class="text-sm font-semibold text-stone-400 transition hover:text-amber-200"
-                        type="button"
-                        wire:click="closeAgreementModal"
-                    >
-                        Close
-                    </button>
-                </div>
-
-                <div class="max-h-[60vh] overflow-y-auto p-4">
-                    @include('themes.main.partials.content.body', [
-                        'body' => $openAgreement->body,
-                        'bodyFormat' => $openAgreement->bodyFormat,
-                        'emptyMessage' => 'Agreement content is empty.',
-                    ])
-                </div>
-            </div>
-        </div>
+        <x-agreements.preview-dialog
+            :agreement="$openAgreement" title-id="registration-agreement-title"
+        />
     @endif
 </div>

@@ -187,12 +187,14 @@ described in [Security](security.md).
 **Localization.** Locale-aware public routing, the fail-closed indexing allowlist, and canonical/`hreflang` rules are
 described in [Internationalization](i18n.md).
 
-**Theme.** Public view resolution goes through `ThemeViewResolverInterface` and an infrastructure adapter, with `main`
-as default and fallback. See [Theme system](theme-system.md).
+**Theme.** Public pages, layouts, partials and pagination resolve through `ThemeViewResolverInterface` and an
+infrastructure adapter. The active theme applies its design tokens to the shared public stylesheet. Missing views
+inherit from `main`. See [Theme system](theme-system.md).
 
-**Configuration.** Non-secret application settings will move into the `app` database in a later milestone. Credentials,
-SMTP and database passwords, and API keys must remain environment-only and must never move into the database or admin
-UI.
+**Configuration.** Runtime settings use a database override, an explicit `.env` value, then the LAAC default.
+Supported secrets such as SMTP credentials and the Turnstile secret are encrypted when stored in the database.
+Deployment-only settings such as database credentials use the active environment configuration. System Settings
+can save drafts for the operator to apply during deployment. See [Application settings](settings.md).
 
 **Local HTTPS.** The Docker development origin is `https://laac.test`. Nginx terminates TLS and forwards secure request
 state to PHP-FPM; a one-shot Compose tool owns CA and leaf generation, invoked by `bin/up`. Generated keys stay in the

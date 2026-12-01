@@ -1,7 +1,7 @@
 @props(['code' => null])
 @php($message = app(\App\Application\GameGuild\GuildAdmissionMessages::class)->message($code))
 @if ($message !== null)
-    <p role="status" class="rounded border border-amber-700/50 bg-amber-950/20 p-3 text-sm text-amber-200">
+    <p role="status" class="rounded border border-laac-accent-border-muted/50 bg-laac-accent-surface/20 p-3 text-sm text-laac-accent-text">
         {{ $message }}
     </p>
 @endif

@@ -88,7 +88,9 @@ class PublicEmailChangeTest extends TestCase
 
         $this->get(route('account.email.edit'))
             ->assertOk()
-            ->assertSee('Email changes are disabled by application configuration.');
+            ->assertSee('Email changes are disabled by application configuration.')
+            ->assertSee('data-public-back-link', false)
+            ->assertSee('href="'.route('account.security').'"', false);
 
         $this->expectException(ValidationException::class);
         $this->createRequest($user, 'disabled@example.com');

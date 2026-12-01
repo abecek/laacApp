@@ -5,29 +5,28 @@
 
 <div>
     @if ($statusMessage !== null)
-        <div class="mb-4 rounded border border-emerald-700 bg-emerald-950/40 p-4 text-sm text-emerald-100">
+        <div class="mb-4 laac-feedback laac-state-success p-4 text-sm">
             {{ $statusMessage }}
         </div>
     @endif
 
     @if ($rateLimitMessage !== null)
-        <div class="mb-4 rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+        <div class="mb-4 laac-feedback laac-state-danger p-4 text-sm">
             {{ $rateLimitMessage }}
         </div>
     @endif
 
     <form class="mt-6 space-y-5" wire:submit="resend">
         <label class="block text-sm">
-            <span class="font-semibold text-stone-200">Email</span>
+            <span class="laac-field-label">Email</span>
             <input
-                class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                    outline-none transition focus:border-amber-300"
+                class="laac-field mt-2 w-full"
                 type="email"
                 wire:model="email"
                 autocomplete="email"
             >
             @error('email')
-                <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                <span class="laac-field-error mt-2">{{ $message }}</span>
             @enderror
         </label>
 
@@ -35,8 +34,7 @@
 
         <div class="flex items-center gap-3">
             <button
-                class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
-                    transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+                class="laac-button"
                 type="submit"
                 wire:loading.attr="disabled"
                 wire:target="resend"
@@ -44,7 +42,7 @@
                 Send Activation Link
             </button>
 
-            <span class="text-sm text-stone-400" wire:loading wire:target="resend">
+            <span class="text-sm text-laac-muted" wire:loading wire:target="resend">
                 Sending...
             </span>
         </div>

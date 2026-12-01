@@ -30,7 +30,7 @@ Support includes:
 - a shared human-challenge boundary with Cloudflare Turnstile support,
 - a protected Filament resource for listing, viewing, and changing support ticket status.
 
-Support intentionally excludes:
+Generic support tickets exclude:
 
 - attachment support for guests,
 - automatic account restriction from the generic public support form,
@@ -45,8 +45,9 @@ Account and administration workflows also include:
 - optional assignment of one admin owner to a ticket,
 - workflow timestamps for public reply, admin reply, and last activity.
 
-The unauthorized password-change flow remains deferred until a later milestone adds dedicated security links to
-password-change emails. The generic `/support` form must not become a way to automatically restrict arbitrary accounts.
+Password-change notifications direct users to Support for unrecognized changes. Verified account security
+reports can place a separate account hold when enabled. See [Account/Auth Model](auth-model.md) for the setting
+and game bridge requirements.
 
 ## Data Model
 
@@ -312,9 +313,6 @@ The support message editing window enforces all of the following:
 
 Attachments are immutable after upload. Message body edits never replace, delete, or add attachments.
 
-Future support-security work may add tokenized password-security links from notification emails, an abuse-safe security
-report flow, and explicit account auto-suspension rules for that dedicated flow.
-
 A dedicated account-security support entry point handles delayed recovery-key changes. When the account
 owner or mailbox-token holder reports that a pending or activated recovery-key change was not requested by them, the
 application creates a `recovery_key_change_security` support ticket with safe identifiers, status, and timestamps.
@@ -348,12 +346,13 @@ current account session and the current account email address as potentially unt
 complete. Security reports created from tokenized email links must therefore stay separate from normal account support
 access.
 
-The intended compromised-account flow is:
+The compromised-account flow works as follows.
 
 - a recovery-key change request or activation email includes a tokenized `This was not me` link,
-- a pending recovery-key email-change security notice includes a tokenized `This was not me` link,
+- both authenticated and recovery-key email-change notices give the previous mailbox a tokenized security link,
 - opening that link does not require login and shows a confirmation page,
-- confirming the report creates a dedicated security ticket linked to the public user,
+- the email-change security link cancels a pending change. Submitting a recovery-key change report or reporting a
+  confirmed email change opens a dedicated security ticket linked to the public user,
 - the ticket uses `public_access_mode = external_security_reporter`,
 - the first reporter message uses `author_type = external_security_reporter`,
 - the reporter is redirected to `/support/thread/{ticket}/{token}`,
@@ -361,9 +360,9 @@ The intended compromised-account flow is:
   `/account/support`,
 - admin replies and status-change emails for that ticket go to the ticket `contact_email` with a fresh/reused tokenized
   guest-thread link, not to `/account/support/{ticket}`,
-- reopening the same email report link reuses only an open ticket with the same public access mode,
-- terminal tickets such as `resolved`, `rejected`, `duplicated`, or `closed` do not swallow later security reports; a
-  fresh report may create a fresh ticket.
+- a recovery-key change report reuses an open ticket with the same public access mode and can create a fresh ticket
+  after a terminal report,
+- a confirmed email-change report reuses the ticket linked to that email-change request.
 
 Authenticated `This was not me` reports from `/account/security` are different: they create normal account-visible
 support tickets with `public_access_mode = account_user`, because that action is explicitly performed from the current

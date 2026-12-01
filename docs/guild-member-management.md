@@ -17,9 +17,9 @@ The roster uses the shared rank/first-observed ordering and compact pagination (
 
 The source owner ID, not a rank called Leader or a level-three rank alone, defines leadership. The Nekiro profile
 uses authority levels 1 and 2 for destination ranks and requires exactly one destination rank of that level.
-Custom rank names remain untouched. Definition edits and war writes are not implemented. Leadership transfer and
-delayed dissolution use [separate lifecycle actions](guild-leadership-and-deletion.md). Protected staff characters
-and characters pending deletion cannot be mutated through this workflow.
+Membership actions preserve custom rank names. [Guild settings](guilds.md), [war actions](guild-wars.md), and
+[leadership transfer and dissolution](guild-leadership-and-deletion.md) use separate workflows. Protected staff
+characters and characters pending deletion are ineligible for these membership actions.
 
 With the **TFS Bridge** guild write backend (the default), targets and officers may be online; the engine refresh extension
 and v2 bridge handlers are required. Legacy v1 mode requires the target to stay offline until confirmation.

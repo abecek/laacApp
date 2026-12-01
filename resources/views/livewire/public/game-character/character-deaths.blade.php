@@ -1,12 +1,12 @@
 <div id="character-deaths" class="mt-6 space-y-6 scroll-mt-24">
-    @include('themes.main.partials.characters.death-history', [
+    @include(public_theme_view('partials.characters.death-history'), [
         'history' => $deaths,
         'showVictim' => true,
     ])
 
     @if ($deaths?->hasPages())
-        {{ $deaths->links('themes.main.pagination.livewire', ['scrollTo' => '#character-deaths']) }}
+        {{ $deaths->links(public_theme_view('pagination.livewire'), ['scrollTo' => '#character-deaths']) }}
     @endif
 
-    @include('themes.main.partials.content.list-loading')
+    @include(public_theme_view('partials.content.list-loading'))
 </div>

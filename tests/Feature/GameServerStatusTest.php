@@ -24,17 +24,18 @@ final class GameServerStatusTest extends TestCase
         $this->get('/')->assertOk()->assertSee('title="Game server status unknown"', false);
         $this->artisan('game:server:check-status')->assertSuccessful();
         $this->get('/')->assertOk()->assertSee('title="Game server is responding"', false)
-            ->assertSee('border-emerald-400/60 bg-emerald-950 text-emerald-200')
+            ->assertSee('laac-server-badge--online')
             ->assertSee('Players online: —');
 
         $this->artisan('game:server:check-status')->assertFailed();
         $this->get('/pl')->assertOk()->assertSee('title="Serwer gry nie odpowiada"', false)
-            ->assertSee('border-red-400/60 bg-red-950 text-red-200')
+            ->assertSee('laac-server-badge--offline')
             ->assertSee('Gracze online: —');
 
         $this->travel(181)->seconds();
         $this->get('/')->assertOk()->assertSee('title="Game server status unknown"', false)
-            ->assertSee('border-stone-500/60 bg-stone-950 text-stone-300');
+            ->assertDontSee('laac-server-badge--online')
+            ->assertDontSee('laac-server-badge--offline');
     }
 
     public function test_disabled_or_invalid_status_monitor_never_probes_or_breaks_the_header(): void

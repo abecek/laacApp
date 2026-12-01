@@ -19,6 +19,11 @@ final readonly class BladeThemeViewResolver implements ThemeViewResolverInterfac
         private ViewFactory $viewFactory,
     ) {}
 
+    public function activeTheme(): string
+    {
+        return $this->resolvedThemeName(null);
+    }
+
     /**
      * Resolve a public page view and protect callers from hardcoding theme paths.
      */
@@ -41,6 +46,11 @@ final readonly class BladeThemeViewResolver implements ThemeViewResolverInterfac
     public function resolvePartialView(string $partialName, ?string $themeName = null): string
     {
         return $this->resolveView('partials', $partialName, $themeName);
+    }
+
+    public function resolvePaginationView(string $paginationName, ?string $themeName = null): string
+    {
+        return $this->resolveView('pagination', $paginationName, $themeName);
     }
 
     /**

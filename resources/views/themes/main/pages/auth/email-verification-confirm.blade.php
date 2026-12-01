@@ -5,19 +5,19 @@
 @endphp
 
 <section class="space-y-6">
-    @include('themes.main.partials.content.section-header', [
+    @include(public_theme_view('partials.content.section-header'), [
         'eyebrow' => 'Account',
         'title' => 'Verify Email and Activate Game Account',
         'description' => 'Confirm your current password to unlock the reserved game account after verifying this email.',
     ])
 
     @if ($errorMessage !== null)
-        <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+        <div class="laac-feedback laac-state-danger p-4 text-sm">
             {{ $errorMessage }}
         </div>
     @endif
 
-    <div class="rounded border border-stone-700 bg-stone-900/80 p-4 text-sm text-stone-300">
+    <div class="laac-panel text-sm text-laac-body">
         Until this confirmation succeeds, the account name remains reserved in the game database but cannot be used
         to sign in to the game. The password is used only during this request and is not stored reversibly.
     </div>
@@ -30,10 +30,9 @@
         @csrf
 
         <label class="block text-sm" for="password">
-            <span class="font-semibold text-stone-200">Current password</span>
+            <span class="laac-field-label">Current password</span>
             <input
-                class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                    outline-none transition focus:border-amber-300"
+                class="laac-field mt-2 w-full"
                 id="password"
                 name="password"
                 type="password"
@@ -41,13 +40,12 @@
                 required
             >
             @error('password')
-                <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                <span class="laac-field-error mt-2">{{ $message }}</span>
             @enderror
         </label>
 
         <button
-            class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
-                transition hover:bg-amber-300"
+            class="laac-button"
             type="submit"
         >
             Verify and Activate

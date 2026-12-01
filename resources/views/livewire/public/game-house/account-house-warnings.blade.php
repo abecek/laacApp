@@ -2,7 +2,7 @@
 
 <div>
     @if ($houses->isNotEmpty())
-        <aside role="status" class="space-y-2 rounded border border-amber-500/40 bg-amber-950/30 p-4 text-amber-200">
+        <aside role="status" class="laac-feedback laac-state-warning space-y-2">
             <h2 class="font-semibold">{{ __('House ownership warnings') }}</h2>
             <ul class="space-y-2 text-sm">
                 @foreach ($houses as $house)

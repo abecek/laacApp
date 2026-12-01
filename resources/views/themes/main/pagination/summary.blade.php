@@ -1,4 +1,4 @@
-<p class="text-xs uppercase tracking-wide text-stone-400">
+<p class="text-xs uppercase tracking-wide text-laac-muted">
     @if ($paginator->firstItem() !== null)
         {{ __('Showing :first to :last of :total', [
             'first' => $paginator->firstItem(),

@@ -363,24 +363,14 @@ The panel shows one selected album below **Server** on desktop and below the mai
 - Use shared duration and size parsers for settings. Accept explicit units such as `30d`, `5m`, `5MiB` and `100MB`.
   See [Application settings](settings.md) for deployment and recovery.
 
-### 10.7 — Theme Design Tokens & Reusable UI (planned)
+### 10.7 — Theme Design Tokens & Reusable UI (implemented)
 
-- Consolidate public styling currently repeated as concrete Tailwind utility combinations in Blade templates.
-  Keep Tailwind/Vite; prefer CSS custom properties and shared component styles rather than adding Less/Sass
-  solely for variables. Existing shared CSS and Blade partials are starting points, not a complete design system.
-- Define semantic tokens for surfaces, text, accents, borders, typography, spacing, radii, shadows and focus states.
-  Keep success/warning/danger meanings distinct from the theme accent and maintain accessible contrast.
-- Extract consistent visual primitives for buttons/links and their states, fields, panels, badges, tables,
-  pagination, dialogs, tooltips and feedback. Reuse Blade components where markup/behavior repeats; retain utility
-  classes where they genuinely describe layout rather than duplicating a component's entire appearance.
-- Provide a theme asset structure and loading/override contract compatible with existing view fallback. A visual
-  variant should inherit shared views/components and change one or a few token/style files, not copy every page.
-  Allow template overrides for actual layout changes; do not promise arbitrary redesigns through colors alone.
-- Migrate the public shell, pages and shared Livewire/component views, including those outside the theme directory,
-  so they all respect the active theme. Keep Filament admin styling a separate concern.
-- Supply an example alternate theme and a documented copy/rename/customize workflow, with build instructions and
-  representative component previews. Verify mobile, keyboard, loading/disabled/error states and absence of
-  unintended hardcoded color dependencies. Deliver before the first public release.
+1. The [public theme audit](theme-audit/README.md) records the Blade inventory and the consolidation decisions.
+2. The public shell, pages and Livewire views use shared Tailwind/CSS tokens and styles for actions, fields, navigation,
+   panels, tables, pagination, status messages and overlays.
+
+The [theme system](theme-system.md) documents the Vite asset structure, the selection and fallback behavior, and how
+to build a child theme from the bundled Slate example. Slate inherits the public views and overrides the visual tokens.
 
 ## Future UX TODO — Optional Changelog & Homepage Presentation
 

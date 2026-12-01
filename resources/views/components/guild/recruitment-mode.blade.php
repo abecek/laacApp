@@ -11,7 +11,7 @@
 @endphp
 
 <div>
-    <dt class="flex items-center gap-2 text-stone-400">
+    <dt class="flex items-center gap-2 text-laac-muted">
         {{ __('Recruitment') }}
         <span class="relative inline-flex" x-data="{ showExplanation: false }"
             x-on:mouseenter="showExplanation = true" x-on:mouseleave="showExplanation = false"
@@ -20,16 +20,15 @@
             <button type="button" aria-label="{{ __('About recruitment') }}" aria-describedby="{{ $tooltipId }}"
                 x-on:click="showExplanation = true"
                 class="inline-flex size-6 cursor-help items-center justify-center rounded-full border
-                    border-stone-600 text-xs font-semibold text-amber-200 hover:border-amber-400
-                    focus-visible:outline-2 focus-visible:outline-amber-300">
+                    border-laac-border-strong text-xs font-semibold text-laac-accent-text hover:border-laac-accent-strong
+                    focus-visible:outline-2 focus-visible:outline-laac-accent">
                 <span aria-hidden="true">?</span>
             </button>
             <span id="{{ $tooltipId }}" role="tooltip" x-cloak x-show="showExplanation"
-                class="absolute bottom-full left-1/2 z-20 mb-2 w-64 max-w-[calc(100vw-3rem)] -translate-x-1/2
-                    rounded-lg border border-amber-700/60 bg-stone-950 px-3 py-2 text-sm text-amber-100 shadow-lg">
+                class="laac-tooltip absolute bottom-full left-1/2 z-20 mb-2 w-64 max-w-[calc(100vw-3rem)] -translate-x-1/2 px-3 py-2 text-sm text-laac-accent-heading">
                 {{ $explanation }}
             </span>
         </span>
     </dt>
-    <dd class="mt-1 text-stone-200">{{ __($settingsLabels->recruitmentMode($mode)) }}</dd>
+    <dd class="mt-1 text-laac-strong">{{ __($settingsLabels->recruitmentMode($mode)) }}</dd>
 </div>

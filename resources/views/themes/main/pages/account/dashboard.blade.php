@@ -17,11 +17,11 @@
 
 <section class="space-y-6">
     @if (session('status'))
-        <p role="status" class="rounded border border-emerald-700 bg-emerald-950/40 p-4 text-emerald-200">
+        <p role="status" class="laac-feedback laac-state-success p-4">
             {{ session('status') }}
         </p>
     @endif
-    @include('themes.main.partials.content.section-header', [
+    @include(public_theme_view('partials.content.section-header'), [
         'eyebrow' => __('Account'),
         'title' => __('My Account'),
         'description' => null,
@@ -33,22 +33,22 @@
     @endif
 
     <div class="grid gap-4 md:grid-cols-2">
-        <div class="rounded border border-stone-700 bg-stone-900/80 p-4">
-            <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">
+        <div class="laac-panel">
+            <h2 class="laac-section-label">
                 {{ __('Identity') }}
             </h2>
             <dl class="mt-4 space-y-3 text-sm">
                 <div class="flex justify-between gap-4">
-                    <dt class="text-stone-400">{{ __('Nickname') }}</dt>
-                    <dd class="text-right text-stone-100">{{ $user->nickname }}</dd>
+                    <dt class="text-laac-muted">{{ __('Nickname') }}</dt>
+                    <dd class="text-right text-laac-text">{{ $user->nickname }}</dd>
                 </div>
                 <div class="flex justify-between gap-4">
-                    <dt class="text-stone-400">{{ __('Email') }}</dt>
-                    <dd class="text-right text-stone-100">{{ $user->email }}</dd>
+                    <dt class="text-laac-muted">{{ __('Email') }}</dt>
+                    <dd class="text-right text-laac-text">{{ $user->email }}</dd>
                 </div>
                 <div class="flex justify-between gap-4">
-                    <dt class="text-stone-400">{{ __('Premium') }}</dt>
-                    <dd class="text-right text-stone-100">
+                    <dt class="text-laac-muted">{{ __('Premium') }}</dt>
+                    <dd class="text-right text-laac-text">
                         @if ($gameAccount->hasActivePremium === null)
                             {{ __('Unknown') }}
                         @elseif ($gameAccount->hasActivePremium)
@@ -60,14 +60,14 @@
                 </div>
                 @if ($pendingEmailChange !== null)
                     <div class="flex justify-between gap-4">
-                        <dt class="text-stone-400">{{ __('Email change') }}</dt>
-                        <dd class="text-right text-stone-100">{{ __('Change pending') }}</dd>
+                        <dt class="text-laac-muted">{{ __('Email change') }}</dt>
+                        <dd class="text-right text-laac-text">{{ __('Change pending') }}</dd>
                     </div>
                     <div class="flex justify-between gap-4">
-                        <dt class="text-stone-400">{{ __('New email') }}</dt>
-                        <dd class="text-right text-stone-100">
+                        <dt class="text-laac-muted">{{ __('New email') }}</dt>
+                        <dd class="text-right text-laac-text">
                             <span class="block">{{ $pendingEmailChange->new_email }}</span>
-                            <span class="block text-stone-400">
+                            <span class="block text-laac-muted">
                                 {{ __('Confirmation expires at :date', [
                                     'date' => $pendingEmailChange->expires_at->format('Y-m-d H:i:s T'),
                                 ]) }}
@@ -76,18 +76,18 @@
                     </div>
                 @endif
                 <div class="flex justify-between gap-4">
-                    <dt class="text-stone-400">{{ __('Status') }}</dt>
-                    <dd class="text-right text-stone-100">
+                    <dt class="text-laac-muted">{{ __('Status') }}</dt>
+                    <dd class="text-right text-laac-text">
                         {{ __($statusTranslationKey) }}
                     </dd>
                 </div>
                 <div class="flex justify-between gap-4">
-                    <dt class="text-stone-400">{{ __('Country') }}</dt>
-                    <dd class="text-right text-stone-100">{{ $user->country_code }}</dd>
+                    <dt class="text-laac-muted">{{ __('Country') }}</dt>
+                    <dd class="text-right text-laac-text">{{ $user->country_code }}</dd>
                 </div>
                 <div class="flex justify-between gap-4">
-                    <dt class="text-stone-400">{{ __('Recovery key') }}</dt>
-                    <dd class="text-right text-stone-100">
+                    <dt class="text-laac-muted">{{ __('Recovery key') }}</dt>
+                    <dd class="text-right text-laac-text">
                         @if ($pendingRecoveryKeyChange !== null)
                             {{ __('Change pending') }}
                         @else
@@ -99,8 +99,8 @@
                 </div>
                 @if ($pendingRecoveryKeyChange !== null)
                     <div class="flex justify-between gap-4">
-                        <dt class="text-stone-400">{{ __('New recovery key') }}</dt>
-                        <dd class="text-right text-stone-100">
+                        <dt class="text-laac-muted">{{ __('New recovery key') }}</dt>
+                        <dd class="text-right text-laac-text">
                             {{ __('Will be generated at :date', [
                                 'date' => $pendingRecoveryKeyChange->activates_at->format('Y-m-d H:i:s T'),
                             ]) }}
@@ -110,31 +110,31 @@
             </dl>
         </div>
 
-        <div class="rounded border border-stone-700 bg-stone-900/80 p-4">
-            <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">
+        <div class="laac-panel">
+            <h2 class="laac-section-label">
                 {{ __('Security') }}
             </h2>
-            <div class="mt-4 space-y-3 text-sm text-stone-300">
+            <div class="mt-4 space-y-3 text-sm text-laac-body">
                 <a
-                    class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
+                    class="block rounded border border-laac-border p-3 hover:border-laac-accent hover:text-laac-accent"
                     href="{{ public_route('account.profile.edit') }}"
                 >
                     {{ __('Edit Profile') }}
                 </a>
                 <a
-                    class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
+                    class="block rounded border border-laac-border p-3 hover:border-laac-accent hover:text-laac-accent"
                     href="{{ public_route('account.agreement-preferences') }}"
                 >
                     {{ __('Agreement Preferences') }}
                 </a>
                 <a
-                    class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
+                    class="block rounded border border-laac-border p-3 hover:border-laac-accent hover:text-laac-accent"
                     href="{{ public_route('account.security') }}"
                 >
                     {{ __('Account Security') }}
                 </a>
                 <a
-                    class="block rounded border border-stone-700 p-3 hover:border-amber-300 hover:text-amber-300"
+                    class="block rounded border border-laac-border p-3 hover:border-laac-accent hover:text-laac-accent"
                     href="{{ public_route('account.support.index') }}"
                 >
                     {{ __('Support Tickets') }}
@@ -143,7 +143,7 @@
         </div>
     </div>
 
-    @include('themes.main.partials.account.game-account-summary')
+    @include(public_theme_view('partials.account.game-account-summary'))
     @if (config('game-houses.enabled'))
         <livewire:public.game-house.account-houses />
         <livewire:public.game-house.account-house-bids />

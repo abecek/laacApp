@@ -4,43 +4,41 @@
 
 <div>
     @if ($activationPending || $statusMessage !== null)
-        <div class="rounded border border-amber-700 bg-amber-950/30 p-4">
-        <h2 class="text-sm font-semibold uppercase tracking-wide text-amber-300">Game Account Activation</h2>
+        <div class="rounded border border-laac-accent-border-muted bg-laac-accent-surface/30 p-4">
+        <h2 class="laac-section-label">Game Account Activation</h2>
 
         @if ($statusMessage !== null)
-            <div class="mt-4 rounded border border-emerald-700 bg-emerald-950/40 p-3 text-sm text-emerald-200">
+            <div class="mt-4 laac-feedback laac-state-success p-3 text-sm">
                 {{ $statusMessage }}
             </div>
         @else
-            <p class="mt-3 text-sm text-stone-300">
+            <p class="mt-3 text-sm text-laac-body">
                 Your email is verified, but the reserved game account is still locked. This usually means the game
                 database was unavailable during email verification.
             </p>
 
             @if ($errorMessage !== null)
-                <div class="mt-4 rounded border border-red-800 bg-red-950/40 p-3 text-sm text-red-100">
+                <div class="mt-4 laac-feedback laac-state-danger p-3 text-sm">
                     {{ $errorMessage }}
                 </div>
             @endif
 
             <form class="mt-4 space-y-4" wire:submit="activate">
                 <label class="block text-sm">
-                    <span class="font-semibold text-stone-200">Current password</span>
+                    <span class="laac-field-label">Current password</span>
                     <input
-                        class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                            outline-none transition focus:border-amber-300"
+                        class="laac-field mt-2 w-full"
                         type="password"
                         wire:model="password"
                         autocomplete="current-password"
                     >
                     @error('password')
-                        <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                        <span class="laac-field-error mt-2">{{ $message }}</span>
                     @enderror
                 </label>
 
                 <button
-                    class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
-                        transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+                    class="laac-button"
                     type="submit"
                     wire:loading.attr="disabled"
                     wire:target="activate"

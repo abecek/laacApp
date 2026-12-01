@@ -1,19 +1,19 @@
 <div class="space-y-6">
-    @include('themes.main.partials.content.section-header', [
+    @include(public_theme_view('partials.content.section-header'), [
         'eyebrow' => 'Account',
         'title' => 'Email Verified',
         'description' => 'Your account email has been verified.',
     ])
 
     @if (($gameAccountActivationPending ?? false) === true)
-        <div class="rounded border border-amber-700 bg-amber-950/30 p-4 text-sm text-amber-100">
+        <div class="rounded border border-laac-accent-border-muted bg-laac-accent-surface/30 p-4 text-sm text-laac-accent-heading">
             Your email is verified, but the game database is currently unavailable. Your reserved game account remains
             locked. Sign in to LAAC and retry activation from Account Security when the connection is restored.
         </div>
     @endif
 
-    <a class="inline-flex rounded border border-amber-400 px-4 py-2 text-sm font-semibold text-amber-300
-        transition hover:bg-amber-400 hover:text-stone-950"
+    <a class="inline-flex rounded border border-laac-accent-strong px-4 py-2 text-sm font-semibold text-laac-accent
+        transition hover:bg-laac-accent-strong hover:text-laac-on-accent"
         href="{{ public_route('login.show') }}"
     >
         Go to Login

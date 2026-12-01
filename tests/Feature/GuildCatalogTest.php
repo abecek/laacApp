@@ -474,7 +474,7 @@ class GuildCatalogTest extends TestCase
         $page = Livewire::test(AccountGuilds::class);
         $page->assertViewHas('guilds', fn ($guilds) => $guilds->count() === 5 && $guilds->total() === 6)
             ->assertSee('Account Guild 01')->assertDontSee('Account Guild 06')
-            ->assertSee('border-amber-400 bg-amber-400', false)
+            ->assertSee('aria-current="page" class="laac-pagination-control"', false)
             ->assertSee("nextPage('accountGuildsPage')", false)->assertDontSee('bg-white', false);
         $page->call('nextPage', 'accountGuildsPage')
             ->assertViewHas('guilds', fn ($guilds) => $guilds->count() === 1 && $guilds->currentPage() === 2)

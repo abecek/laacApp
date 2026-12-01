@@ -6,22 +6,22 @@
 @endphp
 
 <section class="space-y-6">
-    @include('themes.main.partials.content.section-header', [
+    @include(public_theme_view('partials.content.section-header'), [
         'eyebrow' => 'Account Security',
         'title' => 'Confirm Email Change',
         'description' => 'Review the new mailbox before applying the pending account change.',
     ])
 
     @if ($isConfirmed)
-        <div class="rounded border border-emerald-700 bg-emerald-950/40 p-4 text-sm text-emerald-100">
+        <div class="laac-feedback laac-state-success p-4 text-sm">
             The account email has been changed and verified.
         </div>
     @elseif ($errorMessage !== null)
-        <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+        <div class="laac-feedback laac-state-danger p-4 text-sm">
             {{ $errorMessage }}
         </div>
     @else
-        <div class="rounded border border-stone-700 bg-stone-900/80 p-4 text-sm text-stone-300">
+        <div class="laac-panel text-sm text-laac-body">
             Confirm that this mailbox should become the account email.
         </div>
 
@@ -31,8 +31,7 @@
         >
             @csrf
             <button
-                class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
-                    transition hover:bg-amber-300"
+                class="laac-button"
                 type="submit"
             >
                 Confirm Email Change

@@ -1,8 +1,8 @@
 @props(['options', 'modal', 'targetCharacterName'])
 
-<label class="block space-y-2 text-sm text-stone-300">
+<label class="block space-y-2 text-sm text-laac-body">
     <span>{{ __('Invite as') }}</span>
-    <select wire:model="inviterCharacterId" class="min-h-11 w-full rounded border border-stone-600 bg-stone-950 p-3">
+    <select wire:model="inviterCharacterId" class="laac-field w-full">
         <option value="">{{ __('Select character') }}</option>
         @foreach ($options as $option)
             <option value="{{ $option->characterId }}">
@@ -12,19 +12,19 @@
     </select>
 </label>
 @if ($modal)
-    <div class="space-y-2 text-sm text-stone-300">
+    <div class="space-y-2 text-sm text-laac-body">
         <p>{{ __('Character name') }}</p>
-        <p class="font-semibold wrap-anywhere text-amber-200">{{ $targetCharacterName }}</p>
+        <p class="font-semibold wrap-anywhere text-laac-accent-text">{{ $targetCharacterName }}</p>
     </div>
 @else
-    <label class="block space-y-2 text-sm text-stone-300">
+    <label class="block space-y-2 text-sm text-laac-body">
         <span>{{ __('Character name') }}</span>
         <input wire:model="characterName" maxlength="255"
-            class="min-h-11 w-full rounded border border-stone-600 bg-stone-950 p-3">
+            class="laac-field w-full">
     </label>
 @endif
-<label class="block space-y-2 text-sm text-stone-300">
+<label class="block space-y-2 text-sm text-laac-body">
     <span>{{ __('Message') }}</span>
     <textarea wire:model="message" rows="3" maxlength="2000"
-        class="w-full rounded border border-stone-600 bg-stone-950 p-3"></textarea>
+        class="laac-field w-full"></textarea>
 </label>

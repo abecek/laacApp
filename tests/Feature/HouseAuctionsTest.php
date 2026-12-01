@@ -1139,11 +1139,11 @@ class HouseAuctionsTest extends TestCase
         $panel = Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id]);
         $panel->set('characterId', (string) $character->id)->set('amount', '10000')->call('submit')
             ->assertSet('feedbackType', 'info')->assertSee('data-feedback-type="info"', false)
-            ->assertSee('border-sky-700', false);
+            ->assertSee('laac-state-info', false);
         $this->confirm(GameBridgeOperation::query()->sole());
         $panel->call('refreshStatus')->assertSet('feedbackType', 'success')
             ->assertSee('Your bid has been accepted.')->assertSee('data-feedback-type="success"', false)
-            ->assertSee('border-emerald-700', false);
+            ->assertSee('laac-state-success', false);
         $panel->set('amount', '10100')->call('submit')->assertSet('feedbackType', 'info')
             ->assertSee('data-feedback-type="info"', false)->assertDontSee('data-feedback-type="success"', false);
         $command = GameBridgeOperation::query()->latest('id')->firstOrFail();
@@ -1151,7 +1151,7 @@ class HouseAuctionsTest extends TestCase
         $this->bridge->resultCodes[$command->id] = 'insufficient_funds';
         $panel->call('refreshStatus')->assertSet('feedbackType', 'error')
             ->assertSee('Your character has insufficient gold in the bank.')
-            ->assertSee('data-feedback-type="error"', false)->assertSee('border-red-700', false);
+            ->assertSee('data-feedback-type="error"', false)->assertSee('laac-state-danger', false);
     }
 
     public function test_outbid_section_hint_survives_the_guest_login_redirect(): void

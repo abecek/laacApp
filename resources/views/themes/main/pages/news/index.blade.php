@@ -1,5 +1,5 @@
 <article>
-    @include('themes.main.partials.content.section-header', [
+    @include(public_theme_view('partials.content.section-header'), [
         'eyebrow' => 'News',
         'title' => 'Latest News',
         'description' => 'Published news entries from the public content service.',

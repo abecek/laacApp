@@ -4,9 +4,9 @@
             <button type="button" wire:click="$set('status', '{{ $value }}')"
                 aria-pressed="{{ $selectedStatus === $value ? 'true' : 'false' }}"
                 @class(['min-h-11 rounded border px-4 py-2 text-sm font-semibold transition
-                    focus-visible:outline-2 focus-visible:outline-amber-300',
-                    'border-amber-500/60 bg-amber-950/40 text-amber-200' => $selectedStatus === $value,
-                    'border-stone-700 bg-stone-950/30 text-stone-300 hover:border-amber-500/50'
+                    focus-visible:outline-2 focus-visible:outline-laac-accent',
+                    'border-laac-accent-border/60 bg-laac-accent-surface/40 text-laac-accent-text' => $selectedStatus === $value,
+                    'border-laac-border bg-laac-canvas/30 text-laac-body hover:border-laac-accent-border/50'
                         => $selectedStatus !== $value])>
                 {{ __($label) }}
             </button>
@@ -19,7 +19,7 @@
                 <x-guild.war-card :$card />
             </li>
         @empty
-            <li class="rounded-lg border border-dashed border-stone-700 p-8 text-center text-stone-400">
+            <li class="rounded-lg border border-dashed border-laac-border p-8 text-center text-laac-muted">
                 {{ __('No recorded wars.') }}
             </li>
         @endforelse

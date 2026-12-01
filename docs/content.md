@@ -301,18 +301,21 @@ Album browsing follows `content.media.view`; album CRUD, asset membership editin
 
 ### Public Gallery
 
-Set `MEDIA_GALLERY_DOWNLOADS_PUBLIC_GALLERY_ENABLED=true` to expose `/gallery` and its localized album pages. The **Gallery** panel appears
-below **Server** on desktop and below the main page content on mobile. Set `MEDIA_GALLERY_DOWNLOADS_PUBLIC_GALLERY_SIDEBAR_ENABLED=false`
-to hide the panel.
+Enable **Public gallery** under **System Settings → Media, Gallery & Downloads → Public gallery** to expose
+`/gallery` and its localized album pages. The **Gallery** panel appears below **Server** on desktop and below the
+main page content on mobile. **Gallery panel** controls its visibility. The equivalent environment keys are
+`MEDIA_GALLERY_DOWNLOADS_PUBLIC_GALLERY_ENABLED` and `MEDIA_GALLERY_DOWNLOADS_PUBLIC_GALLERY_SIDEBAR_ENABLED`.
 The gallery defaults to disabled and its sidebar setting defaults to enabled. Each page load picks one of the
 selected published albums at random. Desktop and mobile share that choice. If no selected album is public,
 the sidebar uses the first published album in gallery order. The panel shows up to six thumbnails
 with arrows to switch photos. Clicking a thumbnail opens the photo viewer on the current page. The viewer can
 browse the photos shown in the panel.
 
-Set `MEDIA_GALLERY_DOWNLOADS_PUBLIC_GALLERY_SIDEBAR_AUTOPLAY_TIME` to the interval between automatic photo changes. It defaults to 5.
-Set it to `0` for manual navigation with the arrows. Autoplay pauses while the carousel is hovered or focused,
-or while a photo viewer is open, and respects the browser's reduced-motion preference.
+**Photo rotation interval** sets the time between automatic photo changes. The settings catalog default is `7s`.
+The PHP configuration uses `5s` as its fallback while the setting has no synced default or explicit value.
+The environment key is `MEDIA_GALLERY_DOWNLOADS_PUBLIC_GALLERY_SIDEBAR_AUTOPLAY_TIME`. Set the interval to `0s`
+for manual navigation with the arrows. Autoplay pauses while the carousel is hovered or focused, or while a
+photo viewer is open, and respects the browser's reduced-motion preference.
 
 In **Content → Media Albums**, open an album and select **Gallery publication**. Set its public slug, order and
 localized title and description. Add existing album images to **Gallery photos**, enable the photos you want to

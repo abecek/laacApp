@@ -6,22 +6,22 @@
 @endphp
 
 <section class="space-y-6">
-    @include('themes.main.partials.content.section-header', [
+    @include(public_theme_view('partials.content.section-header'), [
         'eyebrow' => 'Account Security',
         'title' => 'Confirm Password Change',
         'description' => 'This page verifies the email link before applying the pending password change.',
     ])
 
     @if (($isConfirmed ?? false) === true)
-        <div class="rounded border border-emerald-700 bg-emerald-950/40 p-4 text-sm text-emerald-100">
+        <div class="laac-feedback laac-state-success p-4 text-sm">
             Your password has been changed.
         </div>
     @elseif ($errorMessage !== null)
-        <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+        <div class="laac-feedback laac-state-danger p-4 text-sm">
             {{ $errorMessage }}
         </div>
     @else
-        <div class="rounded border border-stone-700 bg-stone-900/80 p-4 text-sm text-stone-300">
+        <div class="laac-panel text-sm text-laac-body">
             Re-enter the new password requested for {{ $confirmationUser->email }}. LAAC needs it only for this
             request so the same credential can be written to the linked game account without storing reversible
             credential material.
@@ -35,9 +35,9 @@
             @csrf
 
             <div>
-                <label class="mb-1 block text-sm font-medium text-stone-200" for="password">New Password</label>
+                <label class="mb-1 block text-sm font-medium text-laac-strong" for="password">New Password</label>
                 <input
-                    class="w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100"
+                    class="laac-field w-full"
                     id="password"
                     name="password"
                     type="password"
@@ -45,13 +45,12 @@
                     required
                 >
                 @error('password')
-                    <p class="mt-1 text-sm text-red-300">{{ $message }}</p>
+                    <p class="mt-1 text-sm text-laac-danger-marker">{{ $message }}</p>
                 @enderror
             </div>
 
             <button
-                class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
-                    transition hover:bg-amber-300"
+                class="laac-button"
                 type="submit"
             >
                 Confirm Password Change

@@ -35,6 +35,16 @@ This repository contains a Laravel + Livewire + Filament Account Maker / Web Por
   Existing presentation helpers are tracked for a coordinated refactor; do not relocate isolated classes ad hoc.
 - Every HTTP request should have a `correlationId` available through the correlation context. Do not confuse it with the OS process ID.
 
+## Public frontend styling
+
+- Use reusable CSS classes for recurring public UI styles. Keep Tailwind utilities in Blade for local layout,
+  spacing and responsive behavior.
+- Share a CSS class or design token when elements serve the same purpose and should change together. Use separate
+  classes or tokens for independent roles, even when their default values match. Badges can share shape and spacing
+  while their colors depend on what each badge communicates.
+- Define raw colors in theme palettes and reference semantic tokens in public styles and views. See
+  [Theme System](docs/theme-system.md#styling-contract) for examples.
+
 ## Application settings
 
 - Name settings exposed in the admin panel `TAB_SECTION_FIELD` in uppercase snake case. Use stable English

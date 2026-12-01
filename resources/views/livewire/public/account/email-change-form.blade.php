@@ -6,38 +6,38 @@
 @endphp
 
 <div class="space-y-5">
-    <p class="text-sm text-stone-300">
-        Current email: <span class="font-semibold text-stone-100">{{ $currentEmail }}</span>
+    <p class="text-sm text-laac-body">
+        Current email: <span class="font-semibold text-laac-text">{{ $currentEmail }}</span>
     </p>
 
     @if ($statusMessage !== null)
-        <div class="rounded border border-emerald-700 bg-emerald-950/40 p-3 text-sm text-emerald-200">
+        <div class="laac-feedback laac-state-success p-3 text-sm">
             {{ $statusMessage }}
         </div>
     @endif
 
     @if ($errorMessage !== null)
-        <div class="rounded border border-red-800 bg-red-950/40 p-3 text-sm text-red-100">
+        <div class="laac-feedback laac-state-danger p-3 text-sm">
             {{ $errorMessage }}
         </div>
     @endif
 
     @if (! $emailChangeEnabled)
-        <div class="rounded border border-stone-700 bg-stone-900/80 p-4 text-sm text-stone-300">
+        <div class="laac-panel text-sm text-laac-body">
             Email changes are disabled by application configuration.
         </div>
     @elseif ($pendingEmailChange !== null)
-        <div class="space-y-4 rounded border border-amber-700/70 bg-amber-950/20 p-4 text-sm text-stone-200">
+        <div class="space-y-4 rounded border border-laac-accent-border-muted/70 bg-laac-accent-surface/20 p-4 text-sm text-laac-strong">
             <p>
-                A change to <span class="font-semibold text-stone-100">{{ $pendingEmailChange->new_email }}</span>
+                A change to <span class="font-semibold text-laac-text">{{ $pendingEmailChange->new_email }}</span>
                 is waiting for confirmation.
             </p>
-            <p class="text-stone-400">
+            <p class="text-laac-muted">
                 Expires at {{ $pendingEmailChange->expires_at?->format('Y-m-d H:i:s T') }}.
                 Your current email remains active.
             </p>
             <button
-                class="rounded border border-red-400 px-4 py-2 font-semibold text-red-300 transition hover:bg-red-950/40"
+                class="rounded border border-laac-destructive-fill px-4 py-2 font-semibold text-laac-destructive-hover transition hover:bg-laac-destructive-surface/40"
                 type="button"
                 wire:click="cancelPending({{ $pendingEmailChange->getKey() }})"
                 wire:loading.attr="disabled"
@@ -47,63 +47,53 @@
             </button>
         </div>
     @elseif ($changeAvailableAt !== null)
-        <div class="rounded border border-stone-700 bg-stone-900/80 p-4 text-sm text-stone-300">
+        <div class="laac-panel text-sm text-laac-body">
             Another email change can be requested after {{ $changeAvailableAt->format('Y-m-d H:i:s T') }}.
         </div>
     @else
         <form class="space-y-5" wire:submit="requestChange" autocomplete="off">
             <label class="block text-sm">
-                <span class="font-semibold text-stone-200">New email</span>
+                <span class="laac-field-label">New email</span>
                 <input
-                    class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                        outline-none transition focus:border-amber-300"
+                    class="laac-field mt-2 w-full"
                     type="email"
                     wire:model="newEmail"
                 >
                 @error('newEmail')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                    <span class="laac-field-error mt-2">{{ $message }}</span>
                 @enderror
             </label>
 
             <label class="block text-sm">
-                <span class="font-semibold text-stone-200">Confirm new email</span>
+                <span class="laac-field-label">Confirm new email</span>
                 <input
-                    class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                        outline-none transition focus:border-amber-300"
+                    class="laac-field mt-2 w-full"
                     type="email"
                     wire:model="newEmailConfirmation"
                 >
                 @error('newEmailConfirmation')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                    <span class="laac-field-error mt-2">{{ $message }}</span>
                 @enderror
             </label>
 
             <label class="block text-sm">
-                <span class="font-semibold text-stone-200">Current password</span>
+                <span class="laac-field-label">Current password</span>
                 <input
-                    class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                        outline-none transition focus:border-amber-300"
+                    class="laac-field mt-2 w-full"
                     type="password"
                     wire:model="currentPassword"
                     autocomplete="new-password"
                 >
                 @error('currentPassword')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                    <span class="laac-field-error mt-2">{{ $message }}</span>
                 @enderror
             </label>
 
             <x-human-challenge :purpose="\App\Domain\Security\HumanChallengePurpose::EmailChangeRequest" livewire />
 
-            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <a
-                    class="text-sm font-medium text-amber-300 transition hover:text-amber-200"
-                    href="{{ public_route('account.security') }}"
-                >
-                    Back
-                </a>
+            <div class="flex flex-col sm:flex-row sm:justify-end">
                 <button
-                    class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
-                        transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+                    class="laac-button"
                     type="submit"
                     wire:loading.attr="disabled"
                     wire:target="requestChange"

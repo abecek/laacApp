@@ -147,7 +147,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->make(GameOnlineConfiguration::class)->ensureIsValid();
         $this->app->make(GameDeathsConfiguration::class)->ensureIsValid();
         $gameWorlds->ensureIsValid();
-        View::composer('themes.main.partials.sticky-topbar', function (BladeView $view): void {
+        View::composer('themes.*.partials.sticky-topbar', function (BladeView $view): void {
             $view->with('onlinePlayerCount', $this->app->make(ReadPublicOnlineSnapshot::class)->latestCount());
             $view->with('gameServerResponds', $this->app->make(GameServerStatus::class)->cached());
         });

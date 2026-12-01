@@ -25,11 +25,10 @@
 @endphp
 
 <div class="group relative block text-sm">
-    <span class="font-semibold text-stone-200">{{ $label }}</span>
+    <span class="laac-field-label">{{ $label }}</span>
 
     <input
-        class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-            outline-none transition focus:border-amber-300"
+        class="laac-field mt-2 w-full"
         type="text"
         wire:model.live.debounce.150ms="{{ $searchModel }}"
         placeholder="{{ $selectedLabel !== '' ? $selectedLabel : $placeholder }}"
@@ -43,29 +42,29 @@
     >
 
     <div
-        class="absolute left-0 right-0 z-30 mt-2 hidden max-h-48 overflow-y-auto rounded border border-stone-800
-            bg-stone-950 shadow-xl group-focus-within:block"
+        class="absolute left-0 right-0 z-30 mt-2 hidden max-h-48 overflow-y-auto rounded border border-laac-border-soft
+            bg-laac-canvas shadow-xl group-focus-within:block"
     >
         @forelse ($options as $optionValue => $optionLabel)
             <button
-                class="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-stone-200
-                    transition hover:bg-stone-800 hover:text-amber-300
-                    {{ $optionValue === $selectedValue ? 'bg-stone-800 text-amber-300' : '' }}"
+                class="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-laac-strong
+                    transition hover:bg-laac-raised hover:text-laac-accent
+                    {{ $optionValue === $selectedValue ? 'bg-laac-raised text-laac-accent' : '' }}"
                 type="button"
                 wire:mousedown="{{ $selectAction }}(@js($optionValue))"
                 x-on:mouseup="$el.blur()"
             >
                 <span>{{ $optionLabel }}</span>
-                <span class="text-xs text-stone-500">{{ $optionValue }}</span>
+                <span class="text-xs text-laac-dim">{{ $optionValue }}</span>
             </button>
         @empty
-            <span class="block px-3 py-2 text-stone-400">No options found.</span>
+            <span class="block px-3 py-2 text-laac-muted">No options found.</span>
         @endforelse
     </div>
 
     @if ($errorName !== null)
         @error($errorName)
-            <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+            <span class="laac-field-error mt-2">{{ $message }}</span>
         @enderror
     @endif
 </div>

@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $status }} · {{ $heading }}</title>
     <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
+        :root {
+            --status-page-background: #1a202c;
+            --status-page-text: #e2e8f0;
+            --status-page-link: #fcd34d;
+        }
+
         body {
             display: grid;
             min-height: 100vh;
@@ -12,14 +18,14 @@
             padding: 1.5rem;
             box-sizing: border-box;
             place-items: center;
-            background: #1a202c;
-            color: #e2e8f0;
+            background: var(--status-page-background);
+            color: var(--status-page-text);
             font: 1rem/1.6 system-ui, sans-serif;
         }
         main { max-width: 34rem; }
         h1 { margin: 0 0 .75rem; font-size: 1.5rem; }
         p { margin: 0 0 1.25rem; }
-        a { color: #fcd34d; text-underline-offset: .2em; }
+        a { color: var(--status-page-link); text-underline-offset: .2em; }
         a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
     </style>
 </head>

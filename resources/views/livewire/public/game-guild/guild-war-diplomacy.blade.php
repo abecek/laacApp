@@ -2,33 +2,33 @@
 
 <section x-data class="min-w-0 space-y-4" aria-label="{{ __('War agreements') }}">
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-lg font-semibold text-stone-100">{{ __('War agreements') }}</h2>
+        <h2 class="text-lg font-semibold text-laac-heading">{{ __('War agreements') }}</h2>
         @if ($declarers->isNotEmpty())
             <x-forms.primary-button type="button" wire:click="openDeclaration" x-ref="declarationTrigger"
                 wire:loading.attr="disabled">
                 {{ __('Declare war') }}
             </x-forms.primary-button>
         @elseif ($allowsDeclarations && $leaders->isNotEmpty())
-            <p class="text-sm text-stone-400">{{ __('You have no eligible leader in another guild.') }}</p>
+            <p class="text-sm text-laac-muted">{{ __('You have no eligible leader in another guild.') }}</p>
         @endif
     </div>
     @if ($notice)
-        <p role="status" class="rounded border border-emerald-700/50 bg-emerald-950/20 p-3 text-emerald-200">
+        <p role="status" class="laac-feedback laac-state-success p-3">
             {{ $notice }}
         </p>
     @endif
     @if (!$showDeclaration && $pendingWarAction === null)
         @foreach ($errors->all() as $error)
-            <p role="alert" class="text-red-300">{{ $error }}</p>
+            <p role="alert" class="text-laac-danger-marker">{{ $error }}</p>
         @endforeach
     @endif
     @include('livewire.public.game-guild.war-declaration-dialog')
     @include('livewire.public.game-guild.war-action-dialog')
     @foreach ($agreements as $agreement)
         @php($stats = $statistics->statistics($agreement))
-        <article class="min-w-0 space-y-3 rounded-lg border border-stone-700 bg-stone-950/30 p-4">
+        <article class="laac-panel laac-panel--inset min-w-0 space-y-3">
             <div class="flex flex-wrap justify-between gap-2">
-                <h3 class="flex min-w-0 flex-wrap items-center gap-2 font-semibold wrap-anywhere text-amber-200">
+                <h3 class="flex min-w-0 flex-wrap items-center gap-2 font-semibold wrap-anywhere text-laac-accent-text">
                     <x-guild.war-side-badge side="one" />
                     <x-guild.war-participant :$agreement side="one" /> —
                     <x-guild.war-side-badge side="two" />
@@ -36,11 +36,11 @@
                 </h3>
                 <x-guild.war-status :$agreement :tooltip-id="$this->getId().'-war-start-'.$agreement->id" />
             </div>
-            <p class="text-sm text-stone-300">
+            <p class="text-sm text-laac-body">
                 {{ __('Duration (days)') }}: {{ $agreement->terms['duration_days'] }} ·
                 {{ __('Frag limit') }}: {{ $agreement->terms['frag_limit'] }} · {{ __($warLabels->mode($agreement->mode)) }}
             </p>
-            <dl class="grid gap-2 text-sm text-stone-300 sm:grid-cols-2">
+            <dl class="grid gap-2 text-sm text-laac-body sm:grid-cols-2">
                 @foreach (['one', 'two'] as $side)
                     <div><dt class="font-semibold"><x-guild.war-participant :$agreement :$side /></dt>
                         <dd>{{ __('Kills') }}: {{ $stats[$side]['kills'] }} ·
@@ -52,11 +52,11 @@
                 @endforeach
             </dl>
             @if ($agreement->expires_at && $agreement->state === 'proposed')
-                <p class="text-xs text-stone-400">{{ __('Proposal expires') }}:
+                <p class="text-xs text-laac-muted">{{ __('Proposal expires') }}:
                     {{ $agreement->expires_at->utc()->format('Y-m-d H:i') }} UTC</p>
             @endif
             @if ($agreement->scheduled_at || $agreement->started_at || $agreement->ended_at)
-                <div class="grid min-w-0 grid-cols-2 gap-4 text-xs text-stone-400">
+                <div class="grid min-w-0 grid-cols-2 gap-4 text-xs text-laac-muted">
                     <div class="min-w-0 space-y-2 wrap-anywhere" data-war-dates="scheduled">
                         @if ($agreement->scheduled_at)
                             <p>{{ __('Scheduled start') }}:
@@ -77,7 +77,7 @@
                 </div>
             @endif
             @if ($agreement->outcome)
-                <p class="font-semibold text-amber-200">{{ __('Result') }}:
+                <p class="font-semibold text-laac-accent-text">{{ __('Result') }}:
                     @if (in_array($agreement->outcome, ['one', 'two'], true))
                         <x-guild.war-participant :$agreement :side="$agreement->outcome" />
                     @else
@@ -87,7 +87,7 @@
                 </p>
             @endif
             @if ($agreement->peace_by && $agreement->peace_expires_at?->isFuture())
-                <p class="text-sm text-amber-200">{{ __('Peace proposal pending') }}:
+                <p class="text-sm text-laac-accent-text">{{ __('Peace proposal pending') }}:
                     <x-guild.war-participant :$agreement :side="$agreement->peace_by === 1 ? 'one' : 'two'" /> ·
                     {{ $agreement->peace_expires_at->utc()->format('Y-m-d H:i') }} UTC
                 </p>
@@ -95,9 +95,9 @@
             @foreach ([1 => $agreement->guild_one_id, 2 => $agreement->guild_two_id] as $side => $actingGuildId)
                 @php($leader = $leaders->firstWhere('id', $actingGuildId))
                 @if ($leader !== null && in_array($agreement->state, ['proposed', 'active']))
-                    <div class="space-y-2 rounded border border-stone-700/70 p-3"
+                    <div class="space-y-2 rounded border border-laac-border/70 p-3"
                         data-war-actions="{{ $side === 1 ? 'aggressor' : 'defender' }}">
-                        <p class="flex flex-wrap items-center gap-2 text-sm font-semibold text-amber-200">
+                        <p class="flex flex-wrap items-center gap-2 text-sm font-semibold text-laac-accent-text">
                             <x-guild.war-side-badge :side="$side === 1 ? 'one' : 'two'" />
                             <x-guild.war-participant :$agreement :side="$side === 1 ? 'one' : 'two'" />
                         </p>
@@ -120,14 +120,14 @@
                                         ->addDays($agreement->terms['surrender_after_days'])->isFuture()
                                         || !in_array($agreement->terms['surrender_sides'],
                                             ['both', $side === 1 ? 'aggressor' : 'defender'])))
-                                    class="min-h-11 rounded border border-amber-500/40 px-3 py-2 text-sm
-                                        text-amber-200 disabled:cursor-not-allowed disabled:opacity-40">
+                                    class="min-h-11 rounded border border-laac-accent-border/40 px-3 py-2 text-sm
+                                        text-laac-accent-text disabled:cursor-not-allowed disabled:opacity-40">
                                     {{ __($label) }}
                                 </button>
                             @endforeach
                         </div>
                         @if ($agreement->started_at)
-                            <p class="text-xs text-stone-400">{{ __('Surrender available from') }}:
+                            <p class="text-xs text-laac-muted">{{ __('Surrender available from') }}:
                                 {{ $agreement->started_at->copy()->addDays($agreement->terms['surrender_after_days'])
                                     ->utc()->format('Y-m-d H:i') }} UTC
                             </p>

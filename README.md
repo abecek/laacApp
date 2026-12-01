@@ -14,7 +14,8 @@ The current application includes:
 - runtime [character creation](docs/character-creation.md) from database/JSON templates with starter equipment,
   account-scoped refresh, and per-character public visibility controls;
 
-- a public theme with homepage, news, changelog, registration, authentication, account, and support pages;
+- a public [theme system](docs/theme-system.md) with shared design tokens, the default `main` theme, and the
+  bundled `slate` theme that inherits public Blade views;
 - email verification, authenticated email change, password change/reset, required agreements, and optional agreement
   preferences;
 - recovery-key generation, delayed rotation, emergency email change, and dedicated security-report flows;
@@ -32,6 +33,8 @@ The current application includes:
   storage-neutral Media Library with reusable albums, a visual thumbnail picker, asset/variant inspection, linked
   usage discovery, preview, SEO metadata, and scheduled atomic XML sitemap generation;
 - database-managed topbar/sidebar/footer navigation and time-boxed localized announcement banners;
+- versioned [Downloads](docs/downloads.md) and an optional [Public Gallery](docs/content.md#public-gallery);
+- database-backed [application settings](docs/settings.md) with environment fallback and CSV import and export;
 - localized, versioned Server Rules with shared sanitized rich-text rendering, managed images, admin preview, publishing,
   SEO/sitemap integration, dedicated permissions, and audit events;
 - scheduled recovery-key activation, login-history retention, support auto-close, and attachment retention;
@@ -238,6 +241,8 @@ Agreement demo data and the first admin identity are created separately. See [do
 - [Internationalization and locale routing](docs/i18n.md)
 - [Consent and agreements](docs/consent.md)
 - [Theme system](docs/theme-system.md)
+- [Application settings](docs/settings.md)
+- [Downloads](docs/downloads.md)
 - [Human challenge providers](docs/human-challenge.md)
 - [Deployment](docs/deployment.md)
 - [Near-term roadmap](docs/roadmap.md)

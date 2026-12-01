@@ -1,18 +1,18 @@
 <div class="space-y-6">
-    @include('themes.main.partials.content.section-header', [
+    @include(public_theme_view('partials.content.section-header'), [
         'eyebrow' => 'Account',
         'title' => 'Login',
         'description' => 'Access your public account after email activation.',
     ])
 
     @if (session('status') !== null)
-        <div class="rounded border border-emerald-800 bg-emerald-950/30 p-4 text-sm text-emerald-100">
+        <div class="laac-feedback laac-state-success p-4 text-sm">
             {{ session('status') }}
         </div>
     @endif
 
     @if (session('error') !== null)
-        <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+        <div class="laac-feedback laac-state-danger p-4 text-sm">
             {{ session('error') }}
         </div>
     @endif

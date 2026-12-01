@@ -18,10 +18,10 @@
         @if ($ownedHouses->isNotEmpty())
             <x-slot:house>
                 @foreach ($ownedHouses as $ownedHouse)
-                    <a class="block text-amber-200 hover:text-amber-100" href="{{ public_route('houses.show', ['houseId' => $ownedHouse->id]) }}">{{ $ownedHouse->name }}</a>
+                    <a class="block text-laac-accent-text hover:text-laac-accent-heading" href="{{ public_route('houses.show', ['houseId' => $ownedHouse->id]) }}">{{ $ownedHouse->name }}</a>
                 @endforeach
             </x-slot:house>
         @endif
     </x-character.profile>
-    @include('themes.main.partials.content.back-link', ['url' => $backUrl, 'wrapperClass' => 'm-0'])
+    @include(public_theme_view('partials.content.back-link'), ['url' => $backUrl, 'wrapperClass' => 'm-0'])
 </article>

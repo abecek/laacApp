@@ -217,7 +217,9 @@ The Turnstile adapter validates Cloudflare's result, action, and hostname **serv
 `INTEGRATIONS_TURNSTILE_PROTECTED_FORMS` and currently cover admin login, public login, registration, password reset,
 verification resend, email change, recovery-key email change, and guest support create/reply.
 
-Provider secrets are environment-only. Challenge tokens and secrets must never appear in logs.
+System Settings can store the Turnstile secret as an encrypted database override. The `.env` value is the fallback
+when no override exists. Challenge tokens and secrets must never appear in logs. See
+[Application settings](settings.md#encrypted-settings-key).
 
 ## Session and Cookies
 

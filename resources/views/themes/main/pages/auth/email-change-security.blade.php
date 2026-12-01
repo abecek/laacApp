@@ -6,31 +6,31 @@
 @endphp
 
 <section class="space-y-6">
-    @include('themes.main.partials.content.section-header', [
+    @include(public_theme_view('partials.content.section-header'), [
         'eyebrow' => 'Account Security',
         'title' => 'Review Email Change',
         'description' => 'Cancel a pending request or report a completed unauthorized change.',
     ])
 
     @if ($isCancelled)
-        <div class="rounded border border-emerald-700 bg-emerald-950/40 p-4 text-sm text-emerald-100">
+        <div class="laac-feedback laac-state-success p-4 text-sm">
             The pending email change was cancelled. Your current account email was not changed.
         </div>
     @elseif ($errorMessage !== null)
-        <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+        <div class="laac-feedback laac-state-danger p-4 text-sm">
             {{ $errorMessage }}
         </div>
     @else
-        <div class="space-y-3 rounded border border-red-900/70 bg-red-950/20 p-5 text-sm text-stone-200">
+        <div class="space-y-3 rounded border border-laac-danger-border-muted/70 bg-laac-danger-surface/20 p-5 text-sm text-laac-strong">
             <p>
                 Request status:
-                <span class="font-semibold text-stone-100">{{ ucfirst($emailChangeRequest->status->value) }}</span>
+                <span class="font-semibold text-laac-text">{{ ucfirst($emailChangeRequest->status->value) }}</span>
             </p>
             <p>
-                Previous email: <span class="font-semibold text-stone-100">{{ $emailChangeRequest->old_email }}</span>
+                Previous email: <span class="font-semibold text-laac-text">{{ $emailChangeRequest->old_email }}</span>
             </p>
             <p>
-                Requested email: <span class="font-semibold text-stone-100">{{ $emailChangeRequest->new_email }}</span>
+                Requested email: <span class="font-semibold text-laac-text">{{ $emailChangeRequest->new_email }}</span>
             </p>
 
             @if (
@@ -56,8 +56,8 @@
                 >
                     @csrf
                     <button
-                        class="rounded border border-red-400 bg-red-400 px-4 py-2 font-semibold text-stone-950
-                            transition hover:bg-red-300"
+                        class="rounded border border-laac-destructive-fill bg-laac-destructive-fill px-4 py-2 font-semibold text-laac-on-destructive
+                            transition hover:bg-laac-destructive-hover"
                         type="submit"
                     >
                         This was not me

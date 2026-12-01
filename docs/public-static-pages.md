@@ -40,7 +40,7 @@ Current consent behavior includes:
 Server Rules has real EN/PL/BR translations, sanitized rich text, signed admin preview, and permission-protected
 Filament draft/publish management. Public rendering, registration, login gates, and account modals all resolve the same
 current localized version. Its SEO catalog entries and sitemap alternatives are emitted only for translations that
-actually exist. Admin acceptance-history browsing remains deferred. See [consent.md](consent.md).
+actually exist. See [Consent](consent.md) for the public and admin agreement workflows.
 
 ## Support
 
@@ -49,22 +49,22 @@ users can create account-linked tickets and attach validated images. Follow-up c
 authenticated account threads or tokenized guest links, depending on the ticket access mode.
 
 The support system also includes admin replies, internal notes, assignment, status workflow, duplicate links,
-message-edit windows, attachment previews and retention, resolved-ticket auto-close, and dedicated recovery-key
-security report categories.
+message-edit windows, attachment previews and retention, resolved-ticket auto-close, and categories for reports
+about recovery-key and email changes.
 
-Security reports created from tokenized recovery-key emails use `external_security_reporter` access. They are hidden
-from the current account holder's `/account/support` pages and can be continued only through an authorized tokenized
-thread. Normal authenticated reports use `account_user` access.
+Security reports created from tokenized recovery-key or email-change notices use `external_security_reporter` access.
+They are hidden from the current account holder's `/account/support` pages. Reporters can continue through the
+authorized tokenized thread. Normal authenticated reports use `account_user` access.
 
 Tokenized report and support-thread links remain reachable when the browser carries an inactive public session: the
 stale session is detached and the token-authorized request continues as a guest. Invalid, expired, and revoked support
 thread tokens render the same neutral public-theme `404` page with guidance to use the latest email link or return to
 the public support form.
 
-External access is allowed only for the recovery-key change and recovery-key email-change security categories. Open
-reports are reused only while their status is `open`, `waiting_admin`, or `waiting_user`; terminal reports do not
-prevent a later report from creating a fresh ticket.
+The external reporter categories are `recovery_key_change_security`, `recovery_key_email_change_security` and
+`email_change_security`. A recovery-key change report reuses an open ticket with the same access mode. A confirmed
+email-change report reuses the ticket linked to that request.
 
-Manual suspension blocks new public web logins and invalidates an existing public session on its next request. Game
-login synchronization remains a no-op boundary, and automatic suspension/security holds are not implemented. See
-[support.md](support.md) and [auth-model.md](auth-model.md).
+Manual suspension blocks new public web logins and invalidates an existing public session on its next request.
+Verified account security reports can place a separate account hold if **Hold account after a security report**
+is enabled. See [Support](support.md) and [Account/Auth Model](auth-model.md).

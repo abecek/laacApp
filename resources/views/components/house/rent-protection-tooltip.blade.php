@@ -8,14 +8,12 @@
         aria-label="{{ __('About rent protection') }}"
         aria-describedby="{{ $tooltipId }}"
         class="inline-flex size-5 cursor-help items-center justify-center rounded-full border
-            border-stone-600 font-semibold hover:border-amber-400
-            focus-visible:outline-2 focus-visible:outline-amber-300">
+            border-laac-border-strong font-semibold hover:border-laac-accent-strong
+            focus-visible:outline-2 focus-visible:outline-laac-accent">
         <span aria-hidden="true">i</span>
     </button>
     <span id="{{ $tooltipId }}" role="tooltip" x-cloak x-show="showProtection"
-        class="absolute right-0 bottom-full z-20 mb-2 w-64 max-w-[calc(100vw-3rem)]
-            rounded-lg border border-amber-700/60 bg-stone-950 px-3 py-2 text-left text-sm
-            text-amber-100 shadow-lg">
+        class="laac-tooltip absolute right-0 bottom-full z-20 mb-2 w-64 max-w-[calc(100vw-3rem)] px-3 py-2 text-left text-sm text-laac-accent-heading">
         @if ($house->owner_kind === 'guild' || $house->guild_external_id !== null)
             {{ __('Pay the overdue rent by this date to avoid an administrator review of your guild house.') }}
         @else

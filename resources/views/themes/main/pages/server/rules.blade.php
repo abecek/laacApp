@@ -3,7 +3,7 @@
 @endphp
 
 <section class="space-y-6">
-    @include('themes.main.partials.content.section-header', [
+    @include(public_theme_view('partials.content.section-header'), [
         'eyebrow' => 'Server',
         'title' => $serverRulesAgreement?->title ?? 'Server Rules',
         'description' => $serverRulesAgreement === null
@@ -12,16 +12,16 @@
     ])
 
     @if ($serverRulesAgreement === null)
-        <div class="rounded border border-stone-700 bg-stone-900/80 p-4 text-sm leading-7 text-stone-300">
+        <div class="laac-panel text-sm leading-7 text-laac-body">
             Server rules content has not been published yet.
         </div>
     @else
-        <article class="space-y-4 rounded border border-stone-700 bg-stone-900/80 p-4 text-sm leading-7 text-stone-300">
-            <p class="text-xs font-semibold uppercase tracking-wide text-stone-500">
+        <article class="laac-panel space-y-4 text-sm leading-7 text-laac-body">
+            <p class="text-xs font-semibold uppercase tracking-wide text-laac-dim">
                 Version {{ $serverRulesAgreement->version }}
             </p>
 
-            @include('themes.main.partials.content.body', [
+            @include(public_theme_view('partials.content.body'), [
                 'body' => $serverRulesAgreement->body,
                 'bodyFormat' => $serverRulesAgreement->bodyFormat,
                 'emptyMessage' => 'Server rules content is empty.',

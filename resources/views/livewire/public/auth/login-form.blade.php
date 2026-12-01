@@ -10,19 +10,19 @@
 
 <div>
     @if ($statusMessage !== null)
-        <div class="mb-4 rounded border border-emerald-800 bg-emerald-950/30 p-4 text-sm text-emerald-100">
+        <div class="mb-4 laac-feedback laac-state-success p-4 text-sm">
             {{ $statusMessage }}
         </div>
     @endif
 
     @if ($errorMessage !== null)
-        <div class="mb-4 rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+        <div class="mb-4 laac-feedback laac-state-danger p-4 text-sm">
             <p>{{ $errorMessage }}</p>
 
             @if ($needsActivation)
                 <p class="mt-2">
                     <a
-                        class="text-red-100 underline hover:text-red-50"
+                        class="text-laac-danger-heading underline hover:text-laac-danger-heading"
                         href="{{ public_route('verification.resend.show') }}"
                     >
                         Request a new activation link.
@@ -40,46 +40,44 @@
 
     @if ($needsTwoFactor)
         <form class="mt-6 space-y-5" wire:submit="verifyTwoFactor">
-            <div class="rounded border border-stone-700 bg-stone-900/70 p-4 text-sm text-stone-300">
+            <div class="laac-panel text-sm text-laac-body">
                 {{ __('Open your authenticator app and enter the current 6-digit code. Authenticator apps do not send a push notification for TOTP.') }}
             </div>
 
             <label class="block text-sm">
-                <span class="font-semibold text-stone-200">
+                <span class="laac-field-label">
                     {{ $useRecoveryCode ? __('Two-factor recovery code') : __('Authentication code') }}
                 </span>
                 <input
-                    class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                        outline-none transition focus:border-amber-300"
+                    class="laac-field mt-2 w-full"
                     type="text"
                     wire:model="twoFactorCode"
                     autocomplete="one-time-code"
                     inputmode="{{ $useRecoveryCode ? 'text' : 'numeric' }}"
                 >
                 @error('twoFactorCode')
-                    <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                    <span class="laac-field-error mt-2">{{ $message }}</span>
                 @enderror
             </label>
 
             <div class="flex flex-wrap items-center gap-3">
                 <button
-                    class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
-                        transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+                    class="laac-button"
                     type="submit"
                     wire:loading.attr="disabled"
                 >
                     {{ __('Verify and sign in') }}
                 </button>
-                <button class="text-sm text-amber-300 underline" type="button" wire:click="toggleTwoFactorMethod">
+                <button class="text-sm text-laac-accent underline" type="button" wire:click="toggleTwoFactorMethod">
                     {{ $useRecoveryCode ? __('Use authenticator code') : __('Use a recovery code') }}
                 </button>
-                <button class="text-sm text-stone-400 underline" type="button" wire:click="cancelTwoFactor">
+                <button class="text-sm text-laac-muted underline" type="button" wire:click="cancelTwoFactor">
                     {{ __('Back to password login') }}
                 </button>
             </div>
 
-            <p class="text-sm text-stone-400">
-                <a class="text-amber-300 underline hover:text-amber-200" href="{{ public_route('two-factor.recovery.show') }}">
+            <p class="text-sm text-laac-muted">
+                <a class="laac-link underline" href="{{ public_route('two-factor.recovery.show') }}">
                     {{ __('Lost your authenticator and recovery codes?') }}
                 </a>
             </p>
@@ -87,44 +85,44 @@
     @else
     <form class="mt-6 space-y-5" wire:submit="login">
         <label class="block text-sm">
-            <span class="font-semibold text-stone-200">{{ $identifierLabel }}</span>
+            <span class="laac-field-label">{{ $identifierLabel }}</span>
             <input
-                class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                    outline-none transition focus:border-amber-300"
+                class="laac-field mt-2 w-full"
                 type="text"
                 wire:model="identifier"
                 autocomplete="username"
+                @error('identifier') aria-invalid="true" aria-describedby="login-identifier-error" @enderror
             >
             @error('identifier')
-                <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                <span id="login-identifier-error" class="laac-field-error mt-2">{{ $message }}</span>
             @enderror
         </label>
 
         <label class="block text-sm">
-            <span class="font-semibold text-stone-200">Password</span>
+            <span class="laac-field-label">Password</span>
             <input
-                class="mt-2 w-full rounded border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100
-                    outline-none transition focus:border-amber-300"
+                class="laac-field mt-2 w-full"
                 type="password"
                 wire:model="password"
                 autocomplete="current-password"
+                @error('password') aria-invalid="true" aria-describedby="login-password-error" @enderror
             >
             @error('password')
-                <span class="mt-2 block text-xs text-red-300">{{ $message }}</span>
+                <span id="login-password-error" class="laac-field-error mt-2">{{ $message }}</span>
             @enderror
         </label>
 
-        <p class="text-sm text-stone-400">
+        <p class="text-sm text-laac-muted">
             Forgot your password?
-            <a class="text-amber-300 underline hover:text-amber-200" href="{{ public_route('password.request') }}">
+            <a class="laac-link underline" href="{{ public_route('password.request') }}">
                 Reset it here.
             </a>
         </p>
 
-        <p class="text-sm text-stone-400">
+        <p class="text-sm text-laac-muted">
             Lost access to your email?
             <a
-                class="text-amber-300 underline hover:text-amber-200"
+                class="laac-link underline"
                 href="{{ public_route('recovery-key.email-change.show') }}"
             >
                 Use recovery key to change it.
@@ -135,8 +133,7 @@
 
         <div class="flex items-center gap-3">
             <button
-                class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950
-                    transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+                class="laac-button"
                 type="submit"
                 wire:loading.attr="disabled"
                 wire:target="login"
@@ -144,7 +141,7 @@
                 Login
             </button>
 
-            <span class="text-sm text-stone-400" wire:loading wire:target="login">
+            <span class="text-sm text-laac-muted" wire:loading wire:target="login">
                 Checking credentials...
             </span>
         </div>
@@ -153,24 +150,24 @@
 
     @if ($needsAgreements)
         <div
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+            class="laac-dialog-overlay"
             role="dialog"
             aria-modal="true"
             aria-labelledby="login-agreement-title"
         >
-            <div class="max-h-[90vh] w-full max-w-2xl overflow-hidden rounded border border-stone-700 bg-stone-950 shadow-xl">
-                <div class="flex items-start justify-between gap-4 border-b border-stone-800 p-4">
+            <div class="laac-dialog laac-dialog--document max-h-[90vh]">
+                <div class="laac-dialog-document-header">
                     <div>
-                        <h2 id="login-agreement-title" class="text-lg font-semibold text-amber-200">
+                        <h2 id="login-agreement-title" class="laac-dialog-title">
                             Updated Required Agreements
                         </h2>
-                        <p class="mt-1 text-sm text-stone-400">
+                        <p class="mt-1 text-sm text-laac-muted">
                             You must accept the latest required agreements before logging in.
                         </p>
                     </div>
 
                     <button
-                        class="text-sm font-semibold text-stone-400 transition hover:text-amber-200"
+                        class="laac-dialog-dismiss text-sm font-semibold"
                         type="button"
                         wire:click="closeAgreementModal"
                     >
@@ -181,38 +178,38 @@
                 <form class="flex max-h-[calc(90vh-5rem)] flex-col" wire:submit="acceptAgreements">
                     <div class="space-y-4 overflow-y-auto p-4">
                         @error('accepted_agreement_versions')
-                            <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+                            <div class="laac-feedback laac-state-danger p-4 text-sm">
                                 {{ $message }}
                             </div>
                         @enderror
 
                         @if ($missingRequiredAgreements === [])
-                            <div class="rounded border border-red-800 bg-red-950/40 p-4 text-sm text-red-100">
+                            <div class="laac-feedback laac-state-danger p-4 text-sm">
                                 This agreement flow has expired. Please log in again.
                             </div>
                         @endif
 
                         @foreach ($missingRequiredAgreements as $agreement)
-                            <article class="rounded border border-stone-700 bg-stone-900/70 p-4">
+                            <article class="laac-panel">
                                 <div>
-                                    <h3 class="font-semibold text-stone-100">{{ $agreement->title }}</h3>
-                                    <p class="mt-1 text-xs uppercase tracking-wide text-stone-500">
+                                    <h3 class="font-semibold text-laac-text">{{ $agreement->title }}</h3>
+                                    <p class="mt-1 text-xs uppercase tracking-wide text-laac-dim">
                                         Required · Version {{ $agreement->version }}
                                     </p>
                                 </div>
 
-                                <div class="mt-4 max-h-64 overflow-y-auto rounded border border-stone-800 bg-stone-950 p-3">
-                                    @include('themes.main.partials.content.body', [
+                                <div class="mt-4 max-h-64 overflow-y-auto rounded border border-laac-border-soft bg-laac-canvas p-3">
+                                    @include(public_theme_view('partials.content.body'), [
                                         'body' => $agreement->body,
                                         'bodyFormat' => $agreement->bodyFormat,
                                         'emptyMessage' => 'Agreement content is empty.',
                                     ])
                                 </div>
 
-                                <label class="mt-4 flex gap-3 text-sm text-stone-300">
+                                <label class="mt-4 flex gap-3 text-sm text-laac-body">
                                     <input
-                                        class="mt-1 rounded border-stone-600 bg-stone-950 text-amber-400
-                                            focus:ring-amber-300"
+                                        class="mt-1 rounded border-laac-border-strong bg-laac-canvas text-laac-accent-strong
+                                            focus:ring-laac-accent"
                                         type="checkbox"
                                         value="{{ $agreement->agreementVersionId }}"
                                         wire:model="acceptedAgreementIds"
@@ -225,9 +222,9 @@
                         @endforeach
                     </div>
 
-                    <div class="flex flex-col-reverse gap-3 border-t border-stone-800 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex flex-col-reverse gap-3 border-t border-laac-border-soft p-4 sm:flex-row sm:items-center sm:justify-between">
                         <button
-                            class="text-sm font-medium text-amber-300 transition hover:text-amber-200"
+                            class="text-sm font-medium text-laac-accent transition hover:text-laac-accent-text"
                             type="button"
                             wire:click="closeAgreementModal"
                         >
@@ -235,9 +232,7 @@
                         </button>
 
                         <button
-                            class="rounded border border-amber-400 bg-amber-400 px-4 py-2 text-sm font-semibold
-                                text-stone-950 transition hover:bg-amber-300 disabled:cursor-not-allowed
-                                disabled:opacity-60"
+                            class="laac-button"
                             type="submit"
                             wire:loading.attr="disabled"
                             wire:target="acceptAgreements"

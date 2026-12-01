@@ -130,7 +130,7 @@ final readonly class RequestPublicUserEmailChange
     {
         if (! $this->authConfig->emailChangeEnabled()) {
             throw ValidationException::withMessages([
-                'newEmail' => 'Email changes are disabled by application configuration.',
+                'newEmail' => __('Email changes are disabled by application configuration.'),
             ]);
         }
     }
@@ -148,18 +148,18 @@ final readonly class RequestPublicUserEmailChange
     private function validateNewEmail(User $user, string $newEmail): void
     {
         if (! filter_var($newEmail, FILTER_VALIDATE_EMAIL) || strlen($newEmail) > 255) {
-            throw ValidationException::withMessages(['newEmail' => 'Enter a valid new email address.']);
+            throw ValidationException::withMessages(['newEmail' => __('Enter a valid new email address.')]);
         }
 
         if (strcasecmp((string) $user->email, $newEmail) === 0) {
             throw ValidationException::withMessages([
-                'newEmail' => 'The new email address must be different from the current account email.',
+                'newEmail' => __('The new email address must be different from the current account email.'),
             ]);
         }
 
         if (User::query()->where('email', $newEmail)->whereKeyNot($user->getKey())->exists()) {
             throw ValidationException::withMessages([
-                'newEmail' => 'This email address is already used by another account.',
+                'newEmail' => __('This email address is already used by another account.'),
             ]);
         }
     }
@@ -189,8 +189,9 @@ final readonly class RequestPublicUserEmailChange
 
         if (now()->lessThan($availableAt)) {
             throw ValidationException::withMessages([
-                'newEmail' => 'You can request another email change after '
-                    .$availableAt->format('Y-m-d H:i:s T').'.',
+                'newEmail' => __('You can request another email change after :date.', [
+                    'date' => $availableAt->format('Y-m-d H:i:s T'),
+                ]),
             ]);
         }
     }
@@ -212,7 +213,7 @@ final readonly class RequestPublicUserEmailChange
             ->exists()
         ) {
             throw ValidationException::withMessages([
-                'newEmail' => 'An email change request is already waiting for confirmation.',
+                'newEmail' => __('An email change request is already waiting for confirmation.'),
             ]);
         }
     }

@@ -41,6 +41,6 @@ final class GuildHouseRentReviewNotification extends Notification implements Sho
             ]))
             ->line(__('The rent collection attempts and payment protection have ended. '
                 .'An administrator will review the case.'))
-            ->action(__('View guild house'), public_route('houses.show', ['houseId' => $this->houseId]).'#house-rent');
+            ->action(__('View guild house'), public_canonical_route('houses.show', ['houseId' => $this->houseId]).'#house-rent');
     }
 }

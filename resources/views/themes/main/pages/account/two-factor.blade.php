@@ -6,8 +6,4 @@
     ])
 
     <livewire:public.account.public-two-factor-manager />
-
-    @include(public_theme_view('partials.content.back-link'), [
-        'url' => public_route('account.security'),
-    ])
 </section>

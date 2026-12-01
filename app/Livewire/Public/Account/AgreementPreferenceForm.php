@@ -71,7 +71,7 @@ final class AgreementPreferenceForm extends Component
 
         $preferenceUpdater->update($user, $agreementVersionId, ! $currentAgreement->isAccepted);
 
-        session()->flash('status', 'Agreement preference updated.');
+        session()->flash('status', __('Agreement preference updated.'));
     }
 
     /**

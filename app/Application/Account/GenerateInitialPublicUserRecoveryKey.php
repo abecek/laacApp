@@ -31,7 +31,7 @@ final readonly class GenerateInitialPublicUserRecoveryKey
     {
         if ($user->getRawOriginal('recovery_key_hash') !== null) {
             throw ValidationException::withMessages([
-                'recoveryKey' => 'This account already has an active recovery key.',
+                'recoveryKey' => __('This account already has an active recovery key.'),
             ]);
         }
 

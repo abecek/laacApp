@@ -67,6 +67,31 @@ class PublicAccountProfileTest extends TestCase
             ->assertSee(route('account.dashboard'), false);
     }
 
+    public function test_polish_preview_localizes_profile_labels_validation_and_save_feedback(): void
+    {
+        $this->withoutVite();
+        config(['themes.public.preview_enabled' => true]);
+        $this->actingAs($this->activeUser(['country_code' => 'PL', 'gender' => 'female']))
+            ->get('/main/pl/account/profile')
+            ->assertOk()
+            ->assertSee('lang="pl"', false)
+            ->assertSee('Profil konta')
+            ->assertSee('Polska (PL)')
+            ->assertSee('Polska +48')
+            ->assertSee('Kobieta')
+            ->assertSee('Zapisz profil')
+            ->assertDontSee('Save Profile');
+
+        app()->setLocale('pl');
+        Livewire::test(ProfileForm::class)
+            ->set('countryCode', 'XX')
+            ->call('save')
+            ->assertSee('Wybierz prawidłowy kraj.')
+            ->set('countryCode', 'PL')
+            ->call('save')
+            ->assertSee('Profil został zaktualizowany.');
+    }
+
     public function test_profile_form_updates_only_allowed_profile_fields(): void
     {
         $user = $this->activeUser([

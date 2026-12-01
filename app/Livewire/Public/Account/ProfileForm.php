@@ -61,7 +61,7 @@ final class ProfileForm extends Component
             'countryOptions' => $this->countryOptions(),
             'filteredCountryOptions' => $this->filteredCountryOptions(),
             'genderOptions' => $this->fieldRules->genderOptions(),
-            'phoneCountryCodeOptions' => $this->fieldRules->phoneCountryCodeOptions(),
+            'phoneCountryCodeOptions' => $this->fieldRules->phoneCountryCodeOptions(app()->getLocale()),
             'selectedCountryCode' => $this->countryCode,
             'selectedCountryLabel' => $this->countryOptionLabel($this->countryCode),
         ]);
@@ -111,7 +111,7 @@ final class ProfileForm extends Component
      */
     private function countryOptions(): array
     {
-        return $this->fieldRules->countryOptions();
+        return $this->fieldRules->countryOptions(app()->getLocale());
     }
 
     /**

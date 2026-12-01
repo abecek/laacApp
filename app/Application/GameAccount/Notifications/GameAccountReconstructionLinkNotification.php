@@ -51,6 +51,6 @@ final class GameAccountReconstructionLinkNotification extends Notification
 
     private function reconstructionUrl(): string
     {
-        return public_route('game-account.reconstruct.show', ['token' => $this->rawToken]);
+        return public_canonical_route('game-account.reconstruct.show', ['token' => $this->rawToken]);
     }
 }

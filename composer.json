@@ -90,8 +90,10 @@
             "@mess",
             "@test"
         ],
+        "laac:version": "@php bin/write-version.php",
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
+            "@laac:version",
             "@php artisan package:discover --ansi",
             "@php artisan filament:upgrade"
         ],

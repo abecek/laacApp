@@ -7,24 +7,22 @@
 
 <section class="space-y-6">
     @include(public_theme_view('partials.content.section-header'), [
-        'eyebrow' => 'Account Security',
-        'title' => 'Confirm Password Change',
-        'description' => 'This page verifies the email link before applying the pending password change.',
+        'eyebrow' => __('Account Security'),
+        'title' => __('Confirm Password Change'),
+        'description' => __('This page verifies the email link before applying the pending password change.'),
     ])
 
     @if (($isConfirmed ?? false) === true)
         <div class="laac-feedback laac-state-success p-4 text-sm">
-            Your password has been changed.
+            {{ __('Your password has been changed.') }}
         </div>
     @elseif ($errorMessage !== null)
         <div class="laac-feedback laac-state-danger p-4 text-sm">
-            {{ $errorMessage }}
+            {{ __($errorMessage) }}
         </div>
     @else
         <div class="laac-panel text-sm text-laac-body">
-            Re-enter the new password requested for {{ $confirmationUser->email }}. LAAC needs it only for this
-            request so the same credential can be written to the linked game account without storing reversible
-            credential material.
+            {{ __('Re-enter the new password requested for :email. LAAC needs it only for this request so the same credential can be written to the linked game account without storing reversible credential material.', ['email' => $confirmationUser->email]) }}
         </div>
 
         <form
@@ -35,7 +33,7 @@
             @csrf
 
             <div>
-                <label class="mb-1 block text-sm font-medium text-laac-strong" for="password">New Password</label>
+                <label class="mb-1 block text-sm font-medium text-laac-strong" for="password">{{ __('New Password') }}</label>
                 <input
                     class="laac-field w-full"
                     id="password"
@@ -53,7 +51,7 @@
                 class="laac-button"
                 type="submit"
             >
-                Confirm Password Change
+                {{ __('Confirm Password Change') }}
             </button>
         </form>
     @endif

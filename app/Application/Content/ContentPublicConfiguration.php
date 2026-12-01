@@ -66,8 +66,7 @@ final readonly class ContentPublicConfiguration
     /** Recognize the archive and entry routes in both route groups. */
     public function isChangelogRoute(?string $routeName): bool
     {
-        return in_array($routeName, ['changelog.index', 'changelog.show', 'localized.changelog.index',
-            'localized.changelog.show'], true);
+        return in_array(public_route_base_name($routeName), ['changelog.index', 'changelog.show'], true);
     }
 
     /** Recognize Changelog destinations stored as local paths, including localized URLs. */

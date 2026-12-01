@@ -93,7 +93,7 @@ final readonly class SendHouseRentWarnings
                 : 'The next attempt is at :date (UTC).', ['date' => gmdate('Y-m-d H:i', $date)]));
         if ($bill->state === 'overdue' && $bill->protected_until > time()) {
             $message->line(__('Sign in to pay the overdue rent on the house page before payment protection ends.'))
-                ->action(__('Pay overdue rent'), public_route('houses.show', ['houseId' => $house->id]).'#house-rent');
+                ->action(__('Pay overdue rent'), public_canonical_route('houses.show', ['houseId' => $house->id]).'#house-rent');
         }
 
         return $message;

@@ -1,34 +1,34 @@
 <div class="space-y-4">
     <dl class="space-y-3 text-sm">
         <div class="flex justify-between gap-4">
-            <dt class="text-laac-muted">Status</dt>
+            <dt class="text-laac-muted">{{ __('Status') }}</dt>
             <dd class="text-right text-laac-text">
                 @if ($pendingRecoveryKeyChange !== null)
-                    Change pending
+                    {{ __('Change pending') }}
                 @elseif ($hasActiveRecoveryKey)
-                    Generated
+                    {{ __('Generated') }}
                 @else
-                    Not generated
+                    {{ __('Not generated') }}
                 @endif
             </dd>
         </div>
         <div class="flex justify-between gap-4">
-            <dt class="text-laac-muted">Generated at</dt>
+            <dt class="text-laac-muted">{{ __('Generated at') }}</dt>
             <dd class="text-right text-laac-text">
-                {{ $recoveryKeyGeneratedAt?->format('Y-m-d H:i:s T') ?? 'Not available' }}
+                {{ $recoveryKeyGeneratedAt?->format('Y-m-d H:i:s T') ?? __('Not available') }}
             </dd>
         </div>
         @if ($pendingRecoveryKeyChange !== null)
             <div class="flex justify-between gap-4">
-                <dt class="text-laac-muted">Requested at</dt>
+                <dt class="text-laac-muted">{{ __('Requested at') }}</dt>
                 <dd class="text-right text-laac-text">
                     {{ $pendingRecoveryKeyChange->requested_at->format('Y-m-d H:i:s T') }}
                 </dd>
             </div>
             <div class="flex justify-between gap-4">
-                <dt class="text-laac-muted">New recovery key</dt>
+                <dt class="text-laac-muted">{{ __('New recovery key') }}</dt>
                 <dd class="text-right text-laac-text">
-                    Will be generated at {{ $pendingRecoveryKeyChange->activates_at->format('Y-m-d H:i:s T') }}
+                    {{ __('Will be generated at :date', ['date' => $pendingRecoveryKeyChange->activates_at->format('Y-m-d H:i:s T')]) }}
                 </dd>
             </div>
         @endif
@@ -36,13 +36,13 @@
 
     @if ($statusMessage !== null)
         <div class="laac-feedback laac-state-success p-3 text-sm">
-            {{ $statusMessage }}
+            {{ __($statusMessage) }}
         </div>
     @endif
 
     @if ($errorMessage !== null)
         <div class="laac-feedback laac-state-danger p-3 text-sm">
-            {{ $errorMessage }}
+            {{ __($errorMessage) }}
         </div>
     @endif
 
@@ -76,9 +76,9 @@
             }"
             x-init="startHideCountdown()"
         >
-            <h3 class="laac-section-label text-laac-accent-text">Store This Recovery Key Now</h3>
+            <h3 class="laac-section-label text-laac-accent-text">{{ __('Store This Recovery Key Now') }}</h3>
             <p class="mt-2 text-sm text-laac-strong">
-                This is the only time this recovery key will be shown. Store it offline before leaving this page.
+                {{ __('This is the only time this recovery key will be shown. Store it offline before leaving this page.') }}
             </p>
             <div class="laac-panel laac-panel--inset mt-4 font-mono text-lg text-laac-accent-heading">
                 {{ $generatedRecoveryKey }}
@@ -93,7 +93,7 @@
                         copied = true;
                         setTimeout(() => copied = false, 2000);
                     "
-                    x-text="copied ? 'Copied' : 'Copy'"
+                    x-text="copied ? @js(__('Copied')) : @js(__('Copy'))"
                 ></button>
                 <button
                     class="rounded border border-laac-border-strong px-3 py-2 text-sm text-laac-strong hover:border-laac-accent
@@ -103,8 +103,8 @@
                     x-bind:disabled="! hideAvailable"
                     wire:click="hideGeneratedKey"
                 >
-                    <span x-show="! hideAvailable" x-text="`Hide available in ${hideCountdown}s`"></span>
-                    <span x-cloak x-show="hideAvailable">Hide recovery key</span>
+                    <span x-show="! hideAvailable" x-text="@js(__('Hide available in :seconds s')).replace(':seconds', hideCountdown)"></span>
+                    <span x-cloak x-show="hideAvailable">{{ __('Hide recovery key') }}</span>
                 </button>
             </div>
         </div>
@@ -118,17 +118,16 @@
             wire:click="confirmInitialGeneration"
             wire:loading.attr="disabled"
         >
-            Generate recovery key
+            {{ __('Generate recovery key') }}
         </button>
     @elseif ($pendingRecoveryKeyChange !== null)
         <div class="rounded border border-laac-accent-border-muted bg-laac-canvas/60 p-4 text-sm text-laac-strong">
-            <p class="font-semibold text-laac-accent-text">Recovery key change pending</p>
+            <p class="font-semibold text-laac-accent-text">{{ __('Recovery key change pending') }}</p>
             <p class="mt-2">
-                New recovery key will be generated at
-                {{ $pendingRecoveryKeyChange->activates_at->format('Y-m-d H:i:s T') }}.
+                {{ __('New recovery key will be generated at :date.', ['date' => $pendingRecoveryKeyChange->activates_at->format('Y-m-d H:i:s T')]) }}
             </p>
             <p class="mt-2 text-laac-muted">
-                Your current recovery key remains active until then. You cannot cancel this process yourself.
+                {{ __('Your current recovery key remains active until then. You cannot cancel this process yourself.') }}
             </p>
             @if ($openCancellationSupportTicket !== null)
                 <a
@@ -136,7 +135,7 @@
                         hover:bg-laac-accent hover:text-laac-on-accent"
                     href="{{ public_route('account.support.show', $openCancellationSupportTicket) }}"
                 >
-                    View existing security ticket
+                    {{ __('View existing security ticket') }}
                 </a>
             @elseif ($pendingRecoveryKeyChange->cancellation_support_ticket_id === null)
                 <form
@@ -153,7 +152,7 @@
                         type="button"
                         x-on:click="showReportConfirm = true"
                     >
-                        This was not me
+                        {{ __('This was not me') }}
                     </button>
 
                     <div
@@ -167,11 +166,10 @@
                     >
                         <div class="laac-panel w-full max-w-lg p-5 shadow-xl">
                             <h3 id="report-recovery-key-change-title" class="text-base font-semibold text-laac-danger-text">
-                                Report recovery key change?
+                                {{ __('Report recovery key change?') }}
                             </h3>
                             <p class="mt-3 text-sm text-laac-body">
-                                A security ticket will be created for the administration team. Admins can review this
-                                report and stop the pending recovery key change if it was not requested by you.
+                                {{ __('A security ticket will be created for the administration team. Admins can review this report and stop the pending recovery key change if it was not requested by you.') }}
                             </p>
                             <div class="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                                 <button
@@ -180,7 +178,7 @@
                                     type="button"
                                     x-on:click="showReportConfirm = false"
                                 >
-                                    Cancel
+                                    {{ __('Cancel') }}
                                 </button>
                                 <button
                                     class="rounded border border-laac-destructive-fill bg-laac-destructive-fill px-4 py-2 text-sm font-semibold
@@ -188,7 +186,7 @@
                                     type="button"
                                     x-on:click="$refs.reportRecoveryKeyChangeForm.submit()"
                                 >
-                                    Yes, create support ticket
+                                    {{ __('Yes, create support ticket') }}
                                 </button>
                             </div>
                         </div>
@@ -198,7 +196,7 @@
         </div>
     @elseif ($recoveryKeyChangeMode === 'enabled' && $changeAvailableAt !== null)
         <div class="laac-panel laac-panel--inset text-sm text-laac-body">
-            You can request a recovery key change after {{ $changeAvailableAt->format('Y-m-d H:i:s T') }}.
+            {{ __('You can request a recovery key change after :date.', ['date' => $changeAvailableAt->format('Y-m-d H:i:s T')]) }}
         </div>
     @elseif ($recoveryKeyChangeMode === 'enabled')
         <button
@@ -208,15 +206,15 @@
             wire:click="requestChange"
             wire:loading.attr="disabled"
         >
-            Request recovery key change
+            {{ __('Request recovery key change') }}
         </button>
     @elseif ($recoveryKeyChangeMode === 'shop')
         <div class="laac-panel laac-panel--inset text-sm text-laac-body">
-            Recovery key changes will be available through the item shop in a future milestone.
+            {{ __('Recovery key changes will be available through the item shop in a future milestone.') }}
         </div>
     @else
         <div class="laac-panel laac-panel--inset text-sm text-laac-body">
-            Recovery key changes are currently disabled.
+            {{ __('Recovery key changes are currently disabled.') }}
         </div>
     @endif
 
@@ -229,11 +227,10 @@
         >
             <div class="laac-panel w-full max-w-lg p-5 shadow-xl">
                 <h3 id="generate-recovery-key-title" class="text-base font-semibold text-laac-accent-text">
-                    Generate recovery key?
+                    {{ __('Generate recovery key?') }}
                 </h3>
                 <p class="mt-3 text-sm text-laac-body">
-                    The recovery key will be shown only once. Store it offline before leaving this page.
-                    A security notification email will be sent to your account email address.
+                    {{ __('The recovery key will be shown only once. Store it offline before leaving this page. A security notification email will be sent to your account email address.') }}
                 </p>
                 <div class="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                     <button
@@ -242,7 +239,7 @@
                         type="button"
                         wire:click="cancelInitialGeneration"
                     >
-                        Cancel
+                        {{ __('Cancel') }}
                     </button>
                     <button
                         class="laac-button"
@@ -250,7 +247,7 @@
                         wire:click="generateInitial"
                         wire:loading.attr="disabled"
                     >
-                        Yes, generate recovery key
+                        {{ __('Yes, generate recovery key') }}
                     </button>
                 </div>
             </div>

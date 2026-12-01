@@ -15,7 +15,7 @@
         @foreach ($publicLocalization['switch_options'] as $localeOption)
             <form
                 method="POST"
-                action="{{ route('locale.switch', ['locale' => $localeOption['code']]) }}"
+                action="{{ app(\App\Application\Theme\PublicThemePreview::class)->url('locale.switch', ['locale' => $localeOption['code']]) }}"
                 x-data
                 x-on:submit="$el.elements.redirect_to.value =
                     window.highscoreLocaleTarget($el.elements.redirect_to.value)"

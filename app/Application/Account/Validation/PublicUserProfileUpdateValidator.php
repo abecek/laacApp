@@ -35,6 +35,13 @@ class PublicUserProfileUpdateValidator
             'phone_number' => $this->fieldRules->phoneNumberRules(
                 is_string($input['phone_country_code'] ?? null) ? $input['phone_country_code'] : null,
             ),
+        ], [
+            'country_code.*' => __('Choose a valid country.'),
+            'gender.*' => __('Choose a valid gender.'),
+            'phone_country_code.required_with' => __('Choose a phone prefix for the entered number.'),
+            'phone_country_code.*' => __('Choose a valid phone prefix.'),
+            'phone_number.regex' => __('Use digits and standard phone number punctuation.'),
+            'phone_number.max' => __('The phone number may not exceed 32 characters.'),
         ])->validate();
     }
 }

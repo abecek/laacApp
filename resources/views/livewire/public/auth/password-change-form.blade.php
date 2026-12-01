@@ -6,11 +6,11 @@
 <div>
     @if ($statusMessage !== null)
         <div class="mb-4 laac-feedback laac-state-success p-4 text-sm">
-            <p class="font-semibold text-laac-success-text">Confirmation email sent.</p>
+            <p class="font-semibold text-laac-success-text">{{ __('Confirmation email sent.') }}</p>
             <p class="mt-2">
-                We sent a confirmation link to your email address.
+                {{ __('We sent a confirmation link to your email address.') }}
                 <strong class="font-semibold text-laac-success-heading">
-                    Your password will change only after you confirm that link.
+                    {{ __('Your password will change only after you confirm that link.') }}
                 </strong>
             </p>
         </div>
@@ -18,13 +18,13 @@
 
     @if ($errorMessage !== null)
         <div class="mb-4 laac-feedback laac-state-danger p-4 text-sm">
-            {{ $errorMessage }}
+            {{ __($errorMessage) }}
         </div>
     @endif
 
     <form class="mt-6 space-y-5" wire:submit="requestPasswordChange">
         <label class="block text-sm">
-            <span class="laac-field-label">Current Password</span>
+            <span class="laac-field-label">{{ __('Current Password') }}</span>
             <input
                 class="laac-field mt-2 w-full"
                 type="password"
@@ -38,7 +38,7 @@
 
         <div class="grid gap-4 md:grid-cols-2">
             <label class="block text-sm">
-                <span class="laac-field-label">New Password</span>
+                <span class="laac-field-label">{{ __('New Password') }}</span>
                 <input
                     class="laac-field mt-2 w-full"
                     type="password"
@@ -51,7 +51,7 @@
             </label>
 
             <label class="block text-sm">
-                <span class="laac-field-label">Repeat New Password</span>
+                <span class="laac-field-label">{{ __('Repeat New Password') }}</span>
                 <input
                     class="laac-field mt-2 w-full"
                     type="password"
@@ -65,7 +65,7 @@
         </div>
 
         <div class="laac-panel laac-panel--inset p-3 text-sm text-laac-muted">
-            Your password will change only after you confirm the link sent to your email address.
+            {{ __('Your password will change only after you confirm the link sent to your email address.') }}
         </div>
 
         <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -73,7 +73,7 @@
                 class="laac-link text-sm font-medium"
                 href="{{ public_route('account.security') }}"
             >
-                Back
+                {{ __('Back') }}
             </a>
 
             <div class="flex items-center gap-3 sm:justify-end">
@@ -83,11 +83,11 @@
                     wire:loading.attr="disabled"
                     wire:target="requestPasswordChange"
                 >
-                    Send Confirmation Email
+                    {{ __('Send Confirmation Email') }}
                 </button>
 
                 <span class="text-sm text-laac-muted" wire:loading wire:target="requestPasswordChange">
-                    Sending confirmation...
+                    {{ __('Sending confirmation...') }}
                 </span>
             </div>
         </div>

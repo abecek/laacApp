@@ -1,4 +1,4 @@
-@php($brandName = app(\App\Application\Theme\PublicThemeBranding::class)->name())
+@php($branding = app(\App\Application\Theme\PublicThemeBranding::class))
 
 <header class="harbor-header laac-banner-header">
     <x-public.theme-banner theme="harbor" />
@@ -9,19 +9,22 @@
             @include(public_theme_view('partials.locale-switch'))
         </div>
 
-        @if ($prioritizeMainContent ?? false)
-            <div class="harbor-brand-wrapper">
-        @else
-            <h1 class="harbor-brand-wrapper">
-        @endif
-            <a href="{{ public_route('home') }}" class="harbor-brand inline-flex min-w-0 max-w-full items-center gap-3">
-                <x-heroicon-o-shield-check class="harbor-brand-mark size-8 shrink-0 sm:size-10" aria-hidden="true" />
-                <span class="wrap-anywhere">{{ $brandName }}</span>
-            </a>
-        @if ($prioritizeMainContent ?? false)
-            </div>
-        @else
-            </h1>
+        @if ($branding->showsHeaderTitle())
+            @if ($prioritizeMainContent ?? false)
+                <div class="harbor-brand-wrapper laac-brand-title">
+            @else
+                <h1 class="harbor-brand-wrapper laac-brand-title">
+            @endif
+                <a href="{{ public_route('home') }}" class="harbor-brand inline-block max-w-full">
+                    <span>{{ $branding->name() }}</span>
+                </a>
+            @if ($prioritizeMainContent ?? false)
+                </div>
+            @else
+                </h1>
+            @endif
+        @elseif (! ($prioritizeMainContent ?? false))
+            <h1 class="sr-only">{{ $branding->name() }}</h1>
         @endif
     </div>
 </header>

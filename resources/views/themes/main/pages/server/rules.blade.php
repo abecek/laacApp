@@ -4,7 +4,7 @@
 
 <section class="space-y-6">
     @include(public_theme_view('partials.content.section-header'), [
-        'eyebrow' => 'Server',
+        'eyebrow' => __('Server'),
         'title' => $serverRulesAgreement?->title ?? 'Server Rules',
         'description' => $serverRulesAgreement === null
             ? 'Server rules are not available yet.'
@@ -13,7 +13,7 @@
 
     @if ($serverRulesAgreement === null)
         <div class="laac-panel text-sm leading-7 text-laac-body">
-            Server rules content has not been published yet.
+            {{ __('Server rules content has not been published yet.') }}
         </div>
     @else
         <article class="laac-panel space-y-4 text-sm leading-7 text-laac-body">
@@ -24,7 +24,7 @@
             @include(public_theme_view('partials.content.body'), [
                 'body' => $serverRulesAgreement->body,
                 'bodyFormat' => $serverRulesAgreement->bodyFormat,
-                'emptyMessage' => 'Server rules content is empty.',
+                'emptyMessage' => __('Server rules content is empty.'),
             ])
         </article>
     @endif

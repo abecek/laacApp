@@ -88,6 +88,24 @@ class PublicPasswordManagementTest extends TestCase
             ->assertSee(route('account.security'), false);
     }
 
+    public function test_polish_password_change_localizes_form_and_validation(): void
+    {
+        $this->withoutVite();
+        $this->actingAs($this->activeUser())->get('/pl/account/password')
+            ->assertOk()
+            ->assertSee('Zmień hasło')
+            ->assertSee('Powtórz nowe hasło')
+            ->assertSee('Wyślij e-mail z potwierdzeniem')
+            ->assertDontSee('Send Confirmation Email');
+
+        app()->setLocale('pl');
+        Livewire::test(PasswordChangeForm::class)
+            ->set('password', 'short')
+            ->call('requestPasswordChange')
+            ->assertSee('Wypełnij pole „aktualne hasło”.')
+            ->assertSee('Pole „hasło” musi zawierać co najmniej 8 znaków.');
+    }
+
     public function test_forgot_password_page_has_back_link_to_login(): void
     {
         $this->withoutVite();

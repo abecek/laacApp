@@ -1,4 +1,8 @@
-<div class="laac-panel space-y-5 p-5">
+@php
+    $canStartSetup = $featureEnabled && $generatedRecoveryCodes === [] && ! $isEnabled && ! $setupActive;
+@endphp
+
+<div class="space-y-5">
     @if ($statusMessage !== null)
         <div class="laac-feedback laac-state-success p-3 text-sm">
             {{ $statusMessage }}
@@ -21,7 +25,7 @@
                 @endforeach
             </ul>
         </div>
-    @elseif (! $isEnabled && ! $setupActive)
+    @elseif ($canStartSetup)
         @if ($required)
             <div class="rounded border border-laac-accent-border-muted bg-laac-accent-surface/30 p-3 text-sm text-laac-accent-heading">
                 {{ __('Two-factor authentication is required before you can continue using your account.') }}
@@ -33,10 +37,17 @@
                 wire:model="password" autocomplete="current-password">
             @error('password') <span class="laac-field-error mt-2">{{ $message }}</span> @enderror
         </label>
-        <button class="laac-button"
-            type="button" wire:click="beginSetup" wire:loading.attr="disabled">
-            {{ __('Start two-factor setup') }}
-        </button>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            @include(public_theme_view('partials.content.back-link'), [
+                'url' => public_route('account.security'),
+                'wrapperClass' => '',
+            ])
+
+            <button class="laac-button"
+                type="button" wire:click="beginSetup" wire:loading.attr="disabled">
+                {{ __('Start two-factor setup') }}
+            </button>
+        </div>
     @elseif (! $isEnabled && $setupActive)
         <div class="grid gap-5 md:grid-cols-[auto_1fr]">
             @if ($qrCodeDataUri !== null)
@@ -95,4 +106,10 @@
             @endif
         </div>
     @endif
+
+    @unless ($canStartSetup)
+        @include(public_theme_view('partials.content.back-link'), [
+            'url' => public_route('account.security'),
+        ])
+    @endunless
 </div>

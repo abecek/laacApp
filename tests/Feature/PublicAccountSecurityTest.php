@@ -67,6 +67,27 @@ class PublicAccountSecurityTest extends TestCase
             ->assertSee('Feature Test Browser');
     }
 
+    public function test_polish_preview_localizes_account_security_and_recovery_key_dialog(): void
+    {
+        $this->withoutVite();
+        config(['themes.public.preview_enabled' => true]);
+        $this->actingAs($this->activeUser())
+            ->get('/harbor/pl/account/security')
+            ->assertOk()
+            ->assertSee('Bezpieczeństwo konta')
+            ->assertSee('Klucz odzyskiwania')
+            ->assertSee('Zmień hasło')
+            ->assertSee('Ostatnie logowania')
+            ->assertSee('Historia zmian adresu e-mail')
+            ->assertDontSee('Recent Login Activity');
+
+        app()->setLocale('pl');
+        Livewire::test(SecurityRecoveryKeyForm::class)
+            ->call('confirmInitialGeneration')
+            ->assertSee('Wygenerować klucz odzyskiwania?')
+            ->assertSee('Tak, wygeneruj klucz odzyskiwania');
+    }
+
     public function test_security_page_shows_public_two_factor_action_only_when_globally_enabled(): void
     {
         $this->withoutVite();

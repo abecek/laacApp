@@ -33,7 +33,7 @@ final class GameAccountReconstructionCompletedNotification extends Notification
             ->subject(__('Your game account was recovered'))
             ->line(__('A website account was created for your existing game account and its password was changed.'))
             ->line(__('You can now log in here and in the game with the password you just chose.'))
-            ->action(__('Log in'), public_route('login.show'))
+            ->action(__('Log in'), public_canonical_route('login.show'))
             ->line(__('Contact support immediately if you did not do this.'));
     }
 }

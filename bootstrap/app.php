@@ -36,6 +36,7 @@ use App\Console\Commands\Support\AutoCloseResolvedSupportTicketsCommand;
 use App\Http\Middleware\AddContentSecurityPolicy;
 use App\Http\Middleware\AssignCorrelationId;
 use App\Http\Middleware\SetPublicLocale;
+use App\Http\Middleware\SetPublicThemePreview;
 use App\Http\Middleware\TrustConfiguredProxies;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
@@ -94,6 +95,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->replace(TrustProxies::class, TrustConfiguredProxies::class);
 
         $middleware->prependToPriorityList(AuthenticatesRequests::class, SetPublicLocale::class);
+        $middleware->prependToPriorityList(SetPublicLocale::class, SetPublicThemePreview::class);
 
         $middleware->redirectUsersTo(fn (Request $request): string => public_route('home'));
         $middleware->redirectGuestsTo(

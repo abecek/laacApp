@@ -11,6 +11,7 @@ use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\AdminUserActivityType;
 use App\Domain\Auth\AdminUserStatus;
 use App\Filament\Pages\SystemStatus;
+use App\Infrastructure\Release\LaacVersion;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
@@ -57,7 +58,9 @@ class AdminPanelAccessTest extends TestCase
 
         $this->actingAs($adminUser, 'admin')
             ->get('/admin/dashboard')
-            ->assertOk();
+            ->assertOk()
+            ->assertSee(app(LaacVersion::class)->current())
+            ->assertSee('href="https://github.com/abecek/laacApp/"', false);
     }
 
     public function test_active_super_admin_can_access_foundation_admin_pages(): void

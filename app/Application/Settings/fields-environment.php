@@ -8,14 +8,14 @@ return [
     ['Portal & Content', 'Appearance', [
         'DEPLOYMENT_APPLICATION_NAME' => [
             'settings.deployment_values.DEPLOYMENT_APPLICATION_NAME', 'Application name',
-            'Set the application name and the defaults derived from it.',
+            'APP_NAME is the Laravel application name. It appears in the footer and supplies the default email sender name and two-factor issuer. The public header uses it when Header title and VITE_APP_NAME are empty.',
             'Laravel',
             'environmentKey' => 'APP_NAME',
             'impact' => 'Changing the name can change generated session cookie names and cache prefixes.',
         ],
         'DEPLOYMENT_DEVELOPMENT_VITE_APP_NAME' => [
             'settings.deployment_values.DEPLOYMENT_DEVELOPMENT_VITE_APP_NAME', 'Vite application name',
-            'Expose the application name as a Vite build variable.',
+            'VITE_APP_NAME is the name available to the frontend build. The public header uses it before APP_NAME when Header title is empty. To change the header immediately, use Header title. Changes here apply after deployment.',
             null,
             'environmentKey' => 'VITE_APP_NAME',
         ],

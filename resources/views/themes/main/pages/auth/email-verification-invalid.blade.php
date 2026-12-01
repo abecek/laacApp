@@ -4,8 +4,8 @@
 
 <div class="space-y-6">
     @include(public_theme_view('partials.content.section-header'), [
-        'eyebrow' => 'Account',
-        'title' => 'Activation Link Problem',
+        'eyebrow' => __('Account'),
+        'title' => __('Activation Link Problem'),
         'description' => $verificationMessage,
     ])
 
@@ -13,6 +13,6 @@
         transition hover:bg-laac-accent-strong hover:text-laac-on-accent"
         href="{{ public_route('verification.resend.show') }}"
     >
-        Request New Link
+        {{ __('Request New Link') }}
     </a>
 </div>

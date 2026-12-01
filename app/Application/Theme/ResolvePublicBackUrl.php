@@ -15,6 +15,7 @@ final readonly class ResolvePublicBackUrl
     public function __construct(
         private Router $router,
         private ContentPublicConfiguration $content,
+        private PublicThemePreview $preview,
     ) {}
 
     /**
@@ -35,6 +36,10 @@ final readonly class ResolvePublicBackUrl
         try {
             $route = $this->router->getRoutes()->match($target);
         } catch (HttpException) {
+            return $fallback;
+        }
+
+        if ($route->parameter(PublicThemePreview::PARAMETER) !== $this->preview->theme($request)) {
             return $fallback;
         }
 

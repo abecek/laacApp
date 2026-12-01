@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Application\Admin\AdminPanelPath;
 use App\Application\Localization\PublicLocaleRegistry;
 use App\Application\Security\ContentSecurityPolicyConfiguration;
+use App\Application\Theme\InstalledPublicThemes;
+use App\Application\Theme\PublicThemePreview;
 use App\Http\Controllers\Admin\AdminActivationController;
 use App\Http\Controllers\Admin\AdminCharacterImageController;
 use App\Http\Controllers\Admin\AdminGuildAvatarController;
@@ -85,6 +87,7 @@ use App\Http\Middleware\EnsurePublicTwoFactorEnrolled;
 use App\Http\Middleware\EnsurePublicUserIsActive;
 use App\Http\Middleware\EnsureRequiredAgreementsAccepted;
 use App\Http\Middleware\SetPublicLocale;
+use App\Http\Middleware\SetPublicThemePreview;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
@@ -118,7 +121,7 @@ Route::get('/downloads/files/{resourceKey}/{version}', [DownloadReleaseControlle
 Route::get('/gallery/{album}/images/{asset}/{variant}', [PublicGalleryController::class, 'image'])
     ->whereUuid('asset')->whereIn('variant', ['thumbnail', 'original'])->name('gallery.image');
 
-$registerPublicRoutes = static function (): void {
+$registerPublicRoutes = static function (bool $preview = false): void {
     Route::get('/downloads', PublicDownloadsController::class)->name('downloads.index');
     Route::get('/gallery', [PublicGalleryController::class, 'index'])->name('gallery.index');
     Route::get('/gallery/{album}', [PublicGalleryController::class, 'album'])
@@ -133,8 +136,10 @@ $registerPublicRoutes = static function (): void {
         ->middleware('throttle:60,1')->name('guilds.wars');
     Route::get('/guilds/wars/{warId}', [PublicGuildController::class, 'war'])
         ->whereNumber('warId')->middleware('throttle:60,1')->name('guilds.war');
-    Route::get('/guilds/images/{image}', PublicGuildAvatarController::class)
-        ->where('image', '[0-9A-HJKMNP-TV-Z]{26}')->name('guilds.avatar');
+    if (! $preview) {
+        Route::get('/guilds/images/{image}', PublicGuildAvatarController::class)
+            ->where('image', '[0-9A-HJKMNP-TV-Z]{26}')->name('guilds.avatar');
+    }
     Route::get('/guilds/{guildId}', [PublicGuildController::class, 'show'])
         ->whereNumber('guildId')->middleware('throttle:60,1')->name('guilds.show');
     Route::get('/account/guilds/create', [PublicGuildController::class, 'create'])
@@ -181,11 +186,13 @@ $registerPublicRoutes = static function (): void {
         ->name('support.index');
     Route::get('/support/thread/{ticket}/{token}', PublicGuestSupportShowController::class)
         ->name('support.thread.show');
-    Route::get(
-        '/support/thread/{ticket}/{token}/attachments/{attachment}/preview',
-        PublicGuestSupportAttachmentPreviewController::class,
-    )
-        ->name('support.thread.attachments.preview');
+    if (! $preview) {
+        Route::get(
+            '/support/thread/{ticket}/{token}/attachments/{attachment}/preview',
+            PublicGuestSupportAttachmentPreviewController::class,
+        )
+            ->name('support.thread.attachments.preview');
+    }
 
     // Public authentication and recovery.
     Route::get('/login', PublicLoginController::class)
@@ -290,9 +297,11 @@ $registerPublicRoutes = static function (): void {
     Route::get('/account/characters/create', PublicCharacterCreateController::class)
         ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.characters.create');
-    Route::get('/account/character-images/{image}', PublicAccountCharacterImageController::class)
-        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
-        ->name('account.character-images.show');
+    if (! $preview) {
+        Route::get('/account/character-images/{image}', PublicAccountCharacterImageController::class)
+            ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
+            ->name('account.character-images.show');
+    }
     Route::get('/account/characters/{characterId}/delete', PublicCharacterDeleteController::class)
         ->where('characterId', '[1-9][0-9]{0,17}')
         ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
@@ -346,12 +355,14 @@ $registerPublicRoutes = static function (): void {
     Route::get('/account/support/create', PublicAccountSupportCreateController::class)
         ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
         ->name('account.support.create');
-    Route::get(
-        '/account/support/attachments/{attachment}/preview',
-        PublicAccountSupportAttachmentPreviewController::class,
-    )
-        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
-        ->name('account.support.attachments.preview');
+    if (! $preview) {
+        Route::get(
+            '/account/support/attachments/{attachment}/preview',
+            PublicAccountSupportAttachmentPreviewController::class,
+        )
+            ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
+            ->name('account.support.attachments.preview');
+    }
     Route::get(
         '/account/support/{ticket}',
         PublicAccountSupportShowController::class,
@@ -364,24 +375,27 @@ $registerPublicRoutes = static function (): void {
         ->name('pages.show');
 };
 
-Route::middleware([
-    AuthenticatePublicSession::class,
-    EnsurePublicUserIsActive::class,
-])->group(function () use ($publicLocalePattern, $registerPublicRoutes): void {
-    Route::get('/robots.txt', PublicRobotsController::class)->name('robots');
-
-    Route::middleware(SetPublicLocale::class)
-        ->group($registerPublicRoutes);
+$registerPublicPortal = static function (bool $preview = false) use ($publicLocalePattern, $registerPublicRoutes): void {
+    $registerPages = static fn () => $registerPublicRoutes($preview);
+    Route::middleware(SetPublicLocale::class)->group($registerPages);
 
     Route::prefix('{locale}')
         ->where(['locale' => $publicLocalePattern])
         ->name('localized.')
         ->middleware(SetPublicLocale::class)
-        ->group($registerPublicRoutes);
+        ->group($registerPages);
 
     Route::post('/language/{locale}', PublicLocaleSwitchController::class)
         ->where(['locale' => $publicLocalePattern])
         ->name('locale.switch');
+};
+
+Route::middleware([
+    AuthenticatePublicSession::class,
+    EnsurePublicUserIsActive::class,
+])->group(function () use ($registerPublicPortal): void {
+    Route::get('/robots.txt', PublicRobotsController::class)->name('robots');
+    $registerPublicPortal();
 });
 
 // Admin activation and support attachment preview.
@@ -445,3 +459,26 @@ Route::middleware([
         ->middleware('signed')
         ->name('admin.agreements.preview');
 });
+
+$unavailableThemePrefixes = ['api', 'build', 'storage', 'up', 'livewire(?:-[0-9a-f]+)?', $publicLocalePattern];
+foreach (Route::getRoutes()->getRoutes() as $existingRoute) {
+    $prefix = explode('/', $existingRoute->uri(), 2)[0];
+    if ($prefix !== '' && ! str_starts_with($prefix, '{')) {
+        $unavailableThemePrefixes[] = preg_quote($prefix, '/');
+    }
+}
+$unavailableThemePrefixes[] = preg_quote($adminPanelPath, '/');
+$themePattern = '(?!(?:'.implode('|', array_unique($unavailableThemePrefixes)).')(?:/|$))'.InstalledPublicThemes::NAME_PATTERN;
+
+Route::prefix('{'.PublicThemePreview::PARAMETER.'}')
+    ->where([PublicThemePreview::PARAMETER => $themePattern])
+    ->name(PublicThemePreview::ROUTE_PREFIX)
+    ->middleware([SetPublicThemePreview::class, AuthenticatePublicSession::class, EnsurePublicUserIsActive::class])
+    ->group(static fn () => $registerPublicPortal(true));
+
+// Preview aliases yield to ordinary routes, including routes registered after this file.
+foreach (Route::getRoutes()->getRoutes() as $existingRoute) {
+    if (str_starts_with($existingRoute->getName() ?? '', PublicThemePreview::ROUTE_PREFIX)) {
+        $existingRoute->fallback();
+    }
+}

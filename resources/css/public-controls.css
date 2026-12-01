@@ -56,11 +56,24 @@
     }
 
     .laac-theme-banner::after {
+        --laac-banner-shade: var(--laac-theme-banner-shade, var(--laac-canvas));
         background: linear-gradient(90deg,
-            color-mix(in srgb, var(--laac-theme-banner-shade) 85%, transparent),
-            color-mix(in srgb, var(--laac-theme-banner-shade) 35%, transparent) 55%,
-            color-mix(in srgb, var(--laac-theme-banner-shade) 75%, transparent));
+            color-mix(in srgb, var(--laac-banner-shade) 85%, transparent),
+            color-mix(in srgb, var(--laac-banner-shade) 35%, transparent) 55%,
+            color-mix(in srgb, var(--laac-banner-shade) 75%, transparent));
         content: '';
+    }
+
+    .laac-brand-title {
+        font-weight: 700;
+        overflow-wrap: anywhere;
+    }
+
+    .laac-footer-version {
+        margin-inline-start: auto;
+        overflow-wrap: anywhere;
+        text-align: end;
+        font-size: 0.75rem;
     }
 
     .laac-page-glow {

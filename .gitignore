@@ -27,6 +27,7 @@
 /storage/database-snapshots/
 /storage/pail
 /vendor
+/bootstrap/cache/laac-version
 
 # Local development helpers for engine patches.
 /integrations/tfs/patches/tools/

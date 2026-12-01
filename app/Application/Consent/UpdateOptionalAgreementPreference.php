@@ -10,6 +10,7 @@ use App\Models\Consent\AgreementVersion;
 use App\Models\User;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class UpdateOptionalAgreementPreference
 {
@@ -26,6 +27,7 @@ class UpdateOptionalAgreementPreference
      * Store the user's current optional preference and preserve acceptance audit history when enabled.
      *
      * @throws ValidationException
+     * @throws Throwable
      *
      * @SuppressWarnings("PHPMD.StaticAccess")
      */
@@ -35,7 +37,7 @@ class UpdateOptionalAgreementPreference
 
         if ($agreementVersion === null) {
             throw ValidationException::withMessages([
-                'agreement_version' => 'Only current optional agreements can be changed.',
+                'agreement_version' => __('Only current optional agreements can be changed.'),
             ]);
         }
 

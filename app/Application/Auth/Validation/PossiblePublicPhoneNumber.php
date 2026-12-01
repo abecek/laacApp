@@ -75,6 +75,6 @@ final readonly class PossiblePublicPhoneNumber implements ValidationRule
 
     private function reject(Closure $fail): void
     {
-        $fail('Enter a possible phone number for the selected prefix.');
+        $fail(__('Enter a possible phone number for the selected prefix.'));
     }
 }

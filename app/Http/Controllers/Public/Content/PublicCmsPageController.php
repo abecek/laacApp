@@ -41,7 +41,9 @@ final class PublicCmsPageController extends PublicThemeController
                 $urls->forRoute(
                     'pages.show',
                     ['slug' => $page->slug],
-                    $page->localization->requestedLocale),
+                    $page->localization->requestedLocale,
+                    withPreview: true,
+                ),
                 301
             );
         }

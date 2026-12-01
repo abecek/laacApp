@@ -193,7 +193,7 @@ final readonly class PublicNavigationReader
     private function pageUrl(NavigationItem $item, string $locale): ?string
     {
         if ($item->page?->system_key === 'downloads') {
-            return $this->urls->forRoute('downloads.index', [], $locale);
+            return $this->urls->route('downloads.index', locale: $locale);
         }
 
         $translation = $item->page?->translations->firstWhere('locale', $locale)
@@ -201,7 +201,7 @@ final readonly class PublicNavigationReader
             ?? $item->page?->translations->first();
 
         return $translation instanceof ContentEntryTranslation ?
-            $this->urls->forRoute('pages.show', ['slug' => $translation->slug], $locale)
+            $this->urls->route('pages.show', ['slug' => $translation->slug], $locale)
             : null;
     }
 

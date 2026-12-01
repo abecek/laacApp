@@ -6,7 +6,7 @@
 <div>
     @if ($statusMessage !== null)
         <div class="mb-4 laac-feedback laac-state-success p-4 text-sm">
-            {{ $statusMessage }}
+            {{ __($statusMessage) }}
         </div>
     @endif
 
@@ -18,7 +18,7 @@
 
     <form class="mt-6 space-y-5" wire:submit="resend">
         <label class="block text-sm">
-            <span class="laac-field-label">Email</span>
+            <span class="laac-field-label">{{ __('Email') }}</span>
             <input
                 class="laac-field mt-2 w-full"
                 type="email"
@@ -39,11 +39,11 @@
                 wire:loading.attr="disabled"
                 wire:target="resend"
             >
-                Send Activation Link
+                {{ __('Send Activation Link') }}
             </button>
 
             <span class="text-sm text-laac-muted" wire:loading wire:target="resend">
-                Sending...
+                {{ __('Sending...') }}
             </span>
         </div>
     </form>

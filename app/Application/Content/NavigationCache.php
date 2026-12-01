@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Content;
 
 use App\Application\Localization\PublicLocaleRegistry;
+use App\Application\Theme\PublicThemePreview;
 use Closure;
 use Illuminate\Contracts\Cache\Repository;
 
@@ -14,6 +15,7 @@ final readonly class NavigationCache
         private Repository $cache,
         private PublicLocaleRegistry $locales,
         private ContentPublicConfiguration $content,
+        private PublicThemePreview $preview,
     ) {}
 
     /**
@@ -26,6 +28,10 @@ final readonly class NavigationCache
      */
     public function remember(string $locale, bool $authenticated, bool $downloadsVisible, Closure $read): array
     {
+        if ($this->preview->theme() !== null) {
+            return $read();
+        }
+
         return $this->cache->remember($this->key($locale, $authenticated, $downloadsVisible), 300, $read);
     }
 

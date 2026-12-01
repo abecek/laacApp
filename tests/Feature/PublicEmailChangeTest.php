@@ -96,6 +96,29 @@ class PublicEmailChangeTest extends TestCase
         $this->createRequest($user, 'disabled@example.com');
     }
 
+    public function test_polish_email_change_localizes_form_validation_and_pending_state(): void
+    {
+        $this->withoutVite();
+        Notification::fake();
+        $user = $this->activeUser();
+        $this->actingAs($user)->get('/pl/account/security/email')->assertOk()
+            ->assertSee('Zmień adres e-mail')
+            ->assertSee('Potwierdź nowy adres e-mail')
+            ->assertSee('Wyślij potwierdzenie')
+            ->assertDontSee('Send Confirmation');
+
+        app()->setLocale('pl');
+        Livewire::test(EmailChangeForm::class)
+            ->set('newEmail', 'invalid')
+            ->call('requestChange')
+            ->assertSee('Wpisz prawidłowy adres e-mail w polu „nowy adres e-mail”.');
+
+        $this->createRequest($user, 'new-pending@example.com');
+        $this->get('/pl/account/security/email')->assertOk()
+            ->assertSee('Zmiana adresu na new-pending@example.com oczekuje na potwierdzenie.')
+            ->assertSee('Anuluj zmianę e-maila');
+    }
+
     public function test_authenticated_request_keeps_current_email_and_notifies_both_mailboxes(): void
     {
         Notification::fake();

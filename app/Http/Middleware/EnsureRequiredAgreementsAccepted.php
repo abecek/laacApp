@@ -32,7 +32,7 @@ class EnsureRequiredAgreementsAccepted
         $user = $request->user();
 
         if ($user?->status === PublicUserStatus::Banned
-            && $request->routeIs('account.dashboard', 'localized.account.dashboard')) {
+            && public_request_is($request, 'account.dashboard')) {
             return $next($request);
         }
 

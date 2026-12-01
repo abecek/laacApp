@@ -15,13 +15,13 @@
 
     @if ($statusMessage !== null)
         <div class="laac-feedback laac-state-success p-4 text-sm">
-            {{ $statusMessage }}
+            {{ __($statusMessage) }}
         </div>
     @endif
 
     @if ($errorMessage !== null)
         <div class="laac-feedback laac-state-danger p-4 text-sm">
-            {{ $errorMessage }}
+            {{ __($errorMessage) }}
         </div>
     @endif
 
@@ -63,7 +63,7 @@
                                         {{ $attachment->original_name }}
                                     </p>
                                     <p class="mt-1 text-xs text-laac-dim">
-                                        Attachment existed, but was removed after retention.
+                                        {{ __('Attachment existed, but was removed after retention.') }}
                                     </p>
                                 </div>
                             @else
@@ -98,10 +98,10 @@
 
     @if ($canReply)
         <form class="laac-panel space-y-4" wire:submit="reply">
-            <h2 class="laac-section-label">Add Reply</h2>
+            <h2 class="laac-section-label">{{ __('Add Reply') }}</h2>
 
             <label class="block text-sm">
-                <span class="laac-field-label">Message</span>
+                <span class="laac-field-label">{{ __('Message') }}</span>
                 <textarea
                     class="laac-field mt-2 min-h-32 w-full"
                     wire:model="replyBody"
@@ -125,12 +125,12 @@
                 wire:loading.attr="disabled"
                 wire:target="reply"
             >
-                Send Reply
+                {{ __('Send Reply') }}
             </button>
         </form>
     @else
         <div class="laac-panel text-sm text-laac-body">
-            You cannot reply to this support ticket anymore because its status is {{ $replyBlockedStatusLabel }}.
+            {{ __('You cannot reply to this support ticket anymore because its status is :status.', ['status' => __($replyBlockedStatusLabel)]) }}
         </div>
     @endif
 </div>

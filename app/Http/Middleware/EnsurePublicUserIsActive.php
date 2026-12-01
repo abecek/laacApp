@@ -117,13 +117,11 @@ class EnsurePublicUserIsActive
     /** Permit the rename workflow and explicit logout during a restricted public session. */
     private function isNameRemediationRequest(Request $request, string $restriction): bool
     {
-        return $restriction === 'name_strike' && $request->routeIs(
+        return $restriction === 'name_strike' && public_request_is(
+            $request,
             'account.characters.rename.show',
-            'localized.account.characters.rename.show',
             'account.characters.rename.store',
-            'localized.account.characters.rename.store',
             'logout',
-            'localized.logout',
         );
     }
 
@@ -145,10 +143,10 @@ class EnsurePublicUserIsActive
      */
     private function restrictedResponse(Request $request, Closure $next): Response
     {
-        if ($request->isMethod('GET') && $request->routeIs('account.dashboard', 'localized.account.dashboard')) {
+        if ($request->isMethod('GET') && public_request_is($request, 'account.dashboard')) {
             return $next($request);
         }
-        if ($request->isMethod('POST') && $request->routeIs('logout', 'localized.logout', 'locale.switch')) {
+        if ($request->isMethod('POST') && public_request_is($request, 'logout', 'locale.switch')) {
             return $next($request);
         }
 
@@ -160,7 +158,7 @@ class EnsurePublicUserIsActive
      */
     private function isSessionIndependentTokenRoute(Request $request): bool
     {
-        return $request->routeIs(...self::SESSION_INDEPENDENT_TOKEN_ROUTES);
+        return public_request_is($request, ...self::SESSION_INDEPENDENT_TOKEN_ROUTES);
     }
 
     private function canKeepPublicSession(User $user): bool

@@ -9,6 +9,7 @@ use App\Application\Auth\AdminTwoFactorConfiguration;
 use App\Filament\Auth\AdminAppAuthentication;
 use App\Filament\Auth\AdminLogin;
 use App\Filament\Pages\AdminDashboard;
+use App\Filament\Widgets\LaacInfoWidget;
 use App\Http\Middleware\AddContentSecurityPolicy;
 use App\Http\Middleware\AuthenticateAdminSession;
 use App\Http\Middleware\EnsureAdminSessionIsCurrent;
@@ -60,6 +61,7 @@ class AdminPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([
                 AccountWidget::class,
+                LaacInfoWidget::class,
                 FilamentInfoWidget::class,
             ])
             ->middleware([

@@ -7,6 +7,7 @@ namespace App\Application\Localization;
 use App\Application\Content\ContentMetaDescription;
 use App\Application\Content\Data\PublicPostDetailData;
 use App\Application\Content\SystemSeoMetadataReaderInterface;
+use App\Application\Theme\PublicThemePreview;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
@@ -19,6 +20,7 @@ final readonly class PublicLocalizationViewData
         private Repository $config,
         private SystemSeoMetadataReaderInterface $seoMetadata,
         private ContentMetaDescription $descriptions,
+        private PublicThemePreview $preview,
     ) {}
 
     /**
@@ -42,9 +44,9 @@ final readonly class PublicLocalizationViewData
                 'code' => $activeLocale,
             ],
             'switch_options' => $this->switchOptions($request, $activeLocale),
-            'canonical' => $isIndexable ? $this->urls->forRequest($request, $activeLocale) : null,
+            'canonical' => $isIndexable ? $this->urls->forRequest($request, $activeLocale, withPreview: false) : null,
             'alternates' => $isIndexable ? $this->alternates($request) : [],
-            'robots' => $isIndexable ? null : 'noindex, nofollow',
+            'robots' => $this->robots($request, $isIndexable ? null : 'noindex, nofollow'),
             'seo_title' => $seo?->title,
             'meta_description' => $seo?->description,
         ];
@@ -79,16 +81,21 @@ final readonly class PublicLocalizationViewData
         $resolvedLocale = $content->localization->resolvedLocale;
         $resolvedSlug = $this->contentSlug($content, $resolvedLocale);
         $viewData['canonical'] = $content->localization->seo->isIndexable
-            ? $this->urls->forRequest($request, $resolvedLocale, $fixedPath ? [] : ['slug' => $resolvedSlug])
+            ? $this->urls->forRequest($request, $resolvedLocale, $fixedPath ? [] : ['slug' => $resolvedSlug], withPreview: false)
             : null;
         $viewData['alternates'] = $content->localization->seo->isIndexable
             ? $this->contentAlternates($request, $content, $fixedPath)
             : [];
-        $viewData['robots'] = $this->contentRobots($content);
+        $viewData['robots'] = $this->robots($request, $this->contentRobots($content));
         $viewData['seo_title'] = $content->localization->seo->title ?: $content->title;
         $viewData['meta_description'] = $this->contentDescription($content, $descriptionBody);
 
         return $viewData;
+    }
+
+    private function robots(Request $request, ?string $default): ?string
+    {
+        return $this->preview->theme($request) !== null ? PublicThemePreview::ROBOTS : $default;
     }
 
     private function contentRobots(PublicPostDetailData $content): ?string
@@ -117,13 +124,13 @@ final readonly class PublicLocalizationViewData
         foreach ($this->locales->all() as $locale => $definition) {
             $alternates[] = [
                 'hreflang' => $definition['html_language'],
-                'url' => $this->urls->forRequest($request, $locale),
+                'url' => $this->urls->forRequest($request, $locale, withPreview: false),
             ];
         }
 
         $alternates[] = [
             'hreflang' => 'x-default',
-            'url' => $this->urls->forRequest($request, $this->locales->default()),
+            'url' => $this->urls->forRequest($request, $this->locales->default(), withPreview: false),
         ];
 
         return $alternates;
@@ -141,7 +148,7 @@ final readonly class PublicLocalizationViewData
 
             $alternates[] = [
                 'hreflang' => $this->locales->get($locale)['html_language'],
-                'url' => $this->urls->forRequest($request, $locale, $fixedPath ? [] : ['slug' => $slug]),
+                'url' => $this->urls->forRequest($request, $locale, $fixedPath ? [] : ['slug' => $slug], withPreview: false),
             ];
         }
 
@@ -154,6 +161,7 @@ final readonly class PublicLocalizationViewData
                     $request,
                     $this->locales->default(),
                     $fixedPath ? [] : ['slug' => $defaultSlug],
+                    withPreview: false,
                 ),
             ];
         }
@@ -203,14 +211,7 @@ final readonly class PublicLocalizationViewData
     private function baseRouteName(Request $request): ?string
     {
         $route = $request->route();
-        $routeName = $route instanceof Route ? $route->getName() : null;
 
-        if (! is_string($routeName)) {
-            return null;
-        }
-
-        return str_starts_with($routeName, 'localized.')
-            ? substr($routeName, strlen('localized.'))
-            : $routeName;
+        return public_route_base_name($route instanceof Route ? $route->getName() : null);
     }
 }

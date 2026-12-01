@@ -16,7 +16,6 @@
     --harbor-header-border: #52717f;
     --harbor-header-text: #f0f7f8;
     --harbor-header-accent: #80d8d8;
-    --harbor-brand-accent: #e6b76c;
     --harbor-footer-text: #a7bbc6;
     --harbor-server-status-surface: #1d3443;
     --harbor-server-online-border: #427976;
@@ -188,13 +187,8 @@
     .harbor-brand {
         font-family: Georgia, ui-serif, serif;
         font-size: clamp(1.75rem, 3.75vw, 3rem);
-        font-weight: 700;
         letter-spacing: 0.035em;
         line-height: 1.1;
-    }
-
-    .harbor-brand-mark {
-        color: var(--harbor-brand-accent);
     }
 
     .harbor-footer {

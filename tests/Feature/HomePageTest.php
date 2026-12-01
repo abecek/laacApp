@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Domain\Content\ContentType;
+use App\Infrastructure\Release\LaacVersion;
 use App\Models\Content\ContentEntry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -27,6 +28,18 @@ class HomePageTest extends TestCase
         $response->assertDontSee('Changelog placeholder');
         $response->assertDontSee('Public theme foundation');
         $response->assertDontSee('Future news posts will stack vertically');
+    }
+
+    public function test_both_themes_show_the_laac_version_in_the_footer(): void
+    {
+        $this->withoutVite();
+        $version = app(LaacVersion::class)->current();
+
+        foreach (['main', 'harbor'] as $theme) {
+            config(['themes.public.active' => $theme]);
+            $this->get('/')->assertOk()
+                ->assertSee('<p class="laac-footer-version">'.$version.'</p>', false);
+        }
     }
 
     public function test_home_route_renders_published_news_from_public_content_service(): void

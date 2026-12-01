@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Support\Settings;
 
 use App\Application\Settings\SettingDefinition;
+use App\Application\Theme\InstalledPublicThemes;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 
@@ -15,8 +16,7 @@ final class PublicThemeSettingsField extends SettingsField
     public function make(SettingDefinition $definition): Field
     {
         $themes = [];
-        foreach (glob(resource_path('views/themes/*'), GLOB_ONLYDIR) ?: [] as $directory) {
-            $name = basename($directory);
+        foreach (app(InstalledPublicThemes::class)->names() as $name) {
             $themes[$name] = ucfirst($name);
         }
 

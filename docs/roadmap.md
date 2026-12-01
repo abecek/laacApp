@@ -387,7 +387,7 @@ interface text in English, Polish and Brazilian Portuguese.
 
 [Harbor](theme-system.md#harbor) provides a blue header, light content panels, and a two-column desktop layout.
 The public menu renders configured navigation groups as top-bar dropdowns. The shared gallery preview sits below
-the main content, and Account and Server use the right column. Harbor inherits the public views and Livewire
+the homepage content, and Account and Server use the right column. Harbor inherits the public views and Livewire
 features from Main.
 
 ## Future Features — House Listing Fees & Commerce

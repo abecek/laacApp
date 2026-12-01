@@ -109,6 +109,12 @@ final class PublicGalleryTest extends TestCase
         $harbor = $this->get('/')->assertOk()->assertSeeInOrder(['Latest News', 'data-gallery-sidebar', $path], false)
             ->assertSee('data-gallery-viewer', false)->assertDontSee('laac-gallery-preview-empty')->getContent();
         $this->assertSame(1, substr_count((string) $harbor, 'data-gallery-sidebar'));
+        $this->get('/pl')->assertOk()->assertSee('data-gallery-sidebar', false);
+        $this->get('/pl/news')->assertOk()->assertDontSee('data-gallery-sidebar', false);
+        $this->get('/pl/gallery')->assertOk()->assertSee('Zrzuty ekranu')->assertDontSee('data-gallery-sidebar', false);
+        $this->get('/pl/gallery/server-screenshots')->assertOk()
+            ->assertSee('data-gallery-viewer', false)->assertDontSee('data-gallery-sidebar', false);
+
         config()->set('themes.public.active', 'main');
         config()->set('gallery.sidebar_autoplay_seconds', 0);
         $this->get('/')->assertOk()->assertSee('data-gallery-autoplay-seconds="0"', false);

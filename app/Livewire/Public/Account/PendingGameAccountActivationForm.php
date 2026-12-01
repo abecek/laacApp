@@ -39,6 +39,8 @@ final class PendingGameAccountActivationForm extends Component
         $this->errorMessage = null;
         $validatedInput = $this->validate([
             'password' => ['required', 'string', 'max:255'],
+        ], [
+            'password.*' => __('Enter your current password.'),
         ]);
         $user = $this->publicUser();
 

@@ -7,22 +7,22 @@
 
 <section class="space-y-6">
     @include(public_theme_view('partials.content.section-header'), [
-        'eyebrow' => 'Account Security',
-        'title' => 'Confirm Email Change',
-        'description' => 'Review the new mailbox before applying the pending account change.',
+        'eyebrow' => __('Account Security'),
+        'title' => __('Confirm Email Change'),
+        'description' => __('Review the new mailbox before applying the pending account change.'),
     ])
 
     @if ($isConfirmed)
         <div class="laac-feedback laac-state-success p-4 text-sm">
-            The account email has been changed and verified.
+            {{ __('The account email has been changed and verified.') }}
         </div>
     @elseif ($errorMessage !== null)
         <div class="laac-feedback laac-state-danger p-4 text-sm">
-            {{ $errorMessage }}
+            {{ __($errorMessage) }}
         </div>
     @else
         <div class="laac-panel text-sm text-laac-body">
-            Confirm that this mailbox should become the account email.
+            {{ __('Confirm that this mailbox should become the account email.') }}
         </div>
 
         <form
@@ -34,7 +34,7 @@
                 class="laac-button"
                 type="submit"
             >
-                Confirm Email Change
+                {{ __('Confirm Email Change') }}
             </button>
         </form>
     @endif

@@ -1,8 +1,7 @@
 <section class="space-y-6">
     @include(public_theme_view('partials.content.section-header'), [
-        'eyebrow' => 'Account Security',
-        'title' => 'Change Password',
-        'description' => 'Request an email confirmation before your new password is applied.',
+        'eyebrow' => __('Account Security'),
+        'title' => __('Change Password'),
     ])
 
     <livewire:public.auth.password-change-form />

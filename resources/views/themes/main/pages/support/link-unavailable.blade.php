@@ -4,13 +4,13 @@
 
 <div class="space-y-6">
     @include(public_theme_view('partials.content.section-header'), [
-        'eyebrow' => 'Support',
-        'title' => 'Support Thread Link Unavailable',
+        'eyebrow' => __('Support'),
+        'title' => __('Support Thread Link Unavailable'),
         'description' => $linkMessage,
     ])
 
     <p class="text-sm leading-6 text-laac-body">
-        Please use the most recent link sent by support or submit a new support request.
+        {{ __('Please use the most recent link sent by support or submit a new support request.') }}
     </p>
 
     <a
@@ -18,6 +18,6 @@
             transition hover:bg-laac-accent-strong hover:text-laac-on-accent"
         href="{{ public_route('support.index') }}"
     >
-        Back to support
+        {{ __('Back to support') }}
     </a>
 </div>

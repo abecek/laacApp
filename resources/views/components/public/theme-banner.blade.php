@@ -1,7 +1,8 @@
 @props(['theme'])
 
-@if (app(\App\Application\Theme\ResolveThemeView::class)->activeTheme() === $theme)
-    @php($banner = app(\App\Application\Theme\PublicThemeBranding::class)->banner($theme))
+@php($banner = app(\App\Application\Theme\PublicThemeBranding::class)->banner())
+
+@if ($banner !== null || app(\App\Application\Theme\ResolveThemeView::class)->activeTheme() === $theme)
 
     <div
         @class(['laac-theme-banner', 'laac-theme-banner-default' => $banner === null])

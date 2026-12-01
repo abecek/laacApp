@@ -1,14 +1,13 @@
 <div class="space-y-6">
     @include(public_theme_view('partials.content.section-header'), [
-        'eyebrow' => 'Account',
-        'title' => 'Email Verified',
-        'description' => 'Your account email has been verified.',
+        'eyebrow' => __('Account'),
+        'title' => __('Email Verified'),
+        'description' => __('Your account email has been verified.'),
     ])
 
     @if (($gameAccountActivationPending ?? false) === true)
         <div class="rounded border border-laac-accent-border-muted bg-laac-accent-surface/30 p-4 text-sm text-laac-accent-heading">
-            Your email is verified, but the game database is currently unavailable. Your reserved game account remains
-            locked. Sign in to LAAC and retry activation from Account Security when the connection is restored.
+            {{ __('Your email is verified, but the game database is currently unavailable. Your reserved game account remains locked. Sign in to LAAC and retry activation from Account Security when the connection is restored.') }}
         </div>
     @endif
 
@@ -16,6 +15,6 @@
         transition hover:bg-laac-accent-strong hover:text-laac-on-accent"
         href="{{ public_route('login.show') }}"
     >
-        Go to Login
+        {{ __('Go to Login') }}
     </a>
 </div>

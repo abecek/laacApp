@@ -1,8 +1,8 @@
 <div class="space-y-6">
     @include(public_theme_view('partials.content.section-header'), [
-        'eyebrow' => 'Account',
-        'title' => 'Login',
-        'description' => 'Access your public account after email activation.',
+        'eyebrow' => __('Account'),
+        'title' => __('Login'),
+        'description' => __('Access your public account after email activation.'),
     ])
 
     @if (session('status') !== null)

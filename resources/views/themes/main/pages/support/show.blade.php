@@ -19,7 +19,7 @@
                 text-sm font-semibold text-laac-text transition hover:border-laac-accent hover:text-laac-accent-text"
             href="{{ public_route('support.index') }}"
         >
-            Back to support
+            {{ __('Back to support') }}
         </a>
     </div>
 

@@ -208,7 +208,7 @@ final class RegistrationForm extends Component
      */
     private function countryOptions(): array
     {
-        return $this->fieldRules->countryOptions();
+        return $this->fieldRules->countryOptions(app()->getLocale());
     }
 
     /**
@@ -228,7 +228,7 @@ final class RegistrationForm extends Component
      */
     private function phoneCountryCodeOptions(): array
     {
-        return $this->fieldRules->phoneCountryCodeOptions();
+        return $this->fieldRules->phoneCountryCodeOptions(app()->getLocale());
     }
 
     /**

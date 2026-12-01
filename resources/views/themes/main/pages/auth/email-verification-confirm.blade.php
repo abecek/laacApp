@@ -6,20 +6,19 @@
 
 <section class="space-y-6">
     @include(public_theme_view('partials.content.section-header'), [
-        'eyebrow' => 'Account',
-        'title' => 'Verify Email and Activate Game Account',
-        'description' => 'Confirm your current password to unlock the reserved game account after verifying this email.',
+        'eyebrow' => __('Account'),
+        'title' => __('Verify Email and Activate Game Account'),
+        'description' => __('Confirm your current password to unlock the reserved game account after verifying this email.'),
     ])
 
     @if ($errorMessage !== null)
         <div class="laac-feedback laac-state-danger p-4 text-sm">
-            {{ $errorMessage }}
+            {{ __($errorMessage) }}
         </div>
     @endif
 
     <div class="laac-panel text-sm text-laac-body">
-        Until this confirmation succeeds, the account name remains reserved in the game database but cannot be used
-        to sign in to the game. The password is used only during this request and is not stored reversibly.
+        {{ __('Until this confirmation succeeds, the account name remains reserved in the game database but cannot be used to sign in to the game. The password is used only during this request and is not stored reversibly.') }}
     </div>
 
     <form
@@ -30,7 +29,7 @@
         @csrf
 
         <label class="block text-sm" for="password">
-            <span class="laac-field-label">Current password</span>
+            <span class="laac-field-label">{{ __('Current password') }}</span>
             <input
                 class="laac-field mt-2 w-full"
                 id="password"
@@ -48,7 +47,7 @@
             class="laac-button"
             type="submit"
         >
-            Verify and Activate
+            {{ __('Verify and Activate') }}
         </button>
     </form>
 </section>

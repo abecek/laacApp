@@ -1,5 +1,7 @@
 @props(['localization' => []])
 
+@php($backgroundImage = app(\App\Application\Theme\PublicThemeBranding::class)->backgroundImage())
+
 <!DOCTYPE html>
 <html lang="{{ $localization['active']['html_language'] ?? str_replace('_', '-', app()->getLocale()) }}"
     data-public-theme="{{ app(\App\Application\Theme\ResolveThemeView::class)->activeTheme() }}">
@@ -27,7 +29,12 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         @livewireStyles
     </head>
-    <body class="laac-page min-h-screen antialiased">
+    <body
+        class="laac-page min-h-screen antialiased"
+        @if ($backgroundImage !== null)
+            style="--laac-page-background-image: {{ $backgroundImage }}"
+        @endif
+    >
         {{ $slot }}
         @livewireScripts
     </body>

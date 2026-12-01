@@ -5,27 +5,26 @@
 <div>
     @if ($activationPending || $statusMessage !== null)
         <div class="rounded border border-laac-accent-border-muted bg-laac-accent-surface/30 p-4">
-        <h2 class="laac-section-label">Game Account Activation</h2>
+        <h2 class="laac-section-label">{{ __('Game Account Activation') }}</h2>
 
         @if ($statusMessage !== null)
             <div class="mt-4 laac-feedback laac-state-success p-3 text-sm">
-                {{ $statusMessage }}
+                {{ __($statusMessage) }}
             </div>
         @else
             <p class="mt-3 text-sm text-laac-body">
-                Your email is verified, but the reserved game account is still locked. This usually means the game
-                database was unavailable during email verification.
+                {{ __('Your email is verified, but the reserved game account is still locked. This usually means the game database was unavailable during email verification.') }}
             </p>
 
             @if ($errorMessage !== null)
                 <div class="mt-4 laac-feedback laac-state-danger p-3 text-sm">
-                    {{ $errorMessage }}
+                    {{ __($errorMessage) }}
                 </div>
             @endif
 
             <form class="mt-4 space-y-4" wire:submit="activate">
                 <label class="block text-sm">
-                    <span class="laac-field-label">Current password</span>
+                    <span class="laac-field-label">{{ __('Current password') }}</span>
                     <input
                         class="laac-field mt-2 w-full"
                         type="password"
@@ -43,7 +42,7 @@
                     wire:loading.attr="disabled"
                     wire:target="activate"
                 >
-                    Retry Game Account Activation
+                    {{ __('Retry Game Account Activation') }}
                 </button>
             </form>
         @endif

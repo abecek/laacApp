@@ -18,5 +18,6 @@
                 @endforeach
             </nav>
         @endif
+        <p class="laac-footer-version">{{ app(\App\Infrastructure\Release\LaacVersion::class)->current() }}</p>
     </div>
 </footer>

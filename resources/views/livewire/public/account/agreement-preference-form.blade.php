@@ -14,10 +14,10 @@
     <section class="space-y-3">
         <div>
             <h2 class="laac-section-label">
-                Required agreements
+                {{ __('Required agreements') }}
             </h2>
             <p class="mt-1 text-sm text-laac-muted">
-                Required agreements are part of account access history and cannot be unchecked here.
+                {{ __('Required agreements are part of account access history and cannot be unchecked here.') }}
             </p>
         </div>
 
@@ -27,10 +27,10 @@
                     <div>
                         <h3 class="font-semibold text-laac-text">{{ $agreement->title }}</h3>
                         <p class="mt-1 text-xs uppercase tracking-wide text-laac-dim">
-                            Required · Version {{ $agreement->version }}
+                            {{ __('Required') }} · {{ __('Version :version', ['version' => $agreement->version]) }}
                         </p>
                         <p class="mt-2 text-sm text-laac-muted">
-                            Status: {{ $agreement->isAccepted ? 'Accepted' : 'Not accepted' }}
+                            {{ __('Status: :status', ['status' => $agreement->isAccepted ? __('Accepted') : __('Not accepted')]) }}
                         </p>
                     </div>
 
@@ -40,13 +40,13 @@
                         type="button"
                         wire:click="openAgreementModal({{ $agreement->agreementVersionId }})"
                     >
-                        Read {{ $agreement->title }}
+                        {{ __('Read :title', ['title' => $agreement->title]) }}
                     </button>
                 </div>
             </article>
         @empty
             @include(public_theme_view('partials.content.empty-state'), [
-                'message' => 'No required agreements are currently published.',
+                'message' => __('No required agreements are currently published.'),
             ])
         @endforelse
     </section>
@@ -54,10 +54,10 @@
     <section class="space-y-3">
         <div>
             <h2 class="text-sm font-semibold uppercase tracking-wide text-laac-body">
-                Optional agreements
+                {{ __('Optional agreements') }}
             </h2>
             <p class="mt-1 text-sm text-laac-dim">
-                Optional agreements can be changed at any time and never block account access.
+                {{ __('Optional agreements can be changed at any time and never block account access.') }}
             </p>
         </div>
 
@@ -81,10 +81,10 @@
                     <div>
                         <h3 class="font-semibold text-laac-text">{{ $agreement->title }}</h3>
                         <p class="mt-1 text-xs uppercase tracking-wide text-laac-dim">
-                            Optional · Version {{ $agreement->version }}
+                            {{ __('Optional') }} · {{ __('Version :version', ['version' => $agreement->version]) }}
                         </p>
                         <p class="mt-2 text-sm text-laac-muted">
-                            Status: {{ $agreement->isAccepted ? 'Accepted' : 'Not accepted' }}
+                            {{ __('Status: :status', ['status' => $agreement->isAccepted ? __('Accepted') : __('Not accepted')]) }}
                         </p>
                     </div>
 
@@ -95,7 +95,7 @@
                             type="button"
                             wire:click="openAgreementModal({{ $agreement->agreementVersionId }})"
                         >
-                            Read {{ $agreement->title }}
+                            {{ __('Read :title', ['title' => $agreement->title]) }}
                         </button>
 
                         <button
@@ -104,14 +104,14 @@
                             type="button"
                             wire:click="toggleOptional({{ $agreement->agreementVersionId }})"
                         >
-                            {{ $agreement->isAccepted ? 'Disable' : 'Enable' }}
+                            {{ $agreement->isAccepted ? __('Disable') : __('Enable') }}
                         </button>
                     </div>
                 </div>
             </article>
         @empty
             @include(public_theme_view('partials.content.empty-state'), [
-                'message' => 'No optional agreements are currently published.',
+                'message' => __('No optional agreements are currently published.'),
             ])
         @endforelse
     </section>

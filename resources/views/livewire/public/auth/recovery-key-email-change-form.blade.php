@@ -1,19 +1,19 @@
 <div>
     @if ($statusMessage !== null)
         <div class="mb-4 laac-feedback laac-state-success p-4 text-sm">
-            {{ $statusMessage }}
+            {{ __($statusMessage) }}
         </div>
     @endif
 
     @if ($errorMessage !== null)
         <div class="mb-4 laac-feedback laac-state-danger p-4 text-sm">
-            {{ $errorMessage }}
+            {{ __($errorMessage) }}
         </div>
     @endif
 
     <form class="mt-6 space-y-5" wire:submit="submit" novalidate>
         <label class="block text-sm">
-            <span class="laac-field-label">Recovery key</span>
+            <span class="laac-field-label">{{ __('Recovery key') }}</span>
             <input
                 class="laac-field mt-2 w-full font-mono"
                 type="text"
@@ -33,7 +33,7 @@
         </label>
 
         <label class="block text-sm">
-            <span class="laac-field-label">New email</span>
+            <span class="laac-field-label">{{ __('New email') }}</span>
             <input
                 class="laac-field mt-2 w-full"
                 type="email"
@@ -46,7 +46,7 @@
         </label>
 
         <label class="block text-sm">
-            <span class="laac-field-label">Confirm new email</span>
+            <span class="laac-field-label">{{ __('Confirm new email') }}</span>
             <input
                 class="laac-field mt-2 w-full"
                 type="email"
@@ -62,7 +62,7 @@
 
         <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
             <a class="laac-link text-sm font-medium" href="{{ public_route('login.show') }}">
-                Back
+                {{ __('Back') }}
             </a>
 
             <button
@@ -71,7 +71,7 @@
                 wire:loading.attr="disabled"
                 wire:target="submit"
             >
-                Change email address
+                {{ __('Change email address') }}
             </button>
         </div>
     </form>

@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Application\Localization;
 
 use App\Application\GameDriver\GameOnlineConfiguration;
+use App\Application\Theme\PublicThemePreview;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\UrlGenerator;
 use RuntimeException;
 
+/** @SuppressWarnings("PHPMD.BooleanArgumentFlag") */
 final readonly class PublicLocalizedUrlGenerator
 {
     public function __construct(
@@ -17,13 +19,18 @@ final readonly class PublicLocalizedUrlGenerator
         private UrlGenerator $urls,
         private GameOnlineConfiguration $onlineConfiguration,
         private GuildLocalizedQuery $guildQueries,
+        private PublicThemePreview $preview,
     ) {}
 
     /**
      * Generate a localized equivalent of the current named public route.
      */
-    public function forRequest(Request $request, string $locale, array $parameterOverrides = []): string
-    {
+    public function forRequest(
+        Request $request,
+        string $locale,
+        array $parameterOverrides = [],
+        bool $withPreview = true,
+    ): string {
         [$routeName, $parameters] = $this->currentRoute($request);
 
         return $this->forRoute(
@@ -31,6 +38,7 @@ final readonly class PublicLocalizedUrlGenerator
             [...$parameters, ...$parameterOverrides],
             $locale,
             $this->allowedQuery($request),
+            $withPreview,
         );
     }
 
@@ -46,6 +54,7 @@ final readonly class PublicLocalizedUrlGenerator
             [...$parameters, ...$parameterOverrides],
             $locale,
             $this->allowedQuery($request),
+            withPreview: true,
         );
     }
 
@@ -60,11 +69,12 @@ final readonly class PublicLocalizedUrlGenerator
         array $parameters,
         string $locale,
         array $query = [],
+        bool $withPreview = false,
     ): string {
-        return $this->urls->route(
-            $this->targetRouteName($routeName, $locale),
-            $this->targetParameters($parameters, $query, $locale),
-        );
+        $name = $this->targetRouteName($routeName, $locale);
+        $parameters = $this->targetParameters($parameters, $query, $locale);
+
+        return $withPreview ? $this->preview->url($name, $parameters) : $this->urls->route($name, $parameters);
     }
 
     /**
@@ -78,22 +88,26 @@ final readonly class PublicLocalizedUrlGenerator
         array $parameters,
         string $locale,
         array $query = [],
+        bool $withPreview = false,
     ): string {
-        return $this->urls->route(
-            $this->targetRouteName($routeName, $locale),
-            $this->targetParameters($parameters, $query, $locale),
-            false,
-        );
+        $name = $this->targetRouteName($routeName, $locale);
+        $parameters = $this->targetParameters($parameters, $query, $locale);
+
+        return $withPreview ? $this->preview->url($name, $parameters, false) : $this->urls->route($name, $parameters, false);
     }
 
     /**
      * Generate a public route for the active request locale while accepting normal Laravel route parameters.
      */
-    public function route(string $routeName, mixed $parameters = [], ?string $locale = null): string
-    {
+    public function route(
+        string $routeName,
+        mixed $parameters = [],
+        ?string $locale = null,
+        bool $withPreview = true,
+    ): string {
         $locale ??= $this->activeLocale();
 
-        return $this->forRoute($routeName, is_array($parameters) ? $parameters : [$parameters], $locale);
+        return $this->forRoute($routeName, is_array($parameters) ? $parameters : [$parameters], $locale, withPreview: $withPreview);
     }
 
     /**
@@ -103,7 +117,7 @@ final readonly class PublicLocalizedUrlGenerator
     {
         $locale ??= $this->activeLocale();
 
-        return $this->pathForRoute($routeName, is_array($parameters) ? $parameters : [$parameters], $locale);
+        return $this->pathForRoute($routeName, is_array($parameters) ? $parameters : [$parameters], $locale, withPreview: true);
     }
 
     /**
@@ -184,7 +198,7 @@ final readonly class PublicLocalizedUrlGenerator
         $route = $request->route();
         $routeName = $route instanceof Route ? $route->getName() : null;
 
-        return is_string($routeName) ? $this->baseRouteName($routeName) : null;
+        return public_route_base_name($routeName);
     }
 
     private function isPositiveInteger(mixed $value): bool
@@ -192,13 +206,6 @@ final readonly class PublicLocalizedUrlGenerator
         return is_scalar($value)
             && filter_var($value, FILTER_VALIDATE_INT) !== false
             && (int) $value >= 1;
-    }
-
-    private function baseRouteName(string $routeName): string
-    {
-        return str_starts_with($routeName, 'localized.')
-            ? substr($routeName, strlen('localized.'))
-            : $routeName;
     }
 
     /**
@@ -215,9 +222,9 @@ final readonly class PublicLocalizedUrlGenerator
         }
 
         $parameters = $route->parameters();
-        unset($parameters['locale']);
+        unset($parameters['locale'], $parameters[PublicThemePreview::PARAMETER]);
 
-        return [$this->baseRouteName($route->getName()), $parameters];
+        return [public_route_base_name($route->getName()) ?? $route->getName(), $parameters];
     }
 
     private function targetRouteName(string $routeName, string $locale): string
@@ -234,7 +241,7 @@ final readonly class PublicLocalizedUrlGenerator
      */
     private function targetParameters(array $parameters, array $query, string $locale): array
     {
-        unset($parameters['locale']);
+        unset($parameters['locale'], $parameters[PublicThemePreview::PARAMETER]);
 
         return $this->locales->isDefault($locale)
             ? [...$parameters, ...$query]

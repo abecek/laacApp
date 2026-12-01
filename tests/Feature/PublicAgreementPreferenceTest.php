@@ -88,6 +88,30 @@ class PublicAgreementPreferenceTest extends TestCase
             ->assertDontSee('You must open and review this agreement before accepting it.');
     }
 
+    public function test_polish_preview_localizes_agreement_preferences_and_actions(): void
+    {
+        $this->withoutVite();
+        config(['themes.public.preview_enabled' => true]);
+        $this->seed(AgreementSeeder::class);
+        $this->seed(OptionalAgreementDemoSeeder::class);
+        $user = $this->activeUserWithCurrentRequiredAgreements();
+
+        $this->actingAs($user)->get('/harbor/pl/account/agreement-preferences')
+            ->assertOk()
+            ->assertSee('Preferencje zgód')
+            ->assertSee('Wymagane zgody')
+            ->assertSee('Zgody opcjonalne')
+            ->assertSee('Status: Zaakceptowane')
+            ->assertSee('Włącz')
+            ->assertDontSee('Required agreements');
+
+        app()->setLocale('pl');
+        Livewire::test(AgreementPreferenceForm::class)
+            ->call('toggleOptional', $this->agreementVersion(AgreementKey::COMMUNITY_UPDATES)->id)
+            ->assertSee('Preferencja zgody została zaktualizowana.')
+            ->assertSee('Wyłącz');
+    }
+
     public function test_server_rules_modal_uses_the_shared_themed_scrollbar(): void
     {
         $this->seed(AgreementSeeder::class);

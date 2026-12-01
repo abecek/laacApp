@@ -6,9 +6,9 @@
 
 <section class="space-y-6">
     @include(public_theme_view('partials.content.section-header'), [
-        'eyebrow' => 'Account Access',
-        'title' => 'Forgot Password',
-        'description' => 'Request a reset link for an eligible active account.',
+        'eyebrow' => __('Account Access'),
+        'title' => __('Forgot Password'),
+        'description' => __('Request a reset link for an eligible active account.'),
     ])
 
     @if (session('status') !== null)
@@ -19,14 +19,14 @@
 
     @if ($needsActivation)
         <div class="laac-feedback laac-state-danger p-4 text-sm">
-            <p>Your account is waiting for email activation.</p>
+            <p>{{ __('Your account is waiting for email activation.') }}</p>
 
             <p class="mt-2">
                 <a
                     class="text-laac-danger-heading underline hover:text-laac-danger-heading"
                     href="{{ public_route('verification.resend.show') }}"
                 >
-                    Request a new activation link.
+                    {{ __('Request a new activation link.') }}
                 </a>
             </p>
         </div>
@@ -36,7 +36,7 @@
         @csrf
 
         <label class="block text-sm">
-            <span class="laac-field-label">Email</span>
+            <span class="laac-field-label">{{ __('Email') }}</span>
             <input
                 class="laac-field mt-2 w-full"
                 type="email"
@@ -55,14 +55,14 @@
 
         <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
             <a class="laac-link text-sm font-medium" href="{{ public_route('login.show') }}">
-                Back
+                {{ __('Back') }}
             </a>
 
             <button
                 class="laac-button"
                 type="submit"
             >
-                Send Reset Link
+                {{ __('Send Reset Link') }}
             </button>
         </div>
     </form>

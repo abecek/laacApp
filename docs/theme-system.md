@@ -15,16 +15,39 @@ The **Public theme** field under **System Settings → Portal & Content → Appe
 directories. Select **Main** or **Harbor**. A saved database override takes precedence over `.env`.
 See [Application settings](settings.md).
 
-Both themes show the portal name from `VITE_APP_NAME` in the visible header. They use `APP_NAME` when the
-front-end name is empty. Refresh the Laravel configuration cache after changing either deployment value.
+**Header title** under **System Settings → Portal & Content → Appearance** changes the public header in both
+themes on save. When the setting is empty, the header uses `VITE_APP_NAME`, then `APP_NAME`.
+The **Application name** and **Vite application name** fields store deployment drafts. Refresh the Laravel
+configuration cache after applying either deployment value to the environment.
 
-Under **System Settings → Portal & Content → Appearance**, **Main logo** and **Harbor logo** each open a Media
-Library picker. Select an editorial image and save the settings to use it as the header background. The header
-scales to the image's aspect ratio and grows when the title or controls need more room. Choose a wide image
-for a shorter header. Clearing the selection restores the bundled artwork for that theme
-([Main](../resources/images/main/branding.webp), [Harbor](../resources/images/harbor/branding.webp)).
-Settings and CSV store the selected image's UUID. When importing into another installation, the referenced
-asset must already exist in its Media Library. An active selection protects the image from deletion.
+Under **System Settings → Portal & Content → Appearance**, **Header banner** opens the Media Library picker.
+Save the selected image to use it as the header background for every public theme. The header scales to the
+image's aspect ratio and grows when the title or controls need more room. Clearing the selection restores the
+active theme's bundled artwork ([Main](../resources/images/main/branding.webp),
+[Harbor](../resources/images/harbor/branding.webp)). A theme that overrides the header can include
+`x-public.theme-banner` to display the shared image.
+Settings and CSV store the image UUID under the existing `PORTAL_CONTENT_APPEARANCE_MAIN_LOGO` key. When
+importing into another installation, the asset must already exist in its Media Library. A selected image is
+protected from deletion.
+
+**Show header title** controls the visible portal name in all public headers. The name
+remains available to assistive technology where it serves as the page heading.
+
+**Page background** selects a Media Library image for the public page behind the layout. It uses the active theme's
+positioning, sizing and fade. Clearing the selection restores the active theme's default. A selected background
+is protected from deletion.
+
+## Preview themes by URL
+
+Enable **Theme preview URLs** under **System Settings → Portal & Content → Appearance**. With the toggle off,
+theme-prefixed URLs return 404. See how different themes render the same content by opening `/main/news`
+and `/harbor/news` in separate tabs. Plain URLs such as `/news` use **Public theme**. The language
+follows the theme, as in `/harbor/pl/news`, and generated navigation and forms keep that prefix.
+
+Installed themes get a preview prefix from their directory name. Choose a name distinct from public
+language codes and existing route prefixes. Preview pages are accessible to visitors, use the same
+accounts, permissions and data, and are excluded from indexing. Operational endpoints such as the admin
+panel, API and direct media remain on their regular URLs.
 
 ## Shared public views
 
@@ -61,7 +84,7 @@ configured Footer links. A section appears when it has a visible link. Existing 
 inside the dropdown. Desktop dropdowns respond to mouse hover, click and keyboard activation. Escape closes an
 open dropdown and returns focus to its trigger if focus was inside. On touchscreens groups expand by tapping.
 
-The gallery preview uses published albums from the Media Albums admin resource. If the preview is enabled and
+On the homepage, the gallery preview uses published albums from the Media Albums admin resource. If it is enabled and
 there are no published photos available, Harbor displays the bundled illustration and the existing empty message.
 Otherwise it shows the published album with the shared carousel and viewer. The same decorative illustration may
 appear beside the collapsed featured news article when it is not shown in the gallery empty state.

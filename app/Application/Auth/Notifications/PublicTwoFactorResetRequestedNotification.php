@@ -39,7 +39,7 @@ final class PublicTwoFactorResetRequestedNotification extends Notification
             ]))
             ->action(
                 __('This was not me'),
-                public_route('two-factor.recovery.cancel.show', [
+                public_canonical_route('two-factor.recovery.cancel.show', [
                     'resetRequest' => $this->resetRequest,
                     'token' => $this->securityToken,
                 ]),

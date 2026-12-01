@@ -27,14 +27,13 @@
             'font-semibold text-laac-strong' => ! $admin,
             'laac-admin-human-challenge-placeholder-heading' => $admin,
         ])>
-            CAPTCHA Placeholder
+            {{ __('CAPTCHA Placeholder') }}
         </h2>
         <p @class([
             'mt-2' => ! $admin,
             'laac-admin-human-challenge-placeholder-body' => $admin,
         ])>
-            CAPTCHA is selected, but its provider integration is not implemented yet. This placeholder is not an
-            active security check.
+            {{ __('CAPTCHA is selected, but its provider integration is not implemented yet. This placeholder is not an active security check.') }}
         </p>
     </div>
 @elseif ($isProtected && $provider === \App\Domain\Security\HumanChallengeProvider::Turnstile)
@@ -66,7 +65,7 @@
             x-cloak
             x-show="loadFailed"
         >
-            Human verification could not be loaded. Check your connection and refresh the page.
+            {{ __('Human verification could not be loaded. Check your connection and refresh the page.') }}
         </p>
 
         @if ($livewire)

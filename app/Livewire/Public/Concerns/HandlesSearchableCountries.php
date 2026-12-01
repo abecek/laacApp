@@ -57,7 +57,7 @@ trait HandlesSearchableCountries
      */
     private function filteredCountryOptions(): array
     {
-        $normalizedSearch = strtolower(trim($this->countrySearch));
+        $normalizedSearch = mb_strtolower(trim($this->countrySearch));
         $countryOptions = $this->countryOptions();
 
         if ($normalizedSearch === '' || $this->countrySearch === $this->countryOptionLabel($this->countryCode)) {
@@ -69,7 +69,7 @@ trait HandlesSearchableCountries
         foreach ($countryOptions as $countryCode => $countryName) {
             if (
                 str_contains(strtolower($countryCode), $normalizedSearch)
-                || str_contains(strtolower($countryName), $normalizedSearch)
+                || str_contains(mb_strtolower($countryName), $normalizedSearch)
             ) {
                 $filteredCountries[$countryCode] = $countryName;
             }

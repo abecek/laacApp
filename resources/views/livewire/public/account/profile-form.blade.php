@@ -13,17 +13,17 @@
 <div>
     @if ($statusMessage !== null)
         <div class="mb-4 laac-feedback laac-state-success p-4 text-sm">
-            {{ $statusMessage }}
+            {{ __($statusMessage) }}
         </div>
     @endif
 
     <div class="grid gap-4 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <div class="laac-panel min-w-0">
-            <p class="text-xs font-semibold uppercase tracking-wide text-laac-dim">Nickname</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-laac-dim">{{ __('Nickname') }}</p>
             <p class="mt-2 break-words text-sm font-semibold text-laac-text">{{ $user->nickname }}</p>
         </div>
         <div class="laac-panel min-w-0">
-            <p class="text-xs font-semibold uppercase tracking-wide text-laac-dim">Email</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-laac-dim">{{ __('Email') }}</p>
             <p class="mt-2 break-words text-sm font-semibold text-laac-text [overflow-wrap:anywhere]">
                 {{ $user->email }}
             </p>
@@ -32,12 +32,12 @@
 
     <form class="mt-6 space-y-5" wire:submit="save">
         <div class="laac-panel laac-panel--inset p-3 text-sm text-laac-muted">
-            Nickname and email are account identity fields and cannot be changed from this profile form.
+            {{ __('Nickname and email are account identity fields and cannot be changed from this profile form.') }}
         </div>
 
         <div class="grid gap-4 md:grid-cols-2">
             <x-forms.searchable-option-picker
-                label="Country"
+                :label="__('Country')"
                 :selected-label="$selectedCountryLabel"
                 search-model="countrySearch"
                 :options="$filteredCountryOptions"
@@ -45,19 +45,19 @@
                 select-action="selectCountry"
                 focus-action="prepareCountrySearch"
                 blur-action="restoreCountrySearch"
-                placeholder="Search country name or code"
+                :placeholder="__('Search country name or code')"
                 error-name="country_code"
             />
 
             <label class="block text-sm">
-                <span class="laac-field-label">Gender</span>
+                <span class="laac-field-label">{{ __('Gender') }}</span>
                 <select
                     class="laac-field mt-2 w-full"
                     wire:model="gender"
                 >
-                    <option value="">Choose...</option>
+                    <option value="">{{ __('Choose...') }}</option>
                     @foreach ($genderOptions as $genderValue => $genderLabel)
-                        <option value="{{ $genderValue }}">{{ $genderLabel }}</option>
+                        <option value="{{ $genderValue }}">{{ __($genderLabel) }}</option>
                     @endforeach
                 </select>
                 @error('gender')
@@ -68,12 +68,12 @@
 
         <div class="grid gap-4 md:grid-cols-2">
             <label class="block min-w-0 text-sm">
-                <span class="laac-field-label">Phone Prefix</span>
+                <span class="laac-field-label">{{ __('Phone Prefix') }}</span>
                 <select
                     class="laac-field mt-2 w-full max-w-full"
                     wire:model="phoneCountryCode"
                 >
-                    <option value="">Optional</option>
+                    <option value="">{{ __('Optional') }}</option>
                     @foreach ($phoneCountryCodeOptions as $phoneCode => $phoneCodeLabel)
                         <option value="{{ $phoneCode }}">{{ $phoneCodeLabel }}</option>
                     @endforeach
@@ -82,12 +82,12 @@
                     <span class="laac-field-error mt-2">{{ $message }}</span>
                 @enderror
                 <span class="mt-2 block text-xs text-laac-dim">
-                    Country suggests a prefix only when no phone number is saved. You can choose another prefix.
+                    {{ __('Country suggests a prefix only when no phone number is saved. You can choose another prefix.') }}
                 </span>
             </label>
 
             <label class="block min-w-0 text-sm">
-                <span class="laac-field-label">Phone Number</span>
+                <span class="laac-field-label">{{ __('Phone Number') }}</span>
                 <input
                     class="laac-field mt-2 w-full"
                     type="text"
@@ -105,7 +105,7 @@
                 class="laac-link text-sm font-medium"
                 href="{{ public_route('account.dashboard') }}"
             >
-                Back
+                {{ __('Back') }}
             </a>
 
             <div class="flex items-center gap-3 sm:justify-end">
@@ -115,11 +115,11 @@
                     wire:loading.attr="disabled"
                     wire:target="save"
                 >
-                    Save Profile
+                    {{ __('Save Profile') }}
                 </button>
 
                 <span class="text-sm text-laac-muted" wire:loading wire:target="save">
-                    Saving profile...
+                    {{ __('Saving profile...') }}
                 </span>
             </div>
         </div>

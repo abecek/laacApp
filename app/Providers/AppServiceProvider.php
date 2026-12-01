@@ -39,6 +39,7 @@ use App\Http\Middleware\AuthenticatePublicSession;
 use App\Http\Middleware\EnsurePublicTwoFactorEnrolled;
 use App\Http\Middleware\EnsurePublicUserIsActive;
 use App\Http\Middleware\SetPublicLocale;
+use App\Http\Middleware\SetPublicThemePreview;
 use App\Infrastructure\Content\AgreementMediaReferenceSource;
 use App\Infrastructure\Content\AgreementMediaUsageSource;
 use App\Infrastructure\Content\AgreementSeoPageProvider;
@@ -50,8 +51,8 @@ use App\Infrastructure\Content\EloquentSystemSeoMetadataReader;
 use App\Infrastructure\Content\GalleryMediaUsageSource;
 use App\Infrastructure\Content\GallerySeoPageProvider;
 use App\Infrastructure\Content\MediaLibraryReferenceSource;
+use App\Infrastructure\Content\PublicThemeMediaUsageSource;
 use App\Infrastructure\Content\SystemSeoPageProvider;
-use App\Infrastructure\Content\ThemeBannerMediaUsageSource;
 use App\Infrastructure\Database\MariaDbSnapshotProcessRunner;
 use App\Infrastructure\GameDatabase\LaravelGameDatabaseConnectionProbe;
 use App\Infrastructure\GameDatabase\SshForwardedDatabaseProbe;
@@ -106,7 +107,7 @@ class AppServiceProvider extends ServiceProvider
                 $this->app->make(ContentEntryMediaUsageSource::class),
                 $this->app->make(AgreementMediaUsageSource::class),
                 $this->app->make(GalleryMediaUsageSource::class),
-                $this->app->make(ThemeBannerMediaUsageSource::class),
+                $this->app->make(PublicThemeMediaUsageSource::class),
             ])
         ));
         $this->app->bind(SeoPageCatalog::class, fn (): SeoPageCatalog => new SeoPageCatalog([
@@ -181,6 +182,7 @@ class AppServiceProvider extends ServiceProvider
             EnsurePublicUserIsActive::class,
             EnsurePublicTwoFactorEnrolled::class,
             SetPublicLocale::class,
+            SetPublicThemePreview::class,
         ]);
 
         $events->listen(PublicUserRegistered::class, SendPublicUserEmailVerificationListener::class);

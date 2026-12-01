@@ -29,16 +29,16 @@
 >
     @if ($isRegistered)
         <div class="mb-4 laac-feedback laac-state-success p-4 text-sm">
-            <p class="font-semibold text-laac-success-text">Account created.</p>
+            <p class="font-semibold text-laac-success-text">{{ __('Account created.') }}</p>
             <p class="mt-2">
-                Your account is waiting for email activation. Check your mailbox for the activation link.
+                {{ __('Your account is waiting for email activation. Check your mailbox for the activation link.') }}
             </p>
             <p class="mt-2">
                 <a
                     class="text-laac-success-text underline hover:text-laac-success-heading"
                     href="{{ public_route('verification.resend.show') }}"
                 >
-                    Request a new activation link
+                    {{ __('Request a new activation link') }}
                 </a>
             </p>
         </div>
@@ -59,7 +59,7 @@
     <form class="mt-6 space-y-5" wire:submit="register">
         <div class="grid gap-4 md:grid-cols-2">
             <label class="block text-sm">
-                <span class="laac-field-label">Nickname</span>
+                <span class="laac-field-label">{{ __('Nickname') }}</span>
                 <input
                     class="laac-field mt-2 w-full"
                     type="text"
@@ -74,7 +74,7 @@
             </label>
 
             <label class="block text-sm">
-                <span class="laac-field-label">Email</span>
+                <span class="laac-field-label">{{ __('Email') }}</span>
                 <input
                     class="laac-field mt-2 w-full"
                     type="email"
@@ -89,7 +89,7 @@
 
         <div class="grid gap-4 md:grid-cols-2">
             <label class="block text-sm">
-                <span class="laac-field-label">Password</span>
+                <span class="laac-field-label">{{ __('Password') }}</span>
                 <input
                     class="laac-field mt-2 w-full"
                     type="password"
@@ -102,7 +102,7 @@
             </label>
 
             <label class="block text-sm">
-                <span class="laac-field-label">Repeat Password</span>
+                <span class="laac-field-label">{{ __('Repeat Password') }}</span>
                 <input
                     class="laac-field mt-2 w-full"
                     type="password"
@@ -114,7 +114,7 @@
 
         <div class="grid gap-4 md:grid-cols-2">
             <x-forms.searchable-option-picker
-                label="Country"
+                :label="__('Country')"
                 :selected-label="$selectedCountryLabel"
                 search-model="countrySearch"
                 :options="$filteredCountryOptions"
@@ -122,19 +122,19 @@
                 select-action="selectCountry"
                 focus-action="prepareCountrySearch"
                 blur-action="restoreCountrySearch"
-                placeholder="Search country name or code"
+                :placeholder="__('Search country name or code')"
                 error-name="country_code"
             />
 
             <label class="block text-sm">
-                <span class="laac-field-label">Gender</span>
+                <span class="laac-field-label">{{ __('Gender') }}</span>
                 <select
                     class="laac-field mt-2 w-full"
                     wire:model="gender"
                 >
-                    <option value="">Choose...</option>
+                    <option value="">{{ __('Choose...') }}</option>
                     @foreach ($genderOptions as $genderValue => $genderLabel)
-                        <option value="{{ $genderValue }}">{{ $genderLabel }}</option>
+                        <option value="{{ $genderValue }}">{{ __($genderLabel) }}</option>
                     @endforeach
                 </select>
                 @error('gender')
@@ -145,12 +145,12 @@
 
         <div class="grid gap-4 md:grid-cols-2">
             <label class="block min-w-0 text-sm">
-                <span class="laac-field-label">Phone Prefix</span>
+                <span class="laac-field-label">{{ __('Phone Prefix') }}</span>
                 <select
                     class="laac-field mt-2 w-full max-w-full"
                     wire:model="phoneCountryCode"
                 >
-                    <option value="">Optional</option>
+                    <option value="">{{ __('Optional') }}</option>
                     @foreach ($phoneCountryCodeOptions as $phoneCode => $phoneCodeLabel)
                         <option value="{{ $phoneCode }}">{{ $phoneCodeLabel }}</option>
                     @endforeach
@@ -159,12 +159,12 @@
                     <span class="laac-field-error mt-2">{{ $message }}</span>
                 @enderror
                 <span class="mt-2 block text-xs text-laac-dim">
-                    Suggested from Country. You can select a different prefix.
+                    {{ __('Suggested from Country. You can select a different prefix.') }}
                 </span>
             </label>
 
             <label class="block min-w-0 text-sm">
-                <span class="laac-field-label">Phone Number</span>
+                <span class="laac-field-label">{{ __('Phone Number') }}</span>
                 <input
                     class="laac-field mt-2 w-full"
                     type="text"
@@ -180,7 +180,7 @@
         @if ($requiredAgreements !== [])
             <section class="space-y-3">
                 <h2 class="laac-section-label">
-                    Required agreements
+                    {{ __('Required agreements') }}
                 </h2>
 
                 @error('accepted_agreement_versions')
@@ -203,7 +203,7 @@
                             <div>
                                 <h3 class="font-semibold text-laac-text">{{ $agreement->title }}</h3>
                                 <p class="mt-1 text-xs uppercase tracking-wide text-laac-dim">
-                                    Required · Version {{ $agreement->version }}
+                                    {{ __('Required') }} · {{ __('Version :version', ['version' => $agreement->version]) }}
                                 </p>
                             </div>
 
@@ -213,7 +213,7 @@
                                 type="button"
                                 wire:click="openAgreementModal({{ $agreement->agreementVersionId }})"
                             >
-                                Read {{ $agreement->title }}
+                                {{ __('Read :title', ['title' => $agreement->title]) }}
                             </button>
                         </div>
 
@@ -227,9 +227,9 @@
                                 @disabled(! $hasViewedAgreement)
                             >
                             <span>
-                                I accept {{ $agreement->title }} version {{ $agreement->version }}.
+                                {{ __('I accept :title version :version.', ['title' => $agreement->title, 'version' => $agreement->version]) }}
                                 <span class="mt-1 block text-xs text-laac-dim">
-                                    You must open and review this agreement before accepting it.
+                                    {{ __('You must open and review this agreement before accepting it.') }}
                                 </span>
                             </span>
                         </label>
@@ -241,7 +241,7 @@
         @if ($optionalAgreements !== [])
             <section class="space-y-3">
                 <h2 class="text-sm font-semibold uppercase tracking-wide text-laac-muted">
-                    Optional agreements
+                    {{ __('Optional agreements') }}
                 </h2>
 
                 @foreach ($optionalAgreements as $agreement)
@@ -250,7 +250,7 @@
                             <div>
                                 <h3 class="font-semibold text-laac-text">{{ $agreement->title }}</h3>
                                 <p class="mt-1 text-xs uppercase tracking-wide text-laac-dim">
-                                    Optional · Version {{ $agreement->version }}
+                                    {{ __('Optional') }} · {{ __('Version :version', ['version' => $agreement->version]) }}
                                 </p>
                             </div>
 
@@ -260,7 +260,7 @@
                                 type="button"
                                 wire:click="openAgreementModal({{ $agreement->agreementVersionId }})"
                             >
-                                Read {{ $agreement->title }}
+                                {{ __('Read :title', ['title' => $agreement->title]) }}
                             </button>
                         </div>
 
@@ -272,7 +272,7 @@
                                 value="{{ $agreement->agreementVersionId }}"
                                 wire:model="acceptedAgreementIds"
                             >
-                            <span>I accept {{ $agreement->title }} version {{ $agreement->version }}.</span>
+                            <span>{{ __('I accept :title version :version.', ['title' => $agreement->title, 'version' => $agreement->version]) }}</span>
                         </label>
                     </article>
                 @endforeach
@@ -288,11 +288,11 @@
                 wire:loading.attr="disabled"
                 wire:target="register"
             >
-                Create Account
+                {{ __('Create Account') }}
             </button>
 
             <span class="text-sm text-laac-muted" wire:loading wire:target="register">
-                Creating account...
+                {{ __('Creating account...') }}
             </span>
         </div>
     </form>

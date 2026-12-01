@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Public\Localization;
 use App\Application\Localization\PublicLocaleCookie;
 use App\Application\Localization\PublicLocaleRegistry;
 use App\Application\Localization\PublicLocalizedUrlGenerator;
+use App\Application\Theme\PublicThemePreview;
 use App\Http\Controllers\Abstracts\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,13 +23,14 @@ final class PublicLocaleSwitchController extends Controller
         PublicLocaleRegistry $locales,
         PublicLocaleCookie $localeCookie,
         PublicLocalizedUrlGenerator $localizedUrls,
+        PublicThemePreview $preview,
     ): RedirectResponse {
         abort_unless($locales->supports($locale), 404);
 
         $redirectTo = $request->string('redirect_to')->toString();
 
-        if (! $this->isSafeLocaleTarget($redirectTo, $locale, $locales)) {
-            $redirectTo = $localizedUrls->pathForRoute('home', [], $locale);
+        if (! $this->isSafeLocaleTarget($redirectTo, $locale, $locales, $preview->theme())) {
+            $redirectTo = $localizedUrls->path('home', locale: $locale);
         }
 
         $localeCookie->queue($locale);
@@ -43,6 +45,7 @@ final class PublicLocaleSwitchController extends Controller
         string $target,
         string $locale,
         PublicLocaleRegistry $locales,
+        ?string $theme,
     ): bool {
         if (! $this->isLocalPath($target)) {
             return false;
@@ -52,6 +55,14 @@ final class PublicLocaleSwitchController extends Controller
 
         if (! is_string($path)) {
             return false;
+        }
+
+        if ($theme !== null) {
+            $prefix = '/'.$theme;
+            if ($path !== $prefix && ! str_starts_with($path, $prefix.'/')) {
+                return false;
+            }
+            $path = substr($path, strlen($prefix)) ?: '/';
         }
 
         if (! $locales->isDefault($locale)) {
@@ -66,6 +77,7 @@ final class PublicLocaleSwitchController extends Controller
         return $target !== ''
             && str_starts_with($target, '/')
             && ! str_starts_with($target, '//')
+            && ! str_contains($target, chr(92))
             && preg_match('/[\x00-\x1F\x7F]/', $target) !== 1;
     }
 

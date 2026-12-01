@@ -57,7 +57,7 @@ final readonly class CancelPublicUserEmailChange
     {
         if ($changeRequest->status !== EmailChangeRequestStatus::Pending) {
             throw ValidationException::withMessages([
-                'emailChange' => 'This email change request is no longer pending.',
+                'emailChange' => __('This email change request is no longer pending.'),
             ]);
         }
 
@@ -65,7 +65,7 @@ final readonly class CancelPublicUserEmailChange
             $changeRequest->forceFill(['status' => EmailChangeRequestStatus::Expired])->save();
 
             throw ValidationException::withMessages([
-                'emailChange' => 'This email change request has expired.',
+                'emailChange' => __('This email change request has expired.'),
             ]);
         }
 

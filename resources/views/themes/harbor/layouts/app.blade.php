@@ -1,3 +1,5 @@
+@php($isHomepage = public_request_is(request(), 'home'))
+
 <x-public.theme-document :localization="$publicLocalization ?? []">
     <div id="public-page-top" tabindex="-1" class="harbor-frame flex min-h-screen flex-col pb-16 outline-none">
         @include($partialViews['header'])
@@ -7,10 +9,10 @@
         <main class="harbor-content mt-4">
             <div class="min-w-0 space-y-4">
                 @include(public_theme_view('layouts.main-content'), [
-                    'bareMainContent' => request()->routeIs('home', 'localized.home'),
+                    'bareMainContent' => $isHomepage,
                 ])
 
-                @if (config('gallery.enabled') && config('gallery.sidebar_enabled'))
+                @if ($isHomepage && config('gallery.enabled') && config('gallery.sidebar_enabled'))
                     @include(public_theme_view('partials.gallery-sidebar'))
                 @endif
             </div>

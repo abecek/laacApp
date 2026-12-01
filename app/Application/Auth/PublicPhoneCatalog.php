@@ -6,6 +6,7 @@ namespace App\Application\Auth;
 
 use Illuminate\Contracts\Config\Repository;
 use libphonenumber\PhoneNumberUtil;
+use Locale;
 
 final readonly class PublicPhoneCatalog
 {
@@ -26,11 +27,11 @@ final readonly class PublicPhoneCatalog
      *
      * @return array<string, string>
      */
-    public function prefixOptions(): array
+    public function prefixOptions(?string $locale = null): array
     {
         $countriesByPrefix = [];
 
-        foreach ($this->countryOptions() as $countryCode => $countryName) {
+        foreach ($this->countryOptions($locale) as $countryCode => $countryName) {
             $prefix = $this->prefixForCountry($countryCode);
 
             if ($prefix !== null) {
@@ -46,16 +47,20 @@ final readonly class PublicPhoneCatalog
         $options = [];
 
         foreach ($countriesByPrefix as $prefix => $countries) {
-            $options[$prefix] = $this->prefixLabel($prefix, $countries);
+            $options[$prefix] = $this->prefixLabel($prefix, $countries, $locale);
         }
 
         return $options;
     }
 
     /**
+     * Keep configured ISO codes and use localized territory labels for display.
+     *
      * @return array<string, string>
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
      */
-    private function countryOptions(): array
+    public function countryOptions(?string $locale = null): array
     {
         $countries = $this->config->get('countries', []);
 
@@ -64,13 +69,22 @@ final readonly class PublicPhoneCatalog
         }
 
         /** @var array<string, string> $countries */
+        if ($locale === null || $locale === 'en') {
+            return $countries;
+        }
+
+        $language = (string) $this->config->get("public-localization.definitions.{$locale}.html_language", $locale);
+        foreach ($countries as $code => $name) {
+            $countries[$code] = Locale::getDisplayRegion('und_'.$code, $language) ?: $name;
+        }
+
         return $countries;
     }
 
     /**
      * @param  array<string, string>  $countries
      */
-    private function prefixLabel(string $prefix, array $countries): string
+    private function prefixLabel(string $prefix, array $countries, ?string $locale): string
     {
         $callingCode = (int) substr($prefix, 1);
         $mainRegion = $this->phoneNumberUtil->getRegionCodeForCountryCode($callingCode);
@@ -85,6 +99,9 @@ final readonly class PublicPhoneCatalog
             return "{$mainCountry} {$prefix}";
         }
 
-        return "{$mainCountry} + {$additionalRegions} shared regions {$prefix}";
+        return trans_choice(':country + :count shared regions :prefix', $additionalRegions, [
+            'country' => $mainCountry,
+            'prefix' => $prefix,
+        ], $locale ?? 'en');
     }
 }

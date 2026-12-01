@@ -7,41 +7,41 @@
 
 <section class="space-y-6">
     @include(public_theme_view('partials.content.section-header'), [
-        'eyebrow' => 'Account Security',
-        'title' => 'Review Email Change',
-        'description' => 'Cancel a pending request or report a completed unauthorized change.',
+        'eyebrow' => __('Account Security'),
+        'title' => __('Review Email Change'),
+        'description' => __('Cancel a pending request or report a completed unauthorized change.'),
     ])
 
     @if ($isCancelled)
         <div class="laac-feedback laac-state-success p-4 text-sm">
-            The pending email change was cancelled. Your current account email was not changed.
+            {{ __('The pending email change was cancelled. Your current account email was not changed.') }}
         </div>
     @elseif ($errorMessage !== null)
         <div class="laac-feedback laac-state-danger p-4 text-sm">
-            {{ $errorMessage }}
+            {{ __($errorMessage) }}
         </div>
     @else
         <div class="space-y-3 rounded border border-laac-danger-border-muted/70 bg-laac-danger-surface/20 p-5 text-sm text-laac-strong">
             <p>
-                Request status:
-                <span class="font-semibold text-laac-text">{{ ucfirst($emailChangeRequest->status->value) }}</span>
+                {{ __('Request status:') }}
+                <span class="font-semibold text-laac-text">{{ __(ucfirst($emailChangeRequest->status->value)) }}</span>
             </p>
             <p>
-                Previous email: <span class="font-semibold text-laac-text">{{ $emailChangeRequest->old_email }}</span>
+                {{ __('Previous email:') }} <span class="font-semibold text-laac-text">{{ $emailChangeRequest->old_email }}</span>
             </p>
             <p>
-                Requested email: <span class="font-semibold text-laac-text">{{ $emailChangeRequest->new_email }}</span>
+                {{ __('Requested email:') }} <span class="font-semibold text-laac-text">{{ $emailChangeRequest->new_email }}</span>
             </p>
 
             @if (
                 $emailChangeRequest->status === \App\Domain\Account\EmailChangeRequestStatus::Pending
                 && now()->lessThan($emailChangeRequest->expires_at)
             )
-                <p>Submit this action to cancel the request before the new mailbox confirms it.</p>
+                <p>{{ __('Submit this action to cancel the request before the new mailbox confirms it.') }}</p>
             @elseif ($emailChangeRequest->status === \App\Domain\Account\EmailChangeRequestStatus::Confirmed)
-                <p>Submit this action to create an account-security support report.</p>
+                <p>{{ __('Submit this action to create an account-security support report.') }}</p>
             @else
-                <p>This request can no longer be changed through this link.</p>
+                <p>{{ __('This request can no longer be changed through this link.') }}</p>
             @endif
 
             @if (in_array($emailChangeRequest->status, [
@@ -60,7 +60,7 @@
                             transition hover:bg-laac-destructive-hover"
                         type="submit"
                     >
-                        This was not me
+                        {{ __('This was not me') }}
                     </button>
                 </form>
             @endif

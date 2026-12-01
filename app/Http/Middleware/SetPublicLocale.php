@@ -130,10 +130,7 @@ final readonly class SetPublicLocale
 
         $preferredLocale = $request->cookie($this->localeCookie->name());
         $automaticRoutes = $this->config->get('public-localization.automatic_redirect_routes', []);
-        $routeName = $route->getName();
-        $routeName = is_string($routeName) && str_starts_with($routeName, 'localized.')
-            ? substr($routeName, strlen('localized.'))
-            : $routeName;
+        $routeName = public_route_base_name($route->getName());
 
         return is_string($preferredLocale)
             && $this->locales->supports($preferredLocale)

@@ -9,7 +9,7 @@
 <div class="space-y-6">
     @if ($missingRequiredAgreements === [] && $optionalAgreements === [])
         <div class="laac-feedback laac-state-success p-4 text-sm">
-            All required agreements are accepted.
+            {{ __('All required agreements are accepted.') }}
         </div>
 
         @include(public_theme_view('partials.content.back-link'), [
@@ -27,10 +27,10 @@
                 <section class="space-y-3">
                     <div>
                         <h2 class="laac-section-label">
-                            Required agreements
+                            {{ __('Required agreements') }}
                         </h2>
                         <p class="mt-1 text-sm text-laac-muted">
-                            These agreements must be reviewed and accepted before account access continues.
+                            {{ __('These agreements must be reviewed and accepted before account access continues.') }}
                         </p>
                     </div>
 
@@ -48,7 +48,7 @@
                                 <div>
                                     <h3 class="font-semibold text-laac-text">{{ $agreement->title }}</h3>
                                     <p class="mt-1 text-xs uppercase tracking-wide text-laac-dim">
-                                        Required · Version {{ $agreement->version }}
+                                        {{ __('Required') }} · {{ __('Version :version', ['version' => $agreement->version]) }}
                                     </p>
                                 </div>
 
@@ -58,7 +58,7 @@
                                     type="button"
                                     wire:click="openAgreementModal({{ $agreement->agreementVersionId }})"
                                 >
-                                    Read {{ $agreement->title }}
+                                    {{ __('Read :title', ['title' => $agreement->title]) }}
                                 </button>
                             </div>
 
@@ -72,9 +72,9 @@
                                     @disabled(! $hasViewedAgreement)
                                 >
                                 <span>
-                                    I accept {{ $agreement->title }} version {{ $agreement->version }}.
+                                    {{ __('I accept :title version :version.', ['title' => $agreement->title, 'version' => $agreement->version]) }}
                                     <span class="mt-1 block text-xs text-laac-dim">
-                                        You must open and review this agreement before accepting it.
+                                        {{ __('You must open and review this agreement before accepting it.') }}
                                     </span>
                                 </span>
                             </label>
@@ -87,10 +87,10 @@
                 <section class="space-y-3">
                     <div>
                         <h2 class="text-sm font-semibold uppercase tracking-wide text-laac-muted">
-                            Optional agreements
+                            {{ __('Optional agreements') }}
                         </h2>
                         <p class="mt-1 text-sm text-laac-dim">
-                            Optional agreements can be accepted now, but they do not block account access.
+                            {{ __('Optional agreements can be accepted now, but they do not block account access.') }}
                         </p>
                     </div>
 
@@ -100,7 +100,7 @@
                                 <div>
                                     <h3 class="font-semibold text-laac-text">{{ $agreement->title }}</h3>
                                     <p class="mt-1 text-xs uppercase tracking-wide text-laac-dim">
-                                        Optional · Version {{ $agreement->version }}
+                                        {{ __('Optional') }} · {{ __('Version :version', ['version' => $agreement->version]) }}
                                     </p>
                                 </div>
 
@@ -110,7 +110,7 @@
                                     type="button"
                                     wire:click="openAgreementModal({{ $agreement->agreementVersionId }})"
                                 >
-                                    Read {{ $agreement->title }}
+                                    {{ __('Read :title', ['title' => $agreement->title]) }}
                                 </button>
                             </div>
 
@@ -122,7 +122,7 @@
                                     value="{{ $agreement->agreementVersionId }}"
                                     wire:model="acceptedAgreementIds"
                                 >
-                                <span>I accept {{ $agreement->title }} version {{ $agreement->version }}.</span>
+                                <span>{{ __('I accept :title version :version.', ['title' => $agreement->title, 'version' => $agreement->version]) }}</span>
                             </label>
                         </article>
                     @endforeach
@@ -134,7 +134,7 @@
                     class="laac-link text-sm font-medium"
                     href="{{ public_route('account.dashboard') }}"
                 >
-                    Back
+                    {{ __('Back') }}
                 </a>
 
                 <button
@@ -143,7 +143,7 @@
                     wire:loading.attr="disabled"
                     wire:target="accept"
                 >
-                    Accept Agreements
+                    {{ __('Accept Agreements') }}
                 </button>
             </div>
         </form>

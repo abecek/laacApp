@@ -8,7 +8,10 @@
                     {{ $agreement->title }}
                 </h2>
                 <p class="mt-1 text-xs uppercase tracking-wide text-laac-dim">
-                    {{ $showRequirement ? ucfirst($agreement->requirement).' · ' : '' }}Version {{ $agreement->version }}
+                    @if ($showRequirement)
+                        {{ __(ucfirst($agreement->requirement)) }} ·
+                    @endif
+                    {{ __('Version :version', ['version' => $agreement->version]) }}
                 </p>
             </div>
 
@@ -21,7 +24,7 @@
             @include(public_theme_view('partials.content.body'), [
                 'body' => $agreement->body,
                 'bodyFormat' => $agreement->bodyFormat,
-                'emptyMessage' => 'Agreement content is empty.',
+                'emptyMessage' => __('Agreement content is empty.'),
             ])
         </div>
     </div>

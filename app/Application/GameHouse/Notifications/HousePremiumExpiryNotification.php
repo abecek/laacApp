@@ -60,6 +60,6 @@ final class HousePremiumExpiryNotification extends Notification implements Shoul
             default => __('Premium has expired. Renew it before :date UTC to keep this house.', ['date' => $date]),
         });
 
-        return $mail->action(__('View house'), public_route('houses.show', ['houseId' => $this->houseId]));
+        return $mail->action(__('View house'), public_canonical_route('houses.show', ['houseId' => $this->houseId]));
     }
 }

@@ -8,14 +8,29 @@ return [
             'themes.public.active', 'Public theme', 'Select the installed theme used by the public portal.',
             'main', 'type' => 'theme',
         ],
+        'PORTAL_CONTENT_APPEARANCE_THEME_PREVIEW_URLS_ENABLED' => [
+            'themes.public.preview_enabled', 'Theme preview URLs',
+            'Allow visitors to open a theme by adding its name to a public page URL. The public theme still applies to links without a theme prefix.',
+            false, 'type' => 'boolean',
+        ],
+        'PORTAL_CONTENT_APPEARANCE_HEADER_TITLE' => [
+            'themes.public.header_title', 'Header title',
+            'Set the public header title. Leave it blank to use VITE_APP_NAME or APP_NAME.',
+            null,
+        ],
+        'PORTAL_CONTENT_APPEARANCE_SHOW_HEADER_TITLE' => [
+            'themes.public.show_header_title', 'Show header title',
+            'Show the portal name in the header.',
+            true, 'type' => 'boolean',
+        ],
         'PORTAL_CONTENT_APPEARANCE_MAIN_LOGO' => [
-            'themes.public.banners.main', 'Main logo',
-            'Choose a wide image for the Main header. Clear the selection to restore the bundled banner.',
+            'themes.public.banner', 'Header banner',
+            'Choose a wide image for all public themes. Clear the selection to use each theme’s default banner.',
             null, 'type' => 'media_asset', 'permission' => 'content.media.view',
         ],
-        'PORTAL_CONTENT_APPEARANCE_HARBOR_LOGO' => [
-            'themes.public.banners.harbor', 'Harbor logo',
-            'Choose a wide image for the Harbor header. Clear the selection to restore the bundled banner.',
+        'PORTAL_CONTENT_APPEARANCE_PAGE_BACKGROUND' => [
+            'themes.public.page_background', 'Page background',
+            'Choose a background image for all public themes. Clear the selection to use each theme’s default background.',
             null, 'type' => 'media_asset', 'permission' => 'content.media.view',
         ],
     ]],

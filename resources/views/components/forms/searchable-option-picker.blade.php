@@ -7,7 +7,7 @@
     'selectAction',
     'focusAction' => null,
     'blurAction' => null,
-    'placeholder' => 'Search...',
+    'placeholder' => __('Search...'),
     'errorName' => null,
 ])
 
@@ -58,7 +58,7 @@
                 <span class="text-xs text-laac-dim">{{ $optionValue }}</span>
             </button>
         @empty
-            <span class="block px-3 py-2 text-laac-muted">No options found.</span>
+            <span class="block px-3 py-2 text-laac-muted">{{ __('No options found.') }}</span>
         @endforelse
     </div>
 

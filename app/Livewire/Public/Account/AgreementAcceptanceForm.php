@@ -90,7 +90,7 @@ final class AgreementAcceptanceForm extends Component
         $this->acceptedAgreementIds = [];
         $this->openAgreementId = null;
 
-        session()->flash('status', 'Required agreements accepted.');
+        session()->flash('status', __('Required agreements accepted.'));
 
         $this->redirectRoute('account.dashboard', navigate: false);
     }

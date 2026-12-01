@@ -44,7 +44,7 @@ class RecoveryKeyEmailChangeForm extends Component
         $this->errorMessage = null;
 
         if ($this->newEmail !== $this->newEmailConfirmation) {
-            $this->addError('newEmailConfirmation', 'The new email confirmation does not match.');
+            $this->addError('newEmailConfirmation', __('The new email confirmation does not match.'));
 
             return;
         }
@@ -58,7 +58,9 @@ class RecoveryKeyEmailChangeForm extends Component
                 request()->userAgent(),
             );
         } catch (PublicAuthRateLimitExceededException $exception) {
-            $this->errorMessage = 'Too many attempts. Please try again in '.$exception->availableInSeconds.' seconds.';
+            $this->errorMessage = __('Too many attempts. Please try again in :seconds seconds.', [
+                'seconds' => $exception->availableInSeconds,
+            ]);
 
             return;
         } catch (ValidationException $exception) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Theme;
 
+use App\Application\Theme\PublicThemePreview;
 use App\Domain\Theme\Contracts\ThemeViewResolverInterface;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\View\Factory as ViewFactory;
@@ -17,6 +18,7 @@ final readonly class BladeThemeViewResolver implements ThemeViewResolverInterfac
     public function __construct(
         private ConfigRepository $config,
         private ViewFactory $viewFactory,
+        private PublicThemePreview $preview,
     ) {}
 
     public function activeTheme(): string
@@ -91,7 +93,7 @@ final readonly class BladeThemeViewResolver implements ThemeViewResolverInterfac
      */
     private function resolvedThemeName(?string $themeName): string
     {
-        $configuredThemeName = $themeName ?: $this->config->get('themes.public.active', self::DEFAULT_THEME);
+        $configuredThemeName = $themeName ?: ($this->preview->theme() ?? $this->config->get('themes.public.active', self::DEFAULT_THEME));
 
         $name = $this->validatedViewSegment((string) $configuredThemeName, 'theme name');
 

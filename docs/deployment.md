@@ -85,6 +85,25 @@ php artisan route:cache
 php artisan view:cache
 ```
 
+### Release versions
+
+The dashboard and public footers show the installed LAAC version. A commit tagged `v1.0.0` shows that
+release version. Before the first tag, development builds use `v1.0.0-dev` as their base. Later
+development builds use the next patch after the nearest release tag on the first-parent history.
+
+On `main` and `develop`, full checkouts add the first-parent commit count to the development
+version. The count starts after the nearest release tag or at the first commit before the first
+release. Other branches, detached builds and shallow checkouts use the abbreviated commit ID
+without a build number. For example, `v1.0.0-dev.42+g0123456789` is a numbered
+development build. Create and push a SemVer tag when releasing.
+
+Composer generates the version metadata during autoload generation. Build from a full clone with
+release tags and carry `bootstrap/cache/laac-version` into the deployed package when shipping without
+Git. Run `composer laac:version` after updating a checkout if the deployment skipped Composer
+scripts. Local requests can read the checkout directly so a new commit shows up without a build.
+
+### Laravel configuration
+
 Provision `SETTINGS_ENCRYPTION_KEY` before rebuilding Laravel configuration. For a new environment,
 generate it with `php artisan settings:key:generate` and store it in `.env`. Restore the original key
 alongside the database if it contains encrypted settings. See [Application settings](settings.md).

@@ -90,16 +90,9 @@ class PublicAccountFieldRules
      *
      * @return array<string, string>
      */
-    public function countryOptions(): array
+    public function countryOptions(?string $locale = null): array
     {
-        $configuredCountries = config('countries', []);
-
-        if (! is_array($configuredCountries)) {
-            return [];
-        }
-
-        /** @var array<string, string> $configuredCountries */
-        return $configuredCountries;
+        return $this->phoneCatalog->countryOptions($locale);
     }
 
     /**
@@ -118,9 +111,9 @@ class PublicAccountFieldRules
     /**
      * @return array<string, string>
      */
-    public function phoneCountryCodeOptions(): array
+    public function phoneCountryCodeOptions(?string $locale = null): array
     {
-        return $this->phoneCatalog->prefixOptions();
+        return $this->phoneCatalog->prefixOptions($locale);
     }
 
     /**

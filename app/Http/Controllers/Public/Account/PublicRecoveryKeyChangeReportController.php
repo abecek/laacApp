@@ -140,7 +140,7 @@ final class PublicRecoveryKeyChangeReportController extends PublicThemeControlle
         }
 
         throw ValidationException::withMessages([
-            'recoveryKey' => 'This recovery key change request does not belong to your account.',
+            'recoveryKey' => __('This recovery key change request does not belong to your account.'),
         ]);
     }
 

@@ -92,7 +92,7 @@ final readonly class RequestPublicUserRecoveryKeyChange
     {
         if ($user->getRawOriginal('recovery_key_hash') === null) {
             throw ValidationException::withMessages([
-                'recoveryKey' => 'Generate your first recovery key before requesting a change.',
+                'recoveryKey' => __('Generate your first recovery key before requesting a change.'),
             ]);
         }
 
@@ -100,13 +100,13 @@ final readonly class RequestPublicUserRecoveryKeyChange
 
         if ($changeMode === 'disabled') {
             throw ValidationException::withMessages([
-                'recoveryKey' => 'Recovery key changes are currently disabled.',
+                'recoveryKey' => __('Recovery key changes are currently disabled.'),
             ]);
         }
 
         if ($changeMode === 'shop') {
             throw ValidationException::withMessages([
-                'recoveryKey' => 'Recovery key changes will be available through the item shop.',
+                'recoveryKey' => __('Recovery key changes will be available through the item shop.'),
             ]);
         }
 
@@ -114,7 +114,7 @@ final readonly class RequestPublicUserRecoveryKeyChange
 
         if ($availableAt !== null && $availableAt->isFuture()) {
             throw ValidationException::withMessages([
-                'recoveryKey' => 'You can request a recovery key change after '.$availableAt->format('Y-m-d H:i:s T').'.',
+                'recoveryKey' => __('You can request a recovery key change after :date.', ['date' => $availableAt->format('Y-m-d H:i:s T')]),
             ]);
         }
 
@@ -124,7 +124,7 @@ final readonly class RequestPublicUserRecoveryKeyChange
 
         if ($hasPendingChange) {
             throw ValidationException::withMessages([
-                'recoveryKey' => 'A recovery key change is already pending.',
+                'recoveryKey' => __('A recovery key change is already pending.'),
             ]);
         }
     }

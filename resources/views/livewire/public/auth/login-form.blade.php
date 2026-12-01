@@ -11,13 +11,13 @@
 <div>
     @if ($statusMessage !== null)
         <div class="mb-4 laac-feedback laac-state-success p-4 text-sm">
-            {{ $statusMessage }}
+            {{ __($statusMessage) }}
         </div>
     @endif
 
     @if ($errorMessage !== null)
         <div class="mb-4 laac-feedback laac-state-danger p-4 text-sm">
-            <p>{{ $errorMessage }}</p>
+            <p>{{ __($errorMessage) }}</p>
 
             @if ($needsActivation)
                 <p class="mt-2">
@@ -25,14 +25,14 @@
                         class="text-laac-danger-heading underline hover:text-laac-danger-heading"
                         href="{{ public_route('verification.resend.show') }}"
                     >
-                        Request a new activation link.
+                        {{ __('Request a new activation link.') }}
                     </a>
                 </p>
             @endif
 
             @if ($needsAgreements)
                 <p class="mt-2">
-                    Review the updated agreements in the modal window to continue.
+                    {{ __('Review the updated agreements in the modal window to continue.') }}
                 </p>
             @endif
         </div>
@@ -85,7 +85,7 @@
     @else
     <form class="mt-6 space-y-5" wire:submit="login">
         <label class="block text-sm">
-            <span class="laac-field-label">{{ $identifierLabel }}</span>
+            <span class="laac-field-label">{{ __($identifierLabel) }}</span>
             <input
                 class="laac-field mt-2 w-full"
                 type="text"
@@ -99,7 +99,7 @@
         </label>
 
         <label class="block text-sm">
-            <span class="laac-field-label">Password</span>
+            <span class="laac-field-label">{{ __('Password') }}</span>
             <input
                 class="laac-field mt-2 w-full"
                 type="password"
@@ -113,19 +113,19 @@
         </label>
 
         <p class="text-sm text-laac-muted">
-            Forgot your password?
+            {{ __('Forgot your password?') }}
             <a class="laac-link underline" href="{{ public_route('password.request') }}">
-                Reset it here.
+                {{ __('Reset it here.') }}
             </a>
         </p>
 
         <p class="text-sm text-laac-muted">
-            Lost access to your email?
+            {{ __('Lost access to your email?') }}
             <a
                 class="laac-link underline"
                 href="{{ public_route('recovery-key.email-change.show') }}"
             >
-                Use recovery key to change it.
+                {{ __('Use recovery key to change it.') }}
             </a>
         </p>
 
@@ -138,11 +138,11 @@
                 wire:loading.attr="disabled"
                 wire:target="login"
             >
-                Login
+                {{ __('Login') }}
             </button>
 
             <span class="text-sm text-laac-muted" wire:loading wire:target="login">
-                Checking credentials...
+                {{ __('Checking credentials...') }}
             </span>
         </div>
     </form>
@@ -159,10 +159,10 @@
                 <div class="laac-dialog-document-header">
                     <div>
                         <h2 id="login-agreement-title" class="laac-dialog-title">
-                            Updated Required Agreements
+                            {{ __('Updated Required Agreements') }}
                         </h2>
                         <p class="mt-1 text-sm text-laac-muted">
-                            You must accept the latest required agreements before logging in.
+                            {{ __('You must accept the latest required agreements before logging in.') }}
                         </p>
                     </div>
 
@@ -171,7 +171,7 @@
                         type="button"
                         wire:click="closeAgreementModal"
                     >
-                        Close
+                        {{ __('Close') }}
                     </button>
                 </div>
 
@@ -185,7 +185,7 @@
 
                         @if ($missingRequiredAgreements === [])
                             <div class="laac-feedback laac-state-danger p-4 text-sm">
-                                This agreement flow has expired. Please log in again.
+                                {{ __('This agreement flow has expired. Please log in again.') }}
                             </div>
                         @endif
 
@@ -194,7 +194,7 @@
                                 <div>
                                     <h3 class="font-semibold text-laac-text">{{ $agreement->title }}</h3>
                                     <p class="mt-1 text-xs uppercase tracking-wide text-laac-dim">
-                                        Required · Version {{ $agreement->version }}
+                                        {{ __('Required') }} · {{ __('Version :version', ['version' => $agreement->version]) }}
                                     </p>
                                 </div>
 
@@ -215,7 +215,7 @@
                                         wire:model="acceptedAgreementIds"
                                     >
                                     <span>
-                                        I accept {{ $agreement->title }} version {{ $agreement->version }}.
+                                        {{ __('I accept :title version :version.', ['title' => $agreement->title, 'version' => $agreement->version]) }}
                                     </span>
                                 </label>
                             </article>
@@ -228,7 +228,7 @@
                             type="button"
                             wire:click="closeAgreementModal"
                         >
-                            Back
+                            {{ __('Back') }}
                         </button>
 
                         <button
@@ -237,7 +237,7 @@
                             wire:loading.attr="disabled"
                             wire:target="acceptAgreements"
                         >
-                            Accept Agreements
+                            {{ __('Accept Agreements') }}
                         </button>
                     </div>
                 </form>

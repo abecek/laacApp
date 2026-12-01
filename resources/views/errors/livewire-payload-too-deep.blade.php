@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ config('public-localization.definitions.'.app()->getLocale().'.html_language', str_replace('_', '-', app()->getLocale())) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Content is nested too deeply</title>
+    <title>{{ __('Content is nested too deeply') }}</title>
     <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         document.documentElement.classList.toggle(
             'dark',
@@ -73,9 +73,9 @@
 </head>
 <body>
 <main>
-    <h1>Content is nested too deeply</h1>
-    <p>Simplify nested lists or quotes, then try again. Your saved content was not changed.</p>
-    <button id="close-livewire-error" type="button">Close</button>
+    <h1>{{ __('Content is nested too deeply') }}</h1>
+    <p>{{ __('Simplify nested lists or quotes, then try again. Your saved content was not changed.') }}</p>
+    <button id="close-livewire-error" type="button">{{ __('Close') }}</button>
 </main>
 <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
     document.getElementById('close-livewire-error')?.addEventListener('click', () => {

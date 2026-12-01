@@ -34,6 +34,7 @@ final class PublicNewsShowController extends PublicThemeController
                     'news.show',
                     ['slug' => $post->slug],
                     $post->localization->requestedLocale,
+                    withPreview: true,
                 ),
                 301,
             );

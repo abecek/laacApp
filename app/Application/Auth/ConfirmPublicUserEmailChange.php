@@ -172,7 +172,7 @@ final readonly class ConfirmPublicUserEmailChange
     {
         if (strcasecmp((string) $user->email, $changeRequest->old_email) !== 0) {
             throw ValidationException::withMessages([
-                'email' => 'The account email changed after this request was created.',
+                'email' => __('The account email changed after this request was created.'),
             ]);
         }
     }
@@ -185,7 +185,7 @@ final readonly class ConfirmPublicUserEmailChange
             ->exists()
         ) {
             throw ValidationException::withMessages([
-                'email' => 'The requested email address is no longer available.',
+                'email' => __('The requested email address is no longer available.'),
             ]);
         }
     }

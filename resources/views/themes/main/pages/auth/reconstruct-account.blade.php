@@ -8,23 +8,23 @@
 
 <section class="space-y-6">
     @include(public_theme_view('partials.content.section-header'), [
-        'eyebrow' => 'Account Access',
-        'title' => 'Recover Game Account',
-        'description' => 'Set a new password to take over your existing game account.',
+        'eyebrow' => __('Account Access'),
+        'title' => __('Recover Game Account'),
+        'description' => __('Set a new password to take over your existing game account.'),
     ])
 
     @if (($isReconstructed ?? false) === true)
         <div class="laac-feedback laac-state-success p-4 text-sm">
-            Your account is ready. Use your account name and the new password to log in here and in the game.
+            {{ __('Your account is ready. Use your account name and the new password to log in here and in the game.') }}
         </div>
     @elseif ($errorMessage !== null)
         <div class="laac-feedback laac-state-danger p-4 text-sm">
-            {{ $errorMessage }}
+            {{ __($errorMessage) }}
         </div>
     @else
         <div class="laac-panel laac-panel--inset text-sm text-laac-strong">
-            Recovering game account <span class="font-semibold text-laac-accent-text">{{ $accountName }}</span>.
-            The new password applies to this website and to the game.
+            {{ __('Recovering game account') }} <span class="font-semibold text-laac-accent-text">{{ $accountName }}</span>.
+            {{ __('The new password applies to this website and to the game.') }}
         </div>
 
         <form
@@ -36,7 +36,7 @@
 
             <div class="grid gap-4 md:grid-cols-2">
                 <label class="block text-sm">
-                    <span class="laac-field-label">New Password</span>
+                    <span class="laac-field-label">{{ __('New Password') }}</span>
                     <input
                         class="laac-field mt-2 w-full"
                         type="password"
@@ -49,7 +49,7 @@
                 </label>
 
                 <label class="block text-sm">
-                    <span class="laac-field-label">Repeat New Password</span>
+                    <span class="laac-field-label">{{ __('Repeat New Password') }}</span>
                     <input
                         class="laac-field mt-2 w-full"
                         type="password"
@@ -63,7 +63,7 @@
                 class="laac-button"
                 type="submit"
             >
-                Recover Account
+                {{ __('Recover Account') }}
             </button>
         </form>
     @endif

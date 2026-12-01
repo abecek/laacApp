@@ -24,7 +24,7 @@ final readonly class EnsurePublicTwoFactorEnrolled
         $user = auth('web')->user();
 
         if ($user instanceof User && $user->status === PublicUserStatus::Banned
-            && $request->routeIs('account.dashboard', 'localized.account.dashboard')) {
+            && public_request_is($request, 'account.dashboard')) {
             return $next($request);
         }
 
@@ -35,7 +35,7 @@ final readonly class EnsurePublicTwoFactorEnrolled
             return $next($request);
         }
 
-        if ($request->routeIs('account.two-factor.setup', 'localized.account.two-factor.setup')) {
+        if (public_request_is($request, 'account.two-factor.setup')) {
             return $next($request);
         }
 

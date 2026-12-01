@@ -229,6 +229,16 @@ class PublicLoginPageTest extends TestCase
             ->assertSee('Version 2.0')
             ->assertSee('Updated required rules.');
 
+        app()->setLocale('pl');
+        Livewire::test(LoginForm::class)
+            ->set('identifier', 'outdated-agreement-login@example.com')
+            ->set('password', 'CorrectHorseBatteryStaple123!')
+            ->call('login')
+            ->assertSee('Zaktualizowane wymagane zgody')
+            ->assertSee('Wersja 2.0')
+            ->assertSee('Zaakceptuj zgody');
+        app()->setLocale('en');
+
         $this->assertGuest();
         $this->assertDatabaseMissing('users_login_events', [
             'user_id' => $user->getKey(),

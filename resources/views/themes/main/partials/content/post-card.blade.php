@@ -1,7 +1,6 @@
 @php
     /** @var \App\Application\Content\Data\PublicPostData $post */
     /** @var string $url */
-    /** @var string $fallbackExcerpt */
 @endphp
 
 <article class="rounded border border-laac-border p-4 transition hover:border-laac-border-strong">
@@ -15,7 +14,7 @@
         @include(public_theme_view('partials.content.meta'), ['post' => $post, 'attributes' => new Illuminate\View\ComponentAttributeBag(['class' => 'sm:justify-end'])])
     </div>
 
-    <p class="mt-3 text-sm leading-6 text-laac-muted">
-        {{ $post->excerpt ?: $fallbackExcerpt }}
-    </p>
+    @if (filled($post->excerpt))
+        <p class="mt-3 text-sm leading-6 text-laac-muted">{{ $post->excerpt }}</p>
+    @endif
 </article>

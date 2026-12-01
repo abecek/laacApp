@@ -1,8 +1,6 @@
 <article>
     @include(public_theme_view('partials.content.section-header'), [
-        'eyebrow' => 'Changelog',
-        'title' => 'Server Changelog',
-        'description' => 'Published changelog entries from the public content service.',
+        'title' => __('Changelog'),
     ])
 
     <livewire:public.content.changelog-index-list />

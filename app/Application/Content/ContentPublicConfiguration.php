@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Application\Content;
 
+use App\Application\Localization\PublicLocaleRegistry;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 
 final readonly class ContentPublicConfiguration
 {
+    public const string CHANGELOG_SETTING = 'PORTAL_CONTENT_HOMEPAGE_LISTS_CHANGELOG_ENABLED';
+
     private const int MIN_PUBLIC_POSTS = 1;
 
     private const int MAX_PUBLIC_POSTS = 25;
@@ -18,6 +21,7 @@ final readonly class ContentPublicConfiguration
 
     public function __construct(
         private ConfigRepository $config,
+        private PublicLocaleRegistry $locales,
     ) {}
 
     /**
@@ -52,6 +56,27 @@ final readonly class ContentPublicConfiguration
     public function newsPerPage(): int
     {
         return $this->normalizedInteger('content.public.news_per_page', 10, self::MIN_PUBLIC_POSTS, self::MAX_PUBLIC_POSTS);
+    }
+
+    public function isChangelogEnabled(): bool
+    {
+        return (bool) $this->config->get('content.public.changelog_enabled', true);
+    }
+
+    /** Recognize the archive and entry routes in both route groups. */
+    public function isChangelogRoute(?string $routeName): bool
+    {
+        return in_array($routeName, ['changelog.index', 'changelog.show', 'localized.changelog.index',
+            'localized.changelog.show'], true);
+    }
+
+    /** Recognize Changelog destinations stored as local paths, including localized URLs. */
+    public function isChangelogPath(string $path): bool
+    {
+        $segments = explode('/', trim(rawurldecode($path), '/'), 3);
+
+        return $segments[0] === 'changelog'
+            || (($segments[1] ?? null) === 'changelog' && $this->locales->supports($segments[0]));
     }
 
     /**

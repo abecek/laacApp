@@ -54,7 +54,7 @@ final readonly class CmsPageEditor
         if ($savedPage->system_key === 'downloads'
             || ($previousSlugs !== null
                 && $previousSlugs !== $savedPage->translations->pluck('slug', 'locale')->sortKeys()->all())) {
-            $this->refreshSitemap();
+            app(GenerateSitemap::class)->refreshPublished();
         }
 
         return $savedPage;
@@ -70,18 +70,5 @@ final readonly class CmsPageEditor
     {
         $this->entries->restore($actor, $page);
         $this->navigationCache->clear();
-    }
-
-    /** Refresh an existing sitemap after changes to CMS page URLs. */
-    private function refreshSitemap(): void
-    {
-        $configuration = app(SitemapConfiguration::class);
-        if ($configuration->enabled() && is_file($configuration->outputPath())) {
-            try {
-                app(GenerateSitemap::class)->generate();
-            } catch (Throwable $exception) {
-                report($exception);
-            }
-        }
     }
 }

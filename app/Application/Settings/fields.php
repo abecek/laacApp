@@ -22,9 +22,15 @@ return [
             'content.public.news_per_page', 'News per page', 'Number of entries on each page of the public news archive.',
             10, 'type' => 'integer', 'minimum' => 1, 'maximum' => 25,
         ],
+        'PORTAL_CONTENT_HOMEPAGE_LISTS_CHANGELOG_ENABLED' => [
+            'content.public.changelog_enabled', 'Public Changelog',
+            'Show the Changelog archive and published entries on the public portal.',
+            true, 'type' => 'boolean',
+        ],
         'PORTAL_CONTENT_HOMEPAGE_LISTS_CHANGELOG_PER_PAGE' => [
             'content.public.changelog_per_page', 'Changelog entries per page', 'Number of entries on each public changelog page.',
             10, 'type' => 'integer', 'minimum' => 1, 'maximum' => 25,
+            'dependsOn' => 'PORTAL_CONTENT_HOMEPAGE_LISTS_CHANGELOG_ENABLED',
         ],
     ]],
     ['Portal & Content', 'Publishing and SEO', [

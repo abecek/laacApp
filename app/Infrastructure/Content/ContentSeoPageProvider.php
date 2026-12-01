@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Content;
 
 use App\Application\Content\ContentMetaDescription;
+use App\Application\Content\ContentPublicConfiguration;
 use App\Application\Content\Data\SeoPageData;
 use App\Application\Content\SeoPageProviderInterface;
 use App\Application\Localization\PublicLocaleRegistry;
@@ -22,6 +23,7 @@ final readonly class ContentSeoPageProvider implements SeoPageProviderInterface
         private PublicLocaleRegistry $locales,
         private PublicLocalizedUrlGenerator $urls,
         private ContentMetaDescription $descriptions,
+        private ContentPublicConfiguration $content,
     ) {}
 
     public function indexablePages(): iterable
@@ -29,7 +31,7 @@ final readonly class ContentSeoPageProvider implements SeoPageProviderInterface
         $entries = $this->contentEntry->newQuery()
             ->with('translations')
             ->effectivelyPublished()
-            ->whereIn('type', [ContentType::News->value, ContentType::Changelog->value, ContentType::Page->value])
+            ->whereIn('type', $this->indexableTypes())
             ->orderBy('id')
             ->get();
 
@@ -65,6 +67,17 @@ final readonly class ContentSeoPageProvider implements SeoPageProviderInterface
                 );
             }
         }
+    }
+
+    /** @return list<string> */
+    private function indexableTypes(): array
+    {
+        $types = [ContentType::News->value, ContentType::Page->value];
+        if ($this->content->isChangelogEnabled()) {
+            $types[] = ContentType::Changelog->value;
+        }
+
+        return $types;
     }
 
     private function routeName(ContentEntry $entry): string

@@ -32,6 +32,8 @@ final class ChangelogIndexList extends Component
      */
     public function render(): View
     {
+        abort_unless($this->contentConfig->isChangelogEnabled(), 404);
+
         return view('livewire.public.content.changelog-index-list', [
             'posts' => $this->listPublicPosts->publishedChangelog($this->contentConfig->changelogPerPage()),
         ]);

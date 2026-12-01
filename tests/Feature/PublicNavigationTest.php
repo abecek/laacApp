@@ -78,6 +78,37 @@ class PublicNavigationTest extends TestCase
         $this->assertSame(1.0, $xpath->evaluate('count(//*[@data-mobile-topbar-links]//a['.$target.'])'));
     }
 
+    public function test_public_menus_hide_and_restore_changelog_links_with_a_warm_cache(): void
+    {
+        config(['content.public.changelog_enabled' => true]);
+        $footer = NavigationMenu::query()->where('key', 'footer')->firstOrFail();
+        $localLink = url('/pl/changelog/release-notes');
+        $otherLink = 'https://other.example/changelog';
+        foreach ([$localLink => 'Local Release Notes', $otherLink => 'External Release Notes'] as $url => $label) {
+            $item = $footer->items()->create([
+                'key' => str($label)->slug()->toString(),
+                'link_type' => NavigationLinkType::ExternalUrl,
+                'external_url' => $url,
+                'audience' => NavigationAudience::Everyone,
+                'is_active' => true,
+            ]);
+            $item->translations()->create(['locale' => 'en', 'label' => $label]);
+        }
+
+        $target = 'href="'.url('/pl/changelog').'"';
+        $html = $this->get('/pl')->assertOk()->assertSee('href="'.$localLink.'"', false)->getContent();
+        $xpath = $this->mobileMenuXPath($html ?: '');
+        $this->assertSame(1.0, $xpath->evaluate('count(//aside//a[@'.$target.'])'));
+        $this->assertSame(1.0, $xpath->evaluate('count(//*[@id="public-mobile-navigation"]//a[@'.$target.'])'));
+
+        config(['content.public.changelog_enabled' => false]);
+        $this->get('/pl')->assertOk()->assertDontSee($target, false)
+            ->assertDontSee('href="'.$localLink.'"', false)->assertSee('href="'.$otherLink.'"', false);
+
+        config(['content.public.changelog_enabled' => true]);
+        $this->get('/pl')->assertOk()->assertSee($target, false)->assertSee('href="'.$localLink.'"', false);
+    }
+
     public function test_cached_downloads_menu_tracks_the_publication_boundary(): void
     {
         $menu = NavigationMenu::query()->where('key', 'topbar')->firstOrFail();

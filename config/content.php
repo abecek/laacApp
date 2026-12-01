@@ -10,6 +10,7 @@ return [
         'homepage_news_limit' => env('PORTAL_CONTENT_HOMEPAGE_LISTS_NEWS_COUNT', 5),
         'homepage_featured_preview_blocks' => env('PORTAL_CONTENT_HOMEPAGE_LISTS_FEATURED_PREVIEW_BLOCKS', 3),
         'news_per_page' => env('PORTAL_CONTENT_HOMEPAGE_LISTS_NEWS_PER_PAGE', 10),
+        'changelog_enabled' => env('PORTAL_CONTENT_HOMEPAGE_LISTS_CHANGELOG_ENABLED', true),
         'changelog_per_page' => env('PORTAL_CONTENT_HOMEPAGE_LISTS_CHANGELOG_PER_PAGE', 10),
     ],
 

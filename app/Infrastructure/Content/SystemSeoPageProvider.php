@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Content;
 
+use App\Application\Content\ContentPublicConfiguration;
 use App\Application\Content\Data\SeoPageData;
 use App\Application\Content\SeoPageProviderInterface;
 use App\Application\Localization\PublicLocaleRegistry;
@@ -23,6 +24,7 @@ final readonly class SystemSeoPageProvider implements SeoPageProviderInterface
         private PublicLocaleRegistry $locales,
         private PublicLocalizedUrlGenerator $urls,
         private UrlGenerator $baseUrls,
+        private ContentPublicConfiguration $content,
     ) {}
 
     public function indexablePages(): iterable
@@ -39,7 +41,12 @@ final readonly class SystemSeoPageProvider implements SeoPageProviderInterface
             ->orderBy('key')
             ->get();
 
+        $changelogEnabled = $this->content->isChangelogEnabled();
         foreach ($pages as $page) {
+            if (! $changelogEnabled && $this->isChangelogPage($page)) {
+                continue;
+            }
+
             $alternates = $this->alternates($page);
             $fallback = $page->translations->firstWhere('locale', $this->locales->fallback());
 
@@ -65,6 +72,13 @@ final readonly class SystemSeoPageProvider implements SeoPageProviderInterface
                 );
             }
         }
+    }
+
+    /** Changelog URLs can be registered as system routes or manual paths. */
+    private function isChangelogPage(SeoPage $page): bool
+    {
+        return $this->content->isChangelogRoute($page->route_name)
+            || $this->content->isChangelogPath((string) $page->path);
     }
 
     /** @return array<string, string> */

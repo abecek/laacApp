@@ -25,6 +25,7 @@ The main theme currently contains the shared public layout and pages for:
 
 Repeated content presentation and pagination are implemented as main-theme partials and pagination views. The layout
 keeps the header, sticky topbar, sidebars, central content region, and footer consistent across public routes.
+The shared header displays the portal name. The homepage content starts with the latest published news.
 
 On desktop the shared main layout uses 15.3425rem and 16.245rem side columns; the central column takes the remaining
 space. Mobile keeps a single content column and the collapsible navigation.

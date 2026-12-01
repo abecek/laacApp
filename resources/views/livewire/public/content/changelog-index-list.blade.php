@@ -8,11 +8,10 @@
             @include(public_theme_view('partials.content.post-card'), [
                 'post' => $post,
                 'url' => public_route('changelog.show', $post->slug),
-                'fallbackExcerpt' => 'No excerpt has been prepared for this changelog entry yet.',
             ])
         @empty
             @include(public_theme_view('partials.content.empty-state'), [
-                'message' => 'No published changelog entries are available yet.',
+                'message' => __('No published changelog entries are available yet.'),
             ])
         @endforelse
     </div>

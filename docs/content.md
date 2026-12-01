@@ -9,7 +9,7 @@ and system-page SEO administration.
 Implemented public reads include:
 
 - latest News on the homepage;
-- paginated `/news` and `/changelog` archives;
+- paginated News and optional Changelog archives;
 - localized detail routes under the public locale prefix;
 - draft, scheduled, and published workflow filtering;
 - requested-locale lookup with base/fallback resolution;
@@ -17,6 +17,26 @@ Implemented public reads include:
 
 The default locale remains unprefixed. CMS-owned slugs are localized even though framework-owned route segments remain
 stable: for example, `/news/welcome-to-laac` may switch to `/pl/news/witamy-w-laac`.
+
+The homepage shows the latest published news. Readers can expand the featured article and browse older news with
+Livewire pagination. Archive cards display an excerpt when the editor provides one. The homepage, archive headings,
+controls, publication dates and empty states follow the active English, Polish or Brazilian Portuguese locale.
+Editorial translations follow the content fallback rules.
+
+### Public Changelog
+
+**System Settings → Portal & Content → Homepage and lists → Public Changelog** controls the archive and entry routes.
+The default is enabled. To supply a deployment value, set `PORTAL_CONTENT_HOMEPAGE_LISTS_CHANGELOG_ENABLED` in
+`.env`. A saved setting in System Settings takes precedence.
+
+When disabled, Changelog entries and archives return 404 in every public locale. Changelog links disappear from
+public menus, including on mobile, and the SEO catalog excludes Changelog URLs. Saving the visibility change refreshes
+an existing LAAC-managed sitemap. For a deployment-only change, run `php artisan seo:sitemap:generate` after applying
+configuration if LAAC owns the sitemap.
+
+Admins with the existing content permissions can still edit, schedule and privately preview Changelog entries. The
+private preview is signed and excluded from indexing. Re-enabling the module restores public access to effectively
+published entries and restores active Changelog navigation links.
 
 ## Data Model
 
@@ -432,7 +452,8 @@ file untouched. The renderer rejects URLs outside the configured `APP_URL` origi
 fails rather than publishing a document beyond the 50,000 URL or 50 MiB single-sitemap limits. `robots.txt` advertises
 the absolute sitemap URL while generation is enabled.
 
-Laravel Scheduler runs the command without overlapping. Generation is enabled by default and scheduled nightly:
+Scheduler and settings changes share a publication lock for the sitemap file. Generation is enabled by default and
+scheduled nightly:
 
 ```dotenv
 PORTAL_CONTENT_PUBLISHING_SEO_SITEMAP_ENABLED=true
@@ -464,7 +485,7 @@ Pagination remains controlled by:
 
 ```dotenv
 PORTAL_CONTENT_HOMEPAGE_LISTS_NEWS_COUNT=5
-PORTAL_CONTENT_HOMEPAGE_LISTS_FEATURED_PREVIEW_BLOCKS=3
+PORTAL_CONTENT_HOMEPAGE_LISTS_FEATURED_PREVIEW_BLOCKS=5
 PORTAL_CONTENT_HOMEPAGE_LISTS_NEWS_PER_PAGE=10
 PORTAL_CONTENT_HOMEPAGE_LISTS_CHANGELOG_PER_PAGE=10
 ```

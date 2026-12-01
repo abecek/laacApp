@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Application\Content\ContentPublicConfiguration;
 use App\Application\Localization\PublicLocaleCookie;
 use App\Application\Localization\PublicLocaleRegistry;
 use App\Application\Localization\PublicLocalizationViewData;
@@ -32,6 +33,7 @@ final readonly class SetPublicLocale
         private PublicLocalizedUrlGenerator $localizedUrls,
         private PublicLocalizationViewData $viewData,
         private LivewireManager $livewire,
+        private ContentPublicConfiguration $content,
     ) {}
 
     /**
@@ -73,6 +75,8 @@ final readonly class SetPublicLocale
         $activeLocale = $routeLocale ?? $this->locales->default();
 
         $this->application->setLocale($activeLocale);
+        abort_if($this->content->isChangelogRoute($route->getName()) && ! $this->content->isChangelogEnabled(), 404);
+
         if ($routeLocale !== null && $this->locales->isDefault($routeLocale)) {
             $this->localeCookie->queue($routeLocale);
 

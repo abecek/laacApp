@@ -9,6 +9,7 @@ use App\Domain\Content\ContentType;
 use App\Models\Content\ContentEntry;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class PublicContentPageTest extends TestCase
@@ -160,6 +161,44 @@ class PublicContentPageTest extends TestCase
 
         $response->assertOk();
         $response->assertSee(route('changelog.index'), false);
+    }
+
+    public function test_disabled_changelog_routes_return_404_before_locale_redirects(): void
+    {
+        $this->withoutVite();
+        config(['content.public.changelog_enabled' => false]);
+        $this->createPublicPost(ContentType::Changelog, 'Private changelog', 'private-changelog');
+        $this->createPublicPost(ContentType::News, 'Published news', 'published-news');
+
+        $this->withCookie('laac_locale', 'pl');
+        foreach (['', '/en', '/pl', '/br'] as $prefix) {
+            $this->get($prefix.'/changelog')->assertNotFound();
+            $this->get($prefix.'/changelog/private-changelog')->assertNotFound()->assertDontSee('Private changelog');
+        }
+
+        $this->withHeader('referer', url('/pl/changelog'))->get('/pl/news/published-news')
+            ->assertOk()->assertSee('href="'.url('/pl/news').'"', false)
+            ->assertDontSee('href="'.url('/pl/changelog').'"', false);
+    }
+
+    #[TestWith(['/pl', 'Najnowsze aktualności', 'Brak opublikowanych aktualności.'])]
+    #[TestWith(['/br', 'Últimas notícias', 'Nenhuma notícia publicada até o momento.'])]
+    public function test_home_and_archives_render_localized_empty_states(
+        string $prefix,
+        string $homepageHeading,
+        string $emptyNews,
+    ): void {
+        $this->withoutVite();
+        config(['content.public.changelog_enabled' => true]);
+        $emptyChangelog = $prefix === '/pl'
+            ? 'Brak opublikowanych wpisów na liście zmian.'
+            : 'Nenhuma alteração publicada até o momento.';
+
+        $this->get($prefix)->assertOk()->assertSee($homepageHeading)->assertSee($emptyNews);
+        $this->get($prefix.'/news')->assertOk()->assertSee($emptyNews)
+            ->assertDontSee('Published news entries from the public content service.');
+        $this->get($prefix.'/changelog')->assertOk()->assertSee($emptyChangelog)
+            ->assertDontSee('Published changelog entries from the public content service.');
     }
 
     public function test_cms_page_route_renders_only_published_page_content(): void

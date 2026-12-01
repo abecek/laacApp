@@ -1,7 +1,7 @@
 @php
     /** @var string|null $body */
     /** @var \App\Domain\Content\ContentBodyFormat $bodyFormat */
-    /** @var string $emptyMessage */
+    /** @var string|null $emptyMessage */
 @endphp
 
 @if ($body !== null && $body !== '')
@@ -12,6 +12,6 @@
     ])>
         {!! app(\App\Application\Content\ContentBodyRenderer::class)->render($body, $bodyFormat) !!}
     </div>
-@else
+@elseif (filled($emptyMessage ?? null))
     <p class="mt-6 text-sm leading-6 text-laac-dim">{{ $emptyMessage }}</p>
 @endif

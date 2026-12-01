@@ -14,15 +14,14 @@ use App\Models\Content\NavigationItem;
 use App\Models\Content\NavigationItemTranslation;
 use App\Models\Content\NavigationMenu;
 use App\Models\Content\NavigationSection;
-use Illuminate\Contracts\Cache\Repository;
 
 final readonly class PublicNavigationReader
 {
     public function __construct(
-        private Repository $cache,
-        private NavigationCache $keys,
+        private NavigationCache $cache,
         private PublicLocaleRegistry $locales,
         private PublicLocalizedUrlGenerator $urls,
+        private ContentPublicConfiguration $content,
     ) {}
 
     /** @return array<string, array{links: list<array<string,mixed>>, sections: list<array<string,mixed>>}> */
@@ -32,8 +31,9 @@ final readonly class PublicNavigationReader
         $downloadsVisible = app(DownloadsPage::class)->isVisible();
 
         return $this->cache->remember(
-            $this->keys->key($locale, $authenticated, $downloadsVisible),
-            300,
+            $locale,
+            $authenticated,
+            $downloadsVisible,
             fn (): array => $this->read($locale, $authenticated, $downloadsVisible),
         );
     }
@@ -132,6 +132,7 @@ final readonly class PublicNavigationReader
         return match ($item->route_name) {
             'downloads.index' => $downloadsVisible,
             'gallery.index' => (bool) config('gallery.enabled'),
+            'changelog.index' => $this->content->isChangelogEnabled(),
             'houses.index' => (bool) config('game-houses.enabled'),
             'guilds.index' => (bool) config('game-guilds.enabled'),
             'guilds.wars' => (bool) config('game-guilds.enabled') && (bool) config('game-guilds.wars_enabled'),
@@ -158,7 +159,7 @@ final readonly class PublicNavigationReader
             NavigationLinkType::ExternalUrl => $item->external_url,
             NavigationLinkType::CmsPage => $this->pageUrl($item, $locale),
         };
-        if (! is_string($url) || $url === '') {
+        if (! is_string($url) || $url === '' || $this->isHiddenChangelogLink($item, $url, $locale)) {
             return null;
         }
 
@@ -168,6 +169,25 @@ final readonly class PublicNavigationReader
             'external' => $item->link_type === NavigationLinkType::ExternalUrl,
             'new_tab' => $item->open_in_new_tab,
         ];
+    }
+
+    /** Hide manually configured links to local Changelog pages while public access is disabled. */
+    private function isHiddenChangelogLink(NavigationItem $item, string $url, string $locale): bool
+    {
+        if ($item->link_type !== NavigationLinkType::ExternalUrl || $this->content->isChangelogEnabled()) {
+            return false;
+        }
+
+        $path = parse_url($url, PHP_URL_PATH);
+        if (! is_string($path) || ! $this->content->isChangelogPath($path)) {
+            return false;
+        }
+
+        $portalUrl = $this->urls->forRoute('changelog.index', [], $locale);
+        $host = parse_url($url, PHP_URL_HOST);
+        $portalHost = parse_url($portalUrl, PHP_URL_HOST);
+
+        return is_string($host) && is_string($portalHost) && strcasecmp($host, $portalHost) === 0;
     }
 
     private function pageUrl(NavigationItem $item, string $locale): ?string

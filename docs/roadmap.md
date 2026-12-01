@@ -372,18 +372,12 @@ The panel shows one selected album below **Server** on desktop and below the mai
 The [theme system](theme-system.md) documents the Vite asset structure, the selection and fallback behavior, and how
 to build a child theme from the bundled Slate example. Slate inherits the public views and overrides the visual tokens.
 
-## Future UX TODO — Optional Changelog & Homepage Presentation
+### 10.8 — Optional Changelog & Public Content Polish (implemented)
 
-- Add a configurable Changelog feature switch. When disabled, hide its links in both configured navigation and
-  theme fallback menus, including mobile navigation; public listing/detail routes must return 404 in every locale,
-  not merely disappear from menus. Exclude disabled Changelog URLs from sitemap and public discovery.
-- Preserve stored entries so the feature can be re-enabled without data loss; decide how admin editing/preview
-  behaves independently of public availability.
-- Decide what replaces the current homepage Changelog placeholder: a real latest-entry summary, another component,
-  or removal. Define the disabled and enabled-but-empty states; do not leave a placeholder or broken links when
-  Changelog is disabled.
-
-This TODO has no milestone number or agreed delivery position yet.
+The [Public Changelog](content.md#public-changelog) setting controls localized archive and entry routes, menu
+links and sitemap inclusion. The editorial workflow and signed previews remain available while public access is
+disabled. The homepage shows News, and the shared header and public archives use reader-facing copy and localized
+interface text in English, Polish and Brazilian Portuguese.
 
 ## Future Infrastructure Research — Object Storage
 

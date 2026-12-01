@@ -5,7 +5,7 @@
 
 <article>
     @include(public_theme_view('partials.content.section-header'), [
-        'eyebrow' => 'Changelog',
+        'eyebrow' => __('Changelog'),
         'title' => $post->title,
         'description' => null,
     ])
@@ -19,7 +19,6 @@
     @include(public_theme_view('partials.content.body'), [
         'body' => $post->body,
         'bodyFormat' => $post->localization->bodyFormat,
-        'emptyMessage' => 'No body content has been prepared for this changelog entry yet.',
     ])
 
     @include(public_theme_view('partials.content.back-link'), ['url' => $backUrl])

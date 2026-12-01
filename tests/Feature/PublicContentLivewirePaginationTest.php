@@ -174,7 +174,7 @@ class PublicContentLivewirePaginationTest extends TestCase
 
     public function test_changelog_archive_pagination_updates_inside_livewire_component(): void
     {
-        config(['content.public.changelog_per_page' => 1]);
+        config(['content.public.changelog_per_page' => 1, 'content.public.changelog_enabled' => true]);
 
         $this->createPublishedPost(
             ContentType::Changelog,
@@ -189,12 +189,15 @@ class PublicContentLivewirePaginationTest extends TestCase
             2,
         );
 
-        Livewire::test(ChangelogIndexList::class)
+        $openArchive = Livewire::test(ChangelogIndexList::class)
             ->assertSee('Changelog Livewire Page One')
             ->assertDontSee('Changelog Livewire Page Two')
             ->call('nextPage')
             ->assertSee('Changelog Livewire Page Two')
             ->assertDontSee('Changelog Livewire Page One');
+
+        config(['content.public.changelog_enabled' => false]);
+        $openArchive->call('previousPage')->assertStatus(404);
     }
 
     /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Admin;
 
+use App\Application\Content\ContentPublicConfiguration;
+use App\Application\Content\GenerateSitemap;
 use App\Application\Settings\PrepareDeploymentEnvironment;
 use App\Application\Settings\SettingCipher;
 use App\Application\Settings\SettingsCsv;
@@ -14,12 +16,16 @@ use App\Application\Settings\SettingsSnapshot;
 use App\Application\Support\SupportConfiguration;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
+use App\Domain\Content\SeoPageSource;
 use App\Filament\Pages\ApplicationSettings;
 use App\Infrastructure\Settings\SettingsStore;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
+use App\Models\Content\ContentEntry;
+use App\Models\Content\SeoPage;
 use Database\Seeders\AdminRoleSeeder;
+use Database\Seeders\SeoPageSeeder;
 use Dotenv\Dotenv;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
@@ -32,6 +38,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Livewire\Livewire;
@@ -54,6 +61,58 @@ final class ApplicationSettingsTest extends TestCase
         $this->admin->roles()->attach(
             AdminRole::query()->where('key', AdminRoleKey::SuperAdmin->value)->valueOrFail('id'),
         );
+    }
+
+    public function test_changelog_visibility_saved_in_filament_refreshes_the_sitemap_and_keeps_private_preview(): void
+    {
+        $key = ContentPublicConfiguration::CHANGELOG_SETTING;
+        $directory = sys_get_temp_dir().'/laac-changelog-sitemap-'.bin2hex(random_bytes(8));
+        File::makeDirectory($directory, 0700);
+        $sitemapPath = $directory.'/sitemap.xml';
+
+        try {
+            config([
+                'content.sitemap.enabled' => true,
+                'content.sitemap.output_path' => $sitemapPath,
+                'settings.deployment.'.$key => false,
+            ]);
+            $this->seed(SeoPageSeeder::class);
+            $entry = ContentEntry::factory()->changelog()->published()->create(['slug' => 'release-notes']);
+            $page = SeoPage::query()->create([
+                'key' => 'public.manual-release-notes',
+                'source' => SeoPageSource::Manual,
+                'path' => '/changelog/manual-release-notes',
+                'is_active' => true,
+                'is_indexable' => true,
+            ]);
+            $page->translations()->create(['locale' => 'en', 'seo_title' => 'Manual release notes']);
+
+            app(GenerateSitemap::class)->generate();
+            $this->assertStringContainsString('/pl/changelog', File::get($sitemapPath));
+            $this->assertStringContainsString('/changelog/release-notes', File::get($sitemapPath));
+            $this->assertStringContainsString('/changelog/manual-release-notes', File::get($sitemapPath));
+
+            $this->actingAs($this->admin, 'admin');
+            Filament::setCurrentPanel(Filament::getPanel('admin'));
+            $settings = Livewire::test(ApplicationSettings::class)->assertSee('Public Changelog');
+            $settings->set('data.values.'.$key, false)->call('save')->assertNotified('Settings saved');
+
+            $this->get('/changelog/release-notes')->assertNotFound();
+            $this->assertStringNotContainsString('/changelog', File::get($sitemapPath));
+            $this->assertStringContainsString('/news', File::get($sitemapPath));
+
+            $preview = URL::temporarySignedRoute('admin.content.preview', now()->addMinutes(10), [
+                'entry' => $entry->getKey(), 'locale' => 'en',
+            ]);
+            $this->get($preview)->assertOk()->assertSee($entry->title)->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+            $settings->set('data.values.'.$key, true)->call('save')->assertNotified('Settings saved');
+            $this->get('/changelog/release-notes')->assertOk()->assertSee($entry->title);
+            $this->assertStringContainsString('/changelog/release-notes', File::get($sitemapPath));
+            $this->assertStringContainsString('/br/changelog', File::get($sitemapPath));
+        } finally {
+            File::deleteDirectory($directory);
+        }
     }
 
     public function test_environment_catalog_covers_the_example_assignments(): void

@@ -6,6 +6,8 @@ namespace App\Application\Settings;
 
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\Admin\RecordAdminUserActivity;
+use App\Application\Content\ContentPublicConfiguration;
+use App\Application\Content\GenerateSitemap;
 use App\Application\Content\NavigationCache;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminUserActivityType;
@@ -228,7 +230,13 @@ final readonly class SettingsEditor
         $this->activity->record($actor, AdminUserActivityType::SettingsChanged, context: [
             'changed_fields' => array_keys($changes), 'source' => $source,
         ]);
-        $this->store->connection()->afterCommit($this->navigation->clear(...));
+        $this->store->connection()->afterCommit(function () use ($changes): void {
+            $this->navigation->clear();
+            if (array_key_exists(ContentPublicConfiguration::CHANGELOG_SETTING, $changes)) {
+                $this->snapshot->clear();
+                app(GenerateSitemap::class)->refreshPublished();
+            }
+        });
     }
 
     private function requireEdit(AdminUser $actor): void

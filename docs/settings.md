@@ -155,7 +155,9 @@ to the legacy backend.
 
 **Refresh settings cache** uses `settings.refresh` and refreshes the effective
 settings and dependent public navigation. Settings saves apply the same refresh
-after committing a change.
+after committing a change. Saving **Public Changelog** also rebuilds an existing LAAC-managed sitemap after commit.
+See [Public Changelog](content.md#public-changelog) for visibility and editorial behavior.
+
 HTTP requests, queue jobs and fresh scheduler invocations resolve current
 settings. Existing frozen auction, war and rent terms retain their own values.
 Laravel deployment config:cache continues to compile configuration from files.

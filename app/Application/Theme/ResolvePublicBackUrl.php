@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Theme;
 
+use App\Application\Content\ContentPublicConfiguration;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
@@ -11,7 +12,10 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 final readonly class ResolvePublicBackUrl
 {
-    public function __construct(private Router $router) {}
+    public function __construct(
+        private Router $router,
+        private ContentPublicConfiguration $content,
+    ) {}
 
     /**
      * Resolve a local GET target without executing it; normal navigation rechecks authentication on arrival.
@@ -31,6 +35,10 @@ final readonly class ResolvePublicBackUrl
         try {
             $route = $this->router->getRoutes()->match($target);
         } catch (HttpException) {
+            return $fallback;
+        }
+
+        if ($this->content->isChangelogRoute($route->getName()) && ! $this->content->isChangelogEnabled()) {
             return $fallback;
         }
 

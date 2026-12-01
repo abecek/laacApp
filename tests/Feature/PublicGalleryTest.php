@@ -81,7 +81,7 @@ final class PublicGalleryTest extends TestCase
         config()->set(['gallery.enabled' => true, 'gallery.sidebar_enabled' => true]);
         $home = $this->get('/')->assertOk()->assertSee('Gallery shortcut')
             ->assertSeeInOrder([
-                '<main', 'Public portal content area', 'order-last min-w-0 lg:hidden', 'data-gallery-sidebar',
+                '<main', 'Latest News', 'order-last min-w-0 lg:hidden', 'data-gallery-sidebar',
                 'No albums are available yet.', 'Server Rules', 'data-gallery-sidebar',
             ], false)
             ->assertDontSee('data-gallery-slide', false)->getContent();

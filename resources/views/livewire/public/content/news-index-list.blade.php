@@ -8,11 +8,10 @@
             @include(public_theme_view('partials.content.post-card'), [
                 'post' => $post,
                 'url' => public_route('news.show', $post->slug),
-                'fallbackExcerpt' => 'No excerpt has been prepared for this news post yet.',
             ])
         @empty
             @include(public_theme_view('partials.content.empty-state'), [
-                'message' => 'No published news is available yet.',
+                'message' => __('No published news is available yet.'),
             ])
         @endforelse
     </div>

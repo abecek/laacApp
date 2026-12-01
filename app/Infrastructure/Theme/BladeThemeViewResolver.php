@@ -83,13 +83,19 @@ final readonly class BladeThemeViewResolver implements ThemeViewResolverInterfac
     }
 
     /**
-     * Choose the requested theme or configured public theme and normalize invalid empty values.
+     * Fall back to the base theme when the requested theme is no longer installed.
+     *
+     * @throws InvalidArgumentException If a configured theme name is not a valid view segment.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
      */
     private function resolvedThemeName(?string $themeName): string
     {
         $configuredThemeName = $themeName ?: $this->config->get('themes.public.active', self::DEFAULT_THEME);
 
-        return $this->validatedViewSegment((string) $configuredThemeName, 'theme name');
+        $name = $this->validatedViewSegment((string) $configuredThemeName, 'theme name');
+
+        return is_dir(resource_path('views/themes/'.$name)) ? $name : $this->fallbackThemeName();
     }
 
     /**

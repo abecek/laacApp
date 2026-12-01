@@ -2,35 +2,38 @@
 
 ## House catalog
 
-The Nekiro profile implements `houses.read.snapshot` through a replaceable `TfsHouseReaderInterface` adapter.
-It reads the native `houses` table and optional `towns` names, without XML, map access, Lua or the bank extension.
-Ownership IDs are character GUIDs for this profile; the application contract also permits guild ownership and an
-optional representative for future profiles. The reader imports acquisition/guild evidence when the native
-tables are installed. The transfer reader uses the confirmed command ID to refresh affected guild houses.
-House purchase and resale capabilities require the [native extension and Lua handler](../../../integrations/tfs/patches/house-auctions/README.md).
-See [Houses](../../../docs/houses.md) for mode and installation rules.
+The profile for TFS 1.5 downgrade by Nekiro (8.60) implements `houses.read.snapshot` through a replaceable
+`TfsHouseReaderInterface` adapter. It reads the native `houses` table and optional `towns` names, without XML,
+map access, Lua or the bank extension. Ownership IDs are character GUIDs for this profile; the application
+contract also permits guild ownership and an optional representative for future profiles. The reader imports
+acquisition/guild evidence when the native tables are installed. The transfer reader uses the confirmed command
+ID to refresh affected guild houses. House purchase and resale capabilities require the
+[native extension and Lua handler](../../../integrations/tfs/patches/house-auctions/README.md). See
+[Houses](../../../docs/houses.md) for mode and installation rules.
 
 ## Character deletion
 
-Nekiro implements `GameCharacterDeletionInterface`/`characters.delete` through a replaceable
-`TfsCharacterDeletionInterface` adapter in its profile factory. It owns `players.deletion` marker semantics and guarded
-source transactions, not the portal's retention/MFA/mail workflow. The existing nonzero marker blocks normal source
-logins but does not kick existing sessions. FKs, penalty issuers, guild/house ownership and online state must be verified
-before purge. See [Delayed Character Deletion](../../../docs/character-deletion.md) for grants, unsupported-source
-behavior, rollback/commit ambiguity and engine cooperation TODOs.
+The profile for TFS 1.5 downgrade by Nekiro (8.60) implements `GameCharacterDeletionInterface` /
+`characters.delete` through a replaceable `TfsCharacterDeletionInterface` adapter in its profile factory. It
+owns `players.deletion` marker semantics and guarded source transactions, not the portal's retention/MFA/mail
+workflow. The existing nonzero marker blocks normal source logins but does not kick existing sessions. FKs,
+penalty issuers, guild/house ownership and online state must be verified before purge. See
+[Delayed Character Deletion](../../../docs/character-deletion.md) for grants, unsupported-source behavior,
+rollback/commit ambiguity and engine cooperation TODOs.
 
 ## Character creation
 
-The Nekiro profile implements `GameCharacterCreatorInterface` and `characters.create`. It composes a replaceable
-`TfsCharacterCreatorInterface` with profile-owned safe starting fields, database/JSON templates and equipment graph
-handling. Custom profile factories may supply the `creator` argument rather than edit core code. Publish
-`--tag=tfs-character-creation` and configure private templates before enabling the app feature. No arbitrary source
-player IDs/SQL are accepted from public forms. See [Character creation](../../../docs/character-creation.md) for the
-JSON example, binary attributes, source grants, account snapshots, visibility defaults and unknown-commit recovery.
-The example JSON catalogs reference the application's local 64×64 starter previews in `public/images/starters`.
-JSON and database metadata support `img_src_by_sex` female/male overrides with a shared `img_src` fallback;
-changing the form's sex radio immediately selects the matching preview. The examples supply both variants.
-See that directory's README for generator links and third-party artwork attribution; previews do not set player looktypes.
+The profile for TFS 1.5 downgrade by Nekiro (8.60) implements `GameCharacterCreatorInterface` and
+`characters.create`. It composes a replaceable `TfsCharacterCreatorInterface` with profile-owned safe starting
+fields, database/JSON templates and equipment graph handling. Custom profile factories may supply the `creator`
+argument rather than edit core code. Publish `--tag=tfs-character-creation` and configure private templates
+before enabling the app feature. No arbitrary source player IDs/SQL are accepted from public forms. See
+[Character creation](../../../docs/character-creation.md) for the JSON example, binary attributes, source
+grants, account snapshots, visibility defaults and unknown-commit recovery. The example JSON catalogs reference
+the application's local 64×64 starter previews in `public/images/starters`. JSON and database metadata support
+`img_src_by_sex` female/male overrides with a shared `img_src` fallback; changing the form's sex radio
+immediately selects the matching preview. The examples supply both variants. See that directory's README for
+generator links and third-party artwork attribution; previews do not set player looktypes.
 
 Two JSON catalogs are publishable: the default Rook example and `character-templates.four-vocations.example.json`
 (standard unpromoted Knight/Paladin/Druid/Sorcerer, level 8). The alternate catalog is installed beside the default;
@@ -46,27 +49,29 @@ See [configuration diagnostics](../../../docs/character-creation.md#configuratio
 
 ## Account bans
 
-`GameBanSourceInterface::readAccountBanHistory()` reads bounded Nekiro `account_ban_history` rows and issuer names.
+`GameBanSourceInterface::readAccountBanHistory()` reads a bounded set of `account_ban_history` rows and issuer names.
 The source `expired_at` is the actual end/removal timestamp, not an original deadline. History joins active-ban sync
 as read-only import; the read connection needs `SELECT` on the history table. LAAC retains imported archives after
 source cleanup, deduplicates correlated local bans, and does not send historical notification emails.
 
-The Nekiro profile implements core `GameBanSourceInterface` and advertises `accounts.bans.manage`. Its
-`NekiroAccountBans` adapter independently reads `account_bans`, verifies account identity and staff boundaries,
-and supports transactional direct writes through the configured runtime connection when legacy `direct` mode is
-explicitly selected. SQL failures are translated to
-`GameBanSourceFailureException`: a failed confirmation must never be interpreted as proof of rollback. Tutors and senior
-tutors remain normal targets; protected account types/character groups are rejected. Other profiles must explicitly
-implement the contract and declare the capability. See [Game Account Bans](../../../docs/bans.md) for schema,
-moderator foreign keys, required grants, public flags, and edge cases.
+The profile for TFS 1.5 downgrade by Nekiro (8.60) implements `GameBanSourceInterface` and advertises
+`accounts.bans.manage`. Its `NekiroAccountBans` adapter independently reads `account_bans`, verifies account
+identity and staff boundaries, and supports transactional direct writes through the configured runtime
+connection when legacy `direct` mode is explicitly selected. SQL failures are translated to
+`GameBanSourceFailureException`: a failed confirmation must never be interpreted as proof of rollback. Tutors
+and senior tutors remain normal targets; protected account types/character groups are rejected. Other profiles
+must explicitly implement the contract and declare the capability. See
+[Game Account Bans](../../../docs/bans.md) for schema, moderator foreign keys, required grants, public flags,
+and edge cases.
 
 > [!IMPORTANT]
 > **Do not delete the TFS moderator character configured in `GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_ID`.**
-> In the verified Nekiro schema, `account_bans.banned_by` and `account_ban_history.banned_by` reference `players.id`
-> with `ON DELETE CASCADE`. Deleting that character also deletes the associated active bans **and ban history**,
-> potentially allowing banned accounts to log into the game again. Protect this character from manual deletion
-> and automated cleanup. Verify the foreign keys in the deployed database before changing or removing it;
-> changing the configured ID does not update existing bans that still reference the old character.
+> In the source schema for TFS 1.5 downgrade by Nekiro (8.60),
+> `account_bans.banned_by` and `account_ban_history.banned_by` reference `players.id` with `ON DELETE CASCADE`.
+> Deleting that character also deletes the associated active bans **and ban history**, potentially allowing
+> banned accounts to log into the game again. Protect this character from manual deletion and automated cleanup.
+> Verify the foreign keys in the deployed database before changing or removing it; changing the configured ID
+> does not update existing bans that still reference the old character.
 
 TODO: add IP-ban support as a separate integration from account bans: verify each profile's source schema and IP
 representation, then implement synchronization and dedicated admin impose/lift actions with audit and recovery.
@@ -104,16 +109,16 @@ Supported account profiles are:
 Profiles are explicit because similar TFS schemas can assign different meaning and defaults to the same columns. The
 driver refuses an unknown or `auto` profile instead of guessing before a write.
 
-Bulk character reads are currently verified only for `nekiro-1.5-8.6`. That profile declares
-`characters.read.bulk`; the other account profiles deliberately do not. The reader pages by `players.id`, selects only
-`id`, account identity, basic level/experience/vocation/sex fields, login/logout timestamps, visibility markers,
-and profile-mapped skill/progress columns,
-then returns LAAC-owned character DTOs. Zero timestamps become `null`, while any non-zero `deleted`, `deletion`, or
-`hide_char` value makes the source row non-visible. The Nekiro profile owns an explicit public `players.group_id`
-allowlist of `1`, `2`, and `3`; every other value is mapped as a privileged staff character. A distribution with
-different group semantics requires a separate explicit driver profile. Bulk reads also map the verified Nekiro skill
-columns and exact progress values through `TfsCharacterSkillProfileInterface`; online reads do not fetch skills.
-Equipment and delta synchronization are not part of this mapping. Online membership uses a separate snapshot capability.
+Bulk character reads are currently verified only for TFS 1.5 downgrade by Nekiro (8.60) (`nekiro-1.5-8.6`). That
+profile declares `characters.read.bulk`; the other account profiles deliberately do not. The reader pages by
+`players.id`, selects only `id`, account identity, basic level/experience/vocation/sex fields, login/logout
+timestamps, visibility markers, and profile-mapped skill/progress columns, then returns LAAC-owned character
+DTOs. Zero timestamps become `null`, while any non-zero `deleted`, `deletion`, or `hide_char` value makes the
+source row non-visible. The profile defines an explicit public `players.group_id` allowlist of `1`, `2`, and
+`3`; every other value is mapped as a privileged staff character. A distribution with different group semantics
+requires a separate explicit driver profile. Bulk reads also map the verified skill columns and exact progress
+values through `TfsCharacterSkillProfileInterface`; online reads do not fetch skills. Equipment and delta
+synchronization are not part of this mapping. Online membership uses a separate snapshot capability.
 
 `TfsHighscoreCatalog` provides standard TFS category definitions; profiles register only categories their readers
 support. `TfsProfileRegistry` allows trusted providers to register custom profile factories and categories without
@@ -122,38 +127,40 @@ editing the package. `NekiroTfsProfileFactory` supports composition with replace
 XML and aliases, not a new profile. See [Highscores](../../../docs/highscores.md) for complete operator and extension
 instructions, top-200 configuration, and initial bulk synchronization.
 
-The Nekiro profile also implements `online.read.snapshot`. `NekiroTfsOnlineSnapshotReader` captures one bounded
-`players_online`/`players` left join, then serves batches from that captured result. It never pages the live MEMORY
-table across multiple source queries. Every item shares an observation timestamp; source changes after capture belong
-to the next run. An orphan membership row or invalid character fails validation instead of publishing a partial list.
-The query uses the existing character column allowlist and `TfsCharacterRowMapper`; no credentials are selected.
-No game writes, explicit table locks, or additional database privileges are required. Schema inspection checks
-`players_online.player_id` as well as the existing account/player requirements.
+The profile for TFS 1.5 downgrade by Nekiro (8.60) also implements `online.read.snapshot`.
+`NekiroTfsOnlineSnapshotReader` captures one bounded `players_online`/`players` left join, then serves batches
+from that captured result. It never pages the live MEMORY table across multiple source queries. Every item
+shares an observation timestamp; source changes after capture belong to the next run. An orphan membership row
+or invalid character fails validation instead of publishing a partial list. The query uses the existing
+character column allowlist and `TfsCharacterRowMapper`; no credentials are selected. No game writes, explicit
+table locks, or additional database privileges are required. Schema inspection checks `players_online.player_id`
+as well as the existing account/player requirements.
 
 `GAME_WORLD_ADVANCED_MAXIMUM_ONLINE_CHARACTERS` defaults to 50,000 (valid range 1–100,000). The source reads up to
 that limit plus one and rejects a snapshot that exceeds it. Memory use grows with the cap, so choose an online-player
 limit that fits the PHP memory budget. Snapshot rows are buffered only for the current reader
 instance and released after its terminal batch; a new run captures again.
 
-Nekiro declares `deaths.read.snapshot` for `player_deaths`. Its reader ranks the global and per-victim windows
-in one SELECT without assuming a source death ID. Schema inspection checks the five required columns.
-Death reads do not require XML, write to TFS, or join `guildwar_kills`. See
-[Character Death History](../../../docs/deaths.md) for bounds and deployment checks.
+The profile for TFS 1.5 downgrade by Nekiro (8.60) declares `deaths.read.snapshot` for `player_deaths`. Its
+reader ranks the global and per-victim windows in one SELECT without assuming a source death ID. Schema
+inspection checks the five required columns. Death reads do not require XML, write to TFS, or join
+`guildwar_kills`. See [Character Death History](../../../docs/deaths.md) for bounds and deployment checks.
 
 Vocation configuration is indexed by the literal profile key under `game-vocations.profiles`. Profile identifiers
 contain dots and must not be interpreted as nested configuration paths.
 
 `TfsCharacterBulkReader` depends on package contracts for character-schema semantics and public vocation
-presentation. The classes under `src/Profiles/Nekiro` supply the verified implementation. New TFS variants must use a
-separate directory under `src/Profiles` and implement the contracts instead of adding conditionals to the reader.
-Every resolved Nekiro driver receives a fresh profile-scoped catalog and policy graph, preventing cached XML or alias
-configuration from being shared across resolved drivers.
+presentation. The classes under `src/Profiles/Nekiro` supply the verified implementation. New TFS variants must
+use a separate directory under `src/Profiles` and implement the contracts instead of adding conditionals to the
+reader. Each driver instance for TFS 1.5 downgrade by Nekiro (8.60) receives a fresh profile-scoped catalog and
+policy graph, preventing cached XML or alias configuration from being shared across resolved drivers.
 
 The reader normalizes `players.sex` values `0` and `1` to the driver-neutral keys `female` and `male`; other values map
 to `unknown`. LAAC localizes those keys at presentation time instead of exposing engine integers.
 
-The Nekiro profile resolves `players.vocation` through the game server's own `vocations.xml`. Copy that file to this
-private, non-web-accessible application path before schema inspection or character synchronization:
+The profile for TFS 1.5 downgrade by Nekiro (8.60) resolves `players.vocation` through the game server's own
+`vocations.xml`. Copy that file to this private, non-web-accessible application path before schema inspection or
+character synchronization:
 
 ```text
 storage/app/private/game-drivers/tfs/nekiro-1.5-8.6/vocations.xml
@@ -189,10 +196,10 @@ Account-level privilege maps per profile:
 | `tfs-1.4.2`, `tfs-1.6` | `type` | Above `1` |
 | `nekiro-1.5-8.6` | `type` | `4` and above (Gamemaster, Community Manager, GOD) |
 
-Nekiro Tutor (`2`) and Senior Tutor (`3`) follow normal account reconstruction. Their character groups also remain
-eligible for public profiles and rankings. For `tfs-0.4`, the account rule is a safe default rather than a guarantee:
-several 0.4 forks grant game-master powers through `players.group_id` and leave the account row at `1`, so account-level
-detection cannot see them.
+In TFS 1.5 downgrade by Nekiro (8.60), Tutor (`2`) and Senior Tutor (`3`) follow normal account reconstruction.
+Their character groups also remain eligible for public profiles and rankings. For `tfs-0.4`, the account rule is
+a safe default rather than a guarantee: several 0.4 forks grant game-master powers through `players.group_id`
+and leave the account row at `1`, so account-level detection cannot see them.
 
 The driver supports LAAC's optional pre-verification login block. Pending registrations receive a 40-character
 credential beginning with `!`, which cannot equal the lowercase hexadecimal SHA-1 generated by supported TFS login
@@ -204,35 +211,37 @@ See [Game account integration](../../../docs/game-account-integration.md) and
 
 ## Guild capabilities
 
-Nekiro declares `guilds.read.snapshot`, `guild_wars.read.snapshot` and `guilds.create` through application contracts.
-Its profile adapters implement package `TfsGuildReaderInterface`, `TfsGuildCreatorInterface` and
-`TfsGuildAuthorityInterface`; other profiles can provide different schema/authorization adapters without changing UI.
-Readers normalize complete bounded snapshots in a source transaction. Runtime creation revalidates the offline
-founder, uses one source transaction and coexists with the standard default-rank trigger. Leadership is the source
-owner ID, vice authority is rank level 2; custom labels do not grant authority.
-The creator contracts also expose a read-only eligibility preview for My Account. Nekiro reuses its write-time
-predicates without opening a transaction or changing source data; creation still rechecks under locks.
-Recruitment preflight implements `GameGuildRecruitmentEligibilityInterface`, delegating through
-`TfsGuildRecruitmentEligibilityInterface` to the profile's read-only candidate/account check. Both invitations and
-applications use current source level/premium and expected ownership. Custom profiles can inject their own adapter
-through the profile factory; do not apply founder-only rules or require offline status merely to send a request.
-The authority contract also returns current roles keyed by individual character ID, scoped to verified linked
-accounts and the guild's source creation identity. Recruitment uses this map for the explicit sender/cancelling
-character selection; aggregate account authority must never be assigned to every owned character. Deleted,
-deletion-pending, privileged and currently banned source characters cannot authorize these actions.
+The profile for TFS 1.5 downgrade by Nekiro (8.60) declares `guilds.read.snapshot`, `guild_wars.read.snapshot`,
+and `guilds.create` through application contracts. Its profile adapters implement package
+`TfsGuildReaderInterface`, `TfsGuildCreatorInterface` and `TfsGuildAuthorityInterface`; other profiles can
+provide different schema/authorization adapters without changing UI. Readers normalize complete bounded
+snapshots in a source transaction. Runtime creation revalidates the offline founder, uses one source transaction
+and coexists with the standard default-rank trigger. Leadership is the source owner ID, vice authority is rank
+level 2; custom labels do not grant authority. The creator contracts also expose a read-only eligibility preview
+for My Account. The profile reuses its write-time predicates without opening a transaction or changing source
+data; creation still rechecks under locks. Recruitment preflight implements
+`GameGuildRecruitmentEligibilityInterface`, delegating through `TfsGuildRecruitmentEligibilityInterface` to the
+profile's read-only candidate/account check. Both invitations and applications use current source level/premium
+and expected ownership. Custom profiles can inject their own adapter through the profile factory; do not apply
+founder-only rules or require offline status merely to send a request. The authority contract also returns
+current roles keyed by individual character ID, scoped to verified linked accounts and the guild's source
+creation identity. Recruitment uses this map for the explicit sender/cancelling character selection; aggregate
+account authority must never be assigned to every owned character. Deleted, deletion-pending, privileged and
+currently banned source characters cannot authorize these actions.
 
-Nekiro implements `GameBridgeProviderInterface` with a generic SQL transport. Operator-installed
-[Lua/SQL handlers](../../../integrations/tfs/README.md) supply offline guild admission through one atomic idempotent
-CALL and durable acknowledgement, without core changes. `004_guild_member_change.sql` and its profile Lua handler
-also support offline Leave/Kick and member/vice-leader rank assignments with source role, expected-state and war
-guards. Snapshots remain independent of bridge setup. Runtime v2 handlers refresh online players through the native
-extension; rank-definition edits remain unavailable. War handlers require `010_guild_wars.sql` and the
+The profile for TFS 1.5 downgrade by Nekiro (8.60) implements `GameBridgeProviderInterface` with a generic SQL
+transport. Operator-installed [Lua/SQL handlers](../../../integrations/tfs/README.md) supply offline guild
+admission through one atomic idempotent CALL and durable acknowledgement, without core changes.
+`004_guild_member_change.sql` and its profile Lua handler also support offline Leave/Kick and member/vice-leader
+rank assignments with source role, expected-state and war guards. Snapshots remain independent of bridge setup.
+Runtime v2 handlers refresh online players through the native extension; rank-definition edits remain
+unavailable. War handlers require `010_guild_wars.sql` and the
 [death hook](../../../docs/guild-war-death-hook.md). When its ledger exists, war snapshots include the immutable
-terminal receipt used by LAAC to verify earlier outcomes independently of command acknowledgements.
-See [member management](../../../docs/guild-member-management.md).
+terminal receipt used by LAAC to verify earlier outcomes independently of command acknowledgements. See
+[member management](../../../docs/guild-member-management.md).
 
 `GameGuildLifecycleReaderInterface` delegates complete current source/member/ban observations and acknowledged
-join times through injectable package `TfsGuildLifecycleReaderInterface`. Nekiro's lifecycle adapter never invents
+join times through injectable package `TfsGuildLifecycleReaderInterface`. The profile's lifecycle adapter never invents
 membership dates for old imports. `005_guild_lifecycle.sql`, `online.lua` and `guild_lifecycle.lua` support offline
 leadership transfer, permanent-ban succession and delayed dissolution; the shared online helper is also required
 by admission/member handlers. Admin intervention is an explicit source-side capability opt-in. See

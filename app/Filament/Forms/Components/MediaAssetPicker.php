@@ -15,6 +15,21 @@ final class MediaAssetPicker extends Field
 {
     protected string $view = 'filament.forms.components.media-asset-picker';
 
+    private ?string $dialogComponentKey = null;
+
+    /** Use the picker as a standalone field with the library grid in a modal. */
+    public function inDialog(string $componentKey): self
+    {
+        $this->dialogComponentKey = $componentKey;
+
+        return $this;
+    }
+
+    public function getDialogComponentKey(): ?string
+    {
+        return $this->dialogComponentKey;
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

@@ -788,5 +788,12 @@
     "Deployment": "Deployment",
     "Admin panel path": "Admin panel path",
     "After deployment, the admin panel uses the new path. Rebuild the route cache.": "After deployment, the admin panel uses the new path. Rebuild the route cache.",
-    "Changing a critical setting can affect access, security, or service availability. The note for the setting explains its impact.": "Changing a critical setting can affect access, security, or service availability. The note for the setting explains its impact."
+    "Changing a critical setting can affect access, security, or service availability. The note for the setting explains its impact.": "Changing a critical setting can affect access, security, or service availability. The note for the setting explains its impact.",
+    "Main logo": "Main logo",
+    "Harbor logo": "Harbor logo",
+    "Choose a wide image for the Main header. Clear the selection to restore the bundled banner.": "Choose a wide image for the Main header. Clear the selection to restore the bundled banner.",
+    "Choose a wide image for the Harbor header. Clear the selection to restore the bundled banner.": "Choose a wide image for the Harbor header. Clear the selection to restore the bundled banner.",
+    "Choose an image from the Media Library": "Choose an image from the Media Library",
+    "Choose from Media Library": "Choose from Media Library",
+    "Choose an active image from the Media Library.": "Choose an active image from the Media Library."
 }

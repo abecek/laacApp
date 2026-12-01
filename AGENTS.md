@@ -81,14 +81,18 @@ This repository contains a Laravel + Livewire + Filament Account Maker / Web Por
 
 ### Local TFS reference sources
 
+In prose, use **TFS 1.5 downgrade by Nekiro (8.60)** for this variant. The name identifies the engine version,
+the author of the downgrade, and the Tibia protocol. Use the existing profile key, class names and paths in
+technical examples.
+
 Operator-provided reference trees may be available for read-only engine/API comparisons. In this workspace the first
 three have been supplied as sibling checkouts of the application; discover their locations rather than treating
 them as installation requirements:
 
-- Nekiro TFS 1.5 downgrade, Tibia 8.60: `tfs/TFS-1.5-Downgrades-8.60-source`.
+- TFS 1.5 downgrade by Nekiro (8.60): `tfs/TFS-1.5-Downgrades-8.60-source`.
 - TFS 1.4.2, Tibia 10.98: `tfs-forgottenserver-1.4.2`.
 - TFS 1.6, Tibia 13.10: `tfs-forgottenserver-1.6`.
-- Operator EK/Nekiro fork, Tibia 8.60: an external operator-supplied checkout; obtain its current path explicitly.
+- For custom TFS forks, obtain the source checkout path from the operator.
 
 Public scripts and installation guides must not hard-code a contributor's local checkout paths. Accept source paths
 as explicit arguments. Patch contract tests must run against shipped artifacts without private engine checkouts.
@@ -110,22 +114,16 @@ between engines. Do not modify or deploy these reference engines without a scope
 - Use Laravel Mail/Notifications, not PHPMailer directly.
 - Use Laravel Scheduler for scheduled tasks.
 
-### Private staging and shared live TFS
+### Staging and live TFS
 
-- Since 2026-11-25, LAAC has a private staging deployment at `https://laac.eternalkingdoms.pl/`, protected by HTTP
-  Basic Auth. It is used by the operator for testing and rehearsing deployment. LAAC has yet to be released publicly.
-- Staging runs on the same dedicated host as the live Eternal Kingdoms TFS. It connects to the game database through
-  an SSH tunnel and communicates with the engine through the LAAC bridge. Local LAAC development also connects to
-  that same live TFS. A local LAAC process can therefore affect live game state.
-- The staging runbook and operational scripts are maintained in the operator's `eternalKingdomsDemo` checkout at
-  `C:\otsDev\www\eternalKingdomsDemo`. In WSL, read `/mnt/c/otsDev/www/eternalKingdomsDemo/README.laac-operations.md`
-  before operating the deployment. Use `control_laac.sh` with `stop`, `status`, or `start` to manage staging.
-  Use `refresh_laac.sh` to refresh the running application and `deploy_laac.sh` to deploy a revision, as documented
-  in the runbook.
-- Keep automated tests isolated from the live TFS. Explicitly configure test databases or fakes for game reads,
-  game writes, and bridge operations. Before running a manual test against EK, check the effective connections and
-  identify what it reads, writes, or queues. Small, understood discrepancies are acceptable during testing. Changes
-  that could damage live data or leave it materially inconsistent require a safe test setup.
+- Staging and local LAAC can connect to a live TFS database and bridge. Verify the effective connections before
+  using either environment for testing.
+- Follow the operator's runbook when deploying, refreshing, or stopping an instance. Keep private project names,
+  hostnames, local checkout paths, and deployment scripts out of LAAC documentation.
+- Keep automated tests isolated from live TFS. Explicitly configure test databases or fakes for game reads,
+  game writes, and bridge operations. Before running a manual test against a live server, identify what the test
+  reads, writes, or queues. Use an isolated environment for operations that could damage live data or leave it
+  materially inconsistent.
 - If staging activity could interfere with a live test or make its writes unsafe, tell the operator before running
   it. State when to stop staging, whether pausing its scheduler and queue is sufficient, and when to resume it.
   Account for HTTP writes and bridge commands already delivered to TFS when deciding what must be stopped.

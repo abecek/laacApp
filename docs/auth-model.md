@@ -408,10 +408,11 @@ Public registration and confirmed email/password changes depend on engine-neutra
 `App\Domain\GameAccount`. Core coordinates links, sanitized operation records, local LAAC transactions, and
 reconciliation. The active package owns schema-specific SQL and a local transaction through `game_runtime`.
 
-The integration is disabled by default. When enabled with the official `tfs` driver, LAAC supports explicit account
-profiles for TFS 0.4, TFS 1.4.2, Nekiro 1.5/8.6, and TFS 1.6. Password confirmation asks for the new password again so
-LAAC can derive the engine hash during the request instead of storing plaintext or a reusable engine hash. Full design
-and operational rationale are in [Game account integration](game-account-integration.md).
+The integration is disabled by default. When enabled with the official `tfs` driver, LAAC supports explicit
+account profiles for TFS 0.4, TFS 1.4.2, TFS 1.5 downgrade by Nekiro (8.60), and TFS 1.6. Password confirmation
+asks for the new password again so LAAC can derive the engine hash during the request instead of storing
+plaintext or a reusable engine hash. Full design and operational rationale are in
+[Game account integration](game-account-integration.md).
 
 Pre-existing engine accounts do not become identities through registration at all. They are imported into a neutral
 pending table, offered a one-time recovery link, and only then create `users`, the neutral link, and a rewritten engine

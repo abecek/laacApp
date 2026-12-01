@@ -10,26 +10,28 @@ the market from TFS commands to LAAC, then enable and validate the bridge and ap
 
 ## Prerequisites and scope
 
-- Use the matching source baseline for TFS 1.4.2, Nekiro 1.5 downgrade, the inspected EK variant, or TFS 1.6.
+- Use the matching source baseline for TFS 1.4.2, TFS 1.5 downgrade by Nekiro (8.60), or TFS 1.6.
 - A single engine owns the database, `allowClones=false`, all financial tables and `players`/`houses` use InnoDB.
 - Full bridge SQL/Lua installation from the [profile guide](../../nekiro-1.5-8.6/README.md).
-- Native house handlers cover all four baselines. LAAC currently supplies only the Nekiro house reader/bridge
-  profile; installing native handlers does not add a LAAC driver or adapt the datapack Lua for another engine.
+- Native house handlers cover these baselines. The LAAC house reader and bridge support
+  TFS 1.5 downgrade by Nekiro (8.60). Other engines also need their own LAAC driver and compatible datapack
+  Lua.
 - Back up the game DB and source, and stop TFS before installation. Do not erase escrow or receipts for recovery.
 
 ## 1. Apply native patches and build
 
-Choose `forgottenserver-1.4.2`, `forgottenserver-1.6`, `nekiro-1.5-8.6` or `nekiro-1.5-8.6-ek` for the actual source.
+Choose `forgottenserver-1.4.2`, `forgottenserver-1.6` or `nekiro-1.5-8.6` to match your source.
 Apply `002-durable-engine-operations.diff` for bank escrow, `003-house-auctions.diff` for primary auctions,
 then `004-house-sales.diff` for player sales. If you also use the guild runtime, apply the matching
 `001-guild-runtime-refresh.diff` first and follow the [guild runtime prerequisites](../../README.md#guild-runtime-installation).
 
-Run these commands from the engine source root. The example uses EK. For another variant, change the patch directory.
-Apply the guild runtime patch first when the installation uses runtime guild operations.
+Run these commands from the engine source root. This example uses TFS 1.5 downgrade by Nekiro (8.60). Set the
+patch directory to match your source. Apply the guild runtime patch first when the installation uses runtime
+guild operations.
 
 ```bash
 git status --short
-patch_dir=/path/to/laacApp/integrations/tfs/patches/nekiro-1.5-8.6-ek
+patch_dir=/path/to/laacApp/integrations/tfs/patches/nekiro-1.5-8.6
 
 # Run these two commands for a guild runtime installation.
 git apply --check "$patch_dir/001-guild-runtime-refresh.diff"
@@ -74,15 +76,16 @@ Keep its trigger definer and privileges available to record ownership events and
 native saves. Grant LAAC SELECT on `engine_house_owners` and `engine_house_ownership_events` so it can publish
 source revisions and acquisition evidence. Keep installer privileges separate from runtime credentials.
 
-For guild leadership in Nekiro runtime mode, grant the TFS principal SELECT on `engine_house_ownership_events`
-and SELECT/INSERT/UPDATE on `engine_house_representative_transfers`. Install the current guild runtime SQL and
-Lua from the profile guide. The engine reads the committed transfer evidence before refreshing the house in memory.
-Grant the LAAC game database principal SELECT on `engine_house_representative_transfers` to refresh the affected
-houses and display representative changes in ownership history.
-For player sales, grant both readers SELECT on `engine_house_market_holds`. The TFS runtime needs its native
-write permissions on `players`, `houses`, `house_lists`, `tile_store` and the recipient storage table
-(`player_depotlockeritems` on Nekiro and `player_inboxitems` on 1.4.2 and 1.6). These tables participate in the
-same InnoDB transaction. Guild deletion and ownership triggers write the quarantine journal under their definer.
+For guild leadership on TFS 1.5 downgrade by Nekiro (8.60) with runtime mode enabled, grant the TFS principal
+SELECT on `engine_house_ownership_events` and SELECT/INSERT/UPDATE on `engine_house_representative_transfers`.
+Install the current guild runtime SQL and Lua from the profile guide. The engine reads the committed transfer
+evidence before refreshing the house in memory. Grant the LAAC game database principal SELECT on
+`engine_house_representative_transfers` to refresh the affected houses and display representative changes in
+ownership history. For player sales, grant both readers SELECT on `engine_house_market_holds`. The TFS runtime
+needs its native write permissions on `players`, `houses`, `house_lists`, `tile_store` and the recipient storage
+table (`player_depotlockeritems` on TFS 1.5 downgrade by Nekiro (8.60) and `player_inboxitems` on TFS 1.4.2 and
+1.6). These tables participate in the same InnoDB transaction. Guild deletion and ownership triggers write the
+quarantine journal under their definer.
 
 ## 3. Disable competing native market writers
 
@@ -97,10 +100,11 @@ For `read_write`, remove or comment out these registrations in `data/talkactions
 
 Do not delete their scripts. If the server registers equivalent RevScripts, custom commands, another AAC or a
 startup auction resolver, disable those writers too. Search its datapack/source for `highest_bidder`, `bid_end`,
-`setOwnerGuid`, `setOwner` and housing talkactions. The inspected Nekiro core loads `houses.owner` on startup;
-it has no competing startup auction settlement routine to remove. Custom forks must be reviewed explicitly.
-An existing native auction (`bid_end != 0`) is never eligible for a LAAC primary auction. Resolve it under its own
-system before handing the market over; LAAC does not clear native bids or refund unknown external money.
+`setOwnerGuid`, `setOwner` and housing talkactions. On startup, TFS 1.5 downgrade by Nekiro (8.60) loads
+`houses.owner`. it has no competing startup auction settlement routine to remove. Custom forks must be reviewed
+explicitly. An existing native auction (`bid_end != 0`) is never eligible for a LAAC primary auction. Resolve it
+under its own system before handing the market over; LAAC does not clear native bids or refund unknown external
+money.
 
 ### Rent and ownership protection
 
@@ -161,7 +165,6 @@ Artifact boundary tests (no private engine checkout required):
 
 ```bash
 python3 tests/Integration/TfsOperations/run-house.py --variant nekiro-1.5-8.6
-python3 tests/Integration/TfsOperations/run-house.py --variant nekiro-1.5-8.6-ek
 python3 tests/Integration/TfsOperations/run-house.py --variant forgottenserver-1.4.2
 python3 tests/Integration/TfsOperations/run-house.py --variant forgottenserver-1.6
 ```
@@ -171,7 +174,7 @@ boundaries. They do not replace a full build and live acceptance on the operator
 
 ## Why the extension is needed on these baselines
 
-All four engines already expose `House:setOwnerGuid` and implement native runtime ownership and rent. The extension
+The engines covered here already expose `House:setOwnerGuid` and implement native runtime ownership and rent. The extension
 uses `House::setOwner` when applying confirmed ownership in memory. Their native buy-house scripts debit money and change
 ownership as separate operations; neither the scripts nor the `highest_bidder` schema provide durable request
 receipts, auction escrow/increases/refunds or an atomic bank/ownership/receipt commit. The bank patch `002` supplies

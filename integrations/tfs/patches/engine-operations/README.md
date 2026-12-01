@@ -11,7 +11,7 @@ For the Houses module, this patch and its SQL installer are required for LAAC-ma
 Write mode also requires the [native house handlers and settlement extension](../house-auctions/README.md);
 this bank patch alone is not a complete purchase implementation. See [mode requirements](../../../../docs/engine-operations.md#when-is-the-patch-required-for-houses).
 
-Supported patch baselines: TFS 1.4.2, Nekiro TFS 1.5 downgrade 8.60, and TFS 1.6.
+Supported patch baselines: TFS 1.4.2, TFS 1.5 downgrade by Nekiro (8.60), and TFS 1.6.
 Use the patch for the actual source tree, not just the client's protocol number.
 
 ## Install
@@ -41,8 +41,7 @@ From the engine's source root, choose exactly one variant:
 | Engine source | Diff under `integrations/tfs/patches/` |
 | --- | --- |
 | TFS 1.4.2 | `forgottenserver-1.4.2/002-durable-engine-operations.diff` |
-| Nekiro 1.5 downgrade 8.60 | `nekiro-1.5-8.6/002-durable-engine-operations.diff` |
-| Inspected EK/Nekiro fork | `nekiro-1.5-8.6-ek/002-durable-engine-operations.diff` |
+| TFS 1.5 downgrade by Nekiro (8.60) | `nekiro-1.5-8.6/002-durable-engine-operations.diff` |
 | TFS 1.6 | `forgottenserver-1.6/002-durable-engine-operations.diff` |
 
 ### Linux / WSL

@@ -1,11 +1,12 @@
-# Nekiro 1.5 / 8.60 bridge installation
+# Bridge installation for TFS 1.5 downgrade by Nekiro (8.60)
 
-Read the [generic protocol, security and recovery guide](../README.md) first. This profile supports MariaDB 10.6+
-and the supplied Nekiro `players`, `accounts`, `guilds`, `guild_ranks`, `guild_membership`, `guild_invites`,
-`players_online` and `account_bans` schema. All source and bridge tables participating in writes must be **InnoDB**.
-Custom schemas require another handler/profile, not edits to the generic dispatcher. `players_online` may use the
-engine's normal MEMORY storage; each handler's required source/queue tables must be InnoDB. Missing or
-nontransactional required tables disable the advertised handler; SQL also rechecks them before starting a write.
+Read the [generic protocol, security and recovery guide](../README.md) first. This profile supports MariaDB
+10.6+ and the source schema for TFS 1.5 downgrade by Nekiro (8.60), including `players`, `accounts`, `guilds`,
+`guild_ranks`, `guild_membership`, `guild_invites`, `players_online`, and `account_bans`. All source and bridge
+tables participating in writes must be **InnoDB**. Custom schemas require another handler/profile, not edits to
+the generic dispatcher. `players_online` may use the engine's normal MEMORY storage; each handler's required
+source/queue tables must be InnoDB. Missing or nontransactional required tables disable the advertised handler;
+SQL also rechecks them before starting a write.
 
 The default guild path is v2 runtime integration: install the native `Game.refreshGuild` extension and the full
 SQL/Lua set below. See [the runtime prerequisites](../README.md#guild-runtime-installation).

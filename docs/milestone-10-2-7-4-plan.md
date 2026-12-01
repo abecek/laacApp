@@ -55,7 +55,7 @@ Do not add an email for manual kick.
 
 ## 3. Source SQL handlers and execution evidence
 
-Ship new installers under integrations/tfs/nekiro-1.5-8.6/sql; never replace existing live procedures.
+Ship new installers under `integrations/tfs/nekiro-1.5-8.6/sql`; never replace existing live procedures.
 A guarded transaction validates command scope/hash/deadline, target identity, expected ban state, staff and moderator,
 then persists the ban change with durable command-linked evidence. Enforce shorten-only semantics and existing
 history rules; never treat an expired/replaced ban as the original expected row.

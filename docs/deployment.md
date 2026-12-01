@@ -43,12 +43,12 @@ History import is append-only, deduplicates LAAC/TFS overlap, and never sends re
 read permissions or exceeded limits fail publication safely; monitor the sync before enabling it in production.
 
 Independent ban synchronization runs every five minutes by default; public ban badges and the runtime write flag
-are also enabled.
-Runtime writes remain unavailable until `GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_ID` is set to an existing TFS
-`players.id` in group 4, 5, or 6, not a TFS account ID or LAAC admin ID. Validate the Nekiro tables, protect that
-persistent technical character from deletion, and verify runtime grants, shared cache, and Scheduler. Start with
-`game:sync:account-bans --dry-run`. See [Game Account Bans](bans.md) for all keys, setup commands, recovery rules,
-the TFS no-kick limitation, and rollback precautions. No TFS DDL is applied by LAAC.
+are also enabled. Runtime writes remain unavailable until `GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_ID` is set to
+an existing TFS `players.id` in group 4, 5, or 6, not a TFS account ID or LAAC admin ID. Validate the tables for
+TFS 1.5 downgrade by Nekiro (8.60), protect that persistent technical character from deletion, and verify
+runtime grants, shared cache, and Scheduler. Start with `game:sync:account-bans --dry-run`. See
+[Game Account Bans](bans.md) for all keys, setup commands, recovery rules, the TFS no-kick limitation, and
+rollback precautions. No TFS DDL is applied by LAAC.
 
 Ban mail uses a durable application outbox. Scheduler dispatches pending notices every
 minute via `game:bans:dispatch-notifications`; keep a supervised default-queue worker running with `--timeout=30`,
@@ -233,8 +233,9 @@ rotation for `storage/logs/game-sync-operations.log`. After changing driver/prof
 rebuild the configuration cache and restart PHP-FPM, scheduler, and long-running workers. See
 [Game driver architecture](game-driver-architecture.md).
 
-The official `tfs` driver declares bulk character, online, and death snapshot reads for
-`GAME_DRIVER_PROFILE=nekiro-1.5-8.6`. Other profiles do not claim these capabilities. Before enabling schedules, run:
+The `tfs` driver declares bulk character, online, and death snapshot reads for
+TFS 1.5 downgrade by Nekiro (8.60) (`GAME_DRIVER_PROFILE=nekiro-1.5-8.6`). Other profiles do not claim these
+capabilities. Before enabling schedules, run:
 
 ```bash
 install -d -m 750 storage/app/private/game-drivers/tfs/nekiro-1.5-8.6
@@ -295,11 +296,12 @@ After changing environment settings, clear or rebuild the Laravel configuration 
 Highscores cap each filtered category at 200 characters by default, independently from bulk import size. Configure
 category selection/order under `config/game-highscores.php`. Run a complete bulk synchronization to populate skill
 categories; online sync alone does not import skills. The schema check
-requires the mapped Nekiro skill/progress columns. See [Highscores](highscores.md) for configuration and custom profiles.
+requires the configured skill and progress columns. See [Highscores](highscores.md) for configuration and custom profiles.
 
-The bundled Nekiro profile treats `players.group_id` values 1, 2, and 3 as public and every other value as privileged
-staff. Confirm that mapping against the server's `groups.xml` before enabling character synchronization. A different
-mapping requires a dedicated driver profile rather than an environment override.
+The profile for TFS 1.5 downgrade by Nekiro (8.60) treats `players.group_id` values 1, 2, and 3 as public and
+every other value as privileged staff. Confirm that mapping against the server's `groups.xml` before enabling
+character synchronization. A different mapping requires a dedicated driver profile rather than an environment
+override.
 
 The operator must copy the active game server's `data/XML/vocations.xml` to
 `storage/app/private/game-drivers/tfs/nekiro-1.5-8.6/vocations.xml`. A local `vocations_original.xml`, if retained, is
@@ -361,10 +363,10 @@ observed as a successful empty list. Keep MariaDB app reads at REPEATABLE READ f
 ### Game server status
 
 Set `GAME_SERVER_STATUS_HOST` to the game engine hostname or IP and `GAME_SERVER_STATUS_PORT` to its TCP status
-port (Nekiro defaults to 7171). The host is resolved from the PHP/scheduler environment; inside Docker,
-`127.0.0.1` refers to the container. An empty host disables the probe. After refreshing configuration, run
-`bin/artisan game:server:check-status` for the first observation. The scheduler refreshes it every minute.
-Use a shared cache so the web and scheduler processes see the same value.
+port (7171 by default for TFS 1.5 downgrade by Nekiro (8.60)). The host is resolved from the PHP/scheduler
+environment; inside Docker, `127.0.0.1` refers to the container. An empty host disables the probe. After
+refreshing configuration, run `bin/artisan game:server:check-status` for the first observation. The scheduler
+refreshes it every minute. Use a shared cache so the web and scheduler processes see the same value.
 
 The header count still comes from the LAAC online projection. Green means TFS returned a valid TSQP response;
 red means the probe received no valid response (which can also be a network or firewall issue). The link is neutral
@@ -373,11 +375,12 @@ or database health. Only the scheduler or the explicit command connects to the s
 
 ## Death History
 
-The Nekiro source needs SELECT access to `player_deaths`. Validate with `game:driver:schema-check`,
-`game:sync:deaths --dry-run`, and a real `game:sync:deaths` before relying on the public list.
-The death schedule defaults to enabled every five minutes for a supporting profile; it does not require
-online scheduling. Set `GAME_WORLD_ADVANCED_DEATHS_SYNC_ENABLED=false` if the deployment is not ready for scheduled reads.
-Measure source and publication cost on the actual installation. See [Character Death History](deaths.md).
+For TFS 1.5 downgrade by Nekiro (8.60), grant the source reader SELECT access to `player_deaths`. Validate with
+`game:driver:schema-check`, `game:sync:deaths --dry-run`, and a real `game:sync:deaths` before relying on the
+public list. The death schedule defaults to enabled every five minutes for a supporting profile; it does not
+require online scheduling. Set `GAME_WORLD_ADVANCED_DEATHS_SYNC_ENABLED=false` if the deployment is not ready
+for scheduled reads. Measure source and publication cost on the actual installation. See
+[Character Death History](deaths.md).
 
 ## Request Origin Trust
 
@@ -684,10 +687,10 @@ differ from Turnstile.
 
 ## Guild deployment
 
-Run `game:sync:guilds --dry-run` and
-`game:sync:guild-wars --dry-run` before their first normal runs. Both schedules default to every five minutes and
-remain independent from the public visibility flags. The active profile must implement the declared capabilities;
-Nekiro supplies separate guild and war readers plus offline-founder creation. No TFS schema migration is performed.
+Run `game:sync:guilds --dry-run` and `game:sync:guild-wars --dry-run` before their first normal runs. Both
+schedules default to every five minutes and remain independent from the public visibility flags. The active
+profile must implement the declared capabilities. The profile for TFS 1.5 downgrade by Nekiro (8.60) supplies
+separate guild and war readers plus offline-founder creation. No TFS schema migration is performed.
 
 Read credentials need SELECT on guild/rank/member/invitation/war/kill tables. Creation uses the existing configured
 runtime game connection and transactional guild/rank/membership tables with INSERT grants. Keep private local storage

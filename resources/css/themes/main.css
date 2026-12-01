@@ -132,3 +132,10 @@
     --laac-scrollbar-thumb-hover-color: var(--laac-accent);
     --laac-scrollbar-firefox-thumb-color: var(--laac-accent-border);
 }
+
+[data-public-theme='main'] {
+    --laac-page-background-image: url('../../images/main/background.webp');
+    --laac-theme-banner-image: url('../../images/main/branding.webp');
+    --laac-theme-banner-ratio: 3 / 1;
+    --laac-theme-banner-shade: var(--laac-canvas);
+}

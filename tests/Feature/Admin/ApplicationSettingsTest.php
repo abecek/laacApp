@@ -602,7 +602,7 @@ final class ApplicationSettingsTest extends TestCase
         $form = $page->instance()->form;
         $themeField = $form->getComponentByStatePath('values.PORTAL_CONTENT_APPEARANCE_PUBLIC_THEME');
         $this->assertInstanceOf(Select::class, $themeField);
-        $this->assertSame('main', $themeField->getOptions()['main']);
+        $this->assertSame(['harbor' => 'Harbor', 'main' => 'Main'], $themeField->getOptions());
         $newsLimit = $form->getComponentByStatePath('values.PORTAL_CONTENT_HOMEPAGE_LISTS_NEWS_COUNT');
         $this->assertInstanceOf(TextInput::class, $newsLimit);
         $this->assertStringNotContainsString(

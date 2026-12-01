@@ -17,7 +17,7 @@ final class PublicThemeSettingsField extends SettingsField
         $themes = [];
         foreach (glob(resource_path('views/themes/*'), GLOB_ONLYDIR) ?: [] as $directory) {
             $name = basename($directory);
-            $themes[$name] = $name;
+            $themes[$name] = ucfirst($name);
         }
 
         return Select::make($this->getStatePath($definition))->options($themes);

@@ -32,10 +32,11 @@ time holding vice-leadership:
 2. If even one eligible candidate has an unknown date, rank the **whole eligible pool** by highest current TFS level,
    then lowest numeric TFS character ID. Never mix known dates and invented import timestamps.
 
-Nekiro has no native membership start timestamp. LAAC records reliable tenure only from an acknowledged bridge join's
-source `completed_at`, tied to that guild's source creation identity. Initial imports remain unknown. Observed absence,
-moving guilds or a new guild incarnation clears continuity. A leave/rejoin entirely between snapshots is not observable;
-this source limitation cannot be repaired by guessing dates. Such external writes/restores require coordination.
+The source schema for TFS 1.5 downgrade by Nekiro (8.60) has no membership start timestamp. LAAC records
+reliable tenure only from an acknowledged bridge join's source `completed_at`, tied to that guild's source
+creation identity. Initial imports remain unknown. Observed absence, moving guilds or a new guild incarnation
+clears continuity. A leave/rejoin entirely between snapshots is not observable; this source limitation cannot be
+repaired by guessing dates. Such external writes/restores require coordination.
 
 The exact ban tuple (owner, start, moderator, reason fingerprint), guild incarnation and candidate pool accompany the
 command. SQL independently verifies current ban, memberships, levels, eligibility and selection before changing owner.
@@ -91,9 +92,10 @@ The source deletion adapter rejects both the initial deletion request and final 
 Transfer leadership or dissolve the guild first. Shared character reservations prevent overlapping portal deletion,
 admission and member/lifecycle operations from issuing conflicting commands.
 
-**Important:** the supplied Nekiro schema declares `guilds.ownerid → players.id ON DELETE CASCADE`. Deleting a leader
-directly in TFS can delete their guild/dependent records. LAAC-only guards cannot prevent another tool or privileged
-operator doing this. Prefer lifecycle operations through LAAC; source-wide prevention needs separate engine/DB work.
+**Important:** the source schema for TFS 1.5 downgrade by Nekiro (8.60) declares
+`guilds.ownerid → players.id ON DELETE CASCADE`. Deleting a leader directly in TFS can delete their
+guild/dependent records. LAAC-only guards cannot prevent another tool or privileged operator doing this. Prefer
+lifecycle operations through LAAC; source-wide prevention needs separate engine/DB work.
 
 A successful **complete guild publication** establishes disappearance; timeouts, failed queries and bounded-read errors
 never mean that guilds were deleted. Missing identities receive a permanent local `deleted_at` tombstone and disappear

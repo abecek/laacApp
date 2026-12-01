@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 @import './theme-scrollbar.css';
 @import './themes/main.css';
-@import './themes/slate.css';
+@import './themes/harbor.css';
 @import './public-tokens.css';
 @import './public-controls.css';
 

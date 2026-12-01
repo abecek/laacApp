@@ -38,18 +38,19 @@ previews are not enabled. Detail Back links use the shared safe destination and 
 
 ## Source data: no map or XML dependency
 
-Nekiro reads `houses` from the game database. Native map saves populate the name, town ID, rent, tile count,
-bed count, owner, paid-until value and native auction fields. The owner is a character GUID for this profile.
-The optional native `towns` table supplies city names. If names are missing, configure `town_names` in
-`config/game-houses.php`; the public fallback is a translated town ID, not a guessed name.
+The profile for TFS 1.5 downgrade by Nekiro (8.60) reads `houses` from the game database. Native map saves
+populate the name, town ID, rent, tile count, bed count, owner, paid-until value and native auction fields. The
+owner is a character GUID for this profile. The optional native `towns` table supplies city names. If names are
+missing, configure `town_names` in `config/game-houses.php`; the public fallback is a translated town ID, not a
+guessed name.
 
 Neither a house XML file nor the map is supplied to LAAC. After changing a map, allow TFS to save its house data.
 Native map saves may leave obsolete house rows behind. The runtime checks that the house exists in the active map
 before accepting a bid or transferring ownership. Catalog synchronization only updates the LAAC projection.
 
 The application contract distinguishes character ownership, guild ownership and an optional representative.
-Only the Nekiro reader is implemented. The other supplied reference engines do not automatically gain a house
-profile. Nekiro has no native guild-house flag: an authorized admin may classify a house locally. Sync preserves
+LAAC supplies a house reader for TFS 1.5 downgrade by Nekiro (8.60). The source schema lacks a guild-house flag, so
+an authorized admin may classify a house locally. Sync preserves
 that choice; a future profile's native type takes precedence and cannot be edited as local metadata.
 
 ## Configuration and synchronization
@@ -220,8 +221,8 @@ Source-confirmed purchases record original primary price, current acquisition pr
 The ownership journal assigns a new source revision whenever a house changes owner or its source row is removed
 or recreated. Acquisition evidence is bound to that revision. Confirming a purchase with revision tracking enabled
 publishes a fresh source snapshot, even if the house changed hands again before LAAC processed the receipt.
-An explicitly associated guild house links to the guild as public owner, while Nekiro still stores its character
-representative in the native `houses.owner` column.
+An explicitly associated guild house links to the guild as public owner, while the game database still stores its
+character representative in the native `houses.owner` column.
 The optional native evidence table is read on sync, preserving unknown imported prices and clearing stale current
 acquisition/guild associations after external ownership changes. Guild pages show explicitly associated houses;
 local classification alone does not infer ownership from a leader GUID.

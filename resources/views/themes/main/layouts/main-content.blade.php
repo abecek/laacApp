@@ -1,7 +1,7 @@
 <section @class([
-    'laac-panel laac-panel--elevated lg:order-2',
-    'order-1 p-3 sm:p-5' => $prioritizeMainContent ?? false,
-    'order-3 p-5' => !($prioritizeMainContent ?? false),
+    'laac-panel laac-panel--elevated lg:order-2' => ! ($bareMainContent ?? false),
+    'order-1 p-3 sm:p-5' => ! ($bareMainContent ?? false) && ($prioritizeMainContent ?? false),
+    'order-3 p-5' => ! ($bareMainContent ?? false) && ! ($prioritizeMainContent ?? false),
 ])>
     @isset($pageView)
         @php($sectionLabel = $sidebarSectionLabel ?? $pageSectionLabel ?? null)

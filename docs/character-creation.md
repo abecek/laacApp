@@ -131,11 +131,6 @@ and binary attributes. Storage defaults to none and is copied only for listed ke
 
 ### JSON
 
-The EK application configuration reads the versioned catalog at
-`packages/laac/tfs-game-driver/resources/character-templates.none-ek.example.json`.
-It defines one level-1 Rook starter with vocation 0. Deploy the file with the application and refresh the Laravel
-configuration cache to use it.
-
 The standalone TFS package defaults to `storage/app/private/game-drivers/tfs/nekiro-1.5-8.6/character-templates.json`.
 The publish command installs `packages/laac/tfs-game-driver/resources/character-templates.example.json` at that path.
 The example's town/coordinates are illustrative and must be checked against your map.
@@ -150,13 +145,13 @@ catalog. To select it, set the published configuration to:
 'json_path' => storage_path('app/private/game-drivers/tfs/nekiro-1.5-8.6/character-templates.four-vocations.json'),
 ```
 
-This example defines Knight 4, Paladin 3, Druid 2 and Sorcerer 1, matching the standard Nekiro vocation XML, **not custom
-server vocation IDs**. All start at level 8, 4200 experience, 185/185 HP, 35/35 MP, magic level 0 and all seven skills 10.
-HP/MP reflect seven no-vocation level gains (+5 each) before choosing a mainland vocation. Equipment starts empty
-(`items: []`) for operator customization. Set town/spawn/equipment for the actual server before using it; the example
-references bundled 64×64 PNG previews in `public/images/starters`. Existing catalogs/configuration are never replaced
-without explicit `--force`.
-Refresh the configuration cache after selecting a different path.
+This example defines Knight 4, Paladin 3, Druid 2 and Sorcerer 1, matching the standard vocation XML for
+TFS 1.5 downgrade by Nekiro (8.60), **not custom server vocation IDs**. All start at level 8, 4200 experience,
+185/185 HP, 35/35 MP, magic level 0 and all seven skills 10. HP/MP reflect seven no-vocation level gains (+5
+each) before choosing a mainland vocation. Equipment starts empty (`items: []`) for operator customization. Set
+town/spawn/equipment for the actual server before using it; the example references bundled 64×64 PNG previews in
+`public/images/starters`. Existing catalogs/configuration are never replaced without explicit `--force`. Refresh
+the configuration cache after selecting a different path.
 
 The document has `version: 1` and a `templates` object. Each keyed definition supplies:
 
@@ -203,7 +198,7 @@ broken parent references and cyclic item graphs reject the whole transaction.
 Use only valid engine item IDs/container types and reusable attributes: do not include globally unique item IDs,
 personal ownership or quest state. The engine's binary item semantics cannot be inferred from SQL alone. The source
 `towns` ID must exist and coordinates must fit protocol bounds, but only the operator can verify the map has the town
-and a suitable tile. No EK-specific spawn is installed as a universal default.
+and a suitable tile.
 
 ## Runtime and recovery
 
@@ -248,11 +243,12 @@ to perform character creation. TFS remains authoritative for subsequent characte
 an ordinary group and a nonmissing source. Hidden profiles return the normal not-found response. Private My Account
 and admin ownership views do not filter on `public_visible`.
 
-First publication initializes existing/new rows: Nekiro account types 1–3 default public, types 4+ default hidden,
-including their ordinary characters. Protected character groups also default hidden. `public_visibility_initialized`
-prevents later syncs from overwriting the setting; an explicit admin edit initializes it immediately. An ordinary
-character on a staff account can be explicitly made public, but staff-group/source-hidden characters remain blocked.
-Unlike the old visibility policy, staff account membership now affects the initial setting, not a permanent prohibition.
+On first publication for TFS 1.5 downgrade by Nekiro (8.60), account types 1–3 default to public and types 4+
+to hidden, including their ordinary characters. Protected character groups also default hidden.
+`public_visibility_initialized` prevents later syncs from overwriting the setting; an explicit admin edit
+initializes it immediately. An ordinary character on a staff account can be explicitly made public, but
+staff-group/source-hidden characters remain blocked. Unlike the old visibility policy, staff account membership
+now affects the initial setting, not a permanent prohibition.
 
 **Public Users → View → Game Characters** exposes the toggle. Changes require `public.users.view` and
 `game.characters.visibility.manage`, and are atomically logged in `game_character_visibility_audit`. No TFS fields
@@ -263,8 +259,8 @@ negative option includes users without characters. Bulk/account refresh never ov
 
 Core uses `GameCharacterCreatorInterface` and `characters.create`. Package behavior is composed through
 `TfsCharacterCreationProfileInterface` (safe fields/defaults) and `TfsCharacterCreatorInterface` (replaceable source
-writer). Nekiro composition is under `Profiles/Nekiro`; other profiles can replace the writer for different tables,
-item formats or identity rules. MyAAC is a functional reference, not copied implementation.
+writer). The composition for TFS 1.5 downgrade by Nekiro (8.60) is under `Profiles/Nekiro`. Other profiles can
+replace the writer for different tables, item formats or identity rules. MyAAC is a functional reference, not copied implementation.
 
 Tests use fake drivers and isolated source databases, not the operator's live game DB. Functionally verify both sexes,
 every template, equipment/container contents, spell/storage initialization and map spawns on the target engine before

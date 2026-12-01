@@ -6,8 +6,8 @@ TFS owns game bans. LAAC maintains an independent, local snapshot of active `acc
 of administrator requests. Neither public requests nor the admin grid query TFS. The independent ban sync does not
 run as part of Players Online or character synchronization.
 
-The verified profile is `tfs` / `nekiro-1.5-8.6`. It implements `GameBanSourceInterface` and advertises
-`accounts.bans.manage`. Other profiles must implement and declare that contract explicitly. Account bans apply to
+The profile for TFS 1.5 downgrade by Nekiro (8.60) (`tfs` / `nekiro-1.5-8.6`) implements `GameBanSourceInterface`
+and advertises `accounts.bans.manage`. Other profiles must implement and declare that contract explicitly. Account bans apply to
 every character on the account. IP bans, character name locks, ban extensions, and public lists of
 ban reasons are outside this integration.
 
@@ -35,9 +35,9 @@ and release expired managed portal blocks. The configured row limit is clamped t
 limit fails as a whole; LAAC never truncates it and mistakes omitted bans for lifted bans.
 
 For write access, set the moderator ID to a persistent, existing **TFS character ID**, not a LAAC admin ID, TFS account
-ID, nickname, or email. Nekiro requires `banned_by` to reference `players.id`; LAAC accepts moderator characters in
+ID, nickname, or email. In this profile, `banned_by` references `players.id`. LAAC accepts moderator characters in
 groups 4, 5, or 6. The actual acting LAAC admin ID and change reason are separately recorded in the operation journal.
-Do not delete that technical TFS character: Nekiro's `ON DELETE CASCADE` foreign key would delete its active bans and
+Do not delete that technical TFS character: the `ON DELETE CASCADE` foreign key would delete its active bans and
 their engine history. Protect the technical character operationally.
 
 The read connection needs `SELECT` on `account_bans`, `account_ban_history`, `accounts`, and `players`.
@@ -285,8 +285,8 @@ and event kind. Imposition keys exclude mutable reason/expiry fields, so repeati
 do not create another imposition notice. Shortening keys additionally include the previous/new deadline pair, so
 each distinct observed reduction notifies once, and replaying the same transition does not send it again. A source
 extension followed by the identical reduction pair is deduplicated because TFS exposes no revision/event ID.
-A later ban with a different source start time is a new event. Nekiro has no immutable ban
-ID: an identical-account ban replaced with the same start timestamp cannot be reliably distinguished and is deduplicated.
+A later ban with a different source start time is a new event. The source schema has no immutable ban ID.
+LAAC deduplicates replacements for the same account and start timestamp because it cannot distinguish them reliably.
 Pending notices use the latest confirmed details; delivered snapshots are not overwritten. Retain terminal outbox rows
 as deduplication tombstones: deleting them can allow a still-active ban to be notified again.
 
@@ -326,7 +326,7 @@ The regular bridge reconciler collects that proof. Runtime outcomes after a know
 | Source row changes outside LAAC | After identity verification, mirror the new details and mark ownership `external`, keeping the exact original pre-ban portal status. It is read-only in admin. |
 | A ban originates outside LAAC | A verified active link is mirrored to portal `Banned`; old sessions are invalidated and the owner can log in only to inspect the private reason. Unlinked or mismatching accounts are skipped. |
 | A legacy portal account is already `Banned`, without an ownership token | It stays banned. A matching external ban can supply details, but restoration preserves the older `Banned` instead of guessing `Active`. |
-| An expired TFS row still occupies its primary key | No replacement or lift is attempted. Nekiro can queue asynchronous cleanup by account ID; replacing the row could let that cleanup delete a newer ban. Wait for engine cleanup and confirm completion. |
+| An expired TFS row still occupies its primary key | No replacement or lift is attempted. TFS can queue asynchronous cleanup by account ID in this downgrade; replacing the row could let that cleanup delete a newer ban. Wait for engine cleanup and confirm completion. |
 | Target has account type 4+ or a character outside groups 1/2/3 | Write rejected: protected game staff can bypass normal ban checks. Tutors and senior tutors (2/3) remain ordinary players for this workflow. If a managed target is later promoted to staff, resolve it with an engine operator. |
 | Moderator character is missing or not group 4/5/6 | New ban rejected without changing portal state. |
 | Snapshot is stale, over limit, or source is unavailable | Preserve the last published snapshot; do not release portal blocks from a failed read. A stale public badge is hidden, not interpreted as proof of no ban. |
@@ -353,8 +353,8 @@ Online membership reflects actual sessions after the independent online sync; th
 An SQL-only ban blocks the account's **next TFS login**. Direct mode alone does not disconnect an already-online
 character. The optional bridge path below enforces it in the running engine. Permanent expiry is `0`;
 timed bans are active through the exact expiry second,
-matching Nekiro's `time > expires_at` expiration condition. All timestamps and admin date inputs use UTC. Keep LAAC
-and TFS clocks synchronized; a wrong clock changes expiry and freshness decisions.
+matching the source engine's `time > expires_at` expiration condition. All timestamps and admin date inputs
+use UTC. Keep LAAC and TFS clocks synchronized to preserve correct expiry and freshness decisions.
 
 ## Runtime enforcement and administrative kick
 
@@ -454,9 +454,9 @@ remain distinct. Missing/unknown receipts keep the reservation until verified; d
 Guild changes, deletion scheduling/cancellation and ordinary profile/account actions never call this disconnect helper.
 Live guild changes and final character-purge runtime integration remain separate work. IP bans remain a future feature.
 
-Automated coverage includes orchestration/ACL/Livewire regressions, expiry-boundary unit tests, and the actual Nekiro
-SQL adapter. The SQL adapter tests use in-memory SQLite by default. An optional local MariaDB run creates and drops
-only uniquely named disposable `laac_ban_test_*` databases:
+Automated coverage includes orchestration/ACL/Livewire regressions, expiry-boundary unit tests, and the SQL
+adapter for TFS 1.5 downgrade by Nekiro (8.60). The SQL adapter tests use in-memory SQLite by default. An
+optional local MariaDB run creates and drops only uniquely named disposable `laac_ban_test_*` databases:
 
 ```bash
 docker compose exec -T -e LAAC_TEST_MARIADB_BANS=1 php-fpm \

@@ -15,11 +15,12 @@ The roster uses the shared rank/first-observed ordering and compact pagination (
 | Promote to vice-leader | Actual leader | Ordinary member |
 | Demote to member | Actual leader | Vice-leader |
 
-The source owner ID, not a rank called Leader or a level-three rank alone, defines leadership. The Nekiro profile
-uses authority levels 1 and 2 for destination ranks and requires exactly one destination rank of that level.
-Membership actions preserve custom rank names. [Guild settings](guilds.md), [war actions](guild-wars.md), and
-[leadership transfer and dissolution](guild-leadership-and-deletion.md) use separate workflows. Protected staff
-characters and characters pending deletion are ineligible for these membership actions.
+The source owner ID, not a rank called Leader or a level-three rank alone, defines leadership. The profile for
+TFS 1.5 downgrade by Nekiro (8.60) uses authority levels 1 and 2 for destination ranks and requires exactly one
+destination rank of that level. Membership actions preserve custom rank names. [Guild settings](guilds.md),
+[war actions](guild-wars.md), and [leadership transfer and dissolution](guild-leadership-and-deletion.md) use
+separate workflows. Protected staff characters and characters pending deletion are ineligible for these
+membership actions.
 
 With the **TFS Bridge** guild write backend (the default), targets and officers may be online; the engine refresh extension
 and v2 bridge handlers are required. Legacy v1 mode requires the target to stay offline until confirmation.
@@ -82,7 +83,7 @@ The existing `GUILDS_WARS_ADVANCED_GUILD_REQUESTS_PER_HOUR` allowance applies; n
 - A failed SQL statement rolls back membership and acknowledgement together. The same command may be retried.
 - Unlinking/restoring accounts, native guild mutations, character deletion and DB restores can invalidate local
   observations. Expected source identities reject stale writes; uncertain/restored journals require operator review.
-- A target can leave/rejoin through another tool. Nekiro has no membership-generation timestamp, so expected rank,
+- A target can leave/rejoin through another tool. The source schema has no membership-generation timestamp, so expected rank,
   account and guild birth checks cannot prove uninterrupted membership (an ABA transition). Use short TTLs and
   coordinate other source writers/restores; this is not an engine-wide transaction coordinator.
 - Recruitment history, invitations and guild metadata are not silently purged when a member leaves/is removed.

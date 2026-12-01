@@ -6,9 +6,10 @@ filters, and pagination. No public ranking request opens the game database, reso
 ## Categories and operator configuration
 
 The active driver/profile registers an engine-neutral category catalog through `GameHighscoreRegistry`. Profiles
-without a registered catalog retain Level only. The shared TFS catalog defines Level, Magic Level, Fist Fighting,
-Club Fighting, Sword Fighting, Axe Fighting, Distance Fighting, Shielding, and Fishing. Only the verified Nekiro
-profile currently registers the full standard catalog; other TFS versions do not inherit unverified skill support.
+without a registered catalog retain Level only. The shared TFS catalog defines Level, Magic Level, Fist
+Fighting, Club Fighting, Sword Fighting, Axe Fighting, Distance Fighting, Shielding, and Fishing. Only the
+profile for TFS 1.5 downgrade by Nekiro (8.60) currently registers the full standard catalog; other TFS versions
+do not inherit unverified skill support.
 
 Configure the global public ceiling independently from synchronization:
 
@@ -45,7 +46,7 @@ Laravel configuration after changing deployment settings.
 
 Rankings always sort descending; there is no visitor-configurable direction or arbitrary SQL column input.
 Level uses experience as an internal descending tie-breaker. Skills use their optional exact progress value
-(Nekiro `*_tries` or `manaspent`) descending; unavailable progress sorts after known progress. Remaining ties use
+(`*_tries` or `manaspent` in this profile) descending; unavailable progress sorts after known progress. Remaining ties use
 normalized name and external character ID in ascending order. Positions are sequential, including across pages.
 Only level or the selected skill value is displayed, never internal progress or experience.
 
@@ -76,9 +77,10 @@ bin/artisan game:sync:characters --mode=bulk --dry-run
 bin/artisan game:sync:characters --mode=bulk
 ```
 
-Nekiro reads allowlisted skill columns in the existing paged SELECT, not one query per character. Source access uses
-the SELECT-only `game` connection. Publication stores normalized rows in `app.game_character_skills`, indexed by
-skill/value/progress, with a local foreign key to `game_characters`. Exact progress is `DECIMAL(39,0)`, never float.
+The profile for TFS 1.5 downgrade by Nekiro (8.60) reads allowlisted skill columns in the existing paged SELECT,
+not one query per character. Source access uses the SELECT-only `game` connection. Publication stores normalized
+rows in `app.game_character_skills`, indexed by skill/value/progress, with a local foreign key to
+`game_characters`. Exact progress is `DECIMAL(39,0)`, never float.
 
 The character staging row carries its observed skill set. Parent characters, skill replacements, and checkpoint
 publication commit in the same app transaction. A failure preserves the previous projection and checkpoint; failed
@@ -97,7 +99,8 @@ code. `TfsProfileRegistry` accepts a safe unique key, a lazy driver factory, and
 duplicate registrations and factories returning a different profile key. Public catalog reads never invoke factories.
 The built-in `tfs` driver key remains unchanged. No environment variable accepts arbitrary implementation class names.
 
-For a Nekiro-based server adding alchemy, a provider can register this composition in `boot()` (imports omitted):
+For a server running TFS 1.5 downgrade by Nekiro (8.60) with a custom alchemy skill, register this composition
+in the provider's `boot()`. The example omits imports.
 
 ```php
 $profiles->register('my-ots', fn (): TfsGameDriver => app(NekiroTfsProfileFactory::class)->create(
@@ -114,10 +117,11 @@ Inject `TfsProfileRegistry $profiles` into the provider's `boot` method. Registe
 configure `game-vocations.profiles['my-ots']` with the private XML path and optional aliases. Operator highscore
 selection belongs under `game-highscores.profiles['tfs']['my-ots']`. Use literal indexing for dotted profile keys.
 
-`NekiroTfsProfileFactory` can also receive a replacement `TfsCharacterSchemaProfileInterface`; it explicitly reuses
-the verified Nekiro account schema. Do not reuse it for an incompatible account schema. A skill adapter implements
-`TfsCharacterSkillProfileInterface` and may replace the column mapper for different layouts. Keep reads batched;
-do not introduce one source query per character. The registered catalog must match the skill keys actually emitted.
+`NekiroTfsProfileFactory` can also receive a replacement `TfsCharacterSchemaProfileInterface`; it explicitly
+reuses the account schema for TFS 1.5 downgrade by Nekiro (8.60). Do not reuse it for an incompatible account
+schema. A skill adapter implements `TfsCharacterSkillProfileInterface` and may replace the column mapper for
+different layouts. Keep reads batched; do not introduce one source query per character. The registered catalog
+must match the skill keys actually emitted.
 
 A custom profile may live in application code or a small Composer extension package; no fork of the official TFS
 package is required. A different engine/transport or fundamentally incompatible integration warrants a separate

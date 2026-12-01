@@ -51,13 +51,14 @@ source rows continue occupying slots; final purge releases them. As with the res
 locally synchronized data, while TFS enforces the authoritative creation limit. Sync never overwrites the LAAC-owned
 `deletion_pending` field. Public queries and other LAAC character mutations must respect `CharacterDeletionGuard`.
 
-## TFS/Nekiro behavior and safety guards
+## Deletion behavior and safety guards
 
-Only the verified Nekiro profile implements `characters.delete`. Core uses `GameCharacterDeletionInterface`; the
-package composes `TfsCharacterDeletionInterface` in its profile factory. Other profiles must supply their own verified
-adapter rather than inherit SQL assumptions about table names or deletion semantics.
+Only the profile for TFS 1.5 downgrade by Nekiro (8.60) implements `characters.delete`. Core uses
+`GameCharacterDeletionInterface`; the package composes `TfsCharacterDeletionInterface` in its profile factory.
+Other profiles must supply their own verified adapter rather than inherit SQL assumptions about table names or
+deletion semantics.
 
-Nekiro already has `players.deletion` (BIGINT). Login-list, game authentication and player preload require
+The source schema includes `players.deletion` (BIGINT). Login-list, game authentication and player preload require
 `deletion = 0`. LAAC writes a unique positive per-request marker, never changes unrelated deletion flags, and verifies
 the same account/player identity and optional creation stamp before every transition. It does not modify TFS schema.
 

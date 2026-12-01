@@ -1,8 +1,66 @@
 @layer components {
     .laac-page {
-        background: var(--laac-canvas);
+        --laac-page-background-base: var(--laac-page-background-color, var(--laac-canvas));
+        background-color: var(--laac-page-background-base);
+        background-image: linear-gradient(transparent 55%, var(--laac-page-background-base)),
+            var(--laac-page-background-image, none);
+        background-position: center top;
+        background-repeat: no-repeat;
+        background-size: 100% max(36rem, 56.25vw), max(64rem, 100%) auto;
         color: var(--laac-text);
         font-family: var(--laac-font-sans);
+    }
+
+    .laac-banner-header:has(> .laac-theme-banner) {
+        position: relative;
+        isolation: isolate;
+        display: grid;
+    }
+
+    .laac-banner-header > :is(.laac-theme-banner, .laac-banner-content) {
+        grid-area: 1 / 1;
+        min-inline-size: 0;
+    }
+
+    /* The graphic sets the preferred height. The controls can make the row taller on narrow screens. */
+    .laac-theme-banner {
+        aspect-ratio: var(--laac-theme-banner-ratio);
+        align-self: start;
+        z-index: -1;
+        pointer-events: none;
+    }
+
+    .laac-theme-banner-default::before,
+    .laac-theme-banner img,
+    .laac-theme-banner::after {
+        position: absolute;
+        inset: 0;
+    }
+
+    .laac-theme-banner-default {
+        --laac-theme-banner-visible-height: 0.6;
+        aspect-ratio: calc(var(--laac-theme-banner-ratio) / var(--laac-theme-banner-visible-height));
+    }
+
+    .laac-theme-banner-default::before {
+        background: var(--laac-theme-banner-image) center /
+            auto calc(100% / var(--laac-theme-banner-visible-height)) no-repeat;
+        content: '';
+    }
+
+    .laac-theme-banner img {
+        display: block;
+        inline-size: 100%;
+        block-size: 100%;
+        object-fit: cover;
+    }
+
+    .laac-theme-banner::after {
+        background: linear-gradient(90deg,
+            color-mix(in srgb, var(--laac-theme-banner-shade) 85%, transparent),
+            color-mix(in srgb, var(--laac-theme-banner-shade) 35%, transparent) 55%,
+            color-mix(in srgb, var(--laac-theme-banner-shade) 75%, transparent));
+        content: '';
     }
 
     .laac-page-glow {
@@ -169,6 +227,43 @@
     .laac-nav-link:hover,
     .laac-nav-link[aria-current='page'] {
         color: var(--laac-accent);
+    }
+
+    .laac-account-summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+    }
+
+    .laac-home-news-post {
+        margin-block-start: 1rem;
+        border-block-start: 1px solid var(--laac-border-soft);
+        padding-block-start: 1rem;
+    }
+
+    .laac-home-news-post:first-child {
+        border-block-start-width: 0;
+    }
+
+    .laac-home-news-toggle {
+        color: var(--laac-accent);
+    }
+
+    .laac-home-news-toggle:hover {
+        color: var(--laac-accent-text);
+    }
+
+    .laac-gallery-preview {
+        display: grid;
+        gap: 0.75rem;
+    }
+
+    .laac-body-preview {
+        border: 1px solid var(--laac-border-soft);
+        border-radius: 0.25rem;
+        background: color-mix(in oklab, var(--laac-canvas) 30%, transparent);
+        padding: 1rem;
     }
 
     .laac-nav-card {
@@ -441,7 +536,7 @@
 
     :is(
         .laac-button, .laac-link, .laac-field, .laac-nav-link, .laac-nav-card, .laac-account-logout,
-        .laac-pagination-control, .laac-dialog-dismiss, .laac-badge[href]
+        .laac-pagination-control, .laac-dialog-dismiss, .laac-badge[href], .laac-home-news-toggle
     ):focus-visible {
         outline: 2px solid var(--laac-focus-ring);
         outline-offset: 2px;

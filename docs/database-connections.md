@@ -40,8 +40,9 @@ Laravel migrations must target this connection.
 The `game` connection points to the engine database and is used for schema inspection, lookup, and read
 synchronization. Give it only `SELECT`. Normal Laravel migrations must not manage the game database.
 
-For `nekiro-1.5-8.6`, the official driver reads the allowlisted identity/statistics fields from `players` and account
-identity fields from `accounts`. It does not read player blobs, IP addresses, credentials, comments, or storage tables.
+For TFS 1.5 downgrade by Nekiro (8.60) (`nekiro-1.5-8.6`), the driver reads allowlisted identity and statistics
+fields from `players` and account identity fields from `accounts`. It does not read player blobs, IP addresses,
+credentials, comments, or storage tables.
 
 Local defaults:
 
@@ -72,8 +73,9 @@ changes. See [Game account integration](game-account-integration.md) and [the TF
 
 ## Character Skill Connections
 
-Nekiro bulk reads fetch allowlisted skill columns and progress through the SELECT-only `game` connection. Staging,
-normalized `game_character_skills`, parent characters, and checkpoints use only `app`; publication is atomic there.
+The bulk reader for TFS 1.5 downgrade by Nekiro (8.60) fetches allowlisted skill and progress columns through the
+SELECT-only `game` connection. Staging, normalized `game_character_skills`, parent characters, and checkpoints
+use only `app`, where publication is atomic.
 The skill foreign key is local to `game_characters`, never to the source database or a LAAC account. Public category
 metadata and ranking requests do not open a game connection. See [Highscores](highscores.md).
 

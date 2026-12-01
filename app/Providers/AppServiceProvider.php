@@ -51,6 +51,7 @@ use App\Infrastructure\Content\GalleryMediaUsageSource;
 use App\Infrastructure\Content\GallerySeoPageProvider;
 use App\Infrastructure\Content\MediaLibraryReferenceSource;
 use App\Infrastructure\Content\SystemSeoPageProvider;
+use App\Infrastructure\Content\ThemeBannerMediaUsageSource;
 use App\Infrastructure\Database\MariaDbSnapshotProcessRunner;
 use App\Infrastructure\GameDatabase\LaravelGameDatabaseConnectionProbe;
 use App\Infrastructure\GameDatabase\SshForwardedDatabaseProbe;
@@ -105,6 +106,7 @@ class AppServiceProvider extends ServiceProvider
                 $this->app->make(ContentEntryMediaUsageSource::class),
                 $this->app->make(AgreementMediaUsageSource::class),
                 $this->app->make(GalleryMediaUsageSource::class),
+                $this->app->make(ThemeBannerMediaUsageSource::class),
             ])
         ));
         $this->app->bind(SeoPageCatalog::class, fn (): SeoPageCatalog => new SeoPageCatalog([
@@ -147,7 +149,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->make(GameOnlineConfiguration::class)->ensureIsValid();
         $this->app->make(GameDeathsConfiguration::class)->ensureIsValid();
         $gameWorlds->ensureIsValid();
-        View::composer('themes.*.partials.sticky-topbar', function (BladeView $view): void {
+        View::composer('themes.*.partials.online-status', function (BladeView $view): void {
             $view->with('onlinePlayerCount', $this->app->make(ReadPublicOnlineSnapshot::class)->latestCount());
             $view->with('gameServerResponds', $this->app->make(GameServerStatus::class)->cached());
         });

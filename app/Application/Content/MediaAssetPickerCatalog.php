@@ -27,10 +27,7 @@ final readonly class MediaAssetPickerCatalog
         $search = trim($search);
         $page = max(1, $page);
 
-        $query = MediaAsset::query()
-            ->with('variants')
-            ->where('gallery_only', false)
-            ->whereNull('purged_at')
+        $query = $this->availableAssets()->with('variants')
             ->when($album === 'unfiled', fn (Builder $query): Builder => $query->whereDoesntHave('albums'))
             ->when(ctype_digit($album), fn (Builder $query): Builder => $query->whereHas(
                 'albums',
@@ -66,14 +63,15 @@ final readonly class MediaAssetPickerCatalog
     /** @return array{id:int,uuid:string,label:string,thumbnail_url:?string,mime_type:string,width:int,height:int}|null */
     public function find(string $uuid): ?array
     {
-        $asset = MediaAsset::query()
-            ->with('variants')
-            ->where('gallery_only', false)
-            ->whereNull('purged_at')
-            ->where('uuid', $uuid)
-            ->first();
+        $asset = $this->availableAssets()->with('variants')->where('uuid', $uuid)->first();
 
         return $asset instanceof MediaAsset ? $this->asset($asset) : null;
+    }
+
+    /** Find an active editorial asset by its stable library UUID. */
+    public function findAsset(string $uuid): ?MediaAsset
+    {
+        return $this->availableAssets()->where('uuid', $uuid)->first();
     }
 
     /** @return array<string, string> */
@@ -82,6 +80,12 @@ final readonly class MediaAssetPickerCatalog
         return MediaAlbum::query()->orderBy('name')->pluck('name', 'id')->mapWithKeys(
             fn (string $name, int|string $id): array => [(string) $id => $name],
         )->all();
+    }
+
+    /** @return Builder<MediaAsset> */
+    private function availableAssets(): Builder
+    {
+        return MediaAsset::query()->where('gallery_only', false)->whereNull('purged_at');
     }
 
     /** @return array{id:int,uuid:string,label:string,thumbnail_url:?string,mime_type:string,width:int,height:int} */

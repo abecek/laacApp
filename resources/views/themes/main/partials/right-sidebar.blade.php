@@ -1,6 +1,6 @@
-<section class="laac-panel">
-    <div class="flex items-center justify-between gap-3">
-        <h2 class="laac-section-label">
+<section class="laac-panel laac-utility-panel">
+    <div class="laac-account-summary">
+        <h2 class="laac-section-label laac-utility-title">
             {{ __('Account') }}
         </h2>
         @auth
@@ -52,14 +52,14 @@
     <div class="mt-4 space-y-3 text-sm text-laac-body">
         @guest
             <a
-                class="laac-nav-card"
+                class="laac-nav-card laac-account-login"
                 href="{{ public_route('login.show') }}"
                 @if (public_current_link(public_route('login.show'))) aria-current="page" @endif
             >
                 {{ __('Login') }}
             </a>
             <a
-                class="laac-nav-card"
+                class="laac-nav-card laac-account-register"
                 href="{{ public_route('register.show') }}"
                 @if (public_current_link(public_route('register.show'))) aria-current="page" @endif
             >
@@ -87,8 +87,8 @@
     </div>
 </section>
 
-<section class="laac-panel">
-    <h2 class="laac-section-label">
+<section class="laac-panel laac-utility-panel">
+    <h2 class="laac-section-label laac-utility-title">
         {{ __('Server') }}
     </h2>
     <div class="mt-4 space-y-3 text-sm text-laac-body">
@@ -117,13 +117,14 @@
     </div>
 </section>
 
-@if (! ($inMobileMenu ?? false) && config('gallery.enabled') && config('gallery.sidebar_enabled'))
+@if (($showGalleryInSidebar ?? true) && ! ($inMobileMenu ?? false)
+    && config('gallery.enabled') && config('gallery.sidebar_enabled'))
     @include(public_theme_view('partials.gallery-sidebar'))
 @endif
 
 @foreach ($publicNavigation['right_sidebar']['sections'] ?? [] as $panel)
-    <section class="laac-panel">
-        <h2 class="laac-section-label">{{ $panel['label'] }}</h2>
+    <section class="laac-panel laac-utility-panel">
+        <h2 class="laac-section-label laac-utility-title">{{ $panel['label'] }}</h2>
         <div class="mt-4 text-sm text-laac-body">
             @include(public_theme_view('partials.navigation-links'), ['links' => $panel['links']])
         </div>

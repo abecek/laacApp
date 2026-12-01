@@ -6,8 +6,9 @@
 2. On `/houses`, test name/town/type/state filters, sorting, page size and pagination in EN/PL/BR and a narrow viewport.
 3. Open a house and use Back after entering from the catalog and a character profile. Check the stale-data warning
    against `HOUSES_ADVANCED_HOUSE_SNAPSHOT_MAX_AGE_TIME`. Private/hidden character owners must not be named publicly.
-4. In admin, classify a Nekiro house with a reason. Sync again: local classification remains unchanged; owner and
-   other source fields refresh. An admin without house-management permission cannot edit it.
+4. In admin, classify a house from TFS 1.5 downgrade by Nekiro (8.60) and enter a reason. Sync again: local
+   classification remains unchanged; owner and other source fields refresh. An admin without house-management
+   permission cannot edit it.
 5. Disable `HOUSES_CATALOG_PUBLIC_ENABLED`: routes and navigation disappear, while explicitly scheduled source reads continue.
 6. Simulate a source failure or excessive snapshot in tests: previous rows remain published. A complete successful
    snapshot may mark missing rows; an incomplete or failed read must not.
@@ -407,10 +408,10 @@ documented direct connection or an already-verified SSH tunnel.
 
 ### Local execution record: 2026-08-06 to 2026-08-07
 
-This record preserves both successful checks and defects discovered while milestone 10.0 was being exercised against
-a disposable Nekiro 1.5/8.6 database over the SSH sidecar. `Passed after fix` means the defect was first reproduced and
-the corrected path was then exercised. `Automated after fix` means the defect was manually reproduced before the fix,
-but only the regression suite verified the corrected path.
+This record preserves both successful checks and defects discovered while milestone 10.0 was being exercised
+against a disposable TFS 1.5 downgrade by Nekiro (8.60) database over the SSH sidecar. `Passed after fix` means
+the defect was first reproduced and the corrected path was then exercised. `Automated after fix` means the
+defect was manually reproduced before the fix, but only the regression suite verified the corrected path.
 
 | ID | Scenario | Result | Evidence or remaining work |
 |---|---|---|---|
@@ -458,7 +459,7 @@ Repeating registration must not create a duplicate or claim the existing engine 
 `game_committed` journal entry may resume an interrupted cross-database operation.
 
 Automation target: retain coverage at the application-action and real-driver contract levels; add a disposable MariaDB
-integration job to cover the exact Nekiro column defaults and transactional behavior.
+integration job to cover the column defaults for TFS 1.5 downgrade by Nekiro (8.60) and transactional behavior.
 
 ### GA-03. Existing external account name
 
@@ -661,7 +662,7 @@ link, an engine password hash, or a contact address.
 Simulate an unwritable/broken operations logger after completion and confirm the record, journal, user, and token remain
 completed; observability failure must not become a partial commit.
 
-### GA-16. Nekiro character read model
+### GA-16. Character read model for TFS 1.5 downgrade by Nekiro (8.60)
 
 Create an application-database development snapshot before changing fixtures, then verify the configured schema and
 first full sweep:
@@ -697,9 +698,9 @@ intact but publish
 duplicate-ID, oversized, incomplete, dangling, or cyclic catalog must make schema inspection or synchronization fail
 closed without replacing the published model.
 
-As a package regression check, resolve two Nekiro drivers against different profile-scoped vocation XML paths and
-confirm each keeps its own labels after both instances exist. Cached XML and aliases must not leak between resolved
-driver graphs.
+As a package regression check, resolve two instances of the driver for TFS 1.5 downgrade by Nekiro (8.60)
+against different profile-scoped vocation XML paths and confirm each keeps its own labels after both instances
+exist. Cached XML and aliases must not leak between resolved driver graphs.
 
 Before the publishing command, confirm the dry run reports the expected read/create/update/missing counters while
 leaving `game_sync_runs`, `game_sync_checkpoints`, `game_character_sync_staging_rows`, and `game_characters` unchanged.
@@ -721,11 +722,11 @@ result links to `/characters/{characterName}` and neither that link nor the sear
 world key. Search is submitted explicitly rather than on every keystroke, returns at most the configured page size,
 preserves query/page navigation, and never opens the game connection.
 
-Prepare representative rows and confirm that every source-visible, non-missing, non-staff character appears regardless
-of whether its account is unlinked, pending, owned by a suspended LAAC user, conflicting, or excluded from reconstruction
-as privileged. On Nekiro, verify that `players.group_id` values 1, 2, and 3 remain visible, including characters on an
-account with privileged reconstruction, while every other group and hidden/source-missing rows stay absent from both
-search and direct profile URLs.
+Prepare representative rows and confirm that every source-visible, non-missing, non-staff character appears
+regardless of whether its account is unlinked, pending, owned by a suspended LAAC user, conflicting, or excluded
+from reconstruction as privileged. On TFS 1.5 downgrade by Nekiro (8.60), verify that `players.group_id` values
+1, 2, and 3 remain visible, including characters on an account with privileged reconstruction, while every other
+group and hidden/source-missing rows stay absent from both search and direct profile URLs.
 
 On a profile page, confirm that an ordinary vocation uses its XML name instead of its numeric key and that technical
 Druid forms use the public Druid alias. Sex is presented as a localized label rather than `0`/`1`, and a zero TFS login
@@ -764,10 +765,11 @@ Test 25, 50, and 100 rows per page, with 50 as the default. Pagination must pres
 must continue at 51 on the second default page, and changing either filter or size must reset to page one. Use MariaDB
 `EXPLAIN` for filtered and unfiltered rankings and confirm the public highscore indexes are available to the optimizer.
 
-After applying migrations and running a full bulk, select each standard Nekiro skill category. Compare values with
-the source; skill ties use descending hidden tries/manaspent, then normalized name and external ID. No sort-direction
-selector is offered. In a disposable source fixture include skills 0, 5, and 10: all are valid and rank descending.
-An absent skill observation must not create a zero entry. Skill-only changes must update after bulk but not online sync.
+After applying migrations and running a full bulk, select each standard skill category for
+TFS 1.5 downgrade by Nekiro (8.60). Compare values with the source; skill ties use descending hidden
+tries/manaspent, then normalized name and external ID. No sort-direction selector is offered. In a disposable
+source fixture include skills 0, 5, and 10: all are valid and rank descending. An absent skill observation must
+not create a zero entry. Skill-only changes must update after bulk but not online sync.
 
 Use more than 200 eligible characters: the default cap gives four 50-row pages, no positions beyond 200, and a capped
 total. Filter a vocation with characters outside the unfiltered top 200 and confirm they can enter its own top 200.
@@ -776,11 +778,12 @@ profession, and page size and confirm reset to page one. Invalid visitor categor
 operator categories/defaults fail configuration validation rather than being silently ignored.
 
 Verify the custom-profile example in [Highscores](highscores.md) on a disposable schema with the custom columns.
-Confirm its catalog and skill values are isolated from the standard Nekiro profile and other TFS versions. Recheck
-the private vocation XML/aliases; custom professions alone must not require registering a new profile. Public routes
-must continue to work with game DB unavailable after a successful sync. Failed real/preview skill batches must leave
-the previous projection unchanged. Automated tests cover rollback, cleanup, dry-run counters, missing/zero values,
-custom profile registration, source mapping, category filtering, and capped pagination.
+Confirm its catalog and skill values are isolated from the bundled profile for
+TFS 1.5 downgrade by Nekiro (8.60) and other TFS versions. Recheck the private vocation XML/aliases; custom
+professions alone must not require registering a new profile. Public routes must continue to work with game DB
+unavailable after a successful sync. Failed real/preview skill batches must leave the previous projection
+unchanged. Automated tests cover rollback, cleanup, dry-run counters, missing/zero values, custom profile
+registration, source mapping, category filtering, and capped pagination.
 
 ### Public character profile throttling
 
@@ -863,9 +866,10 @@ Synthetic characters are also visible in character search, profiles, and highsco
 generates varied scores for every skill category supported by the active profile, including custom categories.
 Cleanup also removes the synthetic skill rows.
 
-Generation requires a profile exposing a vocation catalog. Nekiro uses the same private XML, promotion roots,
-and aliases as bulk sync, so demo and imported characters share their vocation filter groups. Invalid or missing
-catalogs stop generation without replacing existing fixtures. Cleanup does not require the vocation catalog.
+Generation requires a profile exposing a vocation catalog. The profile for TFS 1.5 downgrade by Nekiro (8.60)
+uses the same private XML, promotion roots, and aliases as bulk sync, so demo and imported characters share
+their vocation filter groups. Invalid or missing catalogs stop generation without replacing existing fixtures.
+Cleanup does not require the vocation catalog.
 
 Disable both character and online schedules while testing: a genuine bulk sync may mark fixtures source-missing,
 and a genuine online sync replaces the demo snapshot. Fixtures use normal freshness rules (180 seconds by default);
@@ -904,7 +908,8 @@ overflow, and batch capture consistency also have automated regression coverage.
 
 ### GA-20. Recent deaths
 
-Use a disposable source with the Nekiro `player_deaths` schema. Apply migrations and seed SEO metadata.
+Use a disposable database with the `player_deaths` schema for TFS 1.5 downgrade by Nekiro (8.60). Apply
+migrations and seed SEO metadata.
 
 1. Before the first sync, the list and profile say history is not yet available. Run `game:sync:deaths --dry-run`
    and verify it creates no app data. Run the real sync; an empty source now shows an empty history.
@@ -917,7 +922,8 @@ Use a disposable source with the Nekiro `player_deaths` schema. Apply migrations
    limit without syncing again.
 5. Disconnect the source after publication: both views still read LAAC. A failed sync preserves the old
    checkpoint, while a subsequent successful empty sync clears it. Confirm scheduler registration with
-   `bin/artisan schedule:list`: default every five minutes for Nekiro, absent when disabled or unsupported.
+   `bin/artisan schedule:list`: default every five minutes for TFS 1.5 downgrade by Nekiro (8.60), absent when
+   disabled or unsupported.
 
 See [Character Death History](deaths.md) for the isolated native MariaDB regression and query cost.
 
@@ -953,7 +959,7 @@ flows. Public controllers/forms must render bounded generic errors, while saniti
 failure category. Future transport failure tests should assert both the response body and absence of stack traces,
 hosts, SQL, and credentials.
 
-#### Nekiro installation-specific account columns
+#### Installation-specific account columns for TFS 1.5 downgrade by Nekiro (8.60)
 
 Manual row comparison found `flag`, `key`, and `create_ip` values that differed from older accounts. These columns are
 outside the current canonical account-provisioning contract for the supported profile and LAAC intentionally leaves

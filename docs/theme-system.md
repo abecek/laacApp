@@ -3,7 +3,7 @@
 The public theme system resolves Blade pages, layouts, partials and pagination through an application resolver.
 The active theme supplies visual tokens to the public layout, including when a view is inherited from `main`.
 
-## Current Theme
+## Choose a theme
 
 The active theme defaults to `main` and is configured through:
 
@@ -12,9 +12,23 @@ PORTAL_CONTENT_APPEARANCE_PUBLIC_THEME=main
 ```
 
 The **Public theme** field under **System Settings → Portal & Content → Appearance** offers the installed theme
-directories. A saved database override takes precedence over `.env`. See [Application settings](settings.md).
+directories. Select **Main** or **Harbor**. A saved database override takes precedence over `.env`.
+See [Application settings](settings.md).
 
-The main theme currently contains the shared public layout and pages for:
+Both themes show the portal name from `VITE_APP_NAME` in the visible header. They use `APP_NAME` when the
+front-end name is empty. Refresh the Laravel configuration cache after changing either deployment value.
+
+Under **System Settings → Portal & Content → Appearance**, **Main logo** and **Harbor logo** each open a Media
+Library picker. Select an editorial image and save the settings to use it as the header background. The header
+scales to the image's aspect ratio and grows when the title or controls need more room. Choose a wide image
+for a shorter header. Clearing the selection restores the bundled artwork for that theme
+([Main](../resources/images/main/branding.webp), [Harbor](../resources/images/harbor/branding.webp)).
+Settings and CSV store the selected image's UUID. When importing into another installation, the referenced
+asset must already exist in its Media Library. An active selection protects the image from deletion.
+
+## Shared public views
+
+Main supplies the public pages for:
 
 - homepage, news, and changelog;
 - registration, login, email verification, password reset, and recovery-key email change;
@@ -23,12 +37,34 @@ The main theme currently contains the shared public layout and pages for:
 - server rules, CMS pages, downloads and gallery;
 - the public characters, guilds, wars and houses catalogues.
 
-Repeated content presentation and pagination are implemented as main-theme partials and pagination views. The layout
-keeps the header, sticky topbar, sidebars, central content region, and footer consistent across public routes.
-The shared header displays the portal name. The homepage content starts with the latest published news.
+The public document component owns the HTML language, metadata, Vite assets and Livewire scripts. Both themes use
+the same public routes, Livewire actions and editorial content. The homepage starts with the latest published news.
 
-On desktop the shared main layout uses 15.3425rem and 16.245rem side columns; the central column takes the remaining
-space. Mobile keeps a single content column and the collapsible navigation.
+### Main
+
+Main shows the configured top bar and left navigation. Its desktop layout uses 15.3425rem and 16.245rem side
+columns, with the remaining width available for content. Mobile uses one content column and a collapsible menu.
+The [valley illustration](../resources/images/main/background.webp) fades into the dark page background.
+
+### Harbor
+
+Harbor places the logo, server status and language controls in one dark blue masthead. The interface uses Source
+Sans 3, and the logo uses Georgia. A sticky top bar is the public navigation. On desktop, the main content and
+gallery preview use the wide column. Account, Server and operator-configured
+panels occupy the right column. On smaller screens the top bar opens a menu with those same links and account
+actions, and the content uses one column. The [port illustration](../resources/images/harbor/background.webp)
+fades into the navy page background. See the [desktop concept](theme-concepts/harbor-desktop.png).
+
+The top bar uses the configured navigation order and content visibility rules. Harbor displays the first visible
+Topbar link, the Left sidebar sections and any ungrouped Left sidebar links, then the rest of the Topbar links and
+configured Footer links. A section appears when it has a visible link. Existing link parents retain their own link
+inside the dropdown. Desktop dropdowns respond to mouse hover, click and keyboard activation. Escape closes an
+open dropdown and returns focus to its trigger if focus was inside. On touchscreens groups expand by tapping.
+
+The gallery preview uses published albums from the Media Albums admin resource. If the preview is enabled and
+there are no published photos available, Harbor displays the bundled illustration and the existing empty message.
+Otherwise it shows the published album with the shared carousel and viewer. The same decorative illustration may
+appear beside the collapsed featured news article when it is not shown in the gallery empty state.
 
 Shared Back links keep the server-validated local destination and perform normal navigation, so authentication is
 checked again. `resources/js/public-back-scroll.js` restores the visited destination's scroll position, including its
@@ -36,7 +72,7 @@ exact filters and page, after clicking Back. Positions stay in tab-local session
 (at most 30 URLs). Missing/disabled storage falls back to ordinary navigation; native browser Back restoration is
 not overridden. The link does not bypass access checks with `history.back()`.
 
-The sticky topbar contains the implemented `en`/`pl`/`br` locale switcher. It posts a CSRF-protected language choice,
+The public header contains the `en`/`pl`/`br` locale switcher. It posts a CSRF-protected language choice,
 stores the encrypted preference cookie, and redirects to the server-generated localized equivalent of the current page.
 System paths retain their stable English route segments; News and Changelog details switch to the real translated slug.
 The layout uses locale metadata for the HTML language attribute, indexable-page canonical/`hreflang` links, and explicit
@@ -56,7 +92,7 @@ The resolver supports:
 - an active public theme from `config/themes.php`;
 - `main` as the default and fallback theme;
 - page, layout, partial and pagination resolution;
-- fallback to `main` when a selected child theme does not provide the requested view;
+- fallback to `main` when the selected theme is unavailable or lacks the requested view;
 - rejection of empty, path-traversal, and separator-containing view names.
 
 Public Blade views use `public_theme_view('partials.content.body')` for fragments and
@@ -67,7 +103,7 @@ consistently. Controllers use the application resolver directly.
 
 The public layout sets `data-public-theme` on the root HTML element. Vite builds the shared public stylesheet from
 [`resources/css/app.css`](../resources/css/app.css). It loads the [base palette](../resources/css/themes/main.css),
-additional theme overrides, [Tailwind aliases](../resources/css/public-tokens.css) and
+the [Harbor palette and layout styles](../resources/css/themes/harbor.css), [Tailwind aliases](../resources/css/public-tokens.css) and
 [shared component styles](../resources/css/public-controls.css).
 
 | Role | Shared styles and representative views |
@@ -93,18 +129,12 @@ the theme layout or assets are unavailable. Filament loads its own stylesheet.
 
 ## Create a child theme
 
-The [Slate theme](../resources/css/themes/slate.css) changes colors, type and radii. It inherits the public views from
-`main`. To create another variant, follow these steps.
-
-1. Copy `resources/views/themes/slate/README.md` into `resources/views/themes/<id>/`. The directory makes the theme
-   available to the existing settings selector and tracks a theme that only overrides CSS.
-2. Copy `resources/css/themes/slate.css` to `resources/css/themes/<id>.css`, change its `[data-public-theme="slate"]`
-   selector to your theme ID and customize the tokens you want to override. Import the file after the base palette
-   in `resources/css/app.css`.
-3. Use `bin/build` in the Docker development environment or `npm run build` where frontend dependencies are installed.
-   Select the theme in **System Settings → Portal & Content → Appearance** or set
-   `PORTAL_CONTENT_APPEARANCE_PUBLIC_THEME=<id>` when using deployment configuration.
-4. For structural changes, add only the necessary views under the child directory, such as `pages/home.blade.php`
-   or `partials/header.blade.php`. Missing views inherit from `main`.
+1. Add a directory under `resources/views/themes/<id>/`. The theme selector discovers installed directories.
+2. Add a palette in `resources/css/themes/<id>.css` with selector `[data-public-theme="<id>"]`. Import it after the
+   base palette in `resources/css/app.css`.
+3. Place custom layouts and partials in the child directory, using Harbor as an example. The main theme supplies
+   views absent from the child.
+4. Use `bin/build` in Docker or `npm run build` with the frontend dependencies installed. Select the theme in
+   System Settings or use `PORTAL_CONTENT_APPEARANCE_PUBLIC_THEME=<id>` in deployment configuration.
 
 The [theme audit](theme-audit/README.md) preserves the public Blade inventory used to plan the migration.

@@ -5,7 +5,8 @@
 This stage completes the purchase part of the original 10.2.8 scope after the read-only catalog release.
 Player resale/Buy Now and guild-house lifecycle remain 10.2.9; billing, premium-loss repossession and permanent-ban
 protection periods remain 10.2.10. Read mode needs neither bridge nor native operations. Native house handlers
-support Nekiro, TFS 1.4.2 and TFS 1.6 baselines; the LAAC reader/bridge profile remains Nekiro. Ownership contracts
+support TFS 1.5 downgrade by Nekiro (8.60), TFS 1.4.2, and TFS 1.6. LAAC supplies the house reader and bridge for the
+downgrade profile. Ownership contracts
 must support character or guild ownership without assuming the
 same meaning for `houses.owner` in every engine. No TFS 1.8 profile is included.
 

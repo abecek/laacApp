@@ -87,6 +87,11 @@ final class PublicGalleryTest extends TestCase
             ->assertDontSee('data-gallery-slide', false)->getContent();
         $this->assertIsString($home);
         $this->assertSame(2, substr_count($home, 'data-gallery-sidebar'));
+        config()->set('themes.public.active', 'harbor');
+        $harbor = $this->get('/')->assertOk()->assertSee('laac-gallery-preview-empty')
+            ->assertDontSee('data-gallery-slide', false)->getContent();
+        $this->assertSame(1, substr_count((string) $harbor, 'data-gallery-sidebar'));
+        config()->set('themes.public.active', 'main');
         $this->get('/gallery')->assertOk()->assertSee('No albums are available yet.');
         $this->get('/gallery/server-screenshots')->assertNotFound();
         $this->get($path)->assertNotFound();
@@ -100,6 +105,11 @@ final class PublicGalleryTest extends TestCase
             'data-gallery-slide', "images/{$second->uuid}/thumbnail",
             'data-gallery-step="-1"', 'data-gallery-step="1"', 'data-gallery-viewer',
         ], false);
+        config()->set('themes.public.active', 'harbor');
+        $harbor = $this->get('/')->assertOk()->assertSeeInOrder(['Latest News', 'data-gallery-sidebar', $path], false)
+            ->assertSee('data-gallery-viewer', false)->assertDontSee('laac-gallery-preview-empty')->getContent();
+        $this->assertSame(1, substr_count((string) $harbor, 'data-gallery-sidebar'));
+        config()->set('themes.public.active', 'main');
         config()->set('gallery.sidebar_autoplay_seconds', 0);
         $this->get('/')->assertOk()->assertSee('data-gallery-autoplay-seconds="0"', false);
         $this->get('/gallery')->assertOk()->assertSee('Screenshots')

@@ -7,10 +7,10 @@ also have a Recent deaths section. Both use the same local projection and do not
 
 ## Read model and visibility
 
-The Nekiro 1.5/8.6 profile declares deaths.read.snapshot. It reads the allowlisted player_deaths columns
-player_id, time, level, killed_by, and is_player. It does not need the vocation XML to read deaths.
-The published view shows the time in UTC, victim, level at death, and the final attacker. It does not
-derive a solo kill, add a second attacker from mostdamage_by, or combine this data with guildwar_kills.
+The profile for TFS 1.5 downgrade by Nekiro (8.60) declares `deaths.read.snapshot`. It reads the allowlisted
+player_deaths columns player_id, time, level, killed_by, and is_player. It does not need the vocation XML to
+read deaths. The published view shows the time in UTC, victim, level at death, and the final attacker. It does
+not derive a solo kill, add a second attacker from mostdamage_by, or combine this data with guildwar_kills.
 
 The snapshot retains the union of the newest global events and the newest 20 per victim. Older rows
 can appear when they still belong to either window; there is no seven-day cutoff. The published table is
@@ -23,13 +23,13 @@ Unimported, hidden, privileged, and source-missing victims are excluded from pub
 global cap applies before these filters, so the visible count can be smaller. There is no local character
 foreign key blocking ingestion before a character is imported.
 
-Nekiro stores a PvP attacker's name, not their stable ID. A link is rendered only when the name resolves
-unambiguously to a currently public character in the compatible local projection. Unknown, hidden, and
-ambiguous PvP names are shown as Player without a link or raw source name. A current name match does not
-prove historical identity after a rename or reuse. Both death views show the same cause badges. A named non-player
-killer is shown as a monster with escaped plain text. Nekiro records a last hit without a creature as `field item`;
-the portal shows this as an environmental field effect without inferring fire, poison, or another damage type.
-An empty non-player cause is shown as unknown.
+The source schema for TFS 1.5 downgrade by Nekiro (8.60) identifies PvP attackers by name. A link appears only
+when the name resolves unambiguously to a currently public character in the compatible local projection.
+Unknown, hidden, and ambiguous PvP names are shown as Player without a link or raw source name. A current name
+match does not prove historical identity after a rename or reuse. Both death views show the same cause badges. A
+named non-player killer is shown as a monster with escaped plain text. The engine records a last hit without a
+creature as `field item`. The portal shows this as an environmental field effect without inferring fire, poison,
+or another damage type. An empty non-player cause is shown as unknown.
 
 The global page uses the shared Livewire paginator with 50 results per page. A profile shows 8 by default
 from its own retained window. Changing the display limit does not require a sync. No compatible successful
@@ -78,6 +78,6 @@ count of newly observed unique deaths. Logs use the existing game sync channel w
 queries. Dry-run validates the same source stream but does not write a run, staging rows, or checkpoint.
 Use REPEATABLE READ on app so checkpoint and row reads see the same publication.
 
-Guild-war events use the independent `guild_wars` snapshot described in [Guilds and guild wars](guilds.md).
-Nekiro `guildwar_kills` has its own ID and war ID, but no death ID; the histories are not merged by participant
-name and timestamp.
+Guild-war events use the independent `guild_wars` snapshot described in [Guilds and guild wars](guilds.md). In
+TFS 1.5 downgrade by Nekiro (8.60), `guildwar_kills` stores its own ID and the war ID. It has no death ID, so
+LAAC keeps the two histories separate.

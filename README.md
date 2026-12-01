@@ -14,8 +14,8 @@ The current application includes:
 - runtime [character creation](docs/character-creation.md) from database/JSON templates with starter equipment,
   account-scoped refresh, and per-character public visibility controls;
 
-- a public [theme system](docs/theme-system.md) with shared design tokens, the default `main` theme, and the
-  bundled `slate` theme that inherits public Blade views;
+- a public [theme system](docs/theme-system.md) with shared design tokens and a choice of the default Main theme
+  or Harbor with its two-column layout and top navigation dropdowns;
 - email verification, authenticated email change, password change/reset, required agreements, and optional agreement
   preferences;
 - recovery-key generation, delayed rotation, emergency email change, and dedicated security-report flows;
@@ -39,8 +39,7 @@ The current application includes:
   SEO/sitemap integration, dedicated permissions, and audit events;
 - scheduled recovery-key activation, login-history retention, support auto-close, and attachment retention;
 - scheduled, idempotent normalization of due CMS entries with content-operations logging;
-- provider-neutral human challenges with disabled, future-CAPTCHA placeholder, and server-verified Cloudflare Turnstile
-  modes;
+- optional, server-verified Cloudflare Turnstile protection for selected forms;
 - nonce-based Content Security Policy in report-only or enforced mode, with sanitized, rate-limited browser violation
   reporting;
 - separate `app` and `game` database connections with optional persistent SSH forwarding, safe CLI diagnostics, and
@@ -55,12 +54,13 @@ The current application includes:
 - [game-account bans](docs/bans.md), with independent synchronization, external-ban enforcement, admin moderation,
   private owner-facing ban details, and uncertain-write recovery; optional TFS bridge handlers enforce new bans
   with town-temple relocation and kick, alongside separately authorized per-character administrative kick;
-- atomic bulk character synchronization and dry-run preview for the verified Nekiro profile, publishing a local
-  read model independently of account reconstruction or LAAC ownership;
+- atomic bulk character synchronization and dry-run preview for TFS 1.5 downgrade by Nekiro (8.60). The local
+  read model is independent of account reconstruction and LAAC ownership;
 - localized, rate-limited character search, public profiles, and capped level/skill highscores with vocation filters;
-- atomic online snapshots for Nekiro, a localized paginated online list, and profile online/offline status backed
-  exclusively by fresh local snapshots; failed source reads retain the last published list;
-- [recent deaths](docs/deaths.md) for Nekiro, with a paginated global list and an independent window on profiles;
+- atomic online snapshots for TFS 1.5 downgrade by Nekiro (8.60), a localized paginated online list, and profile
+  online/offline status backed by fresh local snapshots. Failed source reads retain the last published list;
+- [recent deaths](docs/deaths.md) for TFS 1.5 downgrade by Nekiro (8.60), with paginated global history and a separate
+  death history on each profile;
 - private XML-derived vocation names and promotion groups, optional technical-vocation aliases, and character-level
   visibility rules that exclude staff without hiding ordinary characters on privileged accounts;
 
@@ -86,8 +86,8 @@ and contents.
 
 [Durable engine operations](docs/engine-operations.md) and the
 [native house patches](integrations/tfs/patches/house-auctions/README.md) provide bank escrow, primary auction
-settlement and player sales for TFS 1.4.2, Nekiro 1.5 downgrade (including EK) and TFS 1.6. LAAC supplies the
-house reader and bridge profile for Nekiro. The installation guide covers the native patches, financial SQL,
+settlement and player sales for TFS 1.4.2, TFS 1.5 downgrade by Nekiro (8.60), and TFS 1.6. The LAAC house
+reader and bridge support the downgrade profile. The installation guide covers the native patches, financial SQL,
 Lua files and market handoff for `read_write`. The read-only catalog works with the standard TFS binary.
 
 The project currently uses Laravel 12.x, PHP 8.4 in the local container, Livewire 4, and Filament 5. Laravel 12 remains
@@ -144,9 +144,10 @@ bin/composer check-platform-reqs
 
 Redis is the default local session, cache, and queue backend. Mail delivery is captured by Mailpit.
 
-Human challenges default to `disabled`. Set `INTEGRATIONS_TURNSTILE_PROVIDER=turnstile` and configure the Turnstile keys and
-hostname allowlist to enable active protection. The `captcha` option only renders development placeholders because a
-CAPTCHA adapter is not implemented yet. See [Human Challenge Providers](docs/human-challenge.md).
+Human verification is disabled by default. To enable Cloudflare Turnstile, go to **System Settings → Integrations →
+Turnstile**, select **Turnstile**, and configure the site key, secret key, allowed hostnames, and protected forms.
+You can also configure it via `.env` using `INTEGRATIONS_TURNSTILE_PROVIDER=turnstile`. LAAC verifies each protected
+submission with Cloudflare on the server. See [Human Challenge Providers](docs/human-challenge.md) for all settings.
 
 ## Quick Start
 

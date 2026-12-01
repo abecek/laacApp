@@ -1,5 +1,5 @@
-<section data-gallery-sidebar data-gallery class="laac-panel space-y-3">
-    <h2 class="laac-section-label">
+<section data-gallery-sidebar data-gallery class="laac-panel laac-gallery-preview">
+    <h2 class="laac-section-label laac-gallery-preview-title">
         <a href="{{ public_route('gallery.index') }}" class="hover:underline focus-visible:underline">
             {{ __('Gallery') }}
         </a>
@@ -17,7 +17,7 @@
                                 focus-visible:outline-offset-2 focus-visible:outline-laac-accent">
                             <img src="{{ $photo['thumbnail'] }}" alt="{{ $photo['alt'] }}" loading="lazy" decoding="async"
                                 width="{{ $photo['width'] }}" height="{{ $photo['height'] }}"
-                                class="h-auto w-full rounded-md">
+                                class="laac-gallery-preview-image h-auto w-full rounded-md">
                             <span class="sr-only">{{ $gallerySidebar['title'] }}</span>
                         </a>
                     </div>
@@ -30,6 +30,6 @@
         </div>
         <x-gallery-viewer :album-title="$gallerySidebar['title']" :photo-count="count($gallerySidebar['photos'])" />
     @else
-        <p class="text-sm text-laac-muted">{{ __('No albums are available yet.') }}</p>
+        <p class="laac-gallery-preview-empty text-sm text-laac-muted">{{ __('No albums are available yet.') }}</p>
     @endif
 </section>

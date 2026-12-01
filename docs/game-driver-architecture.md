@@ -1,10 +1,11 @@
 # Game Driver Architecture
 
-Character creation is exposed by `GameCharacterCreatorInterface` and `characters.create`. Nekiro supports trusted
-database samples and private JSON templates through replaceable package/profile contracts. A durable LAAC journal
-separates confirmed source creation from account-scoped publication and prevents blind retries after unknown commits.
-`public_visible` is LAAC-owned and survives source upserts; profile defaults are applied only once. See
-[Character creation](character-creation.md) for configuration, boundaries, source schema assumptions and recovery.
+Character creation is exposed by `GameCharacterCreatorInterface` and `characters.create`. The profile for
+TFS 1.5 downgrade by Nekiro (8.60) supports trusted database samples and private JSON templates through
+replaceable package/profile contracts. A durable LAAC journal separates confirmed source creation from
+account-scoped publication and prevents blind retries after unknown commits. `public_visible` is LAAC-owned and
+survives source upserts; profile defaults are applied only once. See [Character creation](character-creation.md)
+for configuration, boundaries, source schema assumptions and recovery.
 
 LAAC separates database transport from game-engine integration. `GameDatabase` configures and tests the direct or SSH-
 forwarded connection. `GameDriver` understands a supported schema, maps engine rows to canonical LAAC data, and declares
@@ -90,12 +91,12 @@ clears a previous missing marker when a character reappears, and sets `source_mi
 the complete source sweep. A failed sweep deletes only its own staging rows and leaves both the previous publication
 and checkpoint unchanged. Delta publication never infers absence from a partial dataset.
 
-The official TFS package declares `characters.read.bulk` only for the verified `nekiro-1.5-8.6` profile. It pages by
-`players.id`, selects an explicit non-credential allowlist, maps zero login/logout timestamps to `null`, and combines
-`deleted`, `deletion`, and `hide_char` into source visibility. Other TFS profiles keep their account capabilities but
-do not claim character support until their schemas and semantics are inventoried.
+The TFS package declares `characters.read.bulk` only for TFS 1.5 downgrade by Nekiro (8.60) (`nekiro-1.5-8.6`).
+It pages by `players.id`, selects an explicit non-credential allowlist, maps zero login/logout timestamps to
+`null`, and combines `deleted`, `deletion`, and `hide_char` into source visibility. Other TFS profiles keep
+their account capabilities but do not claim character support until their schemas and semantics are inventoried.
 
-The package's bulk reader depends only on character-schema and public-vocation contracts. The concrete Nekiro profile
+The package's bulk reader depends only on character-schema and public-vocation contracts. The profile implementation
 under `packages/laac/tfs-game-driver/src/Profiles/Nekiro` owns its columns, visibility rules, group privilege boundary,
 sex mapping, and vocation presentation policy. Driver resolution builds a fresh object graph from
 `game-vocations.profiles.<profile>` rather than sharing a global vocation
@@ -104,10 +105,11 @@ multi-world runtime support; multi-world remains outside the current scope.
 
 ## Online Snapshots
 
-The Nekiro profile declares `online.read.snapshot`. The reader makes a single bounded query joining `players_online`
-to the approved `players` columns and serves the captured result in application batches. This avoids changing
-membership between batch reads of the non-transactional MEMORY table. A new run captures a new result; no cross-run
-reader cache or game transaction is used. Source rows are mapped through the same character mapper as bulk reads.
+The profile for TFS 1.5 downgrade by Nekiro (8.60) declares `online.read.snapshot`. The reader makes a single
+bounded query joining `players_online` to the approved `players` columns and serves the captured result in
+application batches. This avoids changing membership between batch reads of the non-transactional MEMORY table.
+A new run captures a new result; no cross-run reader cache or game transaction is used. Source rows are mapped
+through the same character mapper as bulk reads.
 
 `GameOnlineSnapshotConsumer` validates character DTOs, batch bounds, duplicate IDs across batches, cursor progress,
 and the total configured ceiling. Normal and dry-run orchestration share this validation under the online dataset
@@ -151,12 +153,13 @@ connection. Search is a literal, normalized name-prefix query bounded to 20 resu
 `server_key`, source-availability, and normalized-name index keeps the query selective for the expected tens of
 thousands of rows without a separate search engine.
 
-Search and detail pages share one fail-closed eligibility query. A character must remain source-visible, belong to the
-configured default public world, and not be a privileged staff character. Account links, LAAC user status, and
-reconstruction state do not decide whether game-owned character data is public. The Nekiro package profile declares
-`players.group_id` values 1, 2, and 3 as public; every other group fails closed as staff.
+Search and detail pages share one fail-closed eligibility query. A character must remain source-visible, belong
+to the configured default public world, and not be a privileged staff character. Account links, LAAC user
+status, and reconstruction state do not decide whether game-owned character data is public. The profile for
+TFS 1.5 downgrade by Nekiro (8.60) declares `players.group_id` values 1, 2, and 3 as public; every other group
+fails closed as staff.
 
-The Nekiro reader also normalizes `players.sex` value `0` to `female` and `1` to `male`. A zero login timestamp becomes
+The reader also normalizes `players.sex` value `0` to `female` and `1` to `male`. A zero login timestamp becomes
 `null` in the read model and is presented publicly as "never logged in" rather than as unknown data.
 
 The character profile places current status, level, and vocation in its heading, followed by details, skills,
@@ -164,20 +167,21 @@ and recent deaths. Skills come from `app.game_character_skills` in the compatibl
 Only observed values are shown, including zero. Rank filters, the highscore cap, and raw skill progress do not
 affect the profile. The layout puts character content before sidebars on small screens.
 
-Guild membership links and rank labels come from the separate local guild read model. House fields remain unavailable.
-The profile header also accepts an approved public role label and a confirmed game-account ban indicator.
-Both stay hidden without published data. Nekiro tutor promotions change `accounts.type`, not `players.group_id`;
-group IDs still control public character eligibility. An account ban is not the same as an IP ban, a name lock, or
-a LAAC portal ban. Account roles are not synchronized. Account bans use the independent `account_bans` snapshot
-and optional profile indicator; LAAC-origin and verified linked external bans own a guarded portal block. Private
-owner-facing details remain separate from public profile data. See [Game Account Bans](bans.md).
-Outfit and equipment slots are independently gated by `GAME_WORLD_PUBLIC_CHARACTER_INFO_SHOW_OUTFITS` and
-`GAME_WORLD_PUBLIC_CHARACTER_INFO_SHOW_EQUIPMENT`. Both default to false. Enabled sections without data show an unavailable message.
-Enabling them does not start synchronization; there is no outfit, equipment or house data provider yet.
-For this profile, the package resolves numeric `players.vocation` values through the deployment-owned private
-`vocations.xml`. The read model retains the source key, a public name, and the transitive `fromvoc` root used as the
-public filter group. This supports classic promotions, additional base vocations such as Monk, and arbitrary custom
-IDs without assuming a fixed vocation count or identifier interval.
+Guild membership links and rank labels come from the separate local guild read model. House fields remain
+unavailable. The profile header also accepts an approved public role label and a confirmed game-account ban
+indicator. Both stay hidden without published data. Tutor promotions in TFS 1.5 downgrade by Nekiro (8.60)
+change `accounts.type`, not `players.group_id`; group IDs still control public character eligibility. An account
+ban is not the same as an IP ban, a name lock, or a LAAC portal ban. Account roles are not synchronized. Account
+bans use the independent `account_bans` snapshot and optional profile indicator; LAAC-origin and verified linked
+external bans own a guarded portal block. Private owner-facing details remain separate from public profile data.
+See [Game Account Bans](bans.md). Outfit and equipment slots are independently gated by
+`GAME_WORLD_PUBLIC_CHARACTER_INFO_SHOW_OUTFITS` and `GAME_WORLD_PUBLIC_CHARACTER_INFO_SHOW_EQUIPMENT`. Both
+default to false. Enabled sections without data show an unavailable message. Enabling them does not start
+synchronization; there is no outfit, equipment or house data provider yet. For this profile, the package
+resolves numeric `players.vocation` values through the deployment-owned private `vocations.xml`. The read model
+retains the source key, a public name, and the transitive `fromvoc` root used as the public filter group. This
+supports classic promotions, additional base vocations such as Monk, and arbitrary custom IDs without assuming a
+fixed vocation count or identifier interval.
 
 The operator must provide that file at
 `storage/app/private/game-drivers/tfs/nekiro-1.5-8.6/vocations.xml`; `vocations_original.xml` is a reference only.
@@ -211,11 +215,11 @@ protocol/extension rules and [guilds](guilds.md) for supported workflows.
 
 Bulk, delta, online, and death schedules are independent:
 
-These are core configuration entry points, not a declaration that every dataset is supported by the selected driver.
-The official Nekiro profile supports character bulk reads and online/death snapshots. Delta reads remain unsupported;
-leave the delta schedule disabled for that profile. Online scheduling is disabled by default until the operator
-checks the source schema and completes a manual snapshot.
-Death scheduling is enabled by default for profiles declaring the death reader. See [Death History](deaths.md).
+These are core configuration entry points, not a declaration that every dataset is supported by the selected
+driver. The profile for TFS 1.5 downgrade by Nekiro (8.60) supports character bulk reads and online/death
+snapshots. Delta reads remain unsupported; leave the delta schedule disabled for that profile. Online scheduling
+is disabled by default until the operator checks the source schema and completes a manual snapshot. Death
+scheduling is enabled by default for profiles declaring the death reader. See [Death History](deaths.md).
 
 ```dotenv
 GAME_WORLD_ADVANCED_CHARACTER_FULL_SYNC_ENABLED=false

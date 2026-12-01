@@ -120,7 +120,7 @@ remain outside this extension.
 
 ## Scope and trust boundary
 
-- Engine variants: TFS 1.4.2, Nekiro 1.5 downgrade 8.60 (plus the inspected EK baseline), and TFS 1.6.
+- Engine variants: TFS 1.4.2, TFS 1.5 downgrade by Nekiro (8.60), and TFS 1.6.
 - No TFS 1.8 patch or LAAC driver profile is provided.
 - One TFS process owns a game database; clones are rejected. Call only on the game dispatcher thread.
 - The extension does not replace the bridge or portal authorization. A trusted caller must enforce ownership,
@@ -275,8 +275,9 @@ Do not add world mutations or callbacks to transactional persistence. Generic re
 that arbitrary operations can safely be made transactional. Guild-bank or world-scoped handlers may need a different
 native persistence boundary while preserving the same public request/result shape.
 
-The Nekiro bridge's `engine.lua` contains optional wrappers; business bridge handlers do not call the new API yet.
-No bootstrap change, new GlobalEvent or heartbeat advertisement is needed to install the native prerequisite alone.
+The bridge for TFS 1.5 downgrade by Nekiro (8.60) defines optional wrappers in `engine.lua`. Business bridge
+handlers do not call the new API yet. No bootstrap change, new GlobalEvent or heartbeat advertisement is needed
+to install the native prerequisite alone.
 
 ## Live acceptance checklist
 

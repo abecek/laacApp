@@ -43,6 +43,7 @@ final class SettingValue
                 ?: throw new InvalidArgumentException('Enter a valid email address.'),
             'cron' => $this->cron($input),
             'theme' => $this->theme($input),
+            'media_asset' => app(SettingMediaValue::class)->normalize($this->text($input)),
             'secret' => $this->secret($input),
             'required_text' => $this->text($input) ?: throw new InvalidArgumentException('Enter a non-empty value.'),
             default => $this->text($input),

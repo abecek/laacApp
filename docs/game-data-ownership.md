@@ -12,7 +12,7 @@ engine profile may omit unsupported fields, but it must not silently reverse own
 | --- | --- | --- |
 | Portal identity, status, agreements, recovery key | LAAC `app` database | LAAC only |
 | Character identity and game statistics | Game database | Driver read -> LAAC read model |
-| Online state | Game server/database | Nekiro captured snapshot -> atomic LAAC online projection |
+| Online state | Game server/database | Snapshot from TFS 1.5 downgrade by Nekiro (8.60) → atomic LAAC online projection |
 | Character deaths | Game database | Global/per-victim snapshot -> local public history subject to visibility |
 | Account name | LAAC workflow | Registration provisions the supported game profile synchronously |
 | Account email | LAAC workflow | Confirmed changes update a linked profile with email capability |

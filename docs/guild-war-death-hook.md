@@ -2,9 +2,10 @@
 
 ## Requirements and installation
 
-Nekiro runtime wars require the native `Game.refreshGuild` extension and the complete
-[bridge installation](../integrations/tfs/nekiro-1.5-8.6/README.md), including `010_guild_wars.sql`.
-Back up the datapack/database. Preserve the existing death system, normal death records, loot and custom logic.
+Runtime guild wars on TFS 1.5 downgrade by Nekiro (8.60) require the native `Game.refreshGuild` extension and
+the complete [bridge installation](../integrations/tfs/nekiro-1.5-8.6/README.md), including
+`010_guild_wars.sql`. Back up the datapack/database. Preserve the existing death system, normal death records,
+loot and custom logic.
 
 Copy `integrations/tfs/nekiro-1.5-8.6/lua/war_death_hook.lua` to `data/laac-bridge/war_death_hook.lua`.
 At file scope in `data/creaturescripts/scripts/playerdeath.lua`, before `onDeath`, load:
@@ -37,7 +38,7 @@ One UUID identifies each death attempt. Before submitting it, Lua freezes the so
 event timestamp, both character IDs/names and their guilds. The `laac_bridge_war_death_v2` transaction records the
 native frag, deduplication evidence and managed counter. The context-free v1 routine rejects calls rather than
 guessing membership. The threshold kill freezes the result, then Lua refreshes both guilds without disconnecting anyone.
-Nekiro performs killer PvP attribution before the death callback, preserving the winning kill's wartime treatment.
+The engine performs killer PvP attribution before the death callback, preserving the winning kill's wartime treatment.
 Duration is checked in the death transaction and bounded bridge maintenance, without LAAC Scheduler.
 
 Unknown SQL results retry with the same UUID; never run a fallback INSERT after a timeout. Runtime refresh failures

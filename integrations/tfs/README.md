@@ -1,15 +1,17 @@
 # LAAC game integration bus — protocol 1
 
-This is an optional, operator-installed **generic command bus**, not a guild-only queue. Its base transport needs
-no TFS core patch or public HTTP endpoint. The Nekiro 1.5 / 8.60 profile supplies versioned business handlers.
-Other profiles must supply their own source handlers; standard read-only syncs remain independent of this bus.
+This is an optional, operator-installed **generic command bus**, not a guild-only queue. Its base transport
+needs no TFS core patch or public HTTP endpoint. The profile for TFS 1.5 downgrade by Nekiro (8.60) supplies
+versioned business handlers. Other profiles must supply their own source handlers; standard read-only syncs
+remain independent of this bus.
 
 For a plain-language explanation of the shared database queue, heartbeat, command expiry, crash/restart behavior
 and timing configuration, read [how bridge communication works](../../docs/game-bridge-communication.md).
 
-Optional [guild runtime core patches](patches/guild-runtime-refresh/README.md) expose `Game.refreshGuild(guildId)`
-for TFS 1.4.2, 1.6 and the inspected EK/Nekiro fork. They are separate operator-installed extensions, required by the v2 guild
-runtime handlers and explicit diagnostic. Legacy v1 handlers retain their offline guards.
+Optional [guild runtime core patches](patches/guild-runtime-refresh/README.md) expose
+`Game.refreshGuild(guildId)` for TFS 1.4.2, TFS 1.6, and TFS 1.5 downgrade by Nekiro (8.60). The v2 guild
+runtime handlers and the explicit diagnostic require this operator-installed extension. Legacy v1 handlers
+retain their offline guards.
 
 An explicit [guild runtime refresh diagnostic](../../docs/guild-runtime-refresh.md) can test the extension through
 `guild.refresh.v1` without changing guild business workflows. Its Lua module is included in the complete installation
@@ -29,7 +31,7 @@ The generic transport has no account or guild business rules; profile modules pr
 - `sql/003_ping.sql` and `lua/ping.lua`: generic round-trip diagnostics; only bridge journal rows are modified.
 - `lua/notifications.lua`: shared message rendering and personal/guild-channel delivery through the engine adapter.
 
-### Nekiro profile composition and engine access
+### Profile composition and engine access
 
 `nekiro-1.5-8.6/` contains the profile-specific SQL/Lua implementation and its installation guide:
 
@@ -42,7 +44,7 @@ The generic transport has no account or guild business rules; profile modules pr
 - `lua/guild_messages.lua`: custom English message catalog, independent of portal i18n.
 - `lua/guild_notifications.lua`: profile-owned recipient snapshots and durable notice claims for runtime guild changes.
 
-### Nekiro business handlers and source evidence
+### Business handlers and source evidence
 
 Paths below are relative to `nekiro-1.5-8.6/`:
 
@@ -71,9 +73,9 @@ Paths below are relative to `nekiro-1.5-8.6/`:
 ### Optional native financial prerequisite
 
 [Durable engine operations](patches/engine-operations/README.md) provide generic request/result dispatch and bank
-escrow for TFS 1.4.2, Nekiro 1.5 downgrade (including EK) and TFS 1.6. The
+escrow for TFS 1.4.2, TFS 1.5 downgrade by Nekiro (8.60), and TFS 1.6. The
 [house guide](patches/house-auctions/README.md) covers the complete native patch and financial SQL sequence
-required for the Nekiro profile's house capabilities.
+required for the house capabilities in TFS 1.5 downgrade by Nekiro (8.60).
 
 ### LAAC publishing and confirmation
 
@@ -148,7 +150,7 @@ the [death-script hook](../../docs/guild-war-death-hook.md). Replace only the ex
 copying the helper alone cannot provide correct scoring. Keep war writes disabled until installation and live
 verification. See [rules, receipts and recovery](../../docs/guild-wars.md#bridge-contract-and-recovery).
 
-## SQL installation — Nekiro 1.5 / 8.60
+## SQL installation for TFS 1.5 downgrade by Nekiro (8.60)
 
 Take a game database backup first. On the TFS host, create `data/laac-bridge/sql/` inside the TFS root and copy
 these installers there. Repository paths below are relative to the LAAC repository root:
@@ -192,14 +194,15 @@ mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_
 
 `001` creates the generic queue/status tables; `002` installs `laac_bridge_guild_join_v1`; `003` installs
 `laac_bridge_ping_v1`; `004` installs `laac_bridge_guild_member_change_v1` for Leave, Kick and rank changes;
-`005` installs `laac_bridge_guild_lifecycle_v1` for leadership transfer/succession and dissolution.
-`006` installs `laac_bridge_account_action_v1` and its execution evidence table for bans and administrative kicks.
-The generic installers are shared, but `002`, `004`, `005` and `006` are **Nekiro-specific**: other profiles need compatible
-handlers rather than blindly installing these procedures.
-`007` is also profile-specific and installs the durable SQL-to-native guild runtime path described above.
-`008` installs the independent read-side ban/guild refresh retry table; see activity requirements above for grants.
-`009` creates `laac_bridge_metrics` and `bridge_completed_metrics`; it is generic and idempotent. Grant TFS
-SELECT/INSERT/UPDATE on the metrics table and LAAC SELECT only. It does not replace any existing procedure.
+`005` installs `laac_bridge_guild_lifecycle_v1` for leadership transfer/succession and dissolution. `006`
+installs `laac_bridge_account_action_v1` and its execution evidence table for bans and administrative kicks. The
+generic installers are shared. Installers `002`, `004`, `005`, and `006` target
+TFS 1.5 downgrade by Nekiro (8.60). Other profiles need compatible handlers rather than blindly installing
+these procedures. `007` is also profile-specific and installs the durable SQL-to-native guild runtime path
+described above. `008` installs the independent read-side ban/guild refresh retry table; see activity
+requirements above for grants. `009` creates `laac_bridge_metrics` and `bridge_completed_metrics`; it is generic
+and idempotent. Grant TFS SELECT/INSERT/UPDATE on the metrics table and LAAC SELECT only. It does not replace
+any existing procedure.
 
 Procedure installers use MariaDB `CREATE OR REPLACE PROCEDURE`: rerunning them installs the shipped definitions
 and preserves routine-specific grants. Tables use `CREATE TABLE IF NOT EXISTS`; the metrics index uses
@@ -219,7 +222,7 @@ Lifecycle handling additionally needs TFS EXECUTE on `laac_bridge_guild_lifecycl
 tables, UPDATE on `guilds`/`guild_membership`, and DELETE on `guilds`, `guild_ranks`, `guild_membership`, `guild_invites`.
 Its required nine source/queue tables must be InnoDB; `players_online` can keep its normal MEMORY engine.
 
-## Lua installation — Nekiro 1.5 / 8.60
+## Lua installation for TFS 1.5 downgrade by Nekiro (8.60)
 
 Install the complete Lua set in the **TFS root**, using the destinations below:
 
@@ -350,11 +353,12 @@ scope. A fresh compatible heartbeat/capability is required before accepting a ne
 
 ## Why stored procedures
 
-The inspected Nekiro DB wrapper automatically reconnects/retries SQL. Splitting a transaction over Lua `db.query`
-calls could continue after a lost transaction. The dispatcher uses an **idempotent CALL for each source mutation**.
-The handler owns START TRANSACTION, validation, mutation, result and COMMIT. An SQL error rolls back and leaves the
-command queued. A reconnect/retry after a successful commit reads the existing final result and makes no new write.
-Attempt counters are diagnostic only and are updated outside the business transaction.
+The database wrapper in TFS 1.5 downgrade by Nekiro (8.60) automatically reconnects and retries SQL. Splitting a
+transaction over Lua `db.query` calls could continue after a lost transaction. The dispatcher uses an
+**idempotent CALL for each source mutation**. The handler owns START TRANSACTION, validation, mutation, result
+and COMMIT. An SQL error rolls back and leaves the command queued. A reconnect/retry after a successful commit
+reads the existing final result and makes no new write. Attempt counters are diagnostic only and are updated
+outside the business transaction.
 
 Account runtime actions additionally perform engine effects after that transaction. `006` commits the ban together
 with a command-linked execution row and `ban_committed=1` progress. The command remains `queued` while runtime

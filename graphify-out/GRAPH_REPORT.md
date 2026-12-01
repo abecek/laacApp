@@ -109,12 +109,12 @@
 - FakeGameBridgeTransport
 - Ban Notification Delivery Tests
 - PublicUserRegistrationValidator
-- Nekiro Account Ban Adapter
+- Account Ban Adapter for TFS 1.5 downgrade by Nekiro (8.60)
 - GameHighscoreRegistry
 - GuildWarAgreement
 - MediaAssetPicker.php
 - Illuminate\Contracts\Queue\ShouldQueue
-- Nekiro Source SQL Schema
+- Source SQL Schema for TFS 1.5 downgrade by Nekiro (8.60)
 - HouseSnapshotData
 - ContentOperationsLogger
 - Game Account Reconstruction Classification
@@ -146,7 +146,7 @@
 - PHPUnit\Framework\TestCase
 - Private TFS Vocation Catalog
 - Recovery Key Rotation Forms
-- TFS Nekiro Profile Implementation
+- Profile Implementation for TFS 1.5 downgrade by Nekiro (8.60)
 - Cloudflare Turnstile Verification
 - docs/deployment.md
 - Account Security Regression Tests
@@ -196,7 +196,7 @@
 - Frontend Build Dependencies
 - Admin Panel Access Tests
 - Guild Member Management Tests
-- Nekiro Character Integration Tests
+- Character Integration Tests for TFS 1.5 downgrade by Nekiro (8.60)
 - Public Phone Number Normalization
 - Game Database Transport Tests
 - Ten local 64×64 male/female starter previews
@@ -951,7 +951,7 @@ Nodes (5): {closure#1}(), DeliverGameBanNotification, GameAccountBanNotification
 Cohesion: 0.29
 Nodes (3): PublicNicknameNormalizer, {closure#1}(), PublicUserRegistrationValidator
 
-### Community 89 - "Nekiro Account Ban Adapter"
+### Community 89 - "Account Ban Adapter for TFS 1.5 downgrade by Nekiro (8.60)"
 Cohesion: 0.14
 Nodes (5): {closure#1}(), {closure#2}(), {closure#3}(), {closure#5}(), NekiroAccountBansTest
 
@@ -967,7 +967,7 @@ Nodes (9): {closure#2}(), {closure#1}(), GuildWarTransitions, {closure#1}(), Rea
 Cohesion: 0.11
 Nodes (6): SendGameBanNotification, SendCharacterDeletionNotification, SendGuildHouseSaleApprovalMail, SendHouseOutbidMail, SendHouseSaleMail, {closure#2}()
 
-### Community 94 - "Nekiro Source SQL Schema"
+### Community 94 - "Source SQL Schema for TFS 1.5 downgrade by Nekiro (8.60)"
 Cohesion: 0.11
 Nodes (33): `account_ban_history`, `account_bans`, `account_storage`, `account_viplist`, `accounts`, `coinbase_payments`, `guild_invites`, `guild_membership` (+25 more)
 
@@ -1067,7 +1067,7 @@ Nodes (9): CharacterLifecycleEnvironmentConfigurationTest, ExampleTest, GameData
 Cohesion: 0.15
 Nodes (4): GenerateInitialPublicUserRecoveryKey, RecoveryKeyGenerator, RequestPublicUserRecoveryKeyChange, SecurityRecoveryKeyForm
 
-### Community 126 - "TFS Nekiro Profile Implementation"
+### Community 126 - "Profile Implementation for TFS 1.5 downgrade by Nekiro (8.60)"
 Cohesion: 0.10
 Nodes (19): PublicCharacterDeathData, PublicDeathCause, Environment, Monster, Player, Unknown, {closure#1}(), {closure#2}() (+11 more)
 
@@ -1549,7 +1549,7 @@ Nodes (6): CloudflareTurnstileVerifier server-side result, action and hostname v
 
 ### Community 328 - "Portal Visual Design Reference"
 Cohesion: 0.29
-Nodes (7): Eternal Kingdoms Portal Reference, Fantasy Branding Header, Grouped Left Navigation, Parchment News Content, Registration Download Calls To Action, Server Status Panel, Three Column Portal Layout
+Nodes (7): Game Portal Reference, Fantasy Branding Header, Grouped Left Navigation, Parchment News Content, Registration Download Calls To Action, Server Status Panel, Three Column Portal Layout
 
 ### Community 329 - "Production Security Validation Documentation"
 Cohesion: 0.29
@@ -1701,11 +1701,11 @@ Nodes (17): Dataset-locked character staging and atomic publication, game_charac
 
 ### Community 391 - "Fantasy Portal Layout Reference"
 Cohesion: 0.40
-Nodes (5): Fantasy Brand Header, Eternal Kingdom Fantasy Portal Reference, Illustrated Online Status Panel, Parchment News Feed, Three Column Portal Layout
+Nodes (5): Fantasy Brand Header, Fantasy Game Portal Reference, Illustrated Online Status Panel, Parchment News Feed, Three Column Portal Layout
 
 ### Community 392 - "Game Portal Layout Reference"
 Cohesion: 0.40
-Nodes (5): Brand And Server Status Header, Central Parchment Content, Eternal Kingdoms Portal Layout Reference, Grouped Sidebar Navigation, Registration Download Actions
+Nodes (5): Brand And Server Status Header, Central Parchment Content, Game Portal Layout Reference, Grouped Sidebar Navigation, Registration Download Actions
 
 ### Community 393 - "Livewire Pagination Controls"
 Cohesion: 0.40

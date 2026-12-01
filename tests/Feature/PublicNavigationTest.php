@@ -36,17 +36,66 @@ class PublicNavigationTest extends TestCase
         $this->withoutVite();
     }
 
-    public function test_slate_inherits_the_public_layout_and_navigation_from_main(): void
+    public function test_harbor_inherits_the_login_form_and_keeps_account_actions_in_the_topbar_on_mobile(): void
     {
-        config(['themes.public.active' => 'slate']);
+        config(['themes.public.active' => 'harbor']);
 
         $response = $this->get(route('login.show'))
             ->assertOk()
-            ->assertSee('data-public-theme="slate"', false)
-            ->assertSee('laac-panel');
+            ->assertSee('data-public-theme="harbor"', false)
+            ->assertSee('harbor-content')
+            ->assertSee('type="password"', false);
 
         $xpath = $this->mobileMenuXPath($response->getContent() ?: '');
-        $this->assertGreaterThan(0, $xpath->evaluate('count(//a[@aria-current="page" and normalize-space(.)="Login"])'));
+        $mobileLogin = '//*[@id="public-mobile-navigation"]//a[@aria-current="page" and normalize-space(.)="Login"]';
+        $this->assertSame(1.0, $xpath->evaluate('count('.$mobileLogin.')'));
+        $this->assertSame(1.0, $xpath->evaluate('count(//main/aside)'));
+        $this->assertSame(1.0, $xpath->evaluate('count(//nav)'));
+    }
+
+    public function test_harbor_topbar_uses_filtered_localized_sections_and_keeps_other_configured_links(): void
+    {
+        config([
+            'themes.public.active' => 'harbor',
+            'content.public.changelog_enabled' => false,
+            'gallery.enabled' => false,
+            'game-guilds.enabled' => false,
+            'game-houses.enabled' => false,
+        ]);
+
+        $sidebar = NavigationMenu::query()->where('key', 'sidebar')->sole();
+        $library = $sidebar->sections()->create([
+            'labels' => ['en' => 'Library', 'pl' => 'Biblioteka'],
+            'sort_order' => 40,
+            'is_active' => true,
+        ]);
+        $footer = NavigationMenu::query()->where('key', 'footer')->sole();
+        $this->item($footer, 'server.rules', NavigationAudience::Everyone, 10, 'Rules shortcut', 'Zasady serwera');
+        $menu = NavigationMenu::query()->where('key', 'topbar')->sole();
+        $parent = $this->item($menu, 'home', NavigationAudience::Everyone, 50, 'Community', 'Społeczność');
+        $child = $this->item($menu, 'news.index', NavigationAudience::Everyone, 10, 'News shortcut', 'Skrót');
+        $child->update(['parent_id' => $parent->id]);
+        $this->item($sidebar, 'account.dashboard', NavigationAudience::Authenticated, 30, 'Profile', 'Profil gracza')
+            ->update(['navigation_section_id' => $library->id]);
+
+        $response = $this->get('/pl')->assertOk()->assertDontSee('Biblioteka')
+            ->assertDontSee('href="https://laac.test/pl/changelog"', false)
+            ->assertDontSee('href="https://laac.test/pl/houses"', false)
+            ->assertDontSee('href="https://laac.test/pl/downloads"', false)
+            ->assertDontSee('data-gallery-sidebar', false);
+        $xpath = $this->mobileMenuXPath($response->getContent() ?: '');
+        $desktop = '//*[@data-harbor-desktop-nav]';
+        $contentLinks = $desktop.'//details[summary[normalize-space(.)="Treści"]]//a';
+        $this->assertSame('Aktualności', $xpath->evaluate('normalize-space('.$contentLinks.')'));
+        $this->assertSame(1.0, $xpath->evaluate('count('.$contentLinks.'[@href="https://laac.test/pl/news"])'));
+        $children = $desktop.'//details[summary[normalize-space(.)="Społeczność"]]//a';
+        $this->assertSame(2.0, $xpath->evaluate('count('.$children.')'));
+        $this->assertSame(1.0, $xpath->evaluate('count('.$desktop.'//a[normalize-space(.)="Zasady serwera"])'));
+        $this->assertSame(0.0, $xpath->evaluate('count(//footer//nav)'));
+
+        $this->actingAs(User::factory()->create());
+        $this->get('/pl')->assertOk()->assertSee('Biblioteka')->assertSee('Profil gracza')
+            ->assertSee('action="https://laac.test/pl/logout"', false);
     }
 
     public function test_default_navigation_has_no_placeholder_links_or_empty_library_section(): void

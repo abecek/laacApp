@@ -16,6 +16,7 @@ class HomePageTest extends TestCase
     public function test_home_route_renders_the_public_news_section_without_placeholders(): void
     {
         $this->withoutVite();
+        config(['themes.public.brand_name' => null, 'app.name' => 'LAAC Account Maker']);
 
         $response = $this->get('/');
 

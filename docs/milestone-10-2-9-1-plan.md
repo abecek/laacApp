@@ -98,8 +98,7 @@ covers character moderation, in-game intervention, the admin views used to trace
 
 ## TFS source review
 
-The supported profiles are Nekiro 1.5 8.60, Nekiro 1.5 8.60 EK, Forgotten Server 1.4.2 and
-Forgotten Server 1.6.
+The reviewed engine versions are TFS 1.5 downgrade by Nekiro (8.60), Forgotten Server 1.4.2 and Forgotten Server 1.6.
 
 - A Lua login event can deny initial world entry by returning false. ProtocolGame has a separate path that
   attaches to an already-online Player. A login event alone cannot enforce the same restriction on this
@@ -109,6 +108,6 @@ Forgotten Server 1.6.
   storage for multiple independent restrictions and their LAAC-provided messages.
 - The reviewed Lua bindings have no player rename method. The C++ Player name setter only changes the
   field, while Game indexes online players by lowercase name. Use the offline rename path for this milestone.
-- All four existing guild runtime patches refresh the in-memory guild name and close any open guild chat
+- The existing guild runtime patches refresh the in-memory guild name and close any open guild chat
   with the old name. Reopening the channel picks up the new name. Reuse Game.refreshGuild after the source
   write, and retry the refresh without repeating the rename. Verify live behavior on the deployed profiles.

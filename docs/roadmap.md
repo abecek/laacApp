@@ -19,10 +19,10 @@ or URL parameter. Filtered and paginated variants remain noindex while the base 
 ### 10.2.3.1 — TFS Character Profile Decoupling
 
 Explicit package contracts define character schema semantics and public vocation presentation. The generic
-bulk reader no longer depends on the Nekiro implementation, and each resolved Nekiro driver receives a fresh,
+bulk reader uses those contracts. Each driver instance for TFS 1.5 downgrade by Nekiro (8.60) receives a fresh,
 profile-scoped schema, vocation catalog, public-vocation policy, and reader graph. This prevents one profile's cached
 XML or aliases from leaking into another resolved driver while preserving the current single-world runtime behavior.
-Nekiro implementations live under `packages/laac/tfs-game-driver/src/Profiles/Nekiro`.
+The profile implementation lives under `packages/laac/tfs-game-driver/src/Profiles/Nekiro`.
 
 ### 10.2.3.2 — Project Architecture Graph Report
 
@@ -32,27 +32,30 @@ documentation take precedence when the report diverges after later edits.
 
 ### 10.2.4 — Online Character Snapshots
 
-Nekiro captures online membership through one bounded source query and publishes it atomically into local tables.
-The localized public list has 25/50/100-row pagination, shared character eligibility, stale-data warnings, and profile
-status only for fresh compatible snapshots. Source failures preserve the previous list, while successful empty reads
-publish zero membership. The command supports dry-run validation without persistence; online scheduling is opt-in.
-Regression coverage includes transaction rollback, duplicate/cursor checks, locking, and a disposable MariaDB MEMORY
-source test. Multi-world remains outside scope.
+The profile for TFS 1.5 downgrade by Nekiro (8.60) captures online membership through one bounded source query
+and publishes it atomically into local tables. The localized public list has 25/50/100-row pagination, shared
+character eligibility, stale-data warnings, and profile status only for fresh compatible snapshots. Source
+failures preserve the previous list, while successful empty reads publish zero membership. The command supports
+dry-run validation without persistence; online scheduling is opt-in. Regression coverage includes transaction
+rollback, duplicate/cursor checks, locking, and a disposable MariaDB MEMORY source test. Multi-world remains
+outside scope.
 
 ### 10.2.4.1 — Skill Highscores
 
-Highscores expose driver/profile-declared categories, descending skill rankings, vocation filtering, and 25/50/100-row
-pagination within a global default top-200 ceiling applied after filtering. Nekiro bulk synchronization publishes
-normalized skills atomically with characters, preserves exact progress tie-breakers, and accepts values below ten.
-The TFS package shares its standard catalog while profiles own source mappings. Trusted custom-profile registration
-supports additional skills without modifying the official package. See [Highscores](highscores.md) for configuration,
-publication semantics, and extension examples.
+Highscores expose driver/profile-declared categories, descending skill rankings, vocation filtering, and
+25/50/100-row pagination within a global default top-200 ceiling applied after filtering. Bulk synchronization
+for TFS 1.5 downgrade by Nekiro (8.60) publishes normalized skills atomically with characters, preserves exact
+progress tie-breakers, and accepts values below ten. The TFS package shares its standard catalog while profiles
+own source mappings. Trusted custom-profile registration supports additional skills without modifying the
+official package. See [Highscores](highscores.md) for configuration, publication semantics, and extension
+examples.
 
 ### 10.2.5 — Character Death History
 
-Nekiro publishes separate global and per-character history windows in one atomic death snapshot. Public lists and
-profiles apply local visibility rules without querying the game database. The schedule defaults to every five minutes
-on supported profiles; limits and scheduling are configurable. See [Character Death History](deaths.md).
+The profile for TFS 1.5 downgrade by Nekiro (8.60) publishes separate global and per-character history windows
+in one atomic death snapshot. Public lists and profiles apply local visibility rules without querying the game
+database. The schedule defaults to every five minutes on supported profiles; limits and scheduling are
+configurable. See [Character Death History](deaths.md).
 
 ### 10.2.5.2 — Character Profile Presentation and Mobile Navigation
 
@@ -197,15 +200,16 @@ not a planned milestone; existing hooks are preparation only.
 
 Generic `Game.executeOperation` / `Game.getOperationResult` native dispatch, versioned bank reserve/release/capture
 handlers, immutable receipts, escrow ownership and player-save transaction integration. Operator-applied patches
-target TFS 1.4.2, Nekiro 1.5 downgrade, and TFS 1.6; no new driver profile or
+target TFS 1.4.2, TFS 1.5 downgrade by Nekiro (8.60), and TFS 1.6; no new driver profile or
 house-auction capability is enabled. See [engine operations](engine-operations.md) for installation, recovery rules,
 limits and required full-build/live validation.
 
 ### 10.2.8 — Houses Foundation & Read-Only Catalog (implemented)
 
-Read-only Nekiro catalog synchronization, public catalog/details, account/character ownership links and audited
-admin classification are implemented. No XML import is required; the native database supplies catalog metadata.
-Primary auctions and durable runtime settlement are the explicitly separated completion stage below.
+The profile for TFS 1.5 downgrade by Nekiro (8.60) supports read-only catalog synchronization, public listings
+and house details, account and character ownership links, and audited admin classification. No XML import is
+required; the native database supplies catalog metadata. Primary auctions and durable runtime settlement are the
+explicitly separated completion stage below.
 
 Snapshots support dry runs, independent scheduling and failure-safe missing-source handling. The public UI includes
 catalog/details, town/type/status filters, price/size/rent sorting and pagination; account and character ownership
@@ -222,9 +226,10 @@ house patch, financial SQL, Lua handler and exclusive market handoff. See the [i
 - Separate public-module visibility from synchronization. In `read` mode, TFS owns all gameplay operations;
   hide write UI and reject backend writes. In `read_write` mode, LAAC manages supported operations through the
   bridge. Guard mode changes while funds or operations remain unsettled.
-- Profile-specific ownership contracts distinguish character ownership, guild ownership and an optional character
-  representative. Implement Nekiro only; prepare contracts, not a TFS 1.8 profile. Preserve local house/guild-house
-  classification across sync where the source has no native type.
+- Profile-specific ownership contracts distinguish character ownership, guild ownership and an optional
+  character representative. The implementation targets TFS 1.5 downgrade by Nekiro (8.60). TFS 1.8 has no driver
+  profile for this feature. Preserve local house/guild-house classification across sync where the source has no
+  native type.
 - Primary-market auctions with configurable duration, level and premium requirements. JSON pricing defines a global
   price per sqm and town overrides; freeze running-auction terms. Enforce character/account ownership limits,
   configurable shared/separate guild-house caps and reservations for highest bidders.
@@ -369,8 +374,7 @@ The panel shows one selected album below **Server** on desktop and below the mai
 2. The public shell, pages and Livewire views use shared Tailwind/CSS tokens and styles for actions, fields, navigation,
    panels, tables, pagination, status messages and overlays.
 
-The [theme system](theme-system.md) documents the Vite asset structure, the selection and fallback behavior, and how
-to build a child theme from the bundled Slate example. Slate inherits the public views and overrides the visual tokens.
+The [theme system](theme-system.md) documents the Vite assets, selection and fallback behavior, and child themes.
 
 ### 10.8 — Optional Changelog & Public Content Polish (implemented)
 
@@ -378,6 +382,50 @@ The [Public Changelog](content.md#public-changelog) setting controls localized a
 links and sitemap inclusion. The editorial workflow and signed previews remain available while public access is
 disabled. The homepage shows News, and the shared header and public archives use reader-facing copy and localized
 interface text in English, Polish and Brazilian Portuguese.
+
+### 10.9 — Harbor Public Theme (implemented)
+
+[Harbor](theme-system.md#harbor) provides a blue header, light content panels, and a two-column desktop layout.
+The public menu renders configured navigation groups as top-bar dropdowns. The shared gallery preview sits below
+the main content, and Account and Server use the right column. Harbor inherits the public views and Livewire
+features from Main.
+
+## Future Features — House Listing Fees & Commerce
+
+### House Resale Listing Fee
+
+- Leave the listing fee disabled by default. In **System Settings → Houses → Auctions and sales**, let operators
+  choose a fixed amount in gold per listing or a rate in gold per sqm of house area. Charge the seller when
+  publishing a resale listing for a house they already own.
+- For a per-sqm fee, multiply the configured rate by the house area. Show the area, rate and total before
+  submission. Freeze the calculated fee for the listing and collect it once through a source-confirmed operation.
+  Insufficient funds prevent publication.
+- Define refund and re-listing rules before implementation. The proposed policy keeps the fee when a published
+  listing expires or the seller cancels it. Retries and edits to the same listing share the original fee record.
+  Confirm the payer and approval behavior separately if the fee also applies to guild-house listings.
+- Reconcile interruptions between the game debit and listing publication. Record the fee and its receipt in the
+  house operation journal. See [player sales](houses.md#player-sales).
+
+### Item Shop, Shop Points & Payments
+
+- Make the shop optional. Operators can enable Premium Time offers, item offers, or both. Manage the catalog,
+  prices in shop points, point packs and availability in the admin panel.
+- Maintain a shop-point ledger per LAAC account for purchases, spending and adjustments, with player-visible
+  history. Keep shop points separate from the in-game gold balance.
+- Start with Stripe Checkout for buying point packs. Grant points once per confirmed payment using verified
+  webhooks and server-side reconciliation. Define refund and dispute handling before enabling live checkout.
+  See [Stripe Checkout fulfillment](https://docs.stripe.com/checkout/fulfillment?ui=full-page).
+- Start delivery with Premium Time for a linked game account, then add item delivery to a selected character
+  through a supported inbox or depot. Use source-confirmed operations and reconcile retries so a successful
+  payment or order delivers its points, premium time or items once. Gate offers by game-driver capability.
+
+### Player Item Marketplace
+
+- Consider a later opt-in auction marketplace where players list existing in-game items and bid in game gold.
+- Require source-confirmed custody of the actual item or stack before publication. Record its identity, quantity
+  and attributes, reserve bids and settle item delivery and gold ownership through durable game operations.
+- Define cancellation, expiry, item return and refund behavior before activating write mode. Reuse bridge
+  receipts and reconciliation patterns from [house auctions](houses.md) and [engine operations](engine-operations.md).
 
 ## Future Infrastructure Research — Object Storage
 

@@ -286,9 +286,10 @@ Each observed account is then classified, and the first matching rule wins:
 | `completed` | terminal; the identity exists |
 | `revoked` | terminal; an operator took the account out of the flow |
 
-For Nekiro, Tutor (`accounts.type = 2`) and Senior Tutor (`3`) follow the same reconstruction rules as ordinary
-players. Gamemaster (`4`) and higher remain excluded from public email recovery. Repeat the account import to
-reclassify previously observed tutor accounts; import does not send recovery links.
+In TFS 1.5 downgrade by Nekiro (8.60), Tutor (`accounts.type = 2`) and Senior Tutor (`3`) follow the same
+reconstruction rules as ordinary players. Gamemaster (`4`) and higher remain excluded from public email
+recovery. Repeat the account import to reclassify previously observed tutor accounts; import does not send
+recovery links.
 
 Ownership is never guessed. When several engine accounts share one normalized address, every member of that group is
 parked rather than offered, because a shared address cannot identify one owner. An account whose address already belongs

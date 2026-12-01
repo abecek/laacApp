@@ -8,6 +8,16 @@ return [
             'themes.public.active', 'Public theme', 'Select the installed theme used by the public portal.',
             'main', 'type' => 'theme',
         ],
+        'PORTAL_CONTENT_APPEARANCE_MAIN_LOGO' => [
+            'themes.public.banners.main', 'Main logo',
+            'Choose a wide image for the Main header. Clear the selection to restore the bundled banner.',
+            null, 'type' => 'media_asset', 'permission' => 'content.media.view',
+        ],
+        'PORTAL_CONTENT_APPEARANCE_HARBOR_LOGO' => [
+            'themes.public.banners.harbor', 'Harbor logo',
+            'Choose a wide image for the Harbor header. Clear the selection to restore the bundled banner.',
+            null, 'type' => 'media_asset', 'permission' => 'content.media.view',
+        ],
     ]],
     ['Portal & Content', 'Homepage and lists', [
         'PORTAL_CONTENT_HOMEPAGE_LISTS_NEWS_COUNT' => [

@@ -6,6 +6,7 @@ namespace App\Filament\Support\Settings;
 
 use App\Application\Settings\SettingDefinition;
 use App\Application\Settings\SettingsOptions;
+use App\Filament\Forms\Components\MediaAssetPicker;
 use App\Support\Duration;
 use App\Support\FileSize;
 use Filament\Forms\Components\Field;
@@ -31,6 +32,7 @@ class SettingsField
 
         return match ($definition->type) {
             'boolean' => Toggle::make($path)->live(),
+            'media_asset' => MediaAssetPicker::make($path)->inDialog('form.'.$path),
             'secret' => ViewField::make($path)->view('filament.forms.settings-secret')
                 ->viewData(['settingKey' => $definition->key]),
             default => $this->textInput($definition, $path),

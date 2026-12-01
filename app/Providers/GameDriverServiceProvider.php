@@ -29,9 +29,12 @@ use App\Application\GameGuild\War\Contracts\GuildWarStakeHandlerInterface;
 use App\Application\GameGuild\War\FinalizeGuildWarCommand;
 use App\Application\GameGuild\War\NoGuildWarStakes;
 use App\Application\GameHouse\Auctions\FinalizeHouseAuctionCommand;
+use App\Application\GameHouse\Auctions\FinalizeHouseListingFee;
+use App\Application\GameHouse\Auctions\HouseListingFee;
+use App\Application\GameHouse\Auctions\RecordHouseSaleNotice;
+use App\Application\GameHouse\FinalizeHouseGameNotice;
 use App\Application\GameHouse\Rent\AdvanceHouseRent;
 use App\Application\GameHouse\Rent\FinalizeHouseDisposition;
-use App\Application\GameHouse\Rent\FinalizeHousePremiumNotice;
 use App\Application\GameHouse\Rent\FinalizeHouseRent;
 use App\Application\GameHouse\Rent\HouseDisposition;
 use App\Application\GameHouse\Rent\NotifyHousePremiumExpiry;
@@ -74,8 +77,12 @@ class GameDriverServiceProvider extends ServiceProvider
         }
         $consumers->register('house.sale.reserve.v1', FinalizeHouseAuctionCommand::class);
         $consumers->register('house.sale.settle.v1', FinalizeHouseAuctionCommand::class);
+        foreach (HouseListingFee::OPERATIONS as $operation) {
+            $consumers->register($operation, FinalizeHouseListingFee::class);
+        }
         $consumers->register(AdvanceHouseRent::OPERATION, FinalizeHouseRent::class);
-        $consumers->register(NotifyHousePremiumExpiry::OPERATION, FinalizeHousePremiumNotice::class);
+        $consumers->register(NotifyHousePremiumExpiry::OPERATION, FinalizeHouseGameNotice::class);
+        $consumers->register(RecordHouseSaleNotice::PERSONAL_PUBLICATION_OPERATION, FinalizeHouseGameNotice::class);
         $consumers->register(QueueHouseDisposition::OPERATION, FinalizeHouseDisposition::class);
         $consumers->register(QueueHouseDisposition::GUILD_OPERATION, FinalizeHouseDisposition::class);
         $consumers->register(QueueHouseDisposition::GUILD_PREMIUM_OPERATION, FinalizeHouseDisposition::class);

@@ -7,6 +7,7 @@ namespace App\Filament\Pages\Sections;
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\GameBridge\GameBridgeConnection;
 use App\Application\GameHouse\Auctions\FreezeHouseAuctionTerms;
+use App\Application\GameHouse\Auctions\HouseListingFee;
 use App\Application\GameHouse\HouseConfiguration;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\GameBridge\GameBridgeException;
@@ -51,6 +52,7 @@ final readonly class HouseStatusSection
                 ->action($this->checkRuntime(...)),
             Action::make('checkHouseRentRuntime')->label('Check house rent runtime')->action($this->checkRent(...)),
         ])->schema([
+            Text::make('House listing fees: '.(config('game-houses.sales.listing_fee_enabled') ? 'Enabled' : 'Disabled')),
             Text::make('LAAC rent: '.(config('game-houses.rent.enabled') ? 'Enabled' : 'Disabled')),
             Text::make('Public module: '.($this->configuration->isEnabled() ? 'Enabled' : 'Disabled')),
             Text::make('Scheduled synchronization: '.(config('game-houses.sync_enabled') ? 'Enabled' : 'Disabled')),
@@ -100,6 +102,16 @@ final readonly class HouseStatusSection
                 ->warning()->send();
 
             return;
+        }
+        if (config('game-houses.sales.listing_fee_enabled')) {
+            try {
+                app(HouseListingFee::class)->requireOperations();
+            } catch (GameBridgeException $exception) {
+                Notification::make()->title($exception->getMessage())
+                    ->body('Check the house listing fee patch and restart the Lua bridge.')->warning()->send();
+
+                return;
+            }
         }
         Notification::make()->title('Primary auctions and player house sales are available.')->success()->send();
     }

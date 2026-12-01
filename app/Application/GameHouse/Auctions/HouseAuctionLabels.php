@@ -15,6 +15,7 @@ final readonly class HouseAuctionLabels
             'awaiting_bid' => 'Awaiting first bid', 'open' => 'Bidding open',
             'awaiting_approval' => 'Awaiting administrator approval', 'expired' => 'Expired without a sale',
             'settling' => 'Purchase awaiting game confirmation',
+            'awaiting_listing_fee' => 'Listing fee awaiting game confirmation',
             'refunding' => 'Refunds in progress', 'settled' => 'House purchased', 'cancelled' => 'Auction cancelled',
             'attention' => 'Administrator verification required', default => 'Unknown',
         };
@@ -46,6 +47,15 @@ final readonly class HouseAuctionLabels
             'protected_character' => 'Protected characters cannot bid on houses.',
             'protected_or_missing_character' => 'Privileged accounts and unavailable characters cannot bid.',
             default => 'Your bid was declined by the game. Check your bank balance and auction requirements.',
+        };
+    }
+
+    public static function listingFeeFailure(?string $code): string
+    {
+        return match ($code) {
+            'insufficient_funds' => 'Your character has insufficient gold in the bank.',
+            'ownership_changed', 'source_changed' => 'This house sale no longer matches the current owner.',
+            default => 'The house listing fee could not be completed. The house was not listed.',
         };
     }
 

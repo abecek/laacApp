@@ -44,6 +44,7 @@ final readonly class ManageHouseSale
      * Create one sale or edit its unbid terms. A guild sale waits for approval of the submitted terms.
      *
      * @param  array{int|null, int}|null  $expectedListing
+     * @param  array{mode: string, rate: int, area: int, amount: int}|null  $expectedFee
      *
      * @throws HouseAuctionException If the sale, buyer terms or live owner are unavailable.
      * @throws GameBridgeException If the bridge or a required operation is unavailable.
@@ -62,13 +63,14 @@ final readonly class ManageHouseSale
         #[SensitiveParameter] string $password,
         #[SensitiveParameter] string $code,
         ?array $expectedListing = null,
+        ?array $expectedFee = null,
     ): HouseAuction {
         [$minimum, $buyNow] = $this->policy->getPrices($minimum, $buyNow);
         $this->publisher->assertMarketAvailable();
         $this->listing->assertAuthenticationRate($user);
 
         return $this->database->connection('app')->transaction(function () use (
-            $user, $houseId, $characterId, $minimum, $buyNow, $password, $code, $expectedListing,
+            $user, $houseId, $characterId, $minimum, $buyNow, $password, $code, $expectedListing, $expectedFee,
         ): HouseAuction {
             $current = User::query()->lockForUpdate()->findOrFail($user->id);
             $this->credentials->assertCurrent($current, $password, $code);
@@ -77,8 +79,10 @@ final readonly class ManageHouseSale
             $house = $this->listing->getLockedHouse($houseId);
             $guild = $this->listing->getSellingGuild($house, $character);
             $auction = $this->getEditableOrNewSale($house, $character, $guild, $expectedListing);
+            $fee = $auction->listing_fee;
             if (! $auction->exists) {
                 $this->policy->assertHousingChargesSettled($house);
+                $fee = $this->publisher->confirmFeeQuote($house, $expectedFee);
             }
             $wasPublished = $auction->published_at !== null;
             $terms = $auction->exists ? [...$auction->terms, 'minimumPrice' => $minimum] : [
@@ -99,13 +103,18 @@ final readonly class ManageHouseSale
                 'seller_acquisition_operation_id' => $house->acquisition_operation_id,
                 'buy_now_price' => $buyNow,
                 'listing_revision' => $auction->exists ? $auction->listing_revision + 1 : 1,
-                'state' => $guild === null ? 'open' : 'awaiting_approval',
+                'listing_fee' => $fee,
+                'state' => match (true) {
+                    $guild !== null => 'awaiting_approval',
+                    ! $wasPublished && $fee !== null => 'awaiting_listing_fee',
+                    default => 'open',
+                },
             ])->save();
             $this->audit($auction, $auction->listing_revision === 1 ? 'listing' : 'edit_listing');
             if ($guild !== null) {
                 $this->approvalMail->record($auction, $house->name, $guild->name);
             } elseif (! $wasPublished) {
-                $this->publisher->publish($auction, $house, null);
+                $this->publisher->startPersonalSale($auction, $house);
             }
 
             return $auction;

@@ -297,6 +297,26 @@ return [
             'game-houses.auctions.maximum_guild_per_account', 'Guild houses per account', 'Separate guild-house limit per account when limits are independent.',
             1, 'type' => 'integer', 'minimum' => 1, 'maximum' => 100,
         ],
+        'HOUSES_AUCTIONS_SALES_LISTING_FEE_ENABLED' => [
+            'game-houses.sales.listing_fee_enabled', 'Charge a house listing fee',
+            'Charge the owner’s character bank when a new private house sale is published.',
+            false, 'type' => 'boolean',
+            'impact' => 'Enabling this setting deducts in-game gold from sellers of newly listed private houses.',
+        ],
+        'HOUSES_AUCTIONS_SALES_LISTING_FEE_MODE' => [
+            'game-houses.sales.listing_fee_mode', 'House listing fee calculation',
+            'Use a fixed gold amount per listing or multiply the rate by the house area in sqm.',
+            'fixed', 'type' => 'choice', 'choices' => ['fixed', 'per_sqm'],
+            'dependsOn' => 'HOUSES_AUCTIONS_SALES_LISTING_FEE_ENABLED',
+            'impact' => 'Changes how much in-game gold future private house listings can cost.',
+        ],
+        'HOUSES_AUCTIONS_SALES_LISTING_FEE_GOLD' => [
+            'game-houses.sales.listing_fee_gold', 'House listing fee in gold',
+            'The total fee in Fixed mode or the price per sqm in Per sqm mode.',
+            1000, 'type' => 'integer', 'minimum' => 1, 'maximum' => PHP_INT_MAX,
+            'dependsOn' => 'HOUSES_AUCTIONS_SALES_LISTING_FEE_ENABLED',
+            'impact' => 'Changes the gold charged when a player publishes a new private house listing.',
+        ],
         'HOUSES_AUCTIONS_SALES_RESALE_DURATION_TIME' => [
             'game-houses.sales.duration_hours', 'Resale duration', 'Duration applied to newly published resale auctions.',
             24, 'type' => 'duration', 'unit' => 'h', 'minimum' => 1, 'maximum' => 8760,

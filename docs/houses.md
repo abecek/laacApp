@@ -103,8 +103,8 @@ Existing settlement and refund work continues. See the
 The bridge must advertise the relevant source operations on a fresh heartbeat. Primary auctions use
 `house.reserve.v1`, `house.purchase.v1` and `house.release.v1`. Player sales use
 `house.sale.reserve.v1`, `house.sale.settle.v1` and the shared `house.release.v1`. The explicit **Check house
-auction runtime** action distinguishes primary auction capability from resale capability.
-The check can also be run from a read-only installation to diagnose the source capabilities.
+auction runtime** action distinguishes primary auction capability from resale capability and checks fee operations
+when the listing fee is enabled. The check reads bridge capabilities and can run from a read-only installation.
 
 ## Primary auctions and bidding rules
 
@@ -191,8 +191,10 @@ guarantee exactly-once delivery if it accepts a message and the process fails be
 ## Settlement, maintenance and edge cases
 
 `game:houses:process-auctions` runs every minute under Scheduler. It reconciles immutable commands before creating
-new purchase/refund work, in bounded batches. It runs even when public pages or new bidding are disabled. Keep the
-bridge, source house handler and scheduler running until every reservation and result is terminal.
+new purchase/refund work, in bounded batches. A later pass delivers a new purchase command and checks for its
+receipt. The auction deadline closes bidding, and ownership changes after TFS confirms settlement. Keep the
+bridge, source house handler and scheduler running until every reservation and result is terminal, including
+while public pages or new bidding are disabled. For local setup, see [background services](../bin/README.md#background-services).
 
 - A queued command is not a confirmed bid/purchase. The result must identify the same reservation, exact amount,
   execution time, and (for purchases) house/owner. Invalid evidence remains locked for investigation.
@@ -242,15 +244,20 @@ The worker rechecks permissions before sending. With the setting disabled,
 new submissions skip these emails, and the worker discards any pending approval emails it processes.
 New listings count toward separate rolling one-hour limits per submitting game account and per selling guild.
 Guild listings count as soon as the leader submits them for approval. Edits and administrator approval of an
-existing listing use the original slot. A cancelled listing still counts for its original window.
+existing listing use the original slot. A withdrawn or expired publication still counts for its original window.
+A private listing closed before publication after fee rejection or return no longer occupies a slot.
 Sellers at the limit can see when the next slot opens in the disabled listing button's tooltip.
-A guild publication queues email for verified LAAC recipients in the current roster and requests a personal
-and guild-channel notice through the guild activity outbox.
+After guild sale approval, the first publication queues email for verified LAAC recipients in the current roster
+and sends personal in-game notices to online guild members, including the leader, and a message to the guild chat.
 Cancelling a published guild sale also sends a guild notice. A confirmed guild house purchase announces the
 house name in the buyer's guild channel. A resale also announces the sale in the seller's guild channel.
-Personal in-game bid, purchase, sale and refund messages include the house name.
 
-`HOUSES_AUCTIONS_SALES_RESALE_DURATION_TIME` defaults to 24. `HOUSES_ADVANCED_PERSONAL_SALES_PER_HOUR` and
+On the first publication of a private resale, LAAC queues a personal notice if the bridge advertises
+`house.sale.notice.v1`. The auction scheduler sends the short-lived notice to the game, where the matching
+seller character receives it if that character is online. Editing the listing does not create another notice.
+Personal in-game listing, bid, purchase, sale and refund messages include the house name.
+
+`HOUSES_AUCTIONS_SALES_RESALE_DURATION_TIME` defaults to `24h`. `HOUSES_ADVANCED_PERSONAL_SALES_PER_HOUR` and
 `HOUSES_ADVANCED_GUILD_SALES_PER_HOUR` limit new listings and default to one. Existing auction level,
 premium, capacity, bid increments and anti-sniping rules apply. A sale and primary auction share the same active
 house slot.
@@ -259,6 +266,34 @@ Bidding and Buy Now require a different TFS account from the seller's. This appl
 account. For a guild house, the current leader's TFS account counts as the seller's. A confirmed bid at or above
 the Buy Now price closes the fixed-price option. The leading bidder can use Buy Now with the same character and
 pay the difference between the confirmed reservation and the fixed price.
+
+### Private house listing fee
+
+Configure the fee in **System Settings → Houses → Auctions and sales**.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `HOUSES_AUCTIONS_SALES_LISTING_FEE_ENABLED` | Off | Charges the character selling a private house when a new listing is published. |
+| `HOUSES_AUCTIONS_SALES_LISTING_FEE_MODE` | Fixed | Uses a total in gold or multiplies the rate by the house area in sqm. |
+| `HOUSES_AUCTIONS_SALES_LISTING_FEE_GOLD` | 1,000 | Sets the total or the rate according to the selected mode. |
+
+The confirmation dialog shows the payer and fee. Changes to a quote before confirmation require the seller
+to review it again. The amount is frozen for the listing after confirmation. The fee applies to private house
+resales. Primary auctions and guild listings follow their own existing terms.
+
+TFS reserves the fee from the seller character’s bank. LAAC opens the listing and starts the auction only
+after TFS confirms capture. If the character has insufficient gold, the house stays unpublished and the seller
+can try again after replenishing the balance. Editing an existing listing does not charge it again. Each
+new listing after withdrawal or expiry uses the current fee. The fee stays paid after publication even if
+the seller withdraws the house or the listing ends without a buyer.
+
+If the house can no longer be published, TFS releases the hold or returns a captured fee to its original payer.
+An unknown result stays pending and reconciliation reads the same command until it can determine the outcome.
+Find the fee amount on the auction record and its reservation, capture and return in the auction’s **Actions**
+journal. Keep the bridge and auction scheduler running while outstanding fees are reconciled, including after
+disabling the setting. Use **System Status → Features → Houses → Check house auction runtime** to check the
+required capabilities. With the fee enabled, new paid listings are refused if any of the four fee operations
+is unavailable. See the [TFS installation guide](../integrations/tfs/patches/house-auctions/README.md#4-lua-activation-and-validation).
 
 ### Settlement and recovery
 

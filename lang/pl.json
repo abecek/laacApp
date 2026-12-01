@@ -1623,5 +1623,15 @@
     "Email or nickname": "E-mail lub pseudonim",
     "The new email confirmation does not match.": "Potwierdzenie nowego adresu e-mail musi być zgodne z nowym adresem.",
     "This reconstruction link has expired. Request a new one or contact support.": "Ten link do odzyskiwania konta wygasł. Poproś o nowy link lub skontaktuj się ze wsparciem.",
-    "This reconstruction link is no longer valid.": "Ten link do odzyskiwania konta jest już nieważny."
+    "This reconstruction link is no longer valid.": "Ten link do odzyskiwania konta jest już nieważny.",
+    "Listing fee awaiting game confirmation": "Opłata za wystawienie oczekuje na potwierdzenie gry",
+    "The house listing fee could not be completed. The house was not listed.": "Nie udało się rozliczyć opłaty. Dom nie został wystawiony.",
+    "The listing fee changed. Close this dialog and review the new fee.": "Opłata uległa zmianie. Zamknij to okno i sprawdź nową kwotę.",
+    "The house listing fee is misconfigured. Contact support.": "Opłata za wystawienie domu jest źle skonfigurowana. Skontaktuj się ze wsparciem.",
+    "A house listing fee cannot be calculated for this house.": "Nie można obliczyć opłaty za wystawienie tego domu.",
+    "The game server cannot process house listing fees right now.": "Serwer gry nie może teraz rozliczyć opłaty za wystawienie domu.",
+    "Listing fee: :amount gold": "Opłata za wystawienie: :amount szt. złota",
+    ":area sqm × :rate gold per sqm": ":area sqm × :rate szt. złota za sqm",
+    "The fee comes from the bank of :character.": "Opłatę pobierzemy z banku postaci :character.",
+    "Once the listing is published, the fee is charged even if the house does not sell.": "Po publikacji opłata jest pobierana również wtedy, gdy dom się nie sprzeda."
 }

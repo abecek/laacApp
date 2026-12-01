@@ -7,6 +7,7 @@ namespace App\Livewire\Public\GameHouse;
 use App\Application\GameBridge\ReconcileGameBridgeOperation;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameHouse\Auctions\HouseAuctionLabels;
+use App\Application\GameHouse\Auctions\HouseListingFee;
 use App\Application\GameHouse\Auctions\ManageHouseSale;
 use App\Application\GameHouse\Auctions\PlaceHouseBid;
 use App\Application\GameHouse\Auctions\ReadHouseAuctions;
@@ -60,7 +61,12 @@ final class HouseAuctionPanel extends Component
     #[Locked]
     public ?int $historyAuctionId = null;
 
-    /** @var array{action: string, auctionId: int|null, revision: int, buyNowPrice: int|null}|null */
+    /**
+     * @var array{
+     *     action: string, auctionId: int|null, revision: int, buyNowPrice: int|null,
+     *     fee: array{mode: string, rate: int, area: int, amount: int}|null
+     * }|null
+     */
     #[Locked]
     public ?array $saleDialog = null;
 
@@ -130,7 +136,7 @@ final class HouseAuctionPanel extends Component
     }
 
     /** @throws Throwable If the requested action or current publication is unavailable. */
-    public function openSaleAction(string $action, ReadHouseAuctions $auctions): void
+    public function openSaleAction(string $action, ReadHouseAuctions $auctions, HouseListingFee $fees): void
     {
         $user = auth()->user();
         abort_unless($user instanceof User && in_array($action, ['list', 'cancel', 'buy'], true), 403);
@@ -144,7 +150,14 @@ final class HouseAuctionPanel extends Component
         if ($action === 'list' && $data['saleListingAvailableAt'] !== null) {
             return;
         }
-        $this->fillSaleDialog($action, $data['auction'], $data['seller']);
+        try {
+            $fee = $action === 'list' && $data['auction'] === null ? $fees->quote($data['house']) : null;
+            $this->fillSaleDialog($action, $data['auction'], $data['seller']);
+            $this->saleDialog['fee'] = $fee;
+        } catch (HouseAuctionException $exception) {
+            $this->feedback = $exception->getMessage();
+            $this->feedbackType = 'error';
+        }
     }
 
     /** Clear transient confirmation and credentials whenever the modal is dismissed. */
@@ -186,7 +199,10 @@ final class HouseAuctionPanel extends Component
     }
 
     /**
-     * @param  array{action: string, auctionId: int|null, revision: int, buyNowPrice: int|null}  $dialog
+     * @param  array{
+     *     action: string, auctionId: int|null, revision: int, buyNowPrice: int|null,
+     *     fee: array{mode: string, rate: int, area: int, amount: int}|null
+     * }  $dialog
      *
      * @throws HouseAuctionException If the selected action is no longer available.
      * @throws GameBridgeException If a required operation is unavailable.
@@ -219,10 +235,13 @@ final class HouseAuctionPanel extends Component
         }
         $auction = $sales->list($user, $this->houseId, (int) $this->characterId,
             $this->minimumPrice, $this->buyNowPrice, $this->password, $this->code,
-            [$dialog['auctionId'], $dialog['revision']]);
-        $awaiting = $auction->state === 'awaiting_approval';
-        $this->feedbackType = $awaiting ? 'info' : 'success';
-        $this->feedback = $awaiting ? 'The sale is awaiting administrator approval.' : 'Your house is listed for sale.';
+            [$dialog['auctionId'], $dialog['revision']], $dialog['fee']);
+        $this->feedbackType = $auction->state === 'open' ? 'success' : 'info';
+        $this->feedback = match ($auction->state) {
+            'awaiting_listing_fee' => null,
+            'awaiting_approval' => 'The sale is awaiting administrator approval.',
+            default => 'Your house is listed for sale.',
+        };
     }
 
     /**
@@ -259,7 +278,7 @@ final class HouseAuctionPanel extends Component
     /** Set confirmation data for the specific active offer shown to the seller or buyer. */
     private function fillSaleDialog(string $action, ?HouseAuction $auction, ?GameCharacter $seller): void
     {
-        $this->saleDialog = ['action' => $action, 'auctionId' => null, 'revision' => 0, 'buyNowPrice' => null];
+        $this->saleDialog = ['action' => $action, 'auctionId' => null, 'revision' => 0, 'buyNowPrice' => null, 'fee' => null];
         if ($auction !== null && $auction->market === 'resale' && $auction->active_house_id !== null) {
             $this->saleDialog['auctionId'] = $auction->id;
             $this->saleDialog['revision'] = $auction->listing_revision;

@@ -75,7 +75,9 @@ final readonly class HouseQueries
                 $auctions->where('native_bid_end', '>', now()->timestamp)
                     ->orWhereHas(
                         'activeAuction',
-                        fn (Builder $active) => $active->whereIn(
+                        fn (Builder $active) => $active->where(
+                            fn (Builder $visible) => $visible->where('market', 'primary')->orWhereNotNull('published_at')
+                        )->whereIn(
                             'state',
                             [
                                 'open',
@@ -198,9 +200,9 @@ final readonly class HouseQueries
         if ($house->market_held) {
             return __('Administrator verification required');
         }
-        if ($house->activeAuction !== null && $house->activeAuction->state !== 'awaiting_approval') {
-            return $house->activeAuction->state === 'open' ? __('Open auction')
-                : __(HouseAuctionLabels::state($house->activeAuction->state));
+        $auction = $house->activeAuction;
+        if ($auction !== null && $auction->isVisibleOnMarket()) {
+            return $auction->state === 'open' ? __('Open auction') : __(HouseAuctionLabels::state($auction->state));
         }
         if ($house->owner_id !== null) {
             return __('Occupied');

@@ -46,11 +46,20 @@ git apply --check "$house_patch"
 git apply "$house_patch"
 git apply --check "$sale_patch"
 git apply "$sale_patch"
+```
+
+### Native extensions for rent, ownership protection and listing fees
+
+Apply the matching `006-house-rent.diff`, `007-house-market-access.diff`,
+`008-guild-house-repossession.diff` and `009-guild-house-premium-review.diff` in order after the house sale patches
+when using the extended housing operations. Apply `010-house-listing-fees.diff` next for private house listing fees.
+Installing the rent extension leaves the choice of rent collector in the server configuration.
+Build after applying the selected patch set, then deploy the binary using the server's normal procedure.
+
+```bash
 cmake -S . -B build-laac
 cmake --build build-laac --parallel 2
 ```
-
-The diffs contain all required C++ changes. Deploy the built binary using the server's normal procedure.
 
 ## 2. Install financial SQL
 
@@ -108,11 +117,9 @@ money.
 
 ### Rent and ownership protection
 
-TFS runs native rent until LAAC collection is selected. To enable LAAC collection, apply the matching
-006-house-rent.diff, 007-house-market-access.diff, 008-guild-house-repossession.diff and
-009-guild-house-premium-review.diff in order,
-install the full Lua bridge and set the server's
-houseRentPeriod to "never" before enabling the LAAC collector in read_write mode. Use the explicit
+TFS runs native rent until LAAC collection is selected. To enable LAAC collection, install the
+native rent and ownership extensions and the full Lua bridge, then set the server's
+`houseRentPeriod` to `"never"` before enabling the LAAC collector in `read_write` mode. Use the explicit
 house rent check in System Status. See [LAAC rent](../../../../docs/houses.md#laac-rent) for rates,
 ownership protection and operator controls.
 
@@ -131,22 +138,25 @@ house_market_exclusive = true,
 ```
 
 `house_market_exclusive` is the operator's explicit acknowledgement that competing market writers above are off.
-When false, the bridge advertises only refunds. Primary auction operations require the primary native handlers
-and transactional storage. Resale operations also require the matching resale handlers and storage. Keep the
-bridge and refund handler running while reservations are outstanding.
+Primary auction operations require the primary native handlers and transactional storage. Resale operations
+also require the matching resale handlers and storage. Disabling exclusive mode stops new primary and resale
+settlements, reservations and publication notices. Existing escrow releases and the capture, release and refund
+phases of listing fees remain available when the matching handlers are installed. Complete outstanding purchases
+before disabling exclusive mode.
 
 In LAAC, select `HOUSES_CATALOG_MODE=read_write`, adapt the JSON price list and requirement/limit settings, refresh the
 configuration cache and run application migrations and permission seeding. Keep Scheduler and the queue worker
 running for reconciliation and email delivery.
 In System Status → Features → Houses, **Check house auction runtime** reports whether the bridge advertises
-primary auction and player sale operations on a fresh heartbeat. Check the running binary, source schema and Lua
-when the primary check passes and player sales are unavailable. Validate settlement with the scenarios below. Use the
-round-trip bridge test to verify delivery separately.
+primary auction and player sale operations on a fresh heartbeat. With listing fees enabled, it also checks all four
+fee operations. Check the running binary, source schema and Lua if a required capability is missing. The round-trip
+bridge test checks transport separately. Use the scenarios below to verify actual gold movement and game notices.
 
 ## 5. Acceptance, observation and recovery
 
 Run the [primary auction scenarios](../../../../docs/functional-testing.md#primary-house-auctions) and the
 [player sale and guild house scenarios](../../../../docs/functional-testing.md#player-house-sales-and-guild-houses).
+If fees are enabled, also run the [listing fee scenarios](../../../../docs/functional-testing.md#private-house-listing-fee).
 In particular test an online and an offline bidder, own-bid increases, outbid refunds and a completed acquisition.
 Money stays in escrow until a source-confirmed release/capture. `game:houses:process-auctions` can reconcile manually;
 Scheduler calls it every minute even if public pages/new bidding are disabled.
@@ -188,6 +198,18 @@ TFS 1.6 uses namespaced configuration access and no `asLowerCaseString` helper; 
 None of these compatibility statements applies automatically to custom forks or TFS 1.8 guild-owned houses.
 
 ### Native operations and transport
+
+Listing fees use `house.listing_fee.reserve.v1`, `house.listing_fee.capture.v1`,
+`house.listing_fee.release.v1` and `house.listing_fee.refund.v1`. The bridge discovers the native handlers before
+advertising these capabilities. They use the existing financial SQL and current `engine.lua` / `house_auctions.lua`.
+A reservation belongs to the confirmed original payer and listing. Keep the full bridge and auction scheduler
+available until outstanding payments and returns finish. Verify capabilities in **System Status → Houses** before
+enabling the fee setting in LAAC.
+
+For the first publication of a private resale, `house_auctions.lua` advertises `house.sale.notice.v1` and
+`workload.lua` classifies it as a notification. It checks the seller and current ownership revision before
+sending the house name to the matching online character. The auction processor handles the notice independently
+of financial operations.
 
 The bridge delivers requests through `Game.executeOperation` and reads native receipts through
 `Game.getOperationResult`. Primary auctions use `house.reserve.v1`, `house.release.v1` and `house.purchase.v1`.

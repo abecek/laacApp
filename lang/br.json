@@ -1623,5 +1623,15 @@
     "Email or nickname": "E-mail ou apelido",
     "The new email confirmation does not match.": "A confirmação do novo e-mail deve corresponder ao endereço informado.",
     "This reconstruction link has expired. Request a new one or contact support.": "Este link de recuperação da conta expirou. Solicite um novo link ou entre em contato com o suporte.",
-    "This reconstruction link is no longer valid.": "Este link de recuperação da conta não é mais válido."
+    "This reconstruction link is no longer valid.": "Este link de recuperação da conta não é mais válido.",
+    "Listing fee awaiting game confirmation": "Taxa de anúncio aguardando confirmação do jogo",
+    "The house listing fee could not be completed. The house was not listed.": "Não foi possível concluir o pagamento da taxa. A casa não foi anunciada.",
+    "The listing fee changed. Close this dialog and review the new fee.": "A taxa mudou. Feche esta janela e confira o novo valor.",
+    "The house listing fee is misconfigured. Contact support.": "A taxa de anúncio está configurada incorretamente. Entre em contato com o suporte.",
+    "A house listing fee cannot be calculated for this house.": "Não é possível calcular a taxa de anúncio desta casa.",
+    "The game server cannot process house listing fees right now.": "O servidor do jogo não pode processar taxas de anúncio agora.",
+    "Listing fee: :amount gold": "Taxa de anúncio: :amount de ouro",
+    ":area sqm × :rate gold per sqm": ":area sqm × :rate de ouro por sqm",
+    "The fee comes from the bank of :character.": "A taxa sai da conta bancária de :character.",
+    "Once the listing is published, the fee is charged even if the house does not sell.": "Depois da publicação, a taxa é cobrada mesmo que a casa não seja vendida."
 }

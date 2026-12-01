@@ -15,12 +15,17 @@
                 <div><dt class="text-laac-muted">{{ __('Minimum bid') }}</dt>
                     <dd class="mt-1 font-semibold tabular-nums">{{ $minimum === null ? '—' : number_format($minimum).' '.__('gold') }}</dd></div>
                 <div><dt class="text-laac-muted">{{ __('Auction ends (UTC)') }}</dt>
-                    <dd class="mt-1">{{ $auction?->ends_at?->utc()->format('Y-m-d H:i') ?? __('After the first accepted bid') }}</dd></div>
+                    <dd class="mt-1">{{ $auction?->ends_at?->utc()->format('Y-m-d H:i') ?? ($auction?->market === 'resale' ? '—' : __('After the first accepted bid')) }}</dd></div>
                 <div><dt class="text-laac-muted">{{ __('Requirements') }}</dt>
                     <dd class="mt-1">{{ __('Level :level', ['level' => $terms['minimumLevel']]) }}
                         @if ($terms['premiumRequired']) · {{ __('Premium required') }} @endif</dd></div>
             </dl>
             @if ($auction !== null)
+                @if ($auction->listing_fee !== null && $auction->published_at === null)
+                    <p class="text-sm text-laac-body">
+                        {{ __('Listing fee: :amount gold', ['amount' => number_format($auction->listing_fee['amount'])]) }}
+                    </p>
+                @endif
                 <p role="status" class="text-sm text-laac-accent-text">{{ __(\App\Application\GameHouse\Auctions\HouseAuctionLabels::state($auction->state)) }}</p>
             @endif
             @if ($canBid)
@@ -61,6 +66,9 @@
             {{ $message }}
         </x-forms.status-message>
     @enderror
+    @if ($listingFeeFailure !== null)
+        <x-forms.status-message type="error">{{ __($listingFeeFailure) }}</x-forms.status-message>
+    @endif
     @if ($feedback)
         <x-forms.status-message :type="$feedbackType" :class="($terms !== null || $configurationError) ? 'mt-6' : ''">
             {{ __($feedback) }}
@@ -80,6 +88,21 @@
                     <p class="text-sm text-laac-body">
                         {{ __('A completed sale moves eligible items to the seller’s depot and clears house access lists.') }}
                     </p>
+                    @if ($saleDialog['fee'] !== null)
+                        @php($fee = $saleDialog['fee'])
+                        <div class="space-y-1 text-sm text-laac-body">
+                            <p class="font-semibold">
+                                {{ __('Listing fee: :amount gold', ['amount' => number_format($fee['amount'])]) }}
+                            </p>
+                            @if ($fee['mode'] === 'per_sqm')
+                                <p>{{ __(':area sqm × :rate gold per sqm', [
+                                    'area' => number_format($fee['area']), 'rate' => number_format($fee['rate']),
+                                ]) }}</p>
+                            @endif
+                            <p>{{ __('The fee comes from the bank of :character.', ['character' => $seller?->name]) }}</p>
+                            <p>{{ __('Once the listing is published, the fee is charged even if the house does not sell.') }}</p>
+                        </div>
+                    @endif
                     <div class="grid gap-3 sm:grid-cols-2">
                         <label class="block space-y-1 text-sm">{{ __('Starting price') }}
                             <input type="text" name="minimum_price" wire:model="minimumPrice" autocomplete="off"

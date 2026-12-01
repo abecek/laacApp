@@ -390,21 +390,13 @@ The public menu renders configured navigation groups as top-bar dropdowns. The s
 the homepage content, and Account and Server use the right column. Harbor inherits the public views and Livewire
 features from Main.
 
-## Future Features — House Listing Fees & Commerce
+### 10.10 — Private House Resale Listing Fee (implemented)
 
-### House Resale Listing Fee
+The optional listing fee charges a fixed gold amount or a rate per sqm on new private house resale
+listings. TFS reserves and captures the fee before publication. LAAC records the outcome and reconciles
+returns for unpublished listings. [Private house listing fee](houses.md#private-house-listing-fee)
 
-- Leave the listing fee disabled by default. In **System Settings → Houses → Auctions and sales**, let operators
-  choose a fixed amount in gold per listing or a rate in gold per sqm of house area. Charge the seller when
-  publishing a resale listing for a house they already own.
-- For a per-sqm fee, multiply the configured rate by the house area. Show the area, rate and total before
-  submission. Freeze the calculated fee for the listing and collect it once through a source-confirmed operation.
-  Insufficient funds prevent publication.
-- Define refund and re-listing rules before implementation. The proposed policy keeps the fee when a published
-  listing expires or the seller cancels it. Retries and edits to the same listing share the original fee record.
-  Confirm the payer and approval behavior separately if the fee also applies to guild-house listings.
-- Reconcile interruptions between the game debit and listing publication. Record the fee and its receipt in the
-  house operation journal. See [player sales](houses.md#player-sales).
+## Future Features — Commerce
 
 ### Item Shop, Shop Points & Payments
 

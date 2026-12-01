@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\GameHouse\Auctions;
 
+use App\Application\GameBridge\GameBridgeConnection;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameGuild\InspectGuildLifecycle;
 use App\Application\GameGuild\RecordGuildActivity;
@@ -11,6 +12,7 @@ use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Domain\GameHouse\HouseAuctionException;
 use App\Models\GameAccount\UserGameAccountLink;
+use App\Models\GameBridge\GameBridgeOperation;
 use App\Models\GameGuild\GameGuild;
 use App\Models\GameHouse\GameHouse;
 use App\Models\GameHouse\HouseAuction;
@@ -18,18 +20,52 @@ use App\Models\GameHouse\HouseSaleMail;
 use App\Models\User;
 use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Str;
+use JsonException;
 use Throwable;
 
 /**
  * @SuppressWarnings("PHPMD.StaticAccess")
- * @SuppressWarnings("PHPMD.CouplingBetweenObjects") Records scoped guild notices and mail outbox entries.
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects") Records scoped game notices and mail outbox entries.
  */
 final readonly class RecordHouseSaleNotice
 {
+    public const string PERSONAL_PUBLICATION_OPERATION = 'house.sale.notice.v1';
+
     public function __construct(
         private RecordGuildActivity $guildActivity,
         private InspectGuildLifecycle $guildSource,
+        private GameBridgeConnection $bridge,
     ) {}
+
+    /**
+     * Record a short-lived personal game notice in the first publication transaction.
+     *
+     * @throws JsonException If the notice payload cannot be encoded.
+     * @throws QueryException If the notice cannot be persisted.
+     * @throws Throwable If an outbox model listener fails.
+     */
+    public function recordPersonalPublication(HouseAuction $auction, GameHouse $house): void
+    {
+        if (! $this->bridge->supports([self::PERSONAL_PUBLICATION_OPERATION])) {
+            return;
+        }
+        $payload = json_encode([
+            'houseId' => $house->external_id,
+            'playerId' => $auction->seller_guid,
+            'accountId' => $auction->seller_account_id,
+            'ownershipRevision' => $auction->seller_ownership_revision,
+        ], JSON_THROW_ON_ERROR);
+        GameBridgeOperation::query()->create([
+            ...$house->only(['server_key', 'driver_key', 'driver_profile']),
+            'id' => (string) Str::ulid(),
+            'operation' => self::PERSONAL_PUBLICATION_OPERATION,
+            'user_id' => $auction->seller_user_id,
+            'payload' => $payload,
+            'payload_hash' => hash('sha256', $payload),
+            'expires_at' => min(time() + 180, $auction->ends_at->timestamp ?? PHP_INT_MAX),
+        ]);
+    }
 
     /**
      * Record mail and game notices for a confirmed guild listing.

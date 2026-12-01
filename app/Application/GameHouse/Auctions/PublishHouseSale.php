@@ -17,6 +17,7 @@ use App\Models\GameHouse\HouseAuction;
 use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
+use JsonException;
 use Throwable;
 
 /**
@@ -30,6 +31,8 @@ final readonly class PublishHouseSale
         private GameBridgeConnection $bridge,
         private SynchronizeHouses $synchronize,
         private RecordHouseSaleNotice $notices,
+        private QueueHouseListingFee $feeCommands,
+        private HouseListingFee $fees,
     ) {}
 
     /**
@@ -53,6 +56,28 @@ final readonly class PublishHouseSale
     }
 
     /**
+     * Resolve and verify the owner’s confirmed amount before saving any fee intent.
+     *
+     * @param  array{mode: string, rate: int, area: int, amount: int}|null  $expected
+     * @return array{mode: string, rate: int, area: int, amount: int}|null
+     *
+     * @throws HouseAuctionException If the quote is invalid or changed since it was confirmed.
+     * @throws GameBridgeException|GameDriverOperationException If the source cannot handle the fee.
+     */
+    public function confirmFeeQuote(GameHouse $house, ?array $expected): ?array
+    {
+        $fee = $this->fees->quote($house);
+        if ($fee !== $expected) {
+            throw new HouseAuctionException('The listing fee changed. Close this dialog and review the new fee.');
+        }
+        if ($fee !== null) {
+            $this->fees->requireOperations();
+        }
+
+        return $fee;
+    }
+
+    /**
      * Refresh the source projection before acting on a listing.
      *
      * @throws HouseAuctionException If a complete current source publication is unavailable.
@@ -68,13 +93,28 @@ final readonly class PublishHouseSale
     }
 
     /**
+     * Start publication within the owner’s transaction, holding paid listings until source capture.
+     *
+     * @throws Throwable If the listing cannot be published or its fee command cannot be recorded.
+     */
+    public function startPersonalSale(HouseAuction $auction, GameHouse $house): void
+    {
+        if ($auction->listing_fee !== null) {
+            $this->feeCommands->queue($auction, 'fee_reserve');
+
+            return;
+        }
+        $this->publish($auction, $house, null);
+    }
+
+    /**
      * Publish the listing and record its notice in the caller's transaction.
      *
      * @throws HouseAuctionException If the current guild leader cannot publish the house.
      * @throws GuildActionRejectedException If the guild scope or lifecycle reader is unavailable.
      * @throws GameDriverOperationException If the active game driver cannot initialize.
      * @throws QueryException If the listing or its notice cannot be read or persisted.
-     * @throws JsonEncodingException If the guild activity payload cannot be encoded.
+     * @throws JsonEncodingException|JsonException If a notice payload cannot be encoded.
      * @throws Throwable If an auction or notice model lifecycle listener fails.
      */
     public function publish(HouseAuction $auction, GameHouse $house, ?GameGuild $guild): void
@@ -91,7 +131,10 @@ final readonly class PublishHouseSale
             'ends_at' => $ends, 'maximum_ends_at' => $cap]);
         if ($guild !== null) {
             $this->notices->recordPublication($auction, $house, $guild);
+
+            return;
         }
+        $this->notices->recordPersonalPublication($auction, $house);
     }
 
     /**

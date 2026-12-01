@@ -334,3 +334,7 @@ Enable the house auction Lua module for rent and repossession capabilities. Use 
 in the TFS configuration when LAAC collects rent. Rebuild and restart TFS before enabling LAAC's
 HOUSES_RENT_ENABLED in read_write mode. Check the runtime in System Status.
 The active Market hold set is loaded during startup and periodically refreshed by the bridge.
+
+See the [house extension guide](../patches/house-auctions/README.md#native-extensions-for-rent-ownership-protection-and-listing-fees)
+for the optional private listing fee patch and source checks. The current `house_auctions.lua` and `workload.lua`
+also support the personal notice sent when a private resale is published.

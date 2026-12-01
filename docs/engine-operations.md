@@ -168,7 +168,10 @@ Release/capture accept no caller-supplied amount. They resolve it from the origi
 character/account owner. A different request cannot reuse an existing reservation ID, release it twice, or capture
 it after release. The separate house extension implements explicit `house.reserve.v1` increases for its own
 reservation/auction identity; generic `bank.reserve.v1` never silently increases an existing reservation.
-Seller payments and guild-bank funding are not implemented by this extension.
+Seller payments and guild-bank funding are not implemented by this extension. The house extension uses
+a separate reservation type for private resale listing fees. Its reserve and capture operations verify the
+source house identity. Its release and refund operations verify the original payer and fee reservation.
+See [private house listing fees](houses.md#private-house-listing-fee).
 
 The return value is `{ state = '...', code = '...', data = { ... } }`. Applied bank receipts include string
 `amount`, `balance` and `reservationId` fields. `balance` is the historical balance immediately after preparation,

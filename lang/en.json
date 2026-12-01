@@ -1069,5 +1069,15 @@
     "Email or nickname": "Email or nickname",
     "The new email confirmation does not match.": "The new email confirmation does not match.",
     "This reconstruction link has expired. Request a new one or contact support.": "This reconstruction link has expired. Request a new one or contact support.",
-    "This reconstruction link is no longer valid.": "This reconstruction link is no longer valid."
+    "This reconstruction link is no longer valid.": "This reconstruction link is no longer valid.",
+    "Listing fee awaiting game confirmation": "Listing fee awaiting game confirmation",
+    "The house listing fee could not be completed. The house was not listed.": "The house listing fee could not be completed. The house was not listed.",
+    "The listing fee changed. Close this dialog and review the new fee.": "The listing fee changed. Close this dialog and review the new fee.",
+    "The house listing fee is misconfigured. Contact support.": "The house listing fee is misconfigured. Contact support.",
+    "A house listing fee cannot be calculated for this house.": "A house listing fee cannot be calculated for this house.",
+    "The game server cannot process house listing fees right now.": "The game server cannot process house listing fees right now.",
+    "Listing fee: :amount gold": "Listing fee: :amount gold",
+    ":area sqm × :rate gold per sqm": ":area sqm × :rate gold per sqm",
+    "The fee comes from the bank of :character.": "The fee comes from the bank of :character.",
+    "Once the listing is published, the fee is charged even if the house does not sell.": "Once the listing is published, the fee is charged even if the house does not sell."
 }

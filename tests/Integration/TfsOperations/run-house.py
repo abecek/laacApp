@@ -22,6 +22,8 @@ def replace(text, old, new):
 def boundary():
     text = (TESTS / "runtime.cpp").read_text()
     text = text[:text.index("int main(")]
+    text = replace(text, 'struct StoredPlayer {',
+        'using DBResult_ptr = std::shared_ptr<DBResult>;\n\nstruct StoredPlayer {')
     text = replace(text, 'class Player {', 'struct Group { bool access = false; };\nclass Player {')
     text = replace(text, "    std::map<uint32_t, StoredPlayer> players;",
         "    std::map<uint32_t, StoredPlayer> players;\n    Fields claims;\n    uint32_t houseOwner = 0;")
@@ -234,9 +236,9 @@ def main():
             "--include=src/houseoperations.inc", "--include=src/housesaleoperations.inc", str(sale)], cwd=directory,
             env={**os.environ, 'GIT_CEILING_DIRECTORIES': str(directory.parent)}, check=True)
         for patch in ["006-house-rent.diff", "007-house-market-access.diff", "008-guild-house-repossession.diff",
-                      "009-guild-house-premium-review.diff"]:
+                      "009-guild-house-premium-review.diff", "010-house-listing-fees.diff"]:
             subprocess.run(["git", "apply", "--include=src/engineoperations.h", "--include=src/operationruntime.inc",
-                str(patches / patch)], cwd=directory,
+                "--include=src/houselistingfee.inc", str(patches / patch)], cwd=directory,
                 env={**os.environ, 'GIT_CEILING_DIRECTORIES': str(directory.parent)}, check=True)
         for name in ["configmanager.h", "game.h", "house.h", "housetile.h", "iomapserialize.h"]:
             (source / name).touch()

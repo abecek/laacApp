@@ -45,6 +45,8 @@ return function(Bridge, settings)
         'maximumGuildChar', 'maximumGuildAccount', 'houseKind', 'guildId', 'auctionId' }
     local rentOperation = 'house.rent.debit.v1'
     local premiumNoticeOperation = 'house.premium.notice.v1'
+    local listingNoticeOperation = 'house.sale.notice.v1'
+    local listingNoticeKeys = { 'houseId', 'playerId', 'accountId', 'ownershipRevision' }
     local premiumNoticeKeys = { 'accountId', 'playerId', 'houseId', 'guildId', 'ownershipRevision', 'eventAt',
         'protectedUntil' }
     local repossessOperation = 'house.repossess.v1'
@@ -58,6 +60,12 @@ return function(Bridge, settings)
     local saleKeys = { 'sellerGuid', 'sellerAccountId', 'sellerGuildId', 'sellerGuildBirth',
         'sellerOwnershipRevision', 'sellerAcquisitionId', 'listingRevision', 'buyNow', 'expectedHeld' }
     local saleOperations = { ['house.sale.reserve.v1'] = true, ['house.sale.settle.v1'] = true }
+    local feeKeys = { 'accountId', 'playerId', 'reservationId', 'amount', 'houseId', 'houseSize',
+        'ownershipRevision', 'auctionId' }
+    local feeOperations = {
+        ['house.listing_fee.reserve.v1'] = 'reserve', ['house.listing_fee.capture.v1'] = 'capture',
+        ['house.listing_fee.release.v1'] = 'release', ['house.listing_fee.refund.v1'] = 'refund',
+    }
 
     local function getHouseName(houseId)
         if not houseId:match('^[1-9]%d*$') or #houseId > 10 then
@@ -221,13 +229,18 @@ return function(Bridge, settings)
                 local ok
                 if operation == premiumNoticeOperation then
                     ok = pcall(notifyPremium, presentation)
+                elseif operation == listingNoticeOperation then
+                    ok = pcall(function()
+                        local name = getHouseName(presentation.houseId)
+                        notifyOwner(presentation, '[HOUSE]: You listed ' .. name .. ' for sale on the website.')
+                    end)
                 else
                     ok = pcall(notifyRent, code, data, presentation)
                 end
                 if not ok then
                     Bridge.logError(id, operation, 'house_notice_failed')
                 end
-            elseif state == 'applied' and operation ~= repossessOperation then
+            elseif state == 'applied' and operation ~= repossessOperation and not feeOperations[operation] then
                 local ok = pcall(notify, operation, data, houseId)
                 if not ok then
                     Bridge.logError(id, operation, 'house_notice_failed')
@@ -279,16 +292,53 @@ return function(Bridge, settings)
         acknowledge(id, operation, guard, 'applied', 'attempted', { noticeClaim = claim }, nil, payload)
     end
 
+    local function acknowledgeListingNotice(id, guard, expires, claim, payload)
+        local operation = listingNoticeOperation
+        if expires <= os.time() then
+            acknowledge(id, operation, guard, 'rejected', 'expired', {})
+            return
+        end
+        for _, key in ipairs(listingNoticeKeys) do
+            local limit = key == 'ownershipRevision' and 20 or 10
+            if not payload[key]:match('^[1-9]%d*$') or #payload[key] > limit then
+                acknowledge(id, operation, guard, 'rejected', 'invalid_payload', {})
+                return
+            end
+        end
+        local row = Engine.storeQuery('SELECT EXISTS(SELECT 1 FROM houses h JOIN players p ON p.id=h.owner'
+            .. ' LEFT JOIN engine_house_owners e ON e.house_id=h.id AND e.player_id=h.owner'
+            .. ' AND e.ownership_revision=' .. payload.ownershipRevision
+            .. ' WHERE h.id=' .. payload.houseId .. ' AND h.bid_end=0 AND p.id=' .. payload.playerId
+            .. ' AND p.account_id=' .. payload.accountId .. ' AND COALESCE(e.guild_id,0)=0'
+            .. ' AND COALESCE((SELECT MAX(j.revision) FROM engine_house_ownership_events j WHERE j.house_id=h.id),0)='
+            .. payload.ownershipRevision .. ') AS eligible')
+        if not row then
+            Bridge.logError(id, operation, 'house_notice_eligibility_unconfirmed')
+            return
+        end
+        local eligible = Engine.getResultString(row, 'eligible') == '1'
+        Engine.resultFree(row)
+        if not eligible then
+            acknowledge(id, operation, guard, 'rejected', 'eligibility_changed', {})
+            return
+        end
+        acknowledge(id, operation, guard, 'applied', 'attempted', { noticeClaim = claim }, nil, payload)
+    end
+
     local function execute(id, config, operation)
         local fieldNames = keys
         if operation == premiumNoticeOperation then
             fieldNames = premiumNoticeKeys
+        elseif operation == listingNoticeOperation then
+            fieldNames = listingNoticeKeys
         elseif operation == rentOperation then
             fieldNames = rentKeys
         elseif operation == guildRepossessOperation or operation == guildPremiumRepossessOperation then
             fieldNames = guildRepossessKeys
         elseif operation == repossessOperation then
             fieldNames = repossessKeys
+        elseif feeOperations[operation] then
+            fieldNames = feeKeys
         elseif saleOperations[operation] then
             fieldNames = {}
             for _, key in ipairs(keys) do
@@ -304,6 +354,7 @@ return function(Bridge, settings)
             .. ' AND JSON_VALID(payload) AND BINARY SHA2(payload,256)=BINARY payload_hash'
         local columns = { 'expires_at', 'JSON_TYPE(payload) AS body_type', 'JSON_LENGTH(payload) AS field_count' }
         local hasClaim = operation == rentOperation or operation == premiumNoticeOperation
+            or operation == listingNoticeOperation
         if hasClaim then
             columns[#columns + 1] = 'UUID() AS notice_claim'
         end
@@ -336,6 +387,9 @@ return function(Bridge, settings)
 
         if operation == premiumNoticeOperation then
             acknowledgePremiumNotice(id, guard, expires, claim, payload)
+            return
+        elseif operation == listingNoticeOperation then
+            acknowledgeListingNotice(id, guard, expires, claim, payload)
             return
         end
 
@@ -384,6 +438,9 @@ return function(Bridge, settings)
     end
 
     Bridge.register(premiumNoticeOperation, function(id, config) execute(id, config, premiumNoticeOperation) end)
+    if settings.house_market_exclusive == true then
+        Bridge.register(listingNoticeOperation, function(id, config) execute(id, config, listingNoticeOperation) end)
+    end
     if Engine.isHouseRentAvailable and Engine.isHouseRentAvailable() then
         Bridge.register(rentOperation, function(id, config) execute(id, config, rentOperation) end)
     end
@@ -406,6 +463,15 @@ return function(Bridge, settings)
             Bridge.register(registered, function(id, config)
                 execute(id, config, registered)
             end)
+        end
+    end
+    if Engine.isHouseListingFeeAvailable then
+        for operation, phase in pairs(feeOperations) do
+            if (settings.house_market_exclusive == true or phase ~= 'reserve')
+                and Engine.isHouseListingFeeAvailable(operation) then
+                local registered = operation
+                Bridge.register(registered, function(id, config) execute(id, config, registered) end)
+            end
         end
     end
     if settings.house_market_exclusive == true and Engine.isHouseSaleAvailable and Engine.isHouseSaleAvailable() then

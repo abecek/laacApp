@@ -13,9 +13,11 @@ use App\Application\GameHouse\Auctions\DeliverHouseOutbidMail;
 use App\Application\GameHouse\Auctions\FreezeHouseAuctionTerms;
 use App\Application\GameHouse\Auctions\HouseAuctionLabels;
 use App\Application\GameHouse\Auctions\HouseCharacterDeletionGuard;
+use App\Application\GameHouse\Auctions\HouseListingFee;
 use App\Application\GameHouse\Auctions\ListAccountHouseBids;
 use App\Application\GameHouse\Auctions\ManageHouseSale;
 use App\Application\GameHouse\Auctions\PlaceHouseBid;
+use App\Application\GameHouse\Auctions\RecordHouseSaleNotice;
 use App\Application\GameHouse\Data\HouseSnapshotData;
 use App\Application\GameHouse\HouseQueries;
 use App\Application\GameHouse\Notifications\GuildHouseSaleApprovalNotification;
@@ -160,6 +162,184 @@ class HouseAuctionsTest extends TestCase
         $this->assertSame(16000, $leading->amount);
         $this->assertSame('200', $this->house->refresh()->owner_id);
         $this->assertDatabaseCount('house_sale_mail', 2);
+    }
+
+    public function test_private_sale_notifies_the_selling_character_once_after_publication(): void
+    {
+        [$seller, $character] = $this->sellingHouse();
+        $operation = RecordHouseSaleNotice::PERSONAL_PUBLICATION_OPERATION;
+        $this->bridge->additionalOperations[] = $operation;
+        $sales = app(ManageHouseSale::class);
+        $auction = $sales->list($seller, $this->house->id, $character->id, '10000', '', 'password', '');
+
+        $notice = GameBridgeOperation::query()->where('operation', $operation)->sole();
+        $this->assertSame($seller->id, $notice->user_id);
+        $this->assertSame([
+            'houseId' => '42', 'playerId' => '100', 'accountId' => '100', 'ownershipRevision' => '11',
+        ], json_decode($notice->payload, true, flags: JSON_THROW_ON_ERROR));
+        $this->assertNotNull($auction->published_at);
+        $this->assertNull($auction->pending_command_id);
+        $this->assertSame(0, $this->bridge->sends);
+
+        $sales->list($seller, $this->house->id, $character->id, '12000', '', 'password', '');
+        $this->assertDatabaseCount('game_bridge_operations', 1);
+        $this->bridge->states[$notice->id] = 'applied';
+        $this->bridge->resultCodes[$notice->id] = 'attempted';
+        app(AdvanceHouseAuctions::class)->run();
+        app(AdvanceHouseAuctions::class)->run();
+        $this->assertNotNull($notice->refresh()->finalized_at);
+        $this->assertSame(1, $this->bridge->sends);
+        $this->assertSame('open', $auction->refresh()->state);
+    }
+
+    public function test_listing_fee_is_quoted_reserved_and_captured_once_before_publication(): void
+    {
+        [$seller, $character] = $this->sellingHouse();
+        $this->enableListingFee('per_sqm');
+        $noticeOperation = RecordHouseSaleNotice::PERSONAL_PUBLICATION_OPERATION;
+        $this->bridge->additionalOperations[] = $noticeOperation;
+        $this->artisan('game:sync:houses')->assertSuccessful();
+        $this->actingAs($seller);
+        $panel = Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id])
+            ->call('openSaleAction', 'list')
+            ->assertSee('Listing fee: 250 gold')
+            ->assertSee('10 sqm × 25 gold per sqm')
+            ->assertSee('The fee comes from the bank of Bidder 100.')
+            ->set('minimumPrice', '10000')
+            ->set('password', 'password')
+            ->set('confirmed', true)
+            ->call('confirmSaleAction')
+            ->assertHasNoErrors()
+            ->assertSee('Listing fee awaiting game confirmation');
+        $auction = HouseAuction::query()->sole();
+        $this->assertSame(250, $auction->listing_fee['amount']);
+        $this->assertNull($auction->published_at);
+        $this->assertNull($auction->ends_at);
+        $this->assertSame('Occupied', app(HouseQueries::class)->getState($this->house->fresh()));
+        [$buyer] = $this->bidder('200');
+        $this->actingAs($buyer);
+        Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id])
+            ->assertDontSee('Player house sale')->assertDontSee('Listing fee awaiting game confirmation');
+
+        $reserve = GameBridgeOperation::query()->sole();
+        $this->bridge->lostResponse = true;
+        app(AdvanceHouseAuctions::class)->run();
+        $this->bridge->lostResponse = false;
+        app(AdvanceHouseAuctions::class)->run();
+        $this->assertSame(1, $this->bridge->sends);
+        $this->assertSame('awaiting_listing_fee', $auction->refresh()->state);
+        $this->confirmListingFee($reserve, 'held');
+        $capture = GameBridgeOperation::query()->findOrFail($auction->refresh()->pending_command_id);
+        $this->assertSame($reserve->payload, $capture->payload);
+        $this->assertNull($auction->published_at);
+
+        config()->set('game-houses.sales.listing_fee_enabled', false);
+        $failPublication = true;
+        HouseAuction::updating(static function (HouseAuction $record) use ($auction, &$failPublication): void {
+            if ($failPublication && $record->id === $auction->id && $record->isDirty('published_at')) {
+                $failPublication = false;
+                throw new RuntimeException('Injected interruption after source capture.');
+            }
+        });
+        $this->acknowledgeListingFee($capture, 'captured');
+        $this->assertSame('applied', $capture->refresh()->state);
+        $this->assertNull($capture->finalized_at);
+        $this->assertNull($auction->refresh()->published_at);
+        $this->assertSame($capture->id, $auction->pending_command_id);
+        $this->assertFalse(GameBridgeOperation::query()->where('operation', $noticeOperation)->exists());
+        app(AdvanceHouseAuctions::class)->run();
+        $this->assertNotNull($capture->refresh()->finalized_at);
+        $notice = GameBridgeOperation::query()->where('operation', $noticeOperation)->sole();
+        $this->assertSame($seller->id, $notice->user_id);
+        $this->assertSame(3, $this->bridge->sends);
+        $this->assertSame('open', $auction->refresh()->state);
+        $this->assertNotNull($auction->published_at);
+        $this->assertNotNull($auction->ends_at);
+        $this->actingAs($seller);
+        $panel->call('refreshStatus')->assertSee('Bidding open');
+        app(ManageHouseSale::class)->list($seller, $this->house->id, $character->id, '12000', '', 'password', '');
+        $auction->update(['ends_at' => now()->subSecond()]);
+        app(AdvanceHouseAuctions::class)->run();
+        $this->assertSame('expired', $auction->refresh()->state);
+        $this->assertSame(250, $auction->listing_fee['amount']);
+        $this->assertDatabaseCount('game_bridge_operations', 3);
+    }
+
+    public function test_stale_fee_and_missing_capabilities_fail_before_queueing_and_insufficient_gold_is_visible(): void
+    {
+        [$seller] = $this->sellingHouse();
+        $this->enableListingFee('fixed');
+        $this->artisan('game:sync:houses')->assertSuccessful();
+        $this->actingAs($seller);
+        $panel = Livewire::test(HouseAuctionPanel::class, ['houseId' => $this->house->id])
+            ->call('openSaleAction', 'list')->assertSee('Listing fee: 25 gold')
+            ->set('minimumPrice', '10000')->set('confirmed', true)->set('password', 'password');
+        config()->set('game-houses.sales.listing_fee_gold', 50);
+        $panel->call('confirmSaleAction')->assertHasErrors('sale')->assertSee('The listing fee changed.');
+        $this->assertDatabaseCount('house_auctions', 0);
+
+        $this->bridge->unsupportedOperations = [HouseListingFee::OPERATIONS['fee_refund']];
+        $panel->call('openSaleAction', 'list')->assertSee('Listing fee: 50 gold')
+            ->set('minimumPrice', '10000')->set('confirmed', true)->set('password', 'password')
+            ->call('confirmSaleAction')->assertHasErrors('sale')
+            ->assertSee('The game server cannot process house listing fees right now.');
+        $this->assertDatabaseCount('game_bridge_operations', 0);
+
+        $this->bridge->unsupportedOperations = [];
+        $panel->set('password', 'password')->call('confirmSaleAction')->assertHasNoErrors();
+        $reserve = GameBridgeOperation::query()->sole();
+        $this->bridge->states[$reserve->id] = 'rejected';
+        $this->bridge->resultCodes[$reserve->id] = 'insufficient_funds';
+        app(AdvanceHouseAuctions::class)->run();
+        $panel->call('refreshStatus')->assertSee('Your character has insufficient gold in the bank.')
+            ->call('openSaleAction', 'list')->assertSee('Listing fee: 50 gold');
+        $auction = HouseAuction::query()->sole();
+        $this->assertSame('cancelled', $auction->state);
+        $this->assertNull($auction->published_at);
+        $this->assertNull($auction->active_house_id);
+        $this->assertDatabaseCount('game_bridge_operations', 1);
+    }
+
+    #[DataProvider('listingFeeReturnPhases')]
+    public function test_losing_ownership_before_publication_returns_fee_once(bool $captured, string $kind): void
+    {
+        [$seller, $character, $source] = $this->sellingHouse();
+        $this->enableListingFee('fixed');
+        $fees = app(HouseListingFee::class);
+        $auction = app(ManageHouseSale::class)->list(
+            $seller, $this->house->id, $character->id, '10000', '', 'password', '', null, $fees->quote($this->house),
+        );
+        $reserve = GameBridgeOperation::query()->sole();
+        if ($captured) {
+            $this->confirmListingFee($reserve, 'held');
+        }
+        $this->driver->snapshot = new HouseSnapshotData([
+            [...$source, 'owner_id' => '200', 'ownership_revision' => '12'],
+        ]);
+        if ($captured) {
+            $this->confirmListingFee(
+                GameBridgeOperation::query()->findOrFail($auction->refresh()->pending_command_id), 'captured',
+            );
+        } else {
+            $this->confirmListingFee($reserve, 'held');
+        }
+        $return = GameBridgeOperation::query()->findOrFail($auction->refresh()->pending_command_id);
+        $this->assertSame(HouseListingFee::OPERATIONS[$kind], $return->operation);
+        $this->assertSame($reserve->payload, $return->payload);
+        $this->assertNull($auction->published_at);
+        $this->confirmListingFee($return, 'released');
+        app(AdvanceHouseAuctions::class)->run();
+        $this->assertSame('cancelled', $auction->refresh()->state);
+        $this->assertNull($auction->published_at);
+        $this->assertNull($auction->active_house_id);
+        $this->assertDatabaseCount('game_bridge_operations', $captured ? 3 : 2);
+    }
+
+    /** @return iterable<string, array{bool, string}> */
+    public static function listingFeeReturnPhases(): iterable
+    {
+        yield 'held' => [false, 'fee_release'];
+        yield 'captured' => [true, 'fee_refund'];
     }
 
     public function test_house_returned_to_primary_market_does_not_offer_the_old_resale_buy_now(): void
@@ -1273,6 +1453,34 @@ class HouseAuctionsTest extends TestCase
         ], null, false, true);
 
         return [$seller, $owner, $guild];
+    }
+
+    private function enableListingFee(string $mode): void
+    {
+        config()->set([
+            'game-houses.sales.listing_fee_enabled' => true,
+            'game-houses.sales.listing_fee_mode' => $mode,
+            'game-houses.sales.listing_fee_gold' => 25,
+        ]);
+        $this->bridge->additionalOperations = [
+            ...$this->bridge->additionalOperations, ...array_values(HouseListingFee::OPERATIONS),
+        ];
+    }
+
+    private function confirmListingFee(GameBridgeOperation $command, string $state): void
+    {
+        $this->acknowledgeListingFee($command, $state);
+        $this->assertNotNull($command->refresh()->finalized_at);
+    }
+
+    private function acknowledgeListingFee(GameBridgeOperation $command, string $state): void
+    {
+        $this->bridge->states[$command->id] = 'applied';
+        $this->bridge->resultCodes[$command->id] = 'completed';
+        $this->bridge->resultData[$command->id] = [
+            ...json_decode($command->payload, true, flags: JSON_THROW_ON_ERROR), 'reservationState' => $state,
+        ];
+        app(ReconcileGameBridgeOperation::class)->run($command);
     }
 
     private function confirm(GameBridgeOperation $command): void

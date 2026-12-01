@@ -106,6 +106,7 @@ final class HouseAuctionResource extends Resource
             TextEntry::make('started_at')->dateTime('Y-m-d H:i')->timezone('UTC')->label('Started (UTC)'),
             TextEntry::make('ends_at')->dateTime('Y-m-d H:i')->timezone('UTC')->label('Ends (UTC)'),
             TextEntry::make('terms.minimumPrice')->label('Starting price')->numeric(),
+            TextEntry::make('listing_fee.amount')->label('Listing fee (gold)')->numeric()->placeholder('—'),
             TextEntry::make('buy_now_price')->label('Buy Now')->numeric()->placeholder('—'),
             TextEntry::make('listing_revision')->label('Listing revision')->numeric(),
             TextEntry::make('sellerUser.nickname')->label('Listed by')->placeholder('—')
@@ -211,7 +212,7 @@ final class HouseAuctionResource extends Resource
     private static function getStateOptions(): array
     {
         $states = [];
-        foreach (['awaiting_bid', 'awaiting_approval', 'open', 'settling', 'refunding', 'settled', 'expired',
+        foreach (['awaiting_bid', 'awaiting_approval', 'awaiting_listing_fee', 'open', 'settling', 'refunding', 'settled', 'expired',
             'cancelled', 'attention'] as $state) {
             $states[$state] = HouseAuctionLabels::state($state);
         }

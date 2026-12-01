@@ -11,7 +11,7 @@ return function(Bridge)
     local exhausted = false
     local lastDiagnostic = 0
     local order = { 'security', 'business', 'security', 'business', 'notification' }
-    local notificationOperations = { 'guild.activity.v1', 'house.premium.notice.v1' }
+    local notificationOperations = { 'guild.activity.v1', 'house.premium.notice.v1', 'house.sale.notice.v1' }
     local notificationLookup, notificationSql = {}, {}
     for _, operation in ipairs(notificationOperations) do
         notificationLookup[operation] = true

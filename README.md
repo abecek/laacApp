@@ -82,7 +82,9 @@ War execution requires the complete bridge installation and the [death-script ho
 [Houses](docs/houses.md) offers a read-only catalog and ownership views. In `read_write`, players can bid on
 free houses or list owned houses for sale with an optional Buy Now price. The current guild leader lists a guild
 house and an authorized administrator approves the terms. Leadership transfers preserve guild house ownership
-and contents.
+and contents. An optional [private house listing fee](docs/houses.md#private-house-listing-fee) charges a fixed
+amount in gold or a rate per sqm on publication. The bridge sends the online seller a personal message when
+a new private listing is published.
 
 [Durable engine operations](docs/engine-operations.md) and the
 [native house patches](integrations/tfs/patches/house-auctions/README.md) provide bank escrow, primary auction

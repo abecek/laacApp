@@ -2,15 +2,17 @@
 
 declare(strict_types=1);
 
-namespace App\Application\GameHouse\Rent;
+namespace App\Application\GameHouse;
 
 use App\Application\GameBridge\Contracts\GameBridgeDiscardableConsumerInterface;
 use App\Application\GameBridge\Contracts\GameBridgeResultConsumerInterface as ResultConsumer;
+use App\Application\GameHouse\Auctions\RecordHouseSaleNotice;
+use App\Application\GameHouse\Rent\NotifyHousePremiumExpiry;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Models\GameBridge\GameBridgeOperation;
 use Illuminate\Database\QueryException;
 
-final class FinalizeHousePremiumNotice implements GameBridgeDiscardableConsumerInterface, ResultConsumer
+final class FinalizeHouseGameNotice implements GameBridgeDiscardableConsumerInterface, ResultConsumer
 {
     /**
      * Close an expired presentation without claiming the game delivered it.
@@ -43,9 +45,10 @@ final class FinalizeHousePremiumNotice implements GameBridgeDiscardableConsumerI
         $valid = $operation->state === 'applied' && $operation->result_code === 'attempted';
         $rejected = $operation->state === 'rejected'
             && in_array($operation->result_code, ['expired', 'invalid_payload', 'eligibility_changed'], true);
-        if ($operation->operation !== NotifyHousePremiumExpiry::OPERATION || (! $valid && ! $rejected)
+        $operations = [NotifyHousePremiumExpiry::OPERATION, RecordHouseSaleNotice::PERSONAL_PUBLICATION_OPERATION];
+        if (! in_array($operation->operation, $operations, true) || (! $valid && ! $rejected)
             || ! hash_equals($operation->payload_hash, hash('sha256', $operation->payload))) {
-            throw new GameBridgeException('Unsupported house premium notice acknowledgement.');
+            throw new GameBridgeException('Unsupported house notice acknowledgement.');
         }
         GameBridgeOperation::query()->whereKey($operation->id)->whereNull('finalized_at')
             ->update(['finalized_at' => now(), 'checked_at' => now(), 'last_error' => null]);

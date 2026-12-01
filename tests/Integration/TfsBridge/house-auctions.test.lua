@@ -48,7 +48,7 @@ local function setup()
             assert(id == 'command' and operation:match('^house%.'))
             if operation == 'house.rent.debit.v1' then
                 assert(payload.warn == nil, 'Warning settings must not reach the native debit')
-            elseif not operation:match('^house%.repossess%.') then
+            elseif not operation:match('^house%.repossess%.') and not operation:match('^house%.listing_fee%.') then
                 assert(payload.houseKind == 'house' or payload.houseKind == 'guild_house')
             end
             calls[#calls + 1] = payload
@@ -141,6 +141,51 @@ assert(channels[8] == '[GUILD]: The guild has sold Golden Cross Hall.')
 fields['t_' .. (#keys + #saleKeys)] = 'INTEGER'
 handlers['house.sale.settle.v1']('command', { server = 'primary', profile = 'nekiro-1.5-8.6' })
 assert(#calls == 1 and #writes == 2 and writes[2]:find("'invalid_payload'", 1, true))
+
+bridge = setup()
+bridge.engine.isHouseListingFeeAvailable = function() return true end
+register(bridge, { allow_house_auctions = true, house_market_exclusive = true })
+fields.field_count = '8'
+for index, value in ipairs({ '12', '13', 'fee-escrow', '300', '42', '10', '99', '1' }) do
+    fields['p_' .. index] = value
+end
+receipt.data.reservationState = 'held'
+handlers['house.listing_fee.reserve.v1']('command', { server = 'primary', profile = 'nekiro-1.5-8.6' })
+assert(#calls == 1 and calls[1].ownershipRevision == '99' and calls[1].auctionId == '1')
+assert(#writes == 1 and writes[1]:find("'reservationState','held'", 1, true) and next(notices) == nil)
+
+bridge = setup()
+bridge.engine.isHouseListingFeeAvailable = function() return true end
+register(bridge, { allow_house_auctions = true, house_market_exclusive = false })
+assert(not handlers['house.listing_fee.reserve.v1'] and handlers['house.listing_fee.refund.v1'])
+
+local function listingNotice(sellerAccount, eligible, ownsClaim, expiry)
+    local bridge = setup()
+    register(bridge, { allow_house_auctions = true, house_market_exclusive = true })
+    fields.field_count = '4'
+    fields.notice_claim = '11111111-1111-1111-1111-111111111111'
+    fields.eligible = eligible
+    fields.expires_at = expiry or fields.expires_at
+    ownsNoticeClaim = ownsClaim
+    for index, value in ipairs({ '1', '1', sellerAccount, '99' }) do
+        fields['p_' .. index] = value
+    end
+    handlers['house.sale.notice.v1']('command', { server = 'primary', profile = 'nekiro-1.5-8.6' })
+    assert(#calls == 0 and #writes == 1 and #errors == 0)
+end
+
+listingNotice('1', '1', true)
+assert(notices[1] == '[HOUSE]: You listed Golden Cross Hall for sale on the website.')
+assert(notices[2] == nil and next(channels) == nil)
+assert(writes[1]:find("'attempted'", 1, true))
+listingNotice('2', '1', true)
+assert(next(notices) == nil, 'A logged-in character must match both GUID and account')
+listingNotice('1', '1', false)
+assert(next(notices) == nil, 'Only the command claimant may notify the owner')
+listingNotice('1', '0', true)
+assert(next(notices) == nil and writes[1]:find("'eligibility_changed'", 1, true))
+listingNotice('1', '1', true, '1')
+assert(next(notices) == nil and writes[1]:find("'expired'", 1, true))
 
 local function rentFailure(warning, guildId, payerOffline, lostClaim)
     local bridge = setup()

@@ -30,6 +30,7 @@ final readonly class ReadHouseAuctions
         private HouseSalePolicy $sales,
         private AuthorizeHouseAuctionBuyer $buyers,
         private HouseSaleListingLimit $listingLimit,
+        private HouseListingFee $fees,
     ) {}
 
     /**
@@ -51,7 +52,7 @@ final readonly class ReadHouseAuctions
         $characters = $this->getCharacters($user);
         $seller = $characters->firstWhere('external_character_id', $house->owner_id);
         $active = $house->activeAuction;
-        $auction = $this->getPublishedAuction($active, $seller);
+        $auction = $this->getPublishedAuction($active, $seller, $user);
         $leading = $this->getLeadingHold($auction);
         $write = $this->configuration->getMode() === 'read_write';
         $primaryAvailable = $write && $this->sales->isPrimaryMarketAvailable($house);
@@ -64,6 +65,7 @@ final readonly class ReadHouseAuctions
         return [
             'house' => $house,
             'auction' => $auction,
+            'listingFeeFailure' => $this->fees->latestFailure($house, $active, $user),
             'leading' => $leading,
             'terms' => $terms,
             'minimum' => $minimum,
@@ -80,10 +82,16 @@ final readonly class ReadHouseAuctions
         ];
     }
 
-    /** An unpublished guild listing is visible only to its seller. */
-    private function getPublishedAuction(?HouseAuction $active, ?GameCharacter $seller): ?HouseAuction
+    /** Unpublished resale details are visible only to the current seller. */
+    private function getPublishedAuction(?HouseAuction $active, ?GameCharacter $seller, ?User $user): ?HouseAuction
     {
-        return $active?->state === 'awaiting_approval' && $seller === null ? null : $active;
+        if ($active === null || $active->isVisibleOnMarket()) {
+            return $active;
+        }
+
+        $ownsListing = $active->listing_fee !== null ? $active->seller_user_id === $user?->id : $seller !== null;
+
+        return $ownsListing ? $active : null;
     }
 
     /** @throws QueryException|InvalidArgumentException If the available listing quota cannot be determined. */

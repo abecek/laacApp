@@ -53,7 +53,8 @@ final readonly class AdvanceHouseAuctions
      */
     public function run(): void
     {
-        $houseIds = GameHouse::query()->where($this->configuration->getScope())->select('id');
+        $scope = $this->configuration->getScope();
+        $houseIds = GameHouse::query()->where($scope)->select('id');
         $auctionIds = HouseAuction::query()->whereIn('house_id', $houseIds)->select('id');
         $commandIds = HouseAuctionAction::query()
             ->whereIn('auction_id', $auctionIds)
@@ -68,6 +69,7 @@ final readonly class AdvanceHouseAuctions
         foreach ($commands as $command) {
             $this->reconcile->run($command);
         }
+        $this->processPublicationNotices($scope);
         $refundAuctions = HouseAuctionHold::query()
             ->select('auction_id')
             ->where('state', 'refund_pending');
@@ -84,6 +86,24 @@ final readonly class AdvanceHouseAuctions
             } catch (Throwable $exception) {
                 report($exception);
             }
+        }
+    }
+
+    /**
+     * Reconcile nonfinancial notices in their own batch so they cannot delay settlement.
+     *
+     * @param  array{server_key: string, driver_key: string, driver_profile: string}  $scope
+     *
+     * @throws QueryException|ModelNotFoundException If the scheduled notices cannot be read or reconciled.
+     * @throws Throwable If a reconciliation diagnostic listener fails.
+     */
+    private function processPublicationNotices(array $scope): void
+    {
+        $notices = GameBridgeOperation::query()->where($scope)
+            ->where('operation', RecordHouseSaleNotice::PERSONAL_PUBLICATION_OPERATION)
+            ->whereNull('finalized_at')->orderBy('checked_at')->orderBy('id')->limit(100)->get();
+        foreach ($notices as $notice) {
+            $this->reconcile->run($notice);
         }
     }
 

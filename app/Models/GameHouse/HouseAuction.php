@@ -33,6 +33,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $seller_guild_birth
  * @property string|null $seller_ownership_revision
  * @property string|null $seller_acquisition_operation_id
+ * @property array{mode: string, rate: int, area: int, amount: int}|null $listing_fee
  * @property int|null $buy_now_price
  * @property int $listing_revision
  * @property Carbon|null $published_at
@@ -47,6 +48,12 @@ final class HouseAuction extends Model
     protected $guarded = [];
 
     protected $attributes = ['state' => 'awaiting_bid', 'market' => 'primary', 'listing_revision' => 1];
+
+    /** Primary auctions are public before the first bid; resale terms become public on publication. */
+    public function isVisibleOnMarket(): bool
+    {
+        return $this->market === 'primary' || ($this->published_at !== null && $this->state !== 'awaiting_approval');
+    }
 
     /** @return BelongsTo<GameHouse, $this> */
     public function house(): BelongsTo
@@ -83,7 +90,7 @@ final class HouseAuction extends Model
     {
         return ['terms' => 'array', 'leading_hold_id' => 'integer', 'started_at' => 'datetime',
             'ends_at' => 'datetime', 'maximum_ends_at' => 'datetime', 'finished_at' => 'datetime',
-            'published_at' => 'datetime', 'buy_now_price' => 'integer', 'listing_revision' => 'integer',
+            'published_at' => 'datetime', 'listing_fee' => 'array', 'buy_now_price' => 'integer', 'listing_revision' => 'integer',
             'seller_user_id' => 'integer', 'seller_character_id' => 'integer', 'seller_guild_birth' => 'integer'];
     }
 }

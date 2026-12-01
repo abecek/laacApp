@@ -63,6 +63,11 @@ function Engine.isHouseSaleAvailable()
     return true
 end
 
+function Engine.isHouseListingFeeAvailable(operation)
+    local probe = Engine.executeOperation('laac_house_listing_fee_probe', operation, {})
+    return type(probe) == 'table' and probe.state == 'error' and probe.code == 'invalid_payload'
+end
+
 function Engine.isHouseRentAvailable()
     local result = Engine.executeOperation('laac_house_rent_probe', 'house.rent.debit.v1', {})
     return type(result) == 'table' and result.state == 'error' and result.code == 'invalid_payload'

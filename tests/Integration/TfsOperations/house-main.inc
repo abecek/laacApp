@@ -272,6 +272,54 @@ int main()
     assert(EngineOperations::execute(repossession).code == "repossessed");
     assert(testHouse.owner == 0 && db.state.houseAssets == 0 && db.state.sellerAssets == 1);
 
+    for (const bool online : {true, false}) {
+        prepareHouseSaleFixture(player, seller, true, online);
+        const auto id = std::string(26, 'F');
+        const Request reserve{id, "house.listing_fee.reserve.v1",
+            {{"accountId", "4"}, {"playerId", "20"}, {"reservationId", id}, {"amount", "100"},
+             {"houseId", "42"}, {"houseSize", "10"}, {"ownershipRevision", "99"}, {"auctionId", "1"}}};
+        const Request capture{std::string(26, 'C'), "house.listing_fee.capture.v1", reserve.payload};
+        const Request release{std::string(26, 'L'), "house.listing_fee.release.v1", reserve.payload};
+        const Request refund{std::string(26, 'R'), "house.listing_fee.refund.v1", reserve.payload};
+        assert(executeHouseLua(reserve).state == "applied");
+        assert(EngineOperations::getResult(reserve.id).data.at("reservationState") == "held");
+        assert(executeHouseLua(reserve).state == "applied");
+        assert(EngineOperations::getResult(reserve.id).data.at("amount") == "100");
+        assert(db.state.players.at(20).balance == 300);
+        if (online) {
+            assert(seller.getBankBalance() == 300);
+        }
+        auto inconsistent = capture;
+        inconsistent.payload["auctionId"] = "2";
+        assert(executeHouseLua(inconsistent).code == "reservation_mismatch");
+        auto retryCapture = capture;
+        retryCapture.id = std::string(26, 'H');
+        assert(executeHouseLua(retryCapture).state == "applied");
+        assert(executeHouseLua(retryCapture).state == "applied");
+        assert(db.state.players.at(20).balance == 300);
+        assert(executeHouseLua(release).code == "reservation_closed");
+        testHouse.owner = db.state.houseOwner = 0;
+        assert(executeHouseLua(refund).state == "applied");
+        assert(executeHouseLua(refund).state == "applied");
+        assert(db.state.players.at(20).balance == 400);
+        if (online) {
+            assert(seller.getBankBalance() == 400);
+        }
+
+        prepareHouseSaleFixture(player, seller, true, online);
+        auto insufficient = reserve;
+        insufficient.payload["amount"] = "500";
+        assert(executeHouseLua(insufficient).code == "insufficient_funds");
+        assert(db.state.players.at(20).balance == 400);
+
+        prepareHouseSaleFixture(player, seller, true, online);
+        assert(executeHouseLua(reserve).state == "applied");
+        testHouse.owner = db.state.houseOwner = 0;
+        assert(executeHouseLua(capture).code == "ownership_changed");
+        assert(executeHouseLua(release).state == "applied");
+        assert(db.state.players.at(20).balance == 400);
+    }
+
     std::cout << "House native runtime: online/offline, reserve/increase/refund, "
         << "atomic purchase, rollback and replay OK\n";
 }

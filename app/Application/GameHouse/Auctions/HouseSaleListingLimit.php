@@ -10,6 +10,7 @@ use App\Models\GameHouse\GameHouse;
 use App\Models\GameHouse\HouseAuction;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use InvalidArgumentException;
 
@@ -79,6 +80,8 @@ final readonly class HouseSaleListingLimit
             $query = HouseAuction::query()
                 ->whereIn('house_id', $scopedHouses)
                 ->where('market', 'resale')
+                ->where(fn (Builder $listing) => $listing->whereNull('listing_fee')
+                    ->orWhereNotNull('published_at')->orWhere('state', '!=', 'cancelled'))
                 ->where($field, $id)
                 ->where('created_at', '>', $cutoff)
                 ->orderByDesc('created_at')

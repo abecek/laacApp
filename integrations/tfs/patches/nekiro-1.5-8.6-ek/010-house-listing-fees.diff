@@ -1,0 +1,179 @@
+diff --git a/src/houselistingfee.inc b/src/houselistingfee.inc
+new file mode 100644
+--- /dev/null
++++ b/src/houselistingfee.inc
+@@ -0,0 +1,151 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// Included by operationruntime.inc. Listing fees use their own escrow type.
++
++bool validateHouseListingFee(const Request& request, uint32_t& player, uint32_t& account)
++{
++    const auto& fields = request.payload;
++    const auto reservation = field(fields, "reservationId");
++    uint64_t playerId = 0, accountId = 0, houseId = 0, area = 0, amount = 0, revision = 0, auction = 0;
++    const bool reserve = request.operation == "house.listing_fee.reserve.v1";
++    if (request.id.size() != 26 || !isIdentifier(request.id) || fields.size() != 8 ||
++        reservation.size() != 26 || !isIdentifier(reservation) || reserve != (reservation == request.id) ||
++        !parseUnsigned(field(fields, "playerId"), UINT32_MAX, playerId) || playerId == 0 ||
++        !parseUnsigned(field(fields, "accountId"), UINT32_MAX, accountId) || accountId == 0 ||
++        !parseUnsigned(field(fields, "houseId"), UINT32_MAX, houseId) || houseId == 0 ||
++        !parseUnsigned(field(fields, "houseSize"), UINT32_MAX, area) ||
++        !parseUnsigned(field(fields, "amount"), maximumAmount(), amount) || amount == 0 ||
++        !parseUnsigned(field(fields, "ownershipRevision"), UINT64_MAX, revision) || revision == 0 ||
++        !parseUnsigned(field(fields, "auctionId"), UINT64_MAX, auction) || auction == 0) {
++        return false;
++    }
++    player = static_cast<uint32_t>(playerId);
++    account = static_cast<uint32_t>(accountId);
++    return true;
++}
++
++Result checkHouseListingFeeOwner(const Fields& fields, Database& database)
++{
++    const auto houseId = houseNumber(fields, "houseId");
++    const auto playerId = houseNumber(fields, "playerId");
++    if (!canMutateHouseSale(houseId) || pendingHousePurchases.count(houseId) != 0) {
++        return {"error", "house_operation_pending", {}};
++    }
++    const auto market = checkHouseMarketHold(houseId, database);
++    if (market.state != "applied") {
++        return market;
++    }
++    const auto row = database.storeQuery("SELECT COALESCE(h.owner,0) AS owner,COALESCE(h.bid_end,0) AS bid_end,"
++        "COALESCE((SELECT MAX(j.revision) FROM engine_house_ownership_events j WHERE j.house_id=h.id),0) AS revision,"
++        "COALESCE(e.guild_id,0) AS guild_id FROM (SELECT 1) s LEFT JOIN houses h ON h.id=" + std::to_string(houseId) +
++        " LEFT JOIN engine_house_owners e ON e.house_id=h.id AND e.player_id=h.owner AND e.ownership_revision="
++        "(SELECT MAX(j.revision) FROM engine_house_ownership_events j WHERE j.house_id=h.id)");
++    if (!row) {
++        return {"error", "database_unavailable", {}};
++    }
++    const auto house = g_game.map.houses.getHouse(houseId);
++    const auto area = houseNumber(fields, "houseSize");
++    if (!house || house->getOwner() != playerId || row->getNumber<uint32_t>("owner") != playerId ||
++        row->getNumber<uint64_t>("bid_end") != 0 || row->getNumber<uint32_t>("guild_id") != 0 ||
++        row->getNumber<uint64_t>("revision") != std::stoull(field(fields, "ownershipRevision")) ||
++        (area != 0 && house->getTiles().size() != area)) {
++        return {"rejected", "ownership_changed", {}};
++    }
++    return {"applied", "eligible", {}};
++}
++
++const char* listingFeeExpectedState(const std::string& operation)
++{
++    return operation == "house.listing_fee.refund.v1" ? "captured" : "held";
++}
++
++bool matchesListingFeeReservation(const DBResult_ptr& row, Player* player, const Pending& pending)
++{
++    return row->getString("type") == "listing_fee" &&
++        row->getNumber<uint32_t>("player_id") == player->getGUID() &&
++        row->getNumber<uint32_t>("account_id") == player->getAccount() &&
++        row->getNumber<uint64_t>("amount") == pending.amount;
++}
++
++Result prepareHouseListingFee(Player* player, Pending& pending, Database& database)
++{
++    const auto& request = pending.request;
++    const auto& fields = request.payload;
++    const bool reserve = request.operation == "house.listing_fee.reserve.v1";
++    const bool capture = request.operation == "house.listing_fee.capture.v1";
++    pending.before = player->getBankBalance();
++    pending.after = pending.before;
++    pending.amount = std::stoull(field(fields, "amount"));
++    pending.reservation = field(fields, "reservationId");
++    if (reserve || capture) {
++        const auto eligibility = checkHouseListingFeeOwner(fields, database);
++        if (eligibility.state != "applied") {
++            return eligibility;
++        }
++    }
++    const auto row = database.storeQuery(
++        "SELECT r.id,r.player_id,r.account_id,r.amount,r.state,r.type "
++        "FROM (SELECT 1 AS sentinel) AS s LEFT JOIN engine_bank_reservations AS r ON r.id=" +
++        database.escapeString(pending.reservation));
++    if (!row) {
++        return {"error", "database_unavailable", {}};
++    }
++    if (reserve) {
++        if (!row->getString("id").empty()) {
++            return {"rejected", "reservation_exists", {}};
++        }
++        if (pending.amount > pending.before) {
++            return {"rejected", "insufficient_funds", {}};
++        }
++        pending.after -= pending.amount;
++    } else {
++        const auto receipt = readReceipt(database, pending.reservation);
++        if (!receipt.available) {
++            return {"error", "database_unavailable", {}};
++        }
++        const Request initial{pending.reservation, "house.listing_fee.reserve.v1", fields};
++        if (!receipt.found || receipt.result.state != "applied" || receipt.request != identity(initial) ||
++            row->getString("id").empty() || !matchesListingFeeReservation(row, player, pending)) {
++            return {"rejected", "reservation_mismatch", {}};
++        }
++        if (row->getString("state") != listingFeeExpectedState(request.operation)) {
++            return {"rejected", "reservation_closed", {}};
++        }
++        if (!capture) {
++            if (pending.before > maximumAmount() || pending.amount > maximumAmount() - pending.before) {
++                return {"error", "balance_overflow", {}};
++            }
++            pending.after += pending.amount;
++        }
++    }
++    return {"applied", "completed",
++        {{"amount", field(fields, "amount")}, {"accountId", field(fields, "accountId")},
++         {"playerId", field(fields, "playerId")}, {"reservationId", pending.reservation},
++         {"houseId", field(fields, "houseId")}, {"auctionId", field(fields, "auctionId")},
++         {"reservationState", reserve ? "held" : (capture ? "captured" : "released")}}};
++}
++
++bool persistHouseListingFee(Player* player, const Pending& pending, Database& database)
++{
++    if (pending.result.state != "applied") {
++        return true;
++    }
++    const auto id = database.escapeString(pending.reservation);
++    const auto requestId = database.escapeString(pending.request.id);
++    const auto now = std::to_string(time(nullptr));
++    if (pending.request.operation == "house.listing_fee.reserve.v1") {
++        return database.executeQuery(
++            "INSERT INTO engine_bank_reservations "
++            "(id,player_id,account_id,amount,state,type,last_operation_id,created_at,updated_at) VALUES (" + id + "," +
++            std::to_string(player->getGUID()) + "," + std::to_string(player->getAccount()) + "," +
++            std::to_string(pending.amount) + ",'held','listing_fee'," + requestId + "," + now + "," + now + ")");
++    }
++    const auto row = database.storeQuery("SELECT player_id,account_id,amount,state,type FROM engine_bank_reservations "
++        "WHERE id=" + id + " FOR UPDATE");
++    if (!row || row->getString("state") != listingFeeExpectedState(pending.request.operation) ||
++        !matchesListingFeeReservation(row, player, pending)) {
++        return false;
++    }
++    const std::string state = pending.request.operation == "house.listing_fee.capture.v1" ? "captured" : "released";
++    return database.executeQuery("UPDATE engine_bank_reservations SET state='" + state + "',last_operation_id=" +
++        requestId + ",updated_at=" + now + " WHERE id=" + id);
++}
+diff --git a/src/operationruntime.inc b/src/operationruntime.inc
+--- a/src/operationruntime.inc
++++ b/src/operationruntime.inc
+@@ -404,6 +404,8 @@
+     return result;
+ }
+ 
++#include "houselistingfee.inc"
++
+ const std::map<std::string, Handler>& handlers()
+ {
+     static const std::map<std::string, Handler> registry{
+@@ -411,6 +413,10 @@
+         {"bank.reserve.v1", {validateBankRequest, prepareBank, persistBank}},
+         {"bank.release.v1", {validateBankRequest, prepareBank, persistBank}},
+         {"bank.capture.v1", {validateBankRequest, prepareBank, persistBank}},
++        {"house.listing_fee.reserve.v1", {validateHouseListingFee, prepareHouseListingFee, persistHouseListingFee}},
++        {"house.listing_fee.capture.v1", {validateHouseListingFee, prepareHouseListingFee, persistHouseListingFee}},
++        {"house.listing_fee.release.v1", {validateHouseListingFee, prepareHouseListingFee, persistHouseListingFee}},
++        {"house.listing_fee.refund.v1", {validateHouseListingFee, prepareHouseListingFee, persistHouseListingFee}},
+         {"house.reserve.v1", {validateHouseRequest, prepareHouse, persistHouse}},
+         {"house.sale.reserve.v1", {validateHouseSale, prepareHouse, persistHouse}},
+         {"house.release.v1", {validateHouseRequest, prepareHouse, persistHouse}},

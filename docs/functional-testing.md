@@ -1048,8 +1048,9 @@ In System Status, **Check house auction runtime** must confirm player sales. Wit
 primary auctions as available and player sales as unavailable. Verify that a sale submission requires the resale
 handlers in the running TFS binary, financial SQL and the bridge.
 
-1. List an occupied house, edit it before a confirmed bid and verify the original deadline remains. Withdraw
-   and try again within the configured hour. Check the disabled listing button's tooltip and rejection of a
+1. List an occupied house while the selling character is online. Verify one personal in-game notice after
+   publication and no repeat when editing. Verify the original deadline remains. Withdraw and try again within
+   the configured hour. Check the disabled listing button's tooltip and rejection of a
    direct submission. Repeat for a guild and verify its quota survives leadership transfer. An approval of an
    already submitted listing should still succeed at the quota. Let an unbid sale expire and verify that
    ownership, contents and access are preserved.
@@ -1058,7 +1059,8 @@ handlers in the running TFS binary, financial SQL and the bridge.
    Submit the approval without a reason and inspect its audit entry. Verify that obsolete revisions are refused.
    With approval mail enabled, verify only active administrators with panel, house view and approval access
    receive the review link. Disable the setting and confirm queued approval mail is discarded when processed.
-   After publication, verify the guild members' verified-address emails, personal notices and guild chat message.
+   After the first publication, verify the verified-address emails, personal notices for online guild members
+   including the leader, and the guild chat message.
 3. Raise a confirmed offer to the Buy Now price and verify the fixed-price action closes. In a separate sale
    use Buy Now while leading and verify only the difference is debited. Repeat with another highest bidder
    and verify that bidder receives a confirmed refund. Race two purchase requests and confirm one settlement.
@@ -1079,3 +1081,21 @@ handlers in the running TFS binary, financial SQL and the bridge.
    ownership, contents and escrow.
 7. Cancel a resale with the dedicated permission and reason, inspect the auction, participant links and
    bridge receipts, and verify the pending and confirmed refund notices have distinct wording.
+
+### Private house listing fee
+
+Use the [native house installation](../integrations/tfs/patches/house-auctions/README.md) with the listing-fee patch
+and current Lua bridge. Run these scenarios on an isolated game server with disposable characters, gold and houses.
+
+1. Enable the fee in **System Settings → Houses → Auctions and sales** and run **Check house auction runtime**.
+   Check Fixed and Per sqm amounts in the confirmation dialog. Change the rate after opening the dialog and verify
+   the submission requests a fresh quote before it creates an intent.
+2. With the seller online, record the starting bank balance, publish a private listing and verify one reservation
+   and capture in **Users → House Auctions → Actions**. Confirm that the listing and its timer appear only after
+   capture, and that the online seller receives one notice after publication. Repeat with the seller offline and
+   verify the bank debit. With insufficient gold, verify the listing stays private and the seller can retry.
+3. Edit, withdraw or let a published listing expire without bids. Verify the original fee remains paid and that
+   editing creates no new debit or notice. Confirm primary auctions and guild listings have no private listing fee.
+4. Interrupt reconciliation after reservation or capture and restart it. Verify the same operation resumes, the
+   bank balance changes only once and a transient failure keeps the publication pending. If the owner changes before
+   publication, verify a confirmed release or refund goes to the original payer and the listing stays unpublished.

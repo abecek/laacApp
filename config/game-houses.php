@@ -24,6 +24,9 @@ return [
         'ban_grace' => DurationEnvironment::read('HOUSES_RENT_PERMANENT_BAN_GRACE_PERIOD_TIME', '30d'),
     ],
     'sales' => [
+        'listing_fee_enabled' => env('HOUSES_AUCTIONS_SALES_LISTING_FEE_ENABLED', false),
+        'listing_fee_mode' => env('HOUSES_AUCTIONS_SALES_LISTING_FEE_MODE', 'fixed'),
+        'listing_fee_gold' => env('HOUSES_AUCTIONS_SALES_LISTING_FEE_GOLD', 1000),
         'duration_hours' => DurationEnvironment::read('HOUSES_AUCTIONS_SALES_RESALE_DURATION_TIME', 24),
         'publications_per_hour' => env('HOUSES_ADVANCED_PERSONAL_SALES_PER_HOUR', 1),
         'guild_publications_per_hour' => env('HOUSES_ADVANCED_GUILD_SALES_PER_HOUR', 1),

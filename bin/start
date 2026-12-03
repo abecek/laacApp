@@ -5,4 +5,14 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 cd "${PROJECT_ROOT}"
 
-"${PROJECT_ROOT}/bin/compose" start "$@"
+if [[ "${1:-}" == "--with-background" ]]; then
+    if [[ "$#" -ne 1 ]]; then
+        printf 'Use bin/start --with-background without service names or additional options.\n' >&2
+        exit 1
+    fi
+
+    "${PROJECT_ROOT}/bin/compose" start
+    exec "${PROJECT_ROOT}/bin/background" start
+fi
+
+exec "${PROJECT_ROOT}/bin/compose" start "$@"

@@ -6,8 +6,12 @@ namespace App\Application\Database;
 
 interface DatabaseSnapshotProcessRunnerInterface
 {
-    /** Write one complete logical database dump to the already validated destination. */
-    public function dump(DatabaseSnapshotConnection $connection, string $destination): void;
+    /**
+     * Omit both schema and rows for the excluded tables so restore preserves their destination values.
+     *
+     * @param  list<string>  $excludedTables  Unqualified table names on this connection.
+     */
+    public function dump(DatabaseSnapshotConnection $connection, string $destination, array $excludedTables = []): void;
 
     /** Replace one configured database with the contents of a validated SQL snapshot. */
     public function restore(DatabaseSnapshotConnection $connection, string $source): void;

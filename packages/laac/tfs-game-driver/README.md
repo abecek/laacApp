@@ -109,8 +109,14 @@ Supported account profiles are:
 Profiles are explicit because similar TFS schemas can assign different meaning and defaults to the same columns. The
 driver refuses an unknown or `auto` profile instead of guessing before a write.
 
-Bulk character reads are currently verified only for TFS 1.5 downgrade by Nekiro (8.60) (`nekiro-1.5-8.6`). That
-profile declares `characters.read.bulk`; the other account profiles deliberately do not. The reader pages by
+### Character data capabilities
+
+LAAC uses three independent readers for character synchronization (`characters.read.bulk`), the online list
+(`online.read.snapshot`) and death history (`deaths.read.snapshot`). Each TFS profile maps its own schema to
+these contracts. See the [compatibility matrix](../../../README.md#tfs-compatibility) for shipped support and
+the [roadmap](../../../docs/roadmap.md#priority-character-data-across-tfs-profiles) for the next profiles.
+
+The following mappings describe the shipped readers for TFS 1.5 downgrade by Nekiro (8.60). The bulk reader pages by
 `players.id`, selects only `id`, account identity, basic level/experience/vocation/sex fields, login/logout
 timestamps, visibility markers, and profile-mapped skill/progress columns, then returns LAAC-owned character
 DTOs. Zero timestamps become `null`, while any non-zero `deleted`, `deletion`, or `hide_char` value makes the
@@ -127,7 +133,6 @@ editing the package. `NekiroTfsProfileFactory` supports composition with replace
 XML and aliases, not a new profile. See [Highscores](../../../docs/highscores.md) for complete operator and extension
 instructions, top-200 configuration, and initial bulk synchronization.
 
-The profile for TFS 1.5 downgrade by Nekiro (8.60) also implements `online.read.snapshot`.
 `NekiroTfsOnlineSnapshotReader` captures one bounded `players_online`/`players` left join, then serves batches
 from that captured result. It never pages the live MEMORY table across multiple source queries. Every item
 shares an observation timestamp; source changes after capture belong to the next run. An orphan membership row
@@ -141,8 +146,7 @@ that limit plus one and rejects a snapshot that exceeds it. Memory use grows wit
 limit that fits the PHP memory budget. Snapshot rows are buffered only for the current reader
 instance and released after its terminal batch; a new run captures again.
 
-The profile for TFS 1.5 downgrade by Nekiro (8.60) declares `deaths.read.snapshot` for `player_deaths`. Its
-reader ranks the global and per-victim windows in one SELECT without assuming a source death ID. Schema
+The death reader uses `player_deaths` and ranks the global and per-victim windows in one SELECT without assuming a source death ID. Schema
 inspection checks the five required columns. Death reads do not require XML, write to TFS, or join
 `guildwar_kills`. See [Character Death History](../../../docs/deaths.md) for bounds and deployment checks.
 

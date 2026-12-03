@@ -7,6 +7,21 @@ Operator-facing non-secret settings gain admin-editable database overrides in 10
 as deployment defaults. Keep configuration access behind application services so that adding overrides does not
 spread environment reads through business logic. Credentials, secrets and bootstrap settings remain deployment-managed.
 
+## Priority: character data across TFS profiles
+
+The next integration priority is to ship **bulk character synchronization, the online player list and death
+history** for `tfs-0.4`, `tfs-1.4.2` and `tfs-1.6`. These features use the existing LAAC synchronization
+workflows and public pages. Each profile needs readers verified against its own source schema.
+
+For each target profile:
+
+- Verify the character and skill columns, staff visibility rules, online membership, and the representation
+  of victims, killers and environmental deaths against that distribution.
+- Exercise all three readers against representative schema fixtures. Check the resulting public character
+  profiles, highscores, online list, and both global and per-character death history.
+- Advertise each verified capability in the driver and update the [compatibility matrix](../README.md#tfs-compatibility)
+  as it ships.
+
 ## Delivered Baseline
 
 ### 10.2.3 — Character Highscores

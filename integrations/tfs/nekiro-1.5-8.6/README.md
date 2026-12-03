@@ -166,19 +166,31 @@ to it; settings, module initialization and periodic work are maintained in the b
 keeps `online.lua` before guild handlers. Adding modules does not require editing the GlobalEvent adapter, but still
 requires copying the files and reloading GlobalEvents/restarting TFS. Successful file loads are printed to the console
 with `[bridge][LAAC bridge][INFO] Loaded: <path>`; no settings contents are printed and ticks do not repeat these logs.
-`batch` defaults to 10 and is bounded to 1–100. Register once in `data/globalevents/globalevents.xml`:
+
+### Register the TFS GlobalEvent
+
+Copy [`lua/laac_bridge.lua`](lua/laac_bridge.lua) to `data/globalevents/scripts/laac_bridge.lua` in the TFS installation.
+Add the following entry once inside `<globalevents>` in `data/globalevents/globalevents.xml`.
 
 ```xml
 <globalevent name="LaacBridge" interval="2000" script="laac_bridge.lua" />
 ```
 
-Restart TFS or use its supported GlobalEvent reload. Copying Lua does not compile/install the native extension.
-Preserve operator values in `bridge-settings.lua`. Workload defaults are `tick_budget_ms=25`, `notification_batch=2`
-and `diagnostics={enabled=false, interval_seconds=60, slow_command_ms=20, slow_tick_ms=50}`.
+The interval is in milliseconds. Once the required Lua modules and SQL are in place, reload GlobalEvents or restart
+TFS. The native extension is installed separately using the patches for the selected features.
+
+### Workload settings
+
+The supplied [bridge-settings.lua](lua/bridge-settings.lua) sets `batch=10` (range 1–100),
+`tick_budget_ms=25` and `notification_batch=2`.
 `workload.lua` uses the `engine.lua` millisecond clock wrapper (`os.mtime()`); deploy both with the current bootstrap.
-The time budget cannot interrupt an active SQL call. Stored metrics publish even when console debug is disabled.
-`metrics_interval_seconds=60` controls publication, separately from optional `diagnostics.interval_seconds=300`
-console summaries. Reports include the publication interval so LAAC can assess freshness correctly.
+The time budget cannot interrupt an active SQL call.
+
+Console diagnostics are enabled by default (`diagnostics.enabled=true`). The bridge checks whether a summary
+is due on metric publication passes, with `diagnostics.interval_seconds=300` (5 minutes).
+The slow-command and slow-tick thresholds are `slow_command_ms=20` and `slow_tick_ms=50`.
+Stored metrics publish every 60 seconds (`metrics_interval_seconds=60`), even with console diagnostics disabled.
+Reports include the publication interval so LAAC can assess freshness correctly.
 LAAC can retain samples and display charts without additional Lua handlers; see
 [history settings](../../../docs/game-bridge-monitoring.md#history-and-charts).
 See [workload rules](../../../docs/game-bridge-hardening.md#defaults-and-limits) and

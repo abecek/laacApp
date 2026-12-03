@@ -7,7 +7,7 @@ The local environment is designed for Windows with WSL2, Docker Desktop, and the
 - `nginx`: serves Laravel from `public/` on https://laac.test and redirects local HTTP traffic to HTTPS.
 - `php-fpm`: PHP 8.4 FPM application container with Composer, Redis extension, and Xdebug installed.
 - `app-db`: MariaDB 10.6 for Laravel application data.
-- `game-db`: MariaDB 10.6 for the local TFS game database.
+- `game-db`: MariaDB 10.6 for the local TFS game database. For runtime operations, [set up the Game Bridge](#game-bridge-for-local-tfs).
 - `redis`: cache, queue, and session backend.
 - `mailpit`: local SMTP catcher and email UI.
 - `node`: frontend build tooling with HTTPS/WSS Vite development server support on `laac.test:5173`.
@@ -15,8 +15,10 @@ The local environment is designed for Windows with WSL2, Docker Desktop, and the
 
 ## First Run
 
-Before the first start on Windows, add the following entry to
-`C:\Windows\System32\drivers\etc\hosts` from an editor running as Administrator:
+For an AI-assisted setup, see the [Local Installation Prompt](local-installation-prompt.md).
+
+Before the first start, add this entry to `C:\Windows\System32\drivers\etc\hosts` on Windows using an editor running
+as Administrator. On Linux, add it to `/etc/hosts`.
 
 ```text
 127.0.0.1 laac.test
@@ -32,7 +34,12 @@ bin/artisan key:generate
 bin/artisan migrate
 bin/artisan db:seed
 bin/artisan storage:link
+bin/npm ci
+bin/build
 ```
+
+Once the homepage opens, follow [First admin login](../README.md#first-admin-login) to enter the dashboard.
+The [local demo walkthrough](../README.md#optional-demo-data) shows how to populate the news feed and switch themes.
 
 `bin/up` also pulls the pinned Stripe CLI image when it is missing. Run `bin/stripe listen` when testing Stripe payments.
 
@@ -70,6 +77,66 @@ bin/artisan db:seed
 This destroys application-database data. Run the manual demo seeders separately when wanted; `migrate:fresh --seed`
 does not include them.
 
+## Daily Development
+
+After [First Run](#first-run), start Docker and open a Bash shell in the LAAC checkout. From there, choose the
+start command for the work at hand:
+
+- `bin/start` resumes the existing web stack. Use this for portal or admin work that does not need scheduled jobs.
+- `bin/start --with-background` resumes the stack and starts the scheduler and queue worker. Use this for scheduled
+  tasks, queued mail, Stripe reconciliation, or game delivery once you have confirmed the configured destinations.
+  For a checkout connected to a shared TFS, follow the [handoff procedure](../bin/README.md#background-services)
+  before starting another set of workers.
+- `bin/start mailpit` resumes only Mailpit. Pass another service name to resume just that service.
+
+During development, use `bin/restart --with-background` to restart the stack together with the scheduler and queue
+worker. The command waits for active work to finish before restarting the stack, then starts both background services.
+
+Check what is running:
+
+```bash
+bin/compose ps
+bin/background status
+```
+
+Open the [portal](https://laac.test/), [admin panel](https://laac.test/admin), or [Mailpit](http://localhost:8025)
+as needed. Use `bin/logs php-fpm` or `bin/logs nginx` if the site fails to load.
+
+If the containers have been removed, use `bin/up` to create them again. Use `bin/up --build` when the Dockerfile
+or image build configuration changes. After frontend changes, run `bin/build` or use the
+[Vite development server](../bin/README.md#frontend) for hot reload. Run `bin/npm ci` when the frontend lockfile
+changes and `bin/composer install` when the PHP lockfile changes.
+
+At the end of the session, shut down the background services first so they can finish active work, then stop
+the other containers. Compose retains the project's data volumes for the next session.
+
+```bash
+bin/background stop
+bin/stopall
+```
+
+## Game Bridge for local TFS
+
+The portal works with the default disabled bridge. Use the bridge when testing features that send commands to a
+running TFS instance, such as character moderation, guild runtime actions, house auctions, or Item Shop delivery.
+The Compose `game-db` service provides MariaDB. Install the game schema and run a test TFS separately.
+See [which features require a working Game Bridge](../integrations/tfs/README.md#features-that-require-a-working-game-bridge)
+and [how it delivers commands](game-bridge-communication.md).
+
+1. Choose the supported profile for the test TFS instance and verify the configured destinations. Follow the
+   [game database connection guide](game-database-transport.md).
+2. Install the required native patches, profile SQL and Lua from the relevant [TFS installation guide](../integrations/tfs/README.md).
+   For the shipped Nekiro 8.60 profile, the [profile README](../integrations/tfs/nekiro-1.5-8.6/README.md) includes
+   the [manual GlobalEvent registration](../integrations/tfs/nekiro-1.5-8.6/README.md#register-the-tfs-globalevent).
+3. Match LAAC's driver, profile and server key to the Lua configuration. Once the source installation is ready, set
+   `GAME_BRIDGE_ENABLED=true` in `.env` or turn on **System Settings → Integrations → Game bridge → Game bridge transport**.
+   Start the scheduler and queue worker as described under [Daily Development](#daily-development).
+4. In **System Status → Features → Game bridge**, check the heartbeat and the capability required by your task.
+   On the test setup, run **Run round-trip test** and confirm that TFS acknowledges the ping.
+
+The [local installation prompt](local-installation-prompt.md#set-up-the-tfs-game-bridge) includes the setup sequence,
+diagnostic commands, and completion checks.
+
 ## Local Database Snapshots
 
 > **Development-only:** remove the command registration and its supporting implementation before preparing the
@@ -86,24 +153,31 @@ Do not recreate only `php-fpm` when `GAME_DB_TRANSPORT=ssh_tunnel`: the `game-db
 namespace and must be recreated with it. If this already happened, repair the local topology with
 `bin/compose up -d game-db-tunnel` and verify it with `bin/artisan game-db:status`.
 
-Create an application-only baseline or include the configured game database:
+Choose the contents when creating the snapshot. The two options can be combined.
 
 ```bash
 bin/artisan db:snapshot dump before-functional-tests
-bin/artisan db:snapshot dump before-functional-tests --with-game-db
+bin/artisan db:snapshot dump with-settings --with-config
+bin/artisan db:snapshot dump with-game --with-game-db
 bin/artisan db:snapshot list
 ```
 
 Files are written with restrictive permissions below the Git-ignored `storage/database-snapshots/<name>/` directory.
-The manifest contains only the snapshot name, creation time, environment, and included filenames; connection settings
-and credentials are excluded. Names accept letters, numbers, dots, underscores, and dashes and never overwrite an
+The manifest records the snapshot name, creation time, environment, included filenames and whether the app dump
+includes System Settings. Names accept letters, numbers, dots, underscores, and dashes and never overwrite an
 existing snapshot.
+
+By default, the app dump skips `application_setting_defaults` (including the catalog revision) and
+`application_setting_overrides`. Restoring it preserves the destination's System Settings. For an empty destination,
+run `bin/artisan migrate` before restoring so those tables and the default catalog exist. Use `--with-config` on
+**dump** to capture and restore the stored settings, including encrypted overrides. To use those overrides, the
+destination needs the matching `SETTINGS_ENCRYPTION_KEY`. Earlier full snapshots still restore the settings they contain.
 
 Restore the application database alone or both files:
 
 ```bash
 bin/artisan db:snapshot restore before-functional-tests
-bin/artisan db:snapshot restore before-functional-tests --with-game-db
+bin/artisan db:snapshot restore with-game --with-game-db
 ```
 
 Restore asks for confirmation because it replaces current data. `--force` skips that prompt for controlled automation.

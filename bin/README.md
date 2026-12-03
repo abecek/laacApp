@@ -22,6 +22,7 @@ Run Laravel Artisan commands inside `php-fpm`.
 
 ```bash
 bin/artisan db:snapshot dump baseline
+bin/artisan db:snapshot dump baseline-with-settings --with-config
 bin/artisan db:snapshot dump baseline-with-game --with-game-db
 bin/artisan db:snapshot list
 bin/artisan db:snapshot restore baseline
@@ -31,6 +32,8 @@ bin/artisan db:snapshot restore baseline-with-game --with-game-db
 Create or restore logical MariaDB snapshots under the ignored `storage/database-snapshots/` directory. Every snapshot
 contains `app.sql`, an optional `game.sql`, and a non-secret manifest. Game-database access is accepted only when
 `APP_ENV=local`. Restore is destructive and asks for confirmation; `--force` is intended for controlled automation.
+The default app dump preserves the destination's System Settings on restore. Use `--with-config` when creating a
+snapshot to include those settings. For a fresh destination, see [Local Database Snapshots](../docs/local-development.md#local-database-snapshots).
 The PHP image includes the MariaDB client used by this command. After pulling that Dockerfile change, use
 `bin/up --build`; recreating only `php-fpm` breaks the shared network namespace of an SSH tunnel sidecar until
 `game-db-tunnel` is recreated too.
@@ -109,11 +112,12 @@ Run Laravel tests inside `php-fpm`.
 ## Frontend
 
 ```bash
-bin/npm install
-bin/npm run dev
+bin/npm ci
+bin/compose run --rm --service-ports node npm run dev
 ```
 
-Run npm commands in the `node` container.
+`bin/npm` runs one-off npm commands in the `node` container. Start the Vite development server with
+`--service-ports` so the host browser can reach `https://laac.test:5173`.
 
 ```bash
 bin/build
@@ -142,11 +146,13 @@ Windows trust store. The wrapper finishes by checking `https://laac.test` throug
 
 ```bash
 bin/start
+bin/start --with-background
 bin/start mailpit
 ```
 
-Start existing stopped project containers in the active profiles without recreating them. A service name starts only
-that container. Use `bin/background start` for the scheduler and queue worker.
+Start existing stopped project containers in the active profiles. Use `--with-background` on its own to resume the
+stack, then start the scheduler and queue worker through `bin/background start`. A service name starts only that
+container. See [Daily Development](../docs/local-development.md#daily-development) for when to use each command.
 
 ```bash
 bin/stop mailpit
@@ -166,10 +172,13 @@ Stop every project container without removing them. The wrapper accepts no argum
 
 ```bash
 bin/restart
+bin/restart --with-background
 bin/restart php-fpm
 ```
 
 Restart project containers in the active profiles. A service name restarts only that container.
+Use `bin/restart --with-background` on its own to let the scheduler and queue worker finish active work,
+restart the stack, then start both background services even if they were previously stopped.
 
 ```bash
 bin/down

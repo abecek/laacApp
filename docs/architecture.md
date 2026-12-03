@@ -3,8 +3,25 @@
 LAAC is a Laravel modular monolith for a generic account maker and web portal. The codebase is organized by both layer
 and business context so future modules can grow without moving business rules into UI classes or persistence models.
 
-This document describes structure and boundaries only. Feature behavior lives in the per-area documents linked from
-[README](../README.md#documentation).
+Use this guide to decide where a change belongs. [Project instructions](../AGENTS.md) define the working rules for
+contributors and agents. Feature behavior lives in the [per-area documentation](../README.md#documentation).
+
+## Finding a workflow with Graphify
+
+The [Graphify report](../graphify-out/GRAPH_REPORT.md) gives an overview of related parts of the codebase and records
+the revision used to build the graph. The report is tracked in Git. The searchable index (`graphify-out/graph.json`)
+is generated locally.
+
+When tracing a workflow across modules, start with a scoped query from the repository root. For example, to find
+entry points and related tests for payment reconciliation, run:
+
+```bash
+graphify query "ReconcilePointPayment"
+```
+
+Follow the relevant results into the current source, tests and feature guide. Both the report and the index are
+snapshots, and local edits can make them stale even at the same commit. If Graphify is unavailable or a result is
+missing, a targeted search such as `rg -n 'ReconcilePointPayment' app tests` works without rebuilding the graph.
 
 ## Layer Map
 
@@ -76,17 +93,18 @@ the correlation context and global helpers.
 | Theme             | implemented          | `Application/Theme`, `Domain/Theme`, `Infrastructure/Theme`  |
 | GameAccount       | implemented          | `Application/GameAccount`, `Domain/GameAccount`, `Models/GameAccount` |
 | GameCharacter     | implemented          | `Application/GameCharacter`, public controllers/Livewire, `Models/GameDriver/GameCharacter` |
-| Character         | legacy scaffolding   | README-only directories; implemented features live in `GameCharacter` |
 | GameGuild         | implemented          | `Application/GameGuild`, `Domain/GameGuild`, `Models/GameGuild`, profile adapters |
-| House             | placeholder          | empty context directories                                    |
-| Server            | placeholder          | empty context directories                                    |
-| Configuration     | placeholder          | empty context directories                                    |
+| GameHouse         | implemented          | `Application/GameHouse`, `Domain/GameHouse`, `Models/GameHouse` |
+| GameBan           | implemented          | `Application/GameBan`, `Domain/GameBan`, `Models/GameBan` |
+| GameBridge        | implemented          | `Application/GameBridge`, `Domain/GameBridge`, `Models/GameBridge` |
+| Downloads         | implemented          | `Application/Downloads`, `Domain/Downloads`, `Models/Downloads` |
+| ItemShop          | implemented          | `Application/ItemShop`, `Domain/ItemShop`, `Models/ItemShop`, `Application/GameDelivery` |
+| Settings          | implemented          | `Application/Settings`, `Infrastructure/Settings` |
 | GameDatabase      | transport implemented| `Application/GameDatabase`, `Domain/GameDatabase`, `Infrastructure/GameDatabase` |
 | GameDriver        | core implemented     | `Application/GameDriver`, `Domain/GameDriver`, `Infrastructure/GameDriver` |
 
-News and Changelog have no business workflows of their own. They share the Content read model and public application
-services; their separate context directories are vestigial and are listed for removal in
-[Pending Structural Cleanup](#pending-structural-cleanup).
+News and Changelog share the Content read model and publication rules. Game server status belongs to GameDriver,
+which defines the probe contract and exposes the result to the application.
 
 **GameAccount** coordinates engine-neutral account links, operation journals, runtime provisioning, credential changes,
 and reconciliation. Core owns contracts and orchestration; Composer driver packages own schema-specific hashes and SQL.
@@ -108,7 +126,7 @@ The working rule follows from that, and is stated normatively in [AGENTS.md](../
 
 - put enums, contracts, and rules that are pure functions of their input in `app/Domain`;
 - put orchestration, validation, persistence coordination, and side effects in `app/Application`;
-- do not create empty `app/Domain` subdirectories to mirror an application context that has no domain types.
+- create `app/Domain` or `app/Infrastructure` context directories when there is a domain type or adapter to put there.
 
 When an application class exceeds roughly 300 lines or mixes several rules, prefer extracting a policy or value object
 into `app/Domain` over adding another private method.
@@ -127,6 +145,11 @@ mutations on `POST`.
 
 Blade views render prepared data. Do not hide business decisions in views. Public content HTML passes through the
 shared renderer described in [Content](content.md#body-formats).
+
+Keep presentation-only ViewModels and label helpers in the owning context's `ViewModels` namespace. For example,
+the Item Shop prepares payment labels in [PointPaymentPresentation](../app/Application/ItemShop/ViewModels/PointPaymentPresentation.php).
+ViewModels format data already supplied by the caller. Queries, authorization, monetary calculations, transactions
+and side effects belong to the underlying workflows.
 
 Eloquent models carry relationships, casts, scopes, simple accessors, and class-level `@property` annotations — not
 account, character, guild, logging, or synchronization workflows.
@@ -189,7 +212,9 @@ described in [Internationalization](i18n.md).
 
 **Theme.** Public pages, layouts, partials and pagination resolve through `ThemeViewResolverInterface` and an
 infrastructure adapter. The active theme applies its design tokens to the shared public stylesheet. Missing views
-inherit from `main`. See [Theme system](theme-system.md).
+inherit from `main`. Share CSS classes and design tokens when elements serve the same purpose and should change
+together. Give independent roles separate tokens even when their colors match. Keep local layout and spacing in
+Blade utilities. See the [public styling contract](theme-system.md#styling-contract).
 
 **Configuration.** Runtime settings use a database override, an explicit `.env` value, then the LAAC default.
 Supported secrets such as SMTP credentials and the Turnstile secret are encrypted when stored in the database.
@@ -246,13 +271,10 @@ instructions; reference guides must not inherit their chronological narration.
 
 Several legacy context directories contain only placeholder READMEs. Planned cleanup:
 
-- **Remove** `News` and `Changelog` context directories from all three layers. They will stay empty by design because
-  both features share the Content read model, so the directories are misleading rather than reserved.
+- The remaining legacy `News` and `Changelog` directories under `app/Application` and `app/Infrastructure` can be removed.
 - **Remove** placeholder `README.md` files that only restate their layer's purpose. Keep a context README only when it
   documents something specific to that context.
-- **Remove** legacy `Character` scaffolding when convenient; implemented character features live in `GameCharacter`
-  and `GameDriver`. Remove legacy `Guild` scaffolding; implemented guild features live in `GameGuild`.
-  Keep `House`, `Server`, and `Configuration` reservations only while their planned scope
-  remains relevant. `GameDatabase` owns transport configuration and diagnostics.
+- Review the remaining `Character`, `Guild`, `House`, `Server` and `Configuration` scaffolding under
+  `app/Application` and `app/Infrastructure` against the implemented contexts listed above.
 - **Remove** the orphaned empty `Application/Content/` directory at the project root, which is a leftover beside
   `app/` and is not part of any namespace.

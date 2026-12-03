@@ -11,6 +11,22 @@ LAAC does not call a public HTTP endpoint on TFS. It uses its configured game ru
 the SSH tunnel when that transport is selected. The Lua scripts inside TFS use the engine's database connection.
 The tunnel carries database traffic; LAAC does not start a remote shell or run a Lua script over SSH for each action.
 
+![Game Bridge flow from a LAAC request through the game database to TFS, with the result returned under the same command ID](images/game-bridge-flow.png)
+
+<details>
+<summary>Mermaid source</summary>
+
+```text
+flowchart TD
+    Request["Player, admin or scheduled job"] --> LAAC["LAAC checks the request and saves its command ID"]
+    LAAC -->|Publishes the command| Queue[("Game database<br/>laac_bridge_commands")]
+    Queue -->|Lua reads queued commands| TFS["TFS GlobalEvent<br/>Runs the registered handler"]
+    TFS -->|Stores the result under the same ID| Queue
+    Queue -->|LAAC reads the result| Result["LAAC reconciles and finalizes the local record"]
+```
+
+</details>
+
 A normal bridge action works as follows:
 
 1. LAAC checks the user/admin permissions and whether a compatible bridge consumer was recently active.
@@ -26,6 +42,35 @@ Delivery retries reuse the same ID and contents; they do not create another prom
 The Laravel scheduler collects outstanding results even after the user closes the page. Mail workers handle
 email separately; `queue:work` does not replace either the TFS GlobalEvent or the LAAC bridge scheduler.
 
+## TFS GlobalEvent
+
+On TFS 1.5 downgrade by Nekiro (8.60), the `LaacBridge` event is registered in `data/globalevents/globalevents.xml`.
+TFS runs its entry script from `data/globalevents/scripts/laac_bridge.lua`. See the profile README for the
+[installation and registration steps](../integrations/tfs/nekiro-1.5-8.6/README.md#register-the-tfs-globalevent).
+
+## Features that use the bridge
+
+The installed profile advertises the operations it supports. Availability also depends on the feature's settings
+and any required native TFS patch.
+
+| Feature | What the bridge handles |
+| --- | --- |
+| [Game account bans](bans.md) | Apply, shorten and lift game account bans at the source. |
+| [Character moderation](admin.md#character-operation-journal) | Kick a character, teleport them to their temple, apply or release game login restrictions, and complete a required name change. |
+| [Guild management](guilds.md) | Runtime guild creation and renaming, admission, departures and removals, rank changes, leadership transfer, administrative intervention, and dissolution. |
+| [Guild activity notices](guild-activity-notifications.md) | Deliver in-game guild announcements about portal actions, including guild house listing updates. |
+| [Guild wars](guild-wars.md) | Start and end a war in TFS. Death events and frag accounting use the TFS death hook. |
+| [Houses and guild houses](houses.md) | Reserve or refund bids, settle primary auctions and player resales, collect or refund listing fees, process rent and ownership recovery, and deliver in-game listing and premium notices. |
+| [Item Shop](item-shop.md#delivery-and-recovery) | Deliver items and bundles by parcel, credit Premium Time, and grant outfits, addons or mounts on compatible engines. LAAC uses the confirmed result to settle the order. |
+| [Bridge diagnostics](game-bridge-monitoring.md) and [guild refresh](guild-runtime-refresh.md) | Run a round-trip ping and exercise the native guild refresh through an explicit admin action. |
+
+Heartbeat and workload monitoring read the game database records that TFS publishes. Standard read-only character
+and highscores snapshots have their own game database syncs. [Stripe point purchases](stripe-point-payments.md)
+use Stripe for payment confirmation and the LAAC point ledger. Spending those points on a game reward uses the
+Item Shop delivery commands above.
+
+## Implementation
+
 ### Source-code entry points
 
 - **LAAC publication and result handling:**
@@ -37,8 +82,7 @@ email separately; `queue:work` does not replace either the TFS GlobalEvent or th
   creates/reuses the immutable command from the local activity outbox, then invokes the reconciler above.
   Business actions have their own intent creators, for example
   [`RequestGuildMemberChange::request()`](../app/Application/GameGuild/RequestGuildMemberChange.php) for rank changes.
-- **TFS entry point:** [`laac_bridge.lua`](../integrations/tfs/nekiro-1.5-8.6/lua/laac_bridge.lua), installed as
-  `data/globalevents/scripts/laac_bridge.lua`. The engine calls `onThink()`, which delegates to
+- **TFS entry point:** The [GlobalEvent](#tfs-globalevent) calls `onThink()`, which delegates to
   [`bootstrap.lua`](../integrations/tfs/nekiro-1.5-8.6/lua/bootstrap.lua)'s `runtime.run()`.
 - **TFS queue reader and dispatcher:** [`bridge.lua`](../integrations/tfs/lua/bridge.lua), through
   `Bridge.run()` / `Bridge.tick()`. With workload protection loaded,

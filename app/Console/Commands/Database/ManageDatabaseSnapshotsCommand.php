@@ -13,6 +13,7 @@ final class ManageDatabaseSnapshotsCommand extends Command
     protected $signature = 'db:snapshot
         {action : dump, restore, or list}
         {name? : Snapshot name; dump generates a timestamp when omitted}
+        {--with-config : Include LAAC System Settings tables in the application dump}
         {--with-game-db : Include the configured game database; allowed only when APP_ENV is local}
         {--force : Restore without an interactive confirmation}';
 
@@ -43,6 +44,7 @@ final class ManageDatabaseSnapshotsCommand extends Command
         $name = $snapshots->dump(
             is_string($requestedName) ? $requestedName : null,
             (bool) $this->option('with-game-db'),
+            (bool) $this->option('with-config'),
         );
 
         $this->components->info("Created database snapshot [{$name}].");

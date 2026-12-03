@@ -17,6 +17,33 @@ An explicit [guild runtime refresh diagnostic](../../docs/guild-runtime-refresh.
 `guild.refresh.v1` without changing guild business workflows. Its Lua module is included in the complete installation
 below; the diagnostic has no dedicated SQL routine.
 
+## Features that require a working Game Bridge
+
+These workflows rely on a fresh heartbeat and the matching capability from TFS. Install the complete SQL and Lua
+set, database grants and GlobalEvent for the [supported TFS profile](nekiro-1.5-8.6/README.md). The table shows
+what the feature needs beyond that common setup. Feature switches and runtime checks determine capability
+availability. Some checks run when the handler executes a command.
+
+| Feature | What needs a working bridge | Additional TFS prerequisites |
+| --- | --- | --- |
+| [Game account bans and character kicks](#account-bans-and-administrative-kick) | Applying, shortening or lifting a ban through the runtime backend, and kicking a character from the admin panel. | Account runtime routines and grants from the profile installation. |
+| [Character moderation](../../docs/admin.md#character-operation-journal) | Teleport to temple, applying or releasing a game login hold, and completing a required character name change. | Enable the Lua teleport capability for temple teleports. Install the [native login restriction reader](patches/README.md#character-login-restriction-reader) for holds and required renames. |
+| [Guild runtime](../../docs/guild-runtime.md) | Creating or renaming a guild, accepting admissions, departures and removals, rank changes, leadership transfers, admin interventions and dissolution. | The [native guild refresh extension](patches/guild-runtime-refresh/README.md) for runtime actions. The explicitly selected legacy offline path still uses the bridge's v1 handlers. |
+| [Guild activity notices](../../docs/guild-activity-notifications.md) | Delivering in-game announcements for portal actions and completing the post-ban guild refresh workflow. | Guild notification Lua modules, the profile activity SQL and the native extension for guild refresh. |
+| [Guild wars](../../docs/guild-wars.md) | Starting or ending wars in TFS and enforcing LAAC-managed scoring and outcomes. | Native guild refresh, war SQL and the [death hook](../../docs/guild-war-death-hook.md). |
+| [House and guild house runtime](../../docs/houses.md) | Reserving or releasing bids, settling auctions and player resales, collecting or refunding listing fees, processing rent and repossession, and sending in-game listing and premium notices. | The [house patches and financial SQL](patches/house-auctions/README.md), including the extensions for the house features you enable. |
+| [Item Shop delivery](../../docs/item-shop.md#delivery-and-recovery) | Buying and delivering items or bundles, granting Premium Time, and unlocking outfits, addons or mounts in the game. LAAC uses the TFS receipt to settle the order. | Native engine operations, shop delivery patches `011` and `012`, and `shop_delivery.lua`. Mounts also require a compatible engine and loaded mount definitions. |
+| [Bridge diagnostics](#command-recovery) | Round-trip ping, heartbeat and workload reports, and the explicit guild refresh diagnostic. | Ping SQL and Lua for a round trip, metrics SQL and Lua for workload reports, and native guild refresh for the refresh diagnostic. |
+
+A successful ping confirms basic transport. Before enabling a feature, use **Check bridge status** in System Status
+to verify its advertised operation. A missing required script can prevent the TFS bootstrap from loading. A
+missing native patch or a disabled feature can also leave a specific operation unavailable while the ping still works.
+
+CMS content, Downloads and Gallery run inside LAAC. Standard read-only character, highscores, guild and house
+catalogs use their own game database syncs and may show the last published projection during an outage.
+[Stripe point purchases](../../docs/stripe-point-payments.md) use Stripe and the LAAC point ledger. Spending
+those points on game rewards requires the Item Shop delivery capability.
+
 ## Components
 
 Paths in this section are relative to `integrations/tfs/`, except for the explicitly named LAAC contexts.

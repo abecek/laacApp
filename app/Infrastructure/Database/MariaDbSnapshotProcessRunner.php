@@ -12,7 +12,7 @@ use Symfony\Component\Process\Process;
 /** Execute MariaDB logical backup tools without placing passwords in command arguments or snapshot metadata. */
 final class MariaDbSnapshotProcessRunner implements DatabaseSnapshotProcessRunnerInterface
 {
-    public function dump(DatabaseSnapshotConnection $connection, string $destination): void
+    public function dump(DatabaseSnapshotConnection $connection, string $destination, array $excludedTables = []): void
     {
         $output = fopen($destination, 'wb');
 
@@ -29,6 +29,10 @@ final class MariaDbSnapshotProcessRunner implements DatabaseSnapshotProcessRunne
                 '--add-drop-table',
                 '--skip-comments',
                 '--default-character-set='.$connection->charset,
+                ...array_map(
+                    static fn (string $table): string => '--ignore-table='.$connection->database.'.'.$table,
+                    $excludedTables,
+                ),
                 $connection->database,
             ]);
             $process->run(static function (string $type, string $buffer) use ($output): void {

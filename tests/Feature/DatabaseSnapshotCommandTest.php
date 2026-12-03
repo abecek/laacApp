@@ -46,7 +46,26 @@ class DatabaseSnapshotCommandTest extends TestCase
         $this->assertIsString($manifest);
         $this->assertStringContainsString('"app.sql"', $manifest);
         $this->assertStringNotContainsString('secret-password', $manifest);
+        $this->assertFalse(json_decode($manifest, true, flags: JSON_THROW_ON_ERROR)['includes_config']);
+        $this->assertSame(
+            ['application_setting_defaults', 'application_setting_overrides'],
+            $this->runner->excludedTables['app'],
+        );
         $this->assertSame(['dump:app'], $this->runner->calls);
+    }
+
+    public function test_with_config_includes_the_settings_tables_in_the_app_dump(): void
+    {
+        $this->artisan('db:snapshot', [
+            'action' => 'dump',
+            'name' => 'with-settings',
+            '--with-config' => true,
+        ])->assertSuccessful();
+
+        $this->assertSame(['app' => []], $this->runner->excludedTables);
+        $manifest = file_get_contents($this->snapshotRoot.'/with-settings/manifest.json');
+        $this->assertIsString($manifest);
+        $this->assertTrue(json_decode($manifest, true, flags: JSON_THROW_ON_ERROR)['includes_config']);
     }
 
     public function test_with_game_database_dumps_and_restores_both_databases_in_safe_order(): void
@@ -58,6 +77,8 @@ class DatabaseSnapshotCommandTest extends TestCase
         ])->assertSuccessful();
 
         $this->assertFileExists($this->snapshotRoot.'/both-databases/game.sql');
+        $this->assertSame([], $this->runner->excludedTables['game']);
+        $this->assertContains('application_setting_overrides', $this->runner->excludedTables['app']);
         $this->runner->calls = [];
 
         $this->artisan('db:snapshot', [
@@ -132,9 +153,13 @@ final class FakeDatabaseSnapshotProcessRunner implements DatabaseSnapshotProcess
     /** @var list<string> */
     public array $calls = [];
 
-    public function dump(DatabaseSnapshotConnection $connection, string $destination): void
+    /** @var array<string, list<string>> */
+    public array $excludedTables = [];
+
+    public function dump(DatabaseSnapshotConnection $connection, string $destination, array $excludedTables = []): void
     {
         $this->calls[] = 'dump:'.$connection->name;
+        $this->excludedTables[$connection->name] = $excludedTables;
         file_put_contents($destination, '-- synthetic '.$connection->name.' snapshot'.PHP_EOL);
     }
 

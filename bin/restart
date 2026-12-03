@@ -5,4 +5,17 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 cd "${PROJECT_ROOT}"
 
-"${PROJECT_ROOT}/bin/compose" restart "$@"
+for argument in "$@"; do
+    if [[ "${argument}" == "--with-background" ]]; then
+        if [[ "$#" -ne 1 ]]; then
+            printf 'Use bin/restart --with-background without service names or additional options.\n' >&2
+            exit 1
+        fi
+
+        "${PROJECT_ROOT}/bin/background" stop
+        "${PROJECT_ROOT}/bin/compose" restart
+        exec "${PROJECT_ROOT}/bin/background" start
+    fi
+done
+
+exec "${PROJECT_ROOT}/bin/compose" restart "$@"

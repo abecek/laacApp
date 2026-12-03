@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Database;
 
+use App\Infrastructure\Settings\SettingsStore;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\ConfigurationUrlParser;
 use Illuminate\Filesystem\Filesystem;
@@ -29,7 +30,7 @@ final readonly class DatabaseSnapshotManager
     ) {}
 
     /** Create a new immutable snapshot directory and return its resolved name. */
-    public function dump(?string $requestedName, bool $withGameDatabase): string
+    public function dump(?string $requestedName, bool $withGameDatabase, bool $withConfig = false): string
     {
         $this->ensureGameDatabaseIsAllowed($withGameDatabase);
         $name = $this->validatedName($requestedName ?? Carbon::now()->format('Ymd-His'));
@@ -43,13 +44,17 @@ final readonly class DatabaseSnapshotManager
         $this->files->makeDirectory($directory, 0700);
 
         try {
-            $this->runner->dump($this->connection('app'), $directory.'/'.self::APP_FILE);
+            $this->runner->dump(
+                $this->connection('app'),
+                $directory.'/'.self::APP_FILE,
+                $withConfig ? [] : [SettingsStore::DEFAULTS, SettingsStore::OVERRIDES],
+            );
 
             if ($withGameDatabase) {
                 $this->runner->dump($this->connection('game'), $directory.'/'.self::GAME_FILE);
             }
 
-            $this->writeManifest($directory, $name, $withGameDatabase);
+            $this->writeManifest($directory, $name, $withGameDatabase, $withConfig);
             $this->protectSnapshotFiles($directory);
         } catch (Throwable $exception) {
             $this->files->deleteDirectory($directory);
@@ -234,7 +239,7 @@ final readonly class DatabaseSnapshotManager
     }
 
     /** Write non-secret provenance only; connection hosts, usernames, and database names are excluded. */
-    private function writeManifest(string $directory, string $name, bool $withGameDatabase): void
+    private function writeManifest(string $directory, string $name, bool $withGameDatabase, bool $withConfig): void
     {
         try {
             $manifest = json_encode([
@@ -242,6 +247,7 @@ final readonly class DatabaseSnapshotManager
                 'name' => $name,
                 'created_at' => Carbon::now()->toIso8601String(),
                 'app_environment' => $this->config->get('app.env'),
+                'includes_config' => $withConfig,
                 'files' => $withGameDatabase ? [self::APP_FILE, self::GAME_FILE] : [self::APP_FILE],
             ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR);
         } catch (JsonException $exception) {

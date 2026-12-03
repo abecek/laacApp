@@ -47,6 +47,8 @@ Apply 008-guild-house-repossession.diff after 007 for administrator-approved gui
 Apply 009-guild-house-premium-review.diff after 008 for administrator-approved premium repossession.
 Apply 010-house-listing-fees.diff after 009 for native escrow and returns on paid private house listings.
 Apply `011-item-shop-delivery.diff` after `010` for source-confirmed shop deliveries, including Premium Time.
+Apply `012-outfit-look-types.diff` after `011` for sex-specific outfit and addon deliveries and in-game
+confirmations of outfit, addon and mount deliveries.
 See the [Item Shop guide](../../../docs/item-shop.md#delivery-and-recovery).
 These patches extend the existing engine build and use the existing engine operation and ownership tables.
 These native handlers do not automatically add a LAAC house driver profile for 1.4.2/1.6.

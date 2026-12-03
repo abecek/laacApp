@@ -114,6 +114,13 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'stripe_operations' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/stripe.log'),
+            'level' => env('STRIPE_OPERATIONS_LOG_LEVEL', 'warning'),
+            'replace_placeholders' => true,
+        ],
+
         'game_sync_operations' => [
             'driver' => 'single',
             'path' => storage_path('logs/game-sync-operations.log'),

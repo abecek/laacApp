@@ -76,6 +76,7 @@ use App\Http\Controllers\Public\Localization\PublicLocaleSwitchController;
 use App\Http\Controllers\Public\PublicDownloadsController;
 use App\Http\Controllers\Public\PublicGalleryController;
 use App\Http\Controllers\Public\PublicItemShopController;
+use App\Http\Controllers\Public\PublicPointPaymentController;
 use App\Http\Controllers\Public\Server\PublicServerRulesController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportAttachmentPreviewController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportShowController;
@@ -297,6 +298,14 @@ $registerPublicRoutes = static function (bool $preview = false): void {
         Route::get('/shop/images/{image}', [PublicItemShopController::class, 'image'])
             ->where('image', '[0-9A-Za-z_-]+\.(?:png|webp|gif|jpe?g)')->name('shop.image');
     }
+
+    $pointPurchaseMiddleware = ['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class];
+    Route::get('/shop/points', [PublicPointPaymentController::class, 'index'])
+        ->middleware($pointPurchaseMiddleware)->name('shop.points');
+    Route::post('/shop/points/{pack}', [PublicPointPaymentController::class, 'checkout'])
+        ->whereNumber('pack')->middleware([...$pointPurchaseMiddleware, 'throttle:10,1'])->name('shop.points.checkout');
+    Route::get('/account/point-purchases', [PublicPointPaymentController::class, 'history'])
+        ->middleware($pointPurchaseMiddleware)->name('account.point-purchases');
 
     // Authenticated public account area.
     Route::get('/account/purchases', [PublicItemShopController::class, 'history'])

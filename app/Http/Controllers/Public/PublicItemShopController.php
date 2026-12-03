@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Public;
 use App\Application\ItemShop\ShopCatalog;
 use App\Application\ItemShop\ShopImages;
 use App\Application\ItemShop\ShopPoints;
+use App\Application\ItemShop\ViewModels\ShopCurrencyLabel;
 use App\Application\Theme\ResolveThemeView;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
 use App\Models\ItemShop\ShopOrder;
@@ -33,7 +34,7 @@ final class PublicItemShopController extends PublicThemeController
     }
 
     /** Read this buyer's purchase history even after the storefront is closed. */
-    public function history(Request $request, ResolveThemeView $theme, ShopPoints $points, ShopCatalog $catalog): View
+    public function history(Request $request, ResolveThemeView $theme, ShopPoints $points): View
     {
         /** @var User $user */
         $user = $request->user();
@@ -47,7 +48,7 @@ final class PublicItemShopController extends PublicThemeController
                 ->paginate(8),
             'backUrl' => $this->backUrl($request, public_route('account.dashboard')),
             'pointBalance' => $points->getBalance($user->id),
-            'currencyName' => $catalog->getCurrencyName(),
+            'currencyName' => app(ShopCurrencyLabel::class)->getName(),
         ]);
     }
 

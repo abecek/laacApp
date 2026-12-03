@@ -57,6 +57,9 @@ enum AdminPermissionKey: string
     case ShopOrdersView = 'shop.orders.view';
     case ShopOrdersRetry = 'shop.orders.retry';
     case ShopPointsAdjust = 'shop.points.adjust';
+    case ShopPointPacksManage = 'shop.point_packs.manage';
+    case ShopPointPaymentsView = 'shop.point_payments.view';
+    case ShopPointPaymentsReconcile = 'shop.point_payments.reconcile';
     case DownloadsView = 'downloads.view';
     case DownloadsEdit = 'downloads.edit';
     case DownloadsUpload = 'downloads.upload';

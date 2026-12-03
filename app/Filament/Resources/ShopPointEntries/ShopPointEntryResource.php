@@ -26,11 +26,16 @@ final class ShopPointEntryResource extends Resource
 
     protected static ?string $navigationLabel = 'Point ledger';
 
+    protected static ?int $navigationSort = 30;
+
     private const array KIND_LABELS = [
         'reserve' => 'Reservation',
         'capture' => 'Purchase',
         'release' => 'Reservation release',
         'adjust' => 'Adjustment',
+        'top_up' => 'Point top-up',
+        'top_up_reversal' => 'Point top-up reversal',
+        'top_up_restoration' => 'Point top-up restoration',
     ];
 
     public static function canViewAny(): bool
@@ -51,6 +56,7 @@ final class ShopPointEntryResource extends Resource
             TextColumn::make('balance_change')->label('Balance change'),
             TextColumn::make('reserved_change')->label('Reserved change'),
             TextColumn::make('shop_order_id')->label(__('Order ID'))->copyable(),
+            TextColumn::make('shop_point_payment_id')->label(__('Payment ID'))->copyable()->toggleable(),
             TextColumn::make('reason')->wrap(),
             TextColumn::make('admin_user_id')->label(__('Admin ID')),
             TextColumn::make('created_at')->dateTime()->sortable(),
@@ -59,6 +65,7 @@ final class ShopPointEntryResource extends Resource
             SelectFilter::make('kind')->label(__('Operation type'))
                 ->options(array_map(fn (string $label): string => __($label), self::KIND_LABELS)),
             ShopTableFilters::text('shop_order_id', __('Order ID'), 26),
+            ShopTableFilters::text('shop_point_payment_id', __('Payment ID'), 26),
             ShopTableFilters::numericId('admin_user_id', __('Admin ID')),
             ShopTableFilters::createdAt(),
         ])->filtersFormColumns(['default' => 1, 'sm' => 2])->filtersFormWidth(Width::TwoExtraLarge);

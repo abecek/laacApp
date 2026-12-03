@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Application\ItemShop;
 
-use App\Domain\Auth\PublicUserStatus;
 use App\Domain\ItemShop\ShopOrderState;
 use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\ItemShop\ShopOrder;
+use App\Models\ItemShop\ShopPointPayment;
 use App\Models\ItemShop\ShopProduct;
 use App\Models\User;
 use Illuminate\Database\DatabaseManager;
@@ -28,6 +28,8 @@ final readonly class CheckoutShopOrder
         private ShopRecipients $recipients,
         private ShopPoints $points,
         private ShopAvailability $availability,
+        private ShopDestination $destination,
+        private ShopPurchaseAccess $access,
     ) {}
 
     /**
@@ -43,6 +45,7 @@ final readonly class CheckoutShopOrder
         int $quantity,
         string $revision,
         string $key,
+        ?int $quotedTownId = null,
     ): ShopOrder {
         $this->assertBuyer($user);
         if (! Str::isUuid($key) || $quantity < 1 || $quantity > 20) {
@@ -52,7 +55,7 @@ final readonly class CheckoutShopOrder
         $operations = $this->availability->getOperations();
 
         return $this->database->connection('app')->transaction(function () use (
-            $user, $productId, $characterId, $quantity, $revision, $key, $operations,
+            $user, $productId, $characterId, $quantity, $revision, $key, $operations, $quotedTownId,
         ): ShopOrder {
             $user = User::query()->lockForUpdate()->findOrFail($user->id);
             $this->assertBuyer($user);
@@ -61,20 +64,28 @@ final readonly class CheckoutShopOrder
                 return $previous;
             }
 
+            if (ShopPointPayment::query()->where('user_id', $user->id)->where('purchase_hold', true)->exists()) {
+                throw ValidationException::withMessages([
+                    'checkout' => __('Shop purchases are paused while a point payment is under review.'),
+                ]);
+            }
+
             [$product, $price] = $this->getConfirmedProduct($productId, $quantity, $revision, $operations);
             $account = $this->recipients->getAccount($user);
             $recipient = $this->getRecipient($product, $account, $characterId);
             assert($account instanceof UserGameAccountLink);
 
-            return $this->createOrder($user, $product, $account, $recipient, $price, $quantity, $key);
+            $townId = $product->type->isParcel() ? $this->resolveDeliveryTown($recipient, $quotedTownId) : null;
+
+            return $this->createOrder($user, $product, $account, $recipient, $price, $quantity, $key, $townId);
         }, 3);
     }
 
     /** @throws ValidationException When writes are closed or the account cannot make purchases. */
     private function assertBuyer(User $user): void
     {
-        if (! $this->catalog->isVisible(true) || $user->status !== PublicUserStatus::Active
-            || ! $user->hasVerifiedEmail()) {
+        $this->access->assertCanBuy($user, 'checkout', 'This purchase is no longer available.');
+        if (! $this->catalog->isVisible(true)) {
             throw ValidationException::withMessages(['checkout' => __('This purchase is no longer available.')]);
         }
     }
@@ -128,6 +139,22 @@ final readonly class CheckoutShopOrder
         return $recipient;
     }
 
+    /** @throws ValidationException When the delivery town is unavailable or changed after preview. */
+    private function resolveDeliveryTown(?GameCharacter $recipient, ?int $quotedTownId): int
+    {
+        $town = $this->destination->getTown($recipient);
+        if ($town === null) {
+            throw ValidationException::withMessages([
+                'character' => __('The selected character’s home town could not be determined.'),
+            ]);
+        }
+        if ($this->destination->usesCharacterTown() && $town['id'] !== $quotedTownId) {
+            throw ValidationException::withMessages(['checkout' => __('The delivery town changed. Review it again.')]);
+        }
+
+        return $town['id'];
+    }
+
     /** Save the quoted product, price and the source identity without relying on mutable display names. */
     private function createOrder(
         User $user,
@@ -137,6 +164,7 @@ final readonly class CheckoutShopOrder
         int $price,
         int $quantity,
         string $key,
+        ?int $townId,
     ): ShopOrder {
         $order = ShopOrder::query()->create([
             'id' => (string) Str::ulid(),
@@ -147,7 +175,7 @@ final readonly class CheckoutShopOrder
             'character_id' => $character?->external_character_id,
             'character_name' => $character?->name,
             'locale' => app()->getLocale(),
-            'town_id' => $product->type->isParcel() ? (int) config('item-shop.town_id') : null,
+            'town_id' => $townId,
             'points' => $price * $quantity,
             'state' => ShopOrderState::Pending,
         ]);

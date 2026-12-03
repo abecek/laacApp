@@ -6,5 +6,10 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${PROJECT_ROOT}"
 
 "${PROJECT_ROOT}/bin/https" ensure
+
+if ! "${PROJECT_ROOT}/bin/compose" pull --quiet --policy missing stripe-cli; then
+    printf 'Stripe CLI image could not be prepared. Docker Compose retries on bin/stripe listen.\n' >&2
+fi
+
 "${PROJECT_ROOT}/bin/compose" up -d "$@"
 "${PROJECT_ROOT}/bin/https" verify

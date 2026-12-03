@@ -163,7 +163,7 @@ class GameBridgeAdminTest extends TestCase
     {
         $bridge = $this->bridge();
         $bridge->additionalOperations = ['delivery.parcel.v1', 'delivery.premium.v2'];
-        config()->set(['item-shop.enabled' => true, 'item-shop.town_id' => 3]);
+        config()->set(['item-shop.enabled' => true, 'item-shop.default_town_id' => 3]);
         $this->actingAs($this->superAdmin(), 'admin');
         Livewire::withQueryParams(['status-tab' => 'features::tab'])->test(SystemStatus::class)
             ->assertSee('Test Item Shop connection');
@@ -191,9 +191,17 @@ class GameBridgeAdminTest extends TestCase
             ->assertSee('no Item Shop delivery operations');
 
         $bridge->additionalOperations = ['delivery.parcel.v1'];
-        config()->set('item-shop.town_id', null);
+        config(['item-shop.default_town_id' => null, 'item-shop.use_character_town' => false]);
         $page->call('refreshResult')->assertSet('state', 'warning')
-            ->assertSee('Set the delivery town ID');
+            ->assertSee('Set a default delivery town ID');
+
+        config(['item-shop.use_character_town' => true]);
+        $page->call('refreshResult')->assertSet('state', 'warning')
+            ->assertSee('Set a default delivery town ID');
+
+        config(['item-shop.default_town_id' => 3]);
+        $page->call('refreshResult')->assertSet('state', 'success')
+            ->assertDontSee('Set a default delivery town ID');
     }
 
     public function test_shop_probe_cannot_start_after_the_shop_is_disabled(): void

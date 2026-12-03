@@ -64,9 +64,7 @@ final readonly class DispatchShopOrders
                 return;
             }
             $line = $order->lines()->sole();
-            // Orders confirmed against a character retain their original delivery protocol.
-            $operation = ! $line->type->requiresCharacter() && $order->character_id !== null
-                ? 'delivery.premium.v1' : $line->type->getOperation();
+            $operation = $this->getOperation($order, $line);
             if (! in_array($operation, $operations, true)) {
                 return;
             }
@@ -78,7 +76,7 @@ final readonly class DispatchShopOrders
                     'deliveryId' => $order->id,
                     'accountId' => $order->account_id,
                     ...($order->character_id === null ? [] : ['playerId' => $order->character_id]),
-                    ...$this->getDeliveryFields($order, $line),
+                    ...$this->getDeliveryFields($order, $line, $operation),
                 ],
             );
             $order->deliveryAttempts()->create([
@@ -90,8 +88,23 @@ final readonly class DispatchShopOrders
         }, 3);
     }
 
+    /** Retain the original protocol for orders that were quoted with older payloads. */
+    private function getOperation(ShopOrder $order, ShopOrderLine $line): string
+    {
+        if (! $line->type->requiresCharacter() && $order->character_id !== null) {
+            return 'delivery.premium.v1';
+        }
+
+        $legacy = $line->type->getLegacyOutfitOperation();
+        if ($legacy !== null && isset($line->definition['id'])) {
+            return $legacy;
+        }
+
+        return $line->type->getOperation();
+    }
+
     /** @return array<string, string> Only validated order attributes enter the native protocol. */
-    private function getDeliveryFields(ShopOrder $order, ShopOrderLine $line): array
+    private function getDeliveryFields(ShopOrder $order, ShopOrderLine $line, string $operation): array
     {
         $definition = $line->definition;
         if ($line->type->isParcel()) {
@@ -105,6 +118,14 @@ final readonly class DispatchShopOrders
                 'containerId' => (string) ($definition['container_id'] ?? 0),
                 'quantity' => (string) $line->quantity,
                 'items' => implode(';', $encoded),
+            ];
+        }
+
+        if ($line->type->isOutfit() && $operation === $line->type->getOperation()) {
+            return [
+                'femaleLookType' => (string) $definition['female_look_type'],
+                'maleLookType' => (string) $definition['male_look_type'],
+                'addon' => (string) ($definition['addon'] ?? 0),
             ];
         }
 

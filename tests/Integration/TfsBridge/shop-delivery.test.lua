@@ -2,6 +2,8 @@
 local register = dofile('integrations/tfs/nekiro-1.5-8.6/lua/shop_delivery.lua')
 local parcel = 'delivery.parcel.v1'
 local premium = 'delivery.premium.v2'
+local outfit = 'delivery.outfit.v2'
+local addon = 'delivery.addon.v2'
 local operation = parcel
 local request = '01000000000000000000000001'
 local deliveryId = '01000000000000000000000002'
@@ -19,7 +21,7 @@ local bridge = {
     engine = {
         executeOperation = function(id, name, payload)
             if id == 'laac_delivery_capability_probe' then
-                if name == parcel or name == premium then
+                if name == parcel or name == premium or name == outfit or name == addon then
                     return { state = 'applied', code = 'supported' }
                 end
                 return { state = 'error', code = 'unsupported_operation' }
@@ -30,6 +32,10 @@ local bridge = {
             local data = { deliveryId = deliveryId, accountId = '9' }
             if name == parcel then
                 assert(payload.items == items and payload.playerId == '19')
+                data.playerId = '19'
+            elseif name == outfit or name == addon then
+                assert(payload.femaleLookType == '143' and payload.maleLookType == '135')
+                assert(payload.addon == (name == addon and '2' or '0') and payload.playerId == '19')
                 data.playerId = '19'
             else
                 assert(payload.playerId == nil and payload.addon == nil and payload.value == '6')
@@ -44,7 +50,7 @@ local bridge = {
         storeQuery = function(query)
             assert(query:find('protocol_version=1', 1, true))
             assert(query:find('BINARY SHA2(payload,256)=BINARY payload_hash', 1, true))
-            assert((query:find('$.playerId', 1, true) ~= nil) == (operation == parcel))
+            assert((query:find('$.playerId', 1, true) ~= nil) == (operation ~= premium))
             return row
         end,
         escapeString = function(value)
@@ -101,4 +107,15 @@ assert(not acknowledgements[4]:find('playerId', 1, true))
 row.field_count = '4'
 handlers[premium](request, settings)
 assert(executions == 3 and acknowledgements[5]:find("result_code='invalid_delivery'", 1, true))
+for index, cosmetic in ipairs({ outfit, addon }) do
+    operation = cosmetic
+    row = {
+        body_type = 'OBJECT', field_count = '6', expires_at = tostring(os.time() + 60),
+        t_1 = 'STRING', t_2 = 'STRING', t_3 = 'STRING', t_4 = 'STRING', t_5 = 'STRING', t_6 = 'STRING',
+        p_1 = deliveryId, p_2 = '19', p_3 = '9', p_4 = '143', p_5 = '135', p_6 = cosmetic == addon and '2' or '0',
+    }
+    handlers[cosmetic](request, settings)
+    assert(executions == 3 + index)
+    assert(acknowledgements[5 + index]:find("result_code='delivered'", 1, true))
+end
 print('Shop bridge adapter passed')

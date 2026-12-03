@@ -1,6 +1,13 @@
 @include('filament.forms.settings-environment-key', ['envKey' => $envKey])
 
 <div class="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+    @if ($disabledLabel !== null)
+        <span class="inline-flex shrink-0 text-gray-500 dark:text-gray-400" title="{{ $disabledLabel }}">
+            <x-filament::icon icon="heroicon-m-no-symbol" class="size-4" aria-hidden="true" />
+            <span class="sr-only">{{ $disabledLabel }}</span>
+        </span>
+    @endif
+
     @if ($isCritical)
         <x-settings-critical-badge />
     @endif

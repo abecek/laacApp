@@ -905,19 +905,179 @@ final class ApplicationSettingsTest extends TestCase
         $this->assertDatabaseMissing(SettingsStore::OVERRIDES, ['key' => 'INTEGRATIONS_SMTP_PASSWORD'], 'app');
     }
 
+    public function test_shop_settings_require_an_eligible_default_town_and_keep_it_editable(): void
+    {
+        $enabled = 'data.values.ITEM_SHOP_CATALOG_ENABLED';
+        $town = 'data.values.ITEM_SHOP_DELIVERY_DEFAULT_TOWN_ID';
+        $mode = 'data.values.ITEM_SHOP_DELIVERY_USE_CHARACTER_TOWN';
+        $excluded = 'data.values.ITEM_SHOP_DELIVERY_EXCLUDED_TOWN_IDS';
+        $this->actingAs($this->admin, 'admin');
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $page = Livewire::test(ApplicationSettings::class)->set('activeSettingsTab', 'Item Shop');
+
+        $page->set($enabled, true)->set($mode, true)->call('save')->assertHasErrors($town)
+            ->assertSee('Set a default delivery town ID to enable Item Shop.');
+        $this->assertFalse(config('item-shop.enabled'));
+
+        $instance = $page->instance();
+        $this->assertInstanceOf(ApplicationSettings::class, $instance);
+        $field = $instance->form->getComponentByStatePath('values.ITEM_SHOP_DELIVERY_DEFAULT_TOWN_ID');
+        $this->assertInstanceOf(TextInput::class, $field);
+        $this->assertFalse($field->isDisabled());
+
+        $page->set($town, 3)->set($excluded, '3, 7')->call('save')->assertHasErrors($excluded)
+            ->assertSee('The default delivery town cannot be excluded.');
+        $page->set($excluded, 'rook')->call('save')->assertHasErrors($excluded);
+        $page->set($excluded, '7, 9')->call('save')->assertHasNoErrors()->assertNotified('Settings saved');
+        $this->assertTrue(config('item-shop.enabled'));
+        $this->assertTrue(config('item-shop.use_character_town'));
+        $this->assertSame(3, config('item-shop.default_town_id'));
+        $this->assertSame('7,9', config('item-shop.excluded_town_ids'));
+
+        $page->set($town, null)->call('save')->assertHasErrors($town);
+        $this->assertSame(3, config('item-shop.default_town_id'));
+    }
+
+    public function test_item_shop_groups_stripe_settings_under_payments(): void
+    {
+        $this->actingAs($this->admin, 'admin');
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $page = Livewire::test(ApplicationSettings::class)->set('activeSettingsTab', 'Item Shop');
+        $page->assertSeeTextInOrder(['Catalog', 'Payments', 'Stripe', 'Point purchases', 'Delivery']);
+        $instance = $page->instance();
+        $this->assertInstanceOf(ApplicationSettings::class, $instance);
+
+        $mode = $instance->form->getComponentByStatePath('values.ITEM_SHOP_PAYMENTS_STRIPE_MODE');
+        $this->assertInstanceOf(Select::class, $mode);
+        $stripe = $mode->getContainer()->getParentComponent();
+        $this->assertInstanceOf(Section::class, $stripe);
+        $this->assertSame('Stripe', $stripe->getHeading());
+        $this->assertTrue($stripe->isCollapsed());
+
+        $payments = $stripe->getContainer()->getParentComponent();
+        $this->assertInstanceOf(Section::class, $payments);
+        $this->assertSame('Payments', $payments->getHeading());
+        foreach ([
+            'ENABLED',
+            'SANDBOX_WALLET',
+            'COUNTRIES',
+            'SANDBOX_API_KEY',
+            'SANDBOX_WEBHOOK_SECRET',
+            'LIVE_API_KEY',
+            'LIVE_WEBHOOK_SECRET',
+            'RECONCILIATION_SCHEDULE',
+        ] as $suffix) {
+            $key = 'ITEM_SHOP_PAYMENTS_STRIPE_'.$suffix;
+            $field = $instance->form->getComponentByStatePath('values.'.$key);
+            $this->assertNotNull($field, $key);
+            $this->assertSame($stripe, $field->getContainer()->getParentComponent(), $key);
+        }
+    }
+
+    public function test_stripe_country_selection_can_be_saved_validated_and_cleared(): void
+    {
+        $key = 'ITEM_SHOP_PAYMENTS_STRIPE_COUNTRIES';
+        config(['item-shop.payments.stripe.enabled' => true]);
+        $this->actingAs($this->admin, 'admin');
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $page = Livewire::test(ApplicationSettings::class)->set('activeSettingsTab', 'Item Shop');
+        $instance = $page->instance();
+        $this->assertInstanceOf(ApplicationSettings::class, $instance);
+        $field = $instance->form->getComponentByStatePath('values.'.$key);
+        $this->assertInstanceOf(Select::class, $field);
+        $this->assertTrue($field->isMultiple());
+        $this->assertArrayHasKey('PL', $field->getOptions());
+
+        $path = 'data.values.'.$key;
+        $page->set($path, ['PL', 'BR'])->call('save')->assertHasNoErrors()->assertNotified('Settings saved');
+        $this->assertSame(['PL', 'BR'], config('item-shop.payments.stripe.countries'));
+
+        $page->set($path, ['ZZ'])->call('save')->assertHasErrors($path);
+        $this->assertSame(['PL', 'BR'], config('item-shop.payments.stripe.countries'));
+
+        $page->set($path, [])->call('save')->assertHasNoErrors()->assertNotified('Settings saved');
+        $this->assertSame([], config('item-shop.payments.stripe.countries'));
+    }
+
+    public function test_stripe_credentials_must_match_their_field_before_they_can_be_saved(): void
+    {
+        $invalid = [
+            'ITEM_SHOP_PAYMENTS_STRIPE_SANDBOX_WEBHOOK_SECRET' => 'hsec_test_fixture',
+            'ITEM_SHOP_PAYMENTS_STRIPE_LIVE_WEBHOOK_SECRET' => 'Your webhook signing secret is whsec_test_fixture',
+            'ITEM_SHOP_PAYMENTS_STRIPE_SANDBOX_API_KEY' => 'pk_test_fixture',
+            'ITEM_SHOP_PAYMENTS_STRIPE_LIVE_API_KEY' => 'sk_test_fixture',
+        ];
+        $editor = app(SettingsEditor::class);
+        foreach ($invalid as $key => $value) {
+            try {
+                $editor->prepare($this->admin, [$key => ['action' => 'override', 'value' => $value]]);
+                $this->fail('Invalid credentials must be rejected before the settings review.');
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey($key, $exception->errors());
+                $this->assertStringNotContainsString($value, $exception->getMessage());
+            }
+        }
+
+        $this->assertDatabaseCount(SettingsStore::OVERRIDES, 0, 'app');
+    }
+
+    public function test_stripe_sandbox_wallet_switch_is_confirmed_and_applied_from_settings(): void
+    {
+        $key = 'ITEM_SHOP_PAYMENTS_STRIPE_SANDBOX_WALLET';
+        $editor = app(SettingsEditor::class);
+        $plan = $editor->prepare($this->admin, [$key => ['action' => 'override', 'value' => true]]);
+
+        $this->assertContains($key, $plan->warnings);
+        $editor->apply($this->admin, $plan, true);
+
+        $this->assertTrue(config('item-shop.payments.stripe.sandbox_wallet'));
+    }
+
+    public function test_stripe_modes_keep_separate_encrypted_keys_when_the_active_mode_changes(): void
+    {
+        $keys = [
+            'ITEM_SHOP_PAYMENTS_STRIPE_SANDBOX_API_KEY' => ['sandbox_key', 'sk_test_settings_fixture'],
+            'ITEM_SHOP_PAYMENTS_STRIPE_LIVE_API_KEY' => ['live_key', 'sk_live_settings_fixture'],
+            'ITEM_SHOP_PAYMENTS_STRIPE_SANDBOX_WEBHOOK_SECRET' => ['sandbox_webhook_secret', 'whsec_sandbox_fixture'],
+            'ITEM_SHOP_PAYMENTS_STRIPE_LIVE_WEBHOOK_SECRET' => ['live_webhook_secret', 'whsec_live_fixture'],
+        ];
+        $editor = app(SettingsEditor::class);
+        $changes = array_map(fn (array $pair): array => ['action' => 'override', 'value' => $pair[1]], $keys);
+        $editor->apply($this->admin, $editor->prepare($this->admin, $changes), true);
+        $editor->apply($this->admin, $editor->prepare($this->admin, [
+            'ITEM_SHOP_PAYMENTS_STRIPE_MODE' => ['action' => 'override', 'value' => 'live'],
+        ]), true);
+
+        $this->assertSame('live', config('item-shop.payments.stripe.mode'));
+        foreach ($keys as $key => [$path, $secret]) {
+            $this->assertSame($secret, config('item-shop.payments.stripe.'.$path));
+            $raw = app(SettingsStore::class)->connection()->table(SettingsStore::OVERRIDES)
+                ->where('key', $key)->value('value');
+            $this->assertIsString($raw);
+            $this->assertStringNotContainsString($secret, $raw);
+        }
+    }
+
     public function test_scheduler_reads_the_current_database_override_when_it_is_built(): void
     {
         $editor = app(SettingsEditor::class);
         $plan = $editor->prepare($this->admin, [
             'PORTAL_CONTENT_PUBLISHING_SEO_SCHEDULED_PUBLICATION_ENABLED' => ['action' => 'override', 'value' => true],
             'PORTAL_CONTENT_ADVANCED_PUBLICATION_SCHEDULE' => ['action' => 'override', 'value' => '17 * * * *'],
+            'ITEM_SHOP_PAYMENTS_STRIPE_RECONCILIATION_SCHEDULE' => ['action' => 'override', 'value' => '*/7 * * * *'],
         ]);
         $editor->apply($this->admin, $plan, true);
 
-        $event = collect(app(Schedule::class)->events())
-            ->first(fn ($event): bool => str_contains((string) ($event->command ?? ''), 'content:publish-due'));
-        $this->assertNotNull($event);
-        $this->assertSame('17 * * * *', $event->expression);
+        $events = collect(app(Schedule::class)->events());
+        $content = $events->first(fn ($event): bool => str_contains($event->command ?? '', 'content:publish-due'));
+        $this->assertNotNull($content);
+        $this->assertSame('17 * * * *', $content->expression);
+
+        $stripe = $events->first(
+            fn ($event): bool => str_contains($event->command ?? '', 'shop:reconcile-stripe-payments'),
+        );
+        $this->assertNotNull($stripe);
+        $this->assertSame('*/7 * * * *', $stripe->expression);
     }
 
     private function preparedEnvironmentCandidate(string $source): string

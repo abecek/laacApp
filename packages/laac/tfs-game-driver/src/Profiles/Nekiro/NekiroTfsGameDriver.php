@@ -8,6 +8,7 @@ use App\Application\GameBridge\Contracts\GameBridgeProviderInterface;
 use App\Application\GameBridge\Contracts\GameBridgeTransportInterface;
 use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface as Bulk;
 use App\Application\GameDriver\Contracts\GameCharacterCreationDiagnosticsInterface as Check;
+use App\Application\GameDriver\Contracts\GameCharacterDeliveryReaderInterface;
 use App\Application\GameDriver\Contracts\GameCharacterLifecycleInterface as Lifecycle;
 use App\Application\GameDriver\Contracts\GameDeathSnapshotReaderInterface as Deaths;
 use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface as Online;
@@ -17,6 +18,7 @@ use App\Application\GameDriver\Data\CharacterDeletionTarget;
 use App\Application\GameDriver\Data\GameCharacterBatchData;
 use App\Application\GameDriver\Data\GameCharacterData;
 use App\Application\GameDriver\Data\GameCharacterDeathData;
+use App\Application\GameDriver\Data\GameCharacterDeliveryData;
 use App\Application\GameDriver\Data\GameCharacterTemplateData;
 use App\Application\GameDriver\Data\GameOnlineBatchData;
 use App\Application\GameDriver\Data\GameSchemaValidationResultData;
@@ -98,6 +100,7 @@ final readonly class NekiroTfsGameDriver extends Driver implements
     Check,
     Deaths,
     GameBridgeProviderInterface,
+    GameCharacterDeliveryReaderInterface,
     GameGuildAuthorityInterface,
     GameGuildCreatorInterface,
     GameGuildLifecycleReaderInterface,
@@ -459,6 +462,32 @@ final readonly class NekiroTfsGameDriver extends Driver implements
         } while (! $batch->complete);
 
         return $items;
+    }
+
+    /**
+     * Read the recipient's town and level using the read-only source connection.
+     *
+     * @throws QueryException If the character or town cannot be read.
+     */
+    public function readCharacterDelivery(string $accountId, string $characterId): ?GameCharacterDeliveryData
+    {
+        $connection = $this->readConnection();
+        $query = $connection->table('players')
+            ->where('players.id', $characterId)
+            ->where('players.account_id', $accountId)
+            ->where('players.deletion', 0)
+            ->select('players.town_id', 'players.level');
+        if ($connection->getSchemaBuilder()->hasTable('towns')) {
+            $query->leftJoin('towns', 'towns.id', '=', 'players.town_id')->addSelect('towns.name AS town_name');
+        }
+
+        $character = $query->first();
+
+        return $character === null ? null : new GameCharacterDeliveryData(
+            (int) $character->town_id,
+            $character->town_name ?? null,
+            (int) $character->level,
+        );
     }
 
     /** Expose the active profile's configured mappings without opening a source connection. */

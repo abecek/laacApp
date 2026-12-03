@@ -11,6 +11,7 @@ The local environment is designed for Windows with WSL2, Docker Desktop, and the
 - `redis`: cache, queue, and session backend.
 - `mailpit`: local SMTP catcher and email UI.
 - `node`: frontend build tooling with HTTPS/WSS Vite development server support on `laac.test:5173`.
+- `stripe-cli`: one-off tool for [local Stripe Sandbox webhooks](stripe-point-payments.md#forward-webhooks-to-local-development).
 
 ## First Run
 
@@ -32,6 +33,8 @@ bin/artisan migrate
 bin/artisan db:seed
 bin/artisan storage:link
 ```
+
+`bin/up` also pulls the pinned Stripe CLI image when it is missing. Run `bin/stripe listen` when testing Stripe payments.
 
 Open https://laac.test after the containers are running. `bin/up` creates `.env` from `.env.example` when needed,
 generates the local CA and `laac.test` certificate in the ignored `.docker/local-tls/` directory, and asks on the first

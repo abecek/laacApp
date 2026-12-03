@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+case "${1:-}" in
+    version)
+        exec "${PROJECT_ROOT}/bin/compose" run --rm --no-deps stripe-cli version
+        ;;
+    listen)
+        ;;
+    *)
+        printf 'Usage: bin/stripe {version|listen}\n' >&2
+        exit 1
+        ;;
+esac
+
+if [[ -z "${STRIPE_API_KEY:-}" ]]; then
+    if [[ ! -t 0 ]]; then
+        printf 'Run bin/stripe listen in a terminal or set STRIPE_API_KEY to a sandbox key.\n' >&2
+        exit 1
+    fi
+
+    IFS= read -r -s -p 'Stripe Sandbox secret key: ' STRIPE_API_KEY
+    printf '\n' >&2
+fi
+
+if [[ ! "${STRIPE_API_KEY}" =~ ^(sk|rk)_test_[A-Za-z0-9_-]+$ ]]; then
+    printf 'Enter a Stripe sandbox key starting with sk_test_ or rk_test_.\n' >&2
+    exit 1
+fi
+
+export STRIPE_API_KEY
+exec "${PROJECT_ROOT}/bin/compose" run --rm --no-deps -e STRIPE_API_KEY stripe-cli listen \
+    --all-snapshot --forward-to https://laac.test/api/stripe/point-payments/sandbox

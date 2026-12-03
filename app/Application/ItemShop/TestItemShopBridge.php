@@ -19,6 +19,7 @@ final readonly class TestItemShopBridge
     public function __construct(
         private TestGameBridge $bridge,
         private ShopAvailability $availability,
+        private ShopDestination $destination,
     ) {}
 
     /**
@@ -74,9 +75,9 @@ final readonly class TestItemShopBridge
         }
 
         $description = 'TFS replied. Advertised Item Shop delivery types: '.implode(', ', $types).'.';
-        if (in_array(ShopProductType::Item->getOperation(), $operations, true) && (int) config('item-shop.town_id') < 1) {
+        if (in_array(ShopProductType::Item->getOperation(), $operations, true) && ! $this->destination->isConfigured()) {
             return ['state' => 'warning', 'description' => $description
-                .' Set the delivery town ID in System Settings to enable parcel purchases.'];
+                .' Set a default delivery town ID that is not excluded in System Settings to enable parcel purchases.'];
         }
 
         return ['state' => 'success', 'description' => $description];

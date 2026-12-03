@@ -12,8 +12,8 @@
     @endif
 
     @if (session('error') !== null)
-        <div class="laac-feedback laac-state-danger p-4 text-sm">
-            {{ session('error') }}
+        <div class="laac-feedback laac-state-danger p-4 text-sm" role="alert">
+            {{ __(session('error')) }}
         </div>
     @endif
 

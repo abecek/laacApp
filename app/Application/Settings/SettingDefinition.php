@@ -46,6 +46,10 @@ final readonly class SettingDefinition
         public ?string $optionsFrom = null,
         public bool $multiSelect = false,
         public bool $allowCustomOption = false,
+        public ?string $secretPattern = null,
+        public ?string $secretFormatMessage = null,
+        public ?string $subgroup = null,
+        public bool $allowEmptySelection = false,
     ) {}
 
     public function envKey(): string

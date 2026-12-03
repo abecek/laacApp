@@ -51,7 +51,10 @@ final readonly class ShopCatalogArchive
                 foreach ($definition['items'] ?? [] as $index => $item) {
                     $definition['items'][$index] = $this->images->export($item, $zip);
                 }
-                $row['definition'] = $this->images->export($definition, $zip);
+                $row['definition'] = $this->images->mapProductPreviews(
+                    $definition,
+                    fn (array $fields): array => $this->images->export($fields, $zip),
+                );
                 $entries[] = $row;
             }
             $json = json_encode(['version' => 1, 'products' => $entries],
@@ -154,7 +157,10 @@ final readonly class ShopCatalogArchive
             }
             $definition['items'][$index] = $this->readImage($item, $zip, $store);
         }
-        $entry['definition'] = $this->readImage($definition, $zip, $store);
+        $entry['definition'] = $this->images->mapProductPreviews(
+            $definition,
+            fn (array $fields): array => $this->readImage($fields, $zip, $store),
+        );
 
         return $this->products->validate($entry);
     }

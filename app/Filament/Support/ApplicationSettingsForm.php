@@ -14,12 +14,11 @@ use App\Application\Settings\SettingsOverrideValues;
 use App\Filament\Pages\ApplicationSettings;
 use App\Filament\Support\Settings\PublicThemeSettingsField;
 use App\Filament\Support\Settings\SettingsField;
+use App\Filament\Support\Settings\SettingsFormLayout;
 use App\Models\AdminUser;
 use App\Support\Duration;
 use Filament\Forms\Components\Field;
-use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
-use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\View;
@@ -31,6 +30,7 @@ use Filament\Schemas\Schema;
  *
  * @SuppressWarnings("PHPMD.StaticAccess")
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
 final class ApplicationSettingsForm
 {
@@ -41,23 +41,7 @@ final class ApplicationSettingsForm
 
     public function build(Schema $schema): Schema
     {
-        $groups = [];
-        foreach (SettingsDefinitions::all() as $definition) {
-            $groups[$definition->section][$definition->group][] = $definition;
-        }
-
-        $tabs = [];
-        foreach ($groups as $label => $sections) {
-            $components = [];
-            foreach ($sections as $name => $definitions) {
-                $components[] = Section::make(__($name))
-                    ->collapsed()
-                    ->columns(2)
-                    ->schema(array_map($this->settingField(...), $definitions));
-            }
-
-            $tabs[$label] = Tab::make(__($label))->schema($components);
-        }
+        $tabs = app(SettingsFormLayout::class)->getTabs(SettingsDefinitions::all(), $this->settingField(...));
 
         return $schema->statePath('data')->components([
             Tabs::make('Settings')
@@ -70,7 +54,7 @@ final class ApplicationSettingsForm
     /**
      * Use the same field-specific state when loading, previewing and saving.
      *
-     * @return SettingFormValue
+     * @phpstan-return SettingFormValue
      */
     public function displayValue(SettingDefinition $definition, mixed $value): string|int|float|bool|array|null
     {
@@ -80,7 +64,10 @@ final class ApplicationSettingsForm
     /**
      * Offer only actions that change the saved source or restore a different fallback.
      *
-     * @param  SettingStatus  $status
+     * @param  array<string, mixed>  $status  The effective and inherited setting values.
+     *
+     * @phpstan-param SettingStatus $status
+     *
      * @return array<string, string>
      */
     public function getSourceOptions(SettingDefinition $definition, array $status): array
@@ -143,22 +130,29 @@ final class ApplicationSettingsForm
                 return $notes;
             })
             ->extraFieldWrapperAttributes(['class' => 'laac-settings-field'])
-            ->disabled(fn (ApplicationSettings $livewire): bool => ! $editable || (
-                $definition->isSecret()
-                && in_array($livewire->getPendingSourceAction($key), ['inherit', 'copy_deployment'], true)
-            ))
+            ->disabled(fn (ApplicationSettings $livewire): bool => $this->isFieldDisabled($definition, $livewire, $editable))
             ->afterLabel(View::make('filament.forms.settings-source-menu')->viewData(
-                fn (ApplicationSettings $livewire): array => $this->getSourceMenu(
-                    $definition,
-                    $status,
-                    $livewire,
-                    $editable,
-                    $field->getInputHelp($definition),
-                ),
+                fn (ApplicationSettings $livewire): array => [
+                    ...$this->getSourceMenu($definition, $status, $livewire, $editable, $field->getInputHelp($definition)),
+                    'disabledLabel' => $input->isDisabled()
+                        ? __(':field is disabled.', ['field' => __($definition->label)])
+                        : null,
+                ],
             ));
     }
 
-    /** @param SettingStatus $status */
+    /** @SuppressWarnings("PHPMD.BooleanArgumentFlag") */
+    private function isFieldDisabled(SettingDefinition $definition, ApplicationSettings $livewire, bool $editable): bool
+    {
+        return ! $editable || ($definition->isSecret()
+                && in_array($livewire->getPendingSourceAction($definition->key), ['inherit', 'copy_deployment'], true));
+    }
+
+    /**
+     * @param  array<string, mixed>  $status  The effective and inherited setting values.
+     *
+     * @phpstan-param SettingStatus $status
+     */
     private function canRestoreDefault(SettingDefinition $definition, array $status): bool
     {
         if (! $status['deployed']) {
@@ -174,7 +168,10 @@ final class ApplicationSettingsForm
     /**
      * Identify a deployment field before the operator saves a draft.
      *
-     * @param  SettingStatus  $status
+     * @param  array<string, mixed>  $status  The effective and inherited setting values.
+     *
+     * @phpstan-param SettingStatus $status
+     *
      * @return list<string>
      */
     private function deploymentHelp(SettingDefinition $definition, array $status): array
@@ -204,9 +201,12 @@ final class ApplicationSettingsForm
     /**
      * Present the source a staged action will use when saved.
      *
-     * @param  SettingStatus  $status
+     * @param  array<string, mixed>  $status  The effective and inherited setting values.
+     *
+     * @phpstan-param SettingStatus $status
+     *
      * @return array{
-     *     key: string, envKey: string, menuLabel: string, source: string, pending: bool, unitBadge: string|null,
+     *     key: string, envKey: string, menuLabel: string, source: string, pending: bool, unitBadge: '_TIME'|'_SIZE'|null,
      *     unitHelp: ?string, defaultHelp: ?string, options: array<string, string>, isCritical: bool
      * }
      *

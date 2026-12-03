@@ -8,6 +8,7 @@ use App\Application\Auth\AuthSessionVersion;
 use App\Application\Auth\EndGuardSession;
 use App\Application\GameBan\ReadAccountGameBan;
 use App\Application\GameCharacter\CharacterAccessHolds;
+use App\Application\ItemShop\ShopPurchaseAccess;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Closure;
@@ -17,6 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") Coordinates session limits across public features. */
 class EnsurePublicUserIsActive
 {
     /**
@@ -85,9 +87,11 @@ class EnsurePublicUserIsActive
             return $next($request);
         }
 
-        $request->session()->flash('error', $this->logoutMessage($user, $restriction));
+        $request->session()->flash('error', $this->logoutMessage($request, $user, $restriction));
 
-        return new RedirectResponse(public_route('login.show'));
+        $locale = $request->route('locale');
+
+        return new RedirectResponse(public_route('login.show', locale: is_string($locale) ? $locale : null));
     }
 
     /**
@@ -180,9 +184,14 @@ class EnsurePublicUserIsActive
             === (int) $user->auth_session_version;
     }
 
-    private function logoutMessage(User $user, ?string $restriction): string
+    private function logoutMessage(Request $request, User $user, ?string $restriction): string
     {
-        if ($restriction !== null || $user->getRawOriginal('status') === PublicUserStatus::Suspended->value) {
+        $suspended = $user->getRawOriginal('status') === PublicUserStatus::Suspended->value;
+        if ($suspended && public_request_is($request, 'shop.index', 'shop.points', 'shop.points.checkout')) {
+            return ShopPurchaseAccess::SUSPENDED_MESSAGE;
+        }
+
+        if ($restriction !== null || $suspended) {
             return 'Your account is suspended. Please contact support if you believe this is a mistake.';
         }
 

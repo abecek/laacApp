@@ -24,6 +24,7 @@ context channels use `single` and rely on external rotation.
 | `admin`                  | `storage/logs/admin.log`                              | `single` | `info`        | `AdminActivityLogger`         |
 | `support_operations`     | `storage/logs/support-operations.log`                 | `single` | `info`        | `SupportOperationsLogger`     |
 | `content_operations`     | `storage/logs/content-operations.log`                 | `single` | `info`        | `ContentOperationsLogger`     |
+| `stripe_operations`      | `storage/logs/stripe.log`                             | `single` | `warning`     | `StripeOperationsLogger`      |
 | `game_sync_operations`   | `storage/logs/game-sync-operations.log`               | `single` | `info`        | `GameSyncOperationsLogger`    |
 | `game_account_operations`| `storage/logs/game-account-operations-YYYY-MM-DD.log` | `daily`  | `info`        | `GameAccountOperationsLogger` |
 | `security_operations`    | `storage/logs/security-operations-YYYY-MM-DD.log`     | `daily`  | `warning`     | HTTP and credential integrity |
@@ -33,6 +34,7 @@ ACCOUNTS_LOG_LEVEL=info
 ADMIN_LOG_LEVEL=info
 SUPPORT_OPERATIONS_LOG_LEVEL=info
 CONTENT_OPERATIONS_LOG_LEVEL=info
+STRIPE_OPERATIONS_LOG_LEVEL=warning
 GAME_SYNC_OPERATIONS_LOG_LEVEL=info
 GAME_ACCOUNT_OPERATIONS_LOG_LEVEL=info
 GAME_ACCOUNT_OPERATIONS_LOG_RETENTION_TIME=30d
@@ -108,6 +110,11 @@ Event names are `context.subject_action`. The current set:
 `.auto_close_resolved_batch_finished`, `.attachment_retention_applied`, `.attachment_retention_batch_finished`. Error
 level: `.auto_close_resolved_ticket_failed`, `.auto_close_resolved_command_failed`, `.attachment_retention_failed`,
 `.attachment_retention_file_missing`, `.attachment_retention_command_failed`.
+
+**`stripe_operations`** — `stripe.api_failed`, `.connection_test_failed`, `.provider_failed`, `.settlement_blocked`,
+`.webhook_rejected` and
+`.webhook_dispatch_failed`. Rejection messages are limited to one per mode and error code per minute. Context uses safe
+payment, event and request identifiers and error codes. Signing secrets, API keys, raw payloads and card data are excluded.
 
 **`content_operations`** — `content_publication.due_entry_published`, `.due_batch_finished`;
 `content_sitemap.generated`; `content_media.orphan_deleted`, `.orphan_cleanup_batch_finished`, `.asset_purged`,

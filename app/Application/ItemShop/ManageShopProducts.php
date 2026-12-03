@@ -61,6 +61,16 @@ final readonly class ManageShopProducts
 
         $type = ShopProductType::from($product['type']);
         $definition = $product['definition'];
+        $idRules = ['required', 'integer', 'min:1', 'max:65535'];
+        $legacy = $type->isOutfit() && isset($definition['id'])
+            && ! array_key_exists('female_look_type', $definition) && ! array_key_exists('male_look_type', $definition);
+        if ($legacy) {
+            $product['state'] = 'disabled';
+        }
+        $outfitRules = $legacy
+            ? ['definition.id' => $idRules]
+            : ['definition.female_look_type' => $idRules, 'definition.male_look_type' => $idRules];
+
         $rules = match ($type) {
             ShopProductType::Item, ShopProductType::Bundle => [
                 'definition.items' => ['required', 'array', $type === ShopProductType::Item ? 'size:1' : 'max:30'],
@@ -72,16 +82,16 @@ final readonly class ManageShopProducts
                     : []),
             ],
             ShopProductType::Premium => ['definition.days' => ['required', 'integer', 'min:1', 'max:365']],
-            ShopProductType::Mount, ShopProductType::Outfit => [
-                'definition.id' => ['required', 'integer', 'min:1', 'max:65535'],
-            ],
-            ShopProductType::Addon => [
-                'definition.id' => ['required', 'integer', 'min:1', 'max:65535'],
-                'definition.addon' => ['required', 'integer', 'in:1,2,3'],
-            ],
+            ShopProductType::Mount => ['definition.id' => $idRules],
+            ShopProductType::Outfit => $outfitRules,
+            ShopProductType::Addon => $outfitRules + ['definition.addon' => ['required', 'integer', 'in:1,2,3']],
         };
-        $this->validation->make($product, $rules)->validate();
-        $normalized = $this->getImages($definition, 'definition');
+        $this->validation->make($product, $rules + [
+            'definition.shared_image' => ['nullable', 'boolean'],
+            'definition.previews' => ['nullable', 'array:female,male'],
+            'definition.previews.*' => ['nullable', 'array'],
+        ])->validate();
+        $normalized = $this->getImages($definition, 'definition') + $this->getPreviewImages($definition, $type);
         $product['definition'] = $normalized + ($type->isParcel()
             ? $this->getParcelFields($definition, $type)
             : array_map(intval(...), Arr::only($definition, array_map(
@@ -127,6 +137,7 @@ final readonly class ManageShopProducts
         }
 
         return $this->database->connection('app')->transaction(function () use ($data, $existing, $actor): ShopProduct {
+            $this->lockMediaAssetReferences($data['definition']);
             $product = $existing ?? new ShopProduct;
             if ($existing === null || array_key_exists('sort_order', $data)) {
                 $data['sort_order'] ??= $this->getNextSortOrder();
@@ -137,6 +148,33 @@ final readonly class ManageShopProducts
 
             return $product;
         }, 3);
+    }
+
+    /**
+     * Keep referenced assets available until the product save commits.
+     *
+     * @param  array<string, mixed>  $definition
+     *
+     * @throws ValidationException When a referenced asset is deleted before saving.
+     */
+    private function lockMediaAssetReferences(array $definition): void
+    {
+        $references = $this->images->getMediaAssetReferences($definition);
+        if ($references === []) {
+            return;
+        }
+
+        $available = MediaAsset::query()
+            ->whereIn('uuid', array_values(array_unique($references)))
+            ->where('gallery_only', false)
+            ->whereNull('purged_at')
+            ->orderBy('uuid')
+            ->lockForUpdate()
+            ->pluck('uuid')
+            ->all();
+        foreach (array_keys(array_diff($references, $available)) as $path) {
+            throw ValidationException::withMessages(["definition.$path" => 'Invalid media library asset.']);
+        }
     }
 
     /**
@@ -159,6 +197,31 @@ final readonly class ManageShopProducts
         }
 
         return $nextPosition;
+    }
+
+    /**
+     * Normalize optional art without changing a cosmetic product's grant identifiers.
+     *
+     * @param  array<string, mixed>  $definition
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException When a preview contains an invalid image reference.
+     */
+    private function getPreviewImages(array $definition, ShopProductType $type): array
+    {
+        if (! $type->isCosmetic() || (bool) ($definition['shared_image'] ?? true)) {
+            return [];
+        }
+
+        $images = ['shared_image' => false];
+        foreach (ShopImages::VARIANTS as $sex) {
+            $preview = $this->getImages($definition['previews'][$sex] ?? [], "definition.previews.{$sex}");
+            if ($preview !== []) {
+                $images['previews'][$sex] = $preview;
+            }
+        }
+
+        return $images;
     }
 
     /** @param array<string,mixed> $input @return array<string,string> */

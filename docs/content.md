@@ -278,6 +278,10 @@ metadata. The grid supports keyboard selection and focus movement, responsive co
 colors. Browsing and uploading continue to use `content.media.view` and `content.media.upload`; no picker-specific ACL
 or database schema was added.
 
+The Media Library blocks deletion of images referenced by Item Shop offers, including bundled items and cosmetic
+previews. The deletion message lists the products using the asset, and scheduled cleanup protects retired assets
+that still have references.
+
 Cleanup is intentionally opt-in:
 
 ```dotenv

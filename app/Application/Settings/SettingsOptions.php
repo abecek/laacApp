@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Settings;
 
 use App\Application\Account\RecoveryKeyLookupConfiguration;
+use App\Application\Auth\PublicPhoneCatalog;
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Support\Duration;
 use Closure;
@@ -27,6 +28,7 @@ final readonly class SettingsOptions
         private SettingValue $values,
         private GameDriverRegistry $drivers,
         private RecoveryKeyLookupConfiguration $recovery,
+        private PublicPhoneCatalog $countries,
     ) {}
 
     /**
@@ -42,6 +44,10 @@ final readonly class SettingsOptions
         $input = $parent === null ? null : $value($parent);
         if ($source !== null && str_starts_with($source, 'config:')) {
             return $this->labels(array_keys($this->configured(substr($source, 7))), $definition);
+        }
+
+        if ($source === 'countries') {
+            return $this->countries->countryOptions();
         }
 
         if ($source === 'public-locales') {

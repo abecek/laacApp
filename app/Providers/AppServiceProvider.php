@@ -26,6 +26,11 @@ use App\Application\GameCharacter\ReadPublicOnlineSnapshot;
 use App\Application\GameDriver\GameDeathsConfiguration;
 use App\Application\GameDriver\GameOnlineConfiguration;
 use App\Application\GameDriver\GameServerStatus;
+use App\Application\ItemShop\Payments\PointPaymentGateway;
+use App\Application\ItemShop\Payments\PointPaymentGateways;
+use App\Application\ItemShop\Payments\Stripe\StripeCheckoutApi;
+use App\Application\ItemShop\Payments\Stripe\StripeCheckoutReadProbe;
+use App\Application\ItemShop\Payments\Stripe\StripePaymentGateway;
 use App\Application\Security\ContentSecurityPolicyConfiguration;
 use App\Application\Security\HttpRequestTrustConfiguration;
 use App\Application\Security\SecurityOperationsLogConfiguration;
@@ -52,11 +57,14 @@ use App\Infrastructure\Content\GalleryMediaUsageSource;
 use App\Infrastructure\Content\GallerySeoPageProvider;
 use App\Infrastructure\Content\MediaLibraryReferenceSource;
 use App\Infrastructure\Content\PublicThemeMediaUsageSource;
+use App\Infrastructure\Content\ShopProductMediaUsageSource;
 use App\Infrastructure\Content\SystemSeoPageProvider;
 use App\Infrastructure\Database\MariaDbSnapshotProcessRunner;
 use App\Infrastructure\GameDatabase\LaravelGameDatabaseConnectionProbe;
 use App\Infrastructure\GameDatabase\SshForwardedDatabaseProbe;
 use App\Infrastructure\GameDriver\TsqpGameServerStatusProbe;
+use App\Infrastructure\ItemShop\Stripe\HttpStripeCheckoutReadProbe;
+use App\Infrastructure\ItemShop\Stripe\StripeCheckoutClient;
 use App\Infrastructure\Security\CloudflareTurnstileVerifier;
 use App\Infrastructure\Theme\BladeThemeViewResolver;
 use App\Support\Correlation\CorrelationContext;
@@ -84,6 +92,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->registerPaymentGateways();
         $this->app->scoped(CorrelationContext::class);
         $this->app->singleton(
             PhoneNumberUtil::class,
@@ -108,6 +117,7 @@ class AppServiceProvider extends ServiceProvider
                 $this->app->make(AgreementMediaUsageSource::class),
                 $this->app->make(GalleryMediaUsageSource::class),
                 $this->app->make(PublicThemeMediaUsageSource::class),
+                $this->app->make(ShopProductMediaUsageSource::class),
             ])
         ));
         $this->app->bind(SeoPageCatalog::class, fn (): SeoPageCatalog => new SeoPageCatalog([
@@ -188,5 +198,17 @@ class AppServiceProvider extends ServiceProvider
         $events->listen(PublicUserRegistered::class, SendPublicUserEmailVerificationListener::class);
         $events->listen(Login::class, RecordAdminUserLoginEvent::class);
         $events->listen(ContentEntryPublished::class, InvalidateNavigationCache::class);
+    }
+
+    /** Register payment adapters under the shared contract so their checkout options can coexist. */
+    private function registerPaymentGateways(): void
+    {
+        $this->app->bind(StripeCheckoutApi::class, StripeCheckoutClient::class);
+        $this->app->bind(StripeCheckoutReadProbe::class, HttpStripeCheckoutReadProbe::class);
+        $this->app->tag([StripePaymentGateway::class], PointPaymentGateway::class);
+        $this->app->bind(
+            PointPaymentGateways::class,
+            fn (): PointPaymentGateways => new PointPaymentGateways($this->app->tagged(PointPaymentGateway::class)),
+        );
     }
 }

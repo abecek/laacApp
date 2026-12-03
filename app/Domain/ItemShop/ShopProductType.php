@@ -28,14 +28,34 @@ enum ShopProductType: string
         return $this !== self::Premium;
     }
 
+    public function isOutfit(): bool
+    {
+        return $this === self::Outfit || $this === self::Addon;
+    }
+
+    public function isCosmetic(): bool
+    {
+        return $this->isOutfit() || $this === self::Mount;
+    }
+
+    /** Keep the original operation available for orders confirmed with a single LookType. */
+    public function getLegacyOutfitOperation(): ?string
+    {
+        return match ($this) {
+            self::Outfit => 'delivery.outfit.v1',
+            self::Addon => 'delivery.addon.v1',
+            default => null,
+        };
+    }
+
     public function getOperation(): string
     {
         return match ($this) {
             self::Item, self::Bundle => 'delivery.parcel.v1',
             self::Premium => 'delivery.premium.v2',
             self::Mount => 'delivery.mount.v1',
-            self::Outfit => 'delivery.outfit.v1',
-            self::Addon => 'delivery.addon.v1',
+            self::Outfit => 'delivery.outfit.v2',
+            self::Addon => 'delivery.addon.v2',
         };
     }
 

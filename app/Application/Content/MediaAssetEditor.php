@@ -61,26 +61,33 @@ final readonly class MediaAssetEditor
         });
     }
 
-    /** Retire an unused asset while leaving physical deletion to the scheduled cleanup. */
+    /**
+     * Retire an unused asset under the same row lock as writers that attach Media Library assets.
+     *
+     * @throws ValidationException When saved content still references the asset.
+     * @throws Throwable If the retirement or its activity record cannot be saved.
+     */
     public function delete(AdminUser $actor, MediaAsset $asset): void
     {
         abort_unless($this->permissions->can($actor, AdminPermissionKey::ContentMediaDelete), 403);
-        $usageCount = $this->usage->count($asset);
+        $this->database->connection('app')->transaction(function () use ($actor, $asset): void {
+            $asset = MediaAsset::query()->lockForUpdate()->findOrFail($asset->getKey());
+            $usageCount = $this->usage->count($asset);
+            if ($usageCount > 0) {
+                throw ValidationException::withMessages([
+                    'record' => 'This image is still used by saved content and cannot be deleted.',
+                ]);
+            }
 
-        if ($usageCount > 0) {
-            throw ValidationException::withMessages([
-                'record' => 'This image is still used by saved content and cannot be deleted.',
-            ]);
-        }
-
-        $asset->delete();
-        $this->activity->record(
-            $actor,
-            AdminUserActivityType::MediaAssetDeleted,
-            'media_asset',
-            $asset->getKey(),
-            ['usage_count' => $usageCount],
-        );
+            $asset->delete();
+            $this->activity->record(
+                $actor,
+                AdminUserActivityType::MediaAssetDeleted,
+                'media_asset',
+                $asset->getKey(),
+                ['usage_count' => $usageCount],
+            );
+        }, 3);
     }
 
     public function restore(AdminUser $actor, MediaAsset $asset): void

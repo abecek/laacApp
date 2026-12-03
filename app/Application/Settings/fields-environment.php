@@ -1348,6 +1348,19 @@ return [
         'deploymentOnly' => true,
         'permission' => 'settings.deployment',
     ]],
+    ['System', 'Stripe logging', [
+        'DEPLOYMENT_LOGGING_STRIPE_LEVEL' => [
+            'settings.deployment_values.DEPLOYMENT_LOGGING_STRIPE_LEVEL', 'Stripe log level',
+            'Set the minimum severity written to stripe.log for Stripe payments and webhook processing.',
+            'warning',
+            'environmentKey' => 'STRIPE_OPERATIONS_LOG_LEVEL',
+            'type' => 'choice',
+            'choices' => SettingsOptions::LOG_LEVELS,
+        ],
+    ], [
+        'deploymentOnly' => true,
+        'permission' => 'settings.deployment',
+    ]],
     ['System', 'Security logging', [
         'DEPLOYMENT_LOGGING_SECURITY_ENABLED' => [
             'settings.deployment_values.DEPLOYMENT_LOGGING_SECURITY_ENABLED', 'Enable security operation logging',

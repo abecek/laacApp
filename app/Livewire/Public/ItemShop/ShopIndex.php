@@ -8,7 +8,8 @@ use App\Application\ItemShop\CheckoutShopOrder;
 use App\Application\ItemShop\ShopAvailability;
 use App\Application\ItemShop\ShopCatalog;
 use App\Application\ItemShop\ShopPoints;
-use App\Application\ItemShop\ShopRecipients;
+use App\Application\ItemShop\ShopPurchaseAccess;
+use App\Application\ItemShop\ViewModels\ShopConfirmation;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\ItemShop\ShopProduct;
 use App\Models\User;
@@ -36,6 +37,9 @@ final class ShopIndex extends Component
     #[Locked]
     public bool $confirmationOpen = false;
 
+    #[Locked]
+    public ?int $quotedTownId = null;
+
     public ?int $character = null;
 
     public ?int $quantity = 1;
@@ -43,7 +47,7 @@ final class ShopIndex extends Component
     public function mount(?string $initialOffer = null): void
     {
         $user = auth()->user();
-        if ($initialOffer !== null && $user instanceof User && $this->isBuyer($user)) {
+        if ($initialOffer !== null && $user instanceof User && app(ShopPurchaseAccess::class)->canBuy($user)) {
             $product = app(ShopCatalog::class)->getVisibleProducts()->where('sku', $initialOffer)->first();
             if ($product !== null && $product->state === 'active') {
                 $this->review($product->id);
@@ -54,16 +58,21 @@ final class ShopIndex extends Component
     /** Open the shared dialog with a fresh server-calculated quote. */
     public function review(int $productId): void
     {
+        $this->resetErrorBag();
         $this->requireBuyer();
         $product = ShopProduct::query()->where('state', 'active')->findOrFail($productId);
         $catalog = app(ShopCatalog::class);
-        $this->resetErrorBag();
         $this->productId = $product->id;
         $this->revision = $catalog->getRevision($product, $catalog->getPrice($product));
         $this->checkoutKey = (string) Str::uuid();
         $this->character = null;
         $this->quantity = 1;
         $this->confirmationOpen = true;
+    }
+
+    public function updatedCharacter(): void
+    {
+        $this->resetValidation('character');
     }
 
     public function closeConfirmation(): void
@@ -83,7 +92,7 @@ final class ShopIndex extends Component
         ]);
         try {
             $checkout->buy($buyer, $this->productId, $this->character, (int) $this->quantity,
-                $this->revision, $this->checkoutKey);
+                $this->revision, $this->checkoutKey, $this->quotedTownId);
         } catch (ValidationException $exception) {
             $product = ShopProduct::query()->find($this->productId);
             if ($product !== null) {
@@ -99,36 +108,39 @@ final class ShopIndex extends Component
     public function render(
         ShopCatalog $catalog,
         ShopAvailability $availability,
-        ShopRecipients $recipients,
+        ShopConfirmation $confirmation,
         ShopPoints $points,
+        ShopPurchaseAccess $access,
     ): View {
         $user = auth()->user();
         abort_unless($catalog->isVisible($user instanceof User), 404);
         $product = $this->confirmationOpen ? ShopProduct::query()->find($this->productId) : null;
+        $quote = $confirmation->get($product, $user, $this->character);
+        $this->quotedTownId = $quote['townId'];
+
+        $operations = $availability->getBridgeOperations();
 
         return view('livewire.public.item-shop.shop-index', [
             'products' => $catalog->getVisibleProducts()->paginate(18),
-            'operations' => $availability->getOperations(),
-            'currencyName' => $catalog->getCurrencyName(),
+            'operations' => $operations ?? [],
+            'isGameUnavailable' => $operations === null,
             'catalog' => $catalog,
             'availability' => $availability,
             'reviewed' => $product,
-            'characters' => $product?->type->requiresCharacter() && $user instanceof User
-                ? $recipients->forUser($user) : [],
+            ...$quote,
             'balance' => $user instanceof User ? $points->getBalance($user->id) : null,
-            'canPurchase' => $user instanceof User && $this->isBuyer($user),
+            'canPurchase' => $user instanceof User && $access->canBuy($user),
+            'purchaseNotice' => $user instanceof User && $user->status === PublicUserStatus::Suspended
+                ? __(ShopPurchaseAccess::SUSPENDED_MESSAGE)
+                : null,
         ]);
-    }
-
-    private function isBuyer(User $user): bool
-    {
-        return $user->status === PublicUserStatus::Active && $user->hasVerifiedEmail();
     }
 
     private function requireBuyer(): User
     {
         $user = auth()->user();
-        abort_unless(config('item-shop.enabled') && $user instanceof User && $this->isBuyer($user), 403);
+        abort_unless(config('item-shop.enabled') && $user instanceof User, 403);
+        app(ShopPurchaseAccess::class)->assertCanBuy($user, 'checkout', 'Verify your account to purchase.');
 
         return $user;
     }

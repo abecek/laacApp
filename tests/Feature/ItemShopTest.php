@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Application\GameBridge\ReconcileGameBridgeOperation;
+use App\Application\GameDriver\Data\GameCharacterDeliveryData;
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Application\ItemShop\CheckoutShopOrder;
 use App\Application\ItemShop\DispatchShopOrders;
+use App\Application\ItemShop\ShopAvailability;
 use App\Application\ItemShop\ShopCatalog;
+use App\Application\ItemShop\ShopImages;
 use App\Application\ItemShop\ShopPoints;
+use App\Application\ItemShop\ShopPurchaseAccess;
+use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Domain\ItemShop\ShopOrderState;
 use App\Domain\ItemShop\ShopProductType;
@@ -34,6 +39,8 @@ final class ItemShopTest extends TestCase
 
     private FakeGameBridgeTransport $bridge;
 
+    private FakeGuildDriver $driver;
+
     private User $buyer;
 
     private GameCharacter $character;
@@ -51,12 +58,13 @@ final class ItemShopTest extends TestCase
             'game-bridge.enabled' => true,
             'item-shop.enabled' => true,
             'item-shop.guest_catalog' => false,
-            'item-shop.town_id' => 3,
+            'item-shop.default_town_id' => 3,
+            'item-shop.use_character_town' => false,
             'item-shop.currency_name' => 'Silver Marks',
         ]);
         $bridge = $this->bridge = new FakeGameBridgeTransport;
         $bridge->additionalOperations = ['delivery.parcel.v1', 'delivery.premium.v2'];
-        $driver = new FakeGuildDriver;
+        $driver = $this->driver = new FakeGuildDriver;
         $driver->bridge = $bridge;
         app(GameDriverRegistry::class)->register('guild-test', fn () => $driver);
         $scope = ['server_key' => 'primary', 'driver_key' => 'guild-test', 'driver_profile' => 'test'];
@@ -109,6 +117,28 @@ final class ItemShopTest extends TestCase
             auth()->forgetGuards();
             $this->flushSession();
         }
+    }
+
+    public function test_storefront_warns_below_the_balance_while_the_game_bridge_is_unavailable(): void
+    {
+        $this->actingAs($this->buyer);
+        config(['themes.public.preview_enabled' => true]);
+        $buyAction = 'wire:click="review('.$this->product->id.')"';
+        $notice = 'Sorry, the game server is currently unavailable. You can buy shop products once it is back online.';
+
+        $this->bridge->stale = true;
+        foreach (['/shop', '/harbor/shop'] as $url) {
+            $this->get($url)->assertOk()
+                ->assertSeeTextInOrder(['Available shop balance', $notice, 'Health potions', 'Currently unavailable'])
+                ->assertDontSee($buyAction, false);
+        }
+
+        $this->bridge->stale = false;
+        $this->bridge->additionalOperations = [];
+        $this->get('/shop')->assertOk()->assertDontSeeText($notice)->assertDontSee($buyAction, false);
+
+        $this->bridge->additionalOperations = ['delivery.parcel.v1'];
+        $this->get('/shop')->assertOk()->assertDontSeeText($notice)->assertSee($buyAction, false);
     }
 
     public function test_main_and_harbor_storefronts_sort_by_position_and_keep_ties_stable(): void
@@ -262,6 +292,49 @@ final class ItemShopTest extends TestCase
         $this->assertSame(120, ShopOrder::query()->sole()->points);
     }
 
+    public function test_suspension_after_review_blocks_item_checkout_and_shows_the_reason(): void
+    {
+        $this->actingAs($this->buyer);
+        $page = Livewire::test(ShopIndex::class)->call('review', $this->product->id)
+            ->set('character', $this->character->id);
+        User::query()->whereKey($this->buyer->id)->update(['status' => PublicUserStatus::Suspended->value]);
+
+        try {
+            $this->buy((string) Str::uuid());
+            $this->fail('A suspended account must not reserve points.');
+        } catch (ValidationException $exception) {
+            $this->assertSame([ShopPurchaseAccess::SUSPENDED_MESSAGE], $exception->errors()['checkout']);
+        }
+
+        $this->buyer->refresh();
+        $page->call('confirm')->assertHasErrors(['checkout'])->assertSeeText(ShopPurchaseAccess::SUSPENDED_MESSAGE);
+        $this->assertDatabaseCount('shop_orders', 0);
+        $this->assertSame(['available' => 500, 'reserved' => 0], app(ShopPoints::class)->getBalance($this->buyer->id));
+    }
+
+    public function test_suspension_notice_survives_the_livewire_redirect_from_item_shop(): void
+    {
+        $page = $this->actingAs($this->buyer)->get('/shop')->assertOk();
+        $markup = (string) $page->getContent();
+        $this->assertSame(1, preg_match('/<div[^>]*wire:name="public\.item-shop\.shop-index"[^>]*>/', $markup, $tag));
+        $this->assertSame(1, preg_match('/wire:snapshot="([^"]+)"/', $tag[0], $attributes));
+
+        $this->buyer->update(['status' => PublicUserStatus::Suspended]);
+        $this->withHeader('X-Livewire', 'true')->postJson(Livewire::getUpdateUri(), [
+            'components' => [[
+                'snapshot' => html_entity_decode($attributes[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+                'updates' => [],
+                'calls' => [['path' => '', 'method' => 'review', 'params' => [$this->product->id]]],
+            ]],
+        ])->assertRedirect(route('login.show'))->assertSessionHas('error', ShopPurchaseAccess::SUSPENDED_MESSAGE);
+
+        $this->get('/login')->assertOk()->assertSeeText(ShopPurchaseAccess::SUSPENDED_MESSAGE);
+        $this->flushHeaders();
+        $this->get('/login')->assertOk()->assertSeeText(ShopPurchaseAccess::SUSPENDED_MESSAGE);
+        $this->get('/login')->assertOk()->assertDontSeeText(ShopPurchaseAccess::SUSPENDED_MESSAGE);
+        $this->assertGuest('web');
+    }
+
     public function test_premium_targets_the_linked_account_even_without_characters(): void
     {
         $this->actingAs($this->buyer);
@@ -357,6 +430,146 @@ final class ItemShopTest extends TestCase
         $this->assertSame(['available' => 500, 'reserved' => 0], app(ShopPoints::class)->getBalance($this->buyer->id));
     }
 
+    public function test_cosmetic_previews_show_both_variants_and_follow_the_selected_character(): void
+    {
+        $this->actingAs($this->buyer);
+        $this->product->update([
+            'type' => ShopProductType::Mount,
+            'definition' => [
+                'id' => 7, 'shared_image' => false, 'image' => 'item-shop/images/wolf.png',
+                'previews' => [
+                    'female' => ['image' => 'item-shop/images/female-wolf.png'],
+                    'male' => ['image' => 'item-shop/images/male-wolf.png'],
+                ],
+            ],
+        ]);
+        $female = route('shop.image', ['image' => 'female-wolf.png']);
+        $male = route('shop.image', ['image' => 'male-wolf.png']);
+        $fallback = route('shop.image', ['image' => 'wolf.png']);
+        $this->get('/shop')->assertOk()->assertSee($female)->assertSee($male)->assertDontSee($fallback);
+
+        $this->character->update(['sex_key' => '0']);
+        Livewire::test(ShopIndex::class)->call('review', $this->product->id)
+            ->set('character', $this->character->id)
+            ->assertViewHas('previewSex', '0');
+        $images = app(ShopImages::class);
+        $this->assertSame(['female' => $female], $images->getProductPreviews($this->product, '0'));
+        $this->assertSame(['male' => $male], $images->getProductPreviews($this->product, 'male'));
+
+        $definition = $this->product->definition;
+        unset($definition['previews']['female']);
+        $this->product->update(['definition' => $definition]);
+        $this->assertSame(['female' => $fallback], $images->getProductPreviews($this->product, 'female'));
+
+        unset($definition['shared_image']);
+        $this->product->update(['definition' => $definition]);
+        $this->assertSame(['shared' => $fallback], $images->getProductPreviews($this->product));
+    }
+
+    public function test_outfit_look_types_are_queued_together_and_legacy_orders_retain_the_original_operation(): void
+    {
+        $operations = ['delivery.outfit.v1', 'delivery.outfit.v2', 'delivery.addon.v2'];
+        $this->bridge->additionalOperations = $operations;
+        $this->product->update(['type' => ShopProductType::Outfit, 'definition' => ['id' => 135]]);
+        $this->assertFalse(app(ShopAvailability::class)->isSaleable($this->product, $operations));
+        $lookTypes = ['female_look_type' => 143, 'male_look_type' => 135];
+        $this->product->update(['definition' => $lookTypes]);
+        $this->assertFalse(app(ShopAvailability::class)->isSaleable($this->product, ['delivery.outfit.v1']));
+
+        $legacy = $this->buy((string) Str::uuid(), 1);
+        $legacy->lines()->sole()->update(['definition' => ['id' => 135]]);
+        $outfit = $this->buy((string) Str::uuid(), 1);
+        $this->product->update(['type' => ShopProductType::Addon, 'definition' => $lookTypes + ['addon' => 2]]);
+        $addon = $this->buy((string) Str::uuid(), 1);
+        $this->product->update(['definition' => ['female_look_type' => 150, 'male_look_type' => 160, 'addon' => 1]]);
+
+        $this->artisan('shop:process-orders')->assertSuccessful();
+        $variants = ['femaleLookType' => '143', 'maleLookType' => '135'];
+        foreach ([
+            [$legacy, 'delivery.outfit.v1', ['value' => '135', 'addon' => '0']],
+            [$outfit, 'delivery.outfit.v2', $variants + ['addon' => '0']],
+            [$addon, 'delivery.addon.v2', $variants + ['addon' => '2']],
+        ] as [$order, $operation, $fields]) {
+            $command = GameBridgeOperation::query()->findOrFail($order->refresh()->bridge_operation_id);
+            $payload = ['deliveryId' => $order->id, 'accountId' => '9', 'playerId' => '19'];
+            $this->assertSame($operation, $command->operation);
+            $this->assertSame($payload + $fields, json_decode($command->payload, true));
+            $this->bridge->states[$command->id] = 'applied';
+            $this->bridge->resultData[$command->id] = $payload;
+            app(ReconcileGameBridgeOperation::class)->run($command);
+            $this->assertSame(ShopOrderState::Delivered, $order->refresh()->state);
+        }
+    }
+
+    public function test_character_town_is_previewed_and_retained_for_dispatch(): void
+    {
+        config(['item-shop.use_character_town' => true]);
+        $this->driver->characterDelivery[9][19] = new GameCharacterDeliveryData(7, 'Thais', 20);
+
+        $this->actingAs($this->buyer);
+        Livewire::test(ShopIndex::class)->call('review', $this->product->id)
+            ->assertSee('Select a character to see the delivery depot.')
+            ->set('character', $this->character->id)
+            ->assertSee('Delivery depot: Thais')
+            ->call('confirm')->assertRedirect(route('account.purchases'));
+
+        $this->assertSame(7, ShopOrder::query()->sole()->town_id);
+        $this->driver->characterDelivery[9][19] = new GameCharacterDeliveryData(11, 'Venore', 20);
+        $this->artisan('shop:process-orders')->assertSuccessful();
+        $command = GameBridgeOperation::query()->sole();
+        $this->assertSame('7', json_decode($command->payload, true, flags: JSON_THROW_ON_ERROR)['townId']);
+    }
+
+    public function test_character_town_must_be_known_and_confirmed_before_points_are_reserved(): void
+    {
+        config(['item-shop.use_character_town' => true]);
+        $this->actingAs($this->buyer);
+        $checkout = Livewire::test(ShopIndex::class)->call('review', $this->product->id)
+            ->set('character', $this->character->id);
+
+        $checkout->call('confirm')->assertHasErrors(['character'])
+            ->assertSee('The selected character’s home town could not be determined.');
+
+        $this->driver->characterDelivery[9][19] = new GameCharacterDeliveryData(7, 'Thais', 20);
+        $checkout->call('review', $this->product->id)->set('character', $this->character->id);
+        $this->driver->characterDelivery[9][19] = new GameCharacterDeliveryData(11, 'Venore', 20);
+        $checkout->call('confirm')->assertHasErrors(['checkout'])->assertSee('Delivery depot: Venore');
+
+        $this->assertDatabaseCount('shop_orders', 0);
+        $this->assertSame(['available' => 500, 'reserved' => 0], app(ShopPoints::class)->getBalance($this->buyer->id));
+    }
+
+    public function test_excluded_home_town_uses_the_default_depot(): void
+    {
+        config(['item-shop.use_character_town' => true, 'item-shop.excluded_town_ids' => '1,7']);
+        $this->driver->characterDelivery[9][19] = new GameCharacterDeliveryData(7, 'Rookgaard', 20);
+
+        $this->actingAs($this->buyer);
+        Livewire::test(ShopIndex::class)->call('review', $this->product->id)->set('character', $this->character->id)
+            ->assertSee('Delivery depot: #3')->assertDontSee('Rookgaard')
+            ->call('confirm')->assertRedirect(route('account.purchases'));
+
+        $this->assertSame(3, ShopOrder::query()->sole()->town_id);
+    }
+
+    public function test_parcel_checkout_checks_the_current_source_level_even_with_a_fixed_depot(): void
+    {
+        config(['item-shop.minimum_character_level' => 15]);
+        $this->driver->characterDelivery[9][19] = new GameCharacterDeliveryData(7, 'Thais', 14);
+        $this->actingAs($this->buyer);
+        $checkout = Livewire::test(ShopIndex::class)->call('review', $this->product->id)
+            ->set('character', $this->character->id);
+        $message = 'The selected character must be at least level 15 to buy this offer.';
+
+        $checkout->assertSee($message)->call('confirm')->assertHasErrors(['character'])->assertSee($message);
+        $this->assertDatabaseCount('shop_orders', 0);
+        $this->assertSame(['available' => 500, 'reserved' => 0], app(ShopPoints::class)->getBalance($this->buyer->id));
+
+        $this->driver->characterDelivery[9][19] = new GameCharacterDeliveryData(7, 'Thais', 15);
+        $checkout->call('confirm')->assertRedirect(route('account.purchases'));
+        $this->assertSame(3, ShopOrder::query()->sole()->town_id);
+    }
+
     public function test_order_survives_scheduler_and_lost_bridge_response_without_repeating_the_charge(): void
     {
         $key = (string) Str::uuid();
@@ -410,6 +623,35 @@ final class ItemShopTest extends TestCase
         $this->buy((string) Str::uuid());
     }
 
+    public function test_purchase_history_explains_a_missing_base_outfit_and_released_points(): void
+    {
+        $this->actingAs($this->buyer);
+        config(['themes.public.preview_enabled' => true]);
+        $this->bridge->additionalOperations[] = 'delivery.addon.v2';
+        $this->product->update([
+            'name' => 'Oriental addon',
+            'type' => ShopProductType::Addon,
+            'definition' => ['female_look_type' => 150, 'male_look_type' => 146, 'addon' => 1],
+        ]);
+        $order = $this->buy((string) Str::uuid(), 1);
+        $message = 'The selected character needs the base outfit. Your reserved points are available again.';
+        $this->get('/account/purchases')->assertOk()->assertDontSeeText($message);
+
+        app(DispatchShopOrders::class)->run();
+        $command = GameBridgeOperation::query()->sole();
+        $this->bridge->states[$command->id] = 'rejected';
+        $this->bridge->resultCodes[$command->id] = 'outfit_required';
+        app(ReconcileGameBridgeOperation::class)->run($command);
+
+        $this->assertSame(ShopOrderState::Failed, $order->refresh()->state);
+        $this->assertSame(['available' => 500, 'reserved' => 0], app(ShopPoints::class)->getBalance($this->buyer->id));
+        $this->get('/account/purchases')->assertOk()
+            ->assertSeeTextInOrder(['Oriental addon', 'Delivery declined', $message])
+            ->assertDontSee('outfit_required');
+        $this->get('/harbor/pl/account/purchases')->assertOk()
+            ->assertSeeText('Wybrana postać musi mieć bazowy strój.');
+    }
+
     public function test_depot_full_can_retry_with_the_same_business_identity(): void
     {
         $order = $this->buy((string) Str::uuid());
@@ -427,7 +669,7 @@ final class ItemShopTest extends TestCase
         $this->assertSame(['available' => 380, 'reserved' => 120], app(ShopPoints::class)->getBalance($this->buyer->id));
     }
 
-    private function buy(string $key): ShopOrder
+    private function buy(string $key, int $quantity = 3): ShopOrder
     {
         $catalog = app(ShopCatalog::class);
 
@@ -435,7 +677,7 @@ final class ItemShopTest extends TestCase
             $this->buyer,
             $this->product->id,
             $this->character->id,
-            3,
+            $quantity,
             $catalog->getRevision($this->product, $catalog->getPrice($this->product)),
             $key,
         );

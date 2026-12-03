@@ -30,6 +30,16 @@ services:
     volumes:
       - ./.docker/local-tls:/certs
 
+  stripe-cli:
+    image: stripe/stripe-cli:v1.55.17
+    profiles:
+      - tools
+    environment:
+      SSL_CERT_FILE: /etc/ssl/certs/laac-ca-bundle.crt
+      STRIPE_NO_AUTO_UPDATE: "1"
+    volumes:
+      - ./.docker/local-tls/ca-bundle.crt:/etc/ssl/certs/laac-ca-bundle.crt:ro
+
   nginx:
     image: nginx:1.29-alpine
     depends_on:

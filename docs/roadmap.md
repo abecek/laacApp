@@ -401,13 +401,22 @@ returns for unpublished listings. [Private house listing fee](houses.md#private-
 The optional [Item Shop](item-shop.md) has a point ledger, an admin-managed catalog and source-confirmed
 fulfillment for game rewards. Item and bundle orders go to the recipient's town depot.
 
+### 10.12 — Stripe Checkout for Shop Points
+
+[Point payments](stripe-point-payments.md) include a pack catalog, hosted Stripe Checkout, verified webhooks,
+server-side reconciliation and a point ledger for credits and reversals. The admin panel separates Sandbox
+and Live transactions and displays the event history and point purchase statistics.
+
+## Planned Extension Milestone
+
+### 11 — LAAC Extensions
+
+Enable operator-managed Composer extensions with a separate activation step, ordered interceptors, contract
+preferences, business event listeners, and theme-aware Blade, CSS and JavaScript contributions. Validate the
+interception engine in LAAC and publish reference packages and guides for operators and authors.
+[Milestone 11 implementation plan](milestone-11-plan.md)
+
 ## Future Features — Commerce
-
-### 10.12 — Stripe Checkout for Shop Points (planned)
-
-- Manage point packs and use Stripe Checkout. Grant points once per confirmed payment with verified webhooks
-  and server-side reconciliation. Define refund and dispute handling before enabling live checkout.
-  See [Stripe Checkout fulfillment](https://docs.stripe.com/checkout/fulfillment?ui=full-page).
 
 ### Player Item Marketplace
 

@@ -19,6 +19,13 @@ html {
     color-scheme: light dark;
 }
 
+.laac-payment-timeline:has(> li:nth-child(5)) {
+    max-block-size: min(28rem, 55dvh);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding-inline-end: 0.5rem;
+}
+
 .laac-admin-login-feedback {
     border: 1px solid;
     border-radius: 0.5rem;

@@ -49,6 +49,10 @@ final readonly class SettingsOptionConstraints
         $key = $definition->key;
         $candidate = $value($key);
         if ($definition->multiSelect) {
+            if ($definition->allowEmptySelection && $candidate === []) {
+                return;
+            }
+
             $selected = SettingsOptions::listValues($candidate);
             $this->validateMultiple($key, $selected);
             $this->validateOptions($definition, $selected, $value);

@@ -1,12 +1,36 @@
+@use(App\Application\ItemShop\Payments\PointPaymentGateways)
+@use(App\Application\ItemShop\ViewModels\ShopCurrencyLabel)
+@use(Illuminate\Support\Str)
+
+@php($currencyName = app(ShopCurrencyLabel::class)->getName())
+
 <div class="space-y-5">
+    @unless ($confirmationOpen)
+        @if ($purchaseNotice !== null || $errors->has('checkout'))
+            <p class="laac-feedback laac-state-danger p-4 text-sm" role="alert">
+                {{ $errors->first('checkout') ?: $purchaseNotice }}
+            </p>
+        @endif
+    @endunless
     @if ($balance !== null)
         <x-public.shop-balance :balance="$balance" :currency="$currencyName" />
+    @elseif (app(PointPaymentGateways::class)->isCheckoutAvailable(auth()->user()?->country_code))
+        <div class="flex justify-end">
+            <a class="laac-button" href="{{ public_route('shop.points') }}">
+                {{ __('Buy :currency', ['currency' => Str::ucfirst($currencyName)]) }}
+            </a>
+        </div>
+    @endif
+    @if ($isGameUnavailable)
+        <section class="laac-feedback laac-state-warning p-4 text-sm" role="status">
+            <p>{{ __('Sorry, the game server is currently unavailable. You can buy shop products once it is back online.') }}</p>
+        </section>
     @endif
     <ul class="grid gap-3 md:grid-cols-2">
         @forelse ($products as $product)
             <li wire:key="shop-product-{{ $product->id }}" class="laac-panel flex flex-col gap-3 p-4">
                 <div class="flex items-start gap-3">
-                    <x-public.shop-sprite :definition="$product->definition" :large="!$product->type->isParcel()" />
+                    <x-public.shop-sprite :product="$product" :large="!$product->type->isParcel()" />
                     <div class="min-w-0">
                         <h2 class="wrap-anywhere text-lg font-semibold text-laac-heading">{{ $product->name }}</h2>
                         <p class="text-sm text-laac-muted">{{ __($product->type->getLabel()) }}</p>
@@ -46,7 +70,7 @@
                                 href="{{ public_route('shop.index', ['offer' => $product->sku]) }}">
                                 {{ __('Buy') }}
                             </a>
-                        @else
+                        @elseif ($purchaseNotice === null)
                             <span class="text-right text-sm text-laac-muted">
                                 {{ __('Verify your account to purchase.') }}
                             </span>
@@ -63,5 +87,7 @@
     </ul>
     {{ $products->links() }}
     <x-public.shop-confirmation :product="$reviewed" :characters="$characters" :currency="$currencyName"
-        :price="$reviewed ? $catalog->getPrice($reviewed) : 0" :quantity="$quantity" :open="$confirmationOpen" />
+        :price="$reviewed ? $catalog->getPrice($reviewed) : 0" :quantity="$quantity" :open="$confirmationOpen"
+        :preview-sex="$previewSex" :delivery-town="$deliveryTown" :use-character-town="$useCharacterTown"
+        :character-selected="$character !== null" :recipient-issue="$recipientIssue" />
 </div>

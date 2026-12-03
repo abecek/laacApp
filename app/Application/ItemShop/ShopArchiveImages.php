@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\ItemShop;
 
 use App\Models\Content\MediaAsset;
+use Closure;
 use ErrorException;
 use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Support\Arr;
@@ -22,6 +23,25 @@ final readonly class ShopArchiveImages
     ];
 
     public function __construct(private FilesystemManager $storage) {}
+
+    /**
+     * Process variant previews and the shared image through the same archive validation.
+     *
+     * @param  array<string, mixed>  $definition
+     * @param  Closure(array<string, mixed>): array<string, mixed>  $map
+     * @return array<string, mixed>
+     */
+    public function mapProductPreviews(array $definition, Closure $map): array
+    {
+        foreach (ShopImages::VARIANTS as $sex) {
+            $preview = $definition['previews'][$sex] ?? null;
+            if (is_array($preview)) {
+                $definition['previews'][$sex] = $map($preview);
+            }
+        }
+
+        return $map($definition);
+    }
 
     /** @param array<string,mixed> $fields @return array<string,mixed> */
     public function export(array $fields, ZipArchive $zip): array

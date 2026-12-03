@@ -35,6 +35,7 @@ The current application includes:
 - database-managed topbar/sidebar/footer navigation and time-boxed localized announcement banners;
 - versioned [Downloads](docs/downloads.md) and an optional [Public Gallery](docs/content.md#public-gallery);
 - an optional [Item Shop](docs/item-shop.md) with an account point balance and source-confirmed TFS delivery;
+- optional [Stripe Checkout](docs/stripe-point-payments.md) for buying account points;
 - database-backed [application settings](docs/settings.md) with environment fallback and CSV import and export;
 - localized, versioned Server Rules with shared sanitized rich-text rendering, managed images, admin preview, publishing,
   SEO/sitemap integration, dedicated permissions, and audit events;
@@ -247,6 +248,8 @@ Agreement demo data and the first admin identity are created separately. See [do
 - [Theme system](docs/theme-system.md)
 - [Application settings](docs/settings.md)
 - [Downloads](docs/downloads.md)
+- [Item Shop](docs/item-shop.md)
+- [Stripe point payments](docs/stripe-point-payments.md)
 - [Human challenge providers](docs/human-challenge.md)
 - [Deployment](docs/deployment.md)
 - [Near-term roadmap](docs/roadmap.md)

@@ -10,6 +10,7 @@ use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\ItemShop\ShopProductType;
 use App\Filament\Forms\Components\MediaAssetPicker;
 use App\Models\ItemShop\ShopProduct;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
@@ -39,7 +40,15 @@ final class ShopProductForm
             TextInput::make('sort_order')->label(__('Sort order'))
                 ->integer()->minValue(0)->maxValue(ShopProduct::MAX_SORT_ORDER)
                 ->helperText(__('Leave blank to place the product after the last offer. Lower numbers appear first.')),
-            ...self::images('definition.'),
+            Section::make(__('Offer images'))->schema([
+                Checkbox::make('definition.shared_image')->label(__('Use the same image for both variants'))
+                    ->helperText(__('The shared image also fills in any missing variant.'))
+                    ->default(true)->formatStateUsing(fn (?bool $state): bool => $state ?? true)->live()
+                    ->visible(self::isCosmetic(...))->columnSpanFull(),
+                ...self::images('definition.'),
+                self::previewImages('female', __('Female preview')),
+                self::previewImages('male', __('Male preview')),
+            ])->columns(2)->columnSpanFull(),
             TextInput::make('definition.container_id')->label('Package container ID')->integer()
                 ->visible(fn (Get $get): bool => $get('type') === 'bundle')->required(),
             Repeater::make('definition.items')->label('Items')->schema([
@@ -55,8 +64,16 @@ final class ShopProductForm
                 ->columnSpanFull(),
             TextInput::make('definition.days')->label('Premium days')->integer()->required()
                 ->visible(fn (Get $get): bool => $get('type') === 'premium'),
-            TextInput::make('definition.id')->label('Game mount ID or outfit look type')->integer()->required()
-                ->visible(fn (Get $get): bool => in_array($get('type'), ['mount', 'outfit', 'addon'], true)),
+            TextInput::make('definition.id')->label(__('Game mount ID'))->integer()->minValue(1)->maxValue(65535)
+                ->required()->visible(fn (Get $get): bool => $get('type') === 'mount'),
+            TextInput::make('definition.female_look_type')->label(__('Female outfit LookType ID'))->integer()
+                ->minValue(1)->maxValue(65535)->required()
+                ->helperText(fn (Get $get): ?string => filled($get('definition.id'))
+                    ? __('Previous LookType ID (:id)', ['id' => (int) $get('definition.id')]) : null)
+                ->visible(fn (Get $get): bool => in_array($get('type'), ['outfit', 'addon'], true)),
+            TextInput::make('definition.male_look_type')->label(__('Male outfit LookType ID'))->integer()
+                ->minValue(1)->maxValue(65535)->required()
+                ->visible(fn (Get $get): bool => in_array($get('type'), ['outfit', 'addon'], true)),
             Select::make('definition.addon')->options([1 => 'First', 2 => 'Second', 3 => 'Both'])->required()
                 ->visible(fn (Get $get): bool => $get('type') === 'addon'),
             Section::make('Promotion')->schema([
@@ -77,6 +94,18 @@ final class ShopProductForm
         }
 
         return $types;
+    }
+
+    private static function isCosmetic(Get $get): bool
+    {
+        return ShopProductType::tryFrom((string) $get('type'))?->isCosmetic() ?? false;
+    }
+
+    /** Show each optional variant only in separate-image mode. */
+    private static function previewImages(string $sex, string $label): Section
+    {
+        return Section::make($label)->schema(self::images("definition.previews.{$sex}."))
+            ->visible(fn (Get $get): bool => self::isCosmetic($get) && $get('definition.shared_image') === false);
     }
 
     private static function images(string $prefix): array

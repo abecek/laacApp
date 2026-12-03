@@ -21,6 +21,30 @@ final readonly class SettingsConstraints
         $this->validateTurnstile($changed, $value);
         $this->options->validate($changed, $value);
         $this->validateLengths($changed, $value);
+        $this->validateShopDelivery($changed, $value);
+    }
+
+    /**
+     * @param  list<string>  $changed
+     * @param  Closure(string): mixed  $value
+     */
+    private function validateShopDelivery(array $changed, Closure $value): void
+    {
+        $enabled = 'ITEM_SHOP_CATALOG_ENABLED';
+        $town = 'ITEM_SHOP_DELIVERY_DEFAULT_TOWN_ID';
+        $excluded = 'ITEM_SHOP_DELIVERY_EXCLUDED_TOWN_IDS';
+        if (array_intersect($changed, [$enabled, $town, $excluded]) === []) {
+            return;
+        }
+
+        $townId = $value($town);
+        if ($value($enabled) === true && $townId === null) {
+            throw ValidationException::withMessages([$town => __('Set a default delivery town ID to enable Item Shop.')]);
+        }
+
+        if ($townId !== null && in_array((string) $townId, explode(',', (string) $value($excluded)), true)) {
+            throw ValidationException::withMessages([$excluded => __('The default delivery town cannot be excluded.')]);
+        }
     }
 
     /** @param list<string> $changed */

@@ -182,6 +182,7 @@ final class ApplicationSettings extends Page
     {
         $actor = $this->actor();
         abort_unless($this->canUpdate(), 403);
+        $this->resetValidation();
         $editor = app(SettingsEditor::class);
         $input = $this->formChanges($actor, $editor, $secrets);
 

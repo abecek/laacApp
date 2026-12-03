@@ -6,6 +6,7 @@ namespace Tests\Feature\Admin;
 
 use App\Application\Admin\RunAdminSmtpDiagnostic;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Application\ItemShop\Payments\Stripe\TestStripeConnection;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\AdminUserActivityType;
@@ -19,10 +20,13 @@ use App\Models\Auth\AdminUserActivityEvent;
 use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
 use Filament\Actions\Action;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Mail\MailManager;
 use Illuminate\Mail\Transport\ArrayTransport;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use RuntimeException;
 use Symfony\Component\Mailer\Exception\TransportException;
@@ -161,6 +165,79 @@ class AdminPanelAccessTest extends TestCase
             ->assertDontSee('Validate TFS configuration')
             ->call('validateCharacterCreation')
             ->assertForbidden();
+    }
+
+    public function test_system_status_super_admin_can_test_stripe_read_access_without_creating_a_payment(): void
+    {
+        $this->withoutVite();
+        config([
+            'item-shop.enabled' => true,
+            'item-shop.payments.stripe.enabled' => true,
+            'item-shop.payments.stripe.mode' => 'sandbox',
+            'item-shop.payments.stripe.sandbox_key' => 'rk_test_example',
+            'item-shop.payments.stripe.sandbox_webhook_secret' => 'whsec_example',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.stripe.com/v1/checkout/sessions?limit=1' => Http::response(['object' => 'list', 'data' => []]),
+        ]);
+
+        $this->actingAs($this->superAdmin(), 'admin')
+            ->get('/admin/system-status?status-tab=features%3A%3Atab')->assertOk()
+            ->assertSeeText('Test Stripe connection')
+            ->assertDontSee('rk_test_example')->assertDontSee('whsec_example');
+        Http::assertNothingSent();
+
+        $action = TestAction::make('testStripeConnection')->schemaComponent('stripeStatus', 'content');
+        Livewire::test(SystemStatus::class)->callAction($action)->assertNotified('Stripe connection passed');
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'GET'
+            && $request->hasHeader('Authorization', 'Basic '.base64_encode('rk_test_example:')));
+        $this->assertDatabaseCount('shop_point_payments', 0);
+        $this->assertDatabaseCount('shop_point_entries', 0);
+    }
+
+    public function test_stripe_diagnostic_cannot_be_started_after_stripe_is_disabled(): void
+    {
+        $this->withoutVite();
+        config([
+            'item-shop.enabled' => true,
+            'item-shop.payments.stripe.enabled' => true,
+            'item-shop.payments.stripe.mode' => 'sandbox',
+            'item-shop.payments.stripe.sandbox_key' => 'rk_test_example',
+            'item-shop.payments.stripe.sandbox_webhook_secret' => 'whsec_example',
+        ]);
+        Http::fake();
+        $this->actingAs($this->superAdmin(), 'admin');
+        $action = TestAction::make('testStripeConnection')->schemaComponent('stripeStatus', 'content');
+        $page = Livewire::test(SystemStatus::class)->assertActionVisible($action);
+
+        config(['item-shop.payments.stripe.enabled' => false]);
+        $page->call('mountAction', 'testStripeConnection', [], ['schemaComponent' => 'content.stripeStatus'])
+            ->assertActionNotMounted();
+        Livewire::test(SystemStatus::class)->assertDontSee('Test Stripe connection');
+        Http::assertNothingSent();
+
+        $this->expectException(AuthorizationException::class);
+        app(TestStripeConnection::class)->run();
+    }
+
+    public function test_stripe_diagnostic_hides_when_disabled_and_rejects_non_super_admins(): void
+    {
+        $this->withoutVite();
+        config(['item-shop.enabled' => true, 'item-shop.payments.stripe.enabled' => false]);
+        Http::fake();
+        $this->actingAs($this->superAdmin(), 'admin');
+        Livewire::test(SystemStatus::class)->assertDontSee('Test Stripe connection');
+
+        config(['item-shop.payments.stripe.enabled' => true]);
+        $this->actingAs($this->systemStatusAdmin(), 'admin');
+        Livewire::test(SystemStatus::class)->assertDontSee('Test Stripe connection');
+
+        Http::assertNothingSent();
+        $this->expectException(AuthorizationException::class);
+        app(TestStripeConnection::class)->run();
     }
 
     public function test_system_status_shows_the_configured_cache_driver_and_redis_outages(): void

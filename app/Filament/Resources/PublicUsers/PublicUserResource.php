@@ -6,8 +6,8 @@ namespace App\Filament\Resources\PublicUsers;
 
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\GameCharacter\CharacterAccessHolds;
-use App\Application\ItemShop\ShopCatalog;
 use App\Application\ItemShop\ShopPoints;
+use App\Application\ItemShop\ViewModels\ShopCurrencyLabel;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\PublicUserStatus;
@@ -22,6 +22,7 @@ use App\Filament\Resources\PublicUsers\RelationManagers\GameCharacterHousesRelat
 use App\Filament\Resources\PublicUsers\RelationManagers\GameCharacterOperationsRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\GameCharactersRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\LoginEventsRelationManager;
+use App\Filament\Resources\PublicUsers\RelationManagers\PointPaymentsRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\RecoveryKeyChangeRequestsRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\ShopOrdersRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\SupportTicketsRelationManager;
@@ -199,7 +200,7 @@ class PublicUserResource extends Resource
     {
         return Section::make(__('Item Shop'))
             ->key('shopBalance')
-            ->description(fn (): string => app(ShopCatalog::class)->getCurrencyName())
+            ->description(fn (): string => app(ShopCurrencyLabel::class)->getName())
             ->visible(fn (): bool => (bool) config('item-shop.enabled') && ShopPointEntryResource::canViewAny())
             ->columnSpanFull()
             ->columns(2)
@@ -301,6 +302,7 @@ class PublicUserResource extends Resource
                 SupportTicketsRelationManager::class,
             ]),
             ShopOrdersRelationManager::class,
+            PointPaymentsRelationManager::class,
             RelationGroup::make('Game Bans', [
                 CurrentGameBanRelationManager::class,
                 GameBanHistoryRelationManager::class,

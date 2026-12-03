@@ -4,13 +4,24 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Admin;
 
+use App\Application\ItemShop\ManageShopProducts;
+use App\Application\ItemShop\Payments\PointPaymentReversal;
+use App\Application\ItemShop\Payments\PointPaymentSnapshot;
+use App\Application\ItemShop\Payments\RestoreWonPointPayment;
+use App\Application\ItemShop\Payments\Stripe\StripeCheckoutApi;
 use App\Application\ItemShop\ShopCatalogArchive;
 use App\Application\ItemShop\ShopPoints;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminRoleKey;
+use App\Domain\ItemShop\GatewayDisputeStatus;
+use App\Domain\ItemShop\GatewayPaymentStatus;
+use App\Domain\ItemShop\PointPaymentState;
 use App\Domain\ItemShop\ShopOrderState;
+use App\Filament\Resources\PointPacks\Pages\ListPointPacks;
+use App\Filament\Resources\PointPayments\Pages\ListPointPayments;
 use App\Filament\Resources\PublicUsers\Pages\ViewPublicUser;
 use App\Filament\Resources\PublicUsers\PublicUserResource;
+use App\Filament\Resources\PublicUsers\RelationManagers\PointPaymentsRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\ShopOrdersRelationManager;
 use App\Filament\Resources\ShopOrders\Pages\ListShopOrders;
 use App\Filament\Resources\ShopPointEntries\Pages\ListShopPointEntries;
@@ -20,14 +31,18 @@ use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
 use App\Models\ItemShop\ShopOrder;
 use App\Models\ItemShop\ShopPointEntry;
+use App\Models\ItemShop\ShopPointPack;
+use App\Models\ItemShop\ShopPointPayment;
 use App\Models\ItemShop\ShopProduct;
 use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Repeater;
+use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Navigation\NavigationGroup;
+use Filament\Navigation\NavigationItem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -52,10 +67,8 @@ final class ItemShopManagementTest extends TestCase
         config()->set('item-shop.enabled', $enabled);
         $this->actingAs($this->superAdmin(), 'admin');
 
-        $labels = array_values(array_map(
-            static fn (NavigationGroup $group): ?string => $group->getLabel(),
-            Filament::getNavigation(),
-        ));
+        $navigation = array_values(Filament::getNavigation());
+        $labels = array_map(static fn (NavigationGroup $group): ?string => $group->getLabel(), $navigation);
         $support = array_search('Support', $labels, true);
         $this->assertIsInt($support);
 
@@ -66,6 +79,13 @@ final class ItemShopManagementTest extends TestCase
         }
 
         $this->assertSame('Item Shop', $labels[$support - 1] ?? null);
+        $shopLabels = collect($navigation[$support - 1]->getItems())
+            ->map(static fn (NavigationItem $item): string => $item->getLabel())->values()->all();
+        $ledger = array_search('Point ledger', $shopLabels, true);
+        $this->assertIsInt($ledger);
+        $this->assertSame('Shop Orders', $shopLabels[$ledger + 1] ?? null);
+        $this->assertNotContains('Orders', $shopLabels);
+        $this->assertContains('Shop Products', $shopLabels);
     }
 
     public function test_admin_creates_an_offer_grants_points_and_accesses_the_operations_tables(): void
@@ -87,6 +107,190 @@ final class ItemShopManagementTest extends TestCase
         ])->assertHasNoErrors();
         $this->assertDatabaseHas('shop_wallets', ['user_id' => $user->id, 'balance' => 80, 'reserved' => 0]);
         $this->assertDatabaseHas('shop_point_entries', ['user_id' => $user->id, 'reason' => 'Opening reward']);
+    }
+
+    public function test_admin_restores_a_confirmed_won_dispute_with_a_review_note(): void
+    {
+        $this->withoutVite();
+        config([
+            'item-shop.enabled' => true,
+            'item-shop.payments.stripe.live_key' => 'sk_live_fake',
+            'item-shop.payments.stripe.live_webhook_secret' => 'whsec_fake',
+        ]);
+        $admin = $this->superAdmin();
+        $this->actingAs($admin, 'admin');
+        $buyer = User::factory()->create();
+        $payment = ShopPointPayment::query()->create([
+            'id' => (string) Str::ulid(),
+            'checkout_key' => (string) Str::uuid(),
+            'user_id' => $buyer->id,
+            'buyer_id' => $buyer->id,
+            'pack_name' => 'Starter top-up',
+            'points' => 100,
+            'amount' => 2000,
+            'currency' => 'pln',
+            'mode' => 'live',
+            'uses_wallet' => true,
+            'state' => PointPaymentState::Review,
+            'result_code' => RestoreWonPointPayment::REVIEW_CODE,
+            'purchase_hold' => true,
+            'credited_at' => now()->subDays(2),
+            'reversed_at' => now()->subDay(),
+            'reversed_points' => 100,
+            'provider_session_id' => 'cs_live_restoration',
+            'return_url' => 'https://laac.test/account/point-purchases',
+            'checkout_expires_at' => now()->subDays(2),
+        ]);
+        $gateway = $this->createMock(StripeCheckoutApi::class);
+        $gateway->expects($this->once())->method('inspect')->willReturn(new PointPaymentSnapshot(
+            $payment->id, 'stripe', 'live', 2000, 'pln', GatewayPaymentStatus::Paid,
+            'pi_restoration', 'ch_restoration', new PointPaymentReversal(0, GatewayDisputeStatus::Won),
+        ));
+        $this->app->instance(StripeCheckoutApi::class, $gateway);
+        $action = TestAction::make('restoreWonDispute')->table($payment);
+        Livewire::test(ListPointPayments::class)
+            ->callAction($action, data: ['note' => ''])->assertHasActionErrors(['note'])
+            ->setActionData(['note' => 'Confirmed reinstatement'])->callMountedAction()->assertHasNoErrors()
+            ->assertNotified('Dispute resolved');
+        $this->assertSame(100, app(ShopPoints::class)->getBalance($buyer->id)['available']);
+        $this->assertFalse($payment->refresh()->purchase_hold);
+    }
+
+    public function test_super_admin_manages_packs_and_reads_payment_details(): void
+    {
+        $this->withoutVite();
+        config(['item-shop.enabled' => true, 'item-shop.payments.stripe.enabled' => false]);
+        $this->actingAs($this->superAdmin(), 'admin');
+        $packs = Livewire::test(ListPointPacks::class)->callAction('create', data: [
+            'translations' => [
+                'en' => ['name' => 'Welcome pack', 'description' => 'A starter pack'],
+                'pl' => ['name' => 'Pakiet powitalny', 'description' => 'Na początek'],
+                'br' => ['name' => 'Pacote inicial', 'description' => 'Para começar'],
+            ],
+            'points' => 230, 'amount' => '14.99', 'currency' => 'pln', 'sort_order' => 10, 'is_active' => true,
+            'regional_prices' => [
+                ['countries' => ['DE', 'FR'], 'currency' => 'eur', 'amount' => '3.50'],
+                ['countries' => ['BR'], 'currency' => 'brl', 'amount' => '16.50'],
+            ],
+        ])->assertHasNoErrors();
+        $pack = ShopPointPack::query()->sole();
+        $this->assertSame(1499, $pack->amount);
+        $this->assertSame('Welcome pack', $pack->name);
+        $this->assertSame('Pacote inicial', $pack->translations['br']['name']);
+        $this->assertSame(350, $pack->regional_prices[0]['amount']);
+        $this->assertSame(1650, $pack->regional_prices[1]['amount']);
+        $packs->callAction(TestAction::make('edit')->table($pack), data: ['sort_order' => 20])->assertHasNoErrors();
+        $this->assertSame(1499, $pack->refresh()->amount);
+        $this->assertSame(350, $pack->regional_prices[0]['amount']);
+        $this->assertSame('Pakiet powitalny', $pack->translations['pl']['name']);
+
+        $buyer = User::factory()->create();
+        $payment = ShopPointPayment::query()->create([
+            'id' => (string) Str::ulid(),
+            'checkout_key' => (string) Str::uuid(),
+            'user_id' => $buyer->id,
+            'buyer_id' => $buyer->id,
+            'pack_name' => $pack->name,
+            'points' => $pack->points,
+            'amount' => $pack->amount,
+            'currency' => 'pln',
+            'mode' => 'sandbox',
+            'uses_wallet' => false,
+            'state' => PointPaymentState::Credited,
+            'return_url' => 'https://laac.test/account/point-purchases',
+            'checkout_expires_at' => now()->addHour(),
+            'credited_at' => now(),
+        ]);
+        $payment->events()->create(['mode' => 'sandbox', 'type' => 'payment_credited']);
+        $view = TestAction::make('view')->table($payment);
+        $buyerUrl = PublicUserResource::getUrl('view', ['record' => $buyer]);
+        $otherGateway = $payment->replicate()->fill([
+            'id' => (string) Str::ulid(),
+            'checkout_key' => (string) Str::uuid(),
+            'gateway' => 'example_pay',
+            'result_code' => 'partial_refund',
+        ]);
+        $otherGateway->save();
+        $payments = Livewire::test(ListPointPayments::class)->assertCanSeeTableRecords([$payment, $otherGateway]);
+        $payments->assertSeeTextInOrder(['Payment gateway', 'Payment mode'])->assertDontSeeText('Stripe mode');
+        $payments->assertTableColumnFormattedStateSet('gateway', 'Stripe', $payment)
+            ->assertTableColumnFormattedStateSet('gateway', 'Example Pay', $otherGateway)
+            ->assertTableActionHidden('reconcile', $otherGateway)
+            ->assertTableActionHidden('approvePartialRefund', $otherGateway)
+            ->filterTable('gateway', 'example_pay')
+            ->assertCanSeeTableRecords([$otherGateway])
+            ->assertCanNotSeeTableRecords([$payment])
+            ->filterTable('gateway', 'stripe')
+            ->assertSeeText('Points credited')
+            ->mountAction($view)
+            ->assertActionMounted($view)
+            ->assertSchemaComponentExists(
+                'buyer_id',
+                checkComponentUsing: fn (TextEntry $entry): bool => $entry->getState() === $buyer->id
+                    && $entry->getUrl() === $buyerUrl,
+            )
+            ->assertSchemaComponentExists(
+                'payment_timeline',
+                checkComponentUsing: function (RepeatableEntry $entry): bool {
+                    $timeline = $entry->toEmbeddedHtml();
+
+                    return $entry->getState()[0]['type'] === 'payment_credited'
+                        && str_contains($timeline, 'laac-payment-timeline')
+                        && str_contains($timeline, 'theme-scrollbar')
+                        && str_contains($timeline, 'tabindex="0"');
+                },
+            );
+        Livewire::test(PointPaymentsRelationManager::class, [
+            'ownerRecord' => $buyer, 'pageClass' => ViewPublicUser::class,
+        ])->assertCanSeeTableRecords([$payment, $otherGateway]);
+    }
+
+    public function test_regional_price_rows_can_be_added_before_prices_are_valid(): void
+    {
+        $this->withoutVite();
+        config(['item-shop.enabled' => true]);
+        $this->actingAs($this->superAdmin(), 'admin');
+
+        $page = Livewire::test(ListPointPacks::class)->mountAction('create');
+        $context = ['schemaComponent' => 'mountedActionSchema0.regional_prices'];
+        $priceRows = 'mountedActions.0.data.regional_prices';
+        $page->call('mountAction', 'add', [], $context)->assertHasNoErrors();
+
+        $rows = $page->get($priceRows);
+        $this->assertCount(1, $rows);
+        $priceField = $priceRows.'.'.array_key_first($rows).'.amount';
+        $page->set($priceField, '12.345');
+        $page->call('mountAction', 'add', [], $context)->assertHasNoErrors();
+
+        $this->assertCount(2, $page->get($priceRows));
+        $page->call('callMountedAction')->assertHasErrors([
+            'mountedActions.0.data.amount' => 'required',
+            $priceField => 'regex',
+        ]);
+        $this->assertDatabaseCount('shop_point_packs', 0);
+    }
+
+    public function test_older_point_packs_can_be_edited_and_duplicate_regional_countries_are_rejected(): void
+    {
+        $this->withoutVite();
+        config(['item-shop.enabled' => true]);
+        $this->actingAs($this->superAdmin(), 'admin');
+        $pack = ShopPointPack::query()->create([
+            'name' => 'Existing pack', 'description' => 'Existing description', 'points' => 100, 'amount' => 850,
+        ]);
+        $edit = TestAction::make('edit')->table($pack);
+        $grid = Livewire::test(ListPointPacks::class);
+        $grid->callAction($edit, data: ['sort_order' => 10])->assertHasNoErrors();
+        $pack->refresh();
+        $this->assertSame('Existing pack', $pack->translations['en']['name']);
+        $this->assertSame(850, $pack->amount);
+        $this->assertSame('pln', $pack->currency);
+
+        $grid->callAction($edit, data: ['regional_prices' => [
+            ['countries' => ['DE', 'FR'], 'currency' => 'eur', 'amount' => '3.50'],
+            ['countries' => ['DE'], 'currency' => 'usd', 'amount' => '4.25'],
+        ]])->assertHasActionErrors(['regional_prices']);
+        $this->assertEmpty($pack->refresh()->regional_prices);
     }
 
     public function test_shop_account_links_require_permission_to_view_public_users(): void
@@ -311,6 +515,27 @@ final class ItemShopManagementTest extends TestCase
         $this->assertDatabaseMissing('shop_wallets', ['user_id' => $user->id]);
     }
 
+    public function test_addon_offer_requires_both_look_types_and_legacy_definition_is_hidden(): void
+    {
+        $this->withoutVite();
+        config(['item-shop.enabled' => true]);
+        $this->actingAs($this->superAdmin(), 'admin');
+        $offer = [
+            'sku' => 'ranger-addon', 'name' => 'Ranger addon', 'type' => 'addon', 'state' => 'active', 'price' => 50,
+        ];
+        Livewire::test(ListShopProducts::class)
+            ->callAction('create', data: $offer + ['definition' => ['female_look_type' => 143, 'addon' => 2]])
+            ->assertHasActionErrors(['definition.male_look_type']);
+        $definition = ['female_look_type' => 143, 'male_look_type' => 135, 'addon' => 2];
+        Livewire::test(ListShopProducts::class)->callAction('create', data: $offer + ['definition' => $definition])
+            ->assertHasNoErrors();
+        $this->assertEquals($definition, ShopProduct::query()->sole()->definition);
+
+        $legacy = app(ManageShopProducts::class)->validate($offer + ['definition' => ['id' => 135, 'addon' => 2]]);
+        $this->assertSame('disabled', $legacy['state']);
+        $this->assertSame(['id' => 135, 'addon' => 2], $legacy['definition']);
+    }
+
     public function test_product_dialogs_append_blank_positions_and_grid_sorts_by_position(): void
     {
         $this->withoutVite();
@@ -332,6 +557,50 @@ final class ItemShopManagementTest extends TestCase
         $this->assertSame(30, $pinned->refresh()->sort_order);
         $page->assertCanSeeTableRecords([$first, $second, $pinned], inOrder: true);
         $page->callAction($edit, data: ['sort_order' => -5])->assertHasActionErrors(['sort_order']);
+    }
+
+    public function test_mount_preview_images_are_saved_in_the_form_and_restored_from_an_archive(): void
+    {
+        $this->withoutVite();
+        config(['item-shop.enabled' => true]);
+        $admin = $this->superAdmin();
+        $this->actingAs($admin, 'admin');
+        $disk = Storage::fake('local');
+        $female = (string) base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=',
+        );
+        $male = (string) base64_decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
+        $femalePath = 'item-shop/images/female.png';
+        $malePath = 'item-shop/images/male.gif';
+        $disk->put($femalePath, $female);
+        $disk->put($malePath, $male);
+
+        $data = [
+            'sku' => 'riding-wolf', 'name' => 'Riding wolf', 'type' => 'mount', 'state' => 'active', 'price' => 80,
+            'definition' => ['id' => 7, 'shared_image' => false, 'previews' => [
+                'female' => ['image' => [$femalePath]],
+                'male' => ['image' => [$malePath]],
+            ]],
+        ];
+        Livewire::test(ListShopProducts::class)->callAction('create', data: $data)->assertHasNoErrors();
+        $product = ShopProduct::query()->sole();
+        $this->assertSame(7, $product->definition['id']);
+        $this->assertFalse($product->definition['shared_image']);
+        $this->assertSame($femalePath, $product->definition['previews']['female']['image']);
+        $this->assertSame($malePath, $product->definition['previews']['male']['image']);
+
+        $archive = app(ShopCatalogArchive::class);
+        $zip = $archive->export([$product]);
+        try {
+            $product->delete();
+            $archive->import($admin, $zip);
+            $definition = ShopProduct::query()->sole()->definition;
+            $this->assertFalse($definition['shared_image']);
+            $this->assertSame($female, $disk->get($definition['previews']['female']['image']));
+            $this->assertSame($male, $disk->get($definition['previews']['male']['image']));
+        } finally {
+            unlink($zip);
+        }
     }
 
     public function test_catalog_archive_moves_a_product_its_quantity_action_id_and_image(): void

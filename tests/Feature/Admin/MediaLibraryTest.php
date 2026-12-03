@@ -21,6 +21,7 @@ use App\Models\Auth\AdminPermission;
 use App\Models\Auth\AdminRole;
 use App\Models\Content\ContentEntry;
 use App\Models\Content\MediaAsset;
+use App\Models\ItemShop\ShopProduct;
 use Database\Seeders\AdminRoleSeeder;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
@@ -222,6 +223,55 @@ class MediaLibraryTest extends TestCase
             ->assertActionNotMounted();
 
         $this->assertNotNull($unusedAsset->fresh()?->deleted_at);
+    }
+
+    public function test_shop_product_graphics_are_protected_from_library_deletion_and_purge(): void
+    {
+        $admin = $this->superAdmin();
+        $this->actingAs($admin, 'admin');
+        $asset = app(StoreMediaAsset::class)->store($admin, UploadedFile::fake()->image('shop-art.png'));
+        $reference = ['media_asset' => $asset->uuid];
+        $offers = [
+            'offer-image' => ['type' => 'premium', 'definition' => ['days' => 1] + $reference],
+            'parcel-image' => ['type' => 'item', 'definition' => [
+                'items' => [['id' => 7618, 'count' => 1, 'name' => 'Potion'] + $reference],
+            ]],
+            'female-preview' => ['type' => 'outfit', 'definition' => [
+                'female_look_type' => 150, 'male_look_type' => 146, 'shared_image' => false,
+                'previews' => ['female' => $reference],
+            ]],
+            'male-preview' => ['type' => 'mount', 'definition' => [
+                'id' => 7, 'shared_image' => false, 'previews' => ['male' => $reference],
+            ]],
+        ];
+        foreach ($offers as $sku => $offer) {
+            ShopProduct::query()->create($offer + [
+                'sku' => $sku, 'name' => $sku, 'price' => 10, 'state' => 'disabled',
+            ]);
+        }
+
+        $usages = app(MediaAssetUsageCatalog::class)->usages($asset);
+        $labels = array_map(fn (string $sku): string => 'Shop product '.$sku, array_keys($offers));
+        $this->assertSame($labels, array_column($usages, 'label'));
+
+        Livewire::test(ListMediaAssets::class)
+            ->mountTableAction('delete', $asset)->callMountedTableAction()
+            ->assertNotified(Notification::make()->danger()->title('Image could not be deleted')
+                ->body('This image is still used by saved content and cannot be deleted. '
+                    .'Usages: 4. First 3 usages: Shop product offer-image; Shop product parcel-image; '
+                    .'Shop product female-preview. 1 more not shown.')->persistent());
+        $this->assertFalse($asset->refresh()->trashed());
+
+        $asset->delete();
+        $asset->forceFill(['deleted_at' => now()->subHours(2)])->save();
+        config([
+            'content.media.orphan_cleanup.enabled' => true,
+            'content.media.orphan_cleanup.grace_seconds' => 3_600,
+        ]);
+
+        $this->assertSame(0, Artisan::call('content:media:cleanup'));
+        $this->assertNull($asset->refresh()->purged_at);
+        Storage::disk($asset->disk)->assertExists($asset->path);
     }
 
     public function test_upload_requires_dedicated_permission(): void

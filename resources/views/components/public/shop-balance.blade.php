@@ -1,4 +1,14 @@
+@use(App\Application\ItemShop\Payments\PointPaymentGateways)
+@use(App\Application\ItemShop\ShopPurchaseAccess)
+@use(App\Models\User)
+@use(Illuminate\Support\Str)
+
 @props(['balance', 'currency', 'historyLink' => true])
+
+@php($buyer = auth()->user())
+@php($pointCheckout = $buyer instanceof User && app(ShopPurchaseAccess::class)->canBuy($buyer)
+    && app(PointPaymentGateways::class)->isCheckoutAvailable($buyer->country_code))
+@php($currencyLabel = Str::ucfirst($currency))
 
 <section class="laac-panel flex flex-wrap items-center justify-between gap-4 p-4" aria-label="{{ __('Purchases') }}">
     <div>
@@ -13,8 +23,18 @@
         @endif
     </div>
     @if ($historyLink)
-        <a class="laac-button laac-button--secondary" href="{{ public_route('account.purchases') }}">
-            {{ __('Purchase history') }}
-        </a>
+        <div class="flex flex-wrap items-center gap-2">
+            @if ($pointCheckout)
+                <a class="laac-button" href="{{ public_route('shop.points') }}">
+                    {{ __('Buy :currency', ['currency' => $currencyLabel]) }}
+                </a>
+            @endif
+            <a class="laac-button laac-button--secondary" href="{{ public_route('account.point-purchases') }}">
+                {{ __(':currency purchases', ['currency' => $currencyLabel]) }}
+            </a>
+            <a class="laac-button laac-button--secondary" href="{{ public_route('account.purchases') }}">
+                {{ __('Shopping history') }}
+            </a>
+        </div>
     @endif
 </section>

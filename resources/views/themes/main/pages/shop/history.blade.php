@@ -1,3 +1,5 @@
+@use(App\Application\ItemShop\ViewModels\ShopOrderStatus)
+
 <section class="space-y-6">
     @include(public_theme_view('partials.content.section-header'), [
         'eyebrow' => __('Account'), 'title' => __('Purchase history'), 'description' => null,
@@ -21,6 +23,10 @@
                         <p class="text-sm text-laac-muted">{{ __($order->state->getLabel()) }}</p>
                     </div>
                 </div>
+                @php($declineMessage = ShopOrderStatus::getDeclineMessage($order))
+                @if ($declineMessage !== null)
+                    <p class="mt-2 text-sm text-laac-muted">{{ __($declineMessage) }}</p>
+                @endif
                 @php($deliveredAt = $order->state === \App\Domain\ItemShop\ShopOrderState::Delivered
                     ? $order->completed_at : null)
                 <dl class="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-laac-muted">

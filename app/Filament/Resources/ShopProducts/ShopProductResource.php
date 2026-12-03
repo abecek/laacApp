@@ -33,7 +33,9 @@ final class ShopProductResource extends Resource
 
     protected static ?string $model = ShopProduct::class;
 
-    protected static ?string $navigationLabel = 'Products';
+    protected static ?string $navigationLabel = 'Shop Products';
+
+    protected static ?int $navigationSort = 50;
 
     protected static ?string $recordTitleAttribute = 'name';
 

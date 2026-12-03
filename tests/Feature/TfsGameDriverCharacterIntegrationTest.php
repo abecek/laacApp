@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Application\GameCharacter\Data\HighscoreCategoryData;
 use App\Application\GameCharacter\ListPublicCharacterHighscores;
 use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface;
+use App\Application\GameDriver\Contracts\GameCharacterDeliveryReaderInterface;
 use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface;
 use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface;
 use App\Application\GameDriver\Data\GameSyncCursorData;
@@ -131,6 +132,33 @@ XML);
         $this->assertTrue($second->complete);
         $this->assertFalse($second->characters[0]->visible);
         $this->assertTrue($second->characters[0]->privileged);
+    }
+
+    public function test_character_town_read_is_scoped_to_the_owner_and_uses_optional_names(): void
+    {
+        $this->seedPlayer(1, 10, 'Visible Knight');
+        $this->seedPlayer(2, 10, 'Deleted Knight');
+        $this->seedPlayer(3, 10, 'Unknown Town');
+        $players = DB::connection('game')->table('players');
+        (clone $players)->whereIn('id', [1, 2])->update(['town_id' => 7]);
+        (clone $players)->where('id', 2)->update(['deletion' => 1]);
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(GameCharacterDeliveryReaderInterface::class, $driver);
+
+        $town = $driver->readCharacterDelivery('10', '1');
+        $this->assertSame(7, $town?->townId);
+        $this->assertNull($town->townName);
+        $this->assertNull($driver->readCharacterDelivery('20', '1'));
+        $this->assertNull($driver->readCharacterDelivery('10', '2'));
+        $this->assertSame(0, $driver->readCharacterDelivery('10', '3')?->townId);
+        $this->assertSame(10, $town->level);
+
+        Schema::connection('game')->create('towns', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('name');
+        });
+        DB::connection('game')->table('towns')->insert(['id' => 7, 'name' => 'Thais']);
+        $this->assertSame('Thais', $driver->readCharacterDelivery('10', '1')?->townName);
     }
 
     public function test_technical_druid_form_keeps_its_source_key_but_publishes_the_druid_alias(): void
@@ -385,6 +413,7 @@ XML);
             $table->integer('account_id');
             $table->integer('level')->default(1);
             $table->integer('vocation')->default(0);
+            $table->unsignedInteger('town_id')->default(0);
             $table->unsignedBigInteger('experience')->default(0);
             $table->integer('sex')->default(0);
             $table->unsignedBigInteger('lastlogin')->default(0);

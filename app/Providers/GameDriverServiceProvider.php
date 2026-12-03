@@ -126,8 +126,11 @@ class GameDriverServiceProvider extends ServiceProvider
      */
     private function registerShopDelivery(GameBridgeConsumers $consumers): void
     {
-        $deliveryOperations = array_map(fn (ShopProductType $type): string => $type->getOperation(),
-            ShopProductType::cases());
+        $deliveryOperations = [
+            'delivery.outfit.v1',
+            'delivery.addon.v1',
+            ...array_map(fn (ShopProductType $type): string => $type->getOperation(), ShopProductType::cases()),
+        ];
         foreach (array_unique($deliveryOperations) as $deliveryOperation) {
             $consumers->register($deliveryOperation, FinalizeShopDelivery::class);
         }

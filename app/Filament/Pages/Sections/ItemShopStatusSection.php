@@ -15,7 +15,10 @@ use Illuminate\Contracts\Cache\Repository;
 /** @SuppressWarnings("PHPMD.StaticAccess") */
 final readonly class ItemShopStatusSection
 {
-    public function __construct(private Repository $cache) {}
+    public function __construct(
+        private Repository $cache,
+        private StripePaymentStatusSection $stripe,
+    ) {}
 
     /** Show local worker diagnostics without querying the game server. */
     public function make(bool $canProbe): Section
@@ -33,6 +36,7 @@ final readonly class ItemShopStatusSection
             Text::make('Oldest order awaiting delivery: '.($oldest === null ? '—' : $oldest->created_at->diffForHumans())),
             Livewire::make(GameBridgeTest::class, ['forItemShop' => true])
                 ->key('item-shop-roundtrip-test')->visible($enabled && $canProbe),
+            $this->stripe->make($canProbe),
         ]);
     }
 }

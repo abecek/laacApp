@@ -12,6 +12,8 @@ return function(Bridge, settings)
         ['delivery.mount.v1'] = { 'value', 'addon' },
         ['delivery.outfit.v1'] = { 'value', 'addon' },
         ['delivery.addon.v1'] = { 'value', 'addon' },
+        ['delivery.outfit.v2'] = { 'femaleLookType', 'maleLookType', 'addon' },
+        ['delivery.addon.v2'] = { 'femaleLookType', 'maleLookType', 'addon' },
     }
 
     local function acknowledge(id, operation, guard, state, code, data)

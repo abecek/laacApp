@@ -6,6 +6,8 @@ namespace Tests\Support\GameDriver;
 
 use App\Application\GameBridge\Contracts\GameBridgeProviderInterface;
 use App\Application\GameBridge\Contracts\GameBridgeTransportInterface;
+use App\Application\GameDriver\Contracts\GameCharacterDeliveryReaderInterface;
+use App\Application\GameDriver\Data\GameCharacterDeliveryData;
 use App\Application\GameGuild\Contracts\GameGuildAuthorityInterface;
 use App\Application\GameGuild\Contracts\GameGuildCreatorInterface;
 use App\Application\GameGuild\Contracts\GameGuildLifecycleReaderInterface;
@@ -31,6 +33,7 @@ use Throwable;
 
 final class FakeGuildDriver implements
     GameBridgeProviderInterface,
+    GameCharacterDeliveryReaderInterface,
     GameDriverInterface,
     GameGuildAuthorityInterface,
     GameGuildCreatorInterface,
@@ -40,6 +43,9 @@ final class FakeGuildDriver implements
     GameGuildWarReaderInterface,
     GuildHouseTransferReader
 {
+    /** @var array<array-key, array<array-key, GameCharacterDeliveryData>> */
+    public array $characterDelivery = [];
+
     public GameGuildSnapshotData $guilds;
 
     public GameGuildSnapshotData $wars;
@@ -87,6 +93,11 @@ final class FakeGuildDriver implements
             'guilds' => [], 'ranks' => [], 'memberships' => [], 'invites' => [],
         ]);
         $this->wars = new GameGuildSnapshotData(['wars' => [], 'kills' => []]);
+    }
+
+    public function readCharacterDelivery(string $accountId, string $characterId): ?GameCharacterDeliveryData
+    {
+        return $this->characterDelivery[$accountId][$characterId] ?? null;
     }
 
     public function descriptor(): GameDriverDescriptor

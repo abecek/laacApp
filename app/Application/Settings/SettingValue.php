@@ -32,7 +32,7 @@ final class SettingValue
             'size' => FileSize::parse($input, $definition->minimum ?? 1, $definition->maximum ?? PHP_INT_MAX),
             'choice' => $this->choice($input, $definition->choices),
             'list' => array_map(fn ($value) => $definition->choices === [] ? $this->text($value) : $this->choice($value,
-                $definition->choices), $this->list($input)),
+                $definition->choices), $this->list($input, $definition->maximum ?? 100)),
             'integer_list' => implode(',', array_map(fn ($value): int => $this->integer($value, $definition), $this->list($input))),
             'csv' => implode(',', array_map(fn ($value) => $definition->choices === [] ? $this->text($value)
                 : $this->choice($value, $definition->choices), $this->list($input))),
@@ -44,7 +44,7 @@ final class SettingValue
             'cron' => $this->cron($input),
             'theme' => $this->theme($input),
             'media_asset' => app(SettingMediaValue::class)->normalize($this->text($input)),
-            'secret' => $this->secret($input),
+            'secret' => $this->secret($input, $definition),
             'required_text' => $this->text($input) ?: throw new InvalidArgumentException('Enter a non-empty value.'),
             default => $this->text($input),
         };
@@ -113,14 +113,23 @@ final class SettingValue
         return trim($input);
     }
 
-    private function secret(#[SensitiveParameter] mixed $input): string
+    private function secret(#[SensitiveParameter] mixed $input, SettingDefinition $definition): string
     {
         if (! is_string($input) || trim($input) === '' || mb_strlen($input) > 2048
             || preg_match('/[\x00-\x1F\x7F]/', $input)) {
             throw new InvalidArgumentException('Enter a non-empty secret on a single line, up to 2048 characters.');
         }
 
-        return $input;
+        if ($definition->secretPattern === null) {
+            return $input;
+        }
+
+        $secret = trim($input);
+        if (preg_match($definition->secretPattern, $secret) !== 1) {
+            throw new InvalidArgumentException($definition->secretFormatMessage ?? 'Enter the expected secret format.');
+        }
+
+        return $secret;
     }
 
     /** @param list<int|string> $choices */
@@ -136,13 +145,13 @@ final class SettingValue
     }
 
     /** @return list<mixed> */
-    private function list(mixed $input): array
+    private function list(mixed $input, int $maximum = 100): array
     {
         if (is_string($input)) {
             $input = trim($input) === '' ? [] : array_map(trim(...), explode(',', $input));
         }
-        if (! is_array($input) || ! array_is_list($input) || count($input) > 100) {
-            throw new InvalidArgumentException('Enter up to 100 comma-separated values.');
+        if (! is_array($input) || ! array_is_list($input) || count($input) > $maximum) {
+            throw new InvalidArgumentException("Enter up to {$maximum} comma-separated values.");
         }
 
         return $input;

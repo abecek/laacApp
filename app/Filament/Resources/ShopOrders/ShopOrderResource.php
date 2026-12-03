@@ -41,7 +41,9 @@ final class ShopOrderResource extends Resource
 
     protected static ?string $model = ShopOrder::class;
 
-    protected static ?string $navigationLabel = 'Orders';
+    protected static ?string $navigationLabel = 'Shop Orders';
+
+    protected static ?int $navigationSort = 40;
 
     protected static ?string $recordTitleAttribute = 'id';
 

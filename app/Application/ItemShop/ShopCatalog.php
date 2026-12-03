@@ -14,11 +14,6 @@ final class ShopCatalog
         return (bool) config('item-shop.enabled') && ($authenticated || (bool) config('item-shop.guest_catalog'));
     }
 
-    public function getCurrencyName(): string
-    {
-        return trim((string) config('item-shop.currency_name')) ?: __('Shop points');
-    }
-
     /** @return Builder<ShopProduct> */
     public function getVisibleProducts(): Builder
     {
@@ -47,7 +42,9 @@ final class ShopCatalog
     {
         return hash('sha256', serialize([
             $product->sku, $product->type->value, $product->name, $product->definition, $price,
-            $product->type->isParcel() ? config('item-shop.town_id') : null,
+            $product->type->isParcel() ? [
+                config('item-shop.default_town_id'), config('item-shop.use_character_town'),
+            ] : null,
             $product->promotion_starts_at?->getTimestamp(), $product->promotion_ends_at?->getTimestamp(),
         ]));
     }

@@ -8,6 +8,8 @@ use App\Application\GameAccount\ReadGameAccountDashboard;
 use App\Application\GameBan\ReadAccountGameBan;
 use App\Application\GameCharacter\CharacterCreationAccess;
 use App\Application\GameCharacter\CharacterDeletionAccess;
+use App\Application\ItemShop\ShopCatalog;
+use App\Application\ItemShop\ShopPoints;
 use App\Application\Theme\ResolveThemeView;
 use App\Domain\Account\EmailChangeRequestStatus;
 use App\Domain\Account\RecoveryKeyChangeStatus;
@@ -46,7 +48,11 @@ final class PublicAccountDashboardController extends PublicThemeController
             return $this->renderThemePage($themeViews, 'account.ban', ['ban' => $accountBan->forUser($user)]);
         }
 
+        $shopPoints = app(ShopPoints::class)->getBalance($user->id);
+
         return $this->renderThemePage($themeViews, 'account.dashboard', [
+            'shopPoints' => $shopPoints,
+            'shopCurrency' => app(ShopCatalog::class)->getCurrencyName(),
             'user' => $user,
             'pendingEmailChange' => $this->pendingEmailChange($user),
             'pendingRecoveryKeyChange' => $this->pendingRecoveryKeyChange($user),

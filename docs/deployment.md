@@ -87,9 +87,13 @@ php artisan view:cache
 
 ### Release versions
 
-The dashboard and public footers show the installed LAAC version. A commit tagged `v1.0.0` shows that
-release version. Before the first tag, development builds use `v1.0.0-dev` as their base. Later
-development builds use the next patch after the nearest release tag on the first-parent history.
+The admin dashboard shows the installed LAAC version. Public footers also show it by default. Change
+**Show version in public footer** under **System Settings → Portal & Content → Appearance** to control
+visibility on public pages.
+
+A commit tagged `v1.0.0` shows that release version. Before the first tag, development builds use
+`v1.0.0-dev` as their base. Later development builds use the next patch after the nearest release tag
+on the first-parent history.
 
 On `main` and `develop`, full checkouts add the first-parent commit count to the development
 version. The count starts after the nearest release tag or at the first commit before the first

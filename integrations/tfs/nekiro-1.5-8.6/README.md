@@ -132,6 +132,7 @@ Inside your TFS directory create `data/laac-bridge/`. Copy:
 | `../lua/workload.lua` | `data/laac-bridge/workload.lua` |
 | `lua/engine.lua` | `data/laac-bridge/engine.lua` |
 | `lua/house_auctions.lua` | `data/laac-bridge/house_auctions.lua` |
+| `lua/shop_delivery.lua` | `data/laac-bridge/shop_delivery.lua` |
 | `lua/guild_messages.lua` | `data/laac-bridge/guild_messages.lua` |
 | `lua/guild_notifications.lua` | `data/laac-bridge/guild_notifications.lua` |
 | `lua/guild_activity.lua` | `data/laac-bridge/guild_activity.lua` |

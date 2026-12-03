@@ -6,6 +6,8 @@ namespace App\Filament\Resources\PublicUsers;
 
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\GameCharacter\CharacterAccessHolds;
+use App\Application\ItemShop\ShopCatalog;
+use App\Application\ItemShop\ShopPoints;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\PublicUserStatus;
@@ -21,7 +23,10 @@ use App\Filament\Resources\PublicUsers\RelationManagers\GameCharacterOperationsR
 use App\Filament\Resources\PublicUsers\RelationManagers\GameCharactersRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\LoginEventsRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\RecoveryKeyChangeRequestsRelationManager;
+use App\Filament\Resources\PublicUsers\RelationManagers\ShopOrdersRelationManager;
 use App\Filament\Resources\PublicUsers\RelationManagers\SupportTicketsRelationManager;
+use App\Filament\Resources\ShopPointEntries\ShopPointEntryResource;
+use App\Filament\Support\ShopBalanceAdjustment;
 use App\Models\User;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
@@ -34,6 +39,7 @@ use Filament\Resources\RelationManagers\RelationGroup;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Resources\RelationManagers\RelationManagerConfiguration;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -185,7 +191,29 @@ class PublicUserResource extends Resource
                     ->dateTime(),
                 TextEntry::make('updated_at')
                     ->dateTime(),
+                self::shopBalanceSection(),
             ]);
+    }
+
+    private static function shopBalanceSection(): Section
+    {
+        return Section::make(__('Item Shop'))
+            ->key('shopBalance')
+            ->description(fn (): string => app(ShopCatalog::class)->getCurrencyName())
+            ->visible(fn (): bool => (bool) config('item-shop.enabled') && ShopPointEntryResource::canViewAny())
+            ->columnSpanFull()
+            ->columns(2)
+            ->schema(function (User $record): array {
+                $balance = app(ShopPoints::class)->getBalance($record->id);
+
+                return [
+                    TextEntry::make('shop_points_available')
+                        ->label(__('Available points'))->numeric()->state($balance['available']),
+                    TextEntry::make('shop_points_reserved')
+                        ->label(__('Reserved points'))->numeric()->state($balance['reserved']),
+                ];
+            })
+            ->headerActions([fn (User $record) => ShopBalanceAdjustment::make($record)]);
     }
 
     public static function canAccess(): bool
@@ -201,6 +229,12 @@ class PublicUserResource extends Resource
     public static function canView(Model $record): bool
     {
         return self::canAccess();
+    }
+
+    /** Link to a known public user only when the current administrator can open the account. */
+    public static function getViewUrlForUserId(int $userId): ?string
+    {
+        return self::canAccess() ? self::getUrl('view', ['record' => $userId]) : null;
     }
 
     public static function canCreate(): bool
@@ -266,6 +300,7 @@ class PublicUserResource extends Resource
                 RecoveryKeyChangeRequestsRelationManager::class,
                 SupportTicketsRelationManager::class,
             ]),
+            ShopOrdersRelationManager::class,
             RelationGroup::make('Game Bans', [
                 CurrentGameBanRelationManager::class,
                 GameBanHistoryRelationManager::class,

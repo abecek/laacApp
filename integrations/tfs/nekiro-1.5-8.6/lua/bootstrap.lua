@@ -39,6 +39,7 @@ local modules = {
     'character_teleport.lua',
     'login_restrictions.lua',
     'house_auctions.lua',
+    'shop_delivery.lua',
 }
 
 for _, filename in ipairs(modules) do

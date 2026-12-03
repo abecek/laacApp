@@ -20,6 +20,7 @@ final class SettingsDefinitions
             ...(require __DIR__.'/fields-accounts.php'),
             ...(require __DIR__.'/fields-game.php'),
             ...(require __DIR__.'/fields-community.php'),
+            ...(require __DIR__.'/fields-shop.php'),
             ...(require __DIR__.'/fields-operations.php'),
             ...(require __DIR__.'/fields-environment.php'),
         ] as $entry) {

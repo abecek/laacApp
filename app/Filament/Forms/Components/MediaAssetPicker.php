@@ -17,9 +17,12 @@ final class MediaAssetPicker extends Field
 
     private ?string $dialogComponentKey = null;
 
+    private bool $usesDialog = false;
+
     /** Use the picker as a standalone field with the library grid in a modal. */
-    public function inDialog(string $componentKey): self
+    public function inDialog(?string $componentKey = null): self
     {
+        $this->usesDialog = true;
         $this->dialogComponentKey = $componentKey;
 
         return $this;
@@ -27,7 +30,7 @@ final class MediaAssetPicker extends Field
 
     public function getDialogComponentKey(): ?string
     {
-        return $this->dialogComponentKey;
+        return $this->usesDialog ? ($this->dialogComponentKey ?? $this->getKey()) : null;
     }
 
     protected function setUp(): void

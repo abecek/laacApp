@@ -18,6 +18,8 @@
                 @endforeach
             </nav>
         @endif
-        <p class="laac-footer-version">{{ app(\App\Infrastructure\Release\LaacVersion::class)->current() }}</p>
+        @if (config('themes.public.show_footer_version', true))
+            <p class="laac-footer-version">{{ app(\App\Infrastructure\Release\LaacVersion::class)->current() }}</p>
+        @endif
     </div>
 </footer>

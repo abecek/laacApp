@@ -5,6 +5,7 @@ declare(strict_types=1);
 return [
     'system_routes' => [
         'houses.index',
+        'shop.index',
         'guilds.index',
         'guilds.wars',
         'home',

@@ -39,6 +39,8 @@ use App\Application\GameHouse\Rent\FinalizeHouseRent;
 use App\Application\GameHouse\Rent\HouseDisposition;
 use App\Application\GameHouse\Rent\NotifyHousePremiumExpiry;
 use App\Application\GameHouse\Rent\QueueHouseDisposition;
+use App\Application\ItemShop\FinalizeShopDelivery;
+use App\Domain\ItemShop\ShopProductType;
 use App\Infrastructure\GameDriver\DatabaseGameCharacterProjectionWriter;
 use App\Infrastructure\GameDriver\DatabaseGameOnlineProjectionWriter;
 use Illuminate\Support\ServiceProvider;
@@ -75,6 +77,7 @@ class GameDriverServiceProvider extends ServiceProvider
         foreach (['reserve', 'release', 'purchase'] as $action) {
             $consumers->register('house.'.$action.'.v1', FinalizeHouseAuctionCommand::class);
         }
+        $this->registerShopDelivery($consumers);
         $consumers->register('house.sale.reserve.v1', FinalizeHouseAuctionCommand::class);
         $consumers->register('house.sale.settle.v1', FinalizeHouseAuctionCommand::class);
         foreach (HouseListingFee::OPERATIONS as $operation) {
@@ -111,6 +114,22 @@ class GameDriverServiceProvider extends ServiceProvider
         foreach (['guild.leave.v1', 'guild.kick.v1', 'guild.rank.change.v1',
             'guild.leave.v2', 'guild.kick.v2', 'guild.rank.change.v2'] as $operation) {
             $consumers->register($operation, FinalizeGuildMemberChange::class);
+        }
+    }
+
+    /**
+     * Register each versioned delivery once, including the shared item and bundle transport.
+     *
+     * @throws LogicException If an operation is already registered.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function registerShopDelivery(GameBridgeConsumers $consumers): void
+    {
+        $deliveryOperations = array_map(fn (ShopProductType $type): string => $type->getOperation(),
+            ShopProductType::cases());
+        foreach (array_unique($deliveryOperations) as $deliveryOperation) {
+            $consumers->register($deliveryOperation, FinalizeShopDelivery::class);
         }
     }
 }

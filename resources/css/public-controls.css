@@ -1,4 +1,10 @@
 @layer components {
+    .laac-shop-sprite {
+        object-fit: contain;
+        image-rendering: pixelated;
+        flex-shrink: 0;
+    }
+
     .laac-page {
         --laac-page-background-base: var(--laac-page-background-color, var(--laac-canvas));
         background-color: var(--laac-page-background-base);

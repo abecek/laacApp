@@ -283,29 +283,18 @@
         color: var(--laac-body);
     }
 
-    .harbor-utility .laac-utility-title {
+    .harbor-utility .laac-utility-panel > :is(.laac-utility-title, .laac-account-summary) {
         margin: calc(-1 * var(--laac-panel-padding)) calc(-1 * var(--laac-panel-padding)) 0;
         border-radius: calc(var(--laac-radius-panel) - 1px) calc(var(--laac-radius-panel) - 1px) 0 0;
         background: var(--harbor-header-background);
         padding: 0.625rem var(--laac-panel-padding);
+    }
+
+    .harbor-utility .laac-utility-title {
         color: var(--harbor-header-text);
         font-size: 1.125rem;
         letter-spacing: normal;
         text-transform: none;
-    }
-
-    .harbor-utility .laac-account-summary {
-        display: grid;
-        justify-content: stretch;
-        gap: 0.75rem;
-    }
-
-    .harbor-utility .laac-account-summary .laac-utility-title {
-        align-self: stretch;
-    }
-
-    .harbor-utility .laac-account-summary .laac-badge {
-        justify-self: start;
     }
 
     .harbor-utility .laac-account-login {

@@ -34,6 +34,7 @@ The current application includes:
   usage discovery, preview, SEO metadata, and scheduled atomic XML sitemap generation;
 - database-managed topbar/sidebar/footer navigation and time-boxed localized announcement banners;
 - versioned [Downloads](docs/downloads.md) and an optional [Public Gallery](docs/content.md#public-gallery);
+- an optional [Item Shop](docs/item-shop.md) with an account point balance and source-confirmed TFS delivery;
 - database-backed [application settings](docs/settings.md) with environment fallback and CSV import and export;
 - localized, versioned Server Rules with shared sanitized rich-text rendering, managed images, admin preview, publishing,
   SEO/sitemap integration, dedicated permissions, and audit events;

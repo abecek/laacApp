@@ -27,6 +27,8 @@
         'description' => null,
     ])
 
+    <x-public.shop-balance :balance="$shopPoints" :currency="$shopCurrency" />
+
     @if ($user->hasVerifiedEmail() && config('game-houses.mode') === 'read_write'
         && config('game-houses.enabled'))
         <livewire:public.game-house.account-house-warnings />

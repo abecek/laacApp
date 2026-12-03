@@ -1,16 +1,20 @@
 <div class="space-y-3" @if ($state === 'pending') wire:poll.2s="refreshResult" @endif>
     <x-filament::button wire:click="start" wire:loading.attr="disabled" :disabled="$state === 'pending'"
         icon="heroicon-o-signal">
-        Run round-trip test
+        {{ $forItemShop ? 'Test Item Shop connection' : 'Run round-trip test' }}
     </x-filament::button>
     <p class="text-sm text-gray-500 dark:text-gray-400">
-        Sends a harmless ping through the queue and waits for the running TFS Lua consumer.
-        No player or guild data is changed.
+        @if ($forItemShop)
+            Checks the TFS round trip and delivery capabilities advertised by the Item Shop handler.
+        @else
+            Sends a harmless ping through the queue and waits for the running TFS Lua consumer.
+            No player or guild data is changed.
+        @endif
     </p>
     @if ($description !== '')
         <div role="status" aria-live="polite">
             <x-filament::badge :color="match ($state) {
-                'success' => 'success', 'timeout' => 'warning', 'error' => 'danger', default => 'info',
+                'success' => 'success', 'timeout', 'warning' => 'warning', 'error' => 'danger', default => 'info',
             }">
                 {{ ucfirst($state) }}
             </x-filament::badge>

@@ -124,12 +124,15 @@ final readonly class ReconcileGameAccountLinks
             $reconciled++;
 
             if (! $dryRun) {
-                $link->forceFill([
-                    'external_account_id' => $record->externalAccountId,
-                    'status' => GameAccountLinkStatus::Active,
-                    'premium_ends_at' => $record->premiumEndsAt,
-                    'last_reconciled_at' => now(),
-                ])->save();
+                // An in-flight lookup can predate a premium receipt that updated this link.
+                UserGameAccountLink::query()->whereKey($link->id)
+                    ->where('premium_ends_at', $link->premium_ends_at)
+                    ->update([
+                        'external_account_id' => $record->externalAccountId,
+                        'status' => GameAccountLinkStatus::Active,
+                        'premium_ends_at' => $record->premiumEndsAt,
+                        'last_reconciled_at' => now(),
+                    ]);
             }
         }
 

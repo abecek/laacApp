@@ -6,6 +6,7 @@ namespace App\Livewire\Admin;
 
 use App\Application\GameBridge\TestGameBridge;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Application\ItemShop\TestItemShopBridge;
 use App\Domain\GameBridge\GameBridgeException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
@@ -17,6 +18,9 @@ use Throwable;
 
 class GameBridgeTest extends Component
 {
+    #[Locked]
+    public bool $forItemShop = false;
+
     #[Locked]
     public ?string $operationId = null;
 
@@ -34,16 +38,19 @@ class GameBridgeTest extends Component
      * @throws ModelNotFoundException If the diagnostic disappears during reconciliation.
      * @throws Throwable If an intent or diagnostic model-event listener fails.
      */
-    public function start(TestGameBridge $test): void
+    public function start(): void
     {
         try {
-            $this->operationId = $test->start();
-            $this->refreshResult($test);
+            $this->operationId = $this->diagnostic()->start();
+            $this->refreshResult();
         } catch (GameBridgeException|GameDriverOperationException $exception) {
             report($exception);
+            $this->operationId = null;
             $this->state = 'error';
-            $this->description = 'Cannot start the bridge test. Enable the bridge and install/reload '
-                .'the ping SQL/Lua handler. Check the heartbeat and application logs.';
+            $this->description = $this->forItemShop
+                ? 'Cannot start the Item Shop connection test. Check the TFS heartbeat, bridge and ping handler.'
+                : 'Cannot start the bridge test. Enable the bridge and install/reload '
+                    .'the ping SQL/Lua handler. Check the heartbeat and application logs.';
         }
     }
 
@@ -55,12 +62,12 @@ class GameBridgeTest extends Component
      * @throws QueryException If the diagnostic journal cannot be read or updated.
      * @throws Throwable If a reconciliation diagnostic model-event listener fails.
      */
-    public function refreshResult(TestGameBridge $test): void
+    public function refreshResult(): void
     {
         if ($this->operationId === null) {
             return;
         }
-        $result = $test->result($this->operationId);
+        $result = $this->diagnostic()->result($this->operationId);
         $this->state = $result['state'];
         $this->description = $result['description'];
     }
@@ -69,5 +76,10 @@ class GameBridgeTest extends Component
     public function render(): View
     {
         return view('livewire.admin.game-bridge-test');
+    }
+
+    private function diagnostic(): TestGameBridge|TestItemShopBridge
+    {
+        return $this->forItemShop ? app(TestItemShopBridge::class) : app(TestGameBridge::class);
     }
 }

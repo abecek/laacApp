@@ -42,6 +42,8 @@ return [
     ],
 
     'automatic_redirect_routes' => [
+        'shop.index',
+        'account.purchases',
         'houses.index',
         'houses.show',
         'home',

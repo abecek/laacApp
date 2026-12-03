@@ -84,19 +84,17 @@ but each new action needs its own validation, persistence and failure handling. 
 make item delivery, house ownership or several different systems one atomic transaction. It is not a public network
 endpoint and does not replace permissions or business rules.
 
-### Future example: delivering shop orders to the game
+### Delivering shop orders to the game
 
-Suppose a player buys an item bundle while their character is offline. The shop needs to deliver the items once,
-even if TFS restarts or the delivery confirmation is lost. This is a possible future use of engine operations,
-not an implemented shop or item-delivery feature, and it need not be tied to LAAC.
+The optional [Item Shop](item-shop.md) uses native engine operations to deliver items and grants once, including
+when the recipient is offline, TFS restarts or the delivery confirmation is lost.
 
 The intended flow would be:
 
-1. The shop verifies payment and records a delivery containing the order identity, exact recipient and item bundle.
+1. LAAC reserves the buyer's points and records the order identity, exact recipient and item bundle.
 2. A trusted integration delivers that request to TFS, retaining the same request ID when retrying it.
 3. A native handler checks the character/account identity, supported item definitions and delivery destination.
-4. It places the bundle in an inbox or another profile-supported delivery container and persists the delivery result
-   together with the items.
+4. It places the bundle in a parcel in the selected town depot and persists the delivery result together with the items.
 5. The shop marks the order delivered only after TFS confirms the saved result.
 
 If TFS delivered the items but its answer never reached the shop, repeating the request must return the recorded
@@ -111,12 +109,9 @@ Failures such as a deleted/reassigned character, unknown item ID or unavailable 
 a false success. An uncertain result must be reconciled before shipping replacements; lack of an answer does not
 prove that the first bundle was never delivered.
 
-This requires a **new C++ handler and appropriate persistence support**, not only a Lua wrapper around `addItem()`.
-The way inbox/depot items are saved must be checked for each engine so that items and their delivery receipt really
-share a safe commit boundary. The existing bank handlers do not provide that guarantee for arbitrary items.
-Lua or an external application supplies the request and business authorization; the native handler implements safe
-execution. The common operation/result API can remain the entry point. Payment verification and the shop itself
-remain outside this extension.
+The shop delivery patch uses a **native C++ handler** and writes game mutations in the same transaction as the
+receipt. The Lua dispatcher verifies the command envelope and relays the result. LAAC owns the order and point
+ledger, and captures points after receiving a matching source receipt.
 
 ## Scope and trust boundary
 

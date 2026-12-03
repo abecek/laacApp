@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Content;
 
 use App\Application\Downloads\DownloadsPage;
+use App\Application\ItemShop\ShopCatalog;
 use App\Application\Localization\PublicLocaleRegistry;
 use App\Application\Localization\PublicLocalizedUrlGenerator;
 use App\Domain\Content\NavigationAudience;
@@ -15,6 +16,7 @@ use App\Models\Content\NavigationItemTranslation;
 use App\Models\Content\NavigationMenu;
 use App\Models\Content\NavigationSection;
 
+/** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
 final readonly class PublicNavigationReader
 {
     public function __construct(
@@ -134,6 +136,7 @@ final readonly class PublicNavigationReader
             'gallery.index' => (bool) config('gallery.enabled'),
             'changelog.index' => $this->content->isChangelogEnabled(),
             'houses.index' => (bool) config('game-houses.enabled'),
+            'shop.index' => app(ShopCatalog::class)->isVisible($authenticated),
             'guilds.index' => (bool) config('game-guilds.enabled'),
             'guilds.wars' => (bool) config('game-guilds.enabled') && (bool) config('game-guilds.wars_enabled'),
             'account.dashboard', 'account.support.index' => $authenticated,

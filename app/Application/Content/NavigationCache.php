@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Content;
 
+use App\Application\ItemShop\ShopCatalog;
 use App\Application\Localization\PublicLocaleRegistry;
 use App\Application\Theme\PublicThemePreview;
 use Closure;
@@ -49,8 +50,11 @@ final readonly class NavigationCache
                 foreach (['0:downloads-0', '0:downloads-1', '1:downloads-0', '1:downloads-1'] as $modules) {
                     $suffix = ":guilds-$flags:houses-$modules";
                     foreach ($visibilityVariants as $visibility) {
-                        $this->cache->forget($this->baseKey($locale, false, $visibility).$suffix);
-                        $this->cache->forget($this->baseKey($locale, true, $visibility).$suffix);
+                        foreach (['0', '1'] as $shop) {
+                            $key = "$visibility:shop-$shop";
+                            $this->cache->forget($this->baseKey($locale, false, $key).$suffix);
+                            $this->cache->forget($this->baseKey($locale, true, $key).$suffix);
+                        }
                     }
                 }
             }
@@ -70,7 +74,9 @@ final readonly class NavigationCache
 
         $modules = ":guilds-$guilds-$wars:houses-$houses:downloads-$downloads";
 
-        return $this->baseKey($locale, $authenticated, "gallery-$gallery:changelog-$changelog").$modules;
+        $shop = (int) app(ShopCatalog::class)->isVisible($authenticated);
+
+        return $this->baseKey($locale, $authenticated, "gallery-$gallery:changelog-$changelog:shop-$shop").$modules;
     }
 
     /** Module variants must all be invalidated when an administrator edits a shared menu. */

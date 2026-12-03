@@ -396,20 +396,18 @@ The optional listing fee charges a fixed gold amount or a rate per sqm on new pr
 listings. TFS reserves and captures the fee before publication. LAAC records the outcome and reconciles
 returns for unpublished listings. [Private house listing fee](houses.md#private-house-listing-fee)
 
+### 10.11 — Item Shop (implemented)
+
+The optional [Item Shop](item-shop.md) has a point ledger, an admin-managed catalog and source-confirmed
+fulfillment for game rewards. Item and bundle orders go to the recipient's town depot.
+
 ## Future Features — Commerce
 
-### Item Shop, Shop Points & Payments
+### 10.12 — Stripe Checkout for Shop Points (planned)
 
-- Make the shop optional. Operators can enable Premium Time offers, item offers, or both. Manage the catalog,
-  prices in shop points, point packs and availability in the admin panel.
-- Maintain a shop-point ledger per LAAC account for purchases, spending and adjustments, with player-visible
-  history. Keep shop points separate from the in-game gold balance.
-- Start with Stripe Checkout for buying point packs. Grant points once per confirmed payment using verified
-  webhooks and server-side reconciliation. Define refund and dispute handling before enabling live checkout.
+- Manage point packs and use Stripe Checkout. Grant points once per confirmed payment with verified webhooks
+  and server-side reconciliation. Define refund and dispute handling before enabling live checkout.
   See [Stripe Checkout fulfillment](https://docs.stripe.com/checkout/fulfillment?ui=full-page).
-- Start delivery with Premium Time for a linked game account, then add item delivery to a selected character
-  through a supported inbox or depot. Use source-confirmed operations and reconcile retries so a successful
-  payment or order delivers its points, premium time or items once. Gate offers by game-driver capability.
 
 ### Player Item Marketplace
 

@@ -27,6 +27,8 @@ return {
     allow_guild_rename = true,
     -- Native patch 003 and its SQL are required; capabilities are never advertised without both.
     allow_house_auctions = true,
+    -- Requires the native delivery patch and transactional engine storage.
+    allow_shop_delivery = true,
     -- Operator acknowledgement: disable competing buy/sell/leave and custom auction writers first (house guide).
     -- False still permits refunds, but never advertises reserve/purchase. Read mode requires no changes.
     house_market_exclusive = true,

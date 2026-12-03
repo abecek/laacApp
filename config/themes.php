@@ -10,6 +10,7 @@ return [
         'brand_name' => env('VITE_APP_NAME'),
         'header_title' => env('PORTAL_CONTENT_APPEARANCE_HEADER_TITLE'),
         'show_header_title' => env('PORTAL_CONTENT_APPEARANCE_SHOW_HEADER_TITLE', true),
+        'show_footer_version' => env('PORTAL_CONTENT_APPEARANCE_SHOW_FOOTER_VERSION', true),
         'banner' => env('PORTAL_CONTENT_APPEARANCE_MAIN_LOGO'),
         'page_background' => env('PORTAL_CONTENT_APPEARANCE_PAGE_BACKGROUND'),
     ],

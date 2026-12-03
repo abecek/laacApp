@@ -10,6 +10,7 @@ use App\Application\Content\MediaAssetUsageCatalog;
 use App\Application\Settings\SettingsEditor;
 use App\Domain\Auth\AdminRoleKey;
 use App\Filament\Pages\ApplicationSettings;
+use App\Infrastructure\Release\LaacVersion;
 use App\Models\AdminUser;
 use App\Models\Auth\AdminRole;
 use App\Models\Content\MediaAsset;
@@ -73,6 +74,34 @@ final class ThemeBrandingSettingsTest extends TestCase
             ->set('data.values.'.$field, false)
             ->call('save')->assertNotified('Settings saved');
         $this->get('/harbor/news')->assertNotFound();
+    }
+
+    public function test_appearance_can_hide_and_restore_the_version_in_both_public_footers(): void
+    {
+        $field = 'PORTAL_CONTENT_APPEARANCE_SHOW_FOOTER_VERSION';
+        config(['settings.deployment.'.$field => false]);
+        $version = app(LaacVersion::class)->current();
+        $footerVersion = '<p class="laac-footer-version">'.$version.'</p>';
+
+        Livewire::test(ApplicationSettings::class)
+            ->assertSee('Show version in public footer')
+            ->set('data.values.'.$field, false)
+            ->call('save')->assertNotified('Settings saved');
+
+        foreach (['main', 'harbor'] as $theme) {
+            config(['themes.public.active' => $theme]);
+            $this->get('/')->assertOk()->assertDontSee('laac-footer-version', false);
+        }
+        $this->get('/admin/dashboard')->assertOk()->assertSee($version);
+
+        Livewire::test(ApplicationSettings::class)
+            ->set('data.values.'.$field, true)
+            ->call('save')->assertNotified('Settings saved');
+
+        foreach (['main', 'harbor'] as $theme) {
+            config(['themes.public.active' => $theme]);
+            $this->get('/')->assertOk()->assertSee($footerVersion, false);
+        }
     }
 
     public function test_themes_share_one_saved_banner_and_return_to_their_defaults(): void

@@ -23,6 +23,11 @@ return [
             'Show the portal name in the header.',
             true, 'type' => 'boolean',
         ],
+        'PORTAL_CONTENT_APPEARANCE_SHOW_FOOTER_VERSION' => [
+            'themes.public.show_footer_version', 'Show version in public footer',
+            'Display the installed LAAC version in the footer of every public theme.',
+            true, 'type' => 'boolean',
+        ],
         'PORTAL_CONTENT_APPEARANCE_MAIN_LOGO' => [
             'themes.public.banner', 'Header banner',
             'Choose a wide image for all public themes. Clear the selection to use each theme’s default banner.',

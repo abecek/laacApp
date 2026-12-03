@@ -99,6 +99,7 @@ if ($contentPublicationConfig->enabled()) {
 }
 
 $schedule->command('downloads:purge-expired')->daily()->withoutOverlapping();
+$schedule->command('shop:process-orders')->cron((string) config('item-shop.schedule'))->withoutOverlapping(10);
 
 if ($sitemapConfig->enabled()) {
     $schedule->command('seo:sitemap:generate')

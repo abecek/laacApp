@@ -42,7 +42,8 @@ class GameBridgeAdminTest extends TestCase
         parent::setUp();
         $this->seed(AdminRoleSeeder::class);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
-        config()->set(['game-bridge.enabled' => false, 'database.connections.game' => ['driver' => 'invalid']]);
+        config()->set(['game-bridge.enabled' => false, 'item-shop.enabled' => false,
+            'database.connections.game' => ['driver' => 'invalid']]);
     }
 
     public function test_journal_is_permission_controlled_and_never_exposes_replay_or_destructive_actions(): void
@@ -68,7 +69,8 @@ class GameBridgeAdminTest extends TestCase
         $this->actingAs($this->superAdmin(), 'admin');
         config()->set('game-bridge.enabled', true);
         Livewire::test(SystemStatus::class)->assertSuccessful()->assertSee('Game bridge')->assertSee('Not probed')
-            ->assertSee('Check bridge status')->assertSee('Run round-trip test')->assertSee('Bridge: Enabled');
+            ->assertSee('Check bridge status')->assertSee('Run round-trip test')->assertSee('Bridge: Enabled')
+            ->assertDontSee('Test Item Shop connection');
         $this->assertDatabaseCount('game_bridge_operations', 0);
         $this->assertFalse(app(GameBridgeStatusSection::class)->probe()['ready']);
     }
@@ -130,7 +132,7 @@ class GameBridgeAdminTest extends TestCase
             'Infrastructure & security' => ['Application', 'Game database', 'Game driver',
                 'Admin two-factor authentication', 'Public-user two-factor authentication',
                 'Account recovery', 'Runtime'],
-            'Features' => ['Game accounts', 'Game bridge', 'Houses'],
+            'Features' => ['Game accounts', 'Game bridge', 'Houses', 'Item Shop'],
         ], $groups);
         $this->assertSame(1, $tabs->getActiveTab());
         $this->assertDatabaseCount('game_bridge_operations', 0);
@@ -155,6 +157,52 @@ class GameBridgeAdminTest extends TestCase
         $this->assertDatabaseCount('game_characters', 0);
         $page->call('refreshResult');
         $this->assertSame(1, $bridge->sends);
+    }
+
+    public function test_enabled_shop_shows_a_roundtrip_test_and_reports_tfs_delivery_types(): void
+    {
+        $bridge = $this->bridge();
+        $bridge->additionalOperations = ['delivery.parcel.v1', 'delivery.premium.v2'];
+        config()->set(['item-shop.enabled' => true, 'item-shop.town_id' => 3]);
+        $this->actingAs($this->superAdmin(), 'admin');
+        Livewire::withQueryParams(['status-tab' => 'features::tab'])->test(SystemStatus::class)
+            ->assertSee('Test Item Shop connection');
+        $this->assertSame(0, $bridge->sends);
+
+        $page = Livewire::test(GameBridgeTest::class, ['forItemShop' => true])->call('start')
+            ->assertSet('state', 'pending');
+        $command = GameBridgeOperation::query()->sole();
+        $this->assertSame('bridge.ping.v1', $command->operation);
+        $bridge->states[$command->id] = 'applied';
+        $page->call('refreshResult')->assertSet('state', 'success')
+            ->assertSee('Advertised Item Shop delivery types: Item, Bundle, Premium Time.');
+        $this->assertDatabaseCount('shop_orders', 0);
+        $this->assertDatabaseCount('shop_point_entries', 0);
+    }
+
+    public function test_shop_probe_distinguishes_a_working_bridge_from_missing_delivery_support(): void
+    {
+        $bridge = $this->bridge();
+        config()->set('item-shop.enabled', true);
+        $this->actingAs($this->superAdmin(), 'admin');
+        $page = Livewire::test(GameBridgeTest::class, ['forItemShop' => true])->call('start');
+        $bridge->states[GameBridgeOperation::query()->sole()->id] = 'applied';
+        $page->call('refreshResult')->assertSet('state', 'warning')
+            ->assertSee('no Item Shop delivery operations');
+
+        $bridge->additionalOperations = ['delivery.parcel.v1'];
+        config()->set('item-shop.town_id', null);
+        $page->call('refreshResult')->assertSet('state', 'warning')
+            ->assertSee('Set the delivery town ID');
+    }
+
+    public function test_shop_probe_cannot_start_after_the_shop_is_disabled(): void
+    {
+        $bridge = $this->bridge();
+        $this->actingAs($this->superAdmin(), 'admin');
+        Livewire::test(GameBridgeTest::class, ['forItemShop' => true])->call('start')->assertForbidden();
+        $this->assertSame(0, $bridge->sends);
+        $this->assertDatabaseCount('game_bridge_operations', 0);
     }
 
     public function test_disabled_or_stale_bridge_does_not_publish_diagnostic_commands(): void

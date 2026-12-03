@@ -21,6 +21,7 @@ use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\GameBan\GameAccountBanControl;
 use App\Models\GameBan\GameAccountBanOperation;
 use App\Models\GameDriver\GameCharacter;
+use App\Models\ItemShop\ShopOrder;
 use App\Models\Support\SupportTicket;
 use App\Models\Support\SupportTicketAttachment;
 use App\Models\Support\SupportTicketMessage;
@@ -270,6 +271,12 @@ class User extends Authenticatable
     public function agreementPreferences(): HasMany
     {
         return $this->hasMany(UserAgreementPreference::class);
+    }
+
+    /** @return HasMany<ShopOrder, $this> */
+    public function shopOrders(): HasMany
+    {
+        return $this->hasMany(ShopOrder::class);
     }
 
     /**

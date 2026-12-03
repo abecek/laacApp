@@ -75,6 +75,7 @@ use App\Http\Controllers\Public\GameHouse\PublicHouseController;
 use App\Http\Controllers\Public\Localization\PublicLocaleSwitchController;
 use App\Http\Controllers\Public\PublicDownloadsController;
 use App\Http\Controllers\Public\PublicGalleryController;
+use App\Http\Controllers\Public\PublicItemShopController;
 use App\Http\Controllers\Public\Server\PublicServerRulesController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportAttachmentPreviewController;
 use App\Http\Controllers\Public\Support\PublicGuestSupportShowController;
@@ -290,7 +291,17 @@ $registerPublicRoutes = static function (bool $preview = false): void {
     Route::post('/verify-email/{user}/{token}', PublicEmailVerificationConfirmController::class)
         ->name('verification.confirm');
 
+    Route::get('/shop', [PublicItemShopController::class, 'index'])
+        ->middleware('throttle:60,1')->name('shop.index');
+    if (! $preview) {
+        Route::get('/shop/images/{image}', [PublicItemShopController::class, 'image'])
+            ->where('image', '[0-9A-Za-z_-]+\.(?:png|webp|gif|jpe?g)')->name('shop.image');
+    }
+
     // Authenticated public account area.
+    Route::get('/account/purchases', [PublicItemShopController::class, 'history'])
+        ->middleware(['auth', EnsureRequiredAgreementsAccepted::class, EnsurePublicTwoFactorEnrolled::class])
+        ->name('account.purchases');
     Route::get('/account/two-factor', PublicTwoFactorSetupController::class)
         ->middleware(['auth', EnsureRequiredAgreementsAccepted::class])
         ->name('account.two-factor.setup');

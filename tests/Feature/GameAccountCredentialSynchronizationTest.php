@@ -33,6 +33,7 @@ use App\Models\Auth\UserPasswordChangeToken;
 use App\Models\GameAccount\GameAccountOperation;
 use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\User;
+use Closure;
 use Illuminate\Contracts\Encryption\Encrypter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -224,6 +225,31 @@ class GameAccountCredentialSynchronizationTest extends TestCase
         $this->assertSame('changed-in-game@example.com', $gameRecord->email);
     }
 
+    public function test_reconciliation_preserves_an_expiry_changed_during_the_source_lookup(): void
+    {
+        $user = $this->linkedUser('PremiumKnight', 'premium@example.com', '504');
+        $link = $user->gameAccountLinks()->sole();
+        $expiry = now()->addDays(3)->timestamp;
+        $this->driver->readAccount = function () use ($link, $expiry): GameAccountRecordData {
+            $link->update(['premium_ends_at' => $expiry]);
+
+            return new GameAccountRecordData('504', 'PremiumKnight', 'premium@example.com', 0);
+        };
+
+        $this->artisan('game:accounts:reconcile')->assertSuccessful();
+        $this->assertSame($expiry, $link->refresh()->premium_ends_at);
+
+        $this->driver->readAccount = null;
+        $this->driver->recordsById['504'] = new GameAccountRecordData(
+            '504',
+            'PremiumKnight',
+            'premium@example.com',
+            0,
+        );
+        $this->artisan('game:accounts:reconcile')->assertSuccessful();
+        $this->assertSame(0, $link->refresh()->premium_ends_at);
+    }
+
     private function linkedUser(string $nickname, string $email, string $externalAccountId): User
     {
         $user = User::factory()->create([
@@ -259,6 +285,9 @@ final class RecordingLinkedAccountDriver implements GameAccountEmailUpdaterInter
     public ?GameAccountEmailChangeRequest $emailRequest = null;
 
     public ?GameAccountPasswordChangeRequest $passwordRequest = null;
+
+    /** @var (Closure(): GameAccountRecordData)|null */
+    public ?Closure $readAccount = null;
 
     /** @var array<int|string, GameAccountRecordData> */
     public array $recordsById = [];
@@ -303,7 +332,7 @@ final class RecordingLinkedAccountDriver implements GameAccountEmailUpdaterInter
 
     public function findGameAccountByExternalId(string $externalAccountId): ?GameAccountRecordData
     {
-        return $this->recordsById[$externalAccountId] ?? null;
+        return $this->readAccount?->__invoke() ?? $this->recordsById[$externalAccountId] ?? null;
     }
 
     public function findGameAccountByNickname(string $nickname): ?GameAccountRecordData

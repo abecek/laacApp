@@ -28,6 +28,7 @@ use App\Domain\GameDriver\GameDriverFailureCategory;
 use App\Filament\Pages\Sections\CharacterCreationStatusSection;
 use App\Filament\Pages\Sections\GameBridgeStatusSection;
 use App\Filament\Pages\Sections\HouseStatusSection;
+use App\Filament\Pages\Sections\ItemShopStatusSection;
 use App\Filament\Support\TestPostfixEmailSendingAction;
 use App\Models\AdminUser;
 use App\Models\GameAccount\UserGameAccountLink;
@@ -150,15 +151,17 @@ class SystemStatus extends Page
                     Text::make($cacheStatus['label'])->badge()->color($cacheStatus['color']),
                 ]),
         ];
+        $canProbe = $this->currentAdminIsSuperAdmin();
         $features = [
             Section::make('Game accounts')->schema([
                 Text::make('Integration: '.$gameAccountStatus['label'])
                     ->badge()->color($gameAccountStatus['color']),
                 Text::make($gameAccountStatus['description']),
-                app(CharacterCreationStatusSection::class)->make($this, $this->currentAdminIsSuperAdmin()),
+                app(CharacterCreationStatusSection::class)->make($this, $canProbe),
             ]),
-            app(GameBridgeStatusSection::class)->make($this, $this->currentAdminIsSuperAdmin()),
+            app(GameBridgeStatusSection::class)->make($this, $canProbe),
             app(HouseStatusSection::class)->make(),
+            app(ItemShopStatusSection::class)->make($canProbe),
         ];
 
         return $schema->components([

@@ -1,4 +1,4 @@
-@inject('recruitmentLabels', 'App\Application\GameGuild\GuildRecruitmentLabels')
+@inject('recruitmentLabels', 'App\Application\GameGuild\ViewModels\GuildRecruitmentLabels')
 
 <section id="account-guilds" wire:poll.10s.visible class="laac-panel laac-panel--inset min-w-0 space-y-4">
     <h2 class="laac-section-label">{{ __('Guilds') }}</h2>

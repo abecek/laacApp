@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\GameGuilds;
 
-use App\Application\GameGuild\ManageGuildAvatar;
+use App\Application\GameGuild\Avatars\ManageGuildAvatar;
 use App\Models\AdminUser;
 use App\Models\GameGuild\GameGuild;
 use Filament\Actions\Action;

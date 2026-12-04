@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\GameHouse;
 
-use App\Application\GameCharacter\ListAdminGameCharacters;
+use App\Application\GameCharacter\Admin\ListAdminGameCharacters;
 use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;

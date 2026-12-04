@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Livewire\Public\GameGuild;
 
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Application\GameGuild\Access\VerifyGuildOfficer;
 use App\Application\GameGuild\GuildConfiguration;
 use App\Application\GameGuild\GuildQueries;
-use App\Application\GameGuild\ManageGuildSettings;
-use App\Application\GameGuild\RequestGuildRename;
-use App\Application\GameGuild\VerifyGuildOfficer;
+use App\Application\GameGuild\Naming\RequestGuildRename;
+use App\Application\GameGuild\Settings\ManageGuildSettings;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Models\GameBridge\GameBridgeOperation;

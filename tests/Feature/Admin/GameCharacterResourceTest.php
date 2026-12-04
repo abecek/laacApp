@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Admin;
 
-use App\Application\GameCharacter\ListAdminGameCharacters;
+use App\Application\GameCharacter\Admin\ListAdminGameCharacters;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Filament\Resources\GameCharacters\GameCharacterResource;
 use App\Filament\Resources\GameCharacters\Pages\ListGameCharacters;

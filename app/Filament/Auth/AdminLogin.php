@@ -247,7 +247,8 @@ class AdminLogin extends Login
 
             $this->userUndertakingMultiFactorAuthentication = null;
             $challenge = $this->getMultiFactorChallenge();
-            if ($provider = $challenge->getFirstEnabledProvider($user)) {
+            $provider = $challenge->getFirstEnabledProvider($user);
+            if ($provider !== null) {
                 $this->userUndertakingMultiFactorAuthentication = encrypt([
                     'identifier' => $user->getAuthIdentifier(),
                     'userKey' => Filament::getUserScopedAuthIdentifier($user),

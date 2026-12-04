@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Application\GameCharacter\Data\HighscoreCategoryData;
-use App\Application\GameCharacter\ListPublicCharacterHighscores;
+use App\Application\GameCharacter\Highscores\ListPublicCharacterHighscores;
 use App\Application\GameDriver\Contracts\GameCharacterBulkReaderInterface;
 use App\Application\GameDriver\Contracts\GameCharacterDeliveryReaderInterface;
 use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface;

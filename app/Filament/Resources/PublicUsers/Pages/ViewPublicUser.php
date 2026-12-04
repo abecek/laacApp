@@ -11,7 +11,7 @@ use App\Application\Admin\RecordAdminUserActivity;
 use App\Application\Admin\ResendPublicUserActivation;
 use App\Application\Auth\ManagePublicTwoFactorAuthentication;
 use App\Application\Auth\PublicTwoFactorConfiguration;
-use App\Application\GameCharacter\CharacterAccessHolds;
+use App\Application\GameCharacter\Moderation\CharacterAccessHolds;
 use App\Domain\Account\RecoveryKeyChangeStatus;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\AdminUserActivityType;

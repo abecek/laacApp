@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\PublicUsers;
 
 use App\Application\Admin\AdminPermissionChecker;
-use App\Application\GameCharacter\CharacterAccessHolds;
+use App\Application\GameCharacter\Moderation\CharacterAccessHolds;
 use App\Application\ItemShop\ShopPoints;
 use App\Application\ItemShop\ViewModels\ShopCurrencyLabel;
 use App\Domain\Account\RecoveryKeyChangeStatus;

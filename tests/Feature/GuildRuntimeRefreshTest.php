@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Application\GameDriver\GameDriverRegistry;
-use App\Application\GameGuild\TestGuildRuntimeRefresh;
+use App\Application\GameGuild\Admin\TestGuildRuntimeRefresh;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Filament\Resources\GameGuilds\Pages\ViewGameGuild;

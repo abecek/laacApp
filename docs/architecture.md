@@ -110,6 +110,16 @@ which defines the probe contract and exposes the result to the application.
 and reconciliation. Core owns contracts and orchestration; Composer driver packages own schema-specific hashes and SQL.
 See [Game account integration](game-account-integration.md).
 
+**GameCharacter** groups account actions under `Creation`, `Deletion`, `Naming` and `Images`.
+Public character lookup lives in `Profiles`, with separate readers for `Online`, `Highscores` and `Deaths`.
+The admin character list and operation history live in `Admin`. Kick, teleport and access holds
+live in `Moderation` so the admin panel and bridge workers use the same workflows.
+
+**GameGuild** separates `Recruitment` (applications, invitations and admission), `Membership` (changes to
+existing members) and `Lifecycle` (leadership succession and dissolution). War operations and queries
+live in `War`, while admin lists, recruitment rejection and forced rename live in `Admin`.
+Both contexts keep presentation labels in `ViewModels` and Filament components under `app/Filament`.
+
 ## Where Logic Actually Lives
 
 Most behavior lives in `app/Application`, which coordinates validation, persistence, side effects, and configuration.

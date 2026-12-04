@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Auth;
 
 use App\Application\GameBan\ReadAccountGameBan;
-use App\Application\GameCharacter\CharacterAccessHolds;
+use App\Application\GameCharacter\Moderation\CharacterAccessHolds;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Illuminate\Contracts\Session\Session;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Application\GameCharacter\ListPublicCharacterHighscores;
+use App\Application\GameCharacter\Highscores\ListPublicCharacterHighscores;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;

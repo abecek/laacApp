@@ -6,7 +6,7 @@
         @if ($targetId !== null)
             <form wire:submit="submit" novalidate class="space-y-5">
                 <h2 id="guild-member-change-title" class="laac-dialog-title">
-                    {{ app(\App\Application\GameGuild\GuildMemberMessages::class)
+                    {{ app(\App\Application\GameGuild\ViewModels\GuildMemberMessages::class)
                         ->label(\App\Domain\GameGuild\GuildMemberAction::from($action)) }}
                 </h2>
                 <p class="font-semibold wrap-anywhere text-laac-text">{{ $targetName }}</p>

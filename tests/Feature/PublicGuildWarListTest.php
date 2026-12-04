@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Application\GameGuild\ReadPublicGuildWarCards;
+use App\Application\GameGuild\War\ReadPublicGuildWarCards;
 use App\Livewire\Public\GameGuild\GuildWarList;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;

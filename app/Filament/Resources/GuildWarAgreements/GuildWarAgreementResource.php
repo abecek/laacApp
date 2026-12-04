@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Resources\GuildWarAgreements;
 
 use App\Application\Admin\AdminPermissionChecker;
+use App\Application\GameGuild\ViewModels\GuildWarLabels;
 use App\Application\GameGuild\War\AdminManageGuildWar;
-use App\Application\GameGuild\War\GuildWarLabels;
 use App\Application\GameGuild\War\ReadGuildWarAgreements;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\GameGuild\GuildActionRejectedException;

@@ -6,11 +6,11 @@ namespace App\Livewire\Public\GameCharacter;
 
 use App\Application\GameCharacter\Data\PublicGameWorldData;
 use App\Application\GameCharacter\Exceptions\CharacterSearchThrottledException;
-use App\Application\GameCharacter\PublicCharacterConfiguration;
-use App\Application\GameCharacter\PublicCharacterNameNormalizer;
-use App\Application\GameCharacter\PublicCharacterSearchRateLimiter;
+use App\Application\GameCharacter\Profiles\PublicCharacterConfiguration;
+use App\Application\GameCharacter\Profiles\PublicCharacterNameNormalizer;
+use App\Application\GameCharacter\Profiles\PublicCharacterSearchRateLimiter;
+use App\Application\GameCharacter\Profiles\SearchPublicCharacters;
 use App\Application\GameCharacter\PublicGameWorldRegistry;
-use App\Application\GameCharacter\SearchPublicCharacters;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;

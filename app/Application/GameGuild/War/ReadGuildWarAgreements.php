@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Application\GameGuild\War;
 
 use App\Application\GameGuild\GuildConfiguration;
-use App\Application\GameGuild\GuildWarQueries;
 use App\Domain\GameGuild\GuildWarScoring;
 use App\Models\GameGuild\GameGuildWar;
 use App\Models\GameGuild\GuildWarAgreement;

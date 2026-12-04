@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Application\GameGuild\GuildBurstLimiter;
+use App\Application\GameGuild\Access\GuildBurstLimiter;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\GameGuild\War;
 
-use App\Application\GameGuild\GuildActorAccess;
+use App\Application\GameGuild\Access\GuildActorAccess;
 use App\Application\GameGuild\GuildConfiguration;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\GameGuild\GameGuild;

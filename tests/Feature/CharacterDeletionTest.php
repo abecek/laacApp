@@ -6,13 +6,13 @@ namespace Tests\Feature;
 
 use App\Application\Auth\PublicTwoFactorAuthenticator;
 use App\Application\GameAccount\ReadGameAccountDashboard;
-use App\Application\GameCharacter\CancelCharacterDeletion;
-use App\Application\GameCharacter\ChangeCharacterPublicVisibility;
-use App\Application\GameCharacter\DeliverCharacterDeletionNotification;
+use App\Application\GameCharacter\Deletion\CancelCharacterDeletion;
+use App\Application\GameCharacter\Deletion\DeliverCharacterDeletionNotification;
+use App\Application\GameCharacter\Deletion\ProcessCharacterDeletion;
+use App\Application\GameCharacter\Deletion\RequestCharacterDeletion;
 use App\Application\GameCharacter\Notifications\CharacterDeletionNotification;
-use App\Application\GameCharacter\ProcessCharacterDeletion;
+use App\Application\GameCharacter\Profiles\ChangeCharacterPublicVisibility;
 use App\Application\GameCharacter\PublicCharacterEligibility;
-use App\Application\GameCharacter\RequestCharacterDeletion;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameCharacter\CharacterDeletionAction;

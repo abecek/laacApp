@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Application\GameCharacter\ListPublicCharacterHighscores;
+use App\Application\GameCharacter\Highscores\ListPublicCharacterHighscores;
 use App\Application\GameCharacter\ListPublicVocationGroups;
 use App\Livewire\Public\GameCharacter\CharacterHighscores;
 use App\Models\GameDriver\GameCharacter;

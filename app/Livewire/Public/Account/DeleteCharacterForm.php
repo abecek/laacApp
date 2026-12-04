@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Livewire\Public\Account;
 
-use App\Application\GameCharacter\CharacterDeletionAccess;
-use App\Application\GameCharacter\CharacterDeletionConfiguration;
-use App\Application\GameCharacter\RequestCharacterDeletion;
+use App\Application\GameCharacter\Deletion\CharacterDeletionAccess;
+use App\Application\GameCharacter\Deletion\CharacterDeletionConfiguration;
+use App\Application\GameCharacter\Deletion\RequestCharacterDeletion;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;

@@ -7,7 +7,7 @@ namespace App\Http\Controllers\Public\Auth;
 use App\Application\Account\ReportEmailChangeNotRequested;
 use App\Application\Auth\CancelPublicUserEmailChange;
 use App\Application\Auth\Exceptions\EmailChangeTokenInvalidException;
-use App\Application\GameCharacter\ApplySecurityReportHold;
+use App\Application\GameCharacter\Moderation\ApplySecurityReportHold;
 use App\Application\Support\SupportGuestThreadAccessManager;
 use App\Application\Theme\ResolveThemeView;
 use App\Domain\Account\EmailChangeRequestStatus;

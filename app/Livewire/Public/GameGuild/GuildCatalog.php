@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Livewire\Public\GameGuild;
 
+use App\Application\GameGuild\Access\GuildReadRateLimiter;
 use App\Application\GameGuild\GuildConfiguration;
 use App\Application\GameGuild\GuildQueries;
-use App\Application\GameGuild\GuildReadRateLimiter;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Url;
 use Livewire\Component;

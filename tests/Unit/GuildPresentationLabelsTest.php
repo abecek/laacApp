@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Application\GameGuild\GuildRecruitmentLabels;
-use App\Application\GameGuild\GuildSettingsLabels;
-use App\Application\GameGuild\War\GuildWarLabels;
+use App\Application\GameGuild\ViewModels\GuildRecruitmentLabels;
+use App\Application\GameGuild\ViewModels\GuildSettingsLabels;
+use App\Application\GameGuild\ViewModels\GuildWarLabels;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;

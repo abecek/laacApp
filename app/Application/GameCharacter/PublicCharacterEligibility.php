@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\GameCharacter;
 
 use App\Application\GameCharacter\Data\PublicGameWorldData;
+use App\Application\GameCharacter\Deletion\CharacterDeletionGuard;
 use App\Models\GameDriver\GameCharacter;
 use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;

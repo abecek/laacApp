@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Application\GameCharacter\ManageCharacterImages;
+use App\Application\GameCharacter\Images\ManageCharacterImages;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\Auth\PublicUserStatus;
 use App\Filament\Resources\PublicUsers\Pages\ViewPublicUser;

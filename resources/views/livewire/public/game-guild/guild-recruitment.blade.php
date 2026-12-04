@@ -1,4 +1,4 @@
-@inject('recruitmentLabels', 'App\Application\GameGuild\GuildRecruitmentLabels')
+@inject('recruitmentLabels', 'App\Application\GameGuild\ViewModels\GuildRecruitmentLabels')
 
 <div wire:poll.10s.visible
     class="min-w-0 space-y-6" x-data="{ cancellationTrigger: null }">

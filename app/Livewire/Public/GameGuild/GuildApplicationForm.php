@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Livewire\Public\GameGuild;
 
-use App\Application\GameGuild\GuildApplicationCharacters;
 use App\Application\GameGuild\GuildConfiguration;
 use App\Application\GameGuild\GuildQueries;
-use App\Application\GameGuild\ManageGuildRecruitment;
+use App\Application\GameGuild\Recruitment\GuildApplicationCharacters;
+use App\Application\GameGuild\Recruitment\ManageGuildRecruitment;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;

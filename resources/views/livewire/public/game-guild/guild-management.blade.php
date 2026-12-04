@@ -1,4 +1,4 @@
-@inject('settingsLabels', 'App\Application\GameGuild\GuildSettingsLabels')
+@inject('settingsLabels', 'App\Application\GameGuild\ViewModels\GuildSettingsLabels')
 
 <div class="min-w-0 space-y-6">
     <h2 class="text-xl font-semibold wrap-anywhere text-laac-accent-heading">{{ $guild->name }}</h2>

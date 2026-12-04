@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Public\Auth;
 
 use App\Application\Auth\CancelPublicTwoFactorReset;
-use App\Application\GameCharacter\ApplySecurityReportHold;
+use App\Application\GameCharacter\Moderation\ApplySecurityReportHold;
 use App\Application\Theme\ResolveThemeView;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
 use App\Models\Auth\UserTwoFactorResetRequest;

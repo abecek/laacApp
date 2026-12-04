@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Livewire\Public\Account;
 
-use App\Application\GameCharacter\CharacterCreationAccess;
-use App\Application\GameCharacter\CharacterNameConfiguration;
-use App\Application\GameCharacter\CreateAccountCharacter;
+use App\Application\GameCharacter\Creation\CharacterCreationAccess;
+use App\Application\GameCharacter\Creation\CreateAccountCharacter;
+use App\Application\GameCharacter\Naming\CharacterNameConfiguration;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;

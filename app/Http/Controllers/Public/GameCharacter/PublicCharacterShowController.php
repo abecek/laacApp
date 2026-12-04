@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Public\GameCharacter;
 
-use App\Application\GameCharacter\PublicCharacterConfiguration;
-use App\Application\GameCharacter\PublicCharacterPresentation;
-use App\Application\GameCharacter\ShowPublicCharacter;
+use App\Application\GameCharacter\Profiles\PublicCharacterConfiguration;
+use App\Application\GameCharacter\Profiles\ShowPublicCharacter;
+use App\Application\GameCharacter\ViewModels\PublicCharacterPresentation;
 use App\Application\GameHouse\ReadHouseOwnership;
 use App\Application\Localization\PublicLocalizationViewData;
 use App\Application\Theme\ResolveThemeView;

@@ -9,7 +9,7 @@ use App\Application\Auth\Exceptions\PasswordTokenExpiredException;
 use App\Application\Auth\Exceptions\PasswordTokenInvalidException;
 use App\Application\Auth\Notifications\PublicPasswordResetCompletedNotification;
 use App\Application\GameAccount\SynchronizeLinkedGameAccountCredentials;
-use App\Application\GameCharacter\CharacterAccessHolds;
+use App\Application\GameCharacter\Moderation\CharacterAccessHolds;
 use App\Models\Auth\UserPasswordChangeToken;
 use App\Models\Auth\UserPasswordResetToken;
 use App\Models\User;

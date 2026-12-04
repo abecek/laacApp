@@ -10,7 +10,7 @@
                 href="{{ public_route('guilds.show', ['guildId' => $request->supersedingGuild->id]) }}"
             >{{ $request->superseded_guild_name }}</a>{{ $messageParts[1] ?? '' }}
         @else
-            {{ app(\App\Application\GameGuild\GuildRecruitmentClosureMessages::class)->forRequest($request) }}
+            {{ app(\App\Application\GameGuild\ViewModels\GuildRecruitmentClosureMessages::class)->forRequest($request) }}
         @endif
     </p>
 @endif

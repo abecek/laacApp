@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Application\GameCharacter\PublicOnlineHistory;
-use App\Application\GameCharacter\ReadPublicOnlineSnapshot;
+use App\Application\GameCharacter\Online\PublicOnlineHistory;
+use App\Application\GameCharacter\Online\ReadPublicOnlineSnapshot;
 use App\Livewire\Public\GameCharacter\CharacterOnline;
 use App\Models\GameDriver\GameCharacter;
 use Database\Seeders\SeoPageSeeder;

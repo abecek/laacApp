@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
-use App\Application\GameGuild\GuildAvatarResponses;
+use App\Application\GameGuild\Avatars\GuildAvatarResponses;
 use Symfony\Component\HttpFoundation\Response;
 
 final class AdminGuildAvatarController

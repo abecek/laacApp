@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Public\GameCharacter;
 
-use App\Application\GameCharacter\ReadPublicCharacterDeaths;
+use App\Application\GameCharacter\Deaths\ReadPublicCharacterDeaths;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 use Livewire\WithPagination;

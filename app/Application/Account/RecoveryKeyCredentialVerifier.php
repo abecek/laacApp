@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Account;
 
-use App\Application\GameCharacter\CharacterAccessHolds;
+use App\Application\GameCharacter\Moderation\CharacterAccessHolds;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\User;

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Livewire\Public\Account;
 
-use App\Application\GameCharacter\CharacterImageAccess;
-use App\Application\GameCharacter\CharacterImageConfiguration;
-use App\Application\GameCharacter\ManageCharacterImages;
-use App\Application\GameCharacter\ReadCharacterImages;
+use App\Application\GameCharacter\Images\CharacterImageAccess;
+use App\Application\GameCharacter\Images\CharacterImageConfiguration;
+use App\Application\GameCharacter\Images\ManageCharacterImages;
+use App\Application\GameCharacter\Images\ReadCharacterImages;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;

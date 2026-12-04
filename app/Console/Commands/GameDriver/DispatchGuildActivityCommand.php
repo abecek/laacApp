@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands\GameDriver;
 
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
-use App\Application\GameGuild\PublishGuildActivity;
+use App\Application\GameGuild\Activity\PublishGuildActivity;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Models\GameGuild\GuildActivity;
 use Illuminate\Console\Command;

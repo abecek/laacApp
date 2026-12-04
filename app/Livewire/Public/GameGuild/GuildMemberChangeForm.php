@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Livewire\Public\GameGuild;
 
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
-use App\Application\GameGuild\AuthorizeGuildMemberChange;
 use App\Application\GameGuild\GuildQueries;
-use App\Application\GameGuild\RequestGuildMemberChange;
+use App\Application\GameGuild\Membership\AuthorizeGuildMemberChange;
+use App\Application\GameGuild\Membership\RequestGuildMemberChange;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Domain\GameGuild\GuildMemberAction;

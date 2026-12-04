@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\GameCharacterOperations;
 
 use App\Application\Admin\AdminPermissionChecker;
-use App\Application\GameCharacter\ListCharacterOperations;
+use App\Application\GameCharacter\Admin\ListCharacterOperations;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Filament\Resources\GameCharacterOperations\Pages\ListGameCharacterOperations;
 use App\Filament\Tables\Columns\CopyableIdentifierColumn;

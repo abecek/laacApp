@@ -10,7 +10,7 @@ use App\Application\Auth\Notifications\PublicEmailChangeConfirmationNotification
 use App\Application\Auth\Notifications\PublicEmailChangedNewNotification;
 use App\Application\Auth\Notifications\PublicEmailChangedOldNotification;
 use App\Application\Auth\Notifications\PublicEmailChangeSecurityNotification;
-use App\Application\GameCharacter\CharacterAccessHolds;
+use App\Application\GameCharacter\Moderation\CharacterAccessHolds;
 use App\Domain\Account\EmailChangeMethod;
 use App\Domain\Account\EmailChangeRequestStatus;
 use App\Domain\Account\RecoveryKeyChangeStatus;

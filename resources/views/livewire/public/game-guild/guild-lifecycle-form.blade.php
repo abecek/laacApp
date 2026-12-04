@@ -14,12 +14,12 @@
                 @endif
             @endif
             @if ($pending->result_code)
-                <p>{{ app(\App\Application\GameGuild\GuildLifecycleMessages::class)->result($pending->result_code) }}</p>
+                <p>{{ app(\App\Application\GameGuild\ViewModels\GuildLifecycleMessages::class)->result($pending->result_code) }}</p>
             @endif
         </div>
     @elseif ($latest && $latest->result_code)
         <p class="text-sm text-laac-accent-text">
-            {{ app(\App\Application\GameGuild\GuildLifecycleMessages::class)->result($latest->result_code) }}
+            {{ app(\App\Application\GameGuild\ViewModels\GuildLifecycleMessages::class)->result($latest->result_code) }}
         </p>
     @endif
     @if ($leader && !$pending && config('game-guilds.lifecycle_enabled'))

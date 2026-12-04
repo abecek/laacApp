@@ -7,7 +7,7 @@ namespace Tests\Feature;
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
 use App\Application\GameGuild\GuildQueries;
-use App\Application\GameGuild\GuildWarQueries;
+use App\Application\GameGuild\War\GuildWarQueries;
 use App\Models\GameGuild\GameGuild;
 use App\Models\GameGuild\GameGuildWar;
 use Illuminate\Foundation\Testing\RefreshDatabase;

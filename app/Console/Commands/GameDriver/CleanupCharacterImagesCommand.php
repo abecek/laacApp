@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands\GameDriver;
 
-use App\Application\GameCharacter\CleanupCharacterImages;
+use App\Application\GameCharacter\Images\CleanupCharacterImages;
 use Illuminate\Console\Command;
 use Illuminate\Database\QueryException;
 use League\Flysystem\FilesystemException;

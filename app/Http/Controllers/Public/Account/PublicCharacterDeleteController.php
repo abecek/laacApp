@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Public\Account;
 
-use App\Application\GameCharacter\CharacterDeletionAccess;
+use App\Application\GameCharacter\Deletion\CharacterDeletionAccess;
 use App\Application\Theme\ResolveThemeView;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
 use App\Models\User;

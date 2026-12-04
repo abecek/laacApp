@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Public\GameHouse;
 
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
-use App\Application\GameGuild\GuildActorAccess;
+use App\Application\GameGuild\Access\GuildActorAccess;
 use App\Application\GameHouse\HouseConfiguration;
 use App\Application\GameHouse\ReadHouseOwnership;
 use App\Application\GameHouse\Rent\AdvanceHouseRent;

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Resources\GameCharacters\Tables;
 
 use App\Application\Admin\AdminPermissionChecker;
-use App\Application\GameCharacter\CancelCharacterDeletion;
-use App\Application\GameCharacter\ChangeCharacterPublicVisibility;
+use App\Application\GameCharacter\Deletion\CancelCharacterDeletion;
+use App\Application\GameCharacter\Profiles\ChangeCharacterPublicVisibility;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Filament\Resources\PublicUsers\PublicUserResource;
 use App\Models\AdminUser;

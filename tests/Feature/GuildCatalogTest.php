@@ -6,13 +6,13 @@ namespace Tests\Feature;
 
 use App\Application\GameAccount\ReadGameAccountDashboard;
 use App\Application\GameDriver\GameDriverRegistry;
+use App\Application\GameGuild\Admin\ListAdminGuildMembers;
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
-use App\Application\GameGuild\GuildDescriptionValidator;
 use App\Application\GameGuild\GuildQueries;
-use App\Application\GameGuild\ListAdminGuildMembers;
-use App\Application\GameGuild\ManageGuildRecruitment;
-use App\Application\GameGuild\ManageGuildSettings;
-use App\Application\GameGuild\ReadRecruitmentCharacters;
+use App\Application\GameGuild\Recruitment\ManageGuildRecruitment;
+use App\Application\GameGuild\Recruitment\ReadRecruitmentCharacters;
+use App\Application\GameGuild\Settings\GuildDescriptionValidator;
+use App\Application\GameGuild\Settings\ManageGuildSettings;
 use App\Domain\Auth\AdminRoleKey;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Filament\Resources\AdminUsers\AdminUserResource;

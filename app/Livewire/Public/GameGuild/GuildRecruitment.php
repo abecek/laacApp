@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Livewire\Public\GameGuild;
 
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Application\GameGuild\Access\VerifyGuildOfficer;
 use App\Application\GameGuild\GuildQueries;
-use App\Application\GameGuild\GuildRecruitmentActors;
-use App\Application\GameGuild\ListGuildRecruitmentRequests;
-use App\Application\GameGuild\ManageGuildRecruitment;
-use App\Application\GameGuild\ReadRecruitmentCharacters;
-use App\Application\GameGuild\VerifyGuildOfficer;
+use App\Application\GameGuild\Recruitment\GuildRecruitmentActors;
+use App\Application\GameGuild\Recruitment\ListGuildRecruitmentRequests;
+use App\Application\GameGuild\Recruitment\ManageGuildRecruitment;
+use App\Application\GameGuild\Recruitment\ReadRecruitmentCharacters;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Domain\GameGuild\GuildRecruitmentAction;
 use App\Models\GameGuild\GuildRecruitmentRequest;

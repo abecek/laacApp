@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Application\GameGuild\War;
 
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
-use App\Application\GameGuild\GuildActionLimiter;
+use App\Application\GameGuild\Access\GuildActionLimiter;
 use App\Application\GameGuild\GuildConfiguration;
-use App\Application\GameGuild\GuildLifecycleGuard;
+use App\Application\GameGuild\Lifecycle\GuildLifecycleGuard;
 use App\Application\GameGuild\War\Contracts\GuildWarStakeHandlerInterface;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Models\GameGuild\GameGuild;

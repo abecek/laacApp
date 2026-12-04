@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Application\GameCharacter\ReadPublicCharacterDeaths;
+use App\Application\GameCharacter\Deaths\ReadPublicCharacterDeaths;
 use App\Application\GameDriver\GameSyncLock;
 use App\Domain\GameDriver\GameSyncDataset;
 use App\Livewire\Public\GameCharacter\CharacterDeaths;

@@ -6,8 +6,8 @@ namespace App\Application\GameHouse\Auctions;
 
 use App\Application\GameBridge\GameBridgeConnection;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
-use App\Application\GameGuild\InspectGuildLifecycle;
-use App\Application\GameGuild\RecordGuildActivity;
+use App\Application\GameGuild\Activity\RecordGuildActivity;
+use App\Application\GameGuild\Lifecycle\InspectGuildLifecycle;
 use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Domain\GameHouse\HouseAuctionException;

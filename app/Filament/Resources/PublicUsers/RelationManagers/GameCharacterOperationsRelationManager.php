@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\PublicUsers\RelationManagers;
 
-use App\Application\GameCharacter\ListCharacterOperations;
+use App\Application\GameCharacter\Admin\ListCharacterOperations;
 use App\Filament\Resources\GameCharacterOperations\GameCharacterOperationResource;
 use App\Filament\Resources\PublicUsers\Pages\ViewPublicUser;
 use App\Models\User;

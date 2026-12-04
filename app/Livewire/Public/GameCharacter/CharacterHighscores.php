@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Livewire\Public\GameCharacter;
 
-use App\Application\GameCharacter\ListPublicCharacterHighscores;
+use App\Application\GameCharacter\Highscores\ListPublicCharacterHighscores;
+use App\Application\GameCharacter\Highscores\PublicHighscoreConfiguration;
 use App\Application\GameCharacter\ListPublicVocationGroups;
-use App\Application\GameCharacter\PublicCharacterConfiguration;
+use App\Application\GameCharacter\Profiles\PublicCharacterConfiguration;
 use App\Application\GameCharacter\PublicGameWorldRegistry;
-use App\Application\GameCharacter\PublicHighscoreConfiguration;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;

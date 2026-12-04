@@ -60,7 +60,7 @@
                                                     guildId: {{ $guild->id }}, targetId: {{ $member->id }},
                                                     action: '{{ $action }}'
                                                 })">
-                                                {{ app(\App\Application\GameGuild\GuildMemberMessages::class)
+                                                {{ app(\App\Application\GameGuild\ViewModels\GuildMemberMessages::class)
                                                     ->label(\App\Domain\GameGuild\GuildMemberAction::from($action)) }}
                                             </button></li>
                                         @endforeach

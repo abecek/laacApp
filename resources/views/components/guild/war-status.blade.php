@@ -1,4 +1,4 @@
-@inject('warLabels', 'App\Application\GameGuild\War\GuildWarLabels')
+@inject('warLabels', 'App\Application\GameGuild\ViewModels\GuildWarLabels')
 
 @props(['agreement', 'tooltipId'])
 

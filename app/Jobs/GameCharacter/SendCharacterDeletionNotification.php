@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs\GameCharacter;
 
-use App\Application\GameCharacter\DeliverCharacterDeletionNotification;
+use App\Application\GameCharacter\Deletion\DeliverCharacterDeletionNotification;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;

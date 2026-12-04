@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\GameGuilds\RelationManagers;
 
-use App\Application\GameGuild\ListAdminGuildMembers;
+use App\Application\GameGuild\Admin\ListAdminGuildMembers;
 use App\Filament\Resources\PublicUsers\PublicUserResource;
 use App\Models\GameGuild\GameGuildMembership;
 use Filament\Resources\RelationManagers\RelationManager;

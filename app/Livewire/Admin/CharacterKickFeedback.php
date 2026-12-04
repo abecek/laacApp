@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Admin;
 
-use App\Application\GameCharacter\ReadAdminCharacterKickResult;
+use App\Application\GameCharacter\Admin\ReadAdminCharacterKickResult;
 use Filament\Notifications\Notification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;

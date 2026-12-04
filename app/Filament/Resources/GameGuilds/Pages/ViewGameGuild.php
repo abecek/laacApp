@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Resources\GameGuilds\Pages;
 
 use App\Application\Admin\AdminPermissionChecker;
-use App\Application\GameGuild\RequestGuildRename;
-use App\Application\GameGuild\RequireGuildRename;
+use App\Application\GameGuild\Admin\RequireGuildRename;
+use App\Application\GameGuild\Naming\RequestGuildRename;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Filament\Resources\GameGuilds\GameGuildResource;

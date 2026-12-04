@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Livewire\Public\GameGuild;
 
+use App\Application\GameGuild\Access\GuildReadRateLimiter;
 use App\Application\GameGuild\GuildConfiguration;
 use App\Application\GameGuild\GuildQueries;
-use App\Application\GameGuild\GuildReadRateLimiter;
-use App\Application\GameGuild\GuildWarQueries;
-use App\Application\GameGuild\ReadPublicGuildWarCards;
+use App\Application\GameGuild\War\GuildWarQueries;
+use App\Application\GameGuild\War\ReadPublicGuildWarCards;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;

@@ -6,9 +6,9 @@ namespace App\Application\GameAccount;
 
 use App\Application\GameAccount\Data\GameAccountDashboardData;
 use App\Application\GameAccount\Data\OwnedGameCharacterData;
-use App\Application\GameCharacter\CharacterDeletionGuard;
+use App\Application\GameCharacter\Deletion\CharacterDeletionGuard;
+use App\Application\GameCharacter\Profiles\PublicCharacterNameNormalizer;
 use App\Application\GameCharacter\PublicCharacterEligibility;
-use App\Application\GameCharacter\PublicCharacterNameNormalizer;
 use App\Application\GameCharacter\PublicGameWorldRegistry;
 use App\Application\GameDriver\GameDriverConfiguration;
 use App\Application\GameGuild\ReadCharacterGuild;

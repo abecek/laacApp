@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages\Sections;
 
-use App\Application\GameCharacter\ReadCharacterCreationConfiguration;
+use App\Application\GameCharacter\Creation\ReadCharacterCreationConfiguration;
 use App\Filament\Pages\SystemStatus;
 use Filament\Actions\Action;
 use Filament\Schemas\Components\Section;

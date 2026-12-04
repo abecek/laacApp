@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Admin;
 
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
-use App\Application\GameGuild\TestGuildRuntimeRefresh;
+use App\Application\GameGuild\Admin\TestGuildRuntimeRefresh;
 use App\Domain\GameBridge\GameBridgeException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Public\GameCharacter;
 
-use App\Application\GameCharacter\CharacterImageResponses;
+use App\Application\GameCharacter\Images\CharacterImageResponses;
 use App\Models\GameDriver\CharacterProfileImage;
 use Illuminate\Database\QueryException;
 use League\Flysystem\FilesystemException;

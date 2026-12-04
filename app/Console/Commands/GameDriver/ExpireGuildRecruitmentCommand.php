@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands\GameDriver;
 
-use App\Application\GameGuild\ExpireGuildRecruitment;
+use App\Application\GameGuild\Recruitment\ExpireGuildRecruitment;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\JsonEncodingException;
 use Illuminate\Database\QueryException;

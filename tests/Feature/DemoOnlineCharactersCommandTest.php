@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Application\GameCharacter\Data\HighscoreCategoryData;
-use App\Application\GameCharacter\ListPublicCharacterHighscores;
+use App\Application\GameCharacter\Highscores\ListPublicCharacterHighscores;
 use App\Application\GameCharacter\ListPublicVocationGroups;
-use App\Application\GameCharacter\ReadPublicOnlineSnapshot;
+use App\Application\GameCharacter\Online\ReadPublicOnlineSnapshot;
 use App\Application\GameDriver\GameSyncLock;
 use App\Domain\GameDriver\GameSyncDataset;
 use App\Livewire\Public\GameCharacter\CharacterOnline;

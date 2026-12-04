@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs\GameGuild;
 
-use App\Application\GameGuild\DeliverGuildInvitationMail;
+use App\Application\GameGuild\Recruitment\DeliverGuildInvitationMail;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\QueryException;

@@ -1,4 +1,4 @@
-@inject('settingsLabels', 'App\Application\GameGuild\GuildSettingsLabels')
+@inject('settingsLabels', 'App\Application\GameGuild\ViewModels\GuildSettingsLabels')
 
 @props(['mode', 'tooltipId'])
 

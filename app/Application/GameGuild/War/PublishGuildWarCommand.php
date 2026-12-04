@@ -8,7 +8,7 @@ use App\Application\GameBridge\GameBridgeConnection;
 use App\Application\GameBridge\ReconcileGameBridgeOperation;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameGuild\GuildConfiguration;
-use App\Application\GameGuild\GuildLifecycleGuard;
+use App\Application\GameGuild\Lifecycle\GuildLifecycleGuard;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Models\GameBridge\GameBridgeOperation;

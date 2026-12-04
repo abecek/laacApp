@@ -6,8 +6,8 @@ namespace App\Livewire\Public\GameGuild;
 
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameGuild\GuildQueries;
-use App\Application\GameGuild\GuildRecruitmentActors;
-use App\Application\GameGuild\RequestGuildAdmission;
+use App\Application\GameGuild\Recruitment\GuildRecruitmentActors;
+use App\Application\GameGuild\Recruitment\RequestGuildAdmission;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Domain\GameGuild\GuildRecruitmentAction;

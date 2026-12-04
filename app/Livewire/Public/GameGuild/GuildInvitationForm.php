@@ -6,8 +6,8 @@ namespace App\Livewire\Public\GameGuild;
 
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameGuild\GuildQueries;
-use App\Application\GameGuild\ManageGuildRecruitment;
-use App\Application\GameGuild\ReadGuildInvitationOptions;
+use App\Application\GameGuild\Recruitment\ManageGuildRecruitment;
+use App\Application\GameGuild\Recruitment\ReadGuildInvitationOptions;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;

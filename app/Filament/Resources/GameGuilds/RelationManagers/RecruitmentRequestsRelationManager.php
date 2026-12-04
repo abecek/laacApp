@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Filament\Resources\GameGuilds\RelationManagers;
 
 use App\Application\Admin\AdminPermissionChecker;
-use App\Application\GameGuild\GuildRecruitmentClosureMessages;
-use App\Application\GameGuild\GuildRecruitmentLabels;
-use App\Application\GameGuild\ListGuildRecruitmentRequests;
-use App\Application\GameGuild\RejectGuildRecruitmentAsAdmin;
+use App\Application\GameGuild\Admin\RejectGuildRecruitmentAsAdmin;
+use App\Application\GameGuild\Recruitment\ListGuildRecruitmentRequests;
+use App\Application\GameGuild\ViewModels\GuildRecruitmentClosureMessages;
+use App\Application\GameGuild\ViewModels\GuildRecruitmentLabels;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Filament\Tables\Columns\ReasonColumn;
 use App\Models\AdminUser;

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Public\Account;
 
-use App\Application\GameCharacter\CharacterAccessHolds;
-use App\Application\GameCharacter\CharacterNameConfiguration;
+use App\Application\GameCharacter\Moderation\CharacterAccessHolds;
+use App\Application\GameCharacter\Naming\CharacterNameConfiguration;
 use App\Application\Theme\ResolveThemeView;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;

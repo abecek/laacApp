@@ -7,7 +7,7 @@ namespace Tests\Feature;
 use App\Application\GameBan\ManageGameAccountBan;
 use App\Application\GameBan\SynchronizeGameAccountBans;
 use App\Application\GameBridge\ReconcileGameBridgeOperation;
-use App\Application\GameCharacter\RequestGameCharacterKick;
+use App\Application\GameCharacter\Moderation\RequestGameCharacterKick;
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameBan\GameBanAction;

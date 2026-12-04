@@ -13,7 +13,7 @@ use App\Application\Auth\Exceptions\PublicLoginPendingVerificationException;
 use App\Application\Auth\Exceptions\PublicLoginSuspendedException;
 use App\Application\Consent\RequiredAgreementResolver;
 use App\Application\GameBan\ReadAccountGameBan;
-use App\Application\GameCharacter\CharacterAccessHolds;
+use App\Application\GameCharacter\Moderation\CharacterAccessHolds;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Illuminate\Contracts\Hashing\Hasher;

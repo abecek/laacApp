@@ -81,10 +81,10 @@ Item Shop delivery commands above.
   Its `receive()` method checks for a source result and sends an absent, still-valid command through the transport.
   [`DatabaseBridgeTransport::send()`](../packages/laac/tfs-game-driver/src/Bridge/DatabaseBridgeTransport.php)
   performs the actual insert into `laac_bridge_commands`; `result()` reads the source acknowledgement.
-- **Guild activity notices:** [`PublishGuildActivity::publish()`](../app/Application/GameGuild/PublishGuildActivity.php)
+- **Guild activity notices:** [`PublishGuildActivity::publish()`](../app/Application/GameGuild/Activity/PublishGuildActivity.php)
   creates/reuses the immutable command from the local activity outbox, then invokes the reconciler above.
   Business actions have their own intent creators, for example
-  [`RequestGuildMemberChange::request()`](../app/Application/GameGuild/RequestGuildMemberChange.php) for rank changes.
+  [`RequestGuildMemberChange::request()`](../app/Application/GameGuild/Membership/RequestGuildMemberChange.php) for rank changes.
 - **TFS entry point:** The [GlobalEvent](#tfs-globalevent) calls `onThink()`, which delegates to
   [`bootstrap.lua`](../integrations/tfs/nekiro-1.5-8.6/lua/bootstrap.lua)'s `runtime.run()`.
 - **TFS queue reader and dispatcher:** [`bridge.lua`](../integrations/tfs/lua/bridge.lua), through
@@ -112,16 +112,16 @@ LAAC reads a durable acknowledgement, not the TFS console log. Source handlers r
    to select the application handler registered for that operation. That handler validates the result and completes
    the local business record; `finalized_at` marks finished local processing, not merely successful queue insertion.
 
-For activity announcements, [`FinalizeGuildActivity::consume()`](../app/Application/GameGuild/FinalizeGuildActivity.php)
+For activity announcements, [`FinalizeGuildActivity::consume()`](../app/Application/GameGuild/Activity/FinalizeGuildActivity.php)
 accepts `applied / attempted` or the supported explicit rejection codes and closes the corresponding activity outbox
 entry. **`attempted` is not a delivery/read receipt from the game client.** Lua claims the notice before delivery to
 avoid duplicate announcements on retries; no online recipients, a send failure or a crash after the claim can mean
 the message was not seen. LAAC does not falsely promote this acknowledgement to guaranteed player receipt.
 
 Business mutations have stronger action-specific confirmation: for example,
-[`FinalizeGuildMemberChange::consume()`](../app/Application/GameGuild/FinalizeGuildMemberChange.php) handles a rank
+[`FinalizeGuildMemberChange::consume()`](../app/Application/GameGuild/Membership/FinalizeGuildMemberChange.php) handles a rank
 change/removal result and verifies the refreshed local projection before releasing its reservation. Admission uses
-[`FinalizeGuildAdmission::consume()`](../app/Application/GameGuild/FinalizeGuildAdmission.php). Source runtime handlers
+[`FinalizeGuildAdmission::consume()`](../app/Application/GameGuild/Recruitment/FinalizeGuildAdmission.php). Source runtime handlers
 record execution evidence and complete their required engine work before acknowledging business success.
 
 ## Heartbeat: a recent sign of life, not an instant availability check
@@ -163,7 +163,7 @@ Even a successful round-trip test confirms one diagnostic exchange, not permanen
 - **New-command gate:** [`GameBridgeConnection::requireOperation()`](../app/Application/GameBridge/GameBridgeConnection.php)
   checks freshness, expected profile/protocol and the requested capability. It rejects timestamps more than five
   seconds in the future too. For example,
-  [`RequestGuildMemberChange::request()`](../app/Application/GameGuild/RequestGuildMemberChange.php) calls this gate
+  [`RequestGuildMemberChange::request()`](../app/Application/GameGuild/Membership/RequestGuildMemberChange.php) calls this gate
   before creating the local rank-change intent.
 - **Administrator status check:** [`ReadGameBridgeStatus::read()`](../app/Application/GameBridge/ReadGameBridgeStatus.php)
   checks heartbeat compatibility/freshness and formats the status. The explicit **Check bridge status** action calls

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\GameCharacters\Tables;
 
 use App\Application\Admin\AdminPermissionChecker;
-use App\Application\GameCharacter\CharacterAccessHolds;
+use App\Application\GameCharacter\Moderation\CharacterAccessHolds;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Filament\Support\GameBridgeActionNotice;

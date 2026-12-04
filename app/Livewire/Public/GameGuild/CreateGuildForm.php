@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Livewire\Public\GameGuild;
 
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
-use App\Application\GameGuild\CreateGuild;
-use App\Application\GameGuild\GuildActorAccess;
+use App\Application\GameGuild\Access\GuildActorAccess;
+use App\Application\GameGuild\Creation\CreateGuild;
+use App\Application\GameGuild\Creation\GuildCreationAvailability;
+use App\Application\GameGuild\Creation\RequestRuntimeGuildCreation;
 use App\Application\GameGuild\GuildConfiguration;
-use App\Application\GameGuild\GuildCreationAvailability;
-use App\Application\GameGuild\RequestRuntimeGuildCreation;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Models\GameGuild\GuildOperation;
 use App\Models\User;

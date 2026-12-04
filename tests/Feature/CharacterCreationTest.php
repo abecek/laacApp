@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Application\GameAccount\Exceptions\AccountMakerSetupException;
-use App\Application\GameCharacter\ChangeCharacterPublicVisibility;
-use App\Application\GameCharacter\CharacterCreationAccess;
-use App\Application\GameCharacter\CharacterNameConfiguration;
-use App\Application\GameCharacter\CreateAccountCharacter;
+use App\Application\GameCharacter\Creation\CharacterCreationAccess;
+use App\Application\GameCharacter\Creation\CreateAccountCharacter;
+use App\Application\GameCharacter\Naming\CharacterNameConfiguration;
+use App\Application\GameCharacter\Profiles\ChangeCharacterPublicVisibility;
 use App\Application\GameCharacter\PublicCharacterEligibility;
 use App\Application\GameCharacter\SynchronizeAccountCharacters;
 use App\Application\GameDriver\Data\GameCharacterData;

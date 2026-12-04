@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Livewire\Public\GameCharacter;
 
-use App\Application\GameCharacter\PublicOnlineHistory;
-use App\Application\GameCharacter\ReadPublicOnlineSnapshot;
+use App\Application\GameCharacter\Online\PublicOnlineHistory;
+use App\Application\GameCharacter\Online\ReadPublicOnlineSnapshot;
 use App\Application\GameDriver\GameOnlineConfiguration;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Application\GameCharacter\CharacterNameConfiguration;
+use App\Application\GameCharacter\Naming\CharacterNameConfiguration;
 use Illuminate\Config\Repository;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;

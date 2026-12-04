@@ -490,10 +490,6 @@ This is a refactor task without a scheduled milestone; keep existing classes in 
 be migrated together. Candidates found in the current code:
 
 - `GameHouse\Auctions\HouseAuctionLabels` — auction, hold, refusal and bid-history display labels.
-- `GameGuild\GuildSettingsLabels` — recruitment settings and invitation-permission display labels.
-- `GameGuild\GuildRecruitmentLabels` — recruitment kind/status display labels.
-- `GameGuild\War\GuildWarLabels` — war mode/status/result display labels.
-- `GameCharacter\PublicCharacterPresentation` — public character display formatting.
 - `GameHouse\HousePrice` — extract only formatted-price presentation into a ViewModel; retain monetary computation
   and SQL price sorting in dedicated application/query services.
 - `GameHouse\HouseQueries` — separate town/type/status/price presentation from scoped queries and pagination.

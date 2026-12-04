@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\GameCharacters\Tables;
 
 use App\Application\Admin\AdminPermissionChecker;
-use App\Application\GameCharacter\ManageCharacterImages;
+use App\Application\GameCharacter\Images\ManageCharacterImages;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Models\AdminUser;
 use App\Models\GameDriver\GameCharacter;

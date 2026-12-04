@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Application\GameCharacter\PublicCharacterConfiguration;
+use App\Application\GameCharacter\Profiles\PublicCharacterConfiguration;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;

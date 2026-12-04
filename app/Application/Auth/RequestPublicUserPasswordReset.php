@@ -6,7 +6,7 @@ namespace App\Application\Auth;
 
 use App\Application\Account\AccountActivityLogger;
 use App\Application\Auth\Notifications\PublicUserPasswordResetNotification;
-use App\Application\GameCharacter\CharacterAccessHolds;
+use App\Application\GameCharacter\Moderation\CharacterAccessHolds;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;
 use Throwable;

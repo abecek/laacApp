@@ -6,9 +6,9 @@ namespace Tests\Feature;
 
 use App\Application\GameBridge\ReconcileGameBridgeOperation;
 use App\Application\GameDriver\GameDriverRegistry;
-use App\Application\GameGuild\CreateGuild;
+use App\Application\GameGuild\Creation\CreateGuild;
+use App\Application\GameGuild\Creation\RequestRuntimeGuildCreation;
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
-use App\Application\GameGuild\RequestRuntimeGuildCreation;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Livewire\Public\GameGuild\CreateGuildForm;

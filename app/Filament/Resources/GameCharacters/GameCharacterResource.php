@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\GameCharacters;
 
 use App\Application\Admin\AdminPermissionChecker;
-use App\Application\GameCharacter\ListAdminGameCharacters;
+use App\Application\GameCharacter\Admin\ListAdminGameCharacters;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Filament\Resources\GameCharacters\Pages\ListGameCharacters;
 use App\Filament\Resources\GameCharacters\Tables\GameCharactersTable;

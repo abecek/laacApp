@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\GameHouse\Auctions;
 
-use App\Application\GameGuild\GuildLifecycleGuard;
+use App\Application\GameGuild\Lifecycle\GuildLifecycleGuard;
 use App\Application\GameHouse\HouseConfiguration;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Domain\GameHouse\HouseAuctionException;

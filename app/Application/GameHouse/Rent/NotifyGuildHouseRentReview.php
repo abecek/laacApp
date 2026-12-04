@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\GameHouse\Rent;
 
-use App\Application\GameGuild\RecordGuildActivity;
+use App\Application\GameGuild\Activity\RecordGuildActivity;
 use App\Application\GameHouse\ReadHouseOwnership;
 use App\Models\GameHouse\GameHouse;
 use App\Models\GameHouse\HouseRentBill;

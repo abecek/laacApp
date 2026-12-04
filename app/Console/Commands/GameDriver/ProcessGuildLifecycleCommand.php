@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands\GameDriver;
 
 use App\Application\GameGuild\GuildConfiguration;
-use App\Application\GameGuild\ProcessGuildLifecycle;
+use App\Application\GameGuild\Lifecycle\ProcessGuildLifecycle;
 use Illuminate\Console\Command;
 use Illuminate\Database\QueryException;
 use Throwable;

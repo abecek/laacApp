@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands\GameDriver;
 
-use App\Application\GameGuild\SynchronizeGuilds;
+use App\Application\GameGuild\Synchronization\SynchronizeGuilds;
 use App\Domain\GameDriver\GameSyncDataset;
 use App\Domain\GameDriver\GameSyncStatus;
 use Illuminate\Console\Command;

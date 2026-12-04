@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Public\GameGuild;
 
-use App\Application\GameGuild\GuildActorAccess;
+use App\Application\GameGuild\Access\GuildActorAccess;
 use App\Application\GameGuild\GuildConfiguration;
 use App\Application\GameGuild\GuildQueries;
-use App\Application\GameGuild\GuildWarQueries;
+use App\Application\GameGuild\War\GuildWarQueries;
 use App\Application\Theme\ResolveThemeView;
 use App\Http\Controllers\Public\Abstracts\PublicThemeController;
 use App\Models\User;

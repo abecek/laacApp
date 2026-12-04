@@ -11,7 +11,7 @@ use App\Application\Content\SitemapConfiguration;
 use App\Application\GameAccount\GameAccountConfiguration;
 use App\Application\GameAccount\GameAccountReconstructionConfiguration;
 use App\Application\GameBan\GameBanConfiguration;
-use App\Application\GameCharacter\CharacterDeletionConfiguration;
+use App\Application\GameCharacter\Deletion\CharacterDeletionConfiguration;
 use App\Application\GameDriver\GameDeathsConfiguration;
 use App\Application\GameDriver\GameDriverConfiguration;
 use App\Application\GameDriver\GameServerStatus;

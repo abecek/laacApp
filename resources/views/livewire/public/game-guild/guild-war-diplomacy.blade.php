@@ -1,4 +1,4 @@
-@inject('warLabels', 'App\Application\GameGuild\War\GuildWarLabels')
+@inject('warLabels', 'App\Application\GameGuild\ViewModels\GuildWarLabels')
 
 <section x-data class="min-w-0 space-y-4" aria-label="{{ __('War agreements') }}">
     <div class="flex flex-wrap items-center justify-between gap-3">

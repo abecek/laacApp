@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Application\GameCharacter\CharacterDeletionConfiguration;
+use App\Application\GameCharacter\Deletion\CharacterDeletionConfiguration;
 use Illuminate\Config\Repository;
 use Illuminate\Support\Env;
 use InvalidArgumentException;

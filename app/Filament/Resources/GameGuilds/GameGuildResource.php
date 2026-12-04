@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Filament\Resources\GameGuilds;
 
 use App\Application\Admin\AdminPermissionChecker;
+use App\Application\GameGuild\Admin\ListAdminGuilds;
 use App\Application\GameGuild\GuildConfiguration;
-use App\Application\GameGuild\GuildSettingsLabels;
-use App\Application\GameGuild\ListAdminGuilds;
+use App\Application\GameGuild\ViewModels\GuildSettingsLabels;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Filament\Resources\GameGuilds\Pages\EditGameGuild;
 use App\Filament\Resources\GameGuilds\Pages\ListGameGuilds;

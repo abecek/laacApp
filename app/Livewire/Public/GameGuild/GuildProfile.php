@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Livewire\Public\GameGuild;
 
-use App\Application\GameGuild\GuildActorAccess;
+use App\Application\GameGuild\Access\GuildActorAccess;
+use App\Application\GameGuild\Access\GuildReadRateLimiter;
 use App\Application\GameGuild\GuildConfiguration;
 use App\Application\GameGuild\GuildQueries;
-use App\Application\GameGuild\GuildReadRateLimiter;
 use App\Application\GameHouse\ReadHouseOwnership;
 use App\Application\GameHouse\Rent\AdvanceGuildHousePremium;
 use App\Application\GameHouse\Rent\HouseRentConfiguration;

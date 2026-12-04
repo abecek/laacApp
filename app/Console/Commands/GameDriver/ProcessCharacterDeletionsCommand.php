@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Console\Commands\GameDriver;
 
-use App\Application\GameCharacter\CharacterDeletionConfiguration;
-use App\Application\GameCharacter\ProcessCharacterDeletion;
+use App\Application\GameCharacter\Deletion\CharacterDeletionConfiguration;
+use App\Application\GameCharacter\Deletion\ProcessCharacterDeletion;
 use App\Jobs\GameCharacter\SendCharacterDeletionNotification;
 use App\Models\GameDriver\GameCharacterDeletion;
 use Illuminate\Console\Command;

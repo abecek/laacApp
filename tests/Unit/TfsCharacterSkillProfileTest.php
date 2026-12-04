@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Application\GameCharacter\Data\HighscoreCategoryData;
-use App\Application\GameCharacter\PublicHighscoreConfiguration;
+use App\Application\GameCharacter\Highscores\PublicHighscoreConfiguration;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameDriver\GameHighscoreRegistry;
 use App\Application\GameDriver\ResolveActiveGameDriver;

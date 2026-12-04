@@ -7,7 +7,7 @@ namespace App\Http\Middleware;
 use App\Application\Auth\AuthSessionVersion;
 use App\Application\Auth\EndGuardSession;
 use App\Application\GameBan\ReadAccountGameBan;
-use App\Application\GameCharacter\CharacterAccessHolds;
+use App\Application\GameCharacter\Moderation\CharacterAccessHolds;
 use App\Application\ItemShop\ShopPurchaseAccess;
 use App\Domain\Auth\PublicUserStatus;
 use App\Models\User;

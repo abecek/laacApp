@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Tests\Feature\Admin;
 
 use App\Application\GameBridge\ReconcileGameBridgeOperation;
-use App\Application\GameCharacter\ApplySecurityReportHold;
-use App\Application\GameCharacter\CharacterAccessHolds;
-use App\Application\GameCharacter\ReadAdminCharacterKickResult;
-use App\Application\GameCharacter\RequestCharacterTeleport;
-use App\Application\GameCharacter\RequestGameCharacterKick;
+use App\Application\GameCharacter\Admin\ReadAdminCharacterKickResult;
+use App\Application\GameCharacter\Moderation\ApplySecurityReportHold;
+use App\Application\GameCharacter\Moderation\CharacterAccessHolds;
+use App\Application\GameCharacter\Moderation\RequestCharacterTeleport;
+use App\Application\GameCharacter\Moderation\RequestGameCharacterKick;
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\Auth\PublicUserStatus;

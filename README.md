@@ -14,6 +14,9 @@ running game must perform, such as settling a house auction or admitting a guild
 
 ## Quick Start
 
+**We recommend using an AI coding agent for your first local installation.** Open your LAAC checkout in the agent
+and ask it to set up and verify the local environment using the [Local Installation Prompt](docs/local-installation-prompt.md).
+
 For a fresh local installation, install [Docker Desktop with WSL 2 on Windows](https://docs.docker.com/desktop/features/wsl/)
 or [Docker Engine](https://docs.docker.com/engine/install/) with the [Compose plugin on Linux](https://docs.docker.com/compose/install/linux/).
 Clone this repository and run the commands below from its root in Bash. On Windows, keep the checkout inside
@@ -76,7 +79,6 @@ navigation. You can also [preview both themes by URL](docs/theme-system.md#previ
 | [![Main homepage with news between two sidebars](docs/images/onboarding-main.webp)](docs/images/onboarding-main.webp) | [![Harbor homepage with top navigation and account panel](docs/images/onboarding-harbor.webp)](docs/images/onboarding-harbor.webp) | [![Filament dashboard with the admin navigation and LAAC version widget](docs/images/onboarding-admin.webp)](docs/images/onboarding-admin.webp) |
 
 For subsequent starts, follow [Daily Development](docs/local-development.md#daily-development).
-For an agent-assisted installation, use the [Local Installation Prompt](docs/local-installation-prompt.md).
 For a production server, follow the [deployment guide](docs/deployment.md#installation-and-runtime).
 
 ## TFS compatibility
@@ -115,10 +117,13 @@ These features run in LAAC without Game Bridge. External services such as Stripe
 
 - **Public themes and localization.** Choose Main or Harbor. Both support localized routes, a persistent language
   switcher and canonical language metadata for English, Polish and Brazilian Portuguese. [Theme system](docs/theme-system.md)
-- **CMS, rich-text editor and Media Library.** Publish localized News, Changelog, CMS Pages and versioned Server Rules.
-  Editors can insert sanitized rich text and images, manage reusable albums, inspect variants and see where an asset
-  is used. Publication workflows include preview, permissions, audit events, scheduled publication and sitemap generation.
-  [Content](docs/content.md)
+- **Multilingual CMS Pages with rich-text editing and private preview.** Edit each language in its own tab,
+  add images and tables, and preview the saved translation in the public theme. Keep a page in draft, schedule
+  it for publication or publish it immediately. Saving edits to a page that is already live updates its public
+  content immediately. [CMS Pages](docs/content.md#cms-pages)
+- **News, Changelog and Media Library.** Publish localized news, changelog entries and versioned Server Rules.
+  Organize reusable images into albums, inspect image variants and see where each asset is used. Content tools
+  include publication permissions, audit events and sitemap generation. [Content](docs/content.md)
 - **Admin-configurable navigation.** Manage topbar, sidebar and footer links, and schedule localized announcement
   banners. The portal also supports versioned [Downloads](docs/downloads.md) and an optional [Gallery](docs/content.md#public-gallery).
 - **Player accounts and support.** Email verification and changes, password changes and resets, versioned agreements,

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Application\GameCharacter\Exceptions\CharacterSearchThrottledException;
-use App\Application\GameCharacter\PublicCharacterSearchRateLimiter;
+use App\Application\GameCharacter\Profiles\PublicCharacterSearchRateLimiter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 

@@ -7,7 +7,7 @@ namespace App\Application\GameGuild\War;
 use App\Application\GameBridge\Contracts\GameBridgeExpiryConsumerInterface;
 use App\Application\GameBridge\Contracts\GameBridgeResultConsumerInterface;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
-use App\Application\GameGuild\SynchronizeGuilds;
+use App\Application\GameGuild\Synchronization\SynchronizeGuilds;
 use App\Application\GameGuild\War\Contracts\GuildWarStakeHandlerInterface;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameDriver\GameSyncDataset;

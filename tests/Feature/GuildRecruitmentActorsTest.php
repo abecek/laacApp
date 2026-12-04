@@ -6,9 +6,9 @@ namespace Tests\Feature;
 
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
-use App\Application\GameGuild\GuildRecruitmentActors;
-use App\Application\GameGuild\ManageGuildRecruitment;
-use App\Application\GameGuild\ManageGuildSettings;
+use App\Application\GameGuild\Recruitment\GuildRecruitmentActors;
+use App\Application\GameGuild\Recruitment\ManageGuildRecruitment;
+use App\Application\GameGuild\Settings\ManageGuildSettings;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Domain\GameGuild\GuildRecruitmentAction;
 use App\Livewire\Public\GameGuild\AccountGuilds;

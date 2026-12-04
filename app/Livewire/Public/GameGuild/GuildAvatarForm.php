@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Livewire\Public\GameGuild;
 
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
+use App\Application\GameGuild\Avatars\ManageGuildAvatar;
 use App\Application\GameGuild\GuildQueries;
-use App\Application\GameGuild\ManageGuildAvatar;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;

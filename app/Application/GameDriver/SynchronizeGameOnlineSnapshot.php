@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\GameDriver;
 
-use App\Application\GameCharacter\PublicOnlineHistory;
+use App\Application\GameCharacter\Online\PublicOnlineHistory;
 use App\Application\GameDriver\Contracts\GameOnlineProjectionWriterInterface;
 use App\Application\GameDriver\Contracts\GameOnlineSnapshotReaderInterface;
 use App\Application\GameDriver\Data\GameSyncContextData;

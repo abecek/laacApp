@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Public\Account;
 
-use App\Application\GameCharacter\CharacterImageResponses;
+use App\Application\GameCharacter\Images\CharacterImageResponses;
 use App\Models\GameDriver\CharacterProfileImage;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Application\GameDriver\GameDriverRegistry;
-use App\Application\GameGuild\CleanupGuildAvatars;
+use App\Application\GameGuild\Avatars\CleanupGuildAvatars;
+use App\Application\GameGuild\Avatars\ManageGuildAvatar;
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
-use App\Application\GameGuild\ManageGuildAvatar;
 use App\Models\GameGuild\GameGuild;
 use App\Models\GameGuild\GuildImageFile;
 use App\Models\GameGuild\GuildOperation;

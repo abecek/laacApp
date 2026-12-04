@@ -6,8 +6,8 @@ namespace App\Http\Controllers\Public\Account;
 
 use App\Application\GameAccount\ReadGameAccountDashboard;
 use App\Application\GameBan\ReadAccountGameBan;
-use App\Application\GameCharacter\CharacterCreationAccess;
-use App\Application\GameCharacter\CharacterDeletionAccess;
+use App\Application\GameCharacter\Creation\CharacterCreationAccess;
+use App\Application\GameCharacter\Deletion\CharacterDeletionAccess;
 use App\Application\ItemShop\ShopPoints;
 use App\Application\ItemShop\ViewModels\ShopCurrencyLabel;
 use App\Application\Theme\ResolveThemeView;

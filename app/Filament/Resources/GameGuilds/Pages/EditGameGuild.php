@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\GameGuilds\Pages;
 
-use App\Application\GameGuild\ManageGuildSettings;
+use App\Application\GameGuild\Settings\ManageGuildSettings;
 use App\Filament\Resources\GameGuilds\GameGuildResource;
 use App\Filament\Resources\GameGuilds\GuildAvatarActions;
 use App\Filament\Resources\GameGuilds\GuildLifecycleActions;

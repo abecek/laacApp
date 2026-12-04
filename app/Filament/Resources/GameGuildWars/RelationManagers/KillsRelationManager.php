@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\GameGuildWars\RelationManagers;
 
-use App\Application\GameGuild\GuildWarQueries;
+use App\Application\GameGuild\War\GuildWarQueries;
 use App\Filament\Resources\GameGuilds\GameGuildResource;
 use App\Filament\Resources\PublicUsers\PublicUserResource;
 use App\Models\GameGuild\GameGuild;

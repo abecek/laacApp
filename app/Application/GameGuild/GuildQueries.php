@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Application\GameGuild;
 
 use App\Application\GameBan\ReadPublicGameBan;
+use App\Application\GameCharacter\Online\ReadPublicOnlineSnapshot;
 use App\Application\GameCharacter\PublicCharacterEligibility;
-use App\Application\GameCharacter\ReadPublicOnlineSnapshot;
 use App\Application\GameGuild\Data\PublicGuildMemberData;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\GameGuild\GameGuild;

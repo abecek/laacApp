@@ -6,7 +6,7 @@ namespace App\Filament\Resources\GameGuildWars;
 
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\GameGuild\GuildConfiguration;
-use App\Application\GameGuild\GuildWarQueries;
+use App\Application\GameGuild\War\GuildWarQueries;
 use App\Application\GameGuild\War\ReadGuildWarAgreements;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Filament\Resources\GameGuilds\GameGuildResource;

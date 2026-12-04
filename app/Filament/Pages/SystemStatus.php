@@ -10,7 +10,7 @@ use App\Application\Auth\AdminTwoFactorConfiguration;
 use App\Application\Auth\PublicTwoFactorConfiguration;
 use App\Application\Configuration\ReadCacheRuntimeStatus;
 use App\Application\GameAccount\GameAccountConfiguration;
-use App\Application\GameCharacter\ReadCharacterCreationConfiguration;
+use App\Application\GameCharacter\Creation\ReadCharacterCreationConfiguration;
 use App\Application\GameDatabase\Data\GameDatabaseTestResult;
 use App\Application\GameDatabase\GameDatabaseConnectionConfiguration;
 use App\Application\GameDatabase\RunAdminGameDatabaseDiagnostic;

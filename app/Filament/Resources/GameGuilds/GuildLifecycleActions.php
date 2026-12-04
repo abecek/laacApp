@@ -6,8 +6,8 @@ namespace App\Filament\Resources\GameGuilds;
 
 use App\Application\Admin\AdminPermissionChecker;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
-use App\Application\GameGuild\InspectGuildLifecycle;
-use App\Application\GameGuild\ManageGuildLifecycle;
+use App\Application\GameGuild\Lifecycle\InspectGuildLifecycle;
+use App\Application\GameGuild\Lifecycle\ManageGuildLifecycle;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Domain\GameGuild\GuildActionRejectedException;

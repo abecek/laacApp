@@ -6,10 +6,10 @@ namespace Tests\Feature;
 
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Application\GameGuild\Data\GameGuildSnapshotData;
-use App\Application\GameGuild\DeliverGuildInvitationMail;
-use App\Application\GameGuild\ManageGuildRecruitment;
 use App\Application\GameGuild\Notifications\GuildInvitationNotification;
-use App\Application\GameGuild\RecordGuildInvitationMail;
+use App\Application\GameGuild\Recruitment\DeliverGuildInvitationMail;
+use App\Application\GameGuild\Recruitment\ManageGuildRecruitment;
+use App\Application\GameGuild\Recruitment\RecordGuildInvitationMail;
 use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Jobs\GameGuild\SendGuildInvitationMail;
 use App\Models\GameDriver\GameCharacter;

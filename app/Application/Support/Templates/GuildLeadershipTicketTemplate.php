@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Support\Templates;
 
-use App\Application\GameGuild\GuildActorAccess;
+use App\Application\GameGuild\Access\GuildActorAccess;
 use App\Application\GameGuild\GuildQueries;
 use App\Application\Support\Contracts\SupportTicketTemplateInterface;
 use App\Application\Support\Data\SupportTicketTemplateData;

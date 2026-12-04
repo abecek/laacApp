@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Public\Account;
 
 use App\Application\Account\ReportRecoveryKeyChangeNotRequested;
-use App\Application\GameCharacter\ApplySecurityReportHold;
+use App\Application\GameCharacter\Moderation\ApplySecurityReportHold;
 use App\Application\Support\SupportGuestThreadAccessManager;
 use App\Application\Theme\ResolveThemeView;
 use App\Domain\Support\SupportTicketPublicAccessMode;

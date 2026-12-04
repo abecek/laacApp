@@ -5,7 +5,7 @@
     @else
         @php
             $peak = max(array_column($points, 'count'));
-            $chartWidth = \App\Application\GameCharacter\PublicOnlineHistory::BUCKET_COUNT * 6;
+            $chartWidth = \App\Application\GameCharacter\Online\PublicOnlineHistory::BUCKET_COUNT * 6;
         @endphp
         <p class="mt-1 text-sm text-laac-muted">{{ __('15-minute averages (UTC)') }}</p>
         <div class="mt-3 flex gap-2">

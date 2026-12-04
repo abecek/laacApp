@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Application\GameCharacter\ReadCharacterCreationConfiguration;
+use App\Application\GameCharacter\Creation\ReadCharacterCreationConfiguration;
 use App\Domain\Auth\AdminRoleKey;
 use App\Filament\Pages\SystemStatus;
 use App\Models\AdminUser;

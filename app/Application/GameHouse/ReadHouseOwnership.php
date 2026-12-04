@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\GameHouse;
 
+use App\Application\GameCharacter\Profiles\PublicCharacterNameNormalizer;
 use App\Application\GameCharacter\PublicCharacterEligibility;
-use App\Application\GameCharacter\PublicCharacterNameNormalizer;
 use App\Application\GameHouse\Rent\AdvanceGuildHousePremium;
 use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Models\GameDriver\GameCharacter;

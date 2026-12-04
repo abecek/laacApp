@@ -150,6 +150,13 @@ final class PublicTwoFactorAuthenticationTest extends TestCase
             ->call('beginSetup')
             ->assertSet('setupActive', true);
 
+        $document = new \DOMDocument;
+        $document->loadHTML($component->html(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+        $qrImage = (new \DOMXPath($document))->query('//img[starts-with(@src, "data:image/")]')->item(0);
+        $this->assertInstanceOf(\DOMElement::class, $qrImage);
+        $this->assertSame('224', $qrImage->getAttribute('width'));
+        $this->assertSame('224', $qrImage->getAttribute('height'));
+
         $secret = app(PendingPublicTwoFactorEnrollment::class)->secretFor((int) $user->getKey());
         $this->assertIsString($secret);
 

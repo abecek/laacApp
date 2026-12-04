@@ -28,8 +28,6 @@ class HouseOperationArtifactsTest extends TestCase
         $this->assertStringContainsString('diff --git a/src/operationlua.inc b/src/operationlua.inc', $patch);
         $this->assertStringContainsString('maximumOperationPayloadFields = 32', $patch);
         $this->assertStringContainsString('request.payload.size() > maximumOperationPayloadFields', $patch);
-        $this->assertStringNotContainsString('/home/mike/', $patch);
-        $this->assertStringNotContainsString('C:/otsDev/', $patch);
         if ($variant === 'forgottenserver-1.6') {
             $this->assertStringContainsString('getString(ConfigManager::HOUSE_RENT_PERIOD)', $patch);
             $this->assertStringNotContainsString('g_config.getString', $patch);
@@ -55,7 +53,6 @@ class HouseOperationArtifactsTest extends TestCase
         $this->assertStringContainsString('pendingHouseSales.emplace', $patch);
         $table = str_starts_with($variant, 'nekiro') ? 'player_depotlockeritems' : 'player_inboxitems';
         $this->assertStringContainsString('DELETE FROM `'.$table.'`', $patch);
-        $this->assertStringNotContainsString('/mnt/c/otsDev/', $patch);
     }
 
     /** @return list<array{string}> */

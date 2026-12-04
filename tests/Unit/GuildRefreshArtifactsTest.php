@@ -23,6 +23,5 @@ class GuildRefreshArtifactsTest extends TestCase
 
         $this->assertStringContainsString('new file mode 100644', $patch);
         $this->assertStringContainsString('bool Game::refreshGuild(', $patch);
-        $this->assertStringNotContainsString('/home/mike/', $patch);
     }
 }

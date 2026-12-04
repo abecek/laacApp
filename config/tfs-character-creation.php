@@ -9,9 +9,9 @@ return [
     // 'json': use json_path; 'database': use database_templates. The two sources are not combined.
     'mode' => 'json',
 
-    // Use the versioned EK starter catalog outside the public directory.
+    // The bundled starter template creates characters without a vocation.
     // In JSON mode, storage and spells come from the catalog.
-    'json_path' => base_path('packages/laac/tfs-game-driver/resources/character-templates.none-ek.example.json'),
+    'json_path' => base_path('packages/laac/tfs-game-driver/resources/character-templates.no-vocation.example.json'),
 
     // Database mode only: approved selector keys mapped to public labels and TFS players.id, not accounts.id.
     // Example: 'rook' => ['label' => 'Rook', 'player_id' => 123].

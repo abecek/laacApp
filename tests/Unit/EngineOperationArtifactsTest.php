@@ -35,8 +35,26 @@ class EngineOperationArtifactsTest extends TestCase
         $this->assertStringContainsString('luaGameExecuteOperation', $patch);
         $this->assertStringContainsString('luaGameGetOperationResult', $patch);
         $this->assertStringContainsString('retryQueries = false;', $patch);
-        $this->assertStringNotContainsString('/home/mike/', $patch);
         $this->assertCount(6, $manifest['source_sha256']);
+    }
+
+    #[DataProvider('variants')]
+    public function test_shipped_patches_do_not_embed_local_checkout_paths(string $variant): void
+    {
+        $directory = dirname(__DIR__, 2).'/integrations/tfs/patches/'.$variant;
+        $files = glob($directory.'/*.diff');
+        $this->assertIsArray($files);
+        $this->assertNotEmpty($files);
+
+        foreach ($files as $file) {
+            $contents = file_get_contents($file);
+            $this->assertIsString($contents);
+            $this->assertDoesNotMatchRegularExpression(
+                '~(?:/home/|/Users/|/mnt/[a-z]/|\b[a-z]:/)~i',
+                str_replace('\\', '/', $contents),
+                $variant.'/'.basename($file),
+            );
+        }
     }
 
     public function test_installer_preserves_financial_evidence_and_does_not_modify_native_tables(): void

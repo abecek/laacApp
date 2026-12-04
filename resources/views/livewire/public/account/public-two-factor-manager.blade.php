@@ -51,7 +51,8 @@
     @elseif (! $isEnabled && $setupActive)
         <div class="grid gap-5 md:grid-cols-[auto_1fr]">
             @if ($qrCodeDataUri !== null)
-                <img class="rounded bg-laac-qr-surface p-3" src="{{ $qrCodeDataUri }}" alt="{{ __('Authenticator QR code') }}">
+                <img width="224" height="224" class="rounded bg-laac-qr-surface p-3"
+                    src="{{ $qrCodeDataUri }}" alt="{{ __('Authenticator QR code') }}">
             @endif
             <div class="space-y-3 text-sm text-laac-body">
                 <p>{{ __('Scan this QR code with Google Authenticator, Microsoft Authenticator, Aegis, 2FAS, or another TOTP app.') }}</p>

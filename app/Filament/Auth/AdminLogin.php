@@ -15,7 +15,6 @@ use App\Livewire\Concerns\HandlesHumanChallenge;
 use App\Models\AdminUser;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
-use Filament\Auth\MultiFactor\Contracts\HasBeforeChallengeHook;
 use Filament\Auth\Pages\Login;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
@@ -114,7 +113,7 @@ class AdminLogin extends Login
     {
         $data = $this->form->getState();
 
-        if (blank($this->userUndertakingMultiFactorAuthentication)) {
+        if (! $this->isSubmittingMultiFactorChallenge()) {
             $this->verifyHumanChallenge($this->challengeVerifier, HumanChallengePurpose::AdminLogin);
         }
 
@@ -233,34 +232,33 @@ class AdminLogin extends Login
     private function beginMultiFactorChallengeIfNeeded(Authenticatable $user, int $timeboxDuration): bool
     {
         return app(Timebox::class)->call(function () use ($user): bool {
-            if (
-                filled($this->userUndertakingMultiFactorAuthentication) &&
-                (decrypt($this->userUndertakingMultiFactorAuthentication) === $user->getAuthIdentifier())
-            ) {
+            $challengeUser = $this->getUserUndertakingMultiFactorAuthentication();
+            if ($challengeUser && $this->isSubmittingMultiFactorChallenge()
+                && hash_equals(Filament::getUserScopedAuthIdentifier($challengeUser), Filament::getUserScopedAuthIdentifier($user))) {
                 if ($this->isMultiFactorChallengeRateLimited($user)) {
                     return true;
                 }
 
+                $this->cacheSchema('multiFactorChallengeForm', null);
                 $this->multiFactorChallengeForm->validate();
 
                 return false;
             }
 
-            foreach (Filament::getMultiFactorAuthenticationProviders() as $multiFactorAuthenticationProvider) {
-                if (! $multiFactorAuthenticationProvider->isEnabled($user)) {
-                    continue;
-                }
-
-                $this->userUndertakingMultiFactorAuthentication = encrypt($user->getAuthIdentifier());
-
-                if ($multiFactorAuthenticationProvider instanceof HasBeforeChallengeHook) {
-                    $multiFactorAuthenticationProvider->beforeChallenge($user);
-                }
-
-                break;
+            $this->userUndertakingMultiFactorAuthentication = null;
+            $challenge = $this->getMultiFactorChallenge();
+            if ($provider = $challenge->getFirstEnabledProvider($user)) {
+                $this->userUndertakingMultiFactorAuthentication = encrypt([
+                    'identifier' => $user->getAuthIdentifier(),
+                    'userKey' => Filament::getUserScopedAuthIdentifier($user),
+                    'passwordKey' => $this->getUserUndertakingMultiFactorAuthenticationPasswordKey($user),
+                    'loginDataHash' => $this->getMultiFactorChallengeLoginDataHash(),
+                ]);
+                $challenge->beforeChallenge($user, $provider);
             }
 
             if (filled($this->userUndertakingMultiFactorAuthentication)) {
+                $this->cacheSchema('multiFactorChallengeForm', null);
                 $this->multiFactorChallengeForm->fill();
 
                 return true;
@@ -283,7 +281,13 @@ class AdminLogin extends Login
         bool $remember,
         Authenticatable $user,
     ): void {
-        if (! $authGuard->attemptWhen($credentials, function (Authenticatable $candidate): bool {
+        $challengePasswordKey = $this->getUserUndertakingMultiFactorAuthenticationData()['passwordKey'] ?? null;
+        if (! $authGuard->attemptWhen($credentials, function (Authenticatable $candidate) use ($user, $challengePasswordKey): bool {
+            if (! hash_equals(Filament::getUserScopedAuthIdentifier($user), Filament::getUserScopedAuthIdentifier($candidate))
+                || ($challengePasswordKey !== null && ! hash_equals($challengePasswordKey, $this->getUserUndertakingMultiFactorAuthenticationPasswordKey($candidate)))) {
+                return false;
+            }
+
             if (! ($candidate instanceof FilamentUser)) {
                 return true;
             }

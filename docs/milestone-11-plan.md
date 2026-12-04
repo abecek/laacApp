@@ -22,7 +22,7 @@ implementation phase verifies Go! AOP against LAAC before it becomes part of the
 - Publish a small set of supported contracts and view identifiers. Targeting a private method is an advanced
   extension maintained against the installed LAAC version.
 
-The current application already provides several building blocks. The example game driver is a separate Composer
+The current application already provides several building blocks. The TFS game driver is a separate Composer
 package with a provider. The shop already resolves registered payment gateways and reconciles verified payment
 state. The portal has a theme resolver, view fallbacks and URL-based theme previews.
 [Game driver development](game-driver-development.md) · [Point payments](stripe-point-payments.md) ·

@@ -18,15 +18,16 @@ use App\Domain\GameAccount\GameAccountFailureCategory;
 use App\Domain\GameAccount\GameAccountPasswordChangeRequest;
 use App\Domain\GameAccount\GameAccountProvisioningCredentialState;
 use App\Domain\GameAccount\GameAccountProvisioningRequest;
+use App\Domain\GameDriver\Contracts\GameDriverInterface;
 use App\Domain\GameDriver\GameDriverCapability;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Contracts\GameDriver\GameDriverContractTestCase;
 use Tests\Support\GameDriver\NekiroDeathSchemaFixture;
-use Tests\TestCase;
 
-class TfsGameDriverAccountIntegrationTest extends TestCase
+class TfsGameDriverAccountIntegrationTest extends GameDriverContractTestCase
 {
     private string $gameDatabasePath;
 
@@ -86,6 +87,19 @@ class TfsGameDriverAccountIntegrationTest extends TestCase
         }
 
         parent::tearDown();
+    }
+
+    protected function driver(): GameDriverInterface
+    {
+        return app(ResolveActiveGameDriver::class)->resolve();
+    }
+
+    public function test_schema_check_identifies_the_compatible_profile(): void
+    {
+        $this->artisan('game:driver:schema-check')
+            ->expectsOutputToContain('compatible')
+            ->expectsOutputToContain('nekiro-1.5-8.6')
+            ->assertSuccessful();
     }
 
     public function test_official_driver_declares_account_capabilities_and_validates_nekiro_schema(): void

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "80ccc843283528c61b324bf5fc9deda5",
+    "content-hash": "f67bb3a36912fa42ea0ce69532d21b04",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -8874,40 +8874,6 @@
             "time": "2026-01-28T22:20:33+00:00"
         },
         {
-            "name": "laac/example-game-driver",
-            "version": "dev-main",
-            "dist": {
-                "type": "path",
-                "url": "packages/laac/example-game-driver",
-                "reference": "1f87cab7253f4b669bf53de836ce060f1604a7c0"
-            },
-            "require": {
-                "laac/account-maker": "dev-main",
-                "php": "^8.4.1"
-            },
-            "type": "library",
-            "extra": {
-                "laravel": {
-                    "providers": [
-                        "Laac\\ExampleGameDriver\\ExampleGameDriverServiceProvider"
-                    ]
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "Laac\\ExampleGameDriver\\": "src/"
-                }
-            },
-            "license": [
-                "MIT"
-            ],
-            "description": "Development-only example package for the LAAC game-driver extension API.",
-            "transport-options": {
-                "symlink": true,
-                "relative": true
-            }
-        },
-        {
             "name": "larastan/larastan",
             "version": "v3.10.0",
             "source": {
@@ -11711,7 +11677,6 @@
     "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {
-        "laac/example-game-driver": 20,
         "laac/tfs-game-driver": 20
     },
     "prefer-stable": true,

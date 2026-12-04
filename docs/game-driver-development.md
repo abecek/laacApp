@@ -4,8 +4,8 @@ A community game driver is a Composer package built specifically for LAAC. It ma
 `laac/account-maker` application and implements interfaces owned by LAAC core; it is not intended to be a standalone
 generic library.
 
-The repository includes `packages/laac/example-game-driver` as a discovery and contract-test example. Its `dev-main`
-constraint exists only because it is developed in the same unreleased source tree. A released external driver should
+The [bundled TFS driver](../packages/laac/tfs-game-driver/composer.json) declares its Laravel service provider
+through Composer package discovery. Its `dev-main` constraint tracks LAAC in the same source tree. A released external driver should
 target a stable compatible LAAC release, for example:
 
 ```json
@@ -121,5 +121,5 @@ descriptor/API compatibility, capability-interface agreement, bounded terminal b
 Package-specific tests must additionally cover each supported schema fixture, mapping edge cases, pagination, deletion
 semantics, and safe failure classification.
 
-Run the normal LAAC quality suite before publishing a driver. The root project includes the bundled example package in
-Pint, PHPStan, PHPMD, and PHPUnit verification.
+The [TFS account integration test](../tests/Feature/TfsGameDriverAccountIntegrationTest.php) runs the shared suite
+against an isolated game database. Run the normal LAAC quality suite before publishing a driver.

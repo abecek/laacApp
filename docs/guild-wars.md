@@ -200,5 +200,5 @@ remain available through the admin deleted-record filter; their confirmed outcom
 There are no direct edit, force-delete, restore or replay actions.
 
 Validate restart, duplicate delivery, late kills and terminal races before enabling runtime writes.
-See the [runtime checklist](milestone-10-2-7-10-plan.md) and required [death-script integration](guild-war-death-hook.md),
+See the [runtime acceptance checks](functional-testing.md#guild-war-agreements-and-runtime) and required [death-script integration](guild-war-death-hook.md),
 including the in-memory death-retry limitation during database/engine failures. Installing the queue alone is insufficient.

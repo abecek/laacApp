@@ -7,14 +7,28 @@ Operator-facing non-secret settings gain admin-editable database overrides in 10
 as deployment defaults. Keep configuration access behind application services so that adding overrides does not
 spread environment reads through business logic. Credentials, secrets and bootstrap settings remain deployment-managed.
 
-## Priority: character data across TFS profiles
+## Milestone 10.2.11: TFS profile and Game Bridge coverage
+
+Before publication, supply the missing Game Bridge integrations listed in the
+[TFS compatibility matrix](../README.md#tfs-compatibility). Implement them against each engine's source and SQL schema.
+
+| Target | Deliverables |
+| --- | --- |
+| TFS 1.4.2 and TFS 1.6 | Wire the LAAC profiles to the existing native patch sets. Supply the matching Lua handlers, SQL installers and installation instructions for each version. |
+| TFS 0.4 rev. 3777 | Adapt the LAAC profile, Lua GlobalEvent and SQL installers to the legacy APIs and world-scoped schema. Supply the native patches required by the advertised operations. |
+
+This step covers implementation only. As each integration ships, link its files from the matrix and label the new
+scope **Implemented, not tested**. Retain the existing evidence for account operations and native boundary tests.
+Runtime validation is a follow-up. The optional TFS 1.8 fork is outside this release requirement.
+
+### Character data across TFS profiles
 
 The next integration priority is to ship **bulk character synchronization, the online player list and death
 history** for `tfs-0.4`, `tfs-1.4.2` and `tfs-1.6`. These features use the existing LAAC synchronization
 workflows and public pages. Each profile needs readers verified against its own source schema.
 
 See the [profile implementation plan and engine evidence](tfs-profile-expansion.md) and
-[table-by-table SQL comparison](tfs-profile-schema-deltas.md) for the rollout and automated acceptance criteria.
+[table-by-table SQL comparison](tfs-profile-schema-deltas.md) for the implementation and subsequent verification.
 
 For each target profile:
 
@@ -232,8 +246,8 @@ start/end contracts are implemented. Stake hooks are prepared but accept no real
 
 Runtime artifacts implement start/end, online opponent refresh, exact frag/time enforcement, war-aware dissolution
 and in-game notifications. Operator installation and live validation are required before activation.
-The [implementation plan](milestone-10-2-7-10-plan.md) includes the required death hook, immutable terminal-result
-races and tests with both/either/neither guild online. Item/gold war stakes remain an unprioritized future idea,
+Install the [required death hook](guild-war-death-hook.md) and run the
+[guild war acceptance checks](functional-testing.md#guild-war-agreements-and-runtime). Item/gold war stakes remain an unprioritized future idea,
 not a planned milestone; existing hooks are preparation only.
 
 ### 10.2.7.11 — Durable Engine Operations & Bank Escrow (pre-milestone)
@@ -260,8 +274,8 @@ links use the local publication. Admin classification is preserved across synchr
 This stage completes the original 10.2.8 purchase scope. It is not player resale (10.2.9) or rent/repossessions
 (10.2.10). Source-confirmed reserve/increase/refund/purchase handlers, native ownership settlement, scheduled
 recovery, bidding/account/admin UI and capability gating are implemented. Activation requires the matching native
-house patch, financial SQL, Lua handler and exclusive market handoff. See the [implementation plan](milestone-10-2-8-1-plan.md),
-[installation](../integrations/tfs/patches/house-auctions/README.md) and [Houses behavior](houses.md).
+house patch, financial SQL, Lua handler and exclusive market handoff. See the
+[installation guide](../integrations/tfs/patches/house-auctions/README.md) and [primary auction rules](houses.md#primary-auctions-and-bidding-rules).
 
 - Separate public-module visibility from synchronization. In `read` mode, TFS owns all gameplay operations;
   hide write UI and reject backend writes. In `read_write` mode, LAAC manages supported operations through the
@@ -308,15 +322,14 @@ house patch, financial SQL, Lua handler and exclusive market handoff. See the [i
 - Let verified “This was not me” reports apply an optional security hold with the same game login restriction reader.
 - Show game account premium status in the **Identity** section of **My Account**.
 
-See the [10.2.9.1 implementation TODO](milestone-10-2-9-1-plan.md).
+See the [character operation journal](admin.md#character-operation-journal).
 
 ### 10.2.9.2 — Runtime Guild Creation (implemented, live acceptance pending)
 
 - Let an eligible founder create a guild while logged in to TFS in runtime mode and notify them in game.
 - Create the guild, default ranks and founder membership atomically. Confirm the TFS memory refresh before
   reporting success, and resume incomplete operations using the original bridge command.
-- Keep the offline founder requirement in legacy mode. See the
-  [10.2.9.2 implementation TODO](milestone-10-2-9-2-plan.md).
+- Keep the offline founder requirement in legacy mode. See [guild creation requirements](guilds.md#creation-and-requirements).
 
 ### 10.2.10 — House Rent, Eligibility & Repossession (implemented, live acceptance pending)
 

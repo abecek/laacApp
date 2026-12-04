@@ -61,6 +61,6 @@ class HouseOperationArtifactsTest extends TestCase
     /** @return list<array{string}> */
     public static function variants(): array
     {
-        return [['nekiro-1.5-8.6'], ['nekiro-1.5-8.6-ek'], ['forgottenserver-1.4.2'], ['forgottenserver-1.6']];
+        return [['nekiro-1.5-8.6'], ['forgottenserver-1.4.2'], ['forgottenserver-1.6']];
     }
 }

@@ -213,8 +213,8 @@ struct TestConfig { std::string getString(int) { return testRentPeriod; } } g_co
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variant", default="nekiro-1.5-8.6-ek",
-        choices=["nekiro-1.5-8.6", "nekiro-1.5-8.6-ek", "forgottenserver-1.4.2", "forgottenserver-1.6"])
+    parser.add_argument("--variant", default="nekiro-1.5-8.6",
+        choices=["nekiro-1.5-8.6", "forgottenserver-1.4.2", "forgottenserver-1.6"])
     args = parser.parse_args()
     patches = APP / "integrations/tfs/patches" / args.variant
     files = added_files((patches / "002-durable-engine-operations.diff").read_text())

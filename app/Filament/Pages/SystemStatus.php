@@ -260,12 +260,19 @@ class SystemStatus extends Page
             ->whereNull('two_factor_secret')
             ->count();
 
+        if ($unenrolledCount === 0) {
+            return [
+                'label' => 'required, fully enrolled',
+                'color' => 'success',
+                'description' => 'Every admin identity has configured authenticator-app MFA.',
+            ];
+        }
+
         return [
-            'label' => $unenrolledCount === 0 ? 'required, fully enrolled' : 'required, enrollment pending',
-            'color' => $unenrolledCount === 0 ? 'success' : 'warning',
-            'description' => $unenrolledCount === 0
-                ? 'Every admin identity has configured authenticator-app MFA.'
-                : "{$unenrolledCount} admin identity or identities must enroll at their next successful login.",
+            'label' => 'required, enrollment pending',
+            'color' => 'warning',
+            'description' => "{$unenrolledCount} admin identity or identities must enroll "
+                .'at their next successful login.',
         ];
     }
 
@@ -311,12 +318,19 @@ class SystemStatus extends Page
             ->whereNull('two_factor_secret')
             ->count();
 
+        if ($unenrolledCount === 0) {
+            return [
+                'label' => 'required, fully enrolled',
+                'color' => 'success',
+                'description' => 'Every public identity has configured authenticator-app MFA.',
+            ];
+        }
+
         return [
-            'label' => $unenrolledCount === 0 ? 'required, fully enrolled' : 'required, enrollment pending',
-            'color' => $unenrolledCount === 0 ? 'success' : 'warning',
-            'description' => $unenrolledCount === 0
-                ? 'Every public identity has configured authenticator-app MFA.'
-                : "{$unenrolledCount} public identity or identities must enroll before using protected account pages.",
+            'label' => 'required, enrollment pending',
+            'color' => 'warning',
+            'description' => "{$unenrolledCount} public identity or identities must enroll "
+                .'before using protected account pages.',
         ];
     }
 

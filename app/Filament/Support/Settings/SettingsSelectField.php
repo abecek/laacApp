@@ -51,9 +51,6 @@ final class SettingsSelectField
 
         $current = $get($path);
         $labels = ['auto' => __('Automatic')];
-        if ($get('values.DEPLOYMENT_GAME_DATABASE_GAME_DRIVER') === 'example') {
-            $labels['example-v1'] = 'example-v1';
-        }
         if (is_string($current) && $current !== '') {
             $labels[$current] ??= $current;
         }

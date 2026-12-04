@@ -14,7 +14,7 @@ import tempfile
 APP = Path(__file__).resolve().parents[3]
 TESTS = Path(__file__).resolve().parent
 OPERATIONS = APP / "integrations/tfs/patches/engine-operations"
-VARIANTS = ("forgottenserver-1.4.2", "nekiro-1.5-8.6", "nekiro-1.5-8.6-ek", "forgottenserver-1.6")
+VARIANTS = ("forgottenserver-1.4.2", "nekiro-1.5-8.6", "forgottenserver-1.6")
 
 
 def added_files(patch, context=False):

@@ -55,7 +55,7 @@ class EngineOperationArtifactsTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function variants(): iterable
     {
-        foreach (['forgottenserver-1.4.2', 'nekiro-1.5-8.6', 'nekiro-1.5-8.6-ek', 'forgottenserver-1.6'] as $variant) {
+        foreach (['forgottenserver-1.4.2', 'nekiro-1.5-8.6', 'forgottenserver-1.6'] as $variant) {
             yield $variant => [$variant];
         }
     }

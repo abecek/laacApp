@@ -302,9 +302,6 @@ Individual wrappers are documented in [bin/README.md](bin/README.md).
 - [Code quality](docs/quality.md)
 - [Functional testing scenarios](docs/functional-testing.md)
 
-The original project brief is retained under `docs/input/` as historical input. It is not the source of truth for the
-current implementation.
-
 ## License
 
 LAAC is distributed under the [MIT License](LICENSE).

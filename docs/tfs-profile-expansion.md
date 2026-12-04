@@ -39,7 +39,12 @@ The separately supplied SQL files for 0.4, 1.4.2 and 1.6 match their engine tree
 | TFS 0.4 rev. 3777 | `config.lua.dist` (world, encryption, death list), `src/protocollogin.cpp:145`, `src/tools.cpp:133`, `src/iologindata.cpp` (premium at 328, promotion at 465 and 885, skills at 606, transactional deaths at 1099, online counter at 1699), `src/ioguild.cpp:148`, `src/iomapserialize.cpp:192`, `src/ioban.cpp:82`, `src/mailbox.cpp:68`, `schemas/mysql.sql` (triggers). |
 | TFS 1.8 downgrade (8.60) | `src/iologindata.cpp:144` (authentication and auction exclusions), 321 (online), `src/player.cpp:3192` (removal), `src/mailbox.cpp:54`, `src/house.cpp` (`House::setOwner`), `src/save_manager.cpp:644` (replay), `data/scripts/creaturescripts/others/playerdeath.lua:56` (war kill), `data/migrations/63.lua` through `69.lua`. |
 
-## Implementation sequence and release gates
+## Implementation and verification sequence
+
+[Milestone 10.2.11](roadmap.md#milestone-10211-tfs-profile-and-game-bridge-coverage)
+covers the missing profile integrations for 1.4.2, 1.6 and 0.4 rev. 3777. Deliver the source-based implementation
+and installation instructions before publication. Test and certification work in the sequence below belongs to a
+later phase. The README records implementation and verification separately for each capability.
 
 1. **Establish reproducible databases and protect the reference profile.** Build isolated MariaDB fixtures from the reviewed DDL with synthetic rows, triggers, keys, SQL modes and collations. Exercise both clean and extended TFS 1.5 downgrade by Nekiro (8.60). Make extension columns optional on stock and enforce every installed visibility marker on extended databases. Verify hidden players stay hidden across profile, search, highscores, online and death links. Keep existing installations on the same profile key.
 2. **Ship 1.4.2 vertical coverage first.** Register a factory for the existing key. Reuse bounded scans, row mapping, column skills, vocation catalog, membership snapshot and flat deaths where the contracts match. Expose the three read capabilities and highscore categories together. Exercise scheduler → synchronization → public pages on an installation without Lua or native patches.
@@ -55,13 +60,13 @@ Keep the single `tfs` driver. The [service provider](../packages/laac/tfs-game-d
 
 The [bulk reader](../packages/laac/tfs-game-driver/src/TfsCharacterBulkReader.php) pages a projection of `players` by ID. Its skill extension currently selects columns on that same row. Provide a bounded batch enrichment or a dedicated 0.4 reader for `player_skills`. Add per-feature schema checks for the actual columns and sources, and useful operator messages when mandatory inputs are absent. Avoid guessing a profile from table names. Keep SQL read, runtime SQL write, standalone GlobalEvent and full Game Bridge separately identifiable in System Status and the compatibility matrix.
 
-### Automated evidence required before declaring support
+### Follow-up verification
 
 | Test layer | Acceptance evidence |
 | --- | --- |
 | Database contracts | Separate disposable MariaDB databases for all enabled profiles. Load reviewed schema, then synthetic public/staff/deleted characters, empty and large datasets, tied skills, promotions, environment/player/summon deaths, same-second deaths and repeat syncs. Run with only SELECT on game data. Assert canonical DTOs, cursor completion, per-victim/global limits, stable IDs and absence of duplicate or cross-world rows. |
 | LAAC end to end | Exercise real registration/driver selection, System Status, scheduler gating, reconciliation and the public pages on both themes. Missing table/permission, disabled death logging and unsupported clone mode must be distinguishable from a successful empty sync where observable. Preserve the previous good snapshot on source failure. Check feature-disabled and bridge-disabled paths. |
 | Engine contract | Use synthetic accounts on a pinned disposable engine and datapack, with legitimate test clients or the engine's own login tests. Verify create → login → save → logout → reload, rejection while pending and restoration after activation. Capture native online and death rows and consume them in LAAC. Include restart and two simultaneous operations for state-changing features. |
-| Repeatability | Record engine revision or source archive digest, DDL and fixture fingerprint, applied migration version, build parameters and test output per profile. Run fast database contracts on PRs and compiled-engine scenarios on scheduled CI and before release. A skip because sources, map or binary are missing is an unverified capability. Update the public matrix only for scenarios with passing evidence. |
+| Repeatability | Record engine revision or source archive digest, DDL and fixture fingerprint, applied migration version, build parameters and test output per profile. Run database contracts on PRs and compiled-engine scenarios on scheduled CI. Replace the untested label only for operations and engine versions covered by passing checks. |
 
 Existing SQLite coverage in `TfsGameDriverAccountIntegrationTest` and `TfsGameDriverCharacterIntegrationTest` remains useful for application behavior. MariaDB and engine tests cover trigger effects, source permissions, MEMORY membership and login/save semantics that SQLite cannot establish. This inventory is static analysis. No reference database or game process was modified or exercised.

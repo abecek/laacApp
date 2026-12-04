@@ -68,7 +68,6 @@ return Application::configure(basePath: dirname(__DIR__))
         CleanupContentMediaCommand::class,
         GenerateSitemapCommand::class,
         PublishDueContentCommand::class,
-        // TODO: Remove the database snapshot command before preparing the production release.
         ManageDatabaseSnapshotsCommand::class,
         ShowGameDatabaseStatusCommand::class,
         TestGameDatabaseConnectionCommand::class,

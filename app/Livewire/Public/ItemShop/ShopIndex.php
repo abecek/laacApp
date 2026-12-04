@@ -118,7 +118,7 @@ final class ShopIndex extends Component
         $quote = $confirmation->get($product, $user, $this->character);
         $this->quotedTownId = $quote['townId'];
 
-        $operations = $availability->getBridgeOperations();
+        $operations = $availability->getStorefrontOperations();
 
         return view('livewire.public.item-shop.shop-index', [
             'products' => $catalog->getVisibleProducts()->paginate(18),

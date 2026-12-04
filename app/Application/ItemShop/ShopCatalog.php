@@ -42,6 +42,7 @@ final class ShopCatalog
     {
         return hash('sha256', serialize([
             $product->sku, $product->type->value, $product->name, $product->definition, $price,
+            config('item-shop.delivery_backend'),
             $product->type->isParcel() ? [
                 config('item-shop.default_town_id'), config('item-shop.use_character_town'),
             ] : null,

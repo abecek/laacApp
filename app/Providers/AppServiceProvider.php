@@ -155,7 +155,7 @@ class AppServiceProvider extends ServiceProvider
         $securityLogConfig->ensureIsValid();
         $adminMfaConfig->ensureIsValid();
         $publicMfaConfig->ensureIsValid();
-        $gameAccountConfig->ensureIsValid();
+        $gameAccountConfig->validateSettings();
         $characterConfig->ensureIsValid();
         $this->app->make(GameOnlineConfiguration::class)->ensureIsValid();
         $this->app->make(GameDeathsConfiguration::class)->ensureIsValid();

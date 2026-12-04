@@ -8,6 +8,7 @@ use App\Application\Admin\AdminPermissionChecker;
 use App\Application\GameCharacter\CharacterAccessHolds;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\GameBridge\GameBridgeException;
+use App\Filament\Support\GameBridgeActionNotice;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\User;
 use Filament\Actions\Action;
@@ -20,6 +21,7 @@ final class CharacterNameStrikeAction
     public static function make(?User $owner = null): Action
     {
         return Action::make('requireCharacterNameChange')->label('Require name change')->requiresConfirmation()
+            ->modalDescription(fn () => GameBridgeActionNotice::description())
             ->schema([
                 Textarea::make('reason')->label('Reason shown to the player')->required()->maxLength(1000),
                 Textarea::make('audit_reason')->label('Internal note')->maxLength(1000),

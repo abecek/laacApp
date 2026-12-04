@@ -42,9 +42,9 @@ final class ManageDatabaseSnapshotsCommand extends Command
     {
         $requestedName = $this->argument('name');
         $name = $snapshots->dump(
-            is_string($requestedName) ? $requestedName : null,
-            (bool) $this->option('with-game-db'),
-            (bool) $this->option('with-config'),
+            requestedName: is_string($requestedName) ? $requestedName : null,
+            withGameDatabase: (bool) $this->option('with-game-db'),
+            withConfig: (bool) $this->option('with-config'),
         );
 
         $this->components->info("Created database snapshot [{$name}].");

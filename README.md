@@ -1,14 +1,16 @@
 # LAAC Account Maker
 
-LAAC is a web portal for Open Tibia servers. Server owners can publish news and manage player accounts
-from an admin panel. Players can browse the world, manage their characters and, on supported engines,
-use features such as house auctions and the Item Shop. One installation serves one game world.
+LAAC is an account maker and web portal for one Open Tibia game world. **The basic setup works with an unmodified
+TFS server.** Players can register game accounts through a direct database connection. On compatible profiles they
+can also create characters and browse world data. **Game Bridge** is an optional installation for actions the
+running game must perform, such as settling a house auction or admitting a guild member.
 
-| What do you want to do? | What you need | Start here |
+| Setup | What it enables | What to install or configure |
 | --- | --- | --- |
-| Explore the portal and admin panel | Bash and Docker Compose. The default `null` driver runs the portal independently of a game server. | [Quick Start](#quick-start) |
-| Show characters, highscores or guilds from my server | A profile with the corresponding reader and a read connection to the game database. Run the initial sync for the chosen feature. | [TFS compatibility](#tfs-compatibility) · [Connect the game database](docs/game-database-transport.md) · [Populate highscores](docs/highscores.md) |
-| Run actions in the game, such as house auctions or Item Shop deliveries | A running TFS with the profile's SQL, Lua GlobalEvent and the native extensions required by that feature. LAAC also needs its scheduler and queue worker. | [Features and prerequisites](integrations/tfs/README.md#features-that-require-a-working-game-bridge) · [Set up a local bridge](docs/local-development.md#game-bridge-for-local-tfs) |
+| **Basic · portal only** | Explore the public site, publish content and use the admin panel before connecting a game server. | Start with Bash and Docker Compose. Keep the default `null` driver and set `GAME_ACCOUNT_INTEGRATION_ENABLED=false` for portal-only registration. [Quick Start](#quick-start) |
+| **Basic · connected to TFS** | Register game accounts and update credentials. Supported profiles also provide character creation and world listings such as highscores, guilds and houses. | Select the TFS driver and matching schema profile. Configure a read connection for world syncs and a separate runtime SQL user for writes. Game-account integration is enabled by default. This setup needs no TFS Lua files or source patches. [Game account setup](docs/game-account-integration.md#enabling-the-integration) · [TFS compatibility](#tfs-compatibility) · [Database connection](docs/game-database-transport.md) |
+| **Game Bridge** | Execute live moderation, guild and war operations, house auctions and native Item Shop deliveries. | Add the bridge tables and SQL routines, install the profile’s Lua files and register its GlobalEvent in TFS. Apply the C++ source patches and rebuild TFS for features that require native support. Run the LAAC scheduler and queue worker. [Requirements by feature](integrations/tfs/README.md#features-that-require-a-working-game-bridge) · [Local bridge setup](docs/local-development.md#game-bridge-for-local-tfs) |
+| **Standalone shop plugin** | Deliver single-item parcels to online or offline characters without Game Bridge on TFS 1.5 downgrade by Nekiro (8.60). | Install two game database tables and one Lua GlobalEvent, configure the mailbox and run the shop scheduler. The stock TFS binary is sufficient. [Parcel plugin installation](integrations/tfs/standalone-parcel/README.md) |
 
 ## Quick Start
 
@@ -99,109 +101,75 @@ engine boundaries. Verify the intended operation on your own test server and dat
 
 ## Features
 
-LAAC is a **modular monolith** built with Laravel. Livewire powers the public portal and Filament powers
-the admin panel. See the [architecture guide](docs/architecture.md) for the application layers and their responsibilities.
-
-Game features use **driver capabilities**. For example, the online list reads a snapshot from LAAC's database.
-A game driver supplies the reader that imports online players from its engine. Another distribution can use
-the same synchronization workflow and public page by implementing that reader and declaring the capability.
-See [TFS compatibility](#tfs-compatibility) for the profiles shipped with LAAC and the
-[driver development guide](docs/game-driver-development.md) for adding support.
-
-- per-character [avatars and header backgrounds](docs/character-images.md) with private validated uploads,
-  owner removal and audited admin moderation;
-
-- delayed [character deletion](docs/character-deletion.md) with password/TOTP confirmation, support-admin cancellation,
-  source login blocking, scheduled purge and durable scheduling/completion emails;
-
-- runtime [character creation](docs/character-creation.md) from database/JSON templates with starter equipment,
-  account-scoped refresh, and per-character public visibility controls;
-
-- a **public [theme system](docs/theme-system.md)** with shared design tokens and a choice of the default Main theme
-  or Harbor with its two-column layout and top navigation dropdowns;
-- email verification, authenticated email change, password change/reset, required agreements, and optional agreement
-  preferences;
-- recovery-key generation, delayed rotation, emergency email change, and dedicated security-report flows;
-- public and guest support threads, image attachments, admin replies, internal notes, assignment, duplicate linking,
-  auto-close, and attachment retention;
-- a **separate Filament admin identity boundary** with custom roles and permissions;
-- required or optional admin TOTP with authenticator-app enrollment, single-use recovery codes, and emergency CLI
-  reset;
-- admin management for admin users, roles, permissions, public-user moderation, and support tickets;
-- manual public-account suspension with isolated external-security-reporter support access;
-- durable queued ban, shortening, and lift emails for linked LAAC and external TFS bans, with sync deduplication;
-- append-only TFS ban-history import and a unified, deduplicated private admin history without retrospective emails;
-- **public `en`/`pl`/`br` locale routing**, a persistent language switcher, and canonical language metadata;
-- localized News/Changelog and CMS Page editing with publication workflow, sanitized rich text, a reusable
-  **storage-neutral Media Library** with reusable albums, a visual thumbnail picker, asset/variant inspection, linked
-  usage discovery, preview, SEO metadata, and scheduled atomic XML sitemap generation;
-- database-managed topbar/sidebar/footer navigation and time-boxed localized announcement banners;
-- versioned [Downloads](docs/downloads.md) and an optional [Public Gallery](docs/content.md#public-gallery);
-- an optional [Item Shop](docs/item-shop.md) with an account point balance and source-confirmed TFS delivery;
-- optional [Stripe Checkout](docs/stripe-point-payments.md) for buying account points;
-- **database-backed [application settings](docs/settings.md)** with environment fallback and CSV import and export;
-- localized, versioned Server Rules with shared sanitized rich-text rendering, managed images, admin preview, publishing,
-  SEO/sitemap integration, dedicated permissions, and audit events;
-- scheduled recovery-key activation, login-history retention, support auto-close, and attachment retention;
-- scheduled, idempotent normalization of due CMS entries with content-operations logging;
-- optional, server-verified Cloudflare Turnstile protection for selected forms;
-- nonce-based Content Security Policy in report-only or enforced mode, with sanitized, rate-limited browser violation
-  reporting;
-- **separate `app` and `game` database connections** with optional persistent SSH forwarding, safe CLI diagnostics, and
-  super-admin connection tests;
-- a **package-extensible game-driver API** plus an official TFS account driver with explicit schema profiles, synchronous
-  account provisioning and credential updates, neutral account links, and bounded reconciliation;
-- an optional **[Game Bridge](docs/game-bridge-communication.md)** for actions that the running game server must
-  perform, such as delivering an Item Shop purchase. LAAC queues the command in the game database, a Lua handler
-  in TFS executes it, and LAAC reads the recorded result to update the order;
-- [bridge monitoring](docs/game-bridge-monitoring.md) lets authorized admins track the command backlog and processing
-  times in charts drawn from metrics stored in LAAC. Operators can configure how often LAAC collects samples and
-  how long it keeps them;
-- import and reconstruction of existing game accounts through single-use recovery links, with admin review,
-  resend, and revocation;
-- a private game-account dashboard showing link status and owned characters from local projections;
-- [game-account bans](docs/bans.md), with independent synchronization, external-ban enforcement, admin moderation,
-  private owner-facing ban details, and uncertain-write recovery; optional TFS bridge handlers enforce new bans
-  with town-temple relocation and kick, alongside separately authorized per-character administrative kick;
-- **atomic bulk character synchronization** with a dry-run preview. The local
-  read model is independent of account reconstruction and LAAC ownership;
-- localized, rate-limited character search, public profiles, and capped level/skill highscores with vocation filters;
-- atomic online snapshots, a localized paginated online list, and profile
-  online/offline status backed by fresh local snapshots. Failed source reads retain the last published list;
-- [recent deaths](docs/deaths.md) with paginated world history and a separate history on each character's profile;
-- private XML-derived vocation names and promotion groups, optional technical-vocation aliases, and character-level
-  visibility rules that exclude staff without hiding ordinary characters on privileged accounts;
-
-The current runtime supports one game world. [Guilds and guild wars](docs/guilds.md) provide synchronized public
-pages, offline-founder creation, local recruitment/presentation and admin moderation. The
-[Game Bridge](integrations/tfs/README.md) supports confirmed guild admission, leaving/removal and
-member/vice-leader rank changes. See [member management](docs/guild-member-management.md).
-See the [recruitment lifecycle](docs/guild-recruitment-lifecycle.md) for invitation/application rules and recovery.
-Leadership transfer, permanent-ban succession and delayed dissolution use profile-owned bridge handlers;
-see [leadership and dissolution](docs/guild-leadership-and-deletion.md). The default
-[guild runtime integration](docs/guild-runtime.md) requires the supplied engine refresh extension and v2 handlers;
-it updates online players without disconnecting them. Explicit legacy mode remains offline-only.
-Online [guild activity notices](docs/guild-activity-notifications.md) announce recruitment, lifecycle changes
-and guild house sales. The installation includes a separate post-ban guild memory refresh retry table.
-Rank-definition edits remain deferred. [War agreements](docs/guild-wars.md) support local declarations, consent,
-peace/surrender and admin decisions with capability-gated runtime handlers, exact frag limits and source deadlines.
-War execution requires the complete bridge installation and the [death-script hook](docs/guild-war-death-hook.md).
-
-[Houses](docs/houses.md) offers a read-only catalog and ownership views. In `read_write`, players can bid on
-free houses or list owned houses for sale with an optional Buy Now price. The current guild leader lists a guild
-house and an authorized administrator approves the terms. Leadership transfers preserve guild house ownership
-and contents. An optional [private house listing fee](docs/houses.md#private-house-listing-fee) charges a fixed
-amount in gold or a rate per sqm on publication. The bridge sends the online seller a personal message when
-a new private listing is published.
-
-**[Durable engine operations](docs/engine-operations.md)** and the
-[native house patches](integrations/tfs/patches/house-auctions/README.md) provide bank escrow, primary auction
-settlement and player sales. For engine versions with patches and a corresponding LAAC integration, see
-[TFS compatibility](#tfs-compatibility). The installation guide covers the native patches, financial SQL,
-Lua files and market handoff for `read_write`. The read-only catalog works with the standard TFS binary.
+LAAC is a **modular monolith** built with Laravel, with Livewire on the public portal and Filament in the admin
+panel. Game integrations use a **package-extensible driver API**. Each profile declares the readers and writers it
+supplies. Check [TFS compatibility](#tfs-compatibility) before enabling a game feature.
+[Architecture](docs/architecture.md) · [Driver development](docs/game-driver-development.md)
 
 The project currently uses Laravel 12.x, PHP 8.4 in the local container, Livewire 4, and Filament 5. Laravel 12 remains
 the selected baseline because the quality-tool dependency set is not yet compatible with Laravel 13's Symfony 8 chain.
+
+### Basic setup · portal features
+
+These features run in LAAC without Game Bridge. External services such as Stripe and Turnstile use their own configuration.
+
+- **Public themes and localization.** Choose Main or Harbor. Both support localized routes, a persistent language
+  switcher and canonical language metadata for English, Polish and Brazilian Portuguese. [Theme system](docs/theme-system.md)
+- **CMS, rich-text editor and Media Library.** Publish localized News, Changelog, CMS Pages and versioned Server Rules.
+  Editors can insert sanitized rich text and images, manage reusable albums, inspect variants and see where an asset
+  is used. Publication workflows include preview, permissions, audit events, scheduled publication and sitemap generation.
+  [Content](docs/content.md)
+- **Admin-configurable navigation.** Manage topbar, sidebar and footer links, and schedule localized announcement
+  banners. The portal also supports versioned [Downloads](docs/downloads.md) and an optional [Gallery](docs/content.md#public-gallery).
+- **Player accounts and support.** Email verification and changes, password changes and resets, versioned agreements,
+  recovery keys, emergency email changes and security reports. Support threads include guest access, image attachments,
+  admin replies, internal notes, assignment, duplicate linking, scheduled auto-close and attachment retention.
+- **Separate admin identities and permissions.** Filament has its own users, roles and permissions, authenticator-based
+  TOTP, single-use recovery codes and emergency CLI reset. Admins can suspend a portal account while preserving
+  isolated support access for an external security reporter.
+- **Settings and security.** Database-backed [settings](docs/settings.md) support environment fallback and CSV import
+  and export. Security controls include scheduled recovery-key activation and login-history retention, optional
+  server-verified Turnstile, and nonce-based Content Security Policy with rate-limited violation reporting.
+- **Item Shop catalog, wallet and payments.** Admins manage offers and point balances in LAAC. Players can buy points
+  through [Stripe Checkout](docs/stripe-point-payments.md). The delivery requirements for spending those points in
+  the game are listed below. [Item Shop](docs/item-shop.md)
+
+### Basic setup · direct TFS database access
+
+These features work without Game Bridge, added Lua scripts or a recompiled engine. **Read** means the driver imports
+or queries game data. **Write** means the operation also needs the appropriate runtime SQL grants.
+LAAC separates its application and game connections and supports SSH forwarding, CLI diagnostics and admin connection tests.
+
+| Feature | Game access | What players and admins can do |
+| --- | --- | --- |
+| **Game accounts** | Read / write | Register a linked TFS account and update its credentials. Reconstruct existing accounts through single-use recovery links with admin review, resend and revocation. The account dashboard shows link status and owned characters. [Account integration](docs/game-account-integration.md) |
+| **Characters and world listings** | Read | Import character snapshots, preview syncs with a dry run, and publish searchable profiles, level and skill highscores, online status and recent deaths. The online list retains the last published snapshot after a failed read. Vocation labels and visibility rules control public presentation. [Highscores](docs/highscores.md) · [Recent deaths](docs/deaths.md) |
+| **Character management** | Write for creation and deletion | Create characters from database or JSON templates with starter equipment. Schedule deletion with password/TOTP confirmation, source login blocking, support cancellation, purge and email notices. Public visibility, avatars and header images are managed in LAAC for synchronized characters. [Creation](docs/character-creation.md) · [Deletion](docs/character-deletion.md) · [Images](docs/character-images.md) |
+| **Guilds, wars and houses** | Read for public listings | Browse guilds, war records, houses and ownership. Guild presentation and recruitment requests are managed in LAAC. Explicit legacy guild creation can use direct SQL for an eligible offline founder. Accepting a recruit into the game guild uses the bridge. [Guilds](docs/guilds.md) · [Recruitment](docs/guild-recruitment-lifecycle.md) · [Houses](docs/houses.md) |
+| **Game-account bans** | Read for import, write for the direct backend | Synchronize external bans, import ban history, show private owner details and queue deduplicated notification emails. The explicitly selected direct backend supports SQL ban changes. Live enforcement through TFS is listed below. [Bans](docs/bans.md) |
+
+### Game Bridge required
+
+**Game Bridge** queues commands in the game database. A registered TFS Lua handler executes each command and
+records the outcome for LAAC. The base transport uses SQL and Lua. Native operations also require the corresponding
+C++ patches and a rebuilt TFS binary. The [installation matrix](integrations/tfs/README.md#features-that-require-a-working-game-bridge)
+lists the exact prerequisites for each feature.
+
+| Feature | Operations that require Game Bridge |
+| --- | --- |
+| **Live moderation** | Kick a character, teleport them to their temple, apply or release game login holds, and complete a required rename. The bridge ban backend applies, shortens or lifts bans and supports live relocation and kick. [Game-account bans](docs/bans.md) · [Character moderation](docs/admin.md#character-operation-journal) |
+| **Guild management and notices** | Runtime guild creation and renaming, admission, leaving or removal, rank changes, leadership transfer, succession and dissolution. The runtime refresh extension updates connected players. In-game notices announce recruitment, lifecycle events and guild house sales. [Runtime](docs/guild-runtime.md) · [Membership](docs/guild-member-management.md) · [Leadership](docs/guild-leadership-and-deletion.md) · [Notices](docs/guild-activity-notifications.md) |
+| **Guild war execution** | Apply agreed starts, peace or surrender in TFS and enforce frag limits and deadlines. Scoring also uses the TFS death hook. [War agreements](docs/guild-wars.md) · [Death hook](docs/guild-war-death-hook.md) |
+| **House auctions, sales and rent** | In `read_write` mode, reserve bids in the bank, settle auctions and player resales, process rent, and charge optional fixed or per-square-meter listing fees. Guild house sales include leader submission and admin approval. The online seller receives an in-game listing notice. [Houses and fees](docs/houses.md#private-house-listing-fee) · [Engine operations](docs/engine-operations.md) · [Native house patches](integrations/tfs/patches/house-auctions/README.md) |
+| **Native Item Shop delivery** | Deliver items and bundles, credit Premium Time, and grant outfits, addons or mounts when the engine advertises support. LAAC settles the order from the TFS receipt. [Delivery and recovery](docs/item-shop.md#delivery-and-recovery) |
+| **Bridge diagnostics and monitoring** | Test a round trip, inspect the heartbeat and track command backlog and processing time. Authorized admins see charts from locally retained metric samples. [Communication](docs/game-bridge-communication.md) · [Monitoring](docs/game-bridge-monitoring.md) |
+
+### Standalone shop plugin · Lua only
+
+On **TFS 1.5 downgrade by Nekiro (8.60)**, the optional parcel GlobalEvent delivers one item type per order
+(1–9 units, optional Action ID) to the selected town depot, including when the recipient is offline. This is a
+separate Item Shop backend with its own queue and heartbeat. Bundles, Premium Time and cosmetic rewards use the
+native delivery route above. [Installation, supported offers and recovery](integrations/tfs/standalone-parcel/README.md)
 
 ## Requirements
 
@@ -231,7 +199,7 @@ For a PHP installation outside Docker, the application and locked production dep
 - `ctype`, `curl`, `fileinfo`, `filter`, `hash`, `iconv`, `intl`, `json`, `mbstring`, `openssl`,
   `pcre`, `session`, and `tokenizer`
 - `dom`, `libxml`, `xmlreader`, and `zip`
-- `PDO` and `pdo_mysql` for MariaDB
+- `PDO` (Composer requirement `ext-pdo`) and the `pdo_mysql` driver for MariaDB connections
 - `redis` when using the default Redis session, cache, and queue configuration
 - `gd` with JPEG, PNG, and WebP support for Media Library validation, re-encoding, and thumbnails
 

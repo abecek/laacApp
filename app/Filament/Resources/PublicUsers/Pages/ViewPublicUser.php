@@ -19,6 +19,7 @@ use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Filament\Resources\PublicUsers\PublicUserResource;
 use App\Filament\Support\GameBanActions;
+use App\Filament\Support\GameBridgeActionNotice;
 use App\Models\AdminUser;
 use App\Models\Auth\UserRecoveryKeyChangeRequest;
 use App\Models\User;
@@ -104,6 +105,9 @@ class ViewPublicUser extends ViewRecord
                     $this->suspendPublicUser($data);
                 }),
             Action::make('releaseSecurityReportHold')->label('Release security report hold')->requiresConfirmation()
+                ->modalDescription(fn () => app(CharacterAccessHolds::class)->securityReleaseRequiresBridge($user)
+                    ? GameBridgeActionNotice::description()
+                    : __('This hold applies only to the portal and can be released locally.'))
                 ->visible(fn (): bool => app(CharacterAccessHolds::class)->getWebRestriction($user) === 'security_report'
                     && app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::PublicUsersStatusSuspend))
                 ->action(function () use ($user): void {

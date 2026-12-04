@@ -10,6 +10,7 @@ return [
     'excluded_town_ids' => '',
     'minimum_character_level' => 1,
     'use_character_town' => false,
+    'delivery_backend' => env('ITEM_SHOP_DELIVERY_BACKEND', 'bridge'),
     'schedule' => '* * * * *',
     'payments' => [
         'stripe' => [

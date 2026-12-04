@@ -10,6 +10,7 @@ use App\Models\ItemShop\ShopOrder;
 use App\Models\ItemShop\ShopOrderLine;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /** Submit orders in bounded batches independently of HTTP request and mail execution.
  * @SuppressWarnings("PHPMD.StaticAccess")
@@ -20,17 +21,19 @@ final readonly class DispatchShopOrders
         private DatabaseManager $database,
         private QueueGameDelivery $delivery,
         private ShopAvailability $availability,
+        private StandaloneParcelDelivery $parcels,
     ) {}
 
     public function run(): void
     {
-        $orders = ShopOrder::query()->where('state', ShopOrderState::Pending)
+        $this->parcels->processPending();
+        $orders = ShopOrder::query()->where('delivery_backend', 'bridge')->where('state', ShopOrderState::Pending)
             ->whereNull('bridge_operation_id')->orderBy('created_at')->limit(100)->pluck('id');
         if ($orders->isEmpty()) {
             return;
         }
-        $operations = $this->availability->getOperations();
-        if ($operations === []) {
+        $operations = $this->availability->getBridgeOperations();
+        if (empty($operations)) {
             return;
         }
 
@@ -39,7 +42,10 @@ final readonly class DispatchShopOrders
         }
     }
 
-    /** @throws ValidationException If the order has no confirmed retryable error. */
+    /**
+     * @throws ValidationException If the order has no confirmed retryable error.
+     * @throws Throwable
+     */
     public function retry(string $id, ?int $administrator = null): void
     {
         $this->database->connection('app')->transaction(function () use ($id, $administrator): void {
@@ -55,7 +61,11 @@ final readonly class DispatchShopOrders
         }, 3);
     }
 
-    /** @param list<string> $operations */
+    /**
+     * @param  list<string>  $operations
+     *
+     * @throws Throwable
+     */
     private function dispatch(string $id, array $operations): void
     {
         $this->database->connection('app')->transaction(function () use ($id, $operations): void {

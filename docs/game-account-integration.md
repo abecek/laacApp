@@ -6,9 +6,16 @@ permissions, source identity checks, and journal. Ban sync, public badges, and t
 but writes require `GAME_ACCOUNT_BANS_MODERATOR_CHARACTER_ID` to identify an existing technical TFS character
 (`players.id`, group 4, 5, or 6). Direct status editing cannot bypass that workflow.
 
-LAAC can synchronously provision and maintain the game-engine account linked to a public LAAC identity. The integration
-is disabled by default, uses an installed game-driver package, and never places plaintext passwords or reusable engine
-credential hashes in application storage, queues, logs, or scheduled-job payloads.
+Game-account integration is enabled by default. Registration provisions the linked TFS account synchronously through
+the selected driver's runtime SQL connection. It works without Game Bridge, Lua, C++ patches or a scheduler.
+LAAC keeps plaintext passwords and reusable engine credential hashes out of its storage, queues, logs and jobs.
+
+If registration shows “Account creation is temporarily unavailable”, check the daily
+`storage/logs/game-account-operations-YYYY-MM-DD.log` for `game_account.setup_failed`.
+An `AccountMakerSetupException` with `driver_disabled` means registration requested a game account while
+`GAME_DRIVER` was set to `null`. Select the driver and matching schema profile and configure the runtime SQL user,
+or set `GAME_ACCOUNT_INTEGRATION_ENABLED=false` for portal-only registration. Character creation has a separate
+[starter configuration and enable switch](character-creation.md#setup).
 
 This document covers account provisioning, credential writes, legacy reconstruction, and reconciliation.
 Character bulk synchronization and public search/profiles/highscores are implemented separately through the
@@ -96,7 +103,8 @@ Do not roll back to code that does not honor read-only links while game-account 
 
 ## Enabling the Integration
 
-Select the driver and an explicit schema profile, configure separate runtime credentials, then enable account writes:
+Select the driver and an explicit schema profile, then configure separate runtime credentials. The example below
+also opts into scheduled reconciliation of existing links, which is independently disabled by default.
 
 ```dotenv
 GAME_DRIVER=tfs

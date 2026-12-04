@@ -9,6 +9,7 @@ use App\Application\Account\Events\PublicUserRegistered;
 use App\Application\Auth\PublicPhoneNumberNormalizer;
 use App\Application\Auth\Validation\PublicUserRegistrationValidator;
 use App\Application\Consent\AcceptRequiredAgreements;
+use App\Application\GameAccount\Exceptions\AccountMakerSetupException;
 use App\Application\GameAccount\Exceptions\GameAccountOperationException;
 use App\Application\GameAccount\ProvisionGameAccountForUser;
 use App\Domain\Auth\PublicUserStatus;
@@ -64,6 +65,9 @@ class RegisterPublicUser
                 $registrationData->plainPassword,
             );
         } catch (GameAccountOperationException $exception) {
+            if ($exception instanceof AccountMakerSetupException) {
+                report($exception);
+            }
             if ($exception->failureCategory === GameAccountFailureCategory::AccountNameTaken) {
                 throw ValidationException::withMessages([
                     'nickname' => 'This account name is already used by the game server.',

@@ -19,6 +19,9 @@ below; the diagnostic has no dedicated SQL routine.
 
 ## Features that require a working Game Bridge
 
+For single-item shop parcels on TFS 1.5 downgrade by Nekiro (8.60), operators can instead install the
+[standalone postal GlobalEvent](standalone-parcel/README.md). The shop row below describes the native backend.
+
 These workflows rely on a fresh heartbeat and the matching capability from TFS. Install the complete SQL and Lua
 set, database grants and GlobalEvent for the [supported TFS profile](nekiro-1.5-8.6/README.md). The table shows
 what the feature needs beyond that common setup. Feature switches and runtime checks determine capability

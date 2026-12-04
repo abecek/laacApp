@@ -1,5 +1,11 @@
 # LAAC TFS Game Driver
 
+## Requirements
+
+The package requires PHP `^8.4.1` with PDO (`ext-pdo`). Connecting to a MariaDB or MySQL game database
+also requires the `pdo_mysql` driver. The LAAC PHP container includes both.
+See the [application requirements](../../../README.md#requirements) for the full extension list.
+
 ## House catalog
 
 The profile for TFS 1.5 downgrade by Nekiro (8.60) implements `houses.read.snapshot` through a replaceable

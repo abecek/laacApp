@@ -10,6 +10,7 @@ enum ShopOrderState: string
     case Delivered = 'delivered';
     case Retryable = 'retryable';
     case Failed = 'failed';
+    case Review = 'review';
 
     public function getLabel(): string
     {
@@ -18,6 +19,7 @@ enum ShopOrderState: string
             self::Delivered => 'Delivered',
             self::Retryable => 'Delivery requires attention',
             self::Failed => 'Delivery declined',
+            self::Review => 'Delivery under review',
         };
     }
 }

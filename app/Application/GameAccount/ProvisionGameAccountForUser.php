@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\GameAccount;
 
 use App\Application\GameAccount\Data\PendingGameAccountRegistration;
+use App\Application\GameAccount\Exceptions\AccountMakerSetupException;
 use App\Application\GameAccount\Exceptions\GameAccountOperationException;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameDriver\ResolveActiveGameDriver;
@@ -65,18 +66,25 @@ final readonly class ProvisionGameAccountForUser
         $descriptor = $driver->descriptor();
 
         if ($descriptor->key === 'null') {
-            throw new GameAccountOperationException(
+            throw new AccountMakerSetupException(
                 GameAccountFailureCategory::DriverDisabled,
-                'Game-account integration is enabled but no game driver is configured.',
+                'Registration requires a game account because GAME_ACCOUNT_INTEGRATION_ENABLED=true, '
+                .'but GAME_DRIVER is null. Select a driver (GAME_DRIVER=tfs for TFS), set GAME_DRIVER_PROFILE '
+                .'to the matching schema and configure game_runtime with SQL write access. Registration uses '
+                .'the runtime connection directly and does not require Game Bridge. For portal-only registration, '
+                .'set GAME_ACCOUNT_INTEGRATION_ENABLED=false. Character creation is enabled separately after '
+                .'configuring the starting town, spawn and equipment for your map. '
+                .'See docs/game-account-integration.md and docs/character-creation.md.',
             );
         }
 
         if (! $descriptor->supports(GameDriverCapability::AccountCreate)
             || ! $driver instanceof GameAccountProvisionerInterface
         ) {
-            throw new GameAccountOperationException(
+            throw new AccountMakerSetupException(
                 GameAccountFailureCategory::CapabilityNotSupported,
-                'The configured game driver cannot provision accounts.',
+                'The selected driver cannot create game accounts. Select a GAME_DRIVER and GAME_DRIVER_PROFILE '
+                .'with accounts.create support, or disable GAME_ACCOUNT_INTEGRATION_ENABLED for portal-only registration.',
             );
         }
 
@@ -88,9 +96,10 @@ final readonly class ProvisionGameAccountForUser
             && (! $descriptor->supports(GameDriverCapability::AccountPendingEmailVerificationLoginBlock)
                 || ! $driver instanceof PendingGameLoginBlockInterface)
         ) {
-            throw new GameAccountOperationException(
+            throw new AccountMakerSetupException(
                 GameAccountFailureCategory::CapabilityNotSupported,
-                'The configured game driver cannot block login before email verification.',
+                'The selected driver cannot block game login before email verification. Choose a compatible '
+                .'GAME_DRIVER_PROFILE or review GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_BLOCK_UNVERIFIED_LOGIN.',
             );
         }
 
@@ -211,9 +220,10 @@ final readonly class ProvisionGameAccountForUser
         try {
             return $this->driverResolver->resolve();
         } catch (GameDriverOperationException $exception) {
-            throw new GameAccountOperationException(
+            throw new AccountMakerSetupException(
                 GameAccountFailureCategory::ConfigurationInvalid,
-                'Game-account integration is not available.',
+                'LAAC could not initialize the game driver for registration. Check GAME_DRIVER, GAME_DRIVER_PROFILE '
+                .'and the installed driver package. Run php artisan game:driver:schema-check after selecting the profile.',
                 $exception,
             );
         }

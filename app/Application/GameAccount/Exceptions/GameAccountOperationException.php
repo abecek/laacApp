@@ -8,7 +8,7 @@ use App\Domain\GameAccount\GameAccountFailureCategory;
 use RuntimeException;
 use Throwable;
 
-final class GameAccountOperationException extends RuntimeException
+class GameAccountOperationException extends RuntimeException
 {
     public function __construct(
         public readonly GameAccountFailureCategory $failureCategory,

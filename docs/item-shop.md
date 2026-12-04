@@ -64,6 +64,13 @@ recipient blocks checkout before points are reserved. The accepted town ID is us
 Re-enter any value previously configured under the old delivery town key under the new key.
 
 
+**Delivery backend** is selected for each new purchase and recorded on the order. The
+[standalone parcel GlobalEvent](../integrations/tfs/standalone-parcel/README.md) delivers single-item offers to
+online and offline characters on TFS 1.5 downgrade by Nekiro (8.60) without a native patch. Its installation guide
+lists the supported quantities, permissions, heartbeat check and recovery procedure.
+
+### Game Bridge delivery (default)
+
 Install the native engine operations, then apply `011-item-shop-delivery.diff` and `012-outfit-look-types.diff`
 in order for the active TFS profile.
 Include `shop_delivery.lua` in the bridge deployment and set

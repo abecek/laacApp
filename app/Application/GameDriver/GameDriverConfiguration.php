@@ -41,6 +41,16 @@ final readonly class GameDriverConfiguration
         return $this->integer('game-driver.sync.batch_size', 1, 5_000);
     }
 
+    /** @return array{server_key: string, driver_key: string, driver_profile: string} Local game record identity. */
+    public function scope(): array
+    {
+        return [
+            'server_key' => $this->serverKey(),
+            'driver_key' => $this->activeDriverKey(),
+            'driver_profile' => $this->profile(),
+        ];
+    }
+
     public function lockSeconds(): int
     {
         return $this->integer('game-driver.sync.lock_seconds', 30, 86_400);

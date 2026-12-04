@@ -9,6 +9,7 @@ use App\Application\GameCharacter\RequestCharacterTeleport;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\GameBridge\GameBridgeException;
 use App\Filament\Resources\GameBridgeOperations\GameBridgeOperationResource;
+use App\Filament\Support\GameBridgeActionNotice;
 use App\Models\GameBridge\GameBridgeOperation;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\User;
@@ -25,7 +26,9 @@ final class CharacterTeleportAction
         return Action::make('teleportToTemple')
             ->label('Teleport to temple')
             ->requiresConfirmation()
-            ->modalDescription('Move the character to their town temple now, or on their next login.')
+            ->modalDescription(fn () => GameBridgeActionNotice::description(
+                'Move the character to their town temple now, or on their next login.',
+            ))
             ->visible(fn (GameCharacter $record): bool => app(RequestCharacterTeleport::class)->isEnabled()
                 && ! $record->privileged && ! $record->deletion_pending && $record->source_missing_at === null
                 && app(AdminPermissionChecker::class)->currentCan(AdminPermissionKey::GameCharactersTeleport))

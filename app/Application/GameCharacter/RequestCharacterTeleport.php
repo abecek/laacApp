@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
 
 final readonly class RequestCharacterTeleport
 {
-    public const OPERATION = 'character.teleport.temple.v1';
+    public const string OPERATION = 'character.teleport.temple.v1';
 
     public function __construct(
         private AdminPermissionChecker $permissions,
@@ -30,8 +30,7 @@ final readonly class RequestCharacterTeleport
 
     public function isEnabled(): bool
     {
-        return config('game-bridge.character_teleport_enabled') === true
-            && filter_var(config('game-bridge.enabled'), FILTER_VALIDATE_BOOL);
+        return config('game-bridge.character_teleport_enabled') === true;
     }
 
     /**

@@ -7,7 +7,8 @@ The local environment is designed for Windows with WSL2, Docker Desktop, and the
 - `nginx`: serves Laravel from `public/` on https://laac.test and redirects local HTTP traffic to HTTPS.
 - `php-fpm`: PHP 8.4 FPM application container with Composer, Redis extension, and Xdebug installed.
 - `app-db`: MariaDB 10.6 for Laravel application data.
-- `game-db`: MariaDB 10.6 for the local TFS game database. For runtime operations, [set up the Game Bridge](#game-bridge-for-local-tfs).
+- `game-db`: MariaDB 10.6 for the local TFS game database. For actions executed inside the running engine,
+  [set up the Game Bridge](#game-bridge-for-local-tfs).
 - `redis`: cache, queue, and session backend.
 - `mailpit`: local SMTP catcher and email UI.
 - `node`: frontend build tooling with HTTPS/WSS Vite development server support on `laac.test:5173`.
@@ -39,6 +40,8 @@ bin/build
 ```
 
 Once the homepage opens, follow [First admin login](../README.md#first-admin-login) to enter the dashboard.
+Before testing player registration, [connect your TFS profile and runtime SQL user](game-account-integration.md#enabling-the-integration).
+For a portal-only checkout, set `GAME_ACCOUNT_INTEGRATION_ENABLED=false` in `.env`.
 The [local demo walkthrough](../README.md#optional-demo-data) shows how to populate the news feed and switch themes.
 
 `bin/up` also pulls the pinned Stripe CLI image when it is missing. Run `bin/stripe listen` when testing Stripe payments.

@@ -170,6 +170,17 @@ final readonly class CharacterAccessHolds
         }
     }
 
+    /** A game-scoped security hold must also be released by TFS. */
+    public function securityReleaseRequiresBridge(User $owner): bool
+    {
+        return CharacterAccessHold::query()
+            ->where('user_id', $owner->id)
+            ->where('reason', 'security_report')
+            ->where('active', true)
+            ->whereNotNull('account_scope')
+            ->exists();
+    }
+
     /** Release the account block by its original source identity and retain the reviewing administrator. */
     public function releaseSecurity(AdminUser $admin, User $owner): void
     {

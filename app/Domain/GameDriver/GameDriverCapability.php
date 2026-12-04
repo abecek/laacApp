@@ -23,6 +23,7 @@ enum GameDriverCapability: string
     case AccountBanManagement = 'accounts.bans.manage';
     case CharacterCreate = 'characters.create';
     case CharacterDelete = 'characters.delete';
+    case StandaloneParcelDelivery = 'standalone.parcel.v1';
     case PremiumGrant = 'premium.grant';
     case TwoFactorProject = 'two_factor.project';
 }

@@ -34,6 +34,12 @@ final readonly class GameAccountConfiguration
             throw new InvalidArgumentException('The game-account runtime connection name must be configured.');
         }
 
+        if ($this->enabled() && $this->string("database.connections.{$connection}.username") === '') {
+            throw new InvalidArgumentException(
+                'GAME_DB_RUNTIME_USERNAME must be configured when game-account integration is enabled.',
+            );
+        }
+
         return $connection;
     }
 
@@ -70,8 +76,8 @@ final readonly class GameAccountConfiguration
         return $value;
     }
 
-    /** Validate dormant schedules while requiring write credentials only for enabled integration. */
-    public function ensureIsValid(): void
+    /** Validate local settings during bootstrap, including when the game database is not configured yet. */
+    public function validateSettings(): void
     {
         $this->enabled();
         $this->blockUnverifiedLogin();
@@ -80,16 +86,14 @@ final readonly class GameAccountConfiguration
         $this->reconciliationSchedule();
         $this->reconciliationBatchSize();
         $this->reconstruction->ensureIsValid();
+    }
 
+    /** Include runtime readiness in operator diagnostics. */
+    public function ensureIsValid(): void
+    {
+        $this->validateSettings();
         if ($this->enabled()) {
-            $connection = $this->runtimeConnectionName();
-            $username = $this->config->get("database.connections.{$connection}.username");
-
-            if (! is_string($username) || trim($username) === '') {
-                throw new InvalidArgumentException(
-                    'GAME_DB_RUNTIME_USERNAME must be configured when game-account integration is enabled.',
-                );
-            }
+            $this->runtimeConnectionName();
         }
     }
 

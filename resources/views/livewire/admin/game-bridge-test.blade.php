@@ -4,7 +4,9 @@
         {{ $forItemShop ? 'Test Item Shop connection' : 'Run round-trip test' }}
     </x-filament::button>
     <p class="text-sm text-gray-500 dark:text-gray-400">
-        @if ($forItemShop)
+        @if ($forItemShop && config('item-shop.delivery_backend') === 'globalevent')
+            Checks the standalone parcel GlobalEvent heartbeat without sending a parcel.
+        @elseif ($forItemShop)
             Checks the TFS round trip and delivery capabilities advertised by the Item Shop handler.
         @else
             Sends a harmless ping through the queue and waits for the running TFS Lua consumer.

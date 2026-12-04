@@ -76,6 +76,9 @@ final readonly class CheckoutShopOrder
             assert($account instanceof UserGameAccountLink);
 
             $townId = $product->type->isParcel() ? $this->resolveDeliveryTown($recipient, $quotedTownId) : null;
+            if ($townId !== null && ! $this->availability->supportsTown($townId, $operations)) {
+                throw ValidationException::withMessages(['character' => __('The selected depot is unavailable.')]);
+            }
 
             return $this->createOrder($user, $product, $account, $recipient, $price, $quantity, $key, $townId);
         }, 3);
@@ -100,6 +103,7 @@ final readonly class CheckoutShopOrder
     {
         $product = ShopProduct::query()->lockForUpdate()->find($id);
         if ($product === null || ! $this->availability->isSaleable($product, $operations)
+            || (in_array(StandaloneParcelDelivery::OPERATION, $operations, true) && $quantity !== 1)
             || ($quantity !== 1 && ! $product->type->isRepeatable())) {
             throw ValidationException::withMessages(['checkout' => __('This purchase is no longer available.')]);
         }
@@ -170,6 +174,7 @@ final readonly class CheckoutShopOrder
             'id' => (string) Str::ulid(),
             'user_id' => $user->id,
             'checkout_key' => $key,
+            'delivery_backend' => config('item-shop.delivery_backend'),
             ...$account->only(['server_key', 'driver_key', 'driver_profile']),
             'account_id' => $account->external_account_id,
             'character_id' => $character?->external_character_id,

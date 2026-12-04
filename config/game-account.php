@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Application\Settings\DurationEnvironment;
 
 return [
-    'enabled' => env('GAME_ACCOUNT_INTEGRATION_ENABLED', false),
+    'enabled' => env('GAME_ACCOUNT_INTEGRATION_ENABLED', true),
     'block_unverified_login' => env('GAME_ACCOUNTS_CHARACTERS_ACCOUNTS_BLOCK_UNVERIFIED_LOGIN', false),
     'runtime_connection_name' => 'game_runtime',
     'provisioning_prepared_timeout_seconds' => DurationEnvironment::read('GAME_ACCOUNT_PROVISIONING_PREPARED_TIMEOUT_TIME', 300),

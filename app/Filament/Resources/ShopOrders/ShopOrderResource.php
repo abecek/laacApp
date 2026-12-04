@@ -74,6 +74,7 @@ final class ShopOrderResource extends Resource
             TextColumn::make('state')->badge()
                 ->formatStateUsing(fn (ShopOrderState $state): string => __($state->getLabel())),
             TextColumn::make('result_code')->label(__('Result code'))->placeholder('—'),
+            TextColumn::make('delivery_backend')->label(__('Delivery backend'))->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('created_at')->dateTime()->sortable(),
         ])->filters([
             SelectFilter::make('state')->options($statuses),
@@ -152,6 +153,7 @@ final class ShopOrderResource extends Resource
             TextEntry::make('lines.quantity')->label('Offer quantity')->listWithLineBreaks(),
             TextEntry::make('points'),
             TextEntry::make('town_id')->label('Town ID')->placeholder('—'),
+            TextEntry::make('delivery_backend')->label(__('Delivery backend')),
             TextEntry::make('attempts'),
             TextEntry::make('bridge_operation_id')->label('Last GameBridge request')->copyable()->placeholder('—'),
             TextEntry::make('result_code')->placeholder('—'),

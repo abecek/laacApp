@@ -974,6 +974,16 @@ final class ApplicationSettingsTest extends TestCase
         }
     }
 
+    public function test_shop_delivery_backend_can_be_switched_through_settings(): void
+    {
+        $editor = app(SettingsEditor::class);
+        foreach (['globalevent', 'bridge'] as $backend) {
+            $changes = ['ITEM_SHOP_DELIVERY_BACKEND' => ['action' => 'override', 'value' => $backend]];
+            $editor->apply($this->admin, $editor->prepare($this->admin, $changes), true);
+            $this->assertSame($backend, config('item-shop.delivery_backend'));
+        }
+    }
+
     public function test_stripe_country_selection_can_be_saved_validated_and_cleared(): void
     {
         $key = 'ITEM_SHOP_PAYMENTS_STRIPE_COUNTRIES';

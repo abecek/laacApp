@@ -32,7 +32,9 @@ The default development setup uses Nginx, PHP-FPM, Composer, Node/Vite, two Mari
 The `app` connection owns LAAC data. The `game` and `game_runtime` connections belong to the game integration.
 The supplied local `game-db` service starts MariaDB. TFS and its game schema have their own installation.
 A fresh `.env.example` selects `APP_ENV=local`, the local `app-db` service, `GAME_DB_TRANSPORT=direct`,
-`GAME_DB_HOST=game-db`, `GAME_DRIVER=null`, and a disabled game bridge. Keep that baseline for portal-only work.
+`GAME_DB_HOST=game-db`, `GAME_DRIVER=null`, and a disabled game bridge. Game-account provisioning defaults to enabled.
+For portal-only registration, set `GAME_ACCOUNT_INTEGRATION_ENABLED=false`. For game registration,
+[configure the TFS driver, explicit profile and runtime credentials](game-account-integration.md#enabling-the-integration).
 For tasks that send commands to the game, [set up the TFS Game Bridge](#set-up-the-tfs-game-bridge).
 
 ## 2. Configure local HTTPS and start the services

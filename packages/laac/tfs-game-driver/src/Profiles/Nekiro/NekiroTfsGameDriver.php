@@ -38,6 +38,8 @@ use App\Application\GameHouse\Contracts\GameHouseReaderInterface;
 use App\Application\GameHouse\Contracts\GuildHouseTransferReader;
 use App\Application\GameHouse\Contracts\HouseOwnershipHistoryReader;
 use App\Application\GameHouse\Data\HouseSnapshotData;
+use App\Application\ItemShop\Contracts\StandaloneParcelProviderInterface;
+use App\Application\ItemShop\Contracts\StandaloneParcelTransportInterface;
 use App\Domain\GameBan\Contracts\GameBanSourceInterface as Bans;
 use App\Domain\GameBan\GameBanConflictException;
 use App\Domain\GameBan\GameBanHistoryRecord;
@@ -74,6 +76,7 @@ use Laac\TfsGameDriver\Contracts\TfsGuildReaderInterface;
 use Laac\TfsGameDriver\Contracts\TfsGuildRecruitmentEligibilityInterface;
 use Laac\TfsGameDriver\Contracts\TfsHouseReaderInterface;
 use Laac\TfsGameDriver\Contracts\TfsPublicVocationPolicyInterface;
+use Laac\TfsGameDriver\ItemShop\TfsParcelMailbox;
 use Laac\TfsGameDriver\TfsAccountIdentityPolicy;
 use Laac\TfsGameDriver\TfsAccountImportReader;
 use Laac\TfsGameDriver\TfsAccountSchemaProfile;
@@ -111,7 +114,8 @@ final readonly class NekiroTfsGameDriver extends Driver implements
     GuildHouseTransferReader,
     HouseOwnershipHistoryReader,
     Lifecycle,
-    Online
+    Online,
+    StandaloneParcelProviderInterface
 {
     /**
      * Explicit profile composition keeps schema, vocation, skill, and reader contracts replaceable.
@@ -232,6 +236,11 @@ final readonly class NekiroTfsGameDriver extends Driver implements
     public function readGuildJoinTime(string $commandId, string $payloadHash): ?int
     {
         return $this->lifecycleReader->joinTime($this->readConnection(), $commandId, $payloadHash);
+    }
+
+    public function standaloneParcelTransport(): StandaloneParcelTransportInterface
+    {
+        return new TfsParcelMailbox($this->runtimeConnection());
     }
 
     /** @throws GameBridgeException If the profile's runtime SQL connection cannot be initialized. */
@@ -359,6 +368,7 @@ final readonly class NekiroTfsGameDriver extends Driver implements
                 GameDriverCapability::GuildWarSnapshotRead,
                 GameDriverCapability::CharacterCreate,
                 GameDriverCapability::CharacterDelete,
+                GameDriverCapability::StandaloneParcelDelivery,
             ],
         );
     }

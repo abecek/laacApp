@@ -8,6 +8,10 @@ use App\Application\GameBridge\ReconcileGameBridgeOperation;
 use App\Application\GameDriver\Data\GameCharacterDeliveryData;
 use App\Application\GameDriver\GameDriverRegistry;
 use App\Application\ItemShop\CheckoutShopOrder;
+use App\Application\ItemShop\Contracts\StandaloneParcelProviderInterface;
+use App\Application\ItemShop\Contracts\StandaloneParcelTransportInterface;
+use App\Application\ItemShop\Data\StandaloneParcelReceipt;
+use App\Application\ItemShop\Data\StandaloneParcelRequest;
 use App\Application\ItemShop\DispatchShopOrders;
 use App\Application\ItemShop\ShopAvailability;
 use App\Application\ItemShop\ShopCatalog;
@@ -16,6 +20,10 @@ use App\Application\ItemShop\ShopPoints;
 use App\Application\ItemShop\ShopPurchaseAccess;
 use App\Domain\Auth\PublicUserStatus;
 use App\Domain\GameAccount\GameAccountLinkStatus;
+use App\Domain\GameDriver\Contracts\GameDriverInterface;
+use App\Domain\GameDriver\GameDriverApiVersion;
+use App\Domain\GameDriver\GameDriverCapability;
+use App\Domain\GameDriver\GameDriverDescriptor;
 use App\Domain\ItemShop\ShopOrderState;
 use App\Domain\ItemShop\ShopProductType;
 use App\Livewire\Public\ItemShop\ShopIndex;
@@ -24,8 +32,11 @@ use App\Models\GameDriver\GameCharacter;
 use App\Models\ItemShop\ShopOrder;
 use App\Models\ItemShop\ShopProduct;
 use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -57,6 +68,7 @@ final class ItemShopTest extends TestCase
             'game-driver.server_key' => 'primary',
             'game-bridge.enabled' => true,
             'item-shop.enabled' => true,
+            'item-shop.delivery_backend' => 'bridge',
             'item-shop.guest_catalog' => false,
             'item-shop.default_town_id' => 3,
             'item-shop.use_character_town' => false,
@@ -667,6 +679,158 @@ final class ItemShopTest extends TestCase
         $this->assertNotSame($first->id, $second->id);
         $this->assertSame($first->payload, $second->payload);
         $this->assertSame(['available' => 380, 'reserved' => 120], app(ShopPoints::class)->getBalance($this->buyer->id));
+    }
+
+    public function test_standalone_order_keeps_its_backend_and_settles_only_a_matching_receipt(): void
+    {
+        $this->configureStandalone();
+        $order = $this->buy((string) Str::uuid(), 1);
+        $processor = app(DispatchShopOrders::class);
+        config(['item-shop.delivery_backend' => 'bridge', 'item-shop.enabled' => false]);
+        $processor->run();
+        $source = DB::connection('parcel_test')->table('laac_parcel_deliveries');
+        $this->assertSame(1, $source->count());
+        $this->assertSame('19', (string) $source->value('player_id'));
+        $this->assertSame(1234, (int) $source->value('action_id'));
+        $this->assertDatabaseCount('game_bridge_operations', 0);
+        $source->update(['state' => 'review', 'result_code' => 'interrupted_delivery']);
+        $processor->run();
+        $this->assertSame(ShopOrderState::Review, $order->refresh()->state);
+        $this->assertSame(40, app(ShopPoints::class)->getBalance($this->buyer->id)['reserved']);
+        $source->update(['player_id' => 999, 'state' => 'delivered']);
+        $processor->run();
+        $this->assertSame('parcel_envelope_mismatch', $order->refresh()->result_code);
+        $source->update(['player_id' => 19, 'result_code' => 'parcel_delivered']);
+        $processor->run();
+        $processor->run();
+        $this->assertSame(ShopOrderState::Delivered, $order->refresh()->state);
+        $this->assertSame(['available' => 460, 'reserved' => 0], app(ShopPoints::class)->getBalance($this->buyer->id));
+        $this->assertDatabaseCount('shop_order_mail', 1);
+    }
+
+    public function test_custom_parcel_driver_sets_limits_and_only_settles_orders_in_its_scope(): void
+    {
+        $this->configureStandalone();
+        $original = $this->buy((string) Str::uuid(), 1);
+        $transport = $this->createMock(StandaloneParcelTransportInterface::class);
+        $transport->method('hasHeartbeat')->willReturn(true);
+        $transport->method('supportsUnits')->willReturnMap([[12, true]]);
+        $transport->method('supportsTown')->willReturnMap([[105, true]]);
+        $registry = app(GameDriverRegistry::class);
+        $registry->register('custom', function (string $profile) use ($transport): GameDriverInterface {
+            $driver = $this->createStubForIntersectionOfInterfaces([
+                GameDriverInterface::class, StandaloneParcelProviderInterface::class,
+            ]);
+            $driver->method('descriptor')->willReturn(new GameDriverDescriptor(
+                'custom', 'Custom parcels', 'test/parcels', '1.0', GameDriverApiVersion::CURRENT,
+                $profile, [GameDriverCapability::StandaloneParcelDelivery],
+            ));
+            $driver->method('standaloneParcelTransport')->willReturn($transport);
+            self::assertInstanceOf(GameDriverInterface::class, $driver);
+
+            return $driver;
+        });
+        config(['game-driver.driver' => 'custom', 'game-driver.profile' => 'first', 'item-shop.default_town_id' => 105]);
+        $scope = ['driver_key' => 'custom', 'driver_profile' => 'first'];
+        $this->buyer->gameAccountLinks()->update($scope);
+        $this->character->update($scope);
+        $definition = $this->product->definition;
+        $definition['items'][0]['count'] = 12;
+        $this->product->update(['definition' => $definition]);
+        $order = $this->buy((string) Str::uuid(), 1);
+        $transport->expects($this->once())->method('exchange')->with(
+            $this->callback(fn (StandaloneParcelRequest $request): bool => $request->orderId === $order->id && $request->units === 12 && $request->townId === 105),
+            false,
+        )->willReturn(new StandaloneParcelReceipt('delivered', 'parcel_delivered'));
+        $processor = app(DispatchShopOrders::class);
+        config(['game-driver.profile' => 'second']);
+        $processor->run();
+        config(['game-driver.profile' => 'first', 'game-driver.server_key' => 'other']);
+        $processor->run();
+        $this->assertSame(ShopOrderState::Pending, $order->refresh()->state);
+        config(['game-driver.server_key' => 'primary']);
+        $processor->run();
+        $this->assertSame(ShopOrderState::Delivered, $order->refresh()->state);
+        $this->assertSame(ShopOrderState::Pending, $original->refresh()->state);
+    }
+
+    public function test_standalone_storefront_offers_only_supported_items_before_confirmation(): void
+    {
+        $this->configureStandalone();
+        $this->actingAs($this->buyer);
+        config(['themes.public.preview_enabled' => true]);
+        $premium = $this->product->replicate()->fill([
+            'sku' => 'premium-standalone', 'type' => ShopProductType::Premium, 'definition' => ['days' => 3],
+        ]);
+        $premium->save();
+        foreach (['/shop', '/harbor/shop'] as $url) {
+            $this->get($url)->assertOk()
+                ->assertSee('wire:click="review('.$this->product->id.')"', false)
+                ->assertDontSee('wire:click="review('.$premium->id.')"', false);
+        }
+        Livewire::test(ShopIndex::class)->call('review', $this->product->id)
+            ->assertSee('even if the character is offline')->assertDontSee('Offer quantity');
+    }
+
+    public function test_standalone_checkout_checks_quantity_profile_and_heartbeat_and_releases_a_known_refusal(): void
+    {
+        $this->configureStandalone();
+        $availability = app(ShopAvailability::class);
+        $source = DB::connection('parcel_test');
+        $this->assertTrue($availability->isSaleable($this->product, $availability->getOperations()));
+        config(['game-driver.profile' => 'tfs-1.6']);
+        $this->assertSame([], $availability->getOperations());
+        config(['game-driver.profile' => 'nekiro-1.5-8.6']);
+        $source->table('laac_parcel_consumers')->update(['heartbeat' => time() - 90]);
+        $this->assertNull($availability->getStorefrontOperations());
+        $source->table('laac_parcel_consumers')->update(['heartbeat' => time()]);
+        try {
+            $this->buy((string) Str::uuid(), 2);
+            $this->fail('Repeated standalone offers must be rejected before reservation.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('checkout', $exception->errors());
+        }
+        $order = $this->buy((string) Str::uuid(), 1);
+        $processor = app(DispatchShopOrders::class);
+        $processor->run();
+        $source->table('laac_parcel_deliveries')->update(['state' => 'refused', 'result_code' => 'recipient_changed']);
+        $processor->run();
+        $processor->run();
+        $this->assertSame(ShopOrderState::Failed, $order->refresh()->state);
+        $this->assertSame(['available' => 500, 'reserved' => 0], app(ShopPoints::class)->getBalance($this->buyer->id));
+    }
+
+    /** Exercise the stock profile against a dedicated, local in-memory source. */
+    private function configureStandalone(): void
+    {
+        config(['game-driver.driver' => 'tfs', 'game-driver.profile' => 'nekiro-1.5-8.6',
+            'game-bridge.enabled' => false, 'item-shop.delivery_backend' => 'globalevent',
+            'game-account.runtime_connection_name' => 'parcel_test',
+            'database.connections.parcel_test' => ['driver' => 'sqlite', 'database' => ':memory:', 'username' => 'test']]);
+        $scope = ['driver_key' => 'tfs', 'driver_profile' => 'nekiro-1.5-8.6'];
+        $this->buyer->gameAccountLinks()->update($scope);
+        $this->character->update($scope);
+        $definition = $this->product->definition;
+        $definition['items'][0]['count'] = 3;
+        $this->product->update(['definition' => $definition]);
+        $schema = Schema::connection('parcel_test');
+        $schema->create('laac_parcel_consumers', function (Blueprint $table): void {
+            $table->string('server_key')->primary();
+            $table->integer('protocol');
+            $table->integer('heartbeat');
+        });
+        $schema->create('laac_parcel_deliveries', function (Blueprint $table): void {
+            $table->string('delivery_id')->primary();
+            $table->string('server_key');
+            foreach (['account_id', 'player_id', 'town_id', 'item_id', 'units', 'action_id'] as $name) {
+                $table->integer($name)->nullable();
+            }
+            $table->string('state')->default('queued');
+            $table->string('result_code')->nullable();
+        });
+        DB::connection('parcel_test')->table('laac_parcel_consumers')->insert([
+            'server_key' => 'primary', 'protocol' => 1, 'heartbeat' => time(),
+        ]);
     }
 
     private function buy(string $key, int $quantity = 3): ShopOrder

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Application\GameCharacter;
 
+use App\Application\GameAccount\Exceptions\AccountMakerSetupException;
 use App\Application\GameDriver\Contracts\GameCharacterCreatorInterface;
 use App\Application\GameDriver\GameDriverConfiguration;
 use App\Application\GameDriver\ResolveActiveGameDriver;
 use App\Domain\Auth\PublicUserStatus;
+use App\Domain\GameAccount\GameAccountFailureCategory;
 use App\Domain\GameAccount\GameAccountLinkStatus;
 use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\User;
@@ -43,8 +45,16 @@ final readonly class CharacterCreationAccess
     public function resolve(User $user): array
     {
         $user = $user->fresh();
-        if (! config('game-character-creation.enabled') || $user === null
-            || $user->status !== PublicUserStatus::Active || $user->email_verified_at === null) {
+        if ($user === null || $user->status !== PublicUserStatus::Active || $user->email_verified_at === null) {
+            throw new AuthorizationException;
+        }
+        if (! config('game-character-creation.enabled')) {
+            if (config('game-account.enabled')) {
+                report(new AccountMakerSetupException(GameAccountFailureCategory::ConfigurationInvalid,
+                    'Character creation was requested while disabled. Configure the starting town, spawn and '
+                    .'equipment for your map, then enable GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_'
+                    .'CREATION_ENABLED on a profile supporting characters.create. See docs/character-creation.md.'));
+            }
             throw new AuthorizationException;
         }
         $link = $user->gameAccountLinks()->where('server_key', $this->settings->serverKey())

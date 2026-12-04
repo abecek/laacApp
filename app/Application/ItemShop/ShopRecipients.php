@@ -18,11 +18,7 @@ final readonly class ShopRecipients
     /** Resolve the active account on the configured game server and profile. */
     public function getAccount(User $user): ?UserGameAccountLink
     {
-        $scope = [
-            'server_key' => $this->driver->serverKey(),
-            'driver_key' => $this->driver->activeDriverKey(),
-            'driver_profile' => $this->driver->profile(),
-        ];
+        $scope = $this->driver->scope();
         $link = $user->gameAccountLinks()->where($scope)->where('status', GameAccountLinkStatus::Active)->first();
         if ($link === null || $link->only(array_keys($scope)) !== $scope
             || ! $this->isGameId($link->external_account_id)) {

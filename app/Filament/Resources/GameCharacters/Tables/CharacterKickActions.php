@@ -8,6 +8,7 @@ use App\Application\Admin\AdminPermissionChecker;
 use App\Application\GameCharacter\RequestGameCharacterKick;
 use App\Domain\Auth\AdminPermissionKey;
 use App\Domain\GameBridge\GameBridgeException;
+use App\Filament\Support\GameBridgeActionNotice;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\User;
 use Filament\Actions\Action;
@@ -25,7 +26,9 @@ final class CharacterKickActions
         return [Action::make('kickFromGame')->label('Kick from game')->icon('heroicon-o-arrow-right-start-on-rectangle')
             ->color('warning')->requiresConfirmation()
             ->modalHeading(fn (GameCharacter $record): string => 'Kick '.$record->name.' from game')
-            ->modalDescription('Disconnect this character now, without teleporting or banning the account.')
+            ->modalDescription(fn () => GameBridgeActionNotice::description(
+                'Disconnect this character now, without teleporting or banning the account.',
+            ))
             ->schema([Textarea::make('reason')->required()->maxLength(255)])
             ->visible(fn (GameCharacter $record): bool => config('game-bridge.character_kick_enabled') === true
                 && ! $record->privileged && $record->source_missing_at === null

@@ -23,7 +23,9 @@ final readonly class ItemShopStatusSection
     /** Show local worker diagnostics without querying the game server. */
     public function make(bool $canProbe): Section
     {
-        $oldest = ShopOrder::query()->whereIn('state', [ShopOrderState::Pending, ShopOrderState::Retryable])
+        $oldest = ShopOrder::query()->whereIn('state', [
+            ShopOrderState::Pending, ShopOrderState::Retryable, ShopOrderState::Review,
+        ])
             ->oldest('created_at')->first(['created_at']);
         $lastRun = $this->cache->get('item-shop.processor.last-run');
 

@@ -194,7 +194,8 @@ php artisan game:driver:schema-check
 php artisan game:sync:status
 ```
 
-Before enabling `GAME_ACCOUNT_INTEGRATION_ENABLED`, review the supported profile and least-privilege grants, then run:
+Account integration defaults to enabled. Before opening registration, review the profile and least-privilege
+runtime grants, then run:
 
 ```bash
 php artisan game:accounts:status

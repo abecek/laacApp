@@ -82,6 +82,15 @@ return [
         ],
     ], ['subgroup' => 'Stripe']],
     ['Item Shop', 'Delivery', [
+        'ITEM_SHOP_DELIVERY_BACKEND' => [
+            'item-shop.delivery_backend', 'Delivery backend',
+            'Select the handler for new purchases. The standalone GlobalEvent delivers single-item parcels on '
+                .'compatible game profiles. Accepted orders keep their original handler.',
+            'bridge', 'type' => 'choice',
+            'choices' => ['bridge', 'globalevent'],
+            'choiceLabels' => ['bridge' => 'Game Bridge', 'globalevent' => 'Standalone parcel GlobalEvent'],
+            'impact' => 'The selected handler determines which products can be purchased and delivered.',
+        ],
         'ITEM_SHOP_DELIVERY_USE_CHARACTER_TOWN' => [
             'item-shop.use_character_town', 'Use the recipient’s home town',
             'Deliver items and bundles to the depot in the selected character’s home town.',

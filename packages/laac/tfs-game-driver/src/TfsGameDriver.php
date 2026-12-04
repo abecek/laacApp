@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Laac\TfsGameDriver;
 
+use App\Application\GameAccount\Exceptions\AccountMakerSetupException;
 use App\Application\GameAccount\Exceptions\GameAccountOperationException;
 use App\Application\GameAccount\GameAccountConfiguration;
 use App\Application\GameDriver\Contracts\GameDriverSchemaInspectorInterface as Schema;
@@ -35,6 +36,7 @@ use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Connection;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\QueryException;
+use InvalidArgumentException;
 use Throwable;
 
 /**
@@ -110,12 +112,15 @@ readonly class TfsGameDriver implements BulkRead, Driver, Email, Link, LoginBloc
             : $this->identityPolicy->hashPassword($request->plainPassword);
 
         try {
-            return $this->runtimeConnection()->transaction(function () use (
+            $connection = $this->provisioningConnection();
+
+            return $connection->transaction(function () use (
+                $connection,
                 $request,
                 $profile,
                 $passwordHash,
             ): GameAccountProvisioningResult {
-                $existing = $this->runtimeConnection()
+                $existing = $connection
                     ->table('accounts')
                     ->where('name', $request->nickname)
                     ->lockForUpdate()
@@ -145,15 +150,21 @@ readonly class TfsGameDriver implements BulkRead, Driver, Email, Link, LoginBloc
                     $values['creation'] = now()->timestamp;
                 }
 
-                $id = $this->runtimeConnection()->table('accounts')->insertGetId($values);
+                $id = $connection->table('accounts')->insertGetId($values);
 
                 return new GameAccountProvisioningResult((string) $id);
             });
         } catch (GameAccountOperationException $exception) {
             throw $exception;
         } catch (QueryException $exception) {
+            $category = $this->failureClassifier->classify($exception);
+            if ($category === GameAccountFailureCategory::RuntimeWriteDenied) {
+                throw new AccountMakerSetupException($category, 'TFS denied SQL access during account registration. '
+                    .'Check the game_runtime credentials and the account-table grants, including SELECT and INSERT. '
+                    .'See docs/game-account-integration.md.', $exception);
+            }
             throw new GameAccountOperationException(
-                $this->failureClassifier->classify($exception),
+                $category,
                 'The TFS account could not be created.',
                 $exception,
             );
@@ -217,6 +228,19 @@ readonly class TfsGameDriver implements BulkRead, Driver, Email, Link, LoginBloc
     protected function runtimeConnection(): Connection
     {
         return $this->database()->connection($this->configuration()->runtimeConnectionName());
+    }
+
+    /** Identify an incomplete registration setup before starting the game transaction. */
+    private function provisioningConnection(): Connection
+    {
+        try {
+            return $this->runtimeConnection();
+        } catch (InvalidArgumentException $exception) {
+            throw new AccountMakerSetupException(GameAccountFailureCategory::ConfigurationInvalid,
+                'The TFS runtime connection for registration is not configured correctly. '
+                .'Check the game_runtime connection and GAME_DB_RUNTIME_USERNAME in the deployment settings.',
+                $exception);
+        }
     }
 
     /** @param array<string, scalar> $values */

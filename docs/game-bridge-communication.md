@@ -50,6 +50,9 @@ TFS runs its entry script from `data/globalevents/scripts/laac_bridge.lua`. See 
 
 ## Features that use the bridge
 
+The Item Shop can also deliver single-item parcels through the
+[standalone GlobalEvent](../integrations/tfs/standalone-parcel/README.md), which has its own queue and heartbeat.
+
 The installed profile advertises the operations it supports. Availability also depends on the feature's settings
 and any required native TFS patch.
 

@@ -93,7 +93,7 @@ final readonly class TestGameBridge
      * @throws AuthorizationException If status access or current super-admin authority has been revoked.
      * @throws QueryException If resolving the current admin's identity, roles or permissions fails.
      */
-    private function authorize(): void
+    public function authorize(): void
     {
         if (! $this->permissions->currentCan(AdminPermissionKey::SystemStatusView)
             || ! $this->permissions->currentAdminUser()?->isSuperAdmin()) {

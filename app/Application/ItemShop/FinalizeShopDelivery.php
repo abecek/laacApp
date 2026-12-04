@@ -56,6 +56,20 @@ final readonly class FinalizeShopDelivery implements GameBridgeExpiryConsumerInt
         }, 3);
     }
 
+    /** Capture once and enqueue mail inside the caller's locked order transaction. */
+    public function captureReservation(ShopOrder $order): void
+    {
+        $this->points->record($order->user_id, 'capture', -$order->points, -$order->points, $order->id);
+        $buyer = User::query()->findOrFail($order->user_id);
+        if ($buyer->hasVerifiedEmail()) {
+            $this->database->connection('app')->table('shop_order_mail')->insert([
+                'shop_order_id' => $order->id,
+                'recipient' => $buyer->email,
+                'locale' => $order->locale,
+            ]);
+        }
+    }
+
     /** Capture or release the reservation only after definitive source evidence. */
     private function settle(ShopOrder $order, GameBridgeOperation $operation): ShopOrderState
     {
@@ -85,13 +99,12 @@ final readonly class FinalizeShopDelivery implements GameBridgeExpiryConsumerInt
             || ($receipt['accountId'] ?? null) !== $order->account_id) {
             throw new GameBridgeException('Delivery receipt does not match the confirmed shop order.');
         }
-        $this->points->record($order->user_id, 'capture', -$order->points, -$order->points, $order->id);
         $town = $receipt['townName'] ?? null;
         $order->town_name = is_string($town) ? $town : null;
         if (in_array($operation->operation, ['delivery.premium.v1', ShopProductType::Premium->getOperation()], true)) {
             $this->refreshPremiumExpiry($order, $receipt['premiumEndsAt'] ?? null);
         }
-        $this->recordMail($order);
+        $this->captureReservation($order);
     }
 
     /** Apply the confirmed expiry only to the same active link; older receipts cannot shorten it. */
@@ -116,18 +129,6 @@ final readonly class FinalizeShopDelivery implements GameBridgeExpiryConsumerInt
         if ($link !== null && $link->only(array_keys($scope)) === $scope
             && $link->external_account_id === $order->account_id && ($link->premium_ends_at ?? 0) < $expiry) {
             $link->update(['premium_ends_at' => $expiry]);
-        }
-    }
-
-    private function recordMail(ShopOrder $order): void
-    {
-        $buyer = User::query()->findOrFail($order->user_id);
-        if ($buyer->hasVerifiedEmail()) {
-            $this->database->connection('app')->table('shop_order_mail')->insert([
-                'shop_order_id' => $order->id,
-                'recipient' => $buyer->email,
-                'locale' => $order->locale,
-            ]);
         }
     }
 }

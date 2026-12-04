@@ -29,6 +29,7 @@ use App\Models\GameBridge\GameBridgeOperation;
 use App\Models\GameDriver\GameCharacter;
 use App\Models\User;
 use Database\Seeders\AdminPermissionSeeder;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -117,6 +118,22 @@ class CharacterKickTest extends TestCase
             ->assertSee('href="'.public_route('home', locale: 'pl').'"', false);
     }
 
+    public function test_moderation_dialogs_explain_the_disabled_bridge_before_confirmation(): void
+    {
+        config()->set(['game-bridge.enabled' => false, 'game-bridge.character_teleport_enabled' => true,
+            'game-bridge.character_name_strike_enabled' => true]);
+        $this->actingAs($this->admin([AdminPermissionKey::PublicUsersView, AdminPermissionKey::GameCharactersKick,
+            AdminPermissionKey::GameCharactersTeleport, AdminPermissionKey::GameCharactersRequireRename]), 'admin');
+        foreach (['kickFromGame', 'teleportToTemple', 'requireCharacterNameChange'] as $name) {
+            Livewire::test(ListGameCharacters::class)->assertTableActionVisible($name, $this->character)
+                ->assertTableActionExists($name, fn (Action $action): bool => $action->getModalDescription()
+                    === 'This action requires Game Bridge. Enable it before continuing.', $this->character);
+        }
+        Livewire::test(ListGameCharacters::class)->callTableAction('teleportToTemple', $this->character)
+            ->assertNotified('Game bridge is disabled.');
+        $this->assertDatabaseCount('game_bridge_operations', 0);
+    }
+
     public function test_character_journal_includes_global_teleport_and_scopes_history_to_the_account(): void
     {
         config()->set([
@@ -193,6 +210,21 @@ class CharacterKickTest extends TestCase
         $this->assertDatabaseHas('game_character_kick_operations', ['reason' => 'Character name strike']);
     }
 
+    public function test_admin_can_release_a_portal_only_hold_with_the_bridge_disabled(): void
+    {
+        config()->set(['game-bridge.enabled' => false, 'game-bridge.security_report_hold_enabled' => true]);
+        $user = User::factory()->create();
+        app(ApplySecurityReportHold::class)->apply($user, 'report:2', 'Verified report');
+        $this->actingAs($this->admin([AdminPermissionKey::PublicUsersView, AdminPermissionKey::PublicUsersStatusSuspend]),
+            'admin');
+        Livewire::test(ViewPublicUser::class, ['record' => $user->id])
+            ->assertActionExists('releaseSecurityReportHold', fn (Action $action): bool => $action->getModalDescription()
+                === 'This hold applies only to the portal and can be released locally.')
+            ->callAction('releaseSecurityReportHold');
+        $this->assertNull(app(CharacterAccessHolds::class)->getWebRestriction($user));
+        $this->assertDatabaseCount('game_bridge_operations', 0);
+    }
+
     public function test_linked_security_hold_requires_a_release_capability(): void
     {
         config()->set('game-bridge.security_report_hold_enabled', true);
@@ -223,6 +255,15 @@ class CharacterKickTest extends TestCase
 
         $admin = $this->admin([AdminPermissionKey::PublicUsersView, AdminPermissionKey::PublicUsersStatusSuspend]);
         $this->user->forceFill(['status' => PublicUserStatus::Suspended])->save();
+        $this->actingAs($admin, 'admin');
+        config()->set('game-bridge.enabled', false);
+        Livewire::test(ViewPublicUser::class, ['record' => $this->user->id])
+            ->assertActionExists('releaseSecurityReportHold', fn (Action $action): bool => $action->getModalDescription()
+                === 'This action requires Game Bridge. Enable it before continuing.')
+            ->callAction('releaseSecurityReportHold')->assertNotified('Game bridge is disabled.');
+        $this->assertSame('security_report', $holds->getWebRestriction($this->user));
+        $this->assertDatabaseCount('game_bridge_operations', 1);
+        config()->set('game-bridge.enabled', true);
         $holds->releaseSecurity($admin, $this->user);
         $release = GameBridgeOperation::query()->where('operation', CharacterAccessHolds::RELEASE)->sole();
         $this->assertSame('security_report', $holds->getWebRestriction($this->user));

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Application\GameAccount\Exceptions\AccountMakerSetupException;
 use App\Application\GameCharacter\ChangeCharacterPublicVisibility;
+use App\Application\GameCharacter\CharacterCreationAccess;
 use App\Application\GameCharacter\CharacterNameConfiguration;
 use App\Application\GameCharacter\CreateAccountCharacter;
 use App\Application\GameCharacter\PublicCharacterEligibility;
@@ -28,6 +30,7 @@ use Database\Seeders\AdminRoleSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -53,6 +56,16 @@ class CharacterCreationTest extends TestCase
         $this->user->gameAccountLinks()->create(['server_key' => 'primary', 'driver_key' => 'creator',
             'driver_profile' => 'test', 'external_account_id' => '42', 'status' => GameAccountLinkStatus::Active,
             'credentials_managed' => true]);
+    }
+
+    public function test_disabled_creation_reports_setup_only_on_an_explicit_request(): void
+    {
+        config(['game-character-creation.enabled' => false, 'game-account.enabled' => true]);
+        Exceptions::fake();
+        $this->assertFalse(app(CharacterCreationAccess::class)->available($this->user));
+        Exceptions::assertNotReported(AccountMakerSetupException::class);
+        $this->actingAs($this->user)->get(public_route('account.characters.create'))->assertForbidden();
+        Exceptions::assertReported(fn (AccountMakerSetupException $exception): bool => str_contains($exception->getMessage(), 'GAME_ACCOUNTS_CHARACTERS_CHARACTER_CREATION_DELETION_CREATION_ENABLED'));
     }
 
     public function test_dashboard_disables_creation_at_or_above_capacity_and_enables_it_below_capacity(): void

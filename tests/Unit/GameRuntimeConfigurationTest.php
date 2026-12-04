@@ -20,16 +20,18 @@ class GameRuntimeConfigurationTest extends TestCase
             $_ENV = [];
             $_SERVER = [];
 
-            echo json_encode([require $argv[2], require $argv[3]], JSON_THROW_ON_ERROR);
+            echo json_encode([require $argv[2], require $argv[3], require $argv[4]], JSON_THROW_ON_ERROR);
             PHP;
         $process = new Process([
             PHP_BINARY, '-r', $script, base_path('vendor/autoload.php'),
-            config_path('game-bridge.php'), config_path('game-account-bans.php'),
+            config_path('game-bridge.php'), config_path('game-account-bans.php'), config_path('game-account.php'),
         ]);
         $process->mustRun();
-        [$bridge, $bans] = json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        [$bridge, $bans, $accounts] = json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR);
 
         $this->assertFalse($bridge['enabled']);
+        $this->assertTrue($accounts['enabled']);
+        $this->assertFalse($accounts['reconciliation']['enabled']);
         $this->assertTrue($bridge['character_kick_enabled']);
         $this->assertSame(30, $bridge['character_kick_ttl_seconds']);
         $this->assertSame('bridge', $bans['write_mode']);

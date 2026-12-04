@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Application\Account\Events\PublicUserRegistered;
 use App\Application\Account\RegisterPublicUser;
+use App\Application\GameAccount\Exceptions\AccountMakerSetupException;
 use App\Application\GameAccount\Exceptions\GameAccountOperationException;
 use App\Application\GameAccount\ProvisionGameAccountForUser;
 use App\Application\GameDriver\GameDriverRegistry;
@@ -24,9 +25,12 @@ use App\Models\GameAccount\GameAccountOperation;
 use App\Models\GameAccount\UserGameAccountLink;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PublicUserRegistrationActionTest extends TestCase
@@ -43,6 +47,7 @@ class PublicUserRegistrationActionTest extends TestCase
     public function test_it_registers_a_pending_public_user_without_a_game_link_when_integration_is_disabled(): void
     {
         Event::fake();
+        Exceptions::fake();
 
         $user = $this->registerPublicUser()->register($this->validRegistrationInput());
 
@@ -61,6 +66,50 @@ class PublicUserRegistrationActionTest extends TestCase
         $this->assertTrue(Hash::check('CorrectHorseBatteryStaple123!', $user->password));
 
         Event::assertDispatched(PublicUserRegistered::class);
+        Exceptions::assertNotReported(AccountMakerSetupException::class);
+    }
+
+    /** @return array<string, array{string, string, string}> */
+    public static function incompleteGameSetup(): array
+    {
+        return [
+            'default null driver' => ['null', 'auto', 'GAME_ACCOUNT_INTEGRATION_ENABLED=false'],
+            'unknown profile' => ['tfs', 'not-installed', 'GAME_DRIVER_PROFILE'],
+            'missing runtime credentials' => ['tfs', 'tfs-1.6', 'GAME_DB_RUNTIME_USERNAME'],
+        ];
+    }
+
+    #[DataProvider('incompleteGameSetup')]
+    public function test_registration_logs_setup_guidance_only_for_the_operator(
+        string $driver, string $profile, string $expectedHint,
+    ): void {
+        config(['game-account.enabled' => true, 'game-account.block_unverified_login' => false,
+            'game-driver.driver' => $driver, 'game-driver.profile' => $profile,
+            'game-account.runtime_connection_name' => 'setup_test',
+            'database.connections.setup_test' => ['driver' => 'sqlite', 'database' => ':memory:', 'username' => '']]);
+        $entries = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$entries): void {
+            if (($event->context['event'] ?? null) === 'game_account.setup_failed') {
+                $entries[] = $event;
+            }
+        });
+        $input = $this->validRegistrationInput();
+        try {
+            $this->registerPublicUser()->register($input);
+            $this->fail('Expected registration to stop before creating the portal identity.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(['Account creation is temporarily unavailable. Please try again later.'],
+                $exception->errors()['registration']);
+        }
+        $this->assertDatabaseCount('users', 0);
+        $this->assertCount(1, $entries);
+        $this->assertSame('error', $entries[0]->level);
+        $this->assertSame(AccountMakerSetupException::class, $entries[0]->context['exceptionClass']);
+        $this->assertStringContainsString($expectedHint, $entries[0]->context['message']);
+        $logged = json_encode($entries[0]->context, JSON_THROW_ON_ERROR);
+        foreach (['email', 'nickname', 'password'] as $sensitive) {
+            $this->assertStringNotContainsString($input[$sensitive], $logged);
+        }
     }
 
     public function test_it_preserves_phone_formatting_and_stores_a_canonical_e164_number(): void

@@ -14,7 +14,9 @@
                 @endif
                 <p class="text-lg font-semibold">{{ $product->name }}</p>
             </div>
-            @if ($product->type->isRepeatable())
+            @if (config('item-shop.delivery_backend') === 'globalevent')
+                <p class="text-sm text-laac-muted">{{ __('One parcel will be sent to the selected depot, even if the character is offline.') }}</p>
+            @elseif ($product->type->isRepeatable())
                 <label class="block">
                     <span class="laac-field-label">{{ __('Offer quantity') }}</span>
                     <input type="number" wire:model.live.debounce.300ms="quantity" min="1" max="20"

@@ -47,6 +47,11 @@ Emit only supported keys, keep reads batched, and never require account reconstr
 Every capability in the descriptor must have its matching interface, and implemented capability interfaces must be
 declared. The core contract validator rejects either mismatch.
 
+For standalone shop parcels, declare `GameDriverCapability::StandaloneParcelDelivery` and implement
+`StandaloneParcelProviderInterface`. The profile supplies a transport that checks consumer readiness, defines
+parcel quantity and town limits, and exchanges an immutable delivery request for a verified receipt. Shop checkout
+and settlement use that contract. Orders retain their original world, driver, profile and delivery backend.
+
 Readers must:
 
 - query only through the configured `game` connection;

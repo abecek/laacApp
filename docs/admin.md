@@ -107,8 +107,11 @@ columns show a shortened identifier, copy the full value, and link to the bridge
 
 ## Character teleport
 
-The character action is available when **Temple teleport** is enabled in **System → Settings → Game Accounts & Characters → Moderation**, with a compatible running
-bridge, and `game.characters.teleport.temple`. Use the dropdown on **Game Characters** or on the public user's
+Eligible characters expose the action when **Temple teleport** is enabled in **System → Settings → Game Accounts & Characters → Moderation**
+and the administrator has `game.characters.teleport.temple`. Kick, temple teleport and name strike remain visible
+with Game Bridge disabled. Their confirmation dialogs explain the requirement. Releasing a game account security
+hold has the same requirement. A portal-only security hold can be released locally.
+Use the dropdown on **Game Characters** or on the public user's
 **Game Characters** tab. For an online character the engine performs the teleport and keeps the session open.
 For an offline character the bridge persists the temple as the next login position. It uses the character's
 town in TFS and reports the confirmed outcome in the bridge journal.

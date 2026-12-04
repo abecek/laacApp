@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "aaa173f86a2e1dbe9344ebfcfc81abc2",
+    "content-hash": "a843928a0617e32c1213abd08984c688",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -2174,9 +2174,10 @@
             "dist": {
                 "type": "path",
                 "url": "packages/laac/tfs-game-driver",
-                "reference": "5093a3b725d6c31225cbfdf20a86238f641ee471"
+                "reference": "d39f22dcc12ae1636c75496932b6dd2f85fc1461"
             },
             "require": {
+                "ext-pdo": "*",
                 "laac/account-maker": "dev-main",
                 "php": "^8.4.1"
             },
@@ -11530,6 +11531,7 @@
         "php": "^8.4.1",
         "ext-gd": "*",
         "ext-libxml": "*",
+        "ext-pdo": "*",
         "ext-zip": "*"
     },
     "platform-dev": {},

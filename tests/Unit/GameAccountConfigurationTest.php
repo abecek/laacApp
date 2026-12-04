@@ -26,6 +26,7 @@ class GameAccountConfigurationTest extends TestCase
     public function test_enabled_integration_requires_a_separate_runtime_database_identity(): void
     {
         $configuration = $this->configuration(['game-account.enabled' => true]);
+        $configuration->validateSettings();
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('GAME_DB_RUNTIME_USERNAME');

@@ -29,7 +29,11 @@ final readonly class DatabaseSnapshotManager
         private DatabaseSnapshotProcessRunnerInterface $runner,
     ) {}
 
-    /** Create a new immutable snapshot directory and return its resolved name. */
+    /**
+     * Create a new immutable snapshot directory and return its resolved name.
+     *
+     * @SuppressWarnings("PHPMD.BooleanArgumentFlag") The CLI flags select which data the snapshot includes.
+     */
     public function dump(?string $requestedName, bool $withGameDatabase, bool $withConfig = false): string
     {
         $this->ensureGameDatabaseIsAllowed($withGameDatabase);

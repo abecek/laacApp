@@ -34,6 +34,12 @@ final readonly class TestItemShopBridge
     {
         $this->ensureShopIsEnabled();
 
+        if (config('item-shop.delivery_backend') === StandaloneParcelDelivery::BACKEND) {
+            $this->bridge->authorize();
+
+            return StandaloneParcelDelivery::BACKEND;
+        }
+
         return $this->bridge->start();
     }
 
@@ -47,6 +53,14 @@ final readonly class TestItemShopBridge
     public function result(string $id): array
     {
         $this->ensureShopIsEnabled();
+        if ($id === StandaloneParcelDelivery::BACKEND) {
+            $this->bridge->authorize();
+            $ready = in_array(StandaloneParcelDelivery::OPERATION, $this->availability->getOperations(), true);
+
+            return ['state' => $ready ? 'success' : 'warning', 'description' => $ready
+                ? 'Standalone parcel GlobalEvent heartbeat is fresh.'
+                : 'No fresh standalone parcel heartbeat. Check the profile, server key, SQL and mailbox tile.'];
+        }
         $result = $this->bridge->result($id);
         if ($result['state'] !== 'success') {
             return $result;

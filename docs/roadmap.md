@@ -13,6 +13,9 @@ The next integration priority is to ship **bulk character synchronization, the o
 history** for `tfs-0.4`, `tfs-1.4.2` and `tfs-1.6`. These features use the existing LAAC synchronization
 workflows and public pages. Each profile needs readers verified against its own source schema.
 
+See the [profile implementation plan and engine evidence](tfs-profile-expansion.md) and
+[table-by-table SQL comparison](tfs-profile-schema-deltas.md) for the rollout and automated acceptance criteria.
+
 For each target profile:
 
 - Verify the character and skill columns, staff visibility rules, online membership, and the representation
@@ -21,6 +24,28 @@ For each target profile:
   profiles, highscores, online list, and both global and per-character death history.
 - Advertise each verified capability in the driver and update the [compatibility matrix](../README.md#tfs-compatibility)
   as it ships.
+
+### Standard installation without Game Bridge
+
+The target for an installation connected to TFS is to read the world through the `game` SQL connection and use
+direct SQL through `game_runtime` by default for supported account, character and shop operations. A stock engine
+and datapack should suffice, with no LAAC C++ patches or Lua scripts. Operators must be able to select read-only
+access explicitly. This policy concerns writes to TFS. Accounts, content and support tickets in LAAC retain their
+normal application-database workflows.
+
+- Verify account provisioning and managed credential changes, plus character creation and delayed deletion, with the
+  bridge disabled. Publish the exact grants and supported operations per profile. Exercise explicit read-only access
+  at the form, command and background-job entry points.
+- Extend the profile checks above to guilds, recorded wars and houses. In this installation TFS owns membership,
+  wars, ownership, auctions and rent. LAAC imports and displays them. Test the ordinary house catalog with only the
+  read connection configured, and character visibility against the unmodified 8.60 schema.
+- Add direct shop delivery per product type where the profile can persist the reward safely. Verify online saves,
+  offline delivery, concurrent login and recovery after a crash. Reuse the order ID across retries and keep the
+  delivery backend fixed for each accepted order. Surface any delivery that must wait for logout before purchase.
+
+Already available: account provisioning and managed credential changes default to direct SQL once a supported
+driver and runtime credentials are configured. The admin confirmation dialogs for kick, temple teleport, name strike
+and game-scoped security hold release explain when Game Bridge is disabled. Portal-only holds can be released locally.
 
 ## Delivered Baseline
 
@@ -415,6 +440,8 @@ returns for unpublished listings. [Private house listing fee](houses.md#private-
 
 The optional [Item Shop](item-shop.md) has a point ledger, an admin-managed catalog and source-confirmed
 fulfillment for game rewards. Item and bundle orders go to the recipient's town depot.
+The [standalone delivery pilot](../integrations/tfs/standalone-parcel/README.md) also supports single-item parcels
+on stock TFS 1.5 downgrade by Nekiro (8.60) for both online and offline recipients.
 
 ### 10.12 — Stripe Checkout for Shop Points
 

@@ -4,12 +4,23 @@ declare(strict_types=1);
 
 namespace App\Application\GameAccount;
 
+use App\Application\GameAccount\Exceptions\AccountMakerSetupException;
 use App\Application\Logging\Abstracts\DomainActivityLogger;
 use App\Domain\GameAccount\GameAccountFailureCategory;
 use App\Domain\GameAccount\GameAccountOperationType;
 
 final class GameAccountOperationsLogger extends DomainActivityLogger
 {
+    /** Report setup failures even when provisioning stopped before a journal entry existed. */
+    public function setupFailed(AccountMakerSetupException $exception): void
+    {
+        $this->error('game_account.setup_failed', [
+            'exceptionClass' => $exception::class,
+            'failureCategory' => $exception->failureCategory->value,
+            'message' => $exception->getMessage(),
+        ]);
+    }
+
     public function started(
         string $operationId,
         ?int $userId,

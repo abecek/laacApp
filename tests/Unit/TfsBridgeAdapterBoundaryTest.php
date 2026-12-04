@@ -6,19 +6,17 @@ namespace Tests\Unit;
 
 use App\Application\GameGuild\GuildConfiguration;
 use PHPUnit\Framework\Attributes\DataProvider;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
+use Symfony\Component\Finder\Finder;
 use Tests\TestCase;
 
 class TfsBridgeAdapterBoundaryTest extends TestCase
 {
-    public function test_engine_calls_are_confined_to_the_profile_adapter(): void
+    public function test_bridge_engine_calls_are_confined_to_the_profile_adapter(): void
     {
-        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(base_path('integrations/tfs')));
+        // The standalone postal GlobalEvent runs on stock TFS independently of the bridge.
+        $files = (new Finder)->files()->in(base_path('integrations/tfs'))
+            ->name('*.lua')->exclude('standalone-parcel')->notName('engine.lua');
         foreach ($files as $file) {
-            if ($file->getExtension() !== 'lua' || $file->getFilename() === 'engine.lua') {
-                continue;
-            }
             $script = preg_replace('/--[^\n]*/', '', (string) file_get_contents($file->getPathname()));
             $this->assertDoesNotMatchRegularExpression(
                 '/\b(?:Game|db|result)\s*\.|\bPlayer\s*\('

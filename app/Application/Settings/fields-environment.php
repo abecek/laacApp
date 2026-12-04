@@ -297,7 +297,7 @@ return [
         'DEPLOYMENT_GAME_DATABASE_ACCOUNT_INTEGRATION' => [
             'settings.deployment_values.DEPLOYMENT_GAME_DATABASE_ACCOUNT_INTEGRATION', 'Game account integration',
             'Enable synchronous game account provisioning and credential changes.',
-            false,
+            true,
             'type' => 'boolean',
             'environmentKey' => 'GAME_ACCOUNT_INTEGRATION_ENABLED',
             'impact' => 'Enabling this lets registration and credential changes write to the game database.',

@@ -1018,6 +1018,8 @@
     "Joining in progress": "Entrada em andamento",
     "Accepted": "Aceito",
     "Game bridge is disabled.": "A ponte de integração com o jogo está desativada.",
+    "This action requires Game Bridge. Enable it before continuing.": "Esta ação requer o Game Bridge. Ative-o para continuar.",
+    "This hold applies only to the portal and can be released locally.": "Este bloqueio se aplica apenas ao portal e pode ser removido localmente.",
     "This game profile does not support the game bridge.": "Este perfil de jogo não oferece suporte à ponte de integração.",
     "A compatible game bridge is unavailable or its heartbeat is stale.": "Uma ponte compatível está indisponível ou sem comunicação recente.",
     "Guild admission requested. Keep the character logged out until confirmation.": "Entrada na guilda solicitada. Mantenha o personagem desconectado até a confirmação.",
@@ -1796,5 +1798,12 @@
     "The payment has changed. Reconcile it again.": "O pagamento mudou. Faça uma nova conciliação.",
     "Point top-up": "Recarga de pontos",
     "The payment mode changed. Review the offer again.": "O modo de pagamento mudou. Revise a oferta novamente.",
-    "Point top-up reversal": "Estorno de recarga de pontos"
+    "Point top-up reversal": "Estorno de recarga de pontos",
+    "Delivery under review": "Entrega em análise",
+    "Delivery backend": "Método de entrega",
+    "Standalone parcel GlobalEvent": "GlobalEvent independente de encomendas",
+    "The selected depot is unavailable.": "O depósito selecionado está indisponível.",
+    "One parcel will be sent to the selected depot, even if the character is offline.": "Uma encomenda será enviada ao depósito selecionado, mesmo que o personagem esteja offline.",
+    "Select the handler for new purchases. The standalone GlobalEvent delivers single-item parcels on compatible game profiles. Accepted orders keep their original handler.": "Selecione o método de entrega para novas compras. O GlobalEvent independente entrega encomendas com um tipo de item em perfis de jogo compatíveis. Pedidos já aceitos mantêm o método original.",
+    "The selected handler determines which products can be purchased and delivered.": "O método selecionado determina quais produtos podem ser comprados e entregues."
 }

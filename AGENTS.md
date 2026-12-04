@@ -18,6 +18,9 @@ This repository contains a Laravel + Livewire + Filament Account Maker / Web Por
   input. It currently holds no value objects or domain services, and it must not depend on any other layer.
 - `app/Application` contains use cases, actions, DTOs, and application services. It owns orchestration, validation,
   persistence coordination, and side effects, and is deliberately where most business logic lives.
+- Game workflows select behavior through driver capabilities and contracts. Keep concrete engine/profile names,
+  source table layouts and engine-specific limits in the driver package. Use configured world/driver/profile keys
+  as opaque identifiers when scoping persisted records.
 - Do not create an empty `app/Domain` or `app/Infrastructure` subdirectory just to mirror an application context that
   has no domain types or adapters yet.
 - When an application class passes roughly 300 lines or mixes several unrelated rules, extract a policy or value object

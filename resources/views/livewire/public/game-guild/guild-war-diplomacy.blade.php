@@ -24,6 +24,9 @@
     @endif
     @include('livewire.public.game-guild.war-declaration-dialog')
     @include('livewire.public.game-guild.war-action-dialog')
+    @if ($agreements->total() === 0)
+        <p class="text-sm text-laac-muted">{{ __('This guild has no war agreements.') }}</p>
+    @endif
     @foreach ($agreements as $agreement)
         @php($stats = $statistics->statistics($agreement))
         <article class="laac-panel laac-panel--inset min-w-0 space-y-3">

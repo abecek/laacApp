@@ -150,11 +150,14 @@ class PublicGuildWarListTest extends TestCase
         $war = $this->war('active', 1);
         $this->kill($war, '2', 1);
         $this->get('/guilds/'.$this->guilds[1]->id)->assertOk()
-            ->assertSeeInOrder(['Guild wars', 'Current score', 'War agreements'])
+            ->assertSeeInOrder(['Guild wars', 'Current score', 'War agreements', 'This guild has no war agreements.'])
             ->assertSee('Score 0 to 1')->assertSee('View war');
+        $this->actingAs(User::factory()->create())->get('/guilds/'.$this->guilds[1]->id)->assertOk()
+            ->assertSeeText('This guild has no war agreements.');
         $war->update(['state' => 'ended', 'data' => [...$war->data, 'ended' => now()->timestamp]]);
         $this->agreement($war, 'two');
-        $this->get('/guilds/'.$this->guilds[1]->id)->assertOk()->assertSee('Winner: Defenders');
+        $this->get('/guilds/'.$this->guilds[1]->id)->assertOk()->assertSee('Winner: Defenders')
+            ->assertSee('War agreements')->assertDontSeeText('This guild has no war agreements.');
     }
 
     public function test_embedded_war_list_is_guild_scoped_and_has_independent_pagination(): void

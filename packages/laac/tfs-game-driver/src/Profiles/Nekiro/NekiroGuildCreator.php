@@ -82,7 +82,7 @@ final class NekiroGuildCreator implements TfsGuildCreatorInterface
         ?object $player,
     ): void {
         if ($account === null || $player === null || (int) $player->level < $request->minimumLevel
-            || (int) ($player->deletion ?? 0) !== 0 || (int) ($player->deleted ?? 0) !== 0
+            || (int) ($player->deletion ?? 0) !== 0
             || ! in_array((int) $player->group_id, NekiroTfsCharacterSchemaProfile::DEFAULT_PUBLIC_GROUP_IDS, true)) {
             throw new GuildActionRejectedException('The selected character does not meet guild creation requirements.');
         }

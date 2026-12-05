@@ -104,7 +104,7 @@ reports cannot be reconstructed. Different counter series do not necessarily des
 Entry points: [collector](../app/Application/GameBridge/CollectGameBridgeMetrics.php),
 [local history queries](../app/Application/GameBridge/ReadGameBridgeMetricsHistory.php),
 [source adapter](../packages/laac/tfs-game-driver/src/Bridge/DatabaseBridgeTransport.php) and
-[Lua publisher](../integrations/tfs/lua/workload.lua). The collector never changes heartbeat/business availability.
+[Lua publisher](../integrations/tfs/shared/lua/workload.lua). The collector never changes heartbeat/business availability.
 
 Use several consecutive samples, especially after a burst of player actions. A queue that briefly grows and then
 drains is different from one whose size and oldest age keep increasing for several minutes.

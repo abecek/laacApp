@@ -45,7 +45,7 @@ class GameBridgeMariaDbTest extends TestCase
         foreach ([
             'accounts (id INT PRIMARY KEY, premium_ends_at BIGINT NOT NULL DEFAULT 0)',
             'players (id INT PRIMARY KEY, account_id INT, level INT DEFAULT 25, group_id INT DEFAULT 1,
-                deletion INT DEFAULT 0, deleted INT DEFAULT 0)',
+                deletion INT DEFAULT 0)',
             'guilds (id INT PRIMARY KEY, ownerid INT, creationdata BIGINT)',
             'guild_ranks (id INT PRIMARY KEY, guild_id INT, level INT)',
             'guild_membership (player_id INT PRIMARY KEY, guild_id INT, rank_id INT, nick VARCHAR(255))',
@@ -57,14 +57,14 @@ class GameBridgeMariaDbTest extends TestCase
             $this->source->unprepared('CREATE TABLE '.$definition.' ENGINE=InnoDB');
         }
         $base = base_path('integrations/tfs/');
-        $this->source->unprepared((string) file_get_contents($base.'sql/001_bridge.sql'));
-        $procedure = (string) file_get_contents($base.'nekiro-1.5-8.6/sql/002_guild_join.sql');
+        $this->source->unprepared((string) file_get_contents($base.'shared/sql/001_bridge.sql'));
+        $procedure = (string) file_get_contents($base.'shared/tfs-1.x/sql/002_guild_join.sql');
         $procedure = preg_replace('/^DELIMITER.*$/m', '', $procedure);
         $this->source->unprepared(str_replace('END$$', 'END', (string) $procedure));
-        $ping = (string) file_get_contents($base.'sql/003_ping.sql');
+        $ping = (string) file_get_contents($base.'shared/sql/003_ping.sql');
         $ping = preg_replace('/^DELIMITER.*$/m', '', $ping);
         $this->source->unprepared(str_replace('END$$', 'END', (string) $ping));
-        $members = (string) file_get_contents($base.'nekiro-1.5-8.6/sql/004_guild_member_change.sql');
+        $members = (string) file_get_contents($base.'shared/tfs-1.x/sql/004_guild_member_change.sql');
         $members = preg_replace('/^DELIMITER.*$/m', '', $members);
         $this->source->unprepared(str_replace('END$$', 'END', (string) $members));
         $this->source->table('accounts')->insert([['id' => 1], ['id' => 2]]);
@@ -213,7 +213,7 @@ class GameBridgeMariaDbTest extends TestCase
             'banned' => $this->source->table('account_bans')->insert(['account_id' => 2, 'expires_at' => 0]),
             'level' => $this->source->table('players')->where('id', 20)->update(['level' => 0]),
             'privileged' => $this->source->table('players')->where('id', 20)->update(['group_id' => 4]),
-            'deleted' => $this->source->table('players')->where('id', 20)->update(['deleted' => 1]),
+            'deleted' => $this->source->table('players')->where('id', 20)->update(['deletion' => 1700000000]),
             'guild' => $this->source->table('guilds')->update(['creationdata' => 2000]),
             'premium' => $payload = ['premium_required' => true],
             'malformed' => $payload = ['character_id' => '20 OR 1=1'],

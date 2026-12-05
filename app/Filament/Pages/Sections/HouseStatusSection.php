@@ -37,7 +37,7 @@ final readonly class HouseStatusSection
             $this->configuration->getIntegerConfigValue('stale_after_seconds');
             $this->configuration->getNativePricePerSqm();
             $description = $mode === 'read' ? 'Read-only catalog. No bank patch or house bridge is required.'
-                : 'Portal auctions require native patch 003, house SQL and the house Lua handler. '
+                : 'Portal auctions require the native house market patch for the selected engine, house SQL and the house Lua handler. '
                     .'Run the explicit capability check before accepting bids. The bank patch alone is insufficient.';
             if ($mode === 'read_write') {
                 app(FreezeHouseAuctionTerms::class)->freeze(new GameHouse(['size' => 1, 'town_id' => '0']));

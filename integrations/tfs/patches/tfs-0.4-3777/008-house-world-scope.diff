@@ -1,0 +1,44 @@
+--- a/src/iomapserialize.cpp
++++ b/src/iomapserialize.cpp
+@@ -64,7 +64,8 @@
+ 	DBQuery query;
+ 
+ 	time_t now = time(NULL);
+-	query << "SELECT `house_id`, `player_id`, `bid` FROM `house_auctions` WHERE `endtime` < " << now;
++	query << "SELECT `house_id`, `player_id`, `bid` FROM `house_auctions` WHERE `endtime` < " << now
++		<< " AND `world_id` = " << g_config.getNumber(ConfigManager::WORLD_ID);
+ 
+ 	DBResult* result;
+ 	if(!(result = db->storeQuery(query.str())))
+@@ -75,7 +76,8 @@
+ 	do
+ 	{
+ 		query.str("");
+-		query << "DELETE FROM `house_auctions` WHERE `house_id` = " << result->getDataInt("house_id");
++		query << "DELETE FROM `house_auctions` WHERE `house_id` = " << result->getDataInt("house_id")
++			<< " AND `world_id` = " << g_config.getNumber(ConfigManager::WORLD_ID);
+ 		if(!(house = Houses::getInstance()->getHouse(result->getDataInt(
+ 			"house_id"))) || !db->query(query.str()))
+ 		{
+@@ -215,7 +217,8 @@
+ 		return false;
+ 
+ 	for(HouseMap::iterator it = Houses::getInstance()->getHouseBegin(); it != Houses::getInstance()->getHouseEnd(); ++it)
+-		saveHouse(db, it->second);
++		if(!saveHouse(db, it->second))
++			return false;
+ 
+ 	return trans.commit();
+ }
+--- a/src/house.cpp
++++ b/src/house.cpp
+@@ -138,8 +138,7 @@
+ 	if(!trans.begin())
+ 		return false;
+ 
+-	IOMapSerialize::getInstance()->saveHouse(db, this);
+-	return trans.commit();
++	return IOMapSerialize::getInstance()->saveHouse(db, this) && trans.commit();
+ }
+ 
+ bool House::isGuild() const

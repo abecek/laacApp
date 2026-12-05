@@ -1,5 +1,5 @@
 -- Run from the application root: lua5.1 tests/Integration/TfsBridge/guild-runtime.test.lua
-local directory = 'integrations/tfs/nekiro-1.5-8.6/lua/'
+local directory = 'integrations/tfs/shared/lua/'
 local handlers, logs, writes, refreshes, notices, players
 local available, installed, creationInstalled, callSuccess, evidence, nativeResult, nativeError, failRefresh, failNotice
 local proof, fields, transferred, transferChecks
@@ -140,7 +140,7 @@ handlers['guild.leadership.v2'](id, config)
 assert(representativeRefreshes == 2 and refreshes == 1 and acknowledged())
 
 -- Use the real adapter for house access and teleportation.
-local adapter = dofile(directory .. 'engine.lua')
+local adapter = dofile('integrations/tfs/shared/tfs-1.x/lua/engine.lua')
 Engine.getUninvitedHouseExit = adapter.getUninvitedHouseExit
 Engine.teleportOutOfHouse = adapter.teleportOutOfHouse
 RETURNVALUE_PLAYERISNOTINVITED = 123

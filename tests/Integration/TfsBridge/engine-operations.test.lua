@@ -1,6 +1,6 @@
 -- Optional wrappers must remain harmless on an unpatched engine and preserve string-valued payloads.
 Game = {}
-local Engine = dofile('integrations/tfs/nekiro-1.5-8.6/lua/engine.lua')
+local Engine = dofile('integrations/tfs/shared/tfs-1.x/lua/engine.lua')
 
 assert(not Engine.isDurableOperationAvailable())
 assert(Engine.executeOperation('id', 'bank.reserve.v1', {}).code == 'runtime_api_missing')

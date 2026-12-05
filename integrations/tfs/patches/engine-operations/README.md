@@ -24,14 +24,8 @@ Back up the game database and source checkout. Stop TFS before installing SQL or
 The database, receipts and reservations must use InnoDB. A single engine/dispatcher owns the game database;
 `allowClones` must be `false`. Concurrent engine processes and independent SQL bank writers are unsupported.
 
-Copy `001_engine_operations.sql` from this directory into `data/laac-bridge/sql/` for convenient operator installation.
-This is a separate engine-extension installer, not a replacement for the bridge's `001_bridge.sql`.
-
-```bash
-cd /path/to/tfs/data/laac-bridge/sql
-mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME \
-    < 001_engine_operations.sql
-```
+Follow the [Game Bridge SQL installation sequence](../../README.md#run-the-full-sql-sequence).
+Step 2 identifies the installer for the native operation journal and bank reservations in the generated TFS 1.x overlay.
 
 The installer is repeatable without deleting evidence. Do not delete or truncate either extension table to
 "unstick" an operation. No added column or trigger is required in `players`.

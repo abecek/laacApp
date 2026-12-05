@@ -1,0 +1,50 @@
+--- a/src/luascript.h
++++ b/src/luascript.h
+@@ -525,6 +525,7 @@
+ 		static int32_t luaGetPlayerGuildLevel(lua_State* L);
+ 		static int32_t luaGetPlayerGuildNick(lua_State* L);
+ 		static int32_t luaGetPlayerSex(lua_State* L);
++        static int32_t luaLaacFreeDepotSlots(lua_State* L);
+         static int32_t luaLaacInspectOutfit(lua_State* L);
+         static int32_t luaLaacRefreshOutfits(lua_State* L);
+         static int32_t luaLaacRefreshPremium(lua_State* L);
+--- a/src/luascript.cpp
++++ b/src/luascript.cpp
+@@ -1547,6 +1547,7 @@
+ 	//getPlayerGuildLevel(cid)
+ 	lua_register(m_luaState, "getPlayerGuildLevel", LuaInterface::luaGetPlayerGuildLevel);
+ 
++    lua_register(m_luaState, "doLaacFreeDepotSlots", LuaInterface::luaLaacFreeDepotSlots);
+     lua_register(m_luaState, "doLaacInspectOutfit", LuaInterface::luaLaacInspectOutfit);
+     lua_register(m_luaState, "doLaacRefreshOutfits", LuaInterface::luaLaacRefreshOutfits);
+     lua_register(m_luaState, "doLaacRefreshPremium", LuaInterface::luaLaacRefreshPremium);
+@@ -2833,6 +2834,29 @@
+ }
+ 
+ // Compare persistent identity and login time on the dispatcher before disconnecting a live session.
++int32_t LuaInterface::luaLaacFreeDepotSlots(lua_State* L)
++{
++	const uint32_t guid = lua_tointeger(L, 2), account = lua_tointeger(L, 3), town = lua_tointeger(L, 4);
++	const char* name = lua_tostring(L, 1);
++	Player* player = name ? g_game.getPlayerByNameEx(name) : NULL;
++	if(player && player->getGUID() == guid && player->getAccount() == account && player->getGroup() && town > 0 && town < 100)
++	{
++		Depot* depot = player->getDepot(town, true);
++		if(depot)
++		{
++			const int64_t limit = player->getGroup()->getDepotLimit(player->isPremium());
++			lua_pushinteger(L, std::max<int64_t>(0, limit - depot->getItemHoldingCount()));
++		}
++		else
++			lua_pushnil(L);
++	}
++	else
++		lua_pushnil(L);
++	if(player && player->isVirtual())
++		delete player;
++	return 1;
++}
++
+ int32_t LuaInterface::luaLaacInspectOutfit(lua_State* L)
+ {
+ 	const uint32_t guid = lua_tointeger(L, 1), account = lua_tointeger(L, 2);

@@ -1,5 +1,5 @@
 -- Run from the application root with lua5.1. No production database or game process is contacted.
-local register = dofile('integrations/tfs/nekiro-1.5-8.6/lua/house_auctions.lua')
+local register = dofile('integrations/tfs/shared/lua/house_auctions.lua')
 local keys = { 'accountId', 'playerId', 'reservationId', 'amount', 'houseId', 'houseSize', 'townId',
     'minimumLevel', 'premiumRequired', 'maximumPerCharacter', 'maximumPerAccount', 'guildSharedLimit',
     'maximumGuildChar', 'maximumGuildAccount', 'houseKind', 'guildId', 'auctionId' }
@@ -66,8 +66,8 @@ local function setup()
         register = function(operation, callback) handlers[operation] = callback end,
         query = function(sql) writes[#writes + 1] = sql; return true end,
     }
-    dofile('integrations/tfs/lua/notifications.lua')(bridge)
-    dofile('integrations/tfs/nekiro-1.5-8.6/lua/guild_messages.lua')(bridge)
+    dofile('integrations/tfs/shared/lua/notifications.lua')(bridge)
+    dofile('integrations/tfs/shared/lua/guild_messages.lua')(bridge)
     return bridge
 end
 

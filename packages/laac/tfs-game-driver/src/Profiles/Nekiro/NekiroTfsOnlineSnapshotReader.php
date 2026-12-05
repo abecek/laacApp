@@ -11,14 +11,19 @@ use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameDriver\GameDriverFailureCategory;
 use DateTimeImmutable;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Query\Builder;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsPublicVocationPolicyInterface;
 use Laac\TfsGameDriver\TfsCharacterRowMapper;
 use LogicException;
 use Throwable;
 
-/** Capture once: MEMORY source membership must not drift between application batches. */
-final class NekiroTfsOnlineSnapshotReader
+/**
+ * Freeze MEMORY membership before returning the first batch.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
+class NekiroTfsOnlineSnapshotReader
 {
     /** @var list<object>|null */
     private ?array $rows = null;
@@ -76,9 +81,7 @@ final class NekiroTfsOnlineSnapshotReader
         $this->observedAt = new DateTimeImmutable('now');
 
         try {
-            $rows = $connection->table('players_online')
-                ->leftJoin('players', 'players.id', '=', 'players_online.player_id')
-                ->select($columns)->orderBy('players_online.player_id')
+            $rows = $this->members($connection, $columns)
                 ->limit($this->maximumCharacters + 1)->get()->all();
         } catch (Throwable $exception) {
             throw new GameDriverOperationException(
@@ -93,6 +96,14 @@ final class NekiroTfsOnlineSnapshotReader
         }
 
         $this->rows = array_values($rows);
+    }
+
+    /** @param list<string> $columns */
+    protected function members(Connection $connection, array $columns): Builder
+    {
+        return $connection->table('players_online')
+            ->leftJoin('players', 'players.id', '=', 'players_online.player_id')
+            ->select($columns)->orderBy('players_online.player_id');
     }
 
     private function observationTime(): DateTimeImmutable

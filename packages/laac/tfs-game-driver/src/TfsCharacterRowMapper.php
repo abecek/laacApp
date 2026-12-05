@@ -15,12 +15,17 @@ final readonly class TfsCharacterRowMapper
     public function __construct(
         private TfsCharacterSchemaProfileInterface $schema,
         private TfsPublicVocationPolicyInterface $vocations,
+        private ?TfsVocationCatalog $promotionCatalog = null,
     ) {}
 
     /** Map the same allowlisted source fields for both bulk and online observations. */
     public function map(object $row, ?array $skills = null): GameCharacterData
     {
-        $vocation = $this->vocations->presentationFor((string) ($row->vocation ?? ''));
+        $sourceKey = (string) ($row->vocation ?? '');
+        if ($this->promotionCatalog !== null) {
+            $sourceKey = (string) $this->promotionCatalog->promotedKey((int) $sourceKey, (int) $row->promotion);
+        }
+        $vocation = $this->vocations->presentationFor($sourceKey);
 
         return new GameCharacterData(
             externalCharacterId: (string) ($row->id ?? ''),
@@ -28,7 +33,7 @@ final readonly class TfsCharacterRowMapper
             name: (string) ($row->name ?? ''),
             level: (int) ($row->level ?? -1),
             experience: (string) ($row->experience ?? ''),
-            vocationKey: (string) ($row->vocation ?? ''),
+            vocationKey: $sourceKey,
             sexKey: $this->schema->sexKey((int) ($row->sex ?? -1)),
             visible: $this->schema->isVisible($row),
             privileged: $this->schema->isPrivileged((int) ($row->group_id ?? 0)),

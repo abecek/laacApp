@@ -14,6 +14,31 @@ enum TfsAccountSchemaProfile: string
     case Nekiro1586 = 'nekiro-1.5-8.6';
     case Tfs16 = 'tfs-1.6';
 
+    private const int PERMANENT_PREMIUM_DAYS = 65535;
+
+    private const int PERMANENT_PREMIUM_EXPIRY = 4294967295;
+
+    /** Convert the native account entitlement to the expiry used by LAAC. */
+    public function premiumEndsAt(object $row): ?int
+    {
+        if ($this !== self::Tfs04) {
+            return isset($row->premium_ends_at) ? (int) $row->premium_ends_at : null;
+        }
+
+        $days = (int) $row->premdays;
+        if ($days === self::PERMANENT_PREMIUM_DAYS) {
+            return self::PERMANENT_PREMIUM_EXPIRY;
+        }
+        if ($days === 0) {
+            return 0;
+        }
+
+        // TFS starts counting unused days on the first login.
+        $boundary = (int) $row->lastday;
+
+        return ($boundary ?: time()) + $days * 86400;
+    }
+
     /** @return list<string> */
     public function requiredColumns(): array
     {

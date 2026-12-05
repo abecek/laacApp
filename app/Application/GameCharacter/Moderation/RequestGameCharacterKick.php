@@ -90,7 +90,7 @@ final readonly class RequestGameCharacterKick
         $this->bridge->requireOperation('character.kick.v1');
         // Global moderation also covers imported accounts with no LAAC owner. Verify their identity at the source.
         $sourceIdentity = $owner === null
-            ? $this->source->resolve()->readBanIdentity($target->external_account_id) : null;
+            ? $this->source->identities()->readBanIdentity($target->external_account_id) : null;
         $command = $this->database->connection('app')->transaction(function () use (
             $actor, $owner, $target, $reason, $sourceIdentity,
         ) {

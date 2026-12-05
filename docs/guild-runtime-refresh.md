@@ -9,7 +9,7 @@ use the separate [runtime integration](guild-runtime.md). It performs no guild/m
 1. Apply the matching [engine patch](../integrations/tfs/patches/guild-runtime-refresh/README.md),
    compile/deploy the new binary and restart
    TFS. The new Lua API is not available just by reloading scripts.
-2. Complete the full SQL/Lua setup in the [bridge guide](../integrations/tfs/nekiro-1.5-8.6/README.md), including
+2. Complete the full SQL/Lua setup in the [bridge guide](../integrations/tfs/README.md#choose-your-game-bridge-profile), including
    `guild_refresh.lua`, the engine adapter, bootstrap and notification modules.
 3. Start TFS. Check the loading log and
    **System Status -> Check bridge status** for capability `guild.refresh.v1`.

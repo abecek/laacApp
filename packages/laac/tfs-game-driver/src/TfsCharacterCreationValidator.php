@@ -19,6 +19,7 @@ final readonly class TfsCharacterCreationValidator implements TfsCharacterCreati
         private TfsCharacterCreationProfileInterface $profile,
         private TfsCharacterTemplates $templates,
         private TfsStarterEquipment $equipment,
+        private TfsCharacterCreationStorage $storage = new TfsCharacterCreationStorage,
     ) {}
 
     /**
@@ -106,8 +107,8 @@ final readonly class TfsCharacterCreationValidator implements TfsCharacterCreati
         }
         $this->equipment->validateGraph($items);
         $this->validateExtras($definition, $connection);
-        if ($connection !== null && ! $connection->table('towns')->where('id', $values['town_id'])->exists()) {
-            throw new RuntimeException('Configured starting town does not exist.');
+        if ($connection !== null) {
+            $this->storage->assertTown($connection, (int) $values['town_id']);
         }
     }
 
@@ -160,14 +161,7 @@ final readonly class TfsCharacterCreationValidator implements TfsCharacterCreati
      */
     private function schemaIssues(Connection $connection): array
     {
-        $required = [
-            'accounts' => ['id', 'name', 'email'],
-            'players' => [...array_keys($this->profile->defaults()), 'id', 'name', 'account_id', 'group_id',
-                'sex', 'town_id', 'posx', 'posy', 'posz', 'looktype'],
-            'towns' => ['id'],
-            'account_bans' => ['account_id', 'expires_at'],
-            'player_items' => ['player_id', 'pid', 'sid', 'itemtype', 'count', 'attributes'],
-        ];
+        $required = $this->storage->requiredColumns(array_keys($this->profile->defaults()));
         $issues = [];
         foreach ($required as $table => $columns) {
             $missing = array_diff($columns, $connection->getSchemaBuilder()->getColumnListing($table));

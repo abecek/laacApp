@@ -53,23 +53,18 @@ locally synchronized data, while TFS enforces the authoritative creation limit. 
 
 ## Deletion behavior and safety guards
 
-Only the profile for TFS 1.5 downgrade by Nekiro (8.60) implements `characters.delete`. Core uses
-`GameCharacterDeletionInterface`; the package composes `TfsCharacterDeletionInterface` in its profile factory.
-Other profiles must supply their own verified adapter rather than inherit SQL assumptions about table names or
-deletion semantics.
+All four shipped TFS profiles implement `characters.delete`. LAAC verifies the account and character identity
+and compares a per-request marker before changing or clearing it. The source checks depend on the profile.
 
-The source schema includes `players.deletion` (BIGINT). Login-list, game authentication and player preload require
-`deletion = 0`. LAAC writes a unique positive per-request marker, never changes unrelated deletion flags, and verifies
-the same account/player identity and optional creation stamp before every transition. It does not modify TFS schema.
+| Source check | TFS 1.4.2, TFS 1.5 downgrade by Nekiro (8.60), TFS 1.6 | TFS 0.4 rev. 3777 |
+| --- | --- | --- |
+| Deletion marker and online status | `players.deletion` and membership in `players_online` | `players.deleted` and `players.online`. The character must also belong to the configured world. |
+| Ownership and penalties | House ownership, active account bans and issuer references in `account_bans`, `account_ban_history`, `ip_bans` and `player_namelocks` | House ownership, bids in `house_auctions`, issuer references and character/account penalties in `bans`. The adapter also checks the account group and blocked flag. |
 
-Requests and purges reject online characters (authoritative `players_online`), protected groups, configured starter
-samples, the configured technical ban moderator, guild leaders, house owners, penalty issuers and active account bans.
-Guards are repeated at purge, not trusted from an old projection. A dependency added during the delay postpones purge.
-LAAC also checks for an active house listing or unresolved house auction funds before accepting deletion.
-In house `read_write` mode it checks published house ownership. See [Houses](houses.md).
-
-Required guard tables are `players_online`, `guilds.ownerid`, `houses.owner`, `account_bans`, `account_ban_history`,
-`ip_bans` and `player_namelocks.namelocked_by`. Missing tables, privileges or incompatible schemas fail closed.
+Both paths protect guild leaders, privileged characters, starter templates and the configured technical
+ban moderator. LAAC repeats dependency checks at purge. A dependency added during the delay postpones purge.
+LAAC also checks for an active house listing or unresolved auction funds. In house `read_write` mode it checks
+published house ownership. Missing guard tables or privileges block the operation. See [Houses](houses.md).
 
 > [!IMPORTANT]
 > In the verified TFS schema, deleting a penalty issuer can cascade-delete active bans and their history, and deleting

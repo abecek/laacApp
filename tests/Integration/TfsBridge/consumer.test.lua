@@ -32,12 +32,12 @@ result = {
 }
 Game = { getPlayers = function() return players end }
 local function load()
-    local bridge = dofile('integrations/tfs/lua/bridge.lua')
-    bridge.engine = dofile('integrations/tfs/nekiro-1.5-8.6/lua/engine.lua')
-    dofile('integrations/tfs/nekiro-1.5-8.6/lua/online.lua')(bridge)
-    dofile('integrations/tfs/lua/ping.lua')(bridge)
-    dofile('integrations/tfs/nekiro-1.5-8.6/lua/guild_join.lua')(bridge)
-    dofile('integrations/tfs/nekiro-1.5-8.6/lua/guild_member_change.lua')(bridge)
+    local bridge = dofile('integrations/tfs/shared/lua/bridge.lua')
+    bridge.engine = dofile('integrations/tfs/shared/tfs-1.x/lua/engine.lua')
+    dofile('integrations/tfs/shared/lua/online.lua')(bridge)
+    dofile('integrations/tfs/shared/lua/ping.lua')(bridge)
+    dofile('integrations/tfs/shared/tfs-1.x/lua/guild_join.lua')(bridge)
+    dofile('integrations/tfs/shared/tfs-1.x/lua/guild_member_change.lua')(bridge)
     return bridge
 end
 local function countCalls()

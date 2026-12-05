@@ -20,7 +20,7 @@ trait InstallsGuildRuntimeSql
             $source->statement('ALTER TABLE '.$table." ADD COLUMN IF NOT EXISTS name VARCHAR(255) DEFAULT 'Test'");
         }
         $installer = (string) file_get_contents(base_path(
-            'integrations/tfs/nekiro-1.5-8.6/sql/007_guild_runtime.sql',
+            'integrations/tfs/shared/tfs-1.x/sql/007_guild_runtime.sql',
         ));
         [$tables, $routines] = explode('DELIMITER $$', $installer);
         $source->unprepared($tables);

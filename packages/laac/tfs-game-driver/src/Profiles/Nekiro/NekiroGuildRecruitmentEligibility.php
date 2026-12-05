@@ -23,7 +23,6 @@ final readonly class NekiroGuildRecruitmentEligibility implements TfsGuildRecrui
         $candidate = $connection->table('players as player')->join('accounts as account',
             'account.id', '=', 'player.account_id')->where('player.id', $requirements->characterId)
             ->where('player.account_id', $requirements->accountId)->where('player.deletion', 0)
-            ->where('player.deleted', 0)
             ->whereIn('player.group_id', NekiroTfsCharacterSchemaProfile::DEFAULT_PUBLIC_GROUP_IDS)
             ->first(['player.level', 'account.premium_ends_at']);
         if ($candidate === null) {

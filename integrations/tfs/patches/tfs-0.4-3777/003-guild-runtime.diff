@@ -1,0 +1,165 @@
+--- a/src/player.h
++++ b/src/player.h
+@@ -367,6 +367,8 @@
+ 
+ 		bool isGuildInvited(uint32_t guildId) const;
+ 		void leaveGuild();
++        void refreshLaacGuild(uint32_t guild, uint32_t rank, GuildLevel_t level,
++            const std::string& name, const std::string& title, const std::string& nick, const WarMap& enemies);
+ 
+ 		void setFlags(uint64_t flags) {if(group) group->setFlags(flags);}
+ 		bool hasFlag(PlayerFlags value) const {return group != NULL && group->hasFlag(value);}
+--- a/src/player.cpp
++++ b/src/player.cpp
+@@ -5070,6 +5070,27 @@
+ 	return false;
+ }
+ 
++// Runs on the dispatcher after LAAC commits a guild command. The source schema owns rank and nickname.
++void Player::refreshLaacGuild(uint32_t guild, uint32_t rank, GuildLevel_t level,
++    const std::string& name, const std::string& title, const std::string& nick, const WarMap& enemies)
++{
++    if(guildId && guildId != guild)
++    {
++        g_chat.removeUserFromChannel(this, CHANNEL_GUILD);
++        sendClosePrivate(CHANNEL_GUILD);
++    }
++    guildId = guild;
++    rankId = rank;
++    guildLevel = level;
++    guildName = name;
++    rankName = title;
++    guildNick = nick;
++    warMap = enemies;
++    if(guild)
++        invitedToGuildsList.clear();
++    g_game.updateCreatureEmblem(this);
++}
++
+ void Player::leaveGuild()
+ {
+ 	sendClosePrivate(CHANNEL_GUILD);
+--- a/src/luascript.h
++++ b/src/luascript.h
+@@ -525,6 +525,8 @@
+ 		static int32_t luaGetPlayerGuildLevel(lua_State* L);
+ 		static int32_t luaGetPlayerGuildNick(lua_State* L);
+ 		static int32_t luaGetPlayerSex(lua_State* L);
++        static int32_t luaLaacRefreshGuild(lua_State* L);
++        static int32_t luaLaacGuildMessage(lua_State* L);
+ 		static int32_t luaLaacInvalidateName(lua_State* L);
+ 		static int32_t luaLaacKickSession(lua_State* L);
+ 		static int32_t luaGetPlayerGUID(lua_State* L);
+--- a/src/luascript.cpp
++++ b/src/luascript.cpp
+@@ -1547,6 +1547,8 @@
+ 	//getPlayerGuildLevel(cid)
+ 	lua_register(m_luaState, "getPlayerGuildLevel", LuaInterface::luaGetPlayerGuildLevel);
+ 
++    lua_register(m_luaState, "doLaacRefreshGuild", LuaInterface::luaLaacRefreshGuild);
++    lua_register(m_luaState, "doLaacGuildMessage", LuaInterface::luaLaacGuildMessage);
+ 	lua_register(m_luaState, "doLaacInvalidateName", LuaInterface::luaLaacInvalidateName);
+ 	lua_register(m_luaState, "doLaacKickSession", LuaInterface::luaLaacKickSession);
+ 
+--- a/src/luascript.cpp
++++ b/src/luascript.cpp
+@@ -2829,6 +2829,99 @@
+ }
+ 
+ // Compare persistent identity and login time on the dispatcher before disconnecting a live session.
++int32_t LuaInterface::luaLaacGuildMessage(lua_State* L)
++{
++    std::string text = popString(L);
++    uint32_t guild = popNumber(L);
++    for(AutoList<Player>::iterator it = Player::autoList.begin(); it != Player::autoList.end(); ++it)
++    {
++        if(it->second->getGuildId() != guild)
++            continue;
++        if(ChatChannel* channel = g_chat.getChannel(it->second, CHANNEL_GUILD))
++        {
++            channel->talk("LAAC", SPEAK_CHANNEL_O, text);
++            break;
++        }
++    }
++    lua_pushboolean(L, true);
++    return 1;
++}
++
++// Reload current source state for online members and former members, including enemies used by PvP.
++int32_t LuaInterface::luaLaacRefreshGuild(lua_State* L)
++{
++    uint32_t guild = popNumber(L);
++    if(!guild || g_config.getBool(ConfigManager::INGAME_GUILD_MANAGEMENT) ||
++       g_config.getBool(ConfigManager::ALLOW_CLONES))
++    {
++        lua_pushboolean(L, false);
++        return 1;
++    }
++    DBQuery guids;
++    guids << "0";
++    for(AutoList<Player>::iterator it = Player::autoList.begin(); it != Player::autoList.end(); ++it)
++        guids << "," << it->second->getGUID();
++
++    DBQuery query;
++    query << "SELECT p.id,p.account_id,r.id AS rankid,r.name AS rankname,r.level,g.id AS guildid,"
++        "g.name AS guildname,p.guildnick,w.id AS warid,w.guild_id,w.enemy_id FROM (SELECT 1) sentinel "
++        "LEFT JOIN players p ON p.world_id=" << g_config.getNumber(ConfigManager::WORLD_ID)
++        << " AND p.id IN (" << guids.str() << ") LEFT JOIN guild_ranks r ON r.id=p.rank_id "
++        "LEFT JOIN guilds g ON g.id=r.guild_id AND g.world_id=p.world_id "
++        "LEFT JOIN guild_wars w ON (w.guild_id=g.id OR w.enemy_id=g.id) AND w.status IN(1,4) ORDER BY p.id";
++
++    DBResult* rows = Database::getInstance()->storeQuery(query.str());
++    if(!rows)
++    {
++        lua_pushboolean(L, false);
++        return 1;
++    }
++    struct Member {
++        uint32_t guid, account, guild, rank;
++        GuildLevel_t level;
++        std::string name, title, nick;
++        WarMap enemies;
++    };
++    // C++03 does not permit a local struct as a template argument. Apply one sorted group at a time.
++    Member member = Member();
++    do
++    {
++        uint32_t guid = rows->getDataInt("id");
++        if(guid != member.guid)
++        {
++            Player* previous = g_game.getPlayerByGuid(member.guid);
++            if(previous && previous->getAccount() == member.account && (member.guild == guild || previous->getGuildId() == guild))
++                previous->refreshLaacGuild(member.guild, member.rank, member.level, member.name, member.title, member.nick, member.enemies);
++            member = Member();
++            member.guid = guid;
++            member.account = rows->getDataInt("account_id");
++            member.guild = rows->getDataInt("guildid");
++            if(member.guild)
++            {
++                member.rank = rows->getDataInt("rankid");
++                member.level = (GuildLevel_t)rows->getDataInt("level");
++                member.name = rows->getDataString("guildname");
++                member.title = rows->getDataString("rankname");
++                member.nick = rows->getDataString("guildnick");
++            }
++        }
++        if(rows->getDataInt("warid"))
++        {
++            War_t war;
++            war.war = rows->getDataInt("warid");
++            bool own = member.guild == (uint32_t)rows->getDataInt("guild_id");
++            war.type = own ? WAR_ENEMY : WAR_GUILD;
++            member.enemies[rows->getDataInt(own ? "enemy_id" : "guild_id")] = war;
++        }
++    } while(rows->next());
++    rows->free();
++    Player* last = g_game.getPlayerByGuid(member.guid);
++    if(last && last->getAccount() == member.account && (member.guild == guild || last->getGuildId() == guild))
++        last->refreshLaacGuild(member.guild, member.rank, member.level, member.name, member.title, member.nick, member.enemies);
++    lua_pushboolean(L, true);
++    return 1;
++}
++
+ int32_t LuaInterface::luaLaacInvalidateName(lua_State* L)
+ {
+ 	const std::string newName = popString(L);

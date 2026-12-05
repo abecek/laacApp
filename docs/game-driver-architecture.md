@@ -91,10 +91,10 @@ clears a previous missing marker when a character reappears, and sets `source_mi
 the complete source sweep. A failed sweep deletes only its own staging rows and leaves both the previous publication
 and checkpoint unchanged. Delta publication never infers absence from a partial dataset.
 
-The TFS package declares `characters.read.bulk` only for TFS 1.5 downgrade by Nekiro (8.60) (`nekiro-1.5-8.6`).
-It pages by `players.id`, selects an explicit non-credential allowlist, maps zero login/logout timestamps to
-`null`, and combines `deleted`, `deletion`, and `hide_char` into source visibility. Other TFS profiles keep
-their account capabilities but do not claim character support until their schemas and semantics are inventoried.
+The stock TFS 1.4.2, 1.5 downgrade by Nekiro (8.60), and 1.6 profiles page by players.id and use
+players.deletion for source visibility. TFS 0.4 rev. 3777 reads its native players.deleted flag within the
+configured world. All four readers select an explicit non-credential allowlist and map zero login/logout
+timestamps to null.
 
 The package's bulk reader depends only on character-schema and public-vocation contracts. The profile implementation
 under `packages/laac/tfs-game-driver/src/Profiles/Nekiro` owns its columns, visibility rules, group privilege boundary,

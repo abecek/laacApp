@@ -9,7 +9,7 @@ Activity notices and post-ban read-side recovery are described in
 Leave/Kick, promotion/demotion, leadership transfer, automatic permanent-ban succession, administrator intervention
 and final dissolution.
 Install the matching native `Game.refreshGuild(id)` extension and the complete SQL/Lua set from the
-[bridge installation guide](../integrations/tfs/nekiro-1.5-8.6/README.md).
+[bridge installation guide](../integrations/tfs/README.md#choose-your-game-bridge-profile).
 LAAC does not install source tables, procedures, scripts or engine patches automatically.
 
 These actions work with online targets and officers and keep them connected. The engine extension refreshes
@@ -67,7 +67,7 @@ images retain their existing ownership rules. TFS writes no LAAC application tab
 ## Customizing the Lua integration
 
 All shipped bridge Lua calls to TFS APIs are confined to
-`integrations/tfs/nekiro-1.5-8.6/lua/engine.lua`: database/results, player lookup/identity, guild refresh, town
+`integrations/tfs/shared/tfs-1.x/lua/engine.lua`: database/results, player lookup/identity, guild refresh, town
 teleport/save/remove used by account actions, and system-message delivery. Handlers receive this adapter through
 `Bridge.engine`. Port the adapter when APIs differ; source schema/authorization differences still require a matching
 profile handler and SQL procedure, not a wrapper that pretends a failed operation succeeded.

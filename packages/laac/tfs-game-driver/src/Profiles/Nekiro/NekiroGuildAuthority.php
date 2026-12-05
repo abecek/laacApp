@@ -44,7 +44,7 @@ final class NekiroGuildAuthority implements TfsGuildAuthorityInterface
             return [];
         }
         $players = $connection->table('players')->whereIn('account_id', $accountIds)
-            ->where('deletion', 0)->where('deleted', 0)
+            ->where('deletion', 0)
             ->whereIn('group_id', NekiroTfsCharacterSchemaProfile::DEFAULT_PUBLIC_GROUP_IDS)
             ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('account_bans')
                 ->whereColumn('account_bans.account_id', 'players.account_id')

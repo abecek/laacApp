@@ -1,0 +1,474 @@
+--- a/src/configmanager.cpp
++++ b/src/configmanager.cpp
+@@ -104,6 +104,7 @@
+ 		m_confBool[GLOBALSAVE_ENABLED] = getGlobalBool("globalSaveEnabled", true);
+ 		m_confNumber[GLOBALSAVE_H] = getGlobalNumber("globalSaveHour", 8);
+ 		m_confNumber[GLOBALSAVE_M] = getGlobalNumber("globalSaveMinute", 0);
++		m_confBool[LAAC_HOUSE_MARKET] = getGlobalBool("laacHouseMarket", false);
+ 		m_confString[HOUSE_RENT_PERIOD] = getGlobalString("houseRentPeriod", "monthly");
+ 		m_confNumber[WORLD_ID] = getGlobalNumber("worldId", 0);
+ 		m_confBool[RANDOMIZE_TILES] = getGlobalBool("randomizeTiles", true);
+--- a/src/configmanager.h
++++ b/src/configmanager.h
+@@ -219,6 +219,7 @@
+ 			FREE_PREMIUM,
+ 			GENERATE_ACCOUNT_NUMBER,
+ 			BANK_SYSTEM,
++			LAAC_HOUSE_MARKET,
+ 			INIT_PREMIUM_UPDATE,
+ 			TELEPORT_SUMMONS,
+ 			TELEPORT_PLAYER_SUMMONS,
+--- a/src/databasemysql.cpp
++++ b/src/databasemysql.cpp
+@@ -206,7 +206,7 @@
+ 
+ std::string DatabaseMySQL::escapeBlob(const char* s, uint32_t length)
+ {
+-	if(*s == '\0')
++	if(!length)
+ 		return "''";
+ 
+ 	char* output = new char[length * 2 + 1];
+--- a/src/house.cpp
++++ b/src/house.cpp
+@@ -101,10 +101,10 @@
+ 	updateDoorDescription();
+ }
+ 
+-bool House::setOwnerEx(uint32_t guid, bool transfer)
+-{
+-	if(owner == guid)
+-		return true;
++bool House::setOwnerEx(uint32_t guid, bool transfer, bool market)
++{
++	if(g_config.getBool(ConfigManager::LAAC_HOUSE_MARKET) && !market)
++		return false;
+ 
+ 	if(isGuild() && guid)
+ 	{
+@@ -113,7 +113,13 @@
+ 			return false;
+ 
+ 		guid = player->getGuildId();
+-	}
++		if(player->isVirtual())
++			delete player;
++		if(!guid)
++			return false;
++	}
++	if(owner == guid)
++		return true;
+ 
+ 	if(owner)
+ 	{
+@@ -794,7 +800,7 @@
+ 
+ bool Houses::payRent(Player* player, House* house, uint32_t bid, time_t _time/* = 0*/)
+ {
+-	if(rentPeriod == RENTPERIOD_NEVER || !house->getOwner() ||
++	if(g_config.getBool(ConfigManager::LAAC_HOUSE_MARKET) || rentPeriod == RENTPERIOD_NEVER || !house->getOwner() ||
+ 		house->getPaidUntil() > _time || !house->getRent() ||
+ 		player->hasCustomFlag(PlayerCustomFlag_IgnoreHouseRent))
+ 		return true;
+@@ -844,7 +850,7 @@
+ 
+ bool Houses::payHouse(House* house, time_t _time, uint32_t bid)
+ {
+-	if(rentPeriod == RENTPERIOD_NEVER || !house->getOwner() ||
++	if(g_config.getBool(ConfigManager::LAAC_HOUSE_MARKET) || rentPeriod == RENTPERIOD_NEVER || !house->getOwner() ||
+ 		house->getPaidUntil() > _time || !house->getRent())
+ 		return true;
+ 
+--- a/src/house.h
++++ b/src/house.h
+@@ -169,7 +169,7 @@
+ 		std::string getName() const {return name;}
+ 
+ 		void setOwner(uint32_t guid);
+-		bool setOwnerEx(uint32_t guid, bool transfer);
++		bool setOwnerEx(uint32_t guid, bool transfer, bool market = false);
+ 		uint32_t getOwner() const {return owner;}
+ 
+ 		void setPaidUntil(time_t paid) {paidUntil = paid;}
+--- a/src/iologindata.cpp
++++ b/src/iologindata.cpp
+@@ -882,7 +882,8 @@
+ 	query << "`posz` = " << player->getLoginPosition().z << ", ";
+ 	query << "`cap` = " << player->getCapacity() << ", ";
+ 	query << "`sex` = " << player->sex << ", ";
+-	query << "`balance` = " << player->balance << ", ";
++	if(player->resolveHouseBank())
++		query << "`balance` = " << player->balance << ", ";
+ 	query << "`stamina` = " << player->getStamina() << ", ";
+ 
+ 	Skulls_t skull = SKULL_RED;
+--- a/src/iomapserialize.cpp
++++ b/src/iomapserialize.cpp
+@@ -60,6 +60,9 @@
+ 
+ bool IOMapSerialize::updateAuctions()
+ {
++	if(g_config.getBool(ConfigManager::LAAC_HOUSE_MARKET))
++		return true;
++
+ 	Database* db = Database::getInstance();
+ 	DBQuery query;
+ 
+@@ -375,6 +378,48 @@
+ 	return true;
+ }
+ 
++bool IOMapSerialize::saveMarketContents(House* house)
++{
++	Database* db = Database::getInstance();
++	DBQuery q;
++	DBTransaction tx(db);
++	if(!tx.begin())
++		return false;
++	const uint32_t world=g_config.getNumber(ConfigManager::WORLD_ID);
++	if(g_config.getBool(ConfigManager::HOUSE_STORAGE)) {
++		PropWriteStream stream;
++		for(HouseTileList::iterator it=house->getHouseTileBegin(); it!=house->getHouseTileEnd(); ++it)
++			if(!saveTile(stream,*it))
++				return false;
++		uint32_t size=0;
++		const char* bytes=stream.getStream(size);
++		q << "REPLACE INTO house_data (house_id,world_id,data) VALUES (" << house->getId() << "," << world << ","
++			<< (size ? db->escapeBlob(bytes,size) : "''") << ")";
++		if(!db->query(q.str()))
++			return false;
++	} else {
++		q << "DELETE i FROM tile_items i JOIN tiles t ON t.id=i.tile_id AND t.world_id=i.world_id WHERE t.world_id="
++			<< world << " AND t.house_id=" << house->getId();
++		if(!db->query(q.str()))
++			return false;
++		q.str("");
++		q << "DELETE FROM tiles WHERE world_id=" << world << " AND house_id=" << house->getId();
++		if(!db->query(q.str()))
++			return false;
++		q.str("");
++		q << "SELECT COALESCE(MAX(id)+1,0) AS max_id FROM tiles WHERE world_id=" << world;
++		DBResult* row=db->storeQuery(q.str());
++		if(!row)
++			return false;
++		uint32_t next=row->getDataInt("max_id");
++		row->free();
++		for(HouseTileList::iterator it=house->getHouseTileBegin(); it!=house->getHouseTileEnd(); ++it)
++			if(!saveItems(db,next,house->getId(),*it))
++				return false;
++	}
++	return tx.commit();
++}
++
+ bool IOMapSerialize::saveMapRelational(Map*)
+ {
+ 	Database* db = Database::getInstance();
+--- a/src/iomapserialize.h
++++ b/src/iomapserialize.h
+@@ -46,6 +46,7 @@
+ 		bool saveHouses();
+ 
+ 		bool saveHouse(Database* db, House* house);
++		bool saveMarketContents(House* house);
+ 
+ 	protected:
+ 		IOMapSerialize() {}
+--- /dev/null
++++ b/src/laachousemarket.inc
+@@ -0,0 +1,151 @@
++// Included by luascript.cpp. All calls run synchronously on the TFS dispatcher.
++namespace {
++struct LegacyHouseBank {
++	uint32_t id, account;
++	uint64_t before, after;
++	Player* online;
++	LegacyHouseBank() : id(0), account(0), before(0), after(0), online(NULL) {}
++
++	bool load(Database* db, uint32_t guid, uint32_t accountId, uint32_t world)
++	{
++		id = guid;
++		account = accountId;
++		online = g_game.getPlayerByGuid(id);
++		DBQuery q;
++		q << "SELECT balance FROM players WHERE id=" << id << " AND world_id=" << world << " AND account_id=" << account;
++		DBResult* row = db->storeQuery(q.str());
++		if(!row)
++			return false;
++		before = row->getDataLong("balance");
++		row->free();
++		if(online) {
++			if(online->getAccount() != account || !online->resolveHouseBank())
++				return false;
++			before = online->balance;
++		}
++		if(before > uint64_t(INT64_MAX))
++			return false;
++		after = before;
++		return true;
++	}
++
++	bool checkpoint(Database* db, uint32_t world)
++	{
++		if(!online || before == after)
++			return true;
++		DBQuery q;
++		q << "UPDATE players SET balance=" << before << " WHERE world_id=" << world << " AND id=" << id << " AND account_id=" << account;
++		return db->query(q.str());
++	}
++
++	void complete(const std::string& cmd, bool confirmed)
++	{
++		if(!online || before == after)
++			return;
++		if(confirmed)
++			online->balance = after;
++		else
++			online->laacPendingBankCommand = cmd;
++	}
++};
++
++bool legacyHouseMarketActive()
++{
++	return g_config.getBool(ConfigManager::LAAC_HOUSE_MARKET) && g_config.getBool(ConfigManager::BANK_SYSTEM)
++		&& !g_config.getNumber(ConfigManager::ALLOW_CLONES);
++}
++
++bool executeLegacyHouse(const std::string& cmd, const std::string& ticket)
++{
++	if(!legacyHouseMarketActive() || cmd.size()!=26 || ticket.size()!=36)
++		return false;
++	Database* db = Database::getInstance();
++	const uint32_t world = g_config.getNumber(ConfigManager::WORLD_ID);
++	std::ostringstream worldNumber;
++	worldNumber << world;
++	const std::string guard = "command_id=" + db->escapeString(cmd) + " AND nonce=" + db->escapeString(ticket)
++		+ " AND state='executing' AND world_id=" + worldNumber.str();
++	DBQuery q;
++	// A second caller, even holding the same prepare nonce, cannot perform native effects twice.
++	DBResult* tokenRow = db->storeQuery("SELECT UUID() AS token");
++	if(!tokenRow)
++		return false;
++	const std::string token = db->escapeString(tokenRow->getDataString("token"));
++	tokenRow->free();
++	if(!db->query("UPDATE laac_legacy_house_operations SET run_token=" + token + " WHERE run_token IS NULL AND " + guard))
++		return false;
++	q << "SELECT house_id,player_id,seller_id,operation,JSON_VALUE(plan,'$.account') AS account_id,"
++		"JSON_VALUE(plan,'$.sellerAccount') AS seller_account,JSON_VALUE(plan,'$.owner') AS old_owner,"
++		"JSON_VALUE(plan,'$.ownerAfter') AS after_owner,JSON_VALUE(plan,'$.guildHall') AS hall,"
++		"JSON_VALUE(plan,'$.debit') AS debit,JSON_VALUE(plan,'$.credit') AS credit,"
++		"COALESCE(JSON_VALUE(plan,'$.newOwner'),-1) AS next_owner,COALESCE(JSON_VALUE(plan,'$.paid'),0) AS paid,"
++		"JSON_VALUE(plan,'$.previousPaid') AS old_paid FROM laac_legacy_house_operations WHERE " << guard << " AND run_token=" << token;
++	DBResult* row = db->storeQuery(q.str());
++	if(!row)
++		return false;
++	const uint32_t houseId=row->getDataInt("house_id"), guid=row->getDataInt("player_id"), acct=row->getDataInt("account_id");
++	const uint32_t oldOwner=row->getDataInt("old_owner"), targetOwner=row->getDataInt("after_owner");
++	const uint32_t seller=row->getDataInt("seller_id"), sellerAccount=row->getDataInt("seller_account");
++	const int64_t nextOwner=row->getDataLong("next_owner"), debit=row->getDataLong("debit");
++	const uint64_t credit=row->getDataLong("credit"), paid=row->getDataLong("paid"), oldPaid=row->getDataLong("old_paid");
++	const bool hall=row->getDataInt("hall")!=0;
++	row->free();
++	House* house=Houses::getInstance()->getHouse(houseId);
++	LegacyHouseBank buyer, payee;
++	std::string refusal;
++	if(!house || house->getOwner()!=oldOwner || house->isGuild()!=hall || (paid && uint64_t(house->getPaidUntil())!=oldPaid))
++		refusal="ownership_changed";
++	else if(!buyer.load(db,guid,acct,world) || (credit && !payee.load(db,seller,sellerAccount,world)))
++		return false;
++	else if(debit>0 && buyer.before<uint64_t(debit))
++		refusal="insufficient_funds";
++	else if((debit<0 && buyer.before>uint64_t(INT64_MAX)-uint64_t(-debit)) || (credit && payee.before>uint64_t(INT64_MAX)-credit))
++		refusal="balance_overflow";
++	if(!refusal.empty())
++		return db->query("UPDATE laac_legacy_house_operations SET state='rejected',code="+db->escapeString(refusal)+" WHERE "+guard);
++	buyer.after=debit<0 ? buyer.before+uint64_t(-debit) : buyer.before-uint64_t(debit);
++	payee.after=payee.before+credit;
++	if(!buyer.checkpoint(db,world) || !payee.checkpoint(db,world))
++		return false;
++	if(nextOwner>=0) {
++		if(!house->setOwnerEx(uint32_t(nextOwner),true,true) || house->getOwner()!=targetOwner)
++			return false;
++		if(oldOwner) {
++			// setOwnerEx saves an offline former owner. Persist the live former owner's depot and the emptied tiles too.
++			uint32_t previous=oldOwner;
++			if(hall && !IOGuild::getInstance()->swapGuildIdToOwner(previous))
++				return false;
++			Player* former=g_game.getPlayerByGuid(previous);
++			if(former && !IOLoginData::getInstance()->savePlayer(former))
++				return false;
++			if(!IOMapSerialize::getInstance()->saveMarketContents(house))
++				return false;
++		}
++	}
++	if(paid) {
++		house->setPaidUntil(time_t(paid));
++		house->setRentWarnings(0);
++		house->setLastWarning(0);
++	}
++	q.str("");
++	q << "CALL laac_legacy_house_finish(" << db->escapeString(cmd) << "," << db->escapeString(ticket)
++		<< "," << buyer.before << "," << buyer.after << "," << payee.before << "," << payee.after << ")";
++	const bool committed=db->query(q.str());
++	buyer.complete(cmd,committed);
++	payee.complete(cmd,committed);
++	return committed;
++}
++}
++
++int32_t LuaInterface::luaLaacExecuteHouse(lua_State* L)
++{
++	const std::string ticket=popString(L), cmd=popString(L);
++	lua_pushboolean(L,executeLegacyHouse(cmd,ticket));
++	return 1;
++}
++
++int32_t LuaInterface::luaLaacHouseMarketActive(lua_State* L)
++{
++	lua_pushboolean(L,legacyHouseMarketActive());
++	return 1;
++}
+--- a/src/luascript.cpp
++++ b/src/luascript.cpp
+@@ -1547,6 +1547,8 @@
+ 	//getPlayerGuildLevel(cid)
+ 	lua_register(m_luaState, "getPlayerGuildLevel", LuaInterface::luaGetPlayerGuildLevel);
+ 
++    lua_register(m_luaState, "doLaacExecuteHouse", LuaInterface::luaLaacExecuteHouse);
++    lua_register(m_luaState, "isLaacHouseMarketActive", LuaInterface::luaLaacHouseMarketActive);
+     lua_register(m_luaState, "doLaacFreeDepotSlots", LuaInterface::luaLaacFreeDepotSlots);
+     lua_register(m_luaState, "doLaacInspectOutfit", LuaInterface::luaLaacInspectOutfit);
+     lua_register(m_luaState, "doLaacRefreshOutfits", LuaInterface::luaLaacRefreshOutfits);
+@@ -2581,7 +2583,7 @@
+ int32_t LuaInterface::internalGetPlayerInfo(lua_State* L, PlayerInfo_t info)
+ {
+ 	ScriptEnviroment* env = getEnv();
+-	const Player* player = env->getPlayerByUID(popNumber(L));
++	Player* player = env->getPlayerByUID(popNumber(L));
+ 	if(!player)
+ 	{
+ 		std::stringstream s;
+@@ -2673,7 +2675,7 @@
+ 			value = player->getGroupId();
+ 			break;
+ 		case PlayerInfoBalance:
+-			if(g_config.getBool(ConfigManager::BANK_SYSTEM))
++			if(g_config.getBool(ConfigManager::BANK_SYSTEM) && player->resolveHouseBank())
+ 				lua_pushnumber(L, player->balance);
+ 			else
+ 				lua_pushnumber(L, 0);
+@@ -2834,6 +2836,8 @@
+ }
+ 
+ // Compare persistent identity and login time on the dispatcher before disconnecting a live session.
++#include "laachousemarket.inc"
++
+ int32_t LuaInterface::luaLaacFreeDepotSlots(lua_State* L)
+ {
+ 	const uint32_t guid = lua_tointeger(L, 2), account = lua_tointeger(L, 3), town = lua_tointeger(L, 4);
+@@ -9132,6 +9136,11 @@
+ 	ScriptEnviroment* env = getEnv();
+ 	if(Player* player = env->getPlayerByUID(popNumber(L)))
+ 	{
++		if(!player->resolveHouseBank())
++		{
++			lua_pushboolean(L, false);
++			return 1;
++		}
+ 		player->balance = balance;
+ 		lua_pushboolean(L, true);
+ 	}
+--- a/src/luascript.h
++++ b/src/luascript.h
+@@ -525,6 +525,8 @@
+ 		static int32_t luaGetPlayerGuildLevel(lua_State* L);
+ 		static int32_t luaGetPlayerGuildNick(lua_State* L);
+ 		static int32_t luaGetPlayerSex(lua_State* L);
++        static int32_t luaLaacExecuteHouse(lua_State* L);
++        static int32_t luaLaacHouseMarketActive(lua_State* L);
+         static int32_t luaLaacFreeDepotSlots(lua_State* L);
+         static int32_t luaLaacInspectOutfit(lua_State* L);
+         static int32_t luaLaacRefreshOutfits(lua_State* L);
+--- a/src/player.cpp
++++ b/src/player.cpp
+@@ -5319,15 +5319,39 @@
+ 	max += maxValue;
+ }
+ 
++bool Player::resolveHouseBank()
++{
++	if(laacPendingBankCommand.empty())
++		return true;
++	Database* db = Database::getInstance();
++	DBQuery q;
++	q << "SELECT p.balance FROM players p JOIN laac_legacy_house_operations o ON o.command_id="
++		<< db->escapeString(laacPendingBankCommand) << " WHERE p.id=" << getGUID()
++		<< " AND p.account_id=" << getAccount() << " AND p.world_id=o.world_id FOR UPDATE";
++	DBResult* row = db->storeQuery(q.str());
++	if(!row)
++		return false;
++	balance = row->getDataLong("balance");
++	row->free();
++	laacPendingBankCommand.clear();
++	return true;
++}
++
+ bool Player::transferMoneyTo(const std::string& name, uint64_t amount)
+ {
+-	if(!g_config.getBool(ConfigManager::BANK_SYSTEM) || amount > balance)
++	if(!g_config.getBool(ConfigManager::BANK_SYSTEM) || !resolveHouseBank() || amount > balance)
+ 		return false;
+ 
+ 	Player* target = g_game.getPlayerByNameEx(name);
+ 	if(!target)
+ 		return false;
+ 
++	if(!target->resolveHouseBank())
++	{
++		if(target->isVirtual())
++			delete target;
++		return false;
++	}
+ 	balance -= amount;
+ 	target->balance += amount;
+ 	if(target->isVirtual())
+--- a/src/player.h
++++ b/src/player.h
+@@ -1048,6 +1048,9 @@
+ 
+ 		uint32_t marriage;
+ 		uint64_t balance;
++		// Set only if the database connection lost the outcome of a market commit.
++		std::string laacPendingBankCommand;
++		bool resolveHouseBank();
+ 		double rates[SKILL__LAST + 1];
+ 		Container transferContainer;
+ 
+--- a/src/talkaction.cpp
++++ b/src/talkaction.cpp
+@@ -463,7 +463,7 @@
+ bool TalkAction::houseBuy(Creature* creature, const std::string&, const std::string&)
+ {
+ 	Player* player = creature->getPlayer();
+-	if(!player || !g_config.getBool(ConfigManager::HOUSE_BUY_AND_SELL))
++	if(!player || g_config.getBool(ConfigManager::LAAC_HOUSE_MARKET) || !g_config.getBool(ConfigManager::HOUSE_BUY_AND_SELL))
+ 		return false;
+ 
+ 	const Position& pos = getNextPosition(player->getDirection(), player->getPosition());
+@@ -590,7 +590,7 @@
+ bool TalkAction::houseSell(Creature* creature, const std::string&, const std::string& param)
+ {
+ 	Player* player = creature->getPlayer();
+-	if(!player || !g_config.getBool(ConfigManager::HOUSE_BUY_AND_SELL))
++	if(!player || g_config.getBool(ConfigManager::LAAC_HOUSE_MARKET) || !g_config.getBool(ConfigManager::HOUSE_BUY_AND_SELL))
+ 		return false;
+ 
+ 	House* house = Houses::getInstance()->getHouseByPlayerId(player->getGUID());
+@@ -1029,7 +1029,7 @@
+ 						_player->setTown(town->getID());
+ 					}
+ 				}
+-				else if(action == "balance")
++				else if(action == "balance" && _player->resolveHouseBank())
+ 					_player->balance = atoi(parseParams(it, tokens.end()).c_str());
+ 				else if(action == "marriage" || action == "partner")
+ 					_player->marriage = atoi(parseParams(it, tokens.end()).c_str());

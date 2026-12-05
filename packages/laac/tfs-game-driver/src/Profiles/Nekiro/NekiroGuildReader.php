@@ -13,7 +13,7 @@ use PDOException;
 use RuntimeException;
 use Throwable;
 
-final class NekiroGuildReader implements TfsGuildReaderInterface
+class NekiroGuildReader implements TfsGuildReaderInterface
 {
     /**
      * Keep engine column names here; omit private MOTD, balances, IPs and unvalidated logo blobs.
@@ -75,7 +75,7 @@ final class NekiroGuildReader implements TfsGuildReaderInterface
      *
      * @throws QueryException If optional schema metadata cannot be inspected.
      */
-    private function query(Connection $connection, string $key, string $table, array $columns): Builder
+    protected function query(Connection $connection, string $key, string $table, array $columns): Builder
     {
         if ($key === 'guilds' && $connection->getSchemaBuilder()->hasColumn($table, 'description')) {
             $columns[] = 'description';

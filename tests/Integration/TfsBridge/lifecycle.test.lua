@@ -18,9 +18,9 @@ local function load(settings)
         query = function(sql) statements[#statements + 1] = sql end,
         logError = function() error('Unexpected registration/handler failure') end,
     }
-    bridge.engine = dofile('integrations/tfs/nekiro-1.5-8.6/lua/engine.lua')
-    dofile('integrations/tfs/nekiro-1.5-8.6/lua/online.lua')(bridge)
-    dofile('integrations/tfs/nekiro-1.5-8.6/lua/guild_lifecycle.lua')(bridge, settings)
+    bridge.engine = dofile('integrations/tfs/shared/tfs-1.x/lua/engine.lua')
+    dofile('integrations/tfs/shared/lua/online.lua')(bridge)
+    dofile('integrations/tfs/shared/tfs-1.x/lua/guild_lifecycle.lua')(bridge, settings)
 end
 local function run(operation)
     statements = {}

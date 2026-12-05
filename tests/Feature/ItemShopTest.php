@@ -635,6 +635,24 @@ final class ItemShopTest extends TestCase
         $this->buy((string) Str::uuid());
     }
 
+    public function test_uncertain_parcel_delivery_preserves_the_reservation_and_blocks_redelivery(): void
+    {
+        $order = $this->buy((string) Str::uuid());
+        $balance = app(ShopPoints::class)->getBalance($this->buyer->id);
+        app(DispatchShopOrders::class)->run();
+        $command = GameBridgeOperation::query()->sole();
+        app(ReconcileGameBridgeOperation::class)->run($command);
+        $this->bridge->states[$command->id] = 'rejected';
+        $this->bridge->resultCodes[$command->id] = 'delivery_requires_review';
+        app(ReconcileGameBridgeOperation::class)->run($command->refresh());
+
+        $this->assertSame(ShopOrderState::Review, $order->refresh()->state);
+        $this->assertNull($order->completed_at);
+        $this->assertSame($balance, app(ShopPoints::class)->getBalance($this->buyer->id));
+        $this->expectException(ValidationException::class);
+        app(DispatchShopOrders::class)->retry($order->id);
+    }
+
     public function test_purchase_history_explains_a_missing_base_outfit_and_released_points(): void
     {
         $this->actingAs($this->buyer);

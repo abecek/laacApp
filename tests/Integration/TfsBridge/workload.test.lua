@@ -36,7 +36,7 @@ end
 local Bridge = { engine = Engine, handlers = { ['account.ban.impose.v1'] = true,
     ['guild.join.v2'] = true, ['guild.activity.v1'] = true } }
 function Bridge.logError() end
-dofile('integrations/tfs/lua/workload.lua')(Bridge)
+dofile('integrations/tfs/shared/lua/workload.lua')(Bridge)
 local config = { server = 'primary', profile = 'test', batch = 1, tick_budget_ms = 10 }
 for _ = 1, 5 do
     Bridge.startWork(config)
@@ -66,7 +66,7 @@ print = function()
     summaries = summaries + 1
 end
 local Monitor = { engine = Engine, handlers = {} }
-dofile('integrations/tfs/lua/workload.lua')(Monitor)
+dofile('integrations/tfs/shared/lua/workload.lua')(Monitor)
 local reportConfig = { server = 'primary', profile = 'test', metrics_interval_seconds = 300,
     diagnostics = { enabled = true, interval_seconds = 600 } }
 local initial = #statements

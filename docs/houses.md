@@ -10,6 +10,16 @@ manage local classification.
 - `read_write` also enables LAAC-managed primary auctions and player sales. TFS confirms bids and settles
   purchases. Native rent remains authoritative until LAAC rent is enabled.
 
+## TFS 0.4 rev. 3777
+
+Follow the [stock profile installation guide](../integrations/tfs/stock-profiles.md) to enable the exclusive market for the configured world. LAAC supports primary bids, player sales and Buy Now, listing fees, rent and repossession. For guild halls match `TFS_LEGACY_GUILD_HALLS` to the engine setting. The stock database stores the guild ID as owner. LAAC uses the current leader as its representative.
+
+The engine reserves gold against the character's bank balance. It reads a logged-in player's balance in memory and an offline player's balance from the database. During transfer, TFS follows its native order for moving belongings into the former owner's depot, changing access and recording the owner. The market records each command under its original ID and commits bank movements, escrow and the final receipt together.
+
+If a crash interrupts a transfer, inspect `laac_legacy_house_operations` by command ID. For an `executing` entry with a NULL `run_token`, the bridge revalidates the command and replaces its unused ticket on the next poll. An entry with a non-NULL `run_token` and no final receipt requires operator review. Compare the house owner and ownership journal, the former owner's depot, the character balances and `laac_legacy_house_holds` before settling the discrepancy. The bridge does not repeat an ambiguous native transfer. A confirmed receipt can be read again after restart without another debit. During an offline transfer the market patch saves the former owner’s depot before removing the original items from the tiles. A failed full save leaves the operation unconfirmed.
+
+A local 3777 engine test with MariaDB covered a primary purchase, a Buy Now resale, rent and repossession, guild hall acquisition and repossession, and replay of the same sale after a process restart. The buyers and sellers were offline. Transfers with logged-in players or furnished homes and interruption during the native transfer still require an in-game check.
+
 ## Public and administrative pages
 
 `/houses` supports literal name search, town/type/state filters, name/size/price/rent sorting and pagination.
@@ -26,10 +36,10 @@ exposed by the house page. **My Houses** resolves ownership through the current 
 link, displays the owning character beside the house name, and refreshes when the browser tab becomes visible.
 Character names link to available public profiles.
 
-Admin **Users → Houses** requires `game.houses.view`; metadata edits additionally require `game.houses.manage`.
+Admin **Users Ă˘â€ â€™ Houses** requires `game.houses.view`; metadata edits additionally require `game.houses.manage`.
 Edits require a reason and append an immutable before/after record to `game_house_audits`. The form does not accept
 an owner ID, rent or bank mutation. Native house deletion and purchase actions are deliberately not exposed.
-System Status → Features → Houses validates configuration, shows unsettled auction counts, and provides an explicit
+System Status Ă˘â€ â€™ Features Ă˘â€ â€™ Houses validates configuration, shows unsettled auction counts, and provides an explicit
 house-runtime capability check. Ping success alone does not prove house prerequisites.
 
 The detail header uses the reusable `x-house.profile` component, accepting the house, presentation service and
@@ -68,7 +78,7 @@ HOUSES_CATALOG_NATIVE_PRICE_PER_SQM=1000
 
 `ENABLED` controls public pages and navigation, not source synchronization. The sync schedule is independently
 enabled and uses Laravel Scheduler. `MAXIMUM_ROWS` is a safety bound, not a truncation limit: excessive datasets
-fail rather than publishing a partial catalog. Page size is 1–100. The freshness bound controls the public detail
+fail rather than publishing a partial catalog. Page size is 1Ă˘â‚¬â€ś100. The freshness bound controls the public detail
 warning and does not modify ownership. Configuration changes follow the application's normal cache workflow.
 
 In read mode, `NATIVE_PRICE_PER_SQM` must manually match TFS `housePriceEachSQM`. TFS does not store this rate in
@@ -94,7 +104,7 @@ profile and native house ID; switching profiles cannot expose the previous profi
 
 ## Enable house auctions in read_write mode
 
-Select **Read and write** under **System → Settings → Houses → Catalog** after installing the native house extension and completing the
+Select **Read and write** under **System Ă˘â€ â€™ Settings Ă˘â€ â€™ Houses Ă˘â€ â€™ Catalog** after installing the native house extension and completing the
 market handoff. In this mode players can bid, use Buy Now and manage their own listings from the house detail
 page. In `read`, those controls are hidden and the server rejects new bids, purchases and listing changes.
 Existing settlement and refund work continues. See the
@@ -215,7 +225,7 @@ while public pages or new bidding are disabled. For local setup, see [background
 - Native rejection such as a refund overflow/conflicting escrow leaves an attention state for administration.
   Do not delete journals, reset requests, invent compensation or reuse IDs to resolve it.
 
-**Users → House Auctions** requires `game.houses.view`. For primary auctions, cancellation additionally requires
+**Users Ă˘â€ â€™ House Auctions** requires `game.houses.view`. For primary auctions, cancellation additionally requires
 `game.houses.auctions.manage` and a reason. The detail page includes bidders, held funds and an operation
 journal. Cancellation stops new bids and schedules refunds once the source has resolved pending commands.
 
@@ -269,7 +279,7 @@ pay the difference between the confirmed reservation and the fixed price.
 
 ### Private house listing fee
 
-Configure the fee in **System Settings → Houses → Auctions and sales**.
+Configure the fee in **System Settings Ă˘â€ â€™ Houses Ă˘â€ â€™ Auctions and sales**.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
@@ -281,7 +291,7 @@ The confirmation dialog shows the payer and fee. Changes to a quote before confi
 to review it again. The amount is frozen for the listing after confirmation. The fee applies to private house
 resales. Primary auctions and guild listings follow their own existing terms.
 
-TFS reserves the fee from the seller character’s bank. LAAC opens the listing and starts the auction only
+TFS reserves the fee from the seller characterĂ˘â‚¬â„˘s bank. LAAC opens the listing and starts the auction only
 after TFS confirms capture. If the character has insufficient gold, the house stays unpublished and the seller
 can try again after replenishing the balance. Editing an existing listing does not charge it again. Each
 new listing after withdrawal or expiry uses the current fee. The fee stays paid after publication even if
@@ -289,9 +299,9 @@ the seller withdraws the house or the listing ends without a buyer.
 
 If the house can no longer be published, TFS releases the hold or returns a captured fee to its original payer.
 An unknown result stays pending and reconciliation reads the same command until it can determine the outcome.
-Find the fee amount on the auction record and its reservation, capture and return in the auction’s **Actions**
+Find the fee amount on the auction record and its reservation, capture and return in the auctionĂ˘â‚¬â„˘s **Actions**
 journal. Keep the bridge and auction scheduler running while outstanding fees are reconciled, including after
-disabling the setting. Use **System Status → Features → Houses → Check house auction runtime** to check the
+disabling the setting. Use **System Status Ă˘â€ â€™ Features Ă˘â€ â€™ Houses Ă˘â€ â€™ Check house auction runtime** to check the
 required capabilities. With the fee enabled, new paid listings are refused if any of the four fee operations
 is unavailable. See the [TFS installation guide](../integrations/tfs/patches/house-auctions/README.md#4-lua-activation-and-validation).
 
@@ -311,7 +321,7 @@ source database. Retrying reconciliation uses the original command identity. A s
 remaining holds follow the normal confirmed refund flow. A house associated with a guild removed outside LAAC
 is excluded from sales and native rent while it requires administrator review.
 
-Administrators can approve or cancel a sale from **Users → House Auctions** or the active sale's **Houses**
+Administrators can approve or cancel a sale from **Users Ă˘â€ â€™ House Auctions** or the active sale's **Houses**
 detail page. Approval uses `game.houses.sales.approve` and accepts an optional reason. Cancellation uses
 `game.houses.sales.manage` and requires a reason. **Ownership history** reads source revisions on demand.
 For a held house, **Market hold review** describes the operator's recovery steps.

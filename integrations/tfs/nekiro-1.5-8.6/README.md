@@ -15,55 +15,24 @@ Explicit legacy mode (`GUILDS_WARS_ADVANCED_GUILD_WRITE_BACKEND=legacy`) retains
 See [communication, heartbeat and outage behavior](../../../docs/game-bridge-communication.md) for the meaning of
 the timing settings below, including why a request can be accepted immediately after a crash but rejected later.
 
-## 1. Prepare and install the SQL
+## Generate the Game Bridge package
 
-Take a source DB backup. Use an installation administrator with CREATE TABLE, CREATE ROUTINE and INDEX privileges.
-Install during maintenance: `009` builds an index on the command journal and may take time or wait for locks.
-Recommended deployment: keep the SQL installers alongside the Lua integration in your TFS directory, under
-`data/laac-bridge/sql/`. This makes installation possible on the game host without cloning the whole LAAC repository.
-Create that directory and copy these files there (repository paths below are relative to the LAAC repository root):
-
-| Repository file | TFS destination |
-| --- | --- |
-| `integrations/tfs/sql/001_bridge.sql` | `data/laac-bridge/sql/001_bridge.sql` |
-| `integrations/tfs/nekiro-1.5-8.6/sql/002_guild_join.sql` | `data/laac-bridge/sql/002_guild_join.sql` |
-| `integrations/tfs/sql/003_ping.sql` | `data/laac-bridge/sql/003_ping.sql` |
-| `integrations/tfs/nekiro-1.5-8.6/sql/004_guild_member_change.sql` | `data/laac-bridge/sql/004_guild_member_change.sql` |
-| `integrations/tfs/nekiro-1.5-8.6/sql/005_guild_lifecycle.sql` | `data/laac-bridge/sql/005_guild_lifecycle.sql` |
-| `integrations/tfs/nekiro-1.5-8.6/sql/006_account_runtime.sql` | `data/laac-bridge/sql/006_account_runtime.sql` |
-| `integrations/tfs/nekiro-1.5-8.6/sql/007_guild_runtime.sql` | `data/laac-bridge/sql/007_guild_runtime.sql` |
-| `integrations/tfs/nekiro-1.5-8.6/sql/008_guild_activity.sql` | `data/laac-bridge/sql/008_guild_activity.sql` |
-| `integrations/tfs/sql/009_bridge_metrics.sql` | `data/laac-bridge/sql/009_bridge_metrics.sql` |
-| `integrations/tfs/nekiro-1.5-8.6/sql/010_guild_wars.sql` | `data/laac-bridge/sql/010_guild_wars.sql` |
-
-On the game host, start in the **TFS root directory**, then run the files in order from the SQL directory.
-Replace `GAME_DB_HOST`, `INSTALLER` and `GAME_DB_NAME` with actual values. Always explicitly select the
-**game database**, not LAAC, with `-D`; omitting it causes `ERROR 1046: No database selected`.
-Use `-p` without an inline password so the client prompts securely rather than storing it in shell history:
+Set `GAME_DRIVER=tfs` and `GAME_DRIVER_PROFILE=nekiro-1.5-8.6` in LAAC. From the LAAC repository root run:
 
 ```bash
-cd data/laac-bridge/sql
-mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 001_bridge.sql
-mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 002_guild_join.sql
-mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 003_ping.sql
-mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 004_guild_member_change.sql
-mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 005_guild_lifecycle.sql
-mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 006_account_runtime.sql
-mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 007_guild_runtime.sql
-mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 008_guild_activity.sql
-mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 009_bridge_metrics.sql
-mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 010_guild_wars.sql
+python3 integrations/tfs/prepare-profile.py nekiro-1.5-8.6 ./tfs-bridge-overlay
 ```
 
-Install the complete sequence above. `009` creates `laac_bridge_metrics` and the `bridge_completed_metrics` index;
-it does not change game ownership or membership.
-The procedure scripts use MariaDB `CREATE OR REPLACE PROCEDURE`; rerunning installs the current definitions
-without clearing data or routine-specific grants. The installer needs CREATE ROUTINE and ALTER ROUTINE rights.
-Tables/indexes use `IF NOT EXISTS`, which does not reconcile a different existing table schema.
-Stop TFS and LAAC bridge producers/schedulers during installation; the file set is not an atomic deployment.
-SQL installation is manual; `artisan migrate` only creates LAAC's local journal/reservation columns.
-TFS does not read or execute these SQL files automatically. Keep them outside any public web directory and do not
-store passwords or database dumps beside them. Install only the scripts shipped for your selected profile.
+With TFS and the LAAC bridge producers stopped, copy the contents of the generated `data/` into the TFS
+datapack's `data/`. On an upgrade, preserve the installation's existing `bridge-settings.lua` values
+and merge new settings before restarting. Apply the [8.60 native patches](../patches/nekiro-1.5-8.6/)
+required by your features.
+
+## 1. Prepare and install the SQL
+
+Follow the [Game Bridge SQL installation sequence](../README.md#run-the-full-sql-sequence).
+Use the TFS 1.x row for this profile, including step 2 when enabling native financial operations.
+Keep the SQL outside the public web directory and store database backups and credentials separately.
 
 TFS credentials need EXECUTE on `laac_bridge_guild_join_v1`, `laac_bridge_ping_v1` and
 `laac_bridge_guild_member_change_v1` and `laac_bridge_guild_lifecycle_v1`,
@@ -102,57 +71,15 @@ runtime and engine accounts; never publish their passwords in these files.
 
 ### Optional financial schema for house auctions and player sales
 
-Read-only catalogs do not need these tables. For `read_write`, install native patches 002, 003 and 004 as described in
-the [house extension guide](../patches/house-auctions/README.md). Copy
-`integrations/tfs/patches/engine-operations/001_engine_operations.sql` and both SQL files from
-`integrations/tfs/patches/house-auctions/` into the same `data/laac-bridge/sql/` directory.
-With TFS stopped, install the complete financial schema into the game database:
-
-```bash
-cd data/laac-bridge/sql
-mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 001_engine_operations.sql
-mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 001_house_auctions.sql
-mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 002_house_ownership.sql
-```
-
-These are native extension installers, not replacements for bridge `001_bridge.sql` or the sequence above.
+For `read_write`, complete step 2 of the [SQL installation sequence](../README.md#run-the-full-sql-sequence)
+and follow the [house extension guide](../patches/house-auctions/README.md) for patches, grants and handoff.
 
 ## 2. Install the Lua files
 
 For LAAC-managed auctions and player sales, complete the [native house installation and exclusive market handoff](../patches/house-auctions/README.md).
 Read-only house catalogs require none of these housing write prerequisites.
 
-Inside your TFS directory create `data/laac-bridge/`. Copy:
-
-| Repository file | TFS destination |
-| --- | --- |
-| `../lua/bridge.lua` | `data/laac-bridge/bridge.lua` |
-| `../lua/ping.lua` | `data/laac-bridge/ping.lua` |
-| `../lua/notifications.lua` | `data/laac-bridge/notifications.lua` |
-| `../lua/workload.lua` | `data/laac-bridge/workload.lua` |
-| `lua/engine.lua` | `data/laac-bridge/engine.lua` |
-| `lua/house_auctions.lua` | `data/laac-bridge/house_auctions.lua` |
-| `lua/shop_delivery.lua` | `data/laac-bridge/shop_delivery.lua` |
-| `lua/guild_messages.lua` | `data/laac-bridge/guild_messages.lua` |
-| `lua/guild_notifications.lua` | `data/laac-bridge/guild_notifications.lua` |
-| `lua/guild_activity.lua` | `data/laac-bridge/guild_activity.lua` |
-| `lua/guild_ban_refresh.lua` | `data/laac-bridge/guild_ban_refresh.lua` |
-| `lua/guild_runtime.lua` | `data/laac-bridge/guild_runtime.lua` |
-| `lua/guild_wars.lua` | `data/laac-bridge/guild_wars.lua` |
-| `lua/war_notifications.lua` | `data/laac-bridge/war_notifications.lua` |
-| `lua/war_death_hook.lua` | `data/laac-bridge/war_death_hook.lua` |
-| `lua/online.lua` | `data/laac-bridge/online.lua` |
-| `lua/guild_join.lua` | `data/laac-bridge/guild_join.lua` |
-| `lua/guild_member_change.lua` | `data/laac-bridge/guild_member_change.lua` |
-| `lua/guild_lifecycle.lua` | `data/laac-bridge/guild_lifecycle.lua` |
-| `lua/account_runtime.lua` | `data/laac-bridge/account_runtime.lua` |
-| `lua/character_teleport.lua` | `data/laac-bridge/character_teleport.lua` |
-| `lua/login_restrictions.lua` | `data/laac-bridge/login_restrictions.lua` |
-| `lua/bridge-settings.lua` | `data/laac-bridge/bridge-settings.lua` |
-| `lua/bootstrap.lua` | `data/laac-bridge/bootstrap.lua` |
-| `lua/guild_refresh.lua` | `data/laac-bridge/guild_refresh.lua` |
-| `lua/guild_rename.lua` | `data/laac-bridge/guild_rename.lua` |
-| `lua/laac_bridge.lua` | `data/globalevents/scripts/laac_bridge.lua` |
+The generated overlay places the Lua modules under `data/laac-bridge/`.
 
 Set `server` and `profile` in `bridge-settings.lua` to match LAAC (`primary`, `nekiro-1.5-8.6` by default).
 For runtime wars, install the [required death-script call](../../../docs/guild-war-death-hook.md) as well.
@@ -169,7 +96,7 @@ with `[bridge][LAAC bridge][INFO] Loaded: <path>`; no settings contents are prin
 
 ### Register the TFS GlobalEvent
 
-Copy [`lua/laac_bridge.lua`](lua/laac_bridge.lua) to `data/globalevents/scripts/laac_bridge.lua` in the TFS installation.
+The generated overlay installs `data/globalevents/scripts/laac_bridge.lua`.
 Add the following entry once inside `<globalevents>` in `data/globalevents/globalevents.xml`.
 
 ```xml
@@ -181,7 +108,7 @@ TFS. The native extension is installed separately using the patches for the sele
 
 ### Workload settings
 
-The supplied [bridge-settings.lua](lua/bridge-settings.lua) sets `batch=10` (range 1–100),
+The supplied `data/laac-bridge/bridge-settings.lua` sets `batch=10` (range 1–100),
 `tick_budget_ms=25` and `notification_batch=2`.
 `workload.lua` uses the `engine.lua` millisecond clock wrapper (`os.mtime()`); deploy both with the current bootstrap.
 The time budget cannot interrupt an active SQL call.

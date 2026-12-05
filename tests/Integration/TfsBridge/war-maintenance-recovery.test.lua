@@ -77,7 +77,7 @@ end
 function Bridge.logError() end
 function Bridge.register() end
 
-dofile('integrations/tfs/nekiro-1.5-8.6/lua/guild_wars.lua')(Bridge,
+dofile('integrations/tfs/shared/lua/guild_wars.lua')(Bridge,
     { server = 'primary', profile = 'test', allow_guild_wars = true, war_maintenance_batch = 2 })
 Bridge.initializeGuildWars()
 for _ = 1, 4 do

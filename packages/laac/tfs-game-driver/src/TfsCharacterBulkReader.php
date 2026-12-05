@@ -10,17 +10,19 @@ use App\Application\GameDriver\Data\GameSyncCursorData;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameDriver\GameDriverFailureCategory;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Query\Builder;
 use Laac\TfsGameDriver\Contracts\TfsAccountVisibilityProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsCharacterSkillProfileInterface;
 use Laac\TfsGameDriver\Contracts\TfsPublicVocationPolicyInterface;
+use RuntimeException;
 use Throwable;
 
 /**
  * @SuppressWarnings("PHPMD.StaticAccess")
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  */
-final readonly class TfsCharacterBulkReader
+readonly class TfsCharacterBulkReader
 {
     public function __construct(
         private TfsCharacterSchemaProfileInterface $schema,
@@ -28,6 +30,23 @@ final readonly class TfsCharacterBulkReader
         private TfsCharacterRowMapper $mapper,
         private ?TfsCharacterSkillProfileInterface $skills = null,
     ) {}
+
+    /** @return list<GameCharacterData> All characters for one account in the profile's world. */
+    public function readAccount(Connection $connection, string $accountId): array
+    {
+        $items = [];
+        $cursor = null;
+        do {
+            $batch = $this->read($connection, $cursor, 500, $accountId);
+            $items = [...$items, ...$batch->characters];
+            $cursor = $batch->nextCursor;
+            if (count($items) > 10_000) {
+                throw new RuntimeException('The account character snapshot exceeds its safety bound.');
+            }
+        } while (! $batch->complete);
+
+        return $items;
+    }
 
     /** Read one bounded keyset page without selecting credentials or engine-private character state. */
     public function read(
@@ -40,10 +59,7 @@ final readonly class TfsCharacterBulkReader
         $afterId = $this->cursorCharacterId($cursor);
 
         try {
-            $query = $connection->table('players')
-                ->select(array_values(array_unique([
-                    ...$this->schema->readColumns(), ...($this->skills?->readColumns() ?? []),
-                ])))
+            $query = $this->players($connection)
                 ->orderBy('id')->limit($limit);
             if ($afterId !== null) {
                 $query->where('id', '>', $afterId);
@@ -56,7 +72,7 @@ final readonly class TfsCharacterBulkReader
                 $query->selectSub($connection->table('accounts')->select($this->schema->accountTypeColumn())
                     ->whereColumn('accounts.id', 'players.account_id'), 'account_type');
             }
-            $rows = $query->get()->all();
+            $rows = $this->fetchRows($query);
         } catch (Throwable $exception) {
             throw new GameDriverOperationException(
                 GameDriverFailureCategory::SourceUnavailable,
@@ -65,10 +81,10 @@ final readonly class TfsCharacterBulkReader
             );
         }
 
-        $characters = array_values(array_map(
+        $characters = array_map(
             fn (mixed $row): GameCharacterData => $this->characterFromRow($row),
             $rows,
-        ));
+        );
         $complete = count($characters) < $limit;
         $lastCharacter = $characters === [] ? null : $characters[count($characters) - 1];
 
@@ -79,6 +95,19 @@ final readonly class TfsCharacterBulkReader
                 : new GameSyncCursorData($lastCharacter->externalCharacterId),
             complete: $complete,
         );
+    }
+
+    protected function players(Connection $connection): Builder
+    {
+        return $connection->table('players')->select(array_values(array_unique([
+            ...$this->schema->readColumns(), ...($this->skills?->readColumns() ?? []),
+        ])));
+    }
+
+    /** @return list<object> */
+    protected function fetchRows(Builder $query): array
+    {
+        return $query->get()->all();
     }
 
     /** Map only the stable fields shared by the canonical character contract. */

@@ -7,6 +7,8 @@ use App\Application\Settings\DurationEnvironment;
 return [
     'driver' => env('GAME_DRIVER', 'null'),
     'profile' => env('GAME_DRIVER_PROFILE', 'auto'),
+    'legacy_guild_halls' => env('TFS_LEGACY_GUILD_HALLS', false),
+    'legacy_world_id' => env('TFS_LEGACY_WORLD_ID', 0),
     'server_key' => env('GAME_SERVER_KEY', 'primary'),
 
     'sync' => [

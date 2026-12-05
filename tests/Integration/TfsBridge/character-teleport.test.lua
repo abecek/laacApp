@@ -1,5 +1,5 @@
 -- Run from the repository root with Lua 5.1.
-local register = dofile('integrations/tfs/nekiro-1.5-8.6/lua/character_teleport.lua')
+local register = dofile('integrations/tfs/shared/lua/character_teleport.lua')
 local handler, updates, teleports, online
 local row = { id = '42', account_id = '99', name = 'Selected Character', town_id = '7',
     valid_hash = '1', expired = '0' }

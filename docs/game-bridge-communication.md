@@ -2,7 +2,7 @@
 
 This guide explains the game bridge, its timing settings and what happens during an outage.
 For complete SQL/Lua installation and database permissions, use the
-[bridge installation guide](../integrations/tfs/nekiro-1.5-8.6/README.md).
+[bridge installation guide](../integrations/tfs/README.md#choose-your-game-bridge-profile).
 For workload numbers and warnings, use the [monitoring guide](game-bridge-monitoring.md).
 
 ## The database is the shared mailbox
@@ -44,9 +44,10 @@ email separately; `queue:work` does not replace either the TFS GlobalEvent or th
 
 ## TFS GlobalEvent
 
-On TFS 1.5 downgrade by Nekiro (8.60), the `LaacBridge` event is registered in `data/globalevents/globalevents.xml`.
-TFS runs its entry script from `data/globalevents/scripts/laac_bridge.lua`. See the profile README for the
-[installation and registration steps](../integrations/tfs/nekiro-1.5-8.6/README.md#register-the-tfs-globalevent).
+The generated package installs the entry script at `data/globalevents/scripts/laac_bridge.lua`.
+Register `LaacBridge` once in `data/globalevents/globalevents.xml` using the syntax from your
+[engine's installation guide](../integrations/tfs/README.md#choose-your-game-bridge-profile).
+TFS 0.4 uses different XML attributes from the 1.x profiles.
 
 ## Features that use the bridge
 
@@ -86,13 +87,13 @@ Item Shop delivery commands above.
   Business actions have their own intent creators, for example
   [`RequestGuildMemberChange::request()`](../app/Application/GameGuild/Membership/RequestGuildMemberChange.php) for rank changes.
 - **TFS entry point:** The [GlobalEvent](#tfs-globalevent) calls `onThink()`, which delegates to
-  [`bootstrap.lua`](../integrations/tfs/nekiro-1.5-8.6/lua/bootstrap.lua)'s `runtime.run()`.
-- **TFS queue reader and dispatcher:** [`bridge.lua`](../integrations/tfs/lua/bridge.lua), through
+  [`bootstrap.lua`](../integrations/tfs/shared/tfs-1.x/lua/bootstrap.lua)'s `runtime.run()`.
+- **TFS queue reader and dispatcher:** [`bridge.lua`](../integrations/tfs/shared/lua/bridge.lua), through
   `Bridge.run()` / `Bridge.tick()`. With workload protection loaded,
-  [`workload.lua`](../integrations/tfs/lua/workload.lua)'s `Bridge.selectCommands()` selects pending commands;
+  [`workload.lua`](../integrations/tfs/shared/lua/workload.lua)'s `Bridge.selectCommands()` selects pending commands;
   the dispatcher invokes their registered handlers.
-- **TFS action handlers:** [`guild_activity.lua`](../integrations/tfs/nekiro-1.5-8.6/lua/guild_activity.lua) handles
-  activity notices; [`guild_runtime.lua`](../integrations/tfs/nekiro-1.5-8.6/lua/guild_runtime.lua) handles v2 guild
+- **TFS action handlers:** [`guild_activity.lua`](../integrations/tfs/shared/tfs-1.x/lua/guild_activity.lua) handles
+  activity notices; [`guild_runtime.lua`](../integrations/tfs/shared/lua/guild_runtime.lua) handles v2 guild
   mutations. The generic dispatcher does not implement these business rules.
 
 ### How LAAC checks completion
@@ -151,9 +152,9 @@ Even a successful round-trip test confirms one diagnostic exchange, not permanen
 
 ### Heartbeat source-code entry points
 
-- **Storage:** [`001_bridge.sql`](../integrations/tfs/sql/001_bridge.sql) defines `laac_bridge_status`, the shared
+- **Storage:** [`001_bridge.sql`](../integrations/tfs/shared/sql/001_bridge.sql) defines `laac_bridge_status`, the shared
   heartbeat/status table in the game database.
-- **TFS writer:** [`Bridge.tick()` in `bridge.lua`](../integrations/tfs/lua/bridge.lua) builds the supported-operation
+- **TFS writer:** [`Bridge.tick()` in `bridge.lua`](../integrations/tfs/shared/lua/bridge.lua) builds the supported-operation
   list from registered handlers and inserts/updates `checked_at` using database `UNIX_TIMESTAMP()`. This happens
   before command processing, including passes with no queued commands. A failed transaction preflight or heartbeat
   write stops that pass; a fresh timestamp is not proof that later handlers completed successfully.

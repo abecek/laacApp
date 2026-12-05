@@ -1,0 +1,135 @@
+--- a/src/account.h
++++ b/src/account.h
+@@ -29,11 +29,12 @@
+ class Account
+ {
+ 	public:
+-		Account() {number = premiumDays = lastDay = warnings = 0;}
++		Account() {number = premiumDays = lastDay = loadedPremiumDays = loadedLastDay = warnings = loadedWarnings = 0;}
+ 		virtual ~Account() {charList.clear();}
+ 
+ 		uint32_t number, premiumDays, lastDay;
+-		int32_t warnings;
++		uint32_t loadedPremiumDays, loadedLastDay;
++		int32_t warnings, loadedWarnings;
+ 		std::string name, password, recoveryKey;
+ 		Characters charList;
+ };
+--- a/src/iologindata.cpp
++++ b/src/iologindata.cpp
+@@ -58,7 +58,9 @@
+ 	account.premiumDays = result->getDataInt("premdays");
+ 	account.lastDay = result->getDataInt("lastday");
+ 	account.recoveryKey = result->getDataString("key");
+-	account.warnings = result->getDataInt("warnings");
++	account.warnings = account.loadedWarnings = result->getDataInt("warnings");
++	account.loadedPremiumDays = account.premiumDays;
++	account.loadedLastDay = account.lastDay;
+ 
+ 	query.str("");
+ 	result->free();
+@@ -98,8 +100,33 @@
+ {
+ 	Database* db = Database::getInstance();
+ 	DBQuery query;
+-	query << "UPDATE `accounts` SET `premdays` = " << account.premiumDays << ", `warnings` = " << account.warnings << ", `lastday` = " << account.lastDay << " WHERE `id` = " << account.number << db->getUpdateLimiter();
+-	return db->query(query.str());
++	// Login, moderation and other worlds may have loaded this account before a shop purchase.
++	const bool premiumChanged = account.premiumDays != account.loadedPremiumDays || account.lastDay != account.loadedLastDay;
++	const bool warningsChanged = account.warnings != account.loadedWarnings;
++	if(!premiumChanged && !warningsChanged)
++		return true;
++
++	DBTransaction transaction(db);
++	if(!transaction.begin())
++		return false;
++	query << "SELECT premdays,lastday,warnings FROM accounts WHERE id=" << account.number << " FOR UPDATE";
++	DBResult* row = db->storeQuery(query.str());
++	if(!row)
++		return false;
++	const bool stale = (premiumChanged && (uint32_t(row->getDataInt("premdays")) != account.loadedPremiumDays
++		|| uint32_t(row->getDataInt("lastday")) != account.loadedLastDay))
++		|| (warningsChanged && row->getDataInt("warnings") != account.loadedWarnings);
++	row->free();
++	if(stale)
++		return false;
++	query.str("");
++	query << "UPDATE accounts SET ";
++	if(premiumChanged)
++		query << "premdays=" << account.premiumDays << ",lastday=" << account.lastDay;
++	if(warningsChanged)
++		query << (premiumChanged ? "," : "") << "warnings=" << account.warnings;
++	query << " WHERE id=" << account.number;
++	return db->query(query.str()) && transaction.commit();
+ }
+ 
+ bool IOLoginData::getAccountId(const std::string& name, uint32_t& number)
+--- a/src/luascript.h
++++ b/src/luascript.h
+@@ -525,6 +525,7 @@
+ 		static int32_t luaGetPlayerGuildLevel(lua_State* L);
+ 		static int32_t luaGetPlayerGuildNick(lua_State* L);
+ 		static int32_t luaGetPlayerSex(lua_State* L);
++        static int32_t luaLaacRefreshPremium(lua_State* L);
+         static int32_t luaLaacWarScoringAvailable(lua_State* L);
+         static int32_t luaLaacRefreshGuild(lua_State* L);
+         static int32_t luaLaacGuildMessage(lua_State* L);
+--- a/src/luascript.cpp
++++ b/src/luascript.cpp
+@@ -1547,6 +1547,7 @@
+ 	//getPlayerGuildLevel(cid)
+ 	lua_register(m_luaState, "getPlayerGuildLevel", LuaInterface::luaGetPlayerGuildLevel);
+ 
++    lua_register(m_luaState, "doLaacRefreshPremium", LuaInterface::luaLaacRefreshPremium);
+     lua_register(m_luaState, "isLaacWarScoringAvailable", LuaInterface::luaLaacWarScoringAvailable);
+     lua_register(m_luaState, "doLaacRefreshGuild", LuaInterface::luaLaacRefreshGuild);
+     lua_register(m_luaState, "doLaacGuildMessage", LuaInterface::luaLaacGuildMessage);
+@@ -2830,6 +2831,22 @@
+ }
+ 
+ // Compare persistent identity and login time on the dispatcher before disconnecting a live session.
++int32_t LuaInterface::luaLaacRefreshPremium(lua_State* L)
++{
++	const uint32_t accountId = popNumber(L);
++	Player* player = getEnv()->getPlayerByUID(popNumber(L));
++	if(!player || player->getAccount() != accountId)
++	{
++		lua_pushboolean(L, false);
++		return 1;
++	}
++	Account account = IOLoginData::getInstance()->loadAccount(accountId, true);
++	if(account.number == accountId)
++		player->premiumDays = account.premiumDays;
++	lua_pushboolean(L, account.number == accountId);
++	return 1;
++}
++
+ int32_t LuaInterface::luaLaacWarScoringAvailable(lua_State* L)
+ {
+     lua_pushboolean(L, true);
+@@ -8371,17 +8388,18 @@
+ 		if(player->premiumDays < 65535)
+ 		{
+ 			Account account = IOLoginData::getInstance()->loadAccount(player->getAccount());
+-			if(days < 0)
++			if(!account.number || account.premiumDays == 65535)
+ 			{
+-				account.premiumDays = std::max((uint32_t)0, uint32_t(account.premiumDays + (int32_t)days));
+-				player->premiumDays = std::max((uint32_t)0, uint32_t(player->premiumDays + (int32_t)days));
++				lua_pushboolean(L, account.number != 0);
++				return 1;
+ 			}
+-			else
++			account.premiumDays = std::min<int64_t>(65534, std::max<int64_t>(0, int64_t(account.premiumDays) + days));
++			if(!IOLoginData::getInstance()->saveAccount(account))
+ 			{
+-				account.premiumDays = std::min((uint32_t)65534, uint32_t(account.premiumDays + (uint32_t)days));
+-				player->premiumDays = std::min((uint32_t)65534, uint32_t(player->premiumDays + (uint32_t)days));
++				lua_pushboolean(L, false);
++				return 1;
+ 			}
+-			IOLoginData::getInstance()->saveAccount(account);
++			player->premiumDays = account.premiumDays;
+ 		}
+ 		lua_pushboolean(L, true);
+ 	}

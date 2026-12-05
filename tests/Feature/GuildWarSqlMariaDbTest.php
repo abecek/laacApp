@@ -45,7 +45,7 @@ class GuildWarSqlMariaDbTest extends TestCase
         foreach ([
             'accounts (id INT PRIMARY KEY)',
             'players (id INT PRIMARY KEY,account_id INT,name VARCHAR(255),group_id INT DEFAULT 1,
-                level INT DEFAULT 25,deletion INT DEFAULT 0,deleted INT DEFAULT 0)',
+                level INT DEFAULT 25,deletion INT DEFAULT 0)',
             'guilds (id INT PRIMARY KEY,ownerid INT,creationdata BIGINT,name VARCHAR(255))',
             'guild_ranks (id INT PRIMARY KEY,guild_id INT,level INT,name VARCHAR(255))',
             'guild_membership (player_id INT PRIMARY KEY,guild_id INT,rank_id INT,nick VARCHAR(255))',
@@ -59,7 +59,7 @@ class GuildWarSqlMariaDbTest extends TestCase
         ] as $definition) {
             $this->source->unprepared('CREATE TABLE '.$definition.' ENGINE=InnoDB');
         }
-        $this->source->unprepared((string) file_get_contents(base_path('integrations/tfs/sql/001_bridge.sql')));
+        $this->source->unprepared((string) file_get_contents(base_path('integrations/tfs/shared/sql/001_bridge.sql')));
         $this->installGuildRuntimeSql($this->source);
         $this->installWars();
         $this->source->table('accounts')->insert([['id' => 1], ['id' => 2]]);
@@ -110,7 +110,10 @@ class GuildWarSqlMariaDbTest extends TestCase
         $this->death((string) Str::uuid());
         $before = $this->source->select('SELECT ROUTINE_NAME,ROUTINE_DEFINITION FROM information_schema.ROUTINES
             WHERE ROUTINE_SCHEMA=DATABASE() ORDER BY ROUTINE_NAME');
-        $this->assertCount(17, $before);
+        $this->assertCount(19, $before);
+        $names = array_column($before, 'ROUTINE_NAME');
+        $this->assertContains('laac_character_login_restriction_v1', $names);
+        $this->assertContains('laac_bridge_war_death_v2', $names);
         $counts = [];
         foreach ($this->source->select('SHOW TABLES') as $table) {
             $name = (string) array_values((array) $table)[0];
@@ -438,8 +441,8 @@ class GuildWarSqlMariaDbTest extends TestCase
     /** @throws QueryException If any shipped installer cannot be replayed in the disposable schema. */
     private function installCompleteBridge(): void
     {
-        $files = [...(glob(base_path('integrations/tfs/sql/*.sql')) ?: []),
-            ...(glob(base_path('integrations/tfs/nekiro-1.5-8.6/sql/*.sql')) ?: [])];
+        $files = [...(glob(base_path('integrations/tfs/shared/sql/*.sql')) ?: []),
+            ...(glob(base_path('integrations/tfs/shared/tfs-1.x/sql/*.sql')) ?: [])];
         usort($files, fn (string $left, string $right): int => strcmp(basename($left), basename($right)));
         $this->assertCount(10, $files);
         foreach ($files as $file) {
@@ -450,7 +453,7 @@ class GuildWarSqlMariaDbTest extends TestCase
     /** @throws QueryException If the war installer is incompatible with the disposable schema. */
     private function installWars(): void
     {
-        $this->installSql(base_path('integrations/tfs/nekiro-1.5-8.6/sql/010_guild_wars.sql'));
+        $this->installSql(base_path('integrations/tfs/shared/tfs-1.x/sql/010_guild_wars.sql'));
     }
 
     /** @throws QueryException If a table/index/routine in the selected installer cannot be installed. */
@@ -459,7 +462,7 @@ class GuildWarSqlMariaDbTest extends TestCase
         $sql = (string) file_get_contents($file);
         [$tables, $routines] = array_pad(explode('DELIMITER $$', $sql, 2), 2, '');
         $this->source->unprepared($tables);
-        foreach (explode('$$', str_replace('DELIMITER ;', '', $routines)) as $routine) {
+        foreach (explode('$$', str_replace(['DELIMITER ;', 'DELIMITER $$'], '', $routines)) as $routine) {
             if (trim($routine) !== '') {
                 $this->source->unprepared($routine);
             }

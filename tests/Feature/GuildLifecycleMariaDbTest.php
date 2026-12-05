@@ -44,7 +44,7 @@ class GuildLifecycleMariaDbTest extends TestCase
         foreach ([
             'accounts (id INT PRIMARY KEY, premium_ends_at BIGINT NOT NULL DEFAULT 0)',
             'players (id INT PRIMARY KEY, account_id INT, name VARCHAR(255), level INT DEFAULT 25,
-                group_id INT DEFAULT 1, deletion INT DEFAULT 0, deleted INT DEFAULT 0)',
+                group_id INT DEFAULT 1, deletion INT DEFAULT 0)',
             'guilds (id INT PRIMARY KEY, ownerid INT, creationdata BIGINT)',
             'guild_ranks (id INT PRIMARY KEY, guild_id INT, level INT)',
             'guild_membership (player_id INT PRIMARY KEY, guild_id INT, rank_id INT, nick VARCHAR(255))',
@@ -56,9 +56,9 @@ class GuildLifecycleMariaDbTest extends TestCase
         ] as $definition) {
             $this->source->unprepared('CREATE TABLE '.$definition.' ENGINE=InnoDB');
         }
-        $this->source->unprepared((string) file_get_contents(base_path('integrations/tfs/sql/001_bridge.sql')));
+        $this->source->unprepared((string) file_get_contents(base_path('integrations/tfs/shared/sql/001_bridge.sql')));
         $procedure = (string) file_get_contents(base_path(
-            'integrations/tfs/nekiro-1.5-8.6/sql/005_guild_lifecycle.sql',
+            'integrations/tfs/shared/tfs-1.x/sql/005_guild_lifecycle.sql',
         ));
         $procedure = preg_replace('/^DELIMITER.*$/m', '', $procedure);
         $this->source->unprepared(str_replace('END$$', 'END', (string) $procedure));

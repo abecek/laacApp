@@ -176,7 +176,7 @@ class GameCharacterDeathsTest extends TestCase
         $this->assertDatabaseCount('game_character_deaths', 0);
         $this->get('/characters/deaths')->assertOk()->assertSee('No recent deaths.');
         $this->get('/characters/Victim')->assertOk()->assertSee('No recent deaths.');
-        config()->set('game-driver.profile', 'tfs-1.6');
+        config()->set('game-driver.driver', 'null');
         $this->get('/characters/deaths')->assertOk()->assertSee('Death history is not available yet.');
         $this->artisan('game:sync:deaths')->assertFailed();
     }
@@ -211,9 +211,9 @@ class GameCharacterDeathsTest extends TestCase
         $this->assertCount(1, $events);
         $this->assertSame('*/5 * * * *', $events[0]->expression);
 
-        config()->set('game-driver.profile', 'tfs-1.6');
+        config()->set('game-driver.driver', 'null');
         $this->assertSame([], $this->deathSchedule());
-        config()->set('game-driver.profile', 'nekiro-1.5-8.6');
+        config()->set('game-driver.driver', 'tfs');
         config()->set('game-deaths.sync_enabled', false);
         $this->assertSame([], $this->deathSchedule());
     }

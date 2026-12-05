@@ -10,7 +10,7 @@ use App\Domain\GameBan\GameBanIdentity;
 use App\Domain\GameBan\GameBanRecord;
 use App\Domain\GameBan\GameBanSourceFailureException;
 
-interface GameBanSourceInterface
+interface GameBanSourceInterface extends GameModerationIdentityReaderInterface
 {
     /**
      * @return list<GameBanHistoryRecord> At most limit plus one archived rows.
@@ -32,13 +32,6 @@ interface GameBanSourceInterface
      * @throws GameBanSourceFailureException If the authoritative row cannot be read.
      */
     public function readAccountBan(string $accountId): ?GameBanRecord;
-
-    /**
-     * Read the exact engine identity without credentials.
-     *
-     * @throws GameBanSourceFailureException If the authoritative identity cannot be read.
-     */
-    public function readBanIdentity(string $accountId): ?GameBanIdentity;
 
     /**
      * Revalidate identity and expected state under a game transaction before writing.

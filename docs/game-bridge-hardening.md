@@ -5,9 +5,9 @@ For a plain-language explanation of the numbers, warning signs and first-respons
 
 ## Installation
 
-Follow the [complete bridge installation](../integrations/tfs/nekiro-1.5-8.6/README.md), including all SQL installers,
+Follow the [complete bridge installation](../integrations/tfs/README.md#choose-your-game-bridge-profile), including all SQL installers,
 Lua files, database grants and LAAC activation steps. Workload protection is part of that installation, not a
-separate upgrade procedure. Its components are `009_bridge_metrics.sql`, generic `lua/workload.lua` and the profile's
+separate upgrade procedure. Its components are `009_bridge_metrics.sql`, generic `shared/lua/workload.lua` and the profile's
 engine clock adapter. The adapter uses the millisecond `os.mtime()` API; workload protection needs no native patch.
 
 ## Defaults and limits

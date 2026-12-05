@@ -308,7 +308,9 @@ class TfsGameDriverAccountIntegrationTest extends GameDriverContractTestCase
 
         $driver = app(ResolveActiveGameDriver::class)->resolve();
         $this->assertInstanceOf(GameDriverSchemaInspectorInterface::class, $driver);
-        $this->assertTrue($driver->inspectGameSchema()->compatible);
+        $issues = $driver->inspectGameSchema()->issueCodes;
+        $this->assertNotContains('accounts.required_columns_missing', $issues);
+        $this->assertContains('player_skills.required_columns_missing', $issues);
         $this->assertInstanceOf(GameAccountProvisionerInterface::class, $driver);
         $result = $driver->provision(new GameAccountProvisioningRequest(
             'LegacyKnight',
@@ -319,6 +321,12 @@ class TfsGameDriverAccountIntegrationTest extends GameDriverContractTestCase
 
         $account = DB::connection('game')->table('accounts')->where('id', $result->externalAccountId)->sole();
         $this->assertSame('LegacyKnight', $account->name);
+        $this->assertInstanceOf(GameAccountLookupInterface::class, $driver);
+        foreach ([[3, 1000000, 1259200], [65535, 0, 4294967295], [0, 0, 0]] as [$days, $lastDay, $expiry]) {
+            DB::connection('game')->table('accounts')->where('id', $account->id)
+                ->update(['premdays' => $days, 'lastday' => $lastDay]);
+            $this->assertSame($expiry, $driver->findGameAccountByExternalId($result->externalAccountId)?->premiumEndsAt);
+        }
         $this->assertSame(sha1('LegacyPassword123!'), $account->password);
     }
 
@@ -460,9 +468,7 @@ class TfsGameDriverAccountIntegrationTest extends GameDriverContractTestCase
             $table->integer('sex')->default(0);
             $table->unsignedBigInteger('lastlogin')->default(0);
             $table->unsignedBigInteger('lastlogout')->default(0);
-            $table->boolean('deleted')->default(false);
             $table->bigInteger('deletion')->default(0);
-            $table->integer('hide_char')->default(0);
             $table->integer('maglevel')->default(0);
             $table->unsignedBigInteger('manaspent')->default(0);
             foreach (['fist', 'club', 'sword', 'axe', 'dist', 'shielding', 'fishing'] as $skill) {

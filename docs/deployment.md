@@ -257,14 +257,14 @@ rotation for `storage/logs/game-sync-operations.log`. After changing driver/prof
 rebuild the configuration cache and restart PHP-FPM, scheduler, and long-running workers. See
 [Game driver architecture](game-driver-architecture.md).
 
-The `tfs` driver declares bulk character, online, and death snapshot reads for
-TFS 1.5 downgrade by Nekiro (8.60) (`GAME_DRIVER_PROFILE=nekiro-1.5-8.6`). Other profiles do not claim these
-capabilities. Before enabling schedules, run:
+All four shipped TFS profiles support bulk character, online and death snapshots. Install the vocation catalog
+from the datapack used by your server. Use the same profile ID as LAAC's `GAME_DRIVER_PROFILE`.
 
 ```bash
-install -d -m 750 storage/app/private/game-drivers/tfs/nekiro-1.5-8.6
-install -m 640 /path/to/tfs/data/XML/vocations.xml \
-    storage/app/private/game-drivers/tfs/nekiro-1.5-8.6/vocations.xml
+profile=tfs-0.4  # Replace with your configured profile ID.
+catalog_dir="storage/app/private/game-drivers/tfs/$profile"
+install -d -m 750 "$catalog_dir"
+install -m 640 /path/to/tfs/data/XML/vocations.xml "$catalog_dir/vocations.xml"
 ```
 
 Keep this server-owned XML outside `public/` and readable by the PHP and scheduler users. The file is deployment data

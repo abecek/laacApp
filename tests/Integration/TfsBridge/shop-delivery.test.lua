@@ -1,5 +1,5 @@
 -- Run from the repository root with Lua 5.4.
-local register = dofile('integrations/tfs/nekiro-1.5-8.6/lua/shop_delivery.lua')
+local register = dofile('integrations/tfs/shared/tfs-1.x/lua/shop_delivery.lua')
 local parcel = 'delivery.parcel.v1'
 local premium = 'delivery.premium.v2'
 local outfit = 'delivery.outfit.v2'

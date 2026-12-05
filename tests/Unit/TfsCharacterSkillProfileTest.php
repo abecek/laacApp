@@ -54,7 +54,7 @@ class TfsCharacterSkillProfileTest extends TestCase
         $driver = app(ResolveActiveGameDriver::class)->resolve();
         $this->assertSame('custom-ots', $driver->descriptor()->profile);
         $this->assertNotSame($driver, app(ResolveActiveGameDriver::class)->resolve());
-        $fallback = app(GameHighscoreRegistry::class)->categories('tfs', 'tfs-1.6');
+        $fallback = app(GameHighscoreRegistry::class)->categories('tfs', 'unknown-profile');
         $this->assertSame(['level'], array_column($fallback, 'key'));
     }
 

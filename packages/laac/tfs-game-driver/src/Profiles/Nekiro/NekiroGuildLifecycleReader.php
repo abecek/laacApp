@@ -12,7 +12,7 @@ use PDOException;
 use RuntimeException;
 use Throwable;
 
-final readonly class NekiroGuildLifecycleReader implements TfsGuildLifecycleReaderInterface
+readonly class NekiroGuildLifecycleReader implements TfsGuildLifecycleReaderInterface
 {
     /**
      * Capture role, current level, ban and lifecycle eligibility from one coherent read transaction.
@@ -37,7 +37,7 @@ final readonly class NekiroGuildLifecycleReader implements TfsGuildLifecycleRead
                     ->on('rank.guild_id', '=', 'membership.guild_id'))
                 ->where('membership.guild_id', $guildId)->orderBy('player.id')->limit($maximum + 1)
                 ->select(['player.id', 'player.name', 'player.account_id', 'player.level', 'player.group_id',
-                    'player.deletion', 'player.deleted', 'rank.id as rank_id', 'rank.level as role'])
+                    'player.deletion', 'rank.id as rank_id', 'rank.level as role'])
                 ->selectSub($connection->table('account_bans')->selectRaw('COUNT(*)')
                     ->whereColumn('account_id', 'player.account_id')
                     ->where(fn ($query) => $query->where('expires_at', 0)->orWhere('expires_at', '>', time())),
@@ -53,7 +53,7 @@ final readonly class NekiroGuildLifecycleReader implements TfsGuildLifecycleRead
                 'name' => (string) $member->name,
                 'account' => (string) $member->account_id, 'rank' => (string) $member->rank_id,
                 'role' => (int) $member->role, 'level' => (int) $member->level,
-                'eligible' => (int) $member->banned === 0 && (int) $member->deleted === 0
+                'eligible' => (int) $member->banned === 0
                     && (int) $member->deletion === 0
                     && in_array((int) $member->group_id,
                         NekiroTfsCharacterSchemaProfile::DEFAULT_PUBLIC_GROUP_IDS, true)])

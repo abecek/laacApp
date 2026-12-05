@@ -2,14 +2,15 @@
 
 ## Ownership and scope
 
-TFS owns game bans. LAAC maintains an independent, local snapshot of active `account_bans` and a durable journal
+TFS owns game bans. LAAC maintains an independent, local snapshot of active game-account bans and a durable journal
 of administrator requests. Neither public requests nor the admin grid query TFS. The independent ban sync does not
 run as part of Players Online or character synchronization.
 
-The profile for TFS 1.5 downgrade by Nekiro (8.60) (`tfs` / `nekiro-1.5-8.6`) implements `GameBanSourceInterface`
-and advertises `accounts.bans.manage`. Other profiles must implement and declare that contract explicitly. Account bans apply to
-every character on the account. IP bans, character name locks, ban extensions, and public lists of
-ban reasons are outside this integration.
+All four shipped profiles implement `GameBanSourceInterface` and advertise `accounts.bans.manage`.
+The three TFS 1.x profiles read `account_bans` and `account_ban_history`. TFS 0.4 rev. 3777 reads
+`laac_legacy_account_bans` and `laac_legacy_ban_history` and writes account penalties to the native `bans` table.
+Install its views using the [profile SQL sequence](../integrations/tfs/README.md#run-the-full-sql-sequence).
+An account ban covers every character on the account.
 
 ## Setup
 
@@ -35,9 +36,9 @@ and release expired managed portal blocks. The configured row limit is clamped t
 limit fails as a whole; LAAC never truncates it and mistakes omitted bans for lifted bans.
 
 For write access, set the moderator ID to a persistent, existing **TFS character ID**, not a LAAC admin ID, TFS account
-ID, nickname, or email. In this profile, `banned_by` references `players.id`. LAAC accepts moderator characters in
+ID, nickname, or email. The 1.x schema uses `banned_by`; 0.4 records the issuer in `bans.admin_id`. LAAC accepts moderator characters in
 groups 4, 5, or 6. The actual acting LAAC admin ID and change reason are separately recorded in the operation journal.
-Do not delete that technical TFS character: the `ON DELETE CASCADE` foreign key would delete its active bans and
+Do not delete that technical TFS character: on schemas with an `ON DELETE CASCADE` issuer foreign key this would delete its active bans and
 their engine history. Protect the technical character operationally.
 
 The read connection needs `SELECT` on `account_bans`, `account_ban_history`, `accounts`, and `players`.

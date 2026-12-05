@@ -203,7 +203,7 @@ never environment-controlled implementation class names. See [Highscores](highsc
 
 Anonymous character searches use a non-reversible source-IP fingerprint; authenticated character searches use the
 public user ID and therefore receive their separate higher allowance. Other limiter keys are documented with their
-flows. See [Reverse Proxy Trust](#reverse-proxy-trust): without trusted-proxy configuration, IP-keyed guest protections
+flows. See [Reverse Proxy Trust](#request-origin-trust): without trusted-proxy configuration, IP-keyed guest protections
 see the proxy rather than the visitor and can degrade into a shared limiter.
 
 ## Human Challenge

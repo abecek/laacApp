@@ -6,12 +6,17 @@ The package requires PHP `^8.4.1` with PDO (`ext-pdo`). Connecting to a MariaDB 
 also requires the `pdo_mysql` driver. The LAAC PHP container includes both.
 See the [application requirements](../../../README.md#requirements) for the full extension list.
 
+## Stock profiles
+
+TFS 1.4.2 and 1.6 share the modern world and runtime contracts. TFS 0.4 rev. 3777 has its own world-scoped
+readers, character lifecycle and Game Bridge handlers for guilds, wars, moderation and Item Shop deliveries. See [profile capabilities and installation](../../../integrations/tfs/stock-profiles.md)
+for the scope of each profile and engine validation status.
+
 ## House catalog
 
-The profile for TFS 1.5 downgrade by Nekiro (8.60) implements `houses.read.snapshot` through a replaceable
+The modern profiles (TFS 1.4.2, TFS 1.5 downgrade by Nekiro (8.60), and TFS 1.6) implement `houses.read.snapshot` through a replaceable
 `TfsHouseReaderInterface` adapter. It reads the native `houses` table and optional `towns` names, without XML,
-map access, Lua or the bank extension. Ownership IDs are character GUIDs for this profile; the application
-contract also permits guild ownership and an optional representative for future profiles. The reader imports
+map access, Lua or the bank extension. Stock 1.x ownership IDs are character GUIDs. The 0.4 adapter also handles guild IDs when the engine uses guildhalls. The reader imports
 acquisition/guild evidence when the native tables are installed. The transfer reader uses the confirmed command
 ID to refresh affected guild houses. House purchase and resale capabilities require the
 [native extension and Lua handler](../../../integrations/tfs/patches/house-auctions/README.md). See
@@ -19,7 +24,7 @@ ID to refresh affected guild houses. House purchase and resale capabilities requ
 
 ## Character deletion
 
-The profile for TFS 1.5 downgrade by Nekiro (8.60) implements `GameCharacterDeletionInterface` /
+The modern profiles (TFS 1.4.2, TFS 1.5 downgrade by Nekiro (8.60), and TFS 1.6) implement `GameCharacterDeletionInterface` /
 `characters.delete` through a replaceable `TfsCharacterDeletionInterface` adapter in its profile factory. It
 owns `players.deletion` marker semantics and guarded source transactions, not the portal's retention/MFA/mail
 workflow. The existing nonzero marker blocks normal source logins but does not kick existing sessions. FKs,
@@ -29,7 +34,7 @@ rollback/commit ambiguity and engine cooperation TODOs.
 
 ## Character creation
 
-The profile for TFS 1.5 downgrade by Nekiro (8.60) implements `GameCharacterCreatorInterface` and
+The modern profiles (TFS 1.4.2, TFS 1.5 downgrade by Nekiro (8.60), and TFS 1.6) implement `GameCharacterCreatorInterface` and
 `characters.create`. It composes a replaceable `TfsCharacterCreatorInterface` with profile-owned safe starting
 fields, database/JSON templates and equipment graph handling. Custom profile factories may supply the `creator`
 argument rather than edit core code. Publish `--tag=tfs-character-creation` and configure private templates
@@ -55,18 +60,17 @@ See [configuration diagnostics](../../../docs/character-creation.md#configuratio
 
 ## Account bans
 
-`GameBanSourceInterface::readAccountBanHistory()` reads a bounded set of `account_ban_history` rows and issuer names.
+On the 1.x profiles, `GameBanSourceInterface::readAccountBanHistory()` reads a bounded set of `account_ban_history` rows and issuer names.
 The source `expired_at` is the actual end/removal timestamp, not an original deadline. History joins active-ban sync
 as read-only import; the read connection needs `SELECT` on the history table. LAAC retains imported archives after
 source cleanup, deduplicates correlated local bans, and does not send historical notification emails.
 
-The profile for TFS 1.5 downgrade by Nekiro (8.60) implements `GameBanSourceInterface` and advertises
-`accounts.bans.manage`. Its `NekiroAccountBans` adapter independently reads `account_bans`, verifies account
+The modern profiles (TFS 1.4.2, TFS 1.5 downgrade by Nekiro (8.60), and TFS 1.6) implement `GameBanSourceInterface` and advertise
+`accounts.bans.manage`. Their `NekiroAccountBans` adapter independently reads `account_bans`, verifies account
 identity and staff boundaries, and supports transactional direct writes through the configured runtime
 connection when legacy `direct` mode is explicitly selected. SQL failures are translated to
 `GameBanSourceFailureException`: a failed confirmation must never be interpreted as proof of rollback. Tutors
-and senior tutors remain normal targets; protected account types/character groups are rejected. Other profiles
-must explicitly implement the contract and declare the capability. See
+and senior tutors remain normal targets; protected account types/character groups are rejected. TFS 0.4 rev. 3777 supplies `LegacyAccountBans`, which reads the legacy active-ban and history views and writes the native `bans` table. See
 [Game Account Bans](../../../docs/bans.md) for schema, moderator foreign keys, required grants, public flags,
 and edge cases.
 
@@ -120,12 +124,12 @@ driver refuses an unknown or `auto` profile instead of guessing before a write.
 LAAC uses three independent readers for character synchronization (`characters.read.bulk`), the online list
 (`online.read.snapshot`) and death history (`deaths.read.snapshot`). Each TFS profile maps its own schema to
 these contracts. See the [compatibility matrix](../../../README.md#tfs-compatibility) for shipped support and
-the [roadmap](../../../docs/roadmap.md#priority-character-data-across-tfs-profiles) for the next profiles.
+the [profile comparison](../../../docs/tfs-profile-expansion.md) for engine-specific mappings.
 
 The following mappings describe the shipped readers for TFS 1.5 downgrade by Nekiro (8.60). The bulk reader pages by
 `players.id`, selects only `id`, account identity, basic level/experience/vocation/sex fields, login/logout
 timestamps, visibility markers, and profile-mapped skill/progress columns, then returns LAAC-owned character
-DTOs. Zero timestamps become `null`, while any non-zero `deleted`, `deletion`, or `hide_char` value makes the
+DTOs. Zero timestamps become `null`, while a non-zero `players.deletion` timestamp makes the
 source row non-visible. The profile defines an explicit public `players.group_id` allowlist of `1`, `2`, and
 `3`; every other value is mapped as a privileged staff character. A distribution with different group semantics
 requires a separate explicit driver profile. Bulk reads also map the verified skill columns and exact progress
@@ -221,7 +225,7 @@ See [Game account integration](../../../docs/game-account-integration.md) and
 
 ## Guild capabilities
 
-The profile for TFS 1.5 downgrade by Nekiro (8.60) declares `guilds.read.snapshot`, `guild_wars.read.snapshot`,
+The three modern profiles declare `guilds.read.snapshot`, `guild_wars.read.snapshot`,
 and `guilds.create` through application contracts. Its profile adapters implement package
 `TfsGuildReaderInterface`, `TfsGuildCreatorInterface` and `TfsGuildAuthorityInterface`; other profiles can
 provide different schema/authorization adapters without changing UI. Readers normalize complete bounded
@@ -239,7 +243,7 @@ creation identity. Recruitment uses this map for the explicit sender/cancelling 
 account authority must never be assigned to every owned character. Deleted, deletion-pending, privileged and
 currently banned source characters cannot authorize these actions.
 
-The profile for TFS 1.5 downgrade by Nekiro (8.60) implements `GameBridgeProviderInterface` with a generic SQL
+The modern profiles (TFS 1.4.2, TFS 1.5 downgrade by Nekiro (8.60), and TFS 1.6) implement `GameBridgeProviderInterface` with a generic SQL
 transport. Operator-installed [Lua/SQL handlers](../../../integrations/tfs/README.md) supply offline guild
 admission through one atomic idempotent CALL and durable acknowledgement, without core changes.
 `004_guild_member_change.sql` and its profile Lua handler also support offline Leave/Kick and member/vice-leader

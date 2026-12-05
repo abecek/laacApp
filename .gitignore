@@ -32,6 +32,9 @@
 # Local development helpers for engine patches.
 /integrations/tfs/patches/tools/
 
+# Local integration used for development against a private game server.
+/integrations/tfs/nekiro-1.5-8.6-ek/
+
 # Keep the Graphify report and shared scan configuration; ignore generated local artifacts.
 /graphify-out/*
 !/graphify-out/GRAPH_REPORT.md

@@ -20,14 +20,12 @@ foreach (explode(',', (string) env('TFS_PUBLIC_VOCATION_ALIASES', '')) as $mappi
     }
 }
 
-return [
-    'profiles' => [
-        'nekiro-1.5-8.6' => [
-            'catalog_path' => storage_path(
-                'app/private/game-drivers/tfs/nekiro-1.5-8.6/vocations.xml',
-            ),
-            // Optional source ID => public target ID mappings, for example "20:12,21:12".
-            'public_aliases' => $aliases,
-        ],
-    ],
-];
+$profiles = [];
+foreach (['nekiro-1.5-8.6', 'tfs-1.4.2', 'tfs-1.6', 'tfs-0.4'] as $profile) {
+    $profiles[$profile] = [
+        'catalog_path' => storage_path('app/private/game-drivers/tfs/'.$profile.'/vocations.xml'),
+        'public_aliases' => $aliases,
+    ];
+}
+
+return ['profiles' => $profiles];

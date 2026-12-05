@@ -28,7 +28,7 @@ function Bridge.query(sql)
     assert(not sql:find('account_bans', 1, true), 'Read-side retry reapplied a ban')
     return true
 end
-dofile('integrations/tfs/nekiro-1.5-8.6/lua/guild_ban_refresh.lua')(Bridge)
+dofile('integrations/tfs/shared/tfs-1.x/lua/guild_ban_refresh.lua')(Bridge)
 Bridge.captureBannedGuilds(2, string.rep('A', 26))
 assert(mutations[1]:find('INSERT IGNORE', 1, true) and mutations[1]:find('account_id=2', 1, true))
 Bridge.refreshBannedGuilds()

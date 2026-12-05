@@ -1,5 +1,5 @@
 -- At-most-one notification attempt per command/character; custom catalog, one orange message, no i18n.
-local directory = 'integrations/tfs/nekiro-1.5-8.6/lua/'
+local directory = 'integrations/tfs/shared/lua/'
 local sent, errors, claims, attempted, offline, otherAccount, failSend = {}, {}, 0, false, false, false, false
 local token = '11111111-1111-1111-1111-111111111111'
 local player = { guid = 20, account = 2 }
@@ -37,7 +37,7 @@ function Bridge.query(sql)
     return true
 end
 dofile(directory .. 'guild_messages.lua')(Bridge)
-dofile('integrations/tfs/lua/notifications.lua')(Bridge)
+dofile('integrations/tfs/shared/lua/notifications.lua')(Bridge)
 dofile(directory .. 'guild_notifications.lua')(Bridge)
 assert(Bridge.deliverGuildNotifications(string.rep('A', 26)))
 assert(attempted and #sent == 1 and sent[1] == '[GUILD]: You have joined Knights.')
@@ -130,7 +130,7 @@ end
 
 -- The real adapter is the only place choosing the engine channel.
 MESSAGE_STATUS_CONSOLE_ORANGE = 123
-local actual = dofile(directory .. 'engine.lua')
+local actual = dofile('integrations/tfs/shared/tfs-1.x/lua/engine.lua')
 local channels = {}
 actual.sendSystemMessage({ sendTextMessage = function(_, channel, text)
     channels[#channels + 1] = channel

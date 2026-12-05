@@ -16,8 +16,10 @@ use Laac\TfsGameDriver\Contracts\TfsCharacterSchemaProfileInterface;
 use RuntimeException;
 
 /** The marker belongs to one durable LAAC request; any unrelated engine deletion flag is left untouched. */
-final readonly class NekiroCharacterDeletion implements TfsCharacterDeletionInterface
+readonly class NekiroCharacterDeletion implements TfsCharacterDeletionInterface
 {
+    protected const MARKER = 'deletion';
+
     public function __construct(private TfsCharacterSchemaProfileInterface $schema, private Repository $config) {}
 
     /**
@@ -33,7 +35,7 @@ final readonly class NekiroCharacterDeletion implements TfsCharacterDeletionInte
             $this->account($connection, $target);
             $player = $connection->table('players')->where('id', $target->characterId)->lockForUpdate()->first();
             $this->identity($player, $target);
-            if ((int) $player->deletion !== 0) {
+            if ((int) $player->{static::MARKER} !== 0) {
                 throw new CharacterDeletionRejectedException('This character is already marked for deletion.');
             }
             $this->eligible($connection, $player);
@@ -65,7 +67,7 @@ final readonly class NekiroCharacterDeletion implements TfsCharacterDeletionInte
             if ($this->hash($player) !== $target->fingerprint) {
                 throw new CharacterDeletionRejectedException('The source character identity changed; contact support.');
             }
-            $marker = (int) $player->deletion;
+            $marker = (int) $player->{static::MARKER};
             if ($this->alreadyApplied($action, $marker, $target->marker)) {
                 return; // Read under source locks confirms the earlier ambiguous commit's desired result.
             }
@@ -89,9 +91,9 @@ final readonly class NekiroCharacterDeletion implements TfsCharacterDeletionInte
     private function write(Connection $connection, CharacterDeletionTarget $target, CharacterDeletionAction $action,
         int $expected): void
     {
-        $query = $connection->table('players')->where('id', $target->characterId)->where('deletion', $expected);
+        $query = $connection->table('players')->where('id', $target->characterId)->where(static::MARKER, $expected);
         $count = $action === CharacterDeletionAction::Purge ? $query->delete()
-            : $query->update(['deletion' => $action === CharacterDeletionAction::Mark ? $target->marker : 0]);
+            : $query->update([static::MARKER => $action === CharacterDeletionAction::Mark ? $target->marker : 0]);
         if ($count !== 1) {
             throw new RuntimeException('The guarded source deletion write could not be confirmed.');
         }
@@ -124,7 +126,7 @@ final readonly class NekiroCharacterDeletion implements TfsCharacterDeletionInte
      *
      * @throws CharacterDeletionRejectedException If the source character is missing or its owner/name changed.
      */
-    private function identity(?object $player, CharacterDeletionTarget $target): void
+    protected function identity(?object $player, CharacterDeletionTarget $target): void
     {
         if ($player === null || (string) $player->account_id !== $target->accountId
             || $player->name !== $target->characterName) {
@@ -161,6 +163,11 @@ final readonly class NekiroCharacterDeletion implements TfsCharacterDeletionInte
             throw new CharacterDeletionBlockedException(
                 'Transfer leadership or dissolve your guild before deleting this character.');
         }
+        $this->checkDependencies($connection, $player);
+    }
+
+    protected function checkDependencies(Connection $connection, object $player): void
+    {
         foreach (['players_online' => 'player_id', 'houses' => 'owner',
             'account_bans' => 'banned_by', 'account_ban_history' => 'banned_by', 'ip_bans' => 'banned_by',
             'player_namelocks' => 'namelocked_by'] as $table => $column) {

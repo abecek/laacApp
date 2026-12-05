@@ -3,41 +3,27 @@
 This roadmap separates the delivered baseline from upcoming work. Future scope can change after schema inventory
 and design review. The application targets one game world; multi-world is outside the current roadmap.
 
-Operator-facing non-secret settings gain admin-editable database overrides in 10.2.12, retaining `.env`/Laravel config
-as deployment defaults. Keep configuration access behind application services so that adding overrides does not
-spread environment reads through business logic. Credentials, secrets and bootstrap settings remain deployment-managed.
+System Settings already supports database overrides for registered fields, including encrypted credentials for
+SMTP, Turnstile and Stripe. Removing an override restores the configured environment value or application default.
+Bootstrap keys such as `SETTINGS_ENCRYPTION_KEY` belong to the deployment. See [System Settings](settings.md).
 
 ## Milestone 10.2.11: TFS profile and Game Bridge coverage
 
-Before publication, supply the missing Game Bridge integrations listed in the
-[TFS compatibility matrix](../README.md#tfs-compatibility). Implement them against each engine's source and SQL schema.
-
-| Target | Deliverables |
-| --- | --- |
-| TFS 1.4.2 and TFS 1.6 | Wire the LAAC profiles to the existing native patch sets. Supply the matching Lua handlers, SQL installers and installation instructions for each version. |
-| TFS 0.4 rev. 3777 | Adapt the LAAC profile, Lua GlobalEvent and SQL installers to the legacy APIs and world-scoped schema. Supply the native patches required by the advertised operations. |
-
-This step covers implementation only. As each integration ships, link its files from the matrix and label the new
-scope **Implemented, not tested**. Retain the existing evidence for account operations and native boundary tests.
-Runtime validation is a follow-up. The optional TFS 1.8 fork is outside this release requirement.
+The [compatibility matrix](../README.md#tfs-compatibility) lists the shipped integrations and the verification
+scope per engine. The [stock profile installer](../integrations/tfs/stock-profiles.md) prepares the matching
+Lua and SQL. TFS 1.4.2 and 1.6 use their existing native patch series. TFS 0.4 rev. 3777 supplies a
+world-scoped character lifecycle, moderation and login guards, guild runtime refresh, managed wars, house auctions, sales, listing fees, rent and repossession, standalone single-item parcels and bridge delivery of parcels, bundles, Premium Time, outfits and addons.
+**10.2.11 remains open until all four shipped profiles offer each technically feasible feature of the reference
+profile.** Each engine can have its own PHP mappings, SQL, Lua and C++ patches. Record genuine engine or client
+limitations per operation in the [parity checklist](tfs-profile-expansion.md#feature-parity-for-10211).
+Running-engine verification is tracked separately.
+The optional TFS 1.8 fork is outside this release requirement.
 
 ### Character data across TFS profiles
 
-The next integration priority is to ship **bulk character synchronization, the online player list and death
-history** for `tfs-0.4`, `tfs-1.4.2` and `tfs-1.6`. These features use the existing LAAC synchronization
-workflows and public pages. Each profile needs readers verified against its own source schema.
-
-See the [profile implementation plan and engine evidence](tfs-profile-expansion.md) and
-[table-by-table SQL comparison](tfs-profile-schema-deltas.md) for the implementation and subsequent verification.
-
-For each target profile:
-
-- Verify the character and skill columns, staff visibility rules, online membership, and the representation
-  of victims, killers and environmental deaths against that distribution.
-- Exercise all three readers against representative schema fixtures. Check the resulting public character
-  profiles, highscores, online list, and both global and per-character death history.
-- Advertise each verified capability in the driver and update the [compatibility matrix](../README.md#tfs-compatibility)
-  as it ships.
+Stock character, highscore, online, death, guild, war and house projections use the game read connection.
+See the [source comparison and verification plan](tfs-profile-expansion.md) and [SQL inventory](tfs-profile-schema-deltas.md).
+Runtime validation includes actual login, character saves, cross-world isolation, native mutations and crash recovery.
 
 ### Standard installation without Game Bridge
 
@@ -454,7 +440,7 @@ returns for unpublished listings. [Private house listing fee](houses.md#private-
 The optional [Item Shop](item-shop.md) has a point ledger, an admin-managed catalog and source-confirmed
 fulfillment for game rewards. Item and bundle orders go to the recipient's town depot.
 The [standalone delivery pilot](../integrations/tfs/standalone-parcel/README.md) also supports single-item parcels
-on stock TFS 1.5 downgrade by Nekiro (8.60) for both online and offline recipients.
+on stock TFS 1.5 downgrade by Nekiro (8.60) and TFS 0.4 rev. 3777 for both online and offline recipients.
 
 ### 10.12 — Stripe Checkout for Shop Points
 

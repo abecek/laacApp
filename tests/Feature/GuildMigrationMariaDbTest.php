@@ -93,7 +93,7 @@ class GuildMigrationMariaDbTest extends TestCase
             $this->assertNull($connection->table('guild_activity_outbox')->value('finished_at'));
             $activity->down();
             $this->assertFalse($schema->hasTable('guild_activity_outbox'));
-            $sourceDdl = file_get_contents(base_path('integrations/tfs/nekiro-1.5-8.6/sql/008_guild_activity.sql'));
+            $sourceDdl = file_get_contents(base_path('integrations/tfs/shared/tfs-1.x/sql/008_guild_activity.sql'));
             $connection->unprepared($sourceDdl);
             $connection->unprepared($sourceDdl);
             $this->assertTrue($schema->hasTable('laac_bridge_ban_guild_refresh'));

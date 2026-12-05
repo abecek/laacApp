@@ -17,6 +17,9 @@ final class TfsVocationCatalog
     /** @var array<string, TfsVocationDefinition>|null */
     private ?array $definitions = null;
 
+    /** @var array<int, int> */
+    private array $promotions = [];
+
     public function __construct(private readonly string $path) {}
 
     public function nameFor(string $vocationKey): string
@@ -69,6 +72,10 @@ final class TfsVocationCatalog
         $definitions = [];
 
         foreach ($mappings as $key => $mapping) {
+            if ($mapping['from'] !== (string) $key) {
+                $parent = (int) $mapping['from'];
+                $this->promotions[$parent] = min((int) $key, $this->promotions[$parent] ?? PHP_INT_MAX);
+            }
             $normalizedKey = (string) $key;
             $groupKey = $this->groupKey($normalizedKey, $mappings);
             $definitions[$normalizedKey] = new TfsVocationDefinition(
@@ -80,6 +87,17 @@ final class TfsVocationCatalog
         }
 
         return $this->definitions = $definitions;
+    }
+
+    /** Legacy TFS follows the first promoted vocation in its ordered vocation map at each step. */
+    public function promotedKey(int $base, int $level): int
+    {
+        $this->definitions();
+        while ($level-- > 0 && isset($this->promotions[$base])) {
+            $base = $this->promotions[$base];
+        }
+
+        return $base;
     }
 
     private function contents(): string

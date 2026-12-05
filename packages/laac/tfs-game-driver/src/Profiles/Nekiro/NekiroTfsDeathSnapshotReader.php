@@ -9,9 +9,10 @@ use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Domain\GameDriver\GameDriverFailureCategory;
 use DateTimeImmutable;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Query\Builder;
 use Throwable;
 
-final class NekiroTfsDeathSnapshotReader
+class NekiroTfsDeathSnapshotReader
 {
     public const array COLUMNS = ['player_id', 'time', 'level', 'killed_by', 'is_player'];
 
@@ -27,8 +28,7 @@ final class NekiroTfsDeathSnapshotReader
     public function read(Connection $source, int $globalLimit, int $perCharacterLimit, int $maximumRows): iterable
     {
         try {
-            $global = $source->table('player_deaths')->select(self::COLUMNS)
-                ->selectRaw('ROW_NUMBER() OVER (ORDER BY '.self::GLOBAL_ORDER.') AS global_rank');
+            $global = $this->rankedDeaths($source);
             $ranked = $source->query()->fromSub($global, 'global_deaths')->select('*')
                 ->selectRaw('ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY global_rank) AS victim_rank');
             $query = $source->query()->fromSub($ranked, 'ranked_deaths')
@@ -49,6 +49,12 @@ final class NekiroTfsDeathSnapshotReader
                 $exception,
             );
         }
+    }
+
+    protected function rankedDeaths(Connection $source): Builder
+    {
+        return $source->table('player_deaths')->select(self::COLUMNS)
+            ->selectRaw('ROW_NUMBER() OVER (ORDER BY '.self::GLOBAL_ORDER.') AS global_rank');
     }
 
     /**

@@ -10,7 +10,7 @@ use Illuminate\Database\QueryException;
 use JsonException;
 use RuntimeException;
 
-final readonly class TfsCharacterTemplates
+readonly class TfsCharacterTemplates
 {
     public function __construct(private array $settings) {}
 
@@ -94,7 +94,17 @@ final readonly class TfsCharacterTemplates
         $spells = ($this->settings['copy_spells'] ?? false)
             ? $connection->table('player_spells')->where('player_id', $id)->pluck('name')->all() : [];
 
-        return ['player' => (array) $sample, 'database_items' => $items, 'storage' => $storage, 'spells' => $spells];
+        return ['player' => $this->sampleValues($connection, $sample), 'database_items' => $items, 'storage' => $storage, 'spells' => $spells];
+    }
+
+    /**
+     * Profiles with normalized skill tables use this connection to read the rest of the sample.
+     *
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter")
+     */
+    protected function sampleValues(Connection $connection, object $sample): array
+    {
+        return (array) $sample;
     }
 
     /**

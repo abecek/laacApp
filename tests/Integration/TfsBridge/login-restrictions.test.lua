@@ -39,7 +39,7 @@ function Bridge.query(sql)
     return true
 end
 
-dofile('integrations/tfs/nekiro-1.5-8.6/lua/login_restrictions.lua')(Bridge, profile)
+dofile('integrations/tfs/shared/lua/login_restrictions.lua')(Bridge, profile)
 local function run()
     handlers[operation](string.rep('A', 26), profile)
 end

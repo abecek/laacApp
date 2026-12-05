@@ -43,7 +43,6 @@ class NekiroGuildIntegrationTest extends TestCase
             $table->unsignedInteger('level')->default(25);
             $table->unsignedInteger('group_id')->default(1);
             $table->unsignedInteger('deletion')->default(0);
-            $table->unsignedInteger('deleted')->default(0);
             $table->unsignedBigInteger('create_date')->default(0);
         });
         $schema->create('guilds', function (Blueprint $table): void {
@@ -131,7 +130,6 @@ class NekiroGuildIntegrationTest extends TestCase
             'level' => $this->source->table('players')->update(['level' => 19]),
             'staff' => $this->source->table('players')->update(['group_id' => 4]),
             'unknown-group' => $this->source->table('players')->update(['group_id' => 0]),
-            'deleted' => $this->source->table('players')->update(['deleted' => 1]),
             'deletion' => $this->source->table('players')->update(['deletion' => 123]),
             'premium' => $this->source->table('accounts')->update(['premium_ends_at' => 0]),
             'age' => $this->source->table('players')->update(['create_date' => time()]),
@@ -242,8 +240,8 @@ class NekiroGuildIntegrationTest extends TestCase
             $this->source->table('players')->update(['level' => 20]);
         } elseif ($condition === 'online') {
             $this->source->table('players_online')->insert(['player_id' => 42]);
-        } elseif ($condition === 'deleted') {
-            $this->source->table('players')->update(['deleted' => 1]);
+        } elseif ($condition === 'deletion') {
+            $this->source->table('players')->update(['deletion' => 100]);
         }
         $requirements = new GuildRecruitmentRequirementsData('42', $condition === 'owner_changed' ? '2' : '1',
             20, $condition !== 'optional_premium');
@@ -268,14 +266,14 @@ class NekiroGuildIntegrationTest extends TestCase
 
         return [['eligible', null], ['no_premium', $premium], ['expired_premium', $premium],
             ['optional_premium', null], ['low_level', 'The selected character does not meet the recruitment level.'],
-            ['at_minimum', null], ['online', null], ['owner_changed', $ownership], ['deleted', $ownership]];
+            ['at_minimum', null], ['online', null], ['owner_changed', $ownership], ['deletion', $ownership]];
     }
 
     /** @return list<array{string}> */
     public static function rejections(): array
     {
         return array_map(static fn (string $condition): array => [$condition],
-            ['level', 'staff', 'unknown-group', 'deleted', 'deletion', 'premium', 'age', 'online', 'banned']);
+            ['level', 'staff', 'unknown-group', 'deletion', 'premium', 'age', 'online', 'banned']);
     }
 
     /** Use the same source bounds as an operator-enabled premium/age policy. */

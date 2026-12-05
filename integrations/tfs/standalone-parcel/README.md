@@ -1,6 +1,6 @@
 # Standalone Item Shop parcel delivery
 
-This GlobalEvent uses the ordinary postal service in **TFS 1.5 downgrade by Nekiro (8.60)**. It works with the stock engine and datapack APIs. Run one authoritative TFS process per world. LAAC needs a linked game account, its normal character reads, the shop scheduler and a writable connection to the two plugin tables in the game database.
+This GlobalEvent uses the ordinary postal service in **TFS 1.5 downgrade by Nekiro (8.60)** and **TFS 0.4 rev. 3777**. It works with the stock engine and datapack APIs. Run one authoritative TFS process per world. LAAC needs a linked game account, its normal character reads, the shop scheduler and a writable connection to the two plugin tables in the game database.
 
 | Offer | Online recipient | Offline recipient |
 | --- | --- | --- |
@@ -21,6 +21,15 @@ The pilot reserves one of the ten parcel slots for its address label and uses th
 
 4. In **System Settings → Item Shop → Delivery → Delivery backend**, select **Standalone parcel GlobalEvent**. Configure the default depot and enable the shop. Under **System Status → Features → Item Shop**, run **Test Item Shop connection** to check the heartbeat. Checkout requires a heartbeat within 30 seconds. The usual `shop:process-orders` schedule submits and settles purchases even when the storefront is closed.
 5. Test a low-value item with a linked character, check its depot in the configured town and match the order ID in **Shop Orders**. Switching the backend affects new purchases. Keep the previous consumer running until its outstanding orders finish.
+
+### TFS 0.4 rev. 3777
+
+Use the same install SQL and LAAC settings. For the GlobalEvent, copy [laac_parcel_04.lua](laac_parcel_04.lua)
+to `data/globalevents/scripts/`, set its `serverKey` and `worldId`, and keep `allowClones=false`.
+Register `<globalevent name="LaacParcel" interval="2000" event="script" value="laac_parcel_04.lua" />`.
+This script uses the native mail function and requires no mailbox tile. Give the TFS consumer SELECT on
+accounts, players and `player_depotitems` in addition to the queue grants. A confirmed delivery requires a
+stamped parcel and matching claim label inside the correct town's serialized depot.
 
 ## Recovery
 

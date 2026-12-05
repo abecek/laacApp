@@ -1,5 +1,5 @@
 -- Lua 5.1: bounded once-only attempts, offline recipients and named channel messages.
-local directory = 'integrations/tfs/nekiro-1.5-8.6/lua/'
+local directory = 'integrations/tfs/shared/lua/'
 local online, attempted, personal, channels
 local Engine, Bridge = {}, {}
 Bridge.engine = Engine

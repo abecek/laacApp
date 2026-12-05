@@ -3,11 +3,11 @@
 ## Requirements and installation
 
 Runtime guild wars on TFS 1.5 downgrade by Nekiro (8.60) require the native `Game.refreshGuild` extension and
-the complete [bridge installation](../integrations/tfs/nekiro-1.5-8.6/README.md), including
+the complete [bridge installation](../integrations/tfs/README.md#choose-your-game-bridge-profile), including
 `010_guild_wars.sql`. Back up the datapack/database. Preserve the existing death system, normal death records,
 loot and custom logic.
 
-Copy `integrations/tfs/nekiro-1.5-8.6/lua/war_death_hook.lua` to `data/laac-bridge/war_death_hook.lua`.
+Copy `integrations/tfs/shared/tfs-1.x/lua/war_death_hook.lua` to `data/laac-bridge/war_death_hook.lua`.
 At file scope in `data/creaturescripts/scripts/playerdeath.lua`, before `onDeath`, load:
 
 ```lua

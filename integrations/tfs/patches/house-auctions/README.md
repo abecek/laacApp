@@ -12,7 +12,7 @@ the market from TFS commands to LAAC, then enable and validate the bridge and ap
 
 - Use the matching source baseline for TFS 1.4.2, TFS 1.5 downgrade by Nekiro (8.60), or TFS 1.6.
 - A single engine owns the database, `allowClones=false`, all financial tables and `players`/`houses` use InnoDB.
-- Full bridge SQL/Lua installation from the [profile guide](../../nekiro-1.5-8.6/README.md).
+- Full bridge SQL/Lua installation from the [profile guide](../../README.md#choose-your-game-bridge-profile).
 - Native house handlers cover these baselines. The LAAC house reader and bridge support
   TFS 1.5 downgrade by Nekiro (8.60). Other engines also need their own LAAC driver and compatible datapack
   Lua.
@@ -63,20 +63,8 @@ cmake --build build-laac --parallel 2
 
 ## 2. Install financial SQL
 
-Copy the following repository files into `data/laac-bridge/sql/` on the game host:
-
-- `integrations/tfs/patches/engine-operations/001_engine_operations.sql`;
-- `integrations/tfs/patches/house-auctions/001_house_auctions.sql`;
-- `integrations/tfs/patches/house-auctions/002_house_ownership.sql`.
-
-Install them in order into the **game** database (in addition to the complete bridge sequence):
-
-```bash
-cd data/laac-bridge/sql
-mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 001_engine_operations.sql
-mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 001_house_auctions.sql
-mariadb --default-character-set=utf8mb4 -h GAME_DB_HOST -u INSTALLER -p -D GAME_DB_NAME < 002_house_ownership.sql
-```
+Follow the [Game Bridge SQL installation sequence](../../README.md#run-the-full-sql-sequence).
+For this TFS 1.x extension, complete step 1 and all three imports in step 2 before starting the patched engine.
 
 The installers preserve records on repetition. The TFS DB principal needs SELECT/INSERT/UPDATE on
 `engine_operations`, `engine_bank_reservations`, `engine_house_claims`, `engine_house_owners`, and its normal player,
@@ -128,8 +116,7 @@ Guild succession, dissolution and market holds follow the
 
 ## 4. Lua, activation and validation
 
-Copy `lua/house_auctions.lua` from the profile into `data/laac-bridge/house_auctions.lua`, together with the complete
-current profile/generic Lua file set. The bootstrap loads the module through `engine.lua` wrappers.
+Install the selected profile overlay, which includes `data/laac-bridge/house_auctions.lua`. The bootstrap loads the module through `engine.lua` wrappers.
 In `bridge-settings.lua` set:
 
 ```lua

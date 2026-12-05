@@ -3,7 +3,7 @@
 ## Events and recipients
 
 Online members receive one orange console notice and one named third-person announcement on the existing guild
-channel. The custom English catalog is `integrations/tfs/nekiro-1.5-8.6/lua/guild_messages.lua`; it is independent
+channel. The custom English catalog is `integrations/tfs/shared/lua/guild_messages.lua`; it is independent
 of portal localization. Engine APIs remain behind the profile's `engine.lua` adapter. Channels are never reopened.
 Offline members receive no next-login backlog. The feature never kicks or teleports guild members.
 
@@ -76,7 +76,7 @@ capture cannot guarantee recovery; inspect `refresh_capture_unconfirmed` and rep
 
 ## Installation and functional checks
 
-Complete the full SQL/Lua setup in the [bridge installation guide](../integrations/tfs/nekiro-1.5-8.6/README.md),
+Complete the full SQL/Lua setup in the [bridge installation guide](../integrations/tfs/README.md#choose-your-game-bridge-profile),
 including the native guild runtime extension. Start TFS and the LAAC scheduler.
 In-game notices use the bridge consumer, not the mail queue worker.
 

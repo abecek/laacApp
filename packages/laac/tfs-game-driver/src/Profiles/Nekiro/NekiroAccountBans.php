@@ -14,8 +14,12 @@ use Illuminate\Database\QueryException;
 use stdClass;
 use Throwable;
 
-final class NekiroAccountBans
+class NekiroAccountBans
 {
+    protected const ACTIVE = 'account_bans';
+
+    protected const HISTORY = 'account_ban_history';
+
     /**
      * Read bounded historical rows; actual removal time is not the originally scheduled expiry.
      *
@@ -25,7 +29,7 @@ final class NekiroAccountBans
      */
     public function history(Connection $connection, int $limit): array
     {
-        return $connection->table('account_ban_history as history')
+        return $connection->table(static::HISTORY.' as history')
             ->leftJoin('players as moderator', 'moderator.id', '=', 'history.banned_by')
             ->orderBy('history.id')->limit($limit + 1)
             ->get(['history.*', 'moderator.name as moderator_name'])
@@ -40,7 +44,7 @@ final class NekiroAccountBans
     /** @return list<GameBanRecord> */
     public function snapshot(Connection $connection, int $timestamp, int $limit): array
     {
-        return $connection->table('account_bans')
+        return $connection->table(static::ACTIVE.' as account_bans')
             ->leftJoin('players as moderator', 'moderator.id', '=', 'account_bans.banned_by')
             ->where(fn (Builder $query): Builder => $query->where('expires_at', 0)
                 ->orWhere('expires_at', '>=', $timestamp))
@@ -58,7 +62,7 @@ final class NekiroAccountBans
      */
     public function current(Connection $connection, string $accountId, bool $lock = false): ?GameBanRecord
     {
-        $row = $connection->table('account_bans')
+        $row = $connection->table(static::ACTIVE.' as account_bans')
             ->leftJoin('players as moderator', 'moderator.id', '=', 'account_bans.banned_by')
             ->where('account_bans.account_id', $accountId)
             ->when($lock, fn (Builder $query): Builder => $query->lockForUpdate())
@@ -114,7 +118,7 @@ final class NekiroAccountBans
      * @throws QueryException If a source write fails.
      * @throws GameBanConflictException If the locked row cannot be changed exactly once.
      */
-    private function changeExisting(Connection $connection, GameBanRecord $before, ?GameBanRecord $after): void
+    protected function changeExisting(Connection $connection, GameBanRecord $before, ?GameBanRecord $after): void
     {
         $query = $connection->table('account_bans')->where('account_id', $before->accountId);
         if ($after !== null) {
@@ -166,7 +170,7 @@ final class NekiroAccountBans
     }
 
     /** @throws GameBanConflictException If the engine identity changed or can bypass an account ban. */
-    private function assertEligible(Connection $connection, GameBanIdentity $identity): void
+    protected function assertEligible(Connection $connection, GameBanIdentity $identity): void
     {
         $account = $connection->table('accounts')->where('id', $identity->accountId)
             ->lockForUpdate()->first(['id', 'name', 'email', 'type']);
@@ -188,7 +192,7 @@ final class NekiroAccountBans
     }
 
     /** @throws GameBanConflictException If the configured moderator character is not valid. */
-    private function insert(Connection $connection, GameBanRecord $ban): void
+    protected function insert(Connection $connection, GameBanRecord $ban): void
     {
         $moderator = $connection->table('players')->where('id', $ban->moderatorId)
             ->whereIn('group_id', [4, 5, 6])->lockForUpdate()->first(['id']);
@@ -202,7 +206,7 @@ final class NekiroAccountBans
         ]);
     }
 
-    private function map(stdClass $row): GameBanRecord
+    protected function map(stdClass $row): GameBanRecord
     {
         return new GameBanRecord(
             (string) $row->account_id, (string) $row->reason, (int) $row->banned_at,

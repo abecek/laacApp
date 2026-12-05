@@ -1,0 +1,140 @@
+--- a/src/house.cpp
++++ b/src/house.cpp
+@@ -124,8 +124,8 @@
+ 	if(owner)
+ 	{
+ 		rentWarnings = paidUntil = 0;
+-		if(transfer)
+-			clean();
++		if(transfer && !clean(market) && market)
++			return false;
+ 
+ 		setAccessList(SUBOWNER_LIST, "", !transfer);
+ 		setAccessList(GUEST_LIST, "", !transfer);
+@@ -230,7 +230,7 @@
+ 	return true;
+ }
+ 
+-void House::clean()
++bool House::clean(bool market)
+ {
+ 	for(HouseBedList::iterator bit = bedsList.begin(); bit != bedsList.end(); ++bit)
+ 	{
+@@ -239,10 +239,10 @@
+ 	}
+ 
+ 	removePlayers(true);
+-	transferToDepot();
++	return transferToDepot(market);
+ }
+ 
+-bool House::transferToDepot()
++bool House::transferToDepot(bool market)
+ {
+ 	if(!townId)
+ 		return false;
+@@ -279,11 +279,41 @@
+ 		}
+ 	}
+ 
++	if(market && !moveList.empty() && !player)
++		return false;
++
+ 	if(player)
+ 	{
+ 		Depot* depot = player->getDepot(townId, true);
++		if(market && player->isVirtual()) {
++			// Keep the originals on their tiles until the former owner's depot is durable.
++			if(!depot) {
++				delete player;
++				return false;
++			}
++			for(ItemList::iterator it = moveList.begin(); it != moveList.end(); ++it) {
++				Item* copy = (*it)->clone();
++				if(!copy) {
++					delete player;
++					return false;
++				}
++				depot->addItem(copy);
++			}
++			bool saved = IOLoginData::getInstance()->savePlayer(player, true, false, true);
++			delete player;
++			if(!saved)
++				return false;
++			for(ItemList::iterator it = moveList.begin(); it != moveList.end(); ++it) {
++				if(g_game.internalRemoveItem(NULL, *it, (*it)->getItemCount(), false, FLAG_NOLIMIT) != RET_NOERROR)
++					return false;
++			}
++			return true;
++		}
++		if(market && !depot)
++			return false;
+ 		for(ItemList::iterator it = moveList.begin(); it != moveList.end(); ++it)
+-			g_game.internalMoveItem(NULL, (*it)->getParent(), depot, INDEX_WHEREEVER, (*it), (*it)->getItemCount(), NULL, FLAG_NOLIMIT);
++			if(RET_NOERROR != g_game.internalMoveItem(NULL, (*it)->getParent(), depot, INDEX_WHEREEVER, (*it), (*it)->getItemCount(), NULL, FLAG_NOLIMIT) && market)
++				return false;
+ 
+ 		if(player->isVirtual())
+ 		{
+--- a/src/house.h
++++ b/src/house.h
+@@ -216,7 +216,7 @@
+ 
+ 		bool kickPlayer(Player* player, Player* target);
+ 		void updateDoorDescription(std::string _name = "");
+-		void clean();
++		bool clean(bool market = false);
+ 
+ 		void addDoor(Door* door);
+ 		void removeDoor(Door* door);
+@@ -235,7 +235,7 @@
+ 		Door* getDoorByPosition(const Position& pos);
+ 
+ 	private:
+-		bool transferToDepot();
++		bool transferToDepot(bool market = false);
+ 
+ 		void removePlayer(Player* player, bool ignoreRights);
+ 		void removePlayers(bool ignoreInvites);
+--- a/src/iologindata.cpp
++++ b/src/iologindata.cpp
+@@ -817,7 +817,7 @@
+ 	while(result->next());
+ }
+ 
+-bool IOLoginData::savePlayer(Player* player, bool preSave/* = true*/, bool shallow/* = false*/)
++bool IOLoginData::savePlayer(Player* player, bool preSave/* = true*/, bool shallow/* = false*/, bool requireFullSave)
+ {
+ 	if(preSave && player->health <= 0)
+ 	{
+@@ -852,6 +852,8 @@
+ 	query << "UPDATE `players` SET `lastlogin` = " << player->lastLogin << ", `lastip` = " << player->lastIP;
+ 	if(!save || !player->isSaving())
+ 	{
++		if(requireFullSave)
++			return false;
+ 		query << " WHERE `id` = " << player->getGUID() << db->getUpdateLimiter();
+ 		if(!db->query(query.str()))
+ 			return false;
+--- a/src/iologindata.h
++++ b/src/iologindata.h
+@@ -73,7 +73,7 @@
+ 
+ 		bool loadPlayer(Player* player, const std::string& name, bool preLoad = false);
+ 		bool loadShopOutfits(Player* player, bool saving);
+-		bool savePlayer(Player* player, bool preSave = true, bool shallow = false);
++		bool savePlayer(Player* player, bool preSave = true, bool shallow = false, bool requireFullSave = false);
+ 
+ 		bool playerDeath(Player* player, const DeathList& dl);
+ 		bool playerMail(Creature* actor, std::string name, uint32_t townId, Item* item);
+--- a/src/laachousemarket.inc
++++ b/src/laachousemarket.inc
+@@ -116,7 +116,7 @@
+ 			if(hall && !IOGuild::getInstance()->swapGuildIdToOwner(previous))
+ 				return false;
+ 			Player* former=g_game.getPlayerByGuid(previous);
+-			if(former && !IOLoginData::getInstance()->savePlayer(former))
++			if(former && !IOLoginData::getInstance()->savePlayer(former,true,false,true))
+ 				return false;
+ 			if(!IOMapSerialize::getInstance()->saveMarketContents(house))
+ 				return false;

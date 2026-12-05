@@ -50,7 +50,7 @@ final readonly class FinalizeShopDelivery implements GameBridgeExpiryConsumerInt
             $order->update([
                 'state' => $state,
                 'result_code' => $operation->result_code,
-                'completed_at' => $state === ShopOrderState::Retryable ? null : now(),
+                'completed_at' => in_array($state, [ShopOrderState::Delivered, ShopOrderState::Failed], true) ? now() : null,
             ]);
             $operation->update(['finalized_at' => now(), 'last_error' => null]);
         }, 3);
@@ -77,6 +77,9 @@ final readonly class FinalizeShopDelivery implements GameBridgeExpiryConsumerInt
             $this->capture($order, $operation);
 
             return ShopOrderState::Delivered;
+        }
+        if ($operation->result_code === 'delivery_requires_review') {
+            return ShopOrderState::Review;
         }
         if (in_array($operation->result_code, ['expired', 'depot_full'], true)) {
             return ShopOrderState::Retryable;

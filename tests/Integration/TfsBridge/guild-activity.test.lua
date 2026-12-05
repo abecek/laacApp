@@ -1,4 +1,4 @@
-local directory = 'integrations/tfs/nekiro-1.5-8.6/lua/'
+local directory = 'integrations/tfs/shared/lua/'
 local state, code, data, sent, announcements, errors, failClaim, failSend, channelOpen
 local player = { guild = 1, guid = 7 }
 local Engine = {}
@@ -82,8 +82,8 @@ local function run()
 end
 
 dofile(directory .. 'guild_messages.lua')(Bridge)
-dofile('integrations/tfs/lua/notifications.lua')(Bridge)
-dofile(directory .. 'guild_activity.lua')(Bridge)
+dofile('integrations/tfs/shared/lua/notifications.lua')(Bridge)
+dofile('integrations/tfs/shared/tfs-1.x/lua/guild_activity.lua')(Bridge)
 reset()
 run()
 assert(state == 'applied' and code == 'attempted' and #sent == 1 and #announcements == 1)

@@ -1,5 +1,5 @@
 -- Run from the repository root with Lua 5.1.
-local register = dofile('integrations/tfs/nekiro-1.5-8.6/lua/guild_rename.lua')
+local register = dofile('integrations/tfs/shared/lua/guild_rename.lua')
 local handler, updates, refreshes
 local row = { guild_id = '42', name = 'Golden Knights', valid_hash = '1', expired = '0',
     current_identity = '1', name_taken = '0' }

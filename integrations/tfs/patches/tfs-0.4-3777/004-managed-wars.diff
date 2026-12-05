@@ -1,0 +1,60 @@
+--- a/src/ioguild.cpp
++++ b/src/ioguild.cpp
+@@ -416,7 +416,7 @@
+ 	DBResult* result;
+ 
+ 	DBQuery query;
+-	query << "SELECT `g`.`name` AS `guild_name`, `e`.`name` AS `enemy_name`, `w`.* FROM `guild_wars` w INNER JOIN `guilds` g ON `w`.`guild_id` = `g`.`id` INNER JOIN `guilds` e ON `w`.`enemy_id` = `e`.`id` WHERE `w`.`id` = " << enemy.war;
++	query << "SELECT `g`.`name` AS `guild_name`, `e`.`name` AS `enemy_name`, EXISTS(SELECT 1 FROM laac_bridge_wars ledger WHERE ledger.war_id=w.id) AS laac_managed, `w`.* FROM `guild_wars` w INNER JOIN `guilds` g ON `w`.`guild_id` = `g`.`id` INNER JOIN `guilds` e ON `w`.`enemy_id` = `e`.`id` WHERE `w`.`id` = " << enemy.war;
+ 	if(!(result = db->storeQuery(query.str())))
+ 		return false;
+ 
+@@ -433,8 +433,13 @@
+ 	enemy.end = result->getDataInt("end");
+ 	enemy.status = result->getDataInt("status");
+ 	enemy.payment = result->getDataInt("payment");
+-
+-	result->free();
++    const bool managed = result->getDataInt("laac_managed") != 0;
++
++	result->free();
++	// Managed scores are recorded atomically with guild_kills by laac_legacy_war_frag.
++    if(managed)
++        return enemy.status == 1 || enemy.status == 4;
++
+ 	if(enemy.frags[WAR_GUILD] < enemy.limit && enemy.frags[WAR_ENEMY] < enemy.limit && (enemy.status != 1 || !enemy.end || enemy.end > time(NULL)))
+ 	{
+ 		query.str("");
+--- a/src/luascript.h
++++ b/src/luascript.h
+@@ -525,6 +525,7 @@
+ 		static int32_t luaGetPlayerGuildLevel(lua_State* L);
+ 		static int32_t luaGetPlayerGuildNick(lua_State* L);
+ 		static int32_t luaGetPlayerSex(lua_State* L);
++        static int32_t luaLaacWarScoringAvailable(lua_State* L);
+         static int32_t luaLaacRefreshGuild(lua_State* L);
+         static int32_t luaLaacGuildMessage(lua_State* L);
+ 		static int32_t luaLaacInvalidateName(lua_State* L);
+--- a/src/luascript.cpp
++++ b/src/luascript.cpp
+@@ -1547,6 +1547,7 @@
+ 	//getPlayerGuildLevel(cid)
+ 	lua_register(m_luaState, "getPlayerGuildLevel", LuaInterface::luaGetPlayerGuildLevel);
+ 
++    lua_register(m_luaState, "isLaacWarScoringAvailable", LuaInterface::luaLaacWarScoringAvailable);
+     lua_register(m_luaState, "doLaacRefreshGuild", LuaInterface::luaLaacRefreshGuild);
+     lua_register(m_luaState, "doLaacGuildMessage", LuaInterface::luaLaacGuildMessage);
+ 	lua_register(m_luaState, "doLaacInvalidateName", LuaInterface::luaLaacInvalidateName);
+@@ -2829,6 +2830,12 @@
+ }
+ 
+ // Compare persistent identity and login time on the dispatcher before disconnecting a live session.
++int32_t LuaInterface::luaLaacWarScoringAvailable(lua_State* L)
++{
++    lua_pushboolean(L, true);
++    return 1;
++}
++
+ int32_t LuaInterface::luaLaacGuildMessage(lua_State* L)
+ {
+     std::string text = popString(L);

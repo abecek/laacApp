@@ -128,18 +128,16 @@ and [how the bridge delivers commands](game-bridge-communication.md).
    A local LAAC instance can still point to a shared or live game through a direct connection or an SSH tunnel.
    Identify the effective destinations before applying SQL, changing bridge settings, or starting workers.
    Use [the TFS profile guide](../integrations/tfs/README.md) and [Game Database Transport](game-database-transport.md).
-2. Prepare the required native patches for the features in scope. Apply the profile's complete bridge SQL sequence to
-   the **TFS game database** and grant the documented permissions to the TFS engine user and LAAC runtime user.
-   Laravel migrations install the LAAC database schema. For the shipped Nekiro 8.60 profile, follow
-   [Prepare and install the SQL](../integrations/tfs/nekiro-1.5-8.6/README.md#1-prepare-and-install-the-sql)
-   and the [native patch guide](../integrations/tfs/patches/README.md).
-3. Copy the full profile Lua set into TFS. Set `server` and `profile` in `data/laac-bridge/bridge-settings.lua` to the
-   values used by LAAC. Copy the entry script to `data/globalevents/scripts/laac_bridge.lua`, register it once in
-   `data/globalevents/globalevents.xml`, then reload GlobalEvents or restart the test TFS process. Use
-   [Install the Lua files](../integrations/tfs/nekiro-1.5-8.6/README.md#2-install-the-lua-files) and
-   [Register the TFS GlobalEvent](../integrations/tfs/nekiro-1.5-8.6/README.md#register-the-tfs-globalevent).
-4. Configure LAAC's read and runtime game connections, driver and profile. For this profile, set `GAME_DRIVER=tfs`,
-   `GAME_DRIVER_PROFILE=nekiro-1.5-8.6`, and `GAME_SERVER_KEY` to match the Lua `server` value. Run the read-only
+2. From the LAAC checkout, run `python3 integrations/tfs/prepare-profile.py PROFILE ./tfs-bridge-overlay`,
+   replacing `PROFILE` with the exact ID from the [profile index](../integrations/tfs/README.md#choose-your-game-bridge-profile).
+   Copy the generated `data/` contents into the test datapack during maintenance. Preserve customized settings
+   when upgrading. Apply the profile's required native patches, install the SQL in its documented order in the
+   **TFS game database**, and grant the listed permissions. Laravel migrations install the LAAC database schema.
+3. Match `server` and `profile` in `data/laac-bridge/bridge-settings.lua` to LAAC. Register the generated
+   `data/globalevents/scripts/laac_bridge.lua` once in `data/globalevents/globalevents.xml` using the XML
+   syntax in the chosen profile guide. Reload GlobalEvents or restart the rebuilt test TFS process.
+4. Configure LAAC's read and runtime game connections. Set `GAME_DRIVER=tfs`, use the same profile ID for
+   `GAME_DRIVER_PROFILE`, and match `GAME_SERVER_KEY` to the Lua `server` value. Run the read-only
    diagnostics below. For connection details, follow [Game Account Integration](game-account-integration.md#enabling-the-integration).
 
    ```bash
@@ -152,7 +150,6 @@ and [how the bridge delivers commands](game-bridge-communication.md).
    **System Settings → Integrations → Game bridge**. Check any existing database override if the effective setting
    differs from `.env`. Refresh caches after deployment configuration changes and start the local scheduler and queue
    worker using [Daily Development](local-development.md#daily-development).
-   See [Enable LAAC](../integrations/tfs/nekiro-1.5-8.6/README.md#3-enable-laac).
 6. As a super admin, open **System Status → Features → Game bridge** and click **Check bridge status**. Confirm that
    the heartbeat is fresh and the specific operation needed for the task appears in the capabilities. On the isolated
    setup, run **Run round-trip test** and verify that TFS acknowledges the ping. The ping verifies transport. Test the

@@ -1,0 +1,173 @@
+--- a/src/player.h
++++ b/src/player.h
+@@ -676,6 +676,12 @@
+ 		bool addOutfit(uint32_t outfitId, uint32_t addons);
+ 		bool removeOutfit(uint32_t outfitId, uint32_t addons);
+ 
++		bool laacOwnsOutfit(uint32_t outfit, uint32_t mask) const
++		{
++			OutfitMap::const_iterator it = outfits.find(outfit);
++			return it != outfits.end() && (it->second.addons & mask) == mask;
++		}
++		bool laacOutfitCapacity() const { return outfits.size() < PSTRG_OUTFITSID_RANGE_SIZE; }
+ 		bool canWearOutfit(uint32_t outfitId, uint32_t addons);
+ 
+ 		//tile
+--- a/src/iologindata.h
++++ b/src/iologindata.h
+@@ -72,6 +72,7 @@
+ 		const Group* getPlayerGroupByAccount(uint32_t accountId);
+ 
+ 		bool loadPlayer(Player* player, const std::string& name, bool preLoad = false);
++		bool loadShopOutfits(Player* player, bool saving);
+ 		bool savePlayer(Player* player, bool preSave = true, bool shallow = false);
+ 
+ 		bool playerDeath(Player* player, const DeathList& dl);
+--- a/src/iologindata.cpp
++++ b/src/iologindata.cpp
+@@ -762,9 +762,38 @@
+ 		result->free();
+ 	}
+ 
++	if(!loadShopOutfits(player, false))
++		return false;
++
+ 	player->updateInventoryWeight();
+ 	player->updateItemsLight(true);
+ 	player->updateBaseSpeed();
++	return true;
++}
++
++// Fold durable shop grants into native reserved storage in the same transaction as the full player save.
++bool IOLoginData::loadShopOutfits(Player* player, bool saving)
++{
++	Database* db = Database::getInstance();
++	DBQuery query;
++	query << "SELECT COALESCE(g.outfit_id,0) AS outfit_id,COALESCE(g.addons,0) AS addons FROM (SELECT 1) s "
++		<< "LEFT JOIN laac_legacy_outfit_grants g ON g.player_id=" << player->getGUID()
++		<< " AND g.account_id=" << player->getAccount() << " AND g.world_id=" << g_config.getNumber(ConfigManager::WORLD_ID)
++		<< (saving ? " FOR UPDATE" : "");
++	DBResult* rows = db->storeQuery(query.str());
++	if(!rows)
++		return false;
++	// A changed datapack or character sex may temporarily hide a paid outfit.
++	do
++	{
++		const uint32_t outfit = rows->getDataInt("outfit_id"), addons = rows->getDataInt("addons");
++		if(!outfit)
++			continue;
++		if(!player->laacOwnsOutfit(outfit, addons))
++			player->addOutfit(outfit, addons);
++	}
++	while(rows->next());
++	rows->free();
+ 	return true;
+ }
+ 
+@@ -999,6 +1028,8 @@
+ 	if(!db->query(query.str()))
+ 		return false;
+ 
++	if(!loadShopOutfits(player, true))
++		return false;
+ 	player->generateReservedStorage();
+ 	query_insert.setQuery("INSERT INTO `player_storage` (`player_id`, `key`, `value`) VALUES ");
+ 	for(StorageMap::const_iterator cit = player->getStorageBegin(); cit != player->getStorageEnd(); ++cit)
+@@ -1009,6 +1040,17 @@
+ 	}
+ 
+ 	if(!query_insert.execute())
++		return false;
++
++	// Consume only grants demonstrably present in the stock reserved storage written by this save.
++	query.str("");
++	query << "DELETE g FROM laac_legacy_outfit_grants g JOIN player_storage s ON s.player_id=g.player_id "
++		<< "AND s.`key` BETWEEN " << PSTRG_OUTFITSID_RANGE_START + 1 << " AND "
++		<< PSTRG_OUTFITSID_RANGE_START + PSTRG_OUTFITSID_RANGE_SIZE
++		<< " AND (CAST(s.value AS UNSIGNED) >> 16)=g.outfit_id AND (CAST(s.value AS UNSIGNED) & g.addons)=g.addons "
++		<< "WHERE g.player_id=" << player->getGUID() << " AND g.account_id=" << player->getAccount()
++		<< " AND g.world_id=" << g_config.getNumber(ConfigManager::WORLD_ID);
++	if(!db->query(query.str()))
+ 		return false;
+ 
+ 	if(g_config.getBool(ConfigManager::INGAME_GUILD_MANAGEMENT))
+--- a/src/luascript.h
++++ b/src/luascript.h
+@@ -525,6 +525,8 @@
+ 		static int32_t luaGetPlayerGuildLevel(lua_State* L);
+ 		static int32_t luaGetPlayerGuildNick(lua_State* L);
+ 		static int32_t luaGetPlayerSex(lua_State* L);
++        static int32_t luaLaacInspectOutfit(lua_State* L);
++        static int32_t luaLaacRefreshOutfits(lua_State* L);
+         static int32_t luaLaacRefreshPremium(lua_State* L);
+         static int32_t luaLaacWarScoringAvailable(lua_State* L);
+         static int32_t luaLaacRefreshGuild(lua_State* L);
+--- a/src/luascript.cpp
++++ b/src/luascript.cpp
+@@ -1547,6 +1547,8 @@
+ 	//getPlayerGuildLevel(cid)
+ 	lua_register(m_luaState, "getPlayerGuildLevel", LuaInterface::luaGetPlayerGuildLevel);
+ 
++    lua_register(m_luaState, "doLaacInspectOutfit", LuaInterface::luaLaacInspectOutfit);
++    lua_register(m_luaState, "doLaacRefreshOutfits", LuaInterface::luaLaacRefreshOutfits);
+     lua_register(m_luaState, "doLaacRefreshPremium", LuaInterface::luaLaacRefreshPremium);
+     lua_register(m_luaState, "isLaacWarScoringAvailable", LuaInterface::luaLaacWarScoringAvailable);
+     lua_register(m_luaState, "doLaacRefreshGuild", LuaInterface::luaLaacRefreshGuild);
+@@ -2831,6 +2833,57 @@
+ }
+ 
+ // Compare persistent identity and login time on the dispatcher before disconnecting a live session.
++int32_t LuaInterface::luaLaacInspectOutfit(lua_State* L)
++{
++	const uint32_t guid = lua_tointeger(L, 1), account = lua_tointeger(L, 2);
++	const uint32_t female = lua_tointeger(L, 3), male = lua_tointeger(L, 4), mask = lua_tointeger(L, 5);
++	std::string name;
++	Player* player = NULL;
++	if(IOLoginData::getInstance()->getNameByGuid(guid, name))
++		player = g_game.getPlayerByNameEx(name);
++	const char* status = "unknown";
++	uint32_t id = 0, sex = 0;
++	if(player && player->getGUID() == guid && player->getAccount() == account
++		&& IOLoginData::getInstance()->loadShopOutfits(player, false))
++	{
++		sex = player->getSex(true);
++		const uint32_t lookType = (sex % 2) ? male : female;
++		const OutfitMap& definitions = Outfits::getInstance()->getOutfits(sex);
++		for(OutfitMap::const_iterator it = definitions.begin(); it != definitions.end(); ++it)
++		{
++			if(it->second.lookType == lookType)
++			{
++				id = it->first;
++				break;
++			}
++		}
++		if(!id || id > 32767)
++			status = "unknown_outfit";
++		else if(player->laacOwnsOutfit(id, mask))
++			status = "already_owned";
++		else if(mask && !player->laacOwnsOutfit(id, 0))
++			status = "outfit_required";
++		else if(!player->laacOutfitCapacity())
++			status = "outfit_storage_full";
++		else
++			status = "ready";
++	}
++	if(player && player->isVirtual())
++		delete player;
++	lua_pushstring(L, status);
++	lua_pushinteger(L, id);
++	lua_pushinteger(L, sex);
++	return 3;
++}
++
++int32_t LuaInterface::luaLaacRefreshOutfits(lua_State* L)
++{
++	const uint32_t account = popNumber(L);
++	Player* player = getEnv()->getPlayerByUID(popNumber(L));
++	lua_pushboolean(L, player && player->getAccount() == account && IOLoginData::getInstance()->loadShopOutfits(player, false));
++	return 1;
++}
++
+ int32_t LuaInterface::luaLaacRefreshPremium(lua_State* L)
+ {
+ 	const uint32_t accountId = popNumber(L);

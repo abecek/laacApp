@@ -133,7 +133,7 @@ Never use real player accounts for test bans, kicks or dissolution.
 
 ### TFS bridge round-trip diagnostic
 
-1. Install the SQL/Lua diagnostic handler following the [bridge guide](../integrations/tfs/nekiro-1.5-8.6/README.md).
+1. Install the SQL/Lua diagnostic handler following the [bridge guide](../integrations/tfs/README.md#choose-your-game-bridge-profile).
    As a super-admin, open **System Status → Game bridge** and click **Run round-trip test**. Expect pending, then success
    after the Lua consumer acknowledges it; no player/guild records should change.
 2. Repeat a click while pending: reuse the unfinished diagnostic. Reloading System Status alone must not publish

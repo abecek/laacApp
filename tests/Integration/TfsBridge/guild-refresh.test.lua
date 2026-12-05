@@ -3,7 +3,7 @@ local originalPrint = print
 local handler, source, updates, calls, errors, freed, failAck, failRead, nativeFailure, throws, query
 local commandId = '01M76K4Y1VHBPRSN1SB9AQMP6V'
 local config = { server = 'primary', profile = 'nekiro-1.5-8.6' }
-local Bridge = { engine = dofile('integrations/tfs/nekiro-1.5-8.6/lua/engine.lua') }
+local Bridge = { engine = dofile('integrations/tfs/shared/tfs-1.x/lua/engine.lua') }
 function Bridge.logError(_, _, code) errors[#errors + 1] = code end
 function Bridge.register(operation, callback)
     assert(operation == 'guild.refresh.v1')
@@ -33,7 +33,7 @@ result = {
     free = function() freed = freed + 1 end,
 }
 print = function() end
-local register = dofile('integrations/tfs/nekiro-1.5-8.6/lua/guild_refresh.lua')
+local register = dofile('integrations/tfs/shared/tfs-1.x/lua/guild_refresh.lua')
 local function reset()
     source = { body_type = 'OBJECT', fields = '3', guild_type = 'STRING', birth_type = 'STRING',
         admin_type = 'STRING', guild_id = '42', guild_created = '12345', admin_id = '1',

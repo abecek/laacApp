@@ -66,12 +66,12 @@ Re-enter any value previously configured under the old delivery town key under t
 
 **Delivery backend** is selected for each new purchase and recorded on the order. The
 [standalone parcel GlobalEvent](../integrations/tfs/standalone-parcel/README.md) delivers single-item offers to
-online and offline characters on TFS 1.5 downgrade by Nekiro (8.60) without a native patch. Its installation guide
+online and offline characters on TFS 1.5 downgrade by Nekiro (8.60) and TFS 0.4 rev. 3777 without a native patch. Its installation guide
 lists the supported quantities, permissions, heartbeat check and recovery procedure.
 
 ### Game Bridge delivery (default)
 
-Install the native engine operations, then apply `011-item-shop-delivery.diff` and `012-outfit-look-types.diff`
+For TFS 0.4 rev. 3777 follow the [stock profile installation](../integrations/tfs/stock-profiles.md). Install the matching SQL before starting the patched engine. For the 1.x profiles, install the native engine operations, then apply `011-item-shop-delivery.diff` and `012-outfit-look-types.diff`
 in order for the active TFS profile.
 Include `shop_delivery.lua` in the bridge deployment and set
 `allow_shop_delivery = true` in `bridge-settings.lua`.

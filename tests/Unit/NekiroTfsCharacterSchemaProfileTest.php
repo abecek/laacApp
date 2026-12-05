@@ -17,17 +17,11 @@ class NekiroTfsCharacterSchemaProfileTest extends TestCase
         $this->assertInstanceOf(TfsCharacterSchemaProfileInterface::class, $profile);
         $this->assertSame($profile->requiredColumns(), $profile->readColumns());
         $this->assertContains('group_id', $profile->requiredColumns());
-        $this->assertContains('hide_char', $profile->requiredColumns());
-        $this->assertTrue($profile->isVisible((object) [
-            'deleted' => 0,
-            'deletion' => 0,
-            'hide_char' => 0,
-        ]));
-        $this->assertFalse($profile->isVisible((object) [
-            'deleted' => 0,
-            'deletion' => 0,
-            'hide_char' => 1,
-        ]));
+        $this->assertContains('deletion', $profile->requiredColumns());
+        $this->assertNotContains('deleted', $profile->readColumns());
+        $this->assertNotContains('hide_char', $profile->readColumns());
+        $this->assertTrue($profile->isVisible((object) ['deletion' => 0]));
+        $this->assertFalse($profile->isVisible((object) ['deletion' => 1700000000]));
         $this->assertFalse($profile->isPrivileged(3));
         $this->assertTrue($profile->isPrivileged(4));
         $this->assertSame('female', $profile->sexKey(0));

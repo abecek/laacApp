@@ -14,8 +14,10 @@ use App\Application\GameDriver\Data\GameSyncCursorData;
 use App\Application\GameDriver\Exceptions\GameDriverOperationException;
 use App\Application\GameDriver\ResolveActiveGameDriver;
 use App\Application\GameDriver\SynchronizeGameCharacters;
+use App\Application\GameGuild\Data\GuildCreationData;
 use App\Domain\GameDriver\GameDriverCapability;
 use App\Domain\GameDriver\GameSyncMode;
+use App\Domain\GameGuild\GuildActionRejectedException;
 use App\Models\GameDriver\GameCharacter;
 use DateTimeImmutable;
 use Illuminate\Database\DatabaseManager;
@@ -23,6 +25,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Laac\TfsGameDriver\Profiles\Legacy\LegacyTfsGameDriver;
 use Laac\TfsGameDriver\Profiles\Nekiro\NekiroTfsCharacterSkillProfile;
 use Laac\TfsGameDriver\Profiles\Nekiro\NekiroTfsProfileFactory;
 use Laac\TfsGameDriver\TfsColumnSkillProfile;
@@ -103,8 +106,8 @@ XML);
     public function test_nekiro_reader_declares_capability_pages_by_id_and_maps_canonical_fields(): void
     {
         $this->seedPlayer(1, 10, 'Visible Knight', lastLogin: 1_700_000_000, lastLogout: 1_700_000_100);
-        $this->seedPlayer(2, 20, 'Hidden Knight', hideCharacter: 1);
-        $this->seedPlayer(3, 30, 'Deleted God', deleted: 1, groupId: 6);
+        $this->seedPlayer(2, 20, 'Pending Deletion Knight', deletion: 1700000000);
+        $this->seedPlayer(3, 30, 'Deleted God', deletion: 1700000001, groupId: 6);
         $driver = app(ResolveActiveGameDriver::class)->resolve();
 
         $this->assertTrue($driver->descriptor()->supports(GameDriverCapability::CharacterBulkRead));
@@ -236,7 +239,7 @@ XML);
     public function test_schema_inspection_reports_missing_players_columns_without_raw_schema_details(): void
     {
         Schema::connection('game')->table('players', function (Blueprint $table): void {
-            $table->dropColumn('hide_char');
+            $table->dropColumn('deletion');
         });
         $driver = app(ResolveActiveGameDriver::class)->resolve();
 
@@ -277,13 +280,158 @@ XML);
         $this->assertSame(['players.table_missing'], $result->issueCodes);
     }
 
-    public function test_other_tfs_profiles_keep_account_support_without_character_capability(): void
+    public function test_stock_modern_profiles_read_characters_without_extended_visibility_columns(): void
     {
-        config()->set('game-driver.profile', 'tfs-1.6');
-        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->seedPlayer(5, 500, 'Stock Knight');
+        foreach (['nekiro-1.5-8.6', 'tfs-1.4.2', 'tfs-1.6'] as $profile) {
+            config()->set('game-driver.profile', $profile);
+            config()->set('game-vocations.profiles', [$profile => ['catalog_path' => $this->vocationXmlPath]]);
+            $driver = app(ResolveActiveGameDriver::class)->resolve();
+            $this->assertInstanceOf(GameCharacterBulkReaderInterface::class, $driver);
+            $this->assertSame($profile, $driver->descriptor()->profile);
+            $this->assertSame('Stock Knight', $driver->readCharacterBulkBatch(null, 10)->characters[0]->name);
+        }
+    }
 
-        $this->assertFalse($driver->descriptor()->supports(GameDriverCapability::CharacterBulkRead));
-        $this->assertNotInstanceOf(GameCharacterBulkReaderInterface::class, $driver);
+    public function test_legacy_readers_scope_players_skills_online_and_summon_deaths_to_one_world(): void
+    {
+        config()->set('game-driver.profile', 'tfs-0.4');
+        config()->set('game-driver.legacy_world_id', 7);
+        config()->set('game-vocations.profiles', ['tfs-0.4' => ['catalog_path' => $this->vocationXmlPath]]);
+        $source = DB::connection('game');
+        $this->seedPlayer(5, 105, 'First Knight');
+        $this->seedPlayer(6, 106, 'Second Knight');
+        $this->seedPlayer(7, 107, 'Other World');
+        foreach (['world_id', 'online', 'promotion', 'deleted'] as $column) {
+            $source->statement("ALTER TABLE players ADD COLUMN {$column} INTEGER DEFAULT 0");
+        }
+        $source->statement('DROP TABLE accounts');
+        $source->statement('CREATE TABLE accounts (id INTEGER PRIMARY KEY, group_id INTEGER)');
+        $source->statement('INSERT INTO accounts VALUES (105,1),(106,1),(107,1)');
+        $source->statement('UPDATE players SET world_id=7, online=2 WHERE id IN (5,6)');
+        $source->statement('CREATE TABLE player_skills (player_id INTEGER, skillid INTEGER, value INTEGER, count INTEGER)');
+        foreach ([5, 6] as $player) {
+            foreach (range(0, 6) as $skill) {
+                $source->table('player_skills')->insert([
+                    'player_id' => $player, 'skillid' => $skill, 'value' => 25, 'count' => 8,
+                ]);
+            }
+        }
+        $source->statement('DROP TABLE player_deaths');
+        $source->statement('CREATE TABLE player_deaths (id INTEGER, player_id INTEGER, date INTEGER, level INTEGER)');
+        $source->statement('CREATE TABLE killers (id INTEGER, death_id INTEGER, final_hit INTEGER)');
+        $source->statement('CREATE TABLE player_killers (kill_id INTEGER, player_id INTEGER)');
+        $source->statement('CREATE TABLE environment_killers (kill_id INTEGER, name TEXT)');
+        $source->statement('INSERT INTO player_deaths VALUES (1,5,1700000000,8),(2,7,1700000001,8)');
+        $source->statement('INSERT INTO killers VALUES (11,1,1)');
+        $source->statement('INSERT INTO player_killers VALUES (11,6)');
+        $source->statement("INSERT INTO environment_killers VALUES (11,'Summon')");
+
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(LegacyTfsGameDriver::class, $driver);
+        $batch = $driver->readCharacterBulkBatch(null, 10);
+        $this->assertSame(['5', '6'], array_column($batch->characters, 'externalCharacterId'));
+        $this->assertSame(25, collect($batch->characters[0]->skills)->firstWhere('key', 'sword')->value);
+        $online = $driver->readOnlineSnapshotBatch(null, 1);
+        $source->statement('UPDATE players SET online=0');
+        $this->assertSame('6', $driver->readOnlineSnapshotBatch($online->nextCursor, 1)
+            ->characters[0]->character->externalCharacterId);
+        $deaths = iterator_to_array($driver->readDeathSnapshot(5, 2, 20));
+        $this->assertCount(1, $deaths);
+        $this->assertSame('Second Knight', $deaths[0]->killerName);
+        $source->table('accounts')->where('id', 106)->update(['group_id' => 3]);
+        $protected = iterator_to_array($driver->readDeathSnapshot(5, 2, 20));
+        $this->assertSame('Summon', $protected[0]->killerName);
+    }
+
+    public function test_legacy_houses_and_guilds_do_not_mix_worlds_with_overlapping_house_ids(): void
+    {
+        config()->set('game-driver.profile', 'tfs-0.4');
+        config()->set('game-driver.legacy_world_id', 7);
+        config()->set('game-driver.legacy_guild_halls', true);
+        $source = DB::connection('game');
+        $source->statement('ALTER TABLE players ADD COLUMN world_id INTEGER DEFAULT 7');
+        $source->statement('ALTER TABLE players ADD COLUMN rank_id INTEGER DEFAULT 1');
+        $source->statement("ALTER TABLE players ADD COLUMN guildnick TEXT DEFAULT ''");
+        $this->seedPlayer(5, 105, 'First Knight');
+        $source->statement('CREATE TABLE guilds (id INTEGER, world_id INTEGER, name TEXT, ownerid INTEGER, creationdata INTEGER)');
+        $source->statement("INSERT INTO guilds VALUES (1,7,'First',5,0),(2,7,'Second',6,0),(3,2,'Foreign',7,0)");
+        $source->statement('CREATE TABLE guild_ranks (id INTEGER, guild_id INTEGER, name TEXT, level INTEGER)');
+        $source->statement("INSERT INTO guild_ranks VALUES (1,1,'Leader',3),(2,3,'Leader',3)");
+        $source->statement('CREATE TABLE guild_invites (player_id INTEGER, guild_id INTEGER)');
+        $source->statement('INSERT INTO guild_invites VALUES (5,2),(5,3)');
+        $source->statement('CREATE TABLE guild_wars (id INTEGER, guild_id INTEGER, enemy_id INTEGER, begin INTEGER, end INTEGER, status INTEGER)');
+        $source->statement('INSERT INTO guild_wars VALUES (11,1,2,100,200,4),(12,1,3,100,200,1)');
+        $source->statement('CREATE TABLE guild_kills (id INTEGER, war_id INTEGER, guild_id INTEGER, death_id INTEGER)');
+        $source->statement('DROP TABLE player_deaths');
+        $source->statement('CREATE TABLE player_deaths (id INTEGER, player_id INTEGER, date INTEGER)');
+        $source->statement('CREATE TABLE killers (id INTEGER, death_id INTEGER, final_hit INTEGER)');
+        $source->statement('CREATE TABLE player_killers (kill_id INTEGER, player_id INTEGER)');
+        $source->statement('CREATE TABLE houses (id INTEGER, world_id INTEGER, name TEXT, town INTEGER, size INTEGER, beds INTEGER,
+            rent INTEGER, owner INTEGER, guild INTEGER, paid INTEGER, warnings INTEGER)');
+        $source->statement("INSERT INTO houses VALUES (1,7,'Guildhall',1,5,1,100,2,1,0,0),(1,2,'Foreign',2,1,0,0,0,0,0,0)");
+        $source->statement('CREATE TABLE house_auctions (house_id INTEGER, world_id INTEGER, bid INTEGER, endtime INTEGER)');
+        $source->statement('INSERT INTO house_auctions VALUES (1,2,999,999),(1,7,100,100)');
+
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(LegacyTfsGameDriver::class, $driver);
+        $guilds = $driver->readGuilds(2)->datasets;
+        $this->assertEqualsCanonicalizing(['1', '2'], array_column($guilds['guilds'], 'external_id'));
+        $this->assertSame(['1'], array_column($guilds['ranks'], 'external_id'));
+        $this->assertSame(['5'], array_column($guilds['memberships'], 'character_id'));
+        $this->assertSame(['5:2'], array_column($guilds['invites'], 'external_id'));
+        $wars = $driver->readGuildWars(1)->datasets['wars'];
+        $this->assertSame(['11'], array_column($wars, 'external_id'));
+        $this->assertSame(1, (int) $wars[0]['status']);
+        $houses = $driver->readHouses(1)->houses;
+        $this->assertCount(1, $houses);
+        $this->assertSame('guild', $houses[0]['owner_kind']);
+        $this->assertSame('2', $houses[0]['owner_id']);
+        $this->assertSame('6', $houses[0]['representative_id']);
+        $this->assertSame('guild_house', $houses[0]['source_type']);
+        $this->assertSame(100, $houses[0]['native_bid']);
+    }
+
+    public function test_legacy_founder_role_and_recipient_follow_character_ownership_and_world(): void
+    {
+        config()->set('game-driver.profile', 'tfs-0.4');
+        config()->set('game-driver.legacy_world_id', 7);
+        config()->set('game-account.runtime_connection_name', 'game');
+        config()->set('game-account.enabled', false);
+        config()->set('game-vocations.profiles', ['tfs-0.4' => ['catalog_path' => $this->vocationXmlPath]]);
+        $source = DB::connection('game');
+        foreach (['world_id', 'rank_id', 'deleted', 'online'] as $column) {
+            $source->statement("ALTER TABLE players ADD COLUMN {$column} INTEGER DEFAULT 0");
+        }
+        $source->statement("ALTER TABLE players ADD COLUMN guildnick TEXT DEFAULT ''");
+        $source->statement('DROP TABLE accounts');
+        $source->statement('CREATE TABLE accounts (id INTEGER PRIMARY KEY, group_id INTEGER,
+            premdays INTEGER, lastday INTEGER)');
+        $source->statement('INSERT INTO accounts VALUES (105,1,1,0)');
+        $source->statement('CREATE TABLE guilds (id INTEGER PRIMARY KEY, world_id INTEGER, name TEXT, ownerid INTEGER,
+            creationdata INTEGER, checkdata INTEGER, motd TEXT, UNIQUE(world_id,name))');
+        $source->statement('CREATE TABLE guild_ranks (id INTEGER PRIMARY KEY,guild_id INTEGER,level INTEGER)');
+        $source->statement('CREATE TRIGGER founder_ranks AFTER INSERT ON guilds BEGIN
+            INSERT INTO guild_ranks(guild_id,level) VALUES (NEW.id,1),(NEW.id,2),(NEW.id,3); END');
+        $source->statement('CREATE TABLE bans (type INTEGER,value INTEGER,active INTEGER,expires INTEGER)');
+        $this->seedPlayer(5, 105, 'Founder');
+        $source->table('players')->where('id', 5)->update(['world_id' => 7]);
+        $driver = app(ResolveActiveGameDriver::class)->resolve();
+        $this->assertInstanceOf(LegacyTfsGameDriver::class, $driver);
+        $request = new GuildCreationData('105', '5', 'My Guild', time(), 1, true, 0, 1);
+        $driver->assertGuildCreationEligible($request);
+        $guild = $driver->createGuild($request);
+        $this->assertSame(3, $source->table('guild_ranks')->count());
+        $this->assertSame('leader', $driver->guildRole($guild, ['105'], $request->createdAt));
+        $this->assertSame('outsider', $driver->guildRole($guild, ['105'], $request->createdAt - 1));
+        $this->assertSame(10, $driver->readCharacterDelivery('105', '5')?->level);
+        $this->assertNull($driver->readCharacterDelivery('106', '5'));
+        $source->table('bans')->insert(['type' => 3, 'value' => 105, 'active' => 1, 'expires' => -1]);
+        $this->assertSame('outsider', $driver->guildRole($guild, ['105'], $request->createdAt));
+        $source->table('players')->where('id', 5)->update(['world_id' => 8]);
+        $this->assertNull($driver->readCharacterDelivery('105', '5'));
+        $this->expectException(GuildActionRejectedException::class);
+        $driver->createGuild($request);
     }
 
     public function test_nekiro_reader_publishes_an_end_to_end_character_read_model(): void
@@ -419,8 +567,6 @@ XML);
             $table->unsignedBigInteger('lastlogin')->default(0);
             $table->unsignedBigInteger('lastlogout')->default(0);
             $table->bigInteger('deletion')->default(0);
-            $table->boolean('deleted')->default(false);
-            $table->integer('hide_char')->default(0);
             $table->integer('maglevel')->default(0);
             $table->unsignedBigInteger('manaspent')->default(0);
             foreach (['fist', 'club', 'sword', 'axe', 'dist', 'shielding', 'fishing'] as $skill) {
@@ -436,8 +582,7 @@ XML);
         string $name,
         int $lastLogin = 0,
         int $lastLogout = 0,
-        int $hideCharacter = 0,
-        int $deleted = 0,
+        int $deletion = 0,
         int $groupId = 1,
         int $vocation = 4,
     ): void {
@@ -452,9 +597,7 @@ XML);
             'sex' => 1,
             'lastlogin' => $lastLogin,
             'lastlogout' => $lastLogout,
-            'deletion' => 0,
-            'deleted' => $deleted,
-            'hide_char' => $hideCharacter,
+            'deletion' => $deletion,
         ]);
     }
 }

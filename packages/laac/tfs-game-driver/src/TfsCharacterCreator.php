@@ -21,6 +21,7 @@ final readonly class TfsCharacterCreator implements TfsCharacterCreatorInterface
         private TfsCharacterCreationProfileInterface $profile,
         private TfsCharacterTemplates $templates,
         private TfsStarterEquipment $equipment,
+        private TfsCharacterCreationStorage $storage = new TfsCharacterCreationStorage,
     ) {}
 
     /**
@@ -58,10 +59,8 @@ final readonly class TfsCharacterCreator implements TfsCharacterCreatorInterface
             if ($connection->getSchemaBuilder()->hasColumn('players', 'create_date')) {
                 $values['create_date'] = now()->timestamp;
             }
-            if (! $connection->table('towns')->where('id', $values['town_id'])->exists()) {
-                throw new RuntimeException('Configured starting town does not exist.');
-            }
-            $id = $connection->table('players')->insertGetId(array_merge($values, [
+            $this->storage->assertTown($connection, (int) $values['town_id']);
+            $id = $this->storage->insert($connection, array_merge($values, [
                 'name' => $name, 'account_id' => $accountId, 'group_id' => 1,
             ]));
             $this->writeEquipment($connection, $id, $definition);
@@ -95,10 +94,7 @@ final readonly class TfsCharacterCreator implements TfsCharacterCreatorInterface
         int $sex,
         int $maximum,
     ): void {
-        $banned = $connection->table('account_bans')->where('account_id', $accountId)
-            ->where(fn ($query) => $query->where('expires_at', 0)->orWhere('expires_at', '>=', now()->timestamp))
-            ->exists();
-        if ($banned) {
+        if ($this->storage->isAccountBlocked($connection, $accountId)) {
             throw new CharacterCreationRejectedException('Game character creation rejected.');
         }
         if ($connection->table('players')->where('account_id', $accountId)->count() >= $maximum) {

@@ -128,9 +128,9 @@ and [how it delivers commands](game-bridge-communication.md).
 
 1. Choose the supported profile for the test TFS instance and verify the configured destinations. Follow the
    [game database connection guide](game-database-transport.md).
-2. Install the required native patches, profile SQL and Lua from the relevant [TFS installation guide](../integrations/tfs/README.md).
-   For the shipped Nekiro 8.60 profile, the [profile README](../integrations/tfs/nekiro-1.5-8.6/README.md) includes
-   the [manual GlobalEvent registration](../integrations/tfs/nekiro-1.5-8.6/README.md#register-the-tfs-globalevent).
+2. Generate the Game Bridge package with `python3 integrations/tfs/prepare-profile.py PROFILE ./tfs-bridge-overlay`.
+   Use your exact `GAME_DRIVER_PROFILE` for `PROFILE`. Follow the [matching installation guide](../integrations/tfs/README.md#choose-your-game-bridge-profile)
+   for the native patches, SQL, destination files and GlobalEvent registration.
 3. Match LAAC's driver, profile and server key to the Lua configuration. Once the source installation is ready, set
    `GAME_BRIDGE_ENABLED=true` in `.env` or turn on **System Settings → Integrations → Game bridge → Game bridge transport**.
    Start the scheduler and queue worker as described under [Daily Development](#daily-development).

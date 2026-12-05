@@ -11,8 +11,9 @@ local expected = { 'bridge-settings.lua', 'engine.lua', 'bridge.lua', 'online.lu
     'notifications.lua', 'guild_notifications.lua', 'guild_activity.lua', 'guild_ban_refresh.lua',
     'ping.lua', 'guild_join.lua',
     'guild_member_change.lua', 'guild_lifecycle.lua', 'guild_refresh.lua', 'guild_rename.lua', 'guild_runtime.lua',
-    'guild_wars.lua', 'war_notifications.lua', 'account_runtime.lua', 'character_teleport.lua', 'login_restrictions.lua', 'house_auctions.lua' }
-local shippedSettings = originalDofile('integrations/tfs/nekiro-1.5-8.6/lua/bridge-settings.lua')
+    'guild_wars.lua', 'war_notifications.lua', 'account_runtime.lua', 'character_teleport.lua', 'login_restrictions.lua', 'house_auctions.lua',
+    'shop_delivery.lua' }
+local shippedSettings = originalDofile('integrations/tfs/shared/tfs-1.x/bridge-settings.lua.in')
 assert(shippedSettings.allow_ban_management == true and shippedSettings.allow_character_kick == true,
     'Shipped explicit ban and kick features must default to enabled')
 assert(shippedSettings.enforce_external_bans == false, 'Synchronous external-ban scan must be opt-in')
@@ -38,7 +39,7 @@ end
 print = function(message) logs[#logs + 1] = message end
 dofile = function(path)
     if path == directory .. 'bootstrap.lua' then
-        return originalDofile('integrations/tfs/nekiro-1.5-8.6/lua/bootstrap.lua')
+        return originalDofile('integrations/tfs/shared/tfs-1.x/lua/bootstrap.lua')
     end
     local filename = path:sub(#directory + 1)
     assert(path == directory .. filename, 'Unexpected module location')
@@ -56,7 +57,7 @@ dofile = function(path)
 end
 
 reset()
-originalDofile('integrations/tfs/nekiro-1.5-8.6/lua/laac_bridge.lua')
+originalDofile('integrations/tfs/shared/globalevents/laac_bridge.lua')
 assert(#loaded == #expected and #initialized == #expected - 3, 'Wrong bootstrap module count')
 for index, filename in ipairs(expected) do
     assert(loaded[index] == filename, 'Module load order changed')
@@ -81,7 +82,7 @@ for _, failure in ipairs({ 'missing', 'invalid', 'initialization' }) do
     if failure == 'missing' then missingFile = 'guild_join.lua'
     elseif failure == 'invalid' then invalidModule = 'guild_join.lua'
     else failingInitializer = 'guild_join.lua' end
-    local ok = pcall(originalDofile, 'integrations/tfs/nekiro-1.5-8.6/lua/laac_bridge.lua')
+    local ok = pcall(originalDofile, 'integrations/tfs/shared/globalevents/laac_bridge.lua')
     assert(not ok, 'A broken required module was silently ignored')
     for _, message in ipairs(logs) do
         assert(not message:find('guild_join.lua', 1, true), 'A failed module was reported as successfully loaded')

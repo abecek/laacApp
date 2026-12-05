@@ -69,7 +69,7 @@ GAME_DB_RUNTIME_PASSWORD=replace-me
 It keeps write access scoped to the runtime connection. The account integration uses `SELECT`, `INSERT`, and `UPDATE`
 on `accounts`. Enabled features such as character creation, character deletion, and the engine bridge use additional
 table-specific privileges. Grant runtime access for the enabled features and use installation credentials for schema
-changes. See [Game account integration](game-account-integration.md) and [the TFS bridge profile](../integrations/tfs/nekiro-1.5-8.6/README.md).
+changes. See [Game account integration](game-account-integration.md) and [the TFS bridge profile](../integrations/tfs/README.md#choose-your-game-bridge-profile).
 
 ## Character Skill Connections
 

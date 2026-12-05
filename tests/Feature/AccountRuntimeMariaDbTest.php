@@ -41,7 +41,7 @@ class AccountRuntimeMariaDbTest extends TestCase
         foreach ([
             'accounts (id INT PRIMARY KEY, name VARCHAR(255), email VARCHAR(255), type INT)',
             'players (id INT PRIMARY KEY, account_id INT, name VARCHAR(255), group_id INT,
-                deleted INT DEFAULT 0, deletion INT DEFAULT 0)',
+                deletion INT DEFAULT 0)',
             'players_online (player_id INT PRIMARY KEY)',
             'account_bans (account_id INT PRIMARY KEY, reason VARCHAR(255), banned_at BIGINT,
                 expires_at BIGINT, banned_by INT)',
@@ -50,8 +50,8 @@ class AccountRuntimeMariaDbTest extends TestCase
         ] as $definition) {
             $this->source->unprepared('CREATE TABLE '.$definition.' ENGINE=InnoDB');
         }
-        $this->source->unprepared((string) file_get_contents(base_path('integrations/tfs/sql/001_bridge.sql')));
-        $sql = (string) file_get_contents(base_path('integrations/tfs/nekiro-1.5-8.6/sql/006_account_runtime.sql'));
+        $this->source->unprepared((string) file_get_contents(base_path('integrations/tfs/shared/sql/001_bridge.sql')));
+        $sql = (string) file_get_contents(base_path('integrations/tfs/shared/tfs-1.x/sql/006_account_runtime.sql'));
         $sql = preg_replace('/^DELIMITER.*$/m', '', $sql);
         foreach (explode('$$', (string) $sql) as $statement) {
             if (trim($statement) !== '') {

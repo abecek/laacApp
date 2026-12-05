@@ -29,7 +29,7 @@ class GuildActivitySqlMariaDbTest extends TestCase
         try {
             config()->set('database.connections.activity_sql_source', [...$settings, 'database' => $databaseName]);
             $source = DB::connection('activity_sql_source');
-            $source->unprepared(file_get_contents(base_path('integrations/tfs/sql/001_bridge.sql')));
+            $source->unprepared(file_get_contents(base_path('integrations/tfs/shared/sql/001_bridge.sql')));
             $source->getSchemaBuilder()->create('guilds', function (Blueprint $table): void {
                 $table->unsignedInteger('id')->primary();
                 $table->unsignedBigInteger('creationdata');
@@ -63,7 +63,7 @@ class GuildActivitySqlMariaDbTest extends TestCase
             $this->assertSame(0, (int) $row->expired);
             $source->table('laac_bridge_commands')->update(['payload_hash' => str_repeat('0', 64)]);
             $this->assertNull($source->selectOne($sql), 'A corrupt immutable payload escaped the SQL guard.');
-            $metricsDdl = file_get_contents(base_path('integrations/tfs/sql/009_bridge_metrics.sql'));
+            $metricsDdl = file_get_contents(base_path('integrations/tfs/shared/sql/009_bridge_metrics.sql'));
             $source->unprepared($metricsDdl);
             $source->unprepared($metricsDdl);
             $source->table('laac_bridge_commands')->update(['profile' => 'test']);

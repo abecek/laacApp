@@ -1,0 +1,48 @@
+--- a/src/luascript.h
++++ b/src/luascript.h
+@@ -525,6 +525,7 @@
+ 		static int32_t luaGetPlayerGuildLevel(lua_State* L);
+ 		static int32_t luaGetPlayerGuildNick(lua_State* L);
+ 		static int32_t luaGetPlayerSex(lua_State* L);
++		static int32_t luaLaacKickSession(lua_State* L);
+ 		static int32_t luaGetPlayerGUID(lua_State* L);
+ 		static int32_t luaGetPlayerFlagValue(lua_State* L);
+ 		static int32_t luaGetPlayerCustomFlagValue(lua_State* L);
+--- a/src/luascript.cpp
++++ b/src/luascript.cpp
+@@ -1546,6 +1546,8 @@
+ 
+ 	//getPlayerGuildLevel(cid)
+ 	lua_register(m_luaState, "getPlayerGuildLevel", LuaInterface::luaGetPlayerGuildLevel);
++
++	lua_register(m_luaState, "doLaacKickSession", LuaInterface::luaLaacKickSession);
+ 
+ 	//getPlayerGUID(cid)
+ 	lua_register(m_luaState, "getPlayerGUID", LuaInterface::luaGetPlayerGUID);
+@@ -2823,6 +2825,26 @@
+ 	return internalGetPlayerInfo(L, PlayerInfoGroupId);
+ }
+ 
++// Compare persistent identity and login time on the dispatcher before disconnecting a live session.
++int32_t LuaInterface::luaLaacKickSession(lua_State* L)
++{
++	const time_t login = static_cast<time_t>(popNumber(L));
++	const uint32_t account = popNumber(L);
++	const uint32_t guid = popNumber(L);
++	Player* player = getEnv()->getPlayerByUID(popNumber(L));
++	if(!player || player->getGUID() != guid || player->getAccount() != account
++		|| player->getLastLogin() != login || player->getGroupId() != 1 || player->getAccess() != 0)
++	{
++		lua_pushboolean(L, false);
++		return 1;
++	}
++
++	const uint32_t runtimeId = player->getID();
++	player->kickPlayer(true, true);
++	lua_pushboolean(L, g_game.getPlayerByID(runtimeId) == NULL);
++	return 1;
++}
++
+ int32_t LuaInterface::luaGetPlayerGUID(lua_State* L)
+ {
+ 	return internalGetPlayerInfo(L, PlayerInfoGUID);

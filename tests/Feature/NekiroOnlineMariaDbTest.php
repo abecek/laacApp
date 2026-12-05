@@ -47,7 +47,7 @@ class NekiroOnlineMariaDbTest extends TestCase
                 $table->integer('id')->primary();
                 $table->string('name');
                 foreach (['account_id', 'group_id', 'level', 'experience', 'vocation', 'sex',
-                    'lastlogin', 'lastlogout', 'deleted', 'deletion', 'hide_char'] as $column) {
+                    'lastlogin', 'lastlogout', 'deletion'] as $column) {
                     $table->integer($column)->default(0);
                 }
             });

@@ -60,7 +60,7 @@ guide for available artifact checks and the distinction between boundary tests a
 ## Character login restriction reader
 
 The 005 patch for each source profile adds a reader for `laac_character_login_restrictions` around world entry
-and reconnection. The table is part of the full `integrations/tfs/sql/001_bridge.sql` installation. The TFS
+and reconnection. The table is part of the full `integrations/tfs/shared/sql/001_bridge.sql` installation. The TFS
 database user needs SELECT on it. The reader displays the selected row's message, or a default when the message
 is empty. It does not change the core name-lock flow. This patch supplies the engine reader; the bridge for
 TFS 1.5 downgrade by Nekiro (8.60) applies and releases restrictions using the account runtime installer. An

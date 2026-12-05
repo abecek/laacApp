@@ -76,7 +76,7 @@ Sans 3, and the logo uses Georgia. A sticky top bar is the public navigation. On
 gallery preview use the wide column. Account, Server and operator-configured
 panels occupy the right column. On smaller screens the top bar opens a menu with those same links and account
 actions, and the content uses one column. The [port illustration](../resources/images/harbor/background.webp)
-fades into the navy page background. See the [desktop concept](theme-concepts/harbor-desktop.png).
+fades into the navy page background. See the [desktop screenshot](images/onboarding-harbor.webp).
 
 The top bar uses the configured navigation order and content visibility rules. Harbor displays the first visible
 Topbar link, the Left sidebar sections and any ungrouped Left sidebar links, then the rest of the Topbar links and

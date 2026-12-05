@@ -1,5 +1,5 @@
 -- Run from repository root: lua5.1 tests/Integration/TfsBridge/guild-wars.test.lua
-local directory = 'integrations/tfs/nekiro-1.5-8.6/lua/'
+local directory = 'integrations/tfs/shared/lua/'
 local handlers, writes, refreshed, logs, online, callback
 local installed, sqlOk, refreshOk, birthOk, hookInstalled, deathCommitted, terminal
 local commandState, commandOperation, commandCode, infoLogs

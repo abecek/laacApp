@@ -6,6 +6,8 @@ namespace Laac\TfsGameDriver;
 
 use App\Application\GameDriver\GameDriverRegistry;
 use Illuminate\Support\ServiceProvider;
+use Laac\TfsGameDriver\Profiles\Legacy\LegacyTfsGameDriver;
+use Laac\TfsGameDriver\Profiles\Modern\ModernTfsProfileFactory;
 use Laac\TfsGameDriver\Profiles\Nekiro\NekiroTfsCharacterSchemaProfile;
 use Laac\TfsGameDriver\Profiles\Nekiro\NekiroTfsProfileFactory;
 
@@ -34,6 +36,18 @@ final class TfsGameDriverServiceProvider extends ServiceProvider
         $profiles->register(
             NekiroTfsCharacterSchemaProfile::KEY,
             static fn (): TfsGameDriver => $container->make(NekiroTfsProfileFactory::class)->create(),
+            $container->make(TfsHighscoreCatalog::class)->categories(),
+        );
+        foreach ([TfsAccountSchemaProfile::Tfs142, TfsAccountSchemaProfile::Tfs16] as $schema) {
+            $profiles->register(
+                $schema->value,
+                static fn (): TfsGameDriver => $container->make(ModernTfsProfileFactory::class)->create($schema->value),
+                $container->make(TfsHighscoreCatalog::class)->categories(),
+            );
+        }
+        $profiles->register(
+            TfsAccountSchemaProfile::Tfs04->value,
+            static fn (): TfsGameDriver => $container->make(LegacyTfsGameDriver::class),
             $container->make(TfsHighscoreCatalog::class)->categories(),
         );
         $registry->register(
